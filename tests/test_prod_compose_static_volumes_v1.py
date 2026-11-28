@@ -7,6 +7,8 @@ def test_prod_does_not_mount_whole_static_dir():
     # Montar /app/static inteiro esconde o codigo estatico da imagem e obriga a docker cp em cada deploy.
     assert "static_prod:/app/static\n" not in COMPOSE
     assert "- static_prod:/app/static" not in COMPOSE
+    # O volume legado foi apagado em producao depois da migracao (backup em ~/backups).
+    assert "static_prod" not in COMPOSE
 
 
 def test_prod_mounts_only_runtime_written_static_dirs():

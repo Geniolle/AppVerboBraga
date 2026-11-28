@@ -81,7 +81,6 @@ volumes:
   entities_prod:
   profile_photos_prod:
   agenda_prod:
-  static_prod:  # legado: mantido ate migracao confirmada, depois remover
 
 networks:
   app_network:
