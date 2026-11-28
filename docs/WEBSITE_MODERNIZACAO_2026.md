@@ -13,7 +13,7 @@ Redesenho visual e funcional da página inicial pública (`/`) da Igreja Verbo d
 - Backend: FastAPI (`appgenesis`), templates Jinja (`templates/base.html`, `templates/landing.html`, partials `public_header.html` e `public_footer.html`).
 - Estilos: `static/css/genesis-public.css` (existente) e `static/css/site-moderno.css` (novo).
 - Dados de eventos: `/api/eventos-agenda`, alimentado por `scripts/agenda/eventos_do_mes.py` via systemd timer diário.
-- Imagens estáticas: volume Docker `app_static_prod` montado em `/app/static`. Ficheiros novos em `static/` **têm de ser copiados para o volume** (o volume sobrepõe a imagem).
+- Imagens estáticas: vêm da imagem Docker (desde a etapa 3 do refactor). Só uploads e `agenda/eventos.json` ficam em volumes; ver `docs/operations/production-deploy.md`.
 
 ## 4. Decisões de design
 - Paleta (tokens em `:root` de `site-moderno.css`): fundo `#101014`, secundário `#1b1b20`, papel `#f7f4ef`, dourado discreto `#c8a66a`.
@@ -85,9 +85,9 @@ Redesenho visual e funcional da página inicial pública (`/`) da Igreja Verbo d
 
 ## 15. Reversão
 - `git revert` do merge do PR da modernização.
-- Recriar o volume com o CSS/imagens anteriores: os ficheiros novos (`site-moderno.css`, `hero-placeholder.jpg`) podem ser removidos do volume sem efeito no resto do site.
+- Reverter o commit e refazer o deploy: a imagem anterior traz o CSS e as imagens anteriores.
 - Backup de base de dados antes de cada deploy: `/opt/appgenesis/backups/`.
 
 ## 16. Notas de deploy
-- O volume `app_static_prod` não é atualizado pela imagem Docker. Após `git pull`, copiar os ficheiros novos de `static/` para `/var/lib/docker/volumes/app_static_prod/_data/`.
-- Não copiar `static/profile_photos/` nem sobrepor `static/img/` com pastas inteiras (contém uploads).
+- Ficheiros novos em `static/` chegam com o build da imagem; não é preciso copiá-los (o volume `app_static_prod` já não existe).
+- Uploads (logos e fotos de perfil) ficam nos volumes `app_entities_prod` e `app_profile_photos_prod`; um deploy não lhes toca.

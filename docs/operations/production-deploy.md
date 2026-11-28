@@ -22,7 +22,7 @@ ssh -i <caminho-da-chave> -o BatchMode=yes ubuntu@141.147.76.187
 2. `cd /opt/appgenesis/app && git pull --ff-only origin master`
 3. `sudo docker compose -f docker-compose.prod.yml build web && sudo docker compose -f docker-compose.prod.yml up -d web`
 4. Confirmar `healthy` e `GET /health` = 200.
-5. Estáticos: o volume `app_static_prod` (montado em `/app/static`) não é atualizado pelo deploy. Se o commit mudar `static/`, sincronizar com `docker cp` antes de testar.
+5. Estáticos: CSS, JS e imagens do código vêm da imagem, por isso o deploy atualiza-os sem `docker cp`. Só os dados escritos pela app ficam em volumes: `app_entities_prod` (`/app/static/entities`), `app_profile_photos_prod` (`/app/static/profile_photos`) e `app_agenda_prod` (`/app/static/agenda`). O volume antigo `app_static_prod` foi removido em 2026-11-28 (cópia em `~/backups/static-prod-volume-final-*.tgz`).
 
 ## Backup diário automático
 
