@@ -61,3 +61,30 @@ def test_create_entity_dropdown_only_for_legado_admin():
 
     source = (Path(__file__).resolve().parents[1] / "appgenesis" / "use_cases" / "users" / "create_user.py").read_text(encoding="utf-8")
     assert 'if entity_permissions.get("can_manage_all_entities") and payload.clean_system_type == "legado":' in source
+
+
+def test_editar_administrador_do_sistema_fica_na_propria_aba():
+    # O link Editar nao pode apontar para o cartao do Utilizador (mudava a aba para Utilizador).
+    assert ADMIN_SISTEMA_CONFIG.edit_target == "system-admins-card"
+    assert "admin_tab=admin_sistema" in ADMIN_SISTEMA_CONFIG.edit_url_extra_params
+    assert UTILIZADOR_CONFIG.edit_target == "edit-user-card"
+
+
+def test_formulario_de_edicao_partilhado_serve_a_aba_administradores_do_sistema():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    template = (root / "templates" / "new_user.html").read_text(encoding="utf-8")
+    script = (root / "static" / "js" / "modules" / "admin_subprocess_inline_editor_v1.js").read_text(encoding="utf-8")
+
+    assert 'id="edit-user-card"' in template
+    assert 'data-admin-inline-edit-for="admin_sistema"' in template
+    assert "data-admin-inline-edit-for~=" in script
+
+
+def test_gravar_edicao_volta_a_aba_de_origem():
+    from appgenesis.routes.users.update_handler import _user_edit_return_hashes_v1
+
+    assert _user_edit_return_hashes_v1("admin_sistema") == ("#system-admins-card", "#admin-system-admins-card")
+    assert _user_edit_return_hashes_v1("utilizador") == ("#edit-user-card", "#create-user-card")
+    assert _user_edit_return_hashes_v1("") == ("#edit-user-card", "#create-user-card")
