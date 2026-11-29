@@ -131,3 +131,28 @@ def test_all_menus_profile_allows_every_menu_of_its_section_only(all_menus):
 def test_all_menus_profile_gives_its_actions_only_inside_its_section(all_menus):
     assert af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="musicas") == {"exibir", "criar"}
     assert af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="entradas") == frozenset()
+
+
+# Funcoes atribuidas ao utilizador substituem a regra do Perfil no sistema.
+def test_assigned_functions_replace_system_profile_rule():
+    functions = [
+        {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["a"], "user_ids": []},
+        {"key": "extra", "status": "ativo", "system_profile": "legado", "authorization_profiles": ["b"], "user_ids": [5]},
+        {"key": "off", "status": "inativo", "system_profile": "default", "authorization_profiles": ["c"], "user_ids": [5]},
+    ]
+    # Utilizador 5 tem "extra" atribuida (a inativa nao conta): vale so essa, mesmo sendo default.
+    assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=5, user_system_type="default")] == ["extra"]
+    # Sem atribuicoes: regra do Perfil no sistema.
+    assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=9, user_system_type="default")] == ["user"]
+    assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=None, user_system_type="default")] == ["user"]
+
+
+def test_allowed_menus_use_assigned_function_of_the_user(monkeypatch):
+    monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
+    monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: [
+        {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["perfil_user"], "user_ids": []},
+        {"key": "extra", "status": "ativo", "system_profile": "legado", "authorization_profiles": ["perfil_extra"], "user_ids": [5]},
+    ])
+    monkeypatch.setattr(af.AuthorizationProfileAdminRepository, "list_rows", lambda self, session, context=None: PROFILES)
+    assert af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default", user_id=5) == {"agenda"}
+    assert af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default", user_id=6) == {"meu_perfil"}

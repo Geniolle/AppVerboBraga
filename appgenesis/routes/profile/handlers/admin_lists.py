@@ -8,6 +8,7 @@ from fastapi import (
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from appgenesis.admin_subprocesses.registry import get_admin_subprocess_config
+from appgenesis.admin_subprocesses.repositories.functions_repository import actor_manages_only_member_functions_v1
 from appgenesis.db.session import SessionLocal
 from appgenesis.services.auth_profile_entity_scope import (
     build_auth_profile_entity_context_v1,
@@ -72,9 +73,7 @@ def _functions_actor_allowed(request: Request, session: Session) -> tuple[dict[s
         selected_entity_id=entity_permissions.get("selected_entity_id"),
         permissions=entity_permissions,
     )
-    entity_context["member_profiles_only"] = not entity_permissions.get(
-        "can_manage_tenant_structure", entity_permissions.get("can_manage_all_entities", False)
-    )
+    entity_context["member_profiles_only"] = actor_manages_only_member_functions_v1(entity_permissions)
     return current_user, entity_context
 
 

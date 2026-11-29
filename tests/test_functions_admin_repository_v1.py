@@ -273,3 +273,83 @@ def test_select_with_stale_value_forces_a_new_choice():
     current = str(macro(field, "legado"))
     assert 'value="" selected' not in current
     assert 'value="legado"  selected' in current or 'value="legado" selected' in current
+
+
+# Funcoes atribuidas diretamente ao utilizador (ficha do utilizador).
+def _session_with_functions() -> _FakeSession:
+    from appgenesis.admin_subprocesses.repositories.functions_repository import _store_functions
+
+    session = _FakeSession({1: {}})
+    _store_functions(session, {"entity_id": 1}, {}, [
+        {"key": "user", "label": "USER", "system_profile": "default", "status": "ativo", "authorization_profiles": ["home"]},
+        {"key": "legado", "label": "LEGADO", "system_profile": "legado", "status": "ativo", "authorization_profiles": ["administrativo"], "user_ids": [7]},
+        {"key": "antiga", "label": "ANTIGA", "system_profile": "default", "status": "inativo", "authorization_profiles": ["home"]},
+    ])
+    return session
+
+
+def test_assignable_functions_are_the_active_ones_of_the_entity():
+    from appgenesis.admin_subprocesses.repositories.functions_repository import list_assignable_functions_v1
+
+    session = _session_with_functions()
+    assert list_assignable_functions_v1(session, 1) == [("user", "USER"), ("legado", "LEGADO")]
+    # Admin de entidade (nao owner) so atribui funcoes de membros.
+    assert list_assignable_functions_v1(session, 1, member_profiles_only=True) == [("user", "USER")]
+    assert list_assignable_functions_v1(session, None) == []
+
+
+def test_set_user_functions_adds_and_removes_only_allowed_keys():
+    from appgenesis.admin_subprocesses.repositories.functions_repository import (
+        get_user_function_keys_v1,
+        set_user_function_keys_v1,
+    )
+
+    session = _session_with_functions()
+    assert get_user_function_keys_v1(session, 1, 7) == ["legado"]
+
+    # Admin de entidade so ve "user": atribui-a e NAO retira "legado", que nao pode gerir.
+    assert set_user_function_keys_v1(session, 1, 7, ["user"], allowed_keys=["user"]) == (True, "saved")
+    assert sorted(get_user_function_keys_v1(session, 1, 7)) == ["legado", "user"]
+
+    # Owner gere ambas: ficar so com "user" retira "legado".
+    assert set_user_function_keys_v1(session, 1, 7, ["user"], allowed_keys=["user", "legado"]) == (True, "saved")
+    assert get_user_function_keys_v1(session, 1, 7) == ["user"]
+    assert set_user_function_keys_v1(session, 1, 7, ["user"], allowed_keys=["user", "legado"]) == (True, "unchanged")
+
+
+def test_set_user_functions_refuses_unknown_or_duplicate_keys():
+    from appgenesis.admin_subprocesses.repositories.functions_repository import set_user_function_keys_v1
+
+    session = _session_with_functions()
+    assert set_user_function_keys_v1(session, 1, 7, ["legado"], allowed_keys=["user"]) == (False, "function_not_allowed")
+    assert set_user_function_keys_v1(session, 1, 7, ["user", "user"], allowed_keys=["user"]) == (False, "function_duplicate")
+
+
+def test_function_rows_keep_assigned_users_when_function_is_edited():
+    session = _session_with_functions()
+    ok, _reason, _key = _repo().save_row(
+        session,
+        {"label": "LEGADO", "system_profile": "legado", "status": "ativo", "visibility_scope_mode": "all", "authorization_profiles": ["teste_autorizacao"]},
+        context=CONTEXT,
+        edit_key="legado",
+    )
+    assert ok is True
+    row = next(r for r in _repo().list_rows(session, context=CONTEXT) if r["key"] == "legado")
+    assert row["user_ids"] == [7]
+
+
+def test_user_functions_block_has_no_all_profiles_option():
+    from pathlib import Path
+
+    from jinja2 import Environment, FileSystemLoader
+
+    env = Environment(loader=FileSystemLoader(str(Path(__file__).resolve().parents[1] / "templates")))
+    macro = env.get_template("macros/admin_subprocess.html").module.render_admin_subprocess_profile_multi
+    field = {"key": "user_functions", "input_name": "user_function_keys", "label": "Funções administrativas",
+             "required": False, "css_class": "", "options": [("user", "USER"), ("legado", "LEGADO")]}
+    html = str(macro(field, ["legado"], all_option=False, item_label="função"))
+
+    assert "Todos os perfis" not in html
+    assert 'name="user_function_keys"' in html
+    assert 'value="legado" selected' in html
+    assert "Adicionar função" in html

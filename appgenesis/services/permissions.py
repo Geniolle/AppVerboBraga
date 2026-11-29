@@ -173,7 +173,7 @@ def is_entity_admin_v1(
     system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
     if str(system_type or "").strip().lower() != "legado":
         return False
-    allowed = resolve_allowed_menu_keys_v1(session, entity_id=entity_id, user_system_type="legado")
+    allowed = resolve_allowed_menu_keys_v1(session, entity_id=entity_id, user_system_type="legado", user_id=user_id)
     return bool(allowed) and "administrativo" in allowed
 
 

@@ -50,6 +50,16 @@ def normalize_profile_keys(raw_value: Any) -> list[str]:
     return keys
 
 
+def normalize_user_ids(raw_value: Any) -> list[int]:
+    ids: set[int] = set()
+    for item in list(raw_value or []) if not isinstance(raw_value, (str, int)) else [raw_value]:
+        try:
+            ids.add(int(item))
+        except (TypeError, ValueError):
+            continue
+    return sorted(ids)
+
+
 def list_active_profile_options(
     session: Any,
     auth_config: Any,
@@ -133,6 +143,8 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             "entity_number": str(item.get("entity_number") or ""),
             "created_at": str(item.get("created_at") or ""),
             "authorization_profiles": profile_keys,
+            # Utilizadores a quem a funcao foi atribuida diretamente (ficha do utilizador).
+            "user_ids": normalize_user_ids(item.get("user_ids")),
             "values": {
                 "label": label,
                 "visibility_scope_mode": scope_mode,
@@ -270,3 +282,87 @@ __all__ = [
     "FunctionsAdminRepository",
     "build_function_key",
 ]
+
+
+########################################################################################
+# Funcoes atribuidas diretamente a um utilizador (ficha do utilizador > Funcoes administrativas).
+# Guardadas em cada funcao (lista user_ids) nos dados da entidade, junto das proprias funcoes.
+# Regra de acesso: ver services/access_filter.py (atribuidas substituem a regra do Perfil no sistema).
+########################################################################################
+
+
+def actor_manages_only_member_functions_v1(entity_permissions: dict[str, Any] | None) -> bool:
+    """Admin de entidade (nao owner) so gere funcoes de membros (Perfil no sistema User)."""
+    permissions = entity_permissions or {}
+    return not permissions.get(
+        "can_manage_tenant_structure", permissions.get("can_manage_all_entities", False)
+    )
+
+
+def list_assignable_functions_v1(
+    session: Any,
+    entity_id: int | None,
+    *,
+    member_profiles_only: bool = False,
+) -> list[tuple[str, str]]:
+    """Funcoes ativas da entidade que podem ser atribuidas (admin de entidade: so funcoes de membros)."""
+    _menu_config, items = _load_functions(session, {"entity_id": entity_id})
+    options: list[tuple[str, str]] = []
+    for item in items:
+        key = str(item.get("key") or "").strip().lower()
+        if not key or _normalize_status(item.get("status")) != "ativo":
+            continue
+        if member_profiles_only and normalize_user_system_type_v1(item.get("system_profile")) != "default":
+            continue
+        options.append((key, str(item.get("label") or key)))
+    return options
+
+
+def get_user_function_keys_v1(session: Any, entity_id: int | None, user_id: int) -> list[str]:
+    _menu_config, items = _load_functions(session, {"entity_id": entity_id})
+    return [
+        str(item.get("key") or "").strip().lower()
+        for item in items
+        if int(user_id) in normalize_user_ids(item.get("user_ids")) and str(item.get("key") or "").strip()
+    ]
+
+
+def set_user_function_keys_v1(
+    session: Any,
+    entity_id: int | None,
+    user_id: int,
+    function_keys: list[str],
+    *,
+    allowed_keys: list[str],
+) -> tuple[bool, str]:
+    """Atribui ao utilizador exatamente function_keys, entre as funcoes que o ator pode gerir.
+
+    Funcoes fora de allowed_keys nao sao tocadas (um admin de entidade nao retira o que nao ve).
+    """
+    clean_keys = normalize_profile_keys(function_keys)
+    allowed = {str(key).strip().lower() for key in allowed_keys}
+    if len(set(clean_keys)) != len(clean_keys):
+        return False, "function_duplicate"
+    if any(key not in allowed for key in clean_keys):
+        return False, "function_not_allowed"
+
+    menu_config, items = _load_functions(session, {"entity_id": entity_id})
+    wanted = set(clean_keys)
+    changed = False
+    for item in items:
+        key = str(item.get("key") or "").strip().lower()
+        if key not in allowed:
+            continue
+        ids = normalize_user_ids(item.get("user_ids"))
+        has_user = int(user_id) in ids
+        if key in wanted and not has_user:
+            item["user_ids"] = sorted(ids + [int(user_id)])
+            changed = True
+        elif key not in wanted and has_user:
+            item["user_ids"] = [value for value in ids if value != int(user_id)]
+            changed = True
+    if not changed:
+        return True, "unchanged"
+    if not _store_functions(session, {"entity_id": entity_id}, menu_config, items):
+        return False, "menu_not_found"
+    return True, "saved"

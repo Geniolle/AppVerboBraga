@@ -10,6 +10,11 @@ from sqlalchemy.orm import Session
 
 from appgenesis.config.settings import settings
 from appgenesis.db.session import SessionLocal
+from appgenesis.admin_subprocesses.repositories.functions_repository import (
+    actor_manages_only_member_functions_v1,
+    list_assignable_functions_v1,
+    set_user_function_keys_v1,
+)
 from appgenesis.services.auth import is_admin_user
 from appgenesis.services.navigation_context import (
     build_post_save_return_url_v1,
@@ -85,6 +90,8 @@ def update_user(
     return_menu: str = Form(""),
     return_admin_tab: str = Form(""),
     return_target: str = Form(""),
+    user_function_keys: list[str] = Form([]),
+    user_function_keys_present: str = Form(""),
 ) -> RedirectResponse:
     clean_user_id = user_id.strip()
     clean_full_name = full_name.strip()
@@ -341,6 +348,37 @@ def update_user(
                         duplicate_link.status = MemberEntityStatus.INACTIVE.value
                     if duplicate_link.exit_date is None:
                         duplicate_link.exit_date = date.today()
+
+        # Funcoes administrativas atribuidas (so quando o bloco veio no formulario).
+        if _clean_optional_form_value_v1(user_function_keys_present) == "1" and selected_entity is not None:
+            assignable_functions = list_assignable_functions_v1(
+                session,
+                int(selected_entity.id),
+                member_profiles_only=actor_manages_only_member_functions_v1(entity_permissions),
+            )
+            functions_ok, _functions_reason = set_user_function_keys_v1(
+                session,
+                int(selected_entity.id),
+                int(user.id),
+                [value for value in user_function_keys if isinstance(value, str)]
+                if isinstance(user_function_keys, list)
+                else [],
+                allowed_keys=[key for key, _label in assignable_functions],
+            )
+            if not functions_ok:
+                session.rollback()
+                return RedirectResponse(
+                    url=build_return_url_v1(
+                        return_menu=return_menu,
+                        return_admin_tab=return_admin_tab,
+                        error="Funções administrativas inválidas para a entidade do utilizador.",
+                        default_menu="administrativo",
+                        default_admin_tab="utilizador",
+                        default_hash=edit_error_hash,
+                        user_edit_id=str(parsed_user_id),
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
 
         try:
             session.commit()

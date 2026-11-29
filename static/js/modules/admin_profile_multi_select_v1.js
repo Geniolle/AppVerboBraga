@@ -41,7 +41,7 @@
 
     const addBtn = fieldEl.querySelector("[data-admin-profile-multi-add]");
     if (addBtn && selects.length) {
-      const specificTotal = Math.max(0, selects[0].options.length - 2);
+      const specificTotal = Array.from(selects[0].options).filter((o) => o.value && o.value !== ALL_VALUE).length;
       const chosenSpecific = selects.filter((s) => s.value && s.value !== ALL_VALUE).length;
       addBtn.disabled = allChosen || chosenSpecific >= specificTotal;
     }

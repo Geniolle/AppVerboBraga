@@ -41,6 +41,25 @@ def _menu_section_by_key_v1(session: Any, entity_id: int | None) -> dict[str, st
     }
 
 
+def functions_for_user_v1(
+    functions: list[dict[str, Any]],
+    *,
+    user_id: int | None,
+    user_system_type: str,
+) -> list[dict[str, Any]]:
+    """Funcoes ativas que se aplicam ao utilizador.
+
+    Atribuidas diretamente ao utilizador (ficha do utilizador) substituem a regra do Perfil no
+    sistema; sem nenhuma atribuida, valem as funcoes com o mesmo Perfil no sistema.
+    """
+    active = [row for row in functions if row.get("status") == "ativo"]
+    if user_id is not None:
+        assigned = [row for row in active if int(user_id) in (row.get("user_ids") or [])]
+        if assigned:
+            return assigned
+    return [row for row in active if str(row.get("system_profile") or "") == user_system_type]
+
+
 def access_filter_enabled() -> bool:
     return os.getenv(ACCESS_FILTER_ENV_VAR, "0").strip().lower() in {"1", "true", "yes", "on"}
 
@@ -50,6 +69,7 @@ def resolve_allowed_menu_keys_v1(
     *,
     entity_id: int | None,
     user_system_type: str | None,
+    user_id: int | None = None,
 ) -> set[str] | None:
     """Menus permitidos ao utilizador, ou None quando nao ha filtro."""
     if not access_filter_enabled():
@@ -68,11 +88,7 @@ def resolve_allowed_menu_keys_v1(
     )
     profile_keys: set[str] = set()
     all_profiles = False
-    for function_row in functions:
-        if function_row.get("status") != "ativo":
-            continue
-        if str(function_row.get("system_profile") or "") != clean_system_type:
-            continue
+    for function_row in functions_for_user_v1(functions, user_id=user_id, user_system_type=clean_system_type):
         for key in function_row.get("authorization_profiles") or []:
             if key == ALL_PROFILES_VALUE:
                 all_profiles = True
@@ -113,6 +129,7 @@ def resolve_menu_actions_v1(
     entity_id: int | None,
     user_system_type: str | None,
     menu_key: str,
+    user_id: int | None = None,
 ) -> frozenset[str]:
     """Acoes permitidas no menu (exibir, editar, criar, eliminar).
 
@@ -135,11 +152,7 @@ def resolve_menu_actions_v1(
     )
     profile_keys: set[str] = set()
     all_profiles = False
-    for function_row in functions:
-        if function_row.get("status") != "ativo":
-            continue
-        if str(function_row.get("system_profile") or "") != clean_system_type:
-            continue
+    for function_row in functions_for_user_v1(functions, user_id=user_id, user_system_type=clean_system_type):
         for key in function_row.get("authorization_profiles") or []:
             if key == ALL_PROFILES_VALUE:
                 all_profiles = True

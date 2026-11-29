@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% from "macros/admin_subprocess.html" import render_admin_subprocess_state, render_admin_subprocess_form, render_admin_subprocess_tables with context %}
+{% from "macros/admin_subprocess.html" import render_admin_subprocess_state, render_admin_subprocess_form, render_admin_subprocess_tables, render_admin_subprocess_profile_multi with context %}
 {% from "macros/configurable_items_pagination.html" import render_configurable_items_pagination_footer %}
 {% from "macros/configurable_items_card.html" import render_configurable_list_card, render_configurable_form_card %}
 
@@ -820,6 +820,16 @@
                   </select>
                 </div>
               </div>
+              {% if user_edit_data.id and not user_readonly_mode and user_function_options %}
+              {# Funcoes atribuidas a este utilizador: substituem a regra do Perfil no sistema (ver access_filter). #}
+              <input type="hidden" name="user_function_keys_present" value="1">
+              {{ render_admin_subprocess_profile_multi(
+                {"key": "user_functions", "input_name": "user_function_keys", "label": "Funções administrativas", "required": false, "css_class": "user-functions-multi-v1", "options": user_function_options},
+                user_function_selected,
+                all_option=false,
+                item_label="função",
+              ) }}
+              {% endif %}
               <div class="form-action-row">
                 {% if not user_readonly_mode %}
                 <button type="submit" class="action-btn">Guardar</button>
