@@ -11,7 +11,11 @@ from sqlalchemy.orm import Session
 from appgenesis.config.settings import settings
 from appgenesis.db.session import SessionLocal
 from appgenesis.services.auth import is_admin_user
-from appgenesis.services.navigation_context import build_post_save_return_url_v1, build_return_url_v1
+from appgenesis.services.navigation_context import (
+    build_post_save_return_url_v1,
+    build_return_url_v1,
+    sanitize_admin_tab_v1,
+)
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.user_member import member_status_for_user_account_status
@@ -61,6 +65,13 @@ def _resolve_explicit_user_entity_v1(
         return None, "Entidade selecionada não existe ou está inativa."
     return entity, ""
 
+def _user_edit_return_hashes_v1(return_admin_tab: str) -> tuple[str, str]:
+    """(hash com erro, hash com sucesso). Editar em Administradores do sistema volta a essa aba."""
+    if sanitize_admin_tab_v1(return_admin_tab) == "admin_sistema":
+        return "#system-admins-card", "#admin-system-admins-card"
+    return "#edit-user-card", "#create-user-card"
+
+
 @router.post("/users/update", response_class=HTMLResponse)
 def update_user(
     request: Request,
@@ -82,6 +93,7 @@ def update_user(
     clean_account_status = account_status.strip().lower()
     clean_entity_id = entity_id.strip()
     raw_system_profile = _clean_optional_form_value_v1(system_profile)
+    edit_error_hash, edit_success_hash = _user_edit_return_hashes_v1(return_admin_tab)
 
     if not clean_user_id.isdigit():
         return RedirectResponse(
@@ -258,7 +270,7 @@ def update_user(
                     error=" ".join(errors),
                     default_menu="administrativo",
                     default_admin_tab="utilizador",
-                    default_hash="#edit-user-card",
+                    default_hash=edit_error_hash,
                     user_edit_id=str(parsed_user_id),
                 ),
                 status_code=status.HTTP_303_SEE_OTHER,
@@ -289,7 +301,7 @@ def update_user(
                         error=admin_state_error,
                         default_menu="administrativo",
                         default_admin_tab="utilizador",
-                        default_hash="#edit-user-card",
+                        default_hash=edit_error_hash,
                         user_edit_id=str(parsed_user_id),
                     ),
                     status_code=status.HTTP_303_SEE_OTHER,
@@ -341,7 +353,7 @@ def update_user(
                     error="Não foi possível atualizar utilizador.",
                     default_menu="administrativo",
                     default_admin_tab="utilizador",
-                    default_hash="#edit-user-card",
+                    default_hash=edit_error_hash,
                     user_edit_id=str(parsed_user_id),
                 ),
                 status_code=status.HTTP_303_SEE_OTHER,
@@ -354,7 +366,7 @@ def update_user(
             success="Utilizador atualizado com sucesso.",
             default_menu="administrativo",
             default_admin_tab="utilizador",
-            default_hash="#create-user-card",
+            default_hash=edit_success_hash,
         ),
         status_code=status.HTTP_303_SEE_OTHER,
     )

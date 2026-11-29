@@ -22,8 +22,12 @@
     if (!subprocessKey) {
       return null;
     }
+    const cleanKey = subprocessKey.replace(/['"\\]/g, "");
+    // O formulario do proprio subprocesso, ou um partilhado que o declare (ex.: Administradores do
+    // sistema usam o formulario de Utilizador: data-admin-inline-edit-for="admin_sistema").
     return global.document.querySelector(
-      FORM_SELECTOR + "[data-admin-subprocess='" + subprocessKey.replace(/['"\\]/g, "") + "']"
+      FORM_SELECTOR + "[data-admin-subprocess='" + cleanKey + "'], " +
+      FORM_SELECTOR + "[data-admin-inline-edit-for~='" + cleanKey + "']"
     );
   }
 

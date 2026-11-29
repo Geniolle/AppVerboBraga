@@ -638,6 +638,9 @@ ADMIN_SISTEMA_CONFIG = replace(
     singular_label="Administrador do sistema",
     plural_label="Administradores do sistema",
     default_target="system-admins-card",
+    # Editar fica na aba Administradores do sistema; o formulario partilhado (#edit-user-card) abre
+    # por baixo da linha pelo editor inline (data-admin-inline-edit-for="admin_sistema").
+    edit_target="system-admins-card",
     create_title="Criar administrador do sistema",
     active_title="Administradores do sistema ativos",
     inactive_title="Administradores do sistema inativos",
