@@ -849,3 +849,8 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 #system-admins-create-collapse > summary.system-admins-inline-create-trigger {
   display: none !important;
 }
+
+/* O formulario vive dentro do card ativo: fechado, o bloco de criacao nao ocupa espaco (so o + o abre). */
+#system-admins-card:has(#system-admins-create-collapse:not([open])) {
+  display: none !important;
+}
