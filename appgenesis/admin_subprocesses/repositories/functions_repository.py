@@ -173,6 +173,8 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         system_profile = str(payload.get("system_profile") or "").strip().lower()
         if system_profile not in ALLOWED_USER_SYSTEM_TYPES:
             return False, "system_profile_required", ""
+        if system_profile == "owner":
+            return False, "system_profile_admin_not_allowed", ""
         # Admin de entidade (nao owner) so gere funcoes de membros: nao pode dar-se mais acesso.
         member_profiles_only = bool((context or {}).get("member_profiles_only"))
         if member_profiles_only and system_profile != "default":
