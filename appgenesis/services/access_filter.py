@@ -25,9 +25,20 @@ from appgenesis.admin_subprocesses.repositories.functions_repository import (
 )
 from appgenesis.models import Entity
 from appgenesis.services.access_actions import ALL_ACTIONS, normalize_actions
+from appgenesis.services.profile import parse_all_menus_origin_v1
 
 ACCESS_FILTER_ENV_VAR = "APPGENESIS_ACCESS_FILTER_V1"
 OWNER_SYSTEM_TYPE = "owner"
+
+
+def _menu_section_by_key_v1(session: Any, entity_id: int | None) -> dict[str, str]:
+    """Sessao de cada menu da entidade (para perfis 'Todos os menus' de uma sessao)."""
+    from appgenesis.menu_settings import get_sidebar_menu_settings
+
+    return {
+        str(row.get("key") or "").strip().lower(): str(row.get("sidebar_section_key") or "").strip().lower()
+        for row in get_sidebar_menu_settings(session, entity_id)
+    }
 
 
 def access_filter_enabled() -> bool:
@@ -79,13 +90,19 @@ def resolve_allowed_menu_keys_v1(
         },
     )
     allowed: set[str] = set()
+    section_by_menu: dict[str, str] | None = None
     for profile_row in profile_rows:
         if profile_row.get("status") != "ativo":
             continue
         if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
             continue
         menu_origin = str(profile_row.get("menu_origin") or "").strip().lower()
-        if menu_origin:
+        all_menus_section = parse_all_menus_origin_v1(menu_origin)
+        if all_menus_section:
+            if section_by_menu is None:
+                section_by_menu = _menu_section_by_key_v1(session, entity_id)
+            allowed.update(key for key, section in section_by_menu.items() if section == all_menus_section)
+        elif menu_origin:
             allowed.add(menu_origin)
     return allowed
 
@@ -139,13 +156,21 @@ def resolve_menu_actions_v1(
         },
     )
     clean_menu_key = str(menu_key or "").strip().lower()
+    menu_section: str | None = None
     actions: set[str] = set()
     for profile_row in profile_rows:
         if profile_row.get("status") != "ativo":
             continue
         if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
             continue
-        if str(profile_row.get("menu_origin") or "").strip().lower() != clean_menu_key:
+        menu_origin = str(profile_row.get("menu_origin") or "").strip().lower()
+        all_menus_section = parse_all_menus_origin_v1(menu_origin)
+        if all_menus_section:
+            if menu_section is None:
+                menu_section = _menu_section_by_key_v1(session, entity_id).get(clean_menu_key, "")
+            if all_menus_section != menu_section:
+                continue
+        elif menu_origin != clean_menu_key:
             continue
         actions.update(normalize_actions(profile_row.get("authorization_level")))
     return frozenset(actions)
