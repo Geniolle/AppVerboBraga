@@ -1,0 +1,7 @@
+[Unit]
+Description=AppGenesis - alerta por email de falha do backup diario
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/opt/appgenesis/app/scripts/operations/prod_backup_alert.sh appgenesis-backup-diario.service

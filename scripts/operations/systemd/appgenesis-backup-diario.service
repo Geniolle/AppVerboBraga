@@ -2,6 +2,7 @@
 Description=AppGenesis - backup diario da BD de producao
 Wants=docker.service
 After=docker.service
+OnFailure=appgenesis-backup-alerta.service
 
 [Service]
 Type=oneshot
