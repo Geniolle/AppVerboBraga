@@ -75,6 +75,10 @@
         {% if field.required %}required{% endif %}
         {% if field.locked %}disabled{% endif %}
       >
+        {% if value and value not in (field.options | map('first') | list) %}
+          {# Valor antigo fora das opcoes: obriga a escolher, em vez de cair na primeira opcao. #}
+          <option value="" selected disabled hidden></option>
+        {% endif %}
         {% for option_value, option_label in field.options %}
           {% set _is_selected = value == option_value %}
           <option value="{{ option_value }}" {% if _option_groups %}data-group="{{ _option_groups.get(option_value, '') }}"{% endif %} {% if _is_selected %}selected{% endif %}>{{ option_label }}</option>

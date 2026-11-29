@@ -36,6 +36,7 @@ _FUNCTIONS_ERROR_MESSAGES = {
     "not_found": "Função não encontrada.",
     "active_function": "Só é possível eliminar funções inativas.",
     "system_profile_required": "Escolha o perfil no sistema da função.",
+    "system_profile_admin_not_allowed": "O Admin vê todos os menus e não usa funções. Escolha User, Super User ou Legado.",
     "profile_required": "Escolha pelo menos um perfil de autorização.",
     "profile_duplicate": "Cada perfil de autorização só pode ser escolhido uma vez.",
     "profile_not_found": "Perfil de autorização inválido ou inativo.",

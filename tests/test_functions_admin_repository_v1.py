@@ -233,9 +233,43 @@ def test_save_requires_system_profile():
 def test_saved_function_exposes_system_profile_label():
     session = _FakeSession({1: {}})
     payload = _payload("Diretor")
-    payload["system_profile"] = "owner"
+    payload["system_profile"] = "legado"
     ok, _reason, key = _repo().save_row(session, payload, context=CONTEXT)
     assert ok is True
     row = next(r for r in _repo().list_rows(session, context=CONTEXT) if r["key"] == key)
-    assert row["system_profile"] == "owner"
-    assert row["system_profile_label"] == "Admin"
+    assert row["system_profile"] == "legado"
+    assert row["system_profile_label"] == "Legado"
+
+
+def test_save_refuses_admin_system_profile():
+    # O Admin (owner) nao passa pelo filtro de acesso: uma funcao com esse perfil nunca seria usada.
+    payload = _payload("Diretor")
+    payload["system_profile"] = "owner"
+    ok, reason, _ = _repo().save_row(_FakeSession({1: {}}), payload, context=CONTEXT)
+    assert (ok, reason) == (False, "system_profile_admin_not_allowed")
+
+
+def test_functions_form_has_no_admin_system_profile_option():
+    from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
+
+    field = next(f for f in FUNCTIONS_ADMIN_CONFIG.fields if f.key == "system_profile")
+    assert [value for value, _label in field.options] == ["default", "super_user", "legado"]
+
+
+def test_select_with_stale_value_forces_a_new_choice():
+    from jinja2 import Environment, FileSystemLoader
+    from pathlib import Path
+
+    from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
+
+    field = next(f for f in FUNCTIONS_ADMIN_CONFIG.fields if f.key == "system_profile")
+    env = Environment(loader=FileSystemLoader(str(Path(__file__).resolve().parents[1] / "templates")))
+    macro = env.get_template("macros/admin_subprocess.html").module.render_admin_subprocess_field
+
+    stale = str(macro(field, "owner"))
+    assert '<option value="" selected disabled hidden></option>' in stale
+    assert "Admin" not in stale
+
+    current = str(macro(field, "legado"))
+    assert 'value="" selected' not in current
+    assert 'value="legado"  selected' in current or 'value="legado" selected' in current
