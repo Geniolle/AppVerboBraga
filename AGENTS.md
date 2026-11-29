@@ -2,6 +2,83 @@
 
 Estas regras são obrigatórias para qualquer alteração no projeto AppGenesis.
 
+## 0) Base de conhecimento (ler primeiro)
+
+Resumo do projeto e de onde ele corre. Manter esta secção atualizada sempre que mudar servidor, domínio, stack ou estrutura. Os detalhes de operação ficam em `docs/operations/production-deploy.md`.
+
+### 0.1 O que é
+
+- **AppGenesis** (repositório `Geniolle/AppVerboBraga`, branch `master`): SaaS modular para igrejas, multi-entidade (cada igreja é uma entidade, identificada pelo **Nº da entidade**, `entity_number`; o `id` é interno).
+- **Site público** `https://verbodavidabraga.pt`: landing da Igreja Verbo da Vida Braga, departamentos (`/departamentos/<slug>`), Verbo Shop, dízimos e agenda (`/api/eventos-agenda`).
+- **Painel** (`/login` e depois `/users/new?menu=...`): Meus dados, Agenda, processos dinâmicos configuráveis (formulários e listas definidos em Administrativo > Menu), Administrativo (entidades, utilizadores, perfis de autorização, dados da empresa), Definições (sessões, menus, departamentos).
+- **Módulos pagos** por entidade: `app_modules` + `entity_module_entitlements` (ver secção 9 e `docs/module-access.md`). Código em `appgenesis/modules/` (`core/`, `treasury/`).
+
+### 0.2 Stack e estrutura
+
+- Python 3.12, FastAPI, SQLAlchemy 2, Alembic (`migrations/`), Jinja2 (`templates/`), PostgreSQL 16, JavaScript sem framework (`static/js/new_user/*.js` carregados por ordem + `static/js/modules/`), CSS em `static/css/new_user/` (a ordem importa).
+- Entrypoint: `appgenesis.web_app:app` (`uvicorn appgenesis.web_app:app`); fábrica em `appgenesis/app.py`.
+- Código: `appgenesis/` (`config/`, `db/`, `models/`, `routes/`, `services/`, `repositories/`, `domains/`, `admin_subprocesses/`, `process_settings/`, `modules/`, `web/`, `i18n/`). Scripts em `scripts/` (ver `docs/operations/scripts-runbook.md`). Testes em `tests/`.
+- Configuração por variáveis de ambiente (`appgenesis/config/settings.py`): `DATABASE_URL`, `APP_SECRET_KEY`, `ADMIN_LOGIN_EMAIL`/`ADMIN_LOGIN_PASSWORD`, WhatsApp, OAuth. **Nunca usar o `.env` local**: aponta para uma BD remota (Neon). Para testar localmente, usar uma BD local descartável.
+- Assets versionados por `ASSET_VERSION` (`appgenesis/services/static_assets.py`, hora de arranque do servidor).
+
+### 0.3 Ambientes
+
+| Ambiente | Onde | Como correr |
+|---|---|---|
+| Local (dev) | PC, `docker compose up -d --build` | `docker compose exec web ...` (secção 2) |
+| CI | GitHub Actions (`.github/workflows/ci.yml`): job `test` (pytest sem Selenium, pyflakes, `node --check`) e job `browser` (Postgres vazio, `scripts/ci_seed_browser.py`, Chrome headless) | automático em cada PR |
+| Produção | servidor **Genesys** (abaixo) | `sudo docker compose -f docker-compose.prod.yml ...` |
+
+### 0.4 Servidores (qual aceder)
+
+**Produção do AppGenesis = só o servidor Genesys.** O domínio `verbodavidabraga.pt` (e `www`) aponta para ele.
+
+| Campo | Valor |
+|---|---|
+| Nome na Oracle | `Genesys` (hostname `genesys`), Oracle Cloud, região `uk-london-1` (UK South, London), VM.Standard.A1.Flex, Ubuntu 24.04 |
+| IP público | `141.147.76.187` |
+| SSH | `ssh -i Servidor/ssh-Genesys-chavekey-2026-11-12.key -o IdentitiesOnly=yes ubuntu@141.147.76.187` (utilizador `ubuntu`; `opc` é recusado) |
+| Chave | `Servidor/ssh-Genesys-chavekey-2026-11-12.key` no repositório local: **nunca commitar nem copiar para fora**. A outra chave da pasta (`ssh-Genesys-key-...`) não é a de login |
+| App | `/opt/appgenesis/app` (clone do `master`), compose `docker-compose.prod.yml` |
+| Contentores | `appverbobraga-web-prod` (porta 8000, `GET /health`) e `appverbobraga-db-prod` (Postgres 16, BD `app_igreja`, utilizador `appgenesis`). Docker só com `sudo` |
+| Volumes | `app_pg_data_prod` (BD), `app_entities_prod`, `app_profile_photos_prod`, `app_agenda_prod` (uploads e `eventos.json`). Os estáticos do código vêm da imagem |
+| Backups | `~/backups/`: `appgenesis-prod-pre-*` (manuais, antes de cada deploy) e `appgenesis-prod-diario-*` (automáticos às 03:00 de Lisboa, últimos 30) |
+
+**Não confundir:**
+
+- `instance-20261013-1004` (`140.238.123.30`, E2.1.Micro Always Free) está na mesma conta Oracle mas **não é do AppGenesis** (é de outro projeto do workspace, provavelmente Tesouraria-SOMA). Nunca fazer deploy do AppGenesis lá.
+- IPs antigos **desativados, não usar**: `132.226.134.7` (utilizador `opc`, AppExtrato) e `145.241.202.16`. Ainda aparecem nos ficheiros históricos da raiz (`DNS_*`, `GO_LIVE_STATUS.md`, `OVH_*`, `APPEXTRATO_*`, `MISSION5_*`).
+
+### 0.5 Recursos na Oracle Cloud (conta `Geniolle`, região `uk-london-1`)
+
+- Bucket privado `appgenesis-backups` (namespace `lrytchn6bhcw`): cópia externa dos backups diários em `diario/`, últimos 30.
+- Dynamic group `appgenesis-backup-dg` (só a instância Genesys) e policy `appgenesis-backup-policy` (na raiz): `manage objects` só no bucket `appgenesis-backups` e `use ons-topics` só no compartimento `appgenesis-alertas`.
+- Compartimento `appgenesis-alertas` com o tópico `appgenesis-backup-alertas` (subscrição por email): avisa quando o backup diário falha.
+- O servidor autentica-se como instância (instance principal): não há chaves da Oracle no servidor. CLI em `/home/ubuntu/.oci-cli-venv`.
+
+### 0.6 Operação (resumo)
+
+- **Deploy**: backup da BD, `git pull --ff-only` em `/opt/appgenesis/app`, `sudo docker compose -f docker-compose.prod.yml build web` e `up -d web`; depois confirmar `GET /health` 200, login 200, contentor `healthy` e logs sem erros. Detalhe em `docs/operations/production-deploy.md`.
+- **Backup diário**: timer systemd `appgenesis-backup-diario.timer` corre `scripts/operations/prod_daily_backup.sh` (local + bucket); se falhar, `appgenesis-backup-alerta.service` envia email.
+- **Dados em produção**: alterações pontuais só com backup antes e registo no PR/roadmap. Seeds só com estrutura, nunca dados pessoais. Nunca imprimir passwords.
+
+### 0.7 Mapa da documentação
+
+| Documento | Estado | Para quê |
+|---|---|---|
+| `AGENTS.md` | atual | regras do projeto (este ficheiro) |
+| `README.md` | atual | estrutura e arranque local |
+| `docs/operations/production-deploy.md` | atual | servidor, deploy, backups, alertas, certificados |
+| `docs/operations/scripts-runbook.md` | atual | scripts operacionais |
+| `docs/refactor-roadmap.md` | atual | etapas de refatoração e registo de execução |
+| `docs/documentacao-tecnica-plano-refatoracao.md`, `docs/architecture-guidelines.md`, `docs/refactoring/` | atual / histórico | arquitetura e histórico das refatorações |
+| `docs/specs/`, `docs/features/`, `docs/module-access.md`, `docs/ui-style-guide.md`, `docs/WEBSITE_MODERNIZACAO_2026.md` | atual | especificações e padrões de UI |
+| `gsd/` | histórico (até 2026-07) | planeamento GSD: estado, decisões, ADRs, tarefas |
+| `AGENT_HANDOFF.md` | histórico (até 2026-07) | notas de passagem entre sessões |
+| `PLAN-SANITY.md` | histórico (2026-08) | missão de preparação de produção e landing |
+| `APPEXTRATO_LOG_FIX_REPORT.md`, `MISSION5_APPEXTRATO_LOG_ROOT_CAUSE_COMPLETE.md`, `DNS_AUDIT_*.md`, `DNS_SETUP_INSTRUCTIONS.md`, `GO_LIVE_STATUS.md`, `OVH_*.md` | **obsoleto** (2026-08, servidor antigo `132.226.134.7`) | não seguir: IPs e caminhos desatualizados |
+| `soma_cartao_ocr/` | outro projeto (SOMA, OCR de extratos) | não faz parte do AppGenesis |
+
 ## 1) Objetivo do projeto
 
 O AppGenesis é uma aplicação SaaS modular para igrejas.
