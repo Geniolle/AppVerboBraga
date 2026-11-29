@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from appgenesis.web.templates import templates
 
@@ -191,6 +191,21 @@ async def departamento_page(request: Request, slug: str):
     return templates.TemplateResponse(
         request, "departamento.html", {"request": request, "d": departamento}
     )
+
+
+@router.get("/robots.txt")
+async def robots_txt():
+    body = "User-agent: *\nAllow: /\nSitemap: https://verbodavidabraga.pt/sitemap.xml\n"
+    return Response(body, media_type="text/plain; charset=utf-8")
+
+
+@router.get("/sitemap.xml")
+async def sitemap_xml():
+    base = "https://verbodavidabraga.pt"
+    paths = ["/", "/dizimos-e-ofertas"] + [f"/departamentos/{d['slug']}" for d in DEPARTAMENTOS]
+    urls = "".join(f"  <url><loc>{base}{p}</loc></url>\n" for p in paths)
+    body = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
+    return Response(body, media_type="application/xml; charset=utf-8")
 
 
 @router.get("/api/eventos-agenda")
