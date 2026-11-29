@@ -29,6 +29,8 @@ ssh -i <caminho-da-chave> -o BatchMode=yes ubuntu@141.147.76.187
 - Timer systemd `appgenesis-backup-diario.timer` corre todos os dias às 03:00 (Europe/Lisbon; o servidor está em UTC). `Persistent=true` corre o backup em falta se o servidor esteve desligado.
 - Executa `scripts/operations/prod_daily_backup.sh` como `ubuntu`: `pg_dump` completo de `app_igreja` via `docker exec`, `gzip -t`, rejeita ficheiros sem tabelas.
 - Retenção: mantém os 30 diários mais recentes (`appgenesis-prod-diario-*`). Os backups manuais `pre-*` nunca são apagados pelo script.
+- Cópia externa: cada backup diário é enviado para o bucket privado `appgenesis-backups` (Oracle Object Storage, `uk-london-1`, namespace `lrytchn6bhcw`) como `diario/<ficheiro>`; o bucket também guarda os 30 mais recentes. Autenticação por instance principal: não há chaves nem passwords no servidor. Na Oracle: dynamic group `appgenesis-backup-dg` (regra `instance.id = '<OCID da instância>'`) e policy `appgenesis-backup-policy` na raiz: `Allow dynamic-group appgenesis-backup-dg to manage objects in tenancy where target.bucket.name = 'appgenesis-backups'`. CLI em `/home/ubuntu/.oci-cli-venv` (`python3 -m venv` + `pip install oci-cli`). Se o envio falhar, o backup local fica e o serviço termina com erro (ver `journalctl`).
+- Descarregar do bucket: `/home/ubuntu/.oci-cli-venv/bin/oci os object get --auth instance_principal --bucket-name appgenesis-backups --name diario/<ficheiro> --file <destino>` (ou pela consola da Oracle).
 - Unidades versionadas em `scripts/operations/systemd/`. Instalar ou atualizar:
 
 ```bash
