@@ -706,6 +706,7 @@ def _apply_actor_access_filter_v1(
         session,
         entity_id=selected_entity_id,
         user_system_type=getattr(actor_user, "system_type", ""),
+        user_id=actor_user_id,
     )
     if allowed_menu_keys is None:
         return visible_sidebar_menu_keys

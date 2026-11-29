@@ -1640,6 +1640,15 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 6. Não criar documentos novos para o mesmo assunto; atualizar os existentes.
 7. Mudanças de dados em produção (SQL pontual) devem ser registadas no PR e no roadmap, com contagem antes e depois.
 
+## Regra de acesso: funções administrativas (com o filtro APPGENESIS_ACCESS_FILTER_V1 ligado)
+
+- Admin (`owner`) não passa pelo filtro: vê todos os menus. Por isso as Funções não têm a opção "Admin" no Perfil no sistema.
+- Funções **atribuídas ao utilizador** (ficha do utilizador › Funções administrativas, +/−) substituem a regra seguinte. Ficam guardadas em cada função (`user_ids`) nos dados da entidade.
+- Sem nenhuma função atribuída, aplicam-se as funções ativas da entidade com o mesmo **Perfil no sistema** do utilizador.
+- A função dá os **Perfis de autorização**; cada perfil dá um menu (ou "Todos os menus" de uma sessão) e as ações.
+- Admin de entidade (não owner) só vê, atribui e retira funções de membros (Perfil no sistema User); não mexe nas restantes.
+- Código: `services/access_filter.py` (`functions_for_user_v1`), `functions_repository.py` (`list_assignable_functions_v1`, `get_user_function_keys_v1`, `set_user_function_keys_v1`).
+
 ## Regra global: rodapé de paginação "Mais / Menos"
 
 - Toda tabela ou lista paginada (administrativa, lista de processo ou editor de configuração) usa o rodapé "Mais / Menos": seletor 5/10/20/50 à esquerda, "Mais" e `[ visíveis / total ]` no centro, "Menos" à direita.

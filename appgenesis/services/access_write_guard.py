@@ -65,6 +65,7 @@ def write_denied_for_path(request: Request, menu_key: str, required_any: tuple[s
             entity_id=get_session_entity_id(request),
             user_system_type=getattr(user, "system_type", ""),
             menu_key=menu_key,
+            user_id=current_user["id"],
         )
         return not any(action in actions for action in required_any)
 

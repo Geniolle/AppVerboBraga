@@ -14,6 +14,11 @@ from fastapi.responses import (
 from sqlalchemy import select
 
 # APPGENESIS_ADMIN_SUBPROCESS_PAGE_IMPORTS_V2_START
+from appgenesis.admin_subprocesses.repositories.functions_repository import (
+    actor_manages_only_member_functions_v1,
+    get_user_function_keys_v1,
+    list_assignable_functions_v1,
+)
 from appgenesis.admin_subprocesses.registry import (
     ADMIN_SISTEMA_CONFIG,
     ENTIDADE_CONFIG,
@@ -493,6 +498,7 @@ def _menu_missing_actions_v1(session: Any, request: Request, resolved_menu: str)
         entity_id=get_session_entity_id(request),
         user_system_type=getattr(user, "system_type", ""),
         menu_key=resolved_menu,
+        user_id=current_user["id"],
     )
     return [action for action in ALL_ACTIONS if action not in allowed]
 
@@ -670,6 +676,22 @@ def new_user_page(
             parsed_user_edit_id,
             allowed_entity_ids=entity_permissions["allowed_entity_ids"],
         )
+        # Funcoes administrativas atribuidas ao utilizador em edicao (ativas da entidade dele).
+        user_function_options: list[tuple[str, str]] = []
+        user_function_selected: list[str] = []
+        _user_edit_entity_id = str(user_edit_data.get("entity_id") or "")
+        if user_edit_data.get("id") and _user_edit_entity_id.isdigit():
+            user_function_options = list_assignable_functions_v1(
+                session,
+                int(_user_edit_entity_id),
+                member_profiles_only=actor_manages_only_member_functions_v1(entity_permissions),
+            )
+            _assignable_keys = {key for key, _label in user_function_options}
+            user_function_selected = [
+                key
+                for key in get_user_function_keys_v1(session, int(_user_edit_entity_id), int(user_edit_data["id"]))
+                if key in _assignable_keys
+            ]
 
         selected_entity_number: int | None = None
         if selected_entity_id is not None:
@@ -1227,6 +1249,8 @@ def new_user_page(
         "entity_form_data": get_entity_form_defaults(),
         "entity_edit_data": entity_edit_data,
         "user_edit_data": user_edit_data,
+        "user_function_options": user_function_options,
+        "user_function_selected": user_function_selected,
         "entity_readonly_mode": bool(entity_readonly_mode),
         "user_readonly_mode": bool(user_readonly_mode),
         "current_user": current_user,
