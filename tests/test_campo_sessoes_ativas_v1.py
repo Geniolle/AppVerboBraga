@@ -52,7 +52,26 @@ def test_menu_options_carry_their_sidebar_section_for_dependent_filter():
     )
     by_value = {option["value"]: option["section"] for option in options}
 
-    assert by_value == {"empresa": "dados_gerais", "home": "geral"}
+    # Cada sessao ganha a opcao 'Todos os menus' (todos@<sessao>) antes dos seus menus.
+    assert by_value == {
+        "todos@dados_gerais": "dados_gerais",
+        "empresa": "dados_gerais",
+        "todos@geral": "geral",
+        "home": "geral",
+    }
+    assert [option["value"] for option in options] == ["todos@dados_gerais", "empresa", "todos@geral", "home"]
+    assert options[0]["label"] == "Todos os menus"
+
+
+def test_all_menus_option_has_only_the_all_headers_tab():
+    from appgenesis.services.profile import resolve_active_tab_options_v1
+
+    options = resolve_active_tab_options_v1(
+        [{"key": "home", "label": "Home", "is_active": True, "is_deleted": False, "sidebar_section_key": "geral"}]
+    )
+    all_menus_tabs = [option for option in options if option["menu"] == "todos@geral"]
+
+    assert all_menus_tabs == [{"value": "todos@geral:todos", "label": "Todos os cabeçalhos", "menu": "todos@geral"}]
 
 
 def test_menu_origin_filter_script_is_wired_into_page():

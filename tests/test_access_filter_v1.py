@@ -104,3 +104,30 @@ def test_all_actions_without_filter(monkeypatch):
     monkeypatch.delenv(af.ACCESS_FILTER_ENV_VAR, raising=False)
     actions = af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="x")
     assert actions == set(af.ALL_ACTIONS)
+
+
+# "Todos os menus" de uma sessao: o perfil vale para todos os menus dessa sessao.
+ALL_MENUS_PROFILES = [
+    {"key": "igreja_toda", "status": "ativo", "menu_origin": "todos@igreja", "authorization_level": "v2:exibir,criar"},
+]
+SECTION_BY_MENU = {"membresia": "igreja", "musicas": "igreja", "home": "geral", "entradas": "tesouraria"}
+
+
+@pytest.fixture
+def all_menus(monkeypatch):
+    monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
+    monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: [
+        {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["igreja_toda"]},
+    ])
+    monkeypatch.setattr(af.AuthorizationProfileAdminRepository, "list_rows", lambda self, session, context=None: ALL_MENUS_PROFILES)
+    monkeypatch.setattr(af, "_menu_section_by_key_v1", lambda session, entity_id: SECTION_BY_MENU)
+
+
+def test_all_menus_profile_allows_every_menu_of_its_section_only(all_menus):
+    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default")
+    assert allowed == {"membresia", "musicas"}
+
+
+def test_all_menus_profile_gives_its_actions_only_inside_its_section(all_menus):
+    assert af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="musicas") == {"exibir", "criar"}
+    assert af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="entradas") == frozenset()

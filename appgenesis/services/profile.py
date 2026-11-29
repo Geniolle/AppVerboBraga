@@ -497,6 +497,24 @@ def _normalize_visible_sidebar_menu_keys_for_list_resolver_v1(
     }
 
 
+# Menu de origem "Todos os menus" de uma sessao (perfil de autorizacao): vale para todos os
+# menus dessa sessao. As chaves de menu nao tem "@", por isso o valor nao colide com um menu.
+ALL_MENUS_ORIGIN_PREFIX_V1 = "todos@"
+ALL_MENUS_ORIGIN_LABEL_V1 = "Todos os menus"
+
+
+def build_all_menus_origin_v1(section_key: Any) -> str:
+    return f"{ALL_MENUS_ORIGIN_PREFIX_V1}{_normalize_process_list_source_key_v1(section_key)}"
+
+
+def parse_all_menus_origin_v1(menu_origin: Any) -> str:
+    """Sessao de um menu de origem 'Todos os menus', ou '' se for um menu concreto."""
+    clean_value = _normalize_process_list_source_key_v1(menu_origin)
+    if clean_value.startswith(ALL_MENUS_ORIGIN_PREFIX_V1):
+        return clean_value[len(ALL_MENUS_ORIGIN_PREFIX_V1):]
+    return ""
+
+
 def resolve_active_menu_options_v1(
     sidebar_menu_settings: list[dict[str, Any]] | None,
 ) -> list[dict[str, str]]:
@@ -509,9 +527,23 @@ def resolve_active_menu_options_v1(
         sidebar_menu_settings=settings,
         visible_sidebar_menu_keys=set(),
     )
+    result: list[dict[str, str]] = []
+    sections_with_all_option: set[str] = set()
     for option in options:
-        option["section"] = section_by_menu.get(option["value"], "")
-    return options
+        section = section_by_menu.get(option["value"], "")
+        option["section"] = section
+        # 'Todos os menus' de cada sessao, antes do primeiro menu dessa sessao.
+        if section and section not in sections_with_all_option:
+            sections_with_all_option.add(section)
+            result.append(
+                {
+                    "value": build_all_menus_origin_v1(section),
+                    "label": ALL_MENUS_ORIGIN_LABEL_V1,
+                    "section": section,
+                }
+            )
+        result.append(option)
+    return result
 
 
 def resolve_active_tab_options_v1(
@@ -531,6 +563,8 @@ def resolve_active_tab_options_v1(
                 "menu": menu_key,
             }
         )
+        if parse_all_menus_origin_v1(menu_key):
+            continue
         tabs = resolve_process_tabs_v1(menu_key, sidebar_menu_settings or [])
         for tab in tabs:
             options.append(
