@@ -47,7 +47,7 @@ Resumo do projeto e de onde ele corre. Manter esta secção atualizada sempre qu
 **Não confundir:**
 
 - `instance-20261013-1004` (`140.238.123.30`, E2.1.Micro Always Free) está na mesma conta Oracle mas **não é do AppGenesis** (é de outro projeto do workspace, provavelmente Tesouraria-SOMA). Nunca fazer deploy do AppGenesis lá.
-- IPs antigos **desativados, não usar**: `132.226.134.7` (utilizador `opc`, AppExtrato) e `145.241.202.16`. Ainda aparecem nos ficheiros históricos da raiz (`DNS_*`, `GO_LIVE_STATUS.md`, `OVH_*`, `APPEXTRATO_*`, `MISSION5_*`).
+- IPs antigos **desativados, não usar**: `132.226.134.7` (utilizador `opc`, AppExtrato) e `145.241.202.16`. Os documentos de agosto de 2026 sobre esse servidor (DNS/OVH/AppExtrato) foram apagados em 2026-11-29; ficam só no histórico do Git.
 
 ### 0.5 Recursos na Oracle Cloud (conta `Geniolle`, região `uk-london-1`)
 
@@ -76,8 +76,6 @@ Resumo do projeto e de onde ele corre. Manter esta secção atualizada sempre qu
 | `gsd/` | histórico (até 2026-07) | planeamento GSD: estado, decisões, ADRs, tarefas |
 | `AGENT_HANDOFF.md` | histórico (até 2026-07) | notas de passagem entre sessões |
 | `PLAN-SANITY.md` | histórico (2026-08) | missão de preparação de produção e landing |
-| `APPEXTRATO_LOG_FIX_REPORT.md`, `MISSION5_APPEXTRATO_LOG_ROOT_CAUSE_COMPLETE.md`, `DNS_AUDIT_*.md`, `DNS_SETUP_INSTRUCTIONS.md`, `GO_LIVE_STATUS.md`, `OVH_*.md` | **obsoleto** (2026-08, servidor antigo `132.226.134.7`) | não seguir: IPs e caminhos desatualizados |
-| `soma_cartao_ocr/` | outro projeto (SOMA, OCR de extratos) | não faz parte do AppGenesis |
 
 ## 1) Objetivo do projeto
 
