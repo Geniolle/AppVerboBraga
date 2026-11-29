@@ -199,6 +199,14 @@ async def robots_txt():
     return Response(body, media_type="text/plain; charset=utf-8")
 
 
+INDEXNOW_KEY = "0681d2c9e9f543dcb65ed95fb125e187"
+
+
+@router.get(f"/{INDEXNOW_KEY}.txt")
+async def indexnow_key_file():
+    return Response(INDEXNOW_KEY, media_type="text/plain; charset=utf-8")
+
+
 @router.get("/sitemap.xml")
 async def sitemap_xml():
     base = "https://verbodavidabraga.pt"
