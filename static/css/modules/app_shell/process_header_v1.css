@@ -255,3 +255,23 @@
 }
 
 /* APPGENESIS_PROCESS_HEADER_V1_END */
+
+/* Cabecalho do processo (breadcrumb, titulo e abas) fixo no topo: so o conteudo abaixo desloca.
+   O pseudo-elemento tapa a faixa de padding do <main> acima do cartao, para as linhas nao
+   aparecerem por cima do cabecalho ao deslocar. */
+#menu-tabs-card {
+  position: sticky !important;
+  top: 0;
+  z-index: 40;
+}
+
+#menu-tabs-card::before {
+  content: "";
+  position: absolute;
+  left: -30px;
+  right: -30px;
+  top: -21px;
+  height: 21px;
+  background: var(--app-shell-bg-v1, #f5f7fb);
+  pointer-events: none;
+}
