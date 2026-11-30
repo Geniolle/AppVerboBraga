@@ -78,15 +78,15 @@
 }
 
 
-.admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="visibility_scope_mode"] {
-  order: 2;
-}
-
-.admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="status"] {
+.admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="entity_number"] {
   order: 1;
 }
 
-.admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="entity_number"] {
+.admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="status"] {
+  order: 2;
+}
+
+.admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="visibility_scope_mode"] {
   order: 3;
 }
 

@@ -249,30 +249,8 @@ def test_save_refuses_admin_system_profile():
     assert (ok, reason) == (False, "system_profile_admin_not_allowed")
 
 
-def test_functions_form_has_no_admin_system_profile_option():
-    from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
-
-    field = next(f for f in FUNCTIONS_ADMIN_CONFIG.fields if f.key == "system_profile")
-    assert [value for value, _label in field.options] == ["default", "super_user", "legado"]
 
 
-def test_select_with_stale_value_forces_a_new_choice():
-    from jinja2 import Environment, FileSystemLoader
-    from pathlib import Path
-
-    from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
-
-    field = next(f for f in FUNCTIONS_ADMIN_CONFIG.fields if f.key == "system_profile")
-    env = Environment(loader=FileSystemLoader(str(Path(__file__).resolve().parents[1] / "templates")))
-    macro = env.get_template("macros/admin_subprocess.html").module.render_admin_subprocess_field
-
-    stale = str(macro(field, "owner"))
-    assert '<option value="" selected disabled hidden></option>' in stale
-    assert "Admin" not in stale
-
-    current = str(macro(field, "legado"))
-    assert 'value="" selected' not in current
-    assert 'value="legado"  selected' in current or 'value="legado" selected' in current
 
 
 # Funcoes atribuidas diretamente ao utilizador (ficha do utilizador).
@@ -353,3 +331,43 @@ def test_user_functions_block_has_no_all_profiles_option():
     assert 'name="user_function_keys"' in html
     assert 'value="legado" selected' in html
     assert "Adicionar função" in html
+
+
+def test_save_without_system_profile_field_keeps_stored_profile_on_edit():
+    session = _session_with_functions()
+    payload = {"label": "LEGADO", "status": "ativo", "visibility_scope_mode": "all", "authorization_profiles": ["teste_autorizacao"]}
+    ok, _reason, _key = _repo().save_row(session, payload, context=CONTEXT, edit_key="legado")
+    assert ok is True
+    row = next(r for r in _repo().list_rows(session, context=CONTEXT) if r["key"] == "legado")
+    assert row["system_profile"] == "legado"
+
+
+def test_save_without_system_profile_field_defaults_to_user_on_create():
+    session = _session_with_functions()
+    payload = {"label": "Diretor", "status": "ativo", "visibility_scope_mode": "all", "authorization_profiles": ["teste_autorizacao"]}
+    ok, _reason, key = _repo().save_row(session, payload, context=CONTEXT)
+    assert ok is True
+    row = next(r for r in _repo().list_rows(session, context=CONTEXT) if r["key"] == key)
+    assert row["system_profile"] == "default"
+
+
+def test_functions_form_has_no_system_profile_field():
+    from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
+
+    assert "system_profile" not in [f.key for f in FUNCTIONS_ADMIN_CONFIG.fields]
+
+
+def test_select_with_stale_value_forces_a_new_choice():
+    from pathlib import Path
+
+    from jinja2 import Environment, FileSystemLoader
+
+    from appgenesis.admin_subprocesses.models import AdminFieldConfig
+
+    field = AdminFieldConfig(key="x", label="X", input_name="x", field_type="select", required=True,
+                             options=(("a", "A"), ("b", "B")))
+    env = Environment(loader=FileSystemLoader(str(Path(__file__).resolve().parents[1] / "templates")))
+    macro = env.get_template("macros/admin_subprocess.html").module.render_admin_subprocess_field
+
+    assert '<option value="" selected disabled hidden></option>' in str(macro(field, "zzz"))
+    assert 'value="b"  selected' in str(macro(field, "b"))

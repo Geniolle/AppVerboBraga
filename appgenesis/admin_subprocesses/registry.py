@@ -813,20 +813,6 @@ FUNCTIONS_ADMIN_TECHNICAL_FIELDS = (
         max_length=80,
     ),
     AdminFieldConfig(
-        key="system_profile",
-        label="Perfil no sistema",
-        input_name="functions_system_profile",
-        field_type="select",
-        required=True,
-        # Sem "Admin" (owner): o Admin nao passa pelo filtro de acesso e ve tudo, por isso uma
-        # funcao com esse perfil nunca seria usada (ver services/access_filter.py).
-        options=(
-            ("default", "User"),
-            ("super_user", "Super User"),
-            ("legado", "Legado"),
-        ),
-    ),
-    AdminFieldConfig(
         key="status",
         label="Estado",
         input_name="functions_status",

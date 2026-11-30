@@ -182,11 +182,21 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         if not label:
             return False, "label_required", ""
 
-        system_profile = str(payload.get("system_profile") or "").strip().lower()
-        if system_profile not in ALLOWED_USER_SYSTEM_TYPES:
-            return False, "system_profile_required", ""
-        if system_profile == "owner":
-            return False, "system_profile_admin_not_allowed", ""
+        clean_edit_key = str(edit_key or "").strip().lower()
+        if "system_profile" in payload:
+            system_profile = str(payload.get("system_profile") or "").strip().lower()
+            if system_profile not in ALLOWED_USER_SYSTEM_TYPES:
+                return False, "system_profile_required", ""
+            if system_profile == "owner":
+                return False, "system_profile_admin_not_allowed", ""
+        else:
+            # Campo retirado do formulario: a edicao mantem o perfil guardado; a criacao usa User.
+            system_profile = "default"
+            if clean_edit_key:
+                _cfg, current_items = _load_functions(session, context)
+                current = next((i for i in current_items if str(i.get("key") or "").lower() == clean_edit_key), None)
+                if current is not None:
+                    system_profile = normalize_user_system_type_v1(current.get("system_profile"))
         # Admin de entidade (nao owner) so gere funcoes de membros: nao pode dar-se mais acesso.
         member_profiles_only = bool((context or {}).get("member_profiles_only"))
         if member_profiles_only and system_profile != "default":
