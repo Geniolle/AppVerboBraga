@@ -1585,7 +1585,7 @@ def update_sidebar_sections_v2(
         session.execute(
             text(
                 """
-            SELECT menu_key, menu_config
+            SELECT id, menu_key, menu_config
             FROM sidebar_menu_settings
             """
             )
@@ -1635,16 +1635,18 @@ def update_sidebar_sections_v2(
                 build_sidebar_global_refresh_version_v1()
             )
 
+        # Por id: o mesmo menu_key pode existir em varias linhas (uma por entidade) e cada
+        # linha tem a sua configuracao; gravar por menu_key copiava esta config para todas.
         session.execute(
             text(
                 """
                 UPDATE sidebar_menu_settings
                 SET menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = :menu_key
+                WHERE id = :id
                 """
             ),
             {
-                "menu_key": clean_menu_key,
+                "id": menu_row.get("id"),
                 "menu_config": json.dumps(menu_config, ensure_ascii=False),
             },
         )
