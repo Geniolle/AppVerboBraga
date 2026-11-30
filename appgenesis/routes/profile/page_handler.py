@@ -484,25 +484,27 @@ def _split_sidebar_sections_for_page_v22(
 
 # APPGENESIS_SESSOES_BACKEND_SPLIT_ENTIDADE_V22_END
 
-def _menu_missing_actions_v1(session: Any, request: Request, resolved_menu: str) -> list[str]:
-    # Acoes que o utilizador NAO tem no menu (exibir/editar/criar/eliminar). Vazio = tudo permitido.
+def _menu_missing_actions_by_menu_v1(session: Any, request: Request, menu_keys: Any) -> dict[str, list[str]]:
+    # Acoes que o utilizador NAO tem em cada menu (exibir/editar/criar/eliminar). Vazio = tudo permitido.
+    # Vai para a pagina inteira: a navegacao entre menus e no browser (sem recarregar).
     from appgenesis.services.access_actions import ALL_ACTIONS
-    from appgenesis.services.access_filter import resolve_menu_actions_v1
+    from appgenesis.services.access_filter import resolve_menu_actions_map_v1
 
-    if not resolved_menu:
-        return []
     current_user = get_current_user(request, session)
     if current_user is None:
-        return []
+        return {}
     user = session.get(User, current_user["id"])
-    allowed = resolve_menu_actions_v1(
+    allowed_by_menu = resolve_menu_actions_map_v1(
         session,
         entity_id=get_session_entity_id(request),
         user_system_type=getattr(user, "system_type", ""),
-        menu_key=resolved_menu,
+        menu_keys=menu_keys,
         user_id=current_user["id"],
     )
-    return [action for action in ALL_ACTIONS if action not in allowed]
+    return {
+        menu_key: [action for action in ALL_ACTIONS if action not in allowed]
+        for menu_key, allowed in allowed_by_menu.items()
+    }
 
 
 @router.get("/users/new", response_class=HTMLResponse)
@@ -652,7 +654,10 @@ def new_user_page(
         ):
             resolved_menu = "home"
         # APPGENESIS_PAGE_HANDLER_ALLOW_MEU_PERFIL_V1_END
-        menu_missing_actions_v1 = _menu_missing_actions_v1(session, request, resolved_menu)
+        menu_missing_actions_by_menu_v1 = _menu_missing_actions_by_menu_v1(
+            session, request, set(visible_menu_keys) | {resolved_menu} if resolved_menu else set(visible_menu_keys)
+        )
+        menu_missing_actions_v1 = menu_missing_actions_by_menu_v1.get(resolved_menu, []) if resolved_menu else []
 
         # APPGENESIS_SESSOES_POST_SAVE_GUARD_V1_START
         # Se é um retorno pós-save de Sessões, limpar sidebar_section_edit_key antes de
@@ -1329,6 +1334,7 @@ def new_user_page(
         "current_user_can_manage_tenant_structure": bool(entity_permissions.get("can_manage_tenant_structure", entity_permissions.get("can_manage_all_entities", False))),
         "current_user_can_manage_all_entities": bool(entity_permissions.get("can_manage_all_entities", False)),
         "menu_missing_actions": menu_missing_actions_v1,
+        "menu_missing_actions_by_menu": menu_missing_actions_by_menu_v1,
         **page_data,
     }
 

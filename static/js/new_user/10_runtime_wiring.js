@@ -179,6 +179,7 @@ if (
     },
     setActiveMenuKey: (menuKey) => {
       activeMenuKey = menuKey;
+      appgenesisApplyMenuAccessMarksV1(menuKey);
     },
     getActiveMenuKey: () => activeMenuKey,
     MEU_PERFIL_MENU_KEY,
@@ -214,6 +215,32 @@ if (
   selectedDynamicSectionByMenu[initialMenu]
 ) {
   selectedDynamicSectionByMenu[initialMenu] = String(initialDynamicProcessSection);
+}
+// Marcas access-no-<acao> do menu ativo: o servidor manda as acoes em falta de cada menu visivel,
+// e a navegacao entre menus nao recarrega a pagina (o CSS esconde os botoes pelas marcas).
+function appgenesisApplyMenuAccessMarksV1(menuKey) {
+  const marksEl = document.getElementById("appgenesis-menu-access-marks-v1");
+  const dataEl = document.getElementById("appgenesis-menu-missing-actions-v1");
+  if (!marksEl || !dataEl) {
+    return;
+  }
+  let missingByMenu = {};
+  try {
+    missingByMenu = JSON.parse(dataEl.textContent || "{}") || {};
+  } catch (error) {
+    return;
+  }
+  const cleanKey = String(menuKey || "").trim().toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(missingByMenu, cleanKey)) {
+    return;
+  }
+  marksEl.innerHTML = "";
+  (missingByMenu[cleanKey] || []).forEach((action) => {
+    const mark = document.createElement("span");
+    mark.className = "access-no-" + String(action);
+    mark.hidden = true;
+    marksEl.appendChild(mark);
+  });
 }
 let activeMenuKey = "";
 // Sinal autoritativo do menu de topo realmente ativo na SPA, para módulos externos (ex.:

@@ -139,29 +139,32 @@ def resolve_allowed_menu_keys_v1(
     return allowed
 
 
-def resolve_menu_actions_v1(
+def resolve_menu_actions_map_v1(
     session: Any,
     *,
     entity_id: int | None,
     user_system_type: str | None,
-    menu_key: str,
+    menu_keys: Any,
     user_id: int | None = None,
-) -> frozenset[str]:
-    """Acoes permitidas no menu (exibir, editar, criar, eliminar).
+) -> dict[str, frozenset[str]]:
+    """Acoes permitidas (exibir, editar, criar, eliminar) em cada menu de menu_keys.
 
     Varios perfis do mesmo menu somam as acoes (uniao). Sem entidade, nenhuma acao.
+    Le funcoes e perfis uma vez para todos os menus.
     """
+    clean_keys = [str(key or "").strip().lower() for key in (menu_keys or []) if str(key or "").strip()]
+    empty = {key: frozenset() for key in clean_keys}
     clean_system_type = str(user_system_type or "").strip().lower()
     if entity_id is None:
-        return frozenset()
+        return empty
 
     all_menus, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
     )
     if all_menus:
-        return frozenset(ALL_ACTIONS)
+        return {key: frozenset(ALL_ACTIONS) for key in clean_keys}
     if not all_profiles and not profile_keys:
-        return frozenset()
+        return empty
 
     entity_number = session.execute(
         select(Entity.entity_number).where(Entity.id == entity_id).limit(1)
@@ -174,25 +177,45 @@ def resolve_menu_actions_v1(
             "entity_number": "" if entity_number is None else str(entity_number),
         },
     )
-    clean_menu_key = str(menu_key or "").strip().lower()
-    menu_section: str | None = None
-    actions: set[str] = set()
+    sections: dict[str, str] | None = None
+    actions: dict[str, set[str]] = {key: set() for key in clean_keys}
     for profile_row in profile_rows:
         if profile_row.get("status") != "ativo":
             continue
         if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
             continue
         menu_origin = str(profile_row.get("menu_origin") or "").strip().lower()
+        profile_actions = normalize_actions(profile_row.get("authorization_level"))
         all_menus_section = parse_all_menus_origin_v1(menu_origin)
-        if all_menus_section:
-            if menu_section is None:
-                menu_section = _menu_section_by_key_v1(session, entity_id).get(clean_menu_key, "")
-            if all_menus_section != menu_section:
+        for key in clean_keys:
+            if all_menus_section:
+                if sections is None:
+                    sections = _menu_section_by_key_v1(session, entity_id)
+                if all_menus_section != sections.get(key, ""):
+                    continue
+            elif menu_origin != key:
                 continue
-        elif menu_origin != clean_menu_key:
-            continue
-        actions.update(normalize_actions(profile_row.get("authorization_level")))
-    return frozenset(actions)
+            actions[key].update(profile_actions)
+    return {key: frozenset(value) for key, value in actions.items()}
+
+
+def resolve_menu_actions_v1(
+    session: Any,
+    *,
+    entity_id: int | None,
+    user_system_type: str | None,
+    menu_key: str,
+    user_id: int | None = None,
+) -> frozenset[str]:
+    """Acoes permitidas no menu (exibir, editar, criar, eliminar). Sem entidade, nenhuma acao."""
+    clean_menu_key = str(menu_key or "").strip().lower()
+    return resolve_menu_actions_map_v1(
+        session,
+        entity_id=entity_id,
+        user_system_type=user_system_type,
+        menu_keys=[clean_menu_key],
+        user_id=user_id,
+    ).get(clean_menu_key, frozenset())
 
 
 def apply_access_filter_to_menu_keys_v1(
@@ -207,6 +230,7 @@ def apply_access_filter_to_menu_keys_v1(
 __all__ = [
     "ALL_MENUS_FUNCTION_FLAG",
     "access_filter_enabled",
+    "resolve_menu_actions_map_v1",
     "resolve_menu_actions_v1",
     "apply_access_filter_to_menu_keys_v1",
     "resolve_allowed_menu_keys_v1",

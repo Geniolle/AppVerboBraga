@@ -11,3 +11,4 @@ def test_runtime_sorts_selects_and_keeps_placeholder_and_special_options_on_top(
     assert 'value === "" || value.startsWith("__")' in block
     assert "data-appgenesis-keep-order" in block
     assert "MutationObserver" in block
+
