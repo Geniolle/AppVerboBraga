@@ -736,6 +736,19 @@
               {% set user_edit_from_admin_sistema = admin_tab == 'admin_sistema' %}
               <input type="hidden" name="return_admin_tab" value="{{ 'admin_sistema' if user_edit_from_admin_sistema else 'utilizador' }}">
               <input type="hidden" name="return_target" value="{{ '#system-admins-card' if user_edit_from_admin_sistema else '#edit-user-card' }}">
+              <div class="form-action-row">
+                {% if not user_readonly_mode %}
+                <button type="submit" class="action-btn">Guardar</button>
+                {% endif %}
+                <button
+                  type="button"
+                  class="action-btn-cancel"
+                  data-appgenesis-cancel="1"
+                  data-appgenesis-cancel-target="edit-user-card"
+                  data-appgenesis-cancel-return-target="{{ 'admin-system-admins-card' if user_edit_from_admin_sistema else 'admin-users-created-card' }}"
+                  data-appgenesis-cancel-return-url="{{ '/users/new?menu=administrativo&admin_tab=admin_sistema#admin-system-admins-card' if user_edit_from_admin_sistema else '/users/new?menu=administrativo&admin_tab=utilizador#admin-users-created-card' }}"
+                >{% if user_readonly_mode %}Fechar{% else %}Cancelar{% endif %}</button>
+              </div>
               <div class="grid">
                 <div class="field">
                   <label for="edit_user_full_name">Nome completo *</label>
@@ -830,19 +843,6 @@
                 item_label="função",
               ) }}
               {% endif %}
-              <div class="form-action-row">
-                {% if not user_readonly_mode %}
-                <button type="submit" class="action-btn">Guardar</button>
-                {% endif %}
-                <button
-                  type="button"
-                  class="action-btn-cancel"
-                  data-appgenesis-cancel="1"
-                  data-appgenesis-cancel-target="edit-user-card"
-                  data-appgenesis-cancel-return-target="{{ 'admin-system-admins-card' if user_edit_from_admin_sistema else 'admin-users-created-card' }}"
-                  data-appgenesis-cancel-return-url="{{ '/users/new?menu=administrativo&admin_tab=admin_sistema#admin-system-admins-card' if user_edit_from_admin_sistema else '/users/new?menu=administrativo&admin_tab=utilizador#admin-users-created-card' }}"
-                >{% if user_readonly_mode %}Fechar{% else %}Cancelar{% endif %}</button>
-              </div>
             </form>
           </div>
         </section>
