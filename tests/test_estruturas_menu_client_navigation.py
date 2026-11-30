@@ -502,11 +502,8 @@ def test_process_editor_save_stays_in_editor_tab_with_success_toast() -> None:
         wait.until(lambda drv: _card_state(drv, "settings-menu-edit-card").get("computedDisplay") == "block")
         active_pane = driver.find_element(By.CSS_SELECTOR, ".process-edit-pane.active")
         assert "sessao" in active_pane.get_attribute("data-process-edit-pane")
-        # No subprocesso "Sessoes > Menu" o alerta inline ".alert.ok" e' deliberadamente
-        # suprimido (ver _suppress_inline_success_feedback em macros/admin_subprocess.html) --
-        # o feedback de sucesso desse fluxo e' promovido a um toast global lido do query
-        # param "success" pelo runtime (enhanceFeedbackToasts), por isso a confirmacao aqui
-        # verifica o toast, nao o alerta inline.
+        # Os subprocessos administrativos nao mostram aviso inline: o feedback vem do query
+        # param "success" e o runtime mostra-o num toast (enhanceFeedbackToasts).
         success_toast = wait.until(
             lambda drv: drv.find_element(
                 By.CSS_SELECTOR, ".appgenesis-toast-v1.appgenesis-toast-success-v1"
