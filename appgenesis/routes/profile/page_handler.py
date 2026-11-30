@@ -18,6 +18,7 @@ from appgenesis.admin_subprocesses.repositories.functions_repository import (
     actor_manages_only_member_functions_v1,
     get_user_function_keys_v1,
     list_assignable_functions_v1,
+    list_base_functions_v1,
 )
 from appgenesis.admin_subprocesses.registry import (
     ADMIN_SISTEMA_CONFIG,
@@ -679,6 +680,7 @@ def new_user_page(
         # Funcoes administrativas atribuidas ao utilizador em edicao (ativas da entidade dele).
         user_function_options: list[tuple[str, str]] = []
         user_function_selected: list[str] = []
+        user_function_base: list[tuple[str, str]] = []
         _user_edit_entity_id = str(user_edit_data.get("entity_id") or "")
         if user_edit_data.get("id") and _user_edit_entity_id.isdigit():
             user_function_options = list_assignable_functions_v1(
@@ -686,6 +688,7 @@ def new_user_page(
                 int(_user_edit_entity_id),
                 member_profiles_only=actor_manages_only_member_functions_v1(entity_permissions),
             )
+            user_function_base = list_base_functions_v1(session, int(_user_edit_entity_id))
             _assignable_keys = {key for key, _label in user_function_options}
             user_function_selected = [
                 key
@@ -1251,6 +1254,7 @@ def new_user_page(
         "user_edit_data": user_edit_data,
         "user_function_options": user_function_options,
         "user_function_selected": user_function_selected,
+        "user_function_base": user_function_base,
         "entity_readonly_mode": bool(entity_readonly_mode),
         "user_readonly_mode": bool(user_readonly_mode),
         "current_user": current_user,

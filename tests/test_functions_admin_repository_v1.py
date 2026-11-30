@@ -432,3 +432,28 @@ def test_assignable_functions_exclude_automatic_and_inherited(monkeypatch):
     _owner_is_2(monkeypatch)
     session = _session_with_owner_functions()
     assert list_assignable_functions_v1(session, 1) == [("user", "USER")]
+
+
+def test_base_functions_are_listed_for_the_entity(monkeypatch):
+    from appgenesis.admin_subprocesses.repositories.functions_repository import list_base_functions_v1
+
+    _owner_is_2(monkeypatch)
+    session = _session_with_owner_functions()
+    assert list_base_functions_v1(session, 1) == [("dados_basicos", "Dados Básicos")]
+
+
+def test_user_functions_block_shows_automatic_function_first_and_locked():
+    from pathlib import Path
+
+    from jinja2 import Environment, FileSystemLoader
+
+    env = Environment(loader=FileSystemLoader(str(Path(__file__).resolve().parents[1] / "templates")))
+    macro = env.get_template("macros/admin_subprocess.html").module.render_admin_subprocess_profile_multi
+    field = {"key": "user_functions", "input_name": "user_function_keys", "label": "Funções administrativas",
+             "required": False, "css_class": "", "options": [("user", "USER")]}
+    html = str(macro(field, [], all_option=False, item_label="função", locked=[("dados_basicos", "Dados Básicos")]))
+
+    assert html.index("Dados Básicos") < html.index("data-admin-profile-multi-rows")
+    assert 'data-admin-profile-multi-locked="dados_basicos"' in html
+    locked_row = html[html.index("data-admin-profile-multi-locked"):html.index("data-admin-profile-multi-rows")]
+    assert "<select disabled" in locked_row and 'name="user_function_keys"' not in locked_row
