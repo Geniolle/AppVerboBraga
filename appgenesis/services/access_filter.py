@@ -3,6 +3,9 @@
 Cadeia: perfil no sistema do utilizador -> funcoes ativas com esse perfil ->
 perfis de autorizacao dessas funcoes -> menus (menu de origem) desses perfis.
 
+Uma funcao com o marcador ALL_MENUS_FUNCTION_FLAG ("all_menus") da todos os menus da entidade,
+com todas as acoes (ex.: funcao "Administrador (Owner)"), sem depender de perfis por menu.
+
 Ativo apenas com APPGENESIS_ACCESS_FILTER_V1=1. Quando inativo, ou para o
 utilizador owner, nao ha filtro (devolve None). Sem funcao/perfil, nao ha menus
 (nem Home). Os menus nao dependem de requires_admin quando o filtro esta ativo.
@@ -29,6 +32,7 @@ from appgenesis.services.profile import parse_all_menus_origin_v1
 
 ACCESS_FILTER_ENV_VAR = "APPGENESIS_ACCESS_FILTER_V1"
 OWNER_SYSTEM_TYPE = "owner"
+ALL_MENUS_FUNCTION_FLAG = "all_menus"
 
 
 def _menu_section_by_key_v1(session: Any, entity_id: int | None) -> dict[str, str]:
@@ -61,6 +65,31 @@ def functions_for_user_v1(
     return base + assigned
 
 
+def _user_functions_v1(
+    session: Any,
+    *,
+    entity_id: int,
+    user_id: int | None,
+    user_system_type: str,
+) -> tuple[bool, bool, set[str]]:
+    """(todos os menus?, todos os perfis?, chaves de perfil) das funcoes do utilizador na entidade."""
+    functions = FunctionsAdminRepository(FUNCTIONS_ADMIN_CONFIG).list_rows(
+        session, context={"entity_id": entity_id}
+    )
+    all_menus = False
+    all_profiles = False
+    profile_keys: set[str] = set()
+    for function_row in functions_for_user_v1(functions, user_id=user_id, user_system_type=user_system_type):
+        if function_row.get(ALL_MENUS_FUNCTION_FLAG):
+            all_menus = True
+        for key in function_row.get("authorization_profiles") or []:
+            if key == ALL_PROFILES_VALUE:
+                all_profiles = True
+            else:
+                profile_keys.add(str(key).strip().lower())
+    return all_menus, all_profiles, profile_keys
+
+
 def access_filter_enabled() -> bool:
     return os.getenv(ACCESS_FILTER_ENV_VAR, "0").strip().lower() in {"1", "true", "yes", "on"}
 
@@ -81,23 +110,17 @@ def resolve_allowed_menu_keys_v1(
     if entity_id is None:
         return set()
 
+    all_menus, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
+    )
+    if all_menus:
+        return {key for key in _menu_section_by_key_v1(session, entity_id) if key}
+    if not all_profiles and not profile_keys:
+        return set()
+
     entity_number = session.execute(
         select(Entity.entity_number).where(Entity.id == entity_id).limit(1)
     ).scalar()
-    functions = FunctionsAdminRepository(FUNCTIONS_ADMIN_CONFIG).list_rows(
-        session, context={"entity_id": entity_id}
-    )
-    profile_keys: set[str] = set()
-    all_profiles = False
-    for function_row in functions_for_user_v1(functions, user_id=user_id, user_system_type=clean_system_type):
-        for key in function_row.get("authorization_profiles") or []:
-            if key == ALL_PROFILES_VALUE:
-                all_profiles = True
-            else:
-                profile_keys.add(str(key).strip().lower())
-
-    if not all_profiles and not profile_keys:
-        return set()
 
     profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
         session,
@@ -145,22 +168,17 @@ def resolve_menu_actions_v1(
     if entity_id is None:
         return frozenset()
 
+    all_menus, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
+    )
+    if all_menus:
+        return frozenset(ALL_ACTIONS)
+    if not all_profiles and not profile_keys:
+        return frozenset()
+
     entity_number = session.execute(
         select(Entity.entity_number).where(Entity.id == entity_id).limit(1)
     ).scalar()
-    functions = FunctionsAdminRepository(FUNCTIONS_ADMIN_CONFIG).list_rows(
-        session, context={"entity_id": entity_id}
-    )
-    profile_keys: set[str] = set()
-    all_profiles = False
-    for function_row in functions_for_user_v1(functions, user_id=user_id, user_system_type=clean_system_type):
-        for key in function_row.get("authorization_profiles") or []:
-            if key == ALL_PROFILES_VALUE:
-                all_profiles = True
-            else:
-                profile_keys.add(str(key).strip().lower())
-    if not all_profiles and not profile_keys:
-        return frozenset()
 
     profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
         session,
@@ -200,6 +218,7 @@ def apply_access_filter_to_menu_keys_v1(
 
 
 __all__ = [
+    "ALL_MENUS_FUNCTION_FLAG",
     "access_filter_enabled",
     "resolve_menu_actions_v1",
     "apply_access_filter_to_menu_keys_v1",

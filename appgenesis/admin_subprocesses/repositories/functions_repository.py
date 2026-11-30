@@ -166,9 +166,11 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             "user_ids": normalize_user_ids(item.get("user_ids")),
             # Funcao do Owner (herdada, so leitura) e funcao automatica (Dados Basicos).
             "base": bool(item.get("base")),
+            # Funcao de sistema com todos os menus da entidade (ex.: Administrador (Owner)).
+            "all_menus": bool(item.get("all_menus")),
             "inherited": bool(item.get("inherited")),
             "can_manage": not item.get("inherited"),
-            "can_delete": not (item.get("inherited") or item.get("base")),
+            "can_delete": not (item.get("inherited") or item.get("base") or item.get("all_menus")),
             "values": {
                 "label": label,
                 "visibility_scope_mode": scope_mode,
@@ -302,7 +304,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         target = next((item for item in items if str(item.get("key") or "").lower() == clean_key), None)
         if target is None:
             return False, "not_found"
-        if target.get("inherited") or target.get("base"):
+        if target.get("inherited") or target.get("base") or target.get("all_menus"):
             return False, "owner_managed"
         if (context or {}).get("member_profiles_only") and normalize_user_system_type_v1(
             target.get("system_profile")
