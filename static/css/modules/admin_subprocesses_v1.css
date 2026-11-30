@@ -890,7 +890,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 }
 #edit-user-card > .admin-subsection > form > .form-action-row {
   display: flex !important;
-  justify-content: center !important;
+  justify-content: flex-start !important;
   align-items: center;
   gap: 6px;
   margin: 0 0 14px;
