@@ -438,7 +438,7 @@ def test_menu_move_backend_post_diagnostic_v1() -> None:
 # ###################################################################################
 
 
-def test_menu_flow_keeps_inline_error_visible_v1() -> None:
+def test_menu_flow_shows_error_only_in_toast_v1() -> None:
     driver = _build_driver_v1()
     wait = WebDriverWait(driver, 30)
 
@@ -474,13 +474,15 @@ def test_menu_flow_keeps_inline_error_visible_v1() -> None:
         }
         print(json.dumps(result, ensure_ascii=False, indent=2))
 
-        assert inline_errors, result
+        # O erro aparece so no pop-up (toast), sem aviso inline.
+        assert not inline_errors, result
+        assert "Erro de teste" in error_toasts, result
     finally:
         driver.quit()
 
 
 # ###################################################################################
-# (5) RENDER SERVER-SIDE DO MENU: SUCCESS INLINE SUPRIMIDO, ERROR INLINE MANTIDO
+# (5) RENDER SERVER-SIDE DO MENU: SEM AVISO INLINE (SUCESSO E ERRO SO NO TOAST)
 # ###################################################################################
 
 
