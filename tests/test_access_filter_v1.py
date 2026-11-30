@@ -198,3 +198,15 @@ def test_all_menus_function_gives_every_action(all_menus_enabled):
 def test_all_menus_function_only_for_assigned_users(all_menus_enabled):
     allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default", user_id=7)
     assert allowed == {"meu_perfil"}
+
+
+def test_actions_map_gives_each_menu_its_own_actions(levels):
+    # A pagina recebe as acoes de todos os menus visiveis (navegacao sem recarregar).
+    actions = af.resolve_menu_actions_map_v1(
+        _FakeSession(), entity_id=1, user_system_type="default", menu_keys=["meu_perfil", "agenda", "membresia"], user_id=7
+    )
+    assert actions == {
+        "meu_perfil": {"exibir"},
+        "agenda": {"exibir", "editar", "criar", "eliminar"},
+        "membresia": frozenset(),
+    }

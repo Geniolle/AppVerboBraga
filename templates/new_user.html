@@ -36,7 +36,9 @@
 {% endblock %}
 
 {% block body %}
-{% for _missing_action in (menu_missing_actions or []) %}<span class="access-no-{{ _missing_action }}" hidden></span>{% endfor %}
+{# Acoes em falta no menu ativo (CSS esconde os botoes). O JS troca estas marcas ao mudar de menu sem recarregar. #}
+<div id="appgenesis-menu-access-marks-v1" hidden>{% for _missing_action in (menu_missing_actions or []) %}<span class="access-no-{{ _missing_action }}" hidden></span>{% endfor %}</div>
+<script id="appgenesis-menu-missing-actions-v1" type="application/json">{{ (menu_missing_actions_by_menu or {})|tojson }}</script>
   <div class="layout">
     {% include "partials/app_shell/sidebar_modern_v1.html" %}
 
