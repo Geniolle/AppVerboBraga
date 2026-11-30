@@ -700,7 +700,7 @@ def _apply_actor_access_filter_v1(
     selected_entity_id: int | None,
     current_entity_scope: str,
 ) -> set[str]:
-    """Filtro de acesso por funcao (ativo com APPGENESIS_ACCESS_FILTER_V1=1)."""
+    """Filtro de acesso por funcao (sempre ligado, para todos)."""
     actor_user = session.get(User, actor_user_id) if actor_user_id else None
     allowed_menu_keys = resolve_allowed_menu_keys_v1(
         session,
