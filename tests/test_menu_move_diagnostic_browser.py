@@ -519,6 +519,7 @@ def test_menu_flow_server_render_feedback_contract_v1() -> None:
         assert success_response.status_code == 200, result
         assert error_response.status_code == 200, result
         assert result["success_has_inline_ok"] is False, result
-        assert result["error_has_inline_error"] is True, result
+        # Sucesso e erro so no pop-up (toast); sem aviso inline.
+        assert result["error_has_inline_error"] is False, result
     finally:
         client.close()
