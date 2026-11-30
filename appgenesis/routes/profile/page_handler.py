@@ -19,6 +19,7 @@ from appgenesis.admin_subprocesses.repositories.functions_repository import (
     get_user_function_keys_v1,
     list_assignable_functions_v1,
     list_base_functions_v1,
+    list_unmanaged_user_functions_v1,
 )
 from appgenesis.admin_subprocesses.registry import (
     ADMIN_SISTEMA_CONFIG,
@@ -687,8 +688,18 @@ def new_user_page(
                 int(_user_edit_entity_id),
                 member_profiles_only=actor_manages_only_member_functions_v1(entity_permissions),
             )
-            user_function_base = list_base_functions_v1(session, int(_user_edit_entity_id))
+            user_function_base = [
+                (key, label, "Atribuída automaticamente")
+                for key, label in list_base_functions_v1(session, int(_user_edit_entity_id))
+            ]
             _assignable_keys = {key for key, _label in user_function_options}
+            # Atribuidas mas fora do alcance do ator: visiveis, so leitura (nao se retiram ao gravar).
+            user_function_base += [
+                (key, label, "Só o administrador do sistema pode alterar")
+                for key, label in list_unmanaged_user_functions_v1(
+                    session, int(_user_edit_entity_id), int(user_edit_data["id"]), _assignable_keys
+                )
+            ]
             user_function_selected = [
                 key
                 for key in get_user_function_keys_v1(session, int(_user_edit_entity_id), int(user_edit_data["id"]))

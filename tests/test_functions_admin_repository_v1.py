@@ -457,3 +457,38 @@ def test_user_functions_block_shows_automatic_function_first_and_locked():
     assert 'data-admin-profile-multi-locked="dados_basicos"' in html
     locked_row = html[html.index("data-admin-profile-multi-locked"):html.index("data-admin-profile-multi-rows")]
     assert "<select disabled" in locked_row and 'name="user_function_keys"' not in locked_row
+
+
+def test_unmanaged_assigned_functions_are_listed_read_only(monkeypatch):
+    # LEGADO atribuida ao utilizador 4: um admin de entidade (so gere USER) ve-a bloqueada na ficha.
+    from appgenesis.admin_subprocesses.repositories.functions_repository import (
+        _store_functions,
+        list_unmanaged_user_functions_v1,
+    )
+
+    _owner_is_2(monkeypatch)
+    session = _FakeSession({1: {}, 2: {}})
+    _store_functions(session, {"entity_id": 1}, {}, [
+        {"key": "user", "label": "USER", "system_profile": "default", "status": "ativo", "user_ids": [4]},
+        {"key": "legado", "label": "LEGADO", "system_profile": "legado", "status": "ativo", "user_ids": [4]},
+        {"key": "off", "label": "Off", "system_profile": "legado", "status": "inativo", "user_ids": [4]},
+        {"key": "outra", "label": "Outra", "system_profile": "legado", "status": "ativo", "user_ids": [9]},
+    ])
+    assert list_unmanaged_user_functions_v1(session, 1, 4, {"user"}) == [("legado", "LEGADO")]
+    assert list_unmanaged_user_functions_v1(session, 1, 4, {"user", "legado"}) == []
+
+
+def test_locked_row_shows_its_reason():
+    from pathlib import Path
+
+    from jinja2 import Environment, FileSystemLoader
+
+    env = Environment(loader=FileSystemLoader(str(Path(__file__).resolve().parents[1] / "templates")))
+    macro = env.get_template("macros/admin_subprocess.html").module.render_admin_subprocess_profile_multi
+    field = {"key": "user_functions", "input_name": "user_function_keys", "label": "Funções administrativas",
+             "required": False, "css_class": "", "options": [("user", "USER")]}
+    html = str(macro(field, [], all_option=False, item_label="função",
+                     locked=[("legado", "LEGADO", "Só o administrador do sistema pode alterar")]))
+    locked_row = html[html.index("data-admin-profile-multi-locked"):html.index("data-admin-profile-multi-rows")]
+    assert "LEGADO" in locked_row and 'title="Só o administrador do sistema pode alterar"' in locked_row
+    assert 'name="user_function_keys"' not in locked_row
