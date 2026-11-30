@@ -880,8 +880,10 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   min-height: 0 !important;
   width: 20px !important;
   height: 20px !important;
+  padding: 0 !important;
 }
 #edit-user-card .action-btn-icon-v1 svg {
+  flex-shrink: 0;
   width: 20px;
   height: 20px;
   display: block;
