@@ -224,6 +224,13 @@ def _apply_auto_document_number_v1(values: dict[str, str], field_key: str, meta:
     values[field_key] = f"{prefix}{parsed_date.strftime('%y%m%d')}"
 
 
+def _logged_user_full_name_v1(session: Session, user_id: int) -> str:
+    full_name = session.execute(
+        select(Member.full_name).join(User, User.member_id == Member.id).where(User.id == user_id)
+    ).scalar_one_or_none()
+    return str(full_name or "").strip()
+
+
 def _save_entity_process_record(
     *,
     session: Session,
@@ -249,6 +256,8 @@ def _save_entity_process_record(
         meta = field_meta_by_key.get(field_key) or {}
         field_type = _normalize_process_field_type(meta.get("field_type"))
         raw_value = str(submitted_form.get(f"process_field__{field_key}") or "").strip()
+        if str(meta.get("auto_fill") or "").strip().lower() == "utilizador_logado":
+            raw_value = _logged_user_full_name_v1(session, user_id)
         if field_type == "flag":
             values[field_key] = "1" if raw_value == "1" else "0"
             continue
@@ -484,6 +493,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 "size": option_size,
                 "label": option_label,
                 "is_required": option_required and option_type != "header",
+                "auto_fill": str(raw_option.get("auto_fill") or "").strip().lower(),
             }
 
         existing_profile_fields = parse_member_profile_fields(member.profile_custom_fields)
@@ -507,6 +517,10 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 current_process_values_by_field[field_key] = (
                     "1" if str(submitted_form.get(input_name) or "").strip() == "1" else "0"
                 )
+                continue
+            if field_meta.get("auto_fill") == "utilizador_logado":
+                # So leitura: o valor e sempre o nome do utilizador logado, nunca o que vem do formulario.
+                current_process_values_by_field[field_key] = str(member.full_name or "").strip()
                 continue
             current_process_values_by_field[field_key] = str(submitted_form.get(input_name) or "").strip()
 

@@ -1654,6 +1654,13 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - Funções por entidade (ex.: LEGADO da 1001) são criadas e mantidas pelo Owner ou pelo administrador da própria entidade, conforme a permissão.
 - Código: `services/access_filter.py` (`functions_for_user_v1`), `functions_repository.py` (`list_assignable_functions_v1`, `get_user_function_keys_v1`, `set_user_function_keys_v1`).
 
+## Campo preenchido com o utilizador logado (`auto_fill`)
+
+- Campo adicional de texto com `"auto_fill": "utilizador_logado"` na `menu_config` do processo: o formulário mostra o nome do utilizador logado e o campo fica só leitura.
+- O servidor grava sempre o nome do utilizador logado (ignora o valor enviado), nos processos por membro e nos registos por entidade.
+- Uso atual: Geral › Ausências › Ausência › Nome do colaborador.
+- Configura-se nos dados (ainda não há opção no editor do processo).
+
 ## Regra global: listas (campos `<select>`) em ordem alfabética A-Z
 
 - Todo campo lista mostra as opções em ordem alfabética A-Z (sem distinguir maiúsculas nem acentos).

@@ -249,6 +249,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       if (field.visibleWhen) {
         fieldContainerEl.dataset.visibleWhen = JSON.stringify(field.visibleWhen);
       }
+      if (field.autoFill) {
+        fieldContainerEl.dataset.autoFill = String(field.autoFill);
+      }
       if (field.autoDocumentNumber) {
         fieldContainerEl.dataset.autoDocumentNumber = JSON.stringify(field.autoDocumentNumber);
       }

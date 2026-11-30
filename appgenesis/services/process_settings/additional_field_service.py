@@ -51,6 +51,8 @@ PT_PT_LABEL_REPLACEMENTS: tuple[tuple[str, str], ...] = (
 ADDITIONAL_FIELD_KEEP_UPPERCASE_TOKENS = {"EBVV", "RHEMA"}
 
 
+AUTO_FILL_LOGGED_USER_V1 = "utilizador_logado"
+
 def _normalize_sentence_case_label_keep_acronyms(raw_label: str) -> str:
     words = _normalize_sentence_case_text(raw_label).split(" ")
     return " ".join(
@@ -858,6 +860,10 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         ]
         if capitalize_words and item_type in {"text", "longtext"}:
             normalized_item["capitalize_words"] = capitalize_words
+
+        # Campo preenchido com o nome do utilizador logado, so leitura (ex.: Ausencias > Nome do colaborador).
+        if item_type == "text" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_USER_V1:
+            normalized_item["auto_fill"] = AUTO_FILL_LOGGED_USER_V1
 
         auto_number_rule = raw_item.get("auto_document_number")
         if isinstance(auto_number_rule, dict) and item_type == "text":

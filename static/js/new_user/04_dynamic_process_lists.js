@@ -676,6 +676,22 @@ function applyAutoDocumentNumbersV1(formEl) {
   });
 }
 
+// Campo com auto_fill "utilizador_logado": nome do utilizador logado, so leitura (o servidor grava o mesmo).
+function applyAutoFillLoggedUserV1(formEl) {
+  const markerEl = document.getElementById("appgenesis-current-user-v1");
+  const fullName = markerEl ? String(markerEl.dataset.fullName || "").trim() : "";
+  formEl.querySelectorAll('[data-auto-fill="utilizador_logado"]').forEach((containerEl) => {
+    const inputEl = containerEl.querySelector("input");
+    if (!inputEl) {
+      return;
+    }
+    inputEl.value = fullName;
+    inputEl.readOnly = true;
+    inputEl.tabIndex = -1;
+    inputEl.classList.add("dynamic-process-auto-readonly-v1");
+  });
+}
+
 // Regras por campo: editable_when, required_when e visible_when (equals ou is_not_empty).
 function applyConditionalProcessFieldRulesV1(formEl) {
   if (!formEl) {
@@ -768,6 +784,7 @@ function applyConditionalProcessFieldRulesV1(formEl) {
     containerEl._addButtonEl.style.display = !visible && previousShown ? "" : "none";
   });
   applyAutoDocumentNumbersV1(formEl);
+  applyAutoFillLoggedUserV1(formEl);
 }
 
 function placeDynamicProcessFormInRowV1(anchorRowEl, bodyEl) {
