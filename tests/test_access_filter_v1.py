@@ -168,3 +168,36 @@ def test_base_function_applies_even_when_user_has_other_assignments():
     assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=5, user_system_type="legado")] == ["dados_basicos", "extra"]
     # Sem atribuicoes: so a funcao automatica.
     assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=9, user_system_type="legado")] == ["dados_basicos"]
+
+
+ALL_MENUS_FUNCTIONS = [
+    {"key": "administrador_owner", "status": "ativo", "system_profile": "owner", "authorization_profiles": ["__all__"], "all_menus": True, "user_ids": [5]},
+    {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["perfil_user"], "user_ids": [7]},
+]
+ENTITY_MENUS = {"meu_perfil": "geral", "administrativo": "definicoes", "musica": "ministerios", "sem_sessao": ""}
+
+
+@pytest.fixture
+def all_menus_enabled(monkeypatch):
+    monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
+    monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: ALL_MENUS_FUNCTIONS)
+    monkeypatch.setattr(af.AuthorizationProfileAdminRepository, "list_rows", lambda self, session, context=None: PROFILES)
+    monkeypatch.setattr(af, "_menu_section_by_key_v1", lambda session, entity_id: dict(ENTITY_MENUS))
+
+
+def test_all_menus_function_gives_every_entity_menu(all_menus_enabled):
+    # Funcao "Administrador (Owner)": todos os menus da entidade, mesmo sem perfil nem sessao.
+    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="legado", user_id=5)
+    assert allowed == set(ENTITY_MENUS)
+
+
+def test_all_menus_function_gives_every_action(all_menus_enabled):
+    actions = af.resolve_menu_actions_v1(
+        _FakeSession(), entity_id=1, user_system_type="legado", menu_key="musica", user_id=5
+    )
+    assert actions == frozenset(af.ALL_ACTIONS)
+
+
+def test_all_menus_function_only_for_assigned_users(all_menus_enabled):
+    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default", user_id=7)
+    assert allowed == {"meu_perfil"}
