@@ -289,3 +289,77 @@ if (document.readyState === "loading") {
     }
   });
 })();
+
+/* APPGENESIS_SELECT_ALPHABETICAL_V1_START */
+// Regra global: todo campo lista (<select>) mostra as opcoes em ordem alfabetica A-Z.
+// Ficam no topo, na ordem original: a opcao vazia ("Selecionar ...") e as especiais "__..."
+// (ex.: "Todos os perfis"). Dentro de <optgroup> ordena-se cada grupo.
+// Excecoes: <select data-appgenesis-keep-order> e listas so de numeros (ex.: 5/10/20/50).
+(function () {
+  const collator = new Intl.Collator("pt", { sensitivity: "base", numeric: true });
+
+  function isPinned(option) {
+    const value = String(option.value || "");
+    return value === "" || value.startsWith("__");
+  }
+
+  function sortOptionList(parent) {
+    const options = Array.from(parent.children).filter((child) => child.tagName === "OPTION");
+    if (options.length < 2) {
+      return;
+    }
+    const pinned = options.filter(isPinned);
+    const sortable = options.filter((option) => !isPinned(option));
+    const sorted = sortable.slice().sort((a, b) => collator.compare(a.textContent.trim(), b.textContent.trim()));
+    if (sorted.every((option, index) => option === sortable[index])) {
+      return;
+    }
+    const firstGroup = Array.from(parent.children).find((child) => child.tagName === "OPTGROUP") || null;
+    pinned.concat(sorted).forEach((option) => parent.insertBefore(option, firstGroup));
+  }
+
+  function sortSelect(select) {
+    if (!select || select.hasAttribute("data-appgenesis-keep-order")) {
+      return;
+    }
+    const values = Array.from(select.options).map((option) => String(option.value || "").trim()).filter(Boolean);
+    if (values.length && values.every((value) => /^\d+$/.test(value))) {
+      return;
+    }
+    const selectedValues = Array.from(select.options).filter((option) => option.selected).map((option) => option.value);
+    sortOptionList(select);
+    select.querySelectorAll("optgroup").forEach(sortOptionList);
+    Array.from(select.options).forEach((option) => {
+      option.selected = selectedValues.includes(option.value);
+    });
+  }
+
+  function sortAll(root) {
+    (root || document).querySelectorAll("select").forEach(sortSelect);
+  }
+
+  let pending = false;
+  function scheduleSort() {
+    if (pending) {
+      return;
+    }
+    pending = true;
+    window.requestAnimationFrame(() => {
+      pending = false;
+      sortAll(document);
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    sortAll(document);
+    // Listas preenchidas depois (JS): voltar a ordenar quando entram opcoes novas.
+    new MutationObserver((mutations) => {
+      if (mutations.some((m) => Array.from(m.addedNodes).some((n) => n.nodeType === 1 && (n.tagName === "OPTION" || n.tagName === "SELECT" || n.querySelector?.("select, option"))))) {
+        scheduleSort();
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+
+  window.appgenesisSortSelectOptionsV1 = sortSelect;
+})();
+/* APPGENESIS_SELECT_ALPHABETICAL_V1_END */

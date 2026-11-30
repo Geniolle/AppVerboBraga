@@ -1654,6 +1654,14 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - Funções por entidade (ex.: LEGADO da 1001) são criadas e mantidas pelo Owner ou pelo administrador da própria entidade, conforme a permissão.
 - Código: `services/access_filter.py` (`functions_for_user_v1`), `functions_repository.py` (`list_assignable_functions_v1`, `get_user_function_keys_v1`, `set_user_function_keys_v1`).
 
+## Regra global: listas (campos `<select>`) em ordem alfabética A-Z
+
+- Todo campo lista mostra as opções em ordem alfabética A-Z (sem distinguir maiúsculas nem acentos).
+- Ficam no topo, na ordem original: a opção vazia ("Selecionar ...") e as especiais com valor `__...` (ex.: "Todos os perfis").
+- Dentro de `<optgroup>` ordena-se cada grupo.
+- Exceções: `<select data-appgenesis-keep-order>` (ordem com significado) e listas só de números (ex.: entradas por página 5/10/20/50).
+- Aplicado no browser a todas as listas, também às preenchidas depois por JS: `static/js/new_user/16_ui_feedback.js` (`APPGENESIS_SELECT_ALPHABETICAL_V1`). Não ordenar à mão no servidor.
+
 ## Regra global: rodapé de paginação "Mais / Menos"
 
 - Toda tabela ou lista paginada (administrativa, lista de processo ou editor de configuração) usa o rodapé "Mais / Menos": seletor 5/10/20/50 à esquerda, "Mais" e `[ visíveis / total ]` no centro, "Menos" à direita.
