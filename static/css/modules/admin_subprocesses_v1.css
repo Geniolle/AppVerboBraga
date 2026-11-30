@@ -861,3 +861,24 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   padding-top: 0 !important;
   border-top: 0 !important;
 }
+
+/* Botoes Guardar (check verde) e Cancelar (X vermelho) do cartao Editar utilizador. */
+#edit-user-card .action-btn-icon-v1 {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  margin: 0 10px 0 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+  line-height: 0;
+}
+#edit-user-card .action-btn-icon-v1 svg {
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+#edit-user-card .action-btn-icon-v1:hover { transform: translateY(-1px); }
+#edit-user-card .action-btn-icon-v1:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; border-radius: 9px; }
