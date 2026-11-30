@@ -14,6 +14,7 @@ from appgenesis.admin_subprocesses.repositories.auth_profile_entity_store import
     resolve_entity_id_for_auth_profiles_v1,
     save_entity_auth_profile_store_v1,
 )
+from appgenesis.services.owner_scope import OWNER_ENTITY_NUMBER_V1, owner_entity_id_v1
 from appgenesis.services.access_actions import normalize_actions, serialize_actions
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
 from appgenesis.menu_settings import (
@@ -484,11 +485,26 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
             menu_key_by_label_lookup=menu_key_by_label_lookup,
             profile_field_keys=profile_field_keys,
         )
-        return [
+        entity_rows = [
             row
             for row in rows
             if _row_matches_entity_context_v1(row, context=context)
         ]
+        # Perfis Default do Owner (scope 'all'): so leitura nas outras entidades.
+        owner_id = owner_entity_id_v1(session)
+        if owner_id is None:
+            return entity_rows
+        entity_id = resolve_entity_id_for_auth_profiles_v1(session, context)
+        if entity_id is None or owner_id == entity_id:
+            return entity_rows
+        own_keys = {str(row.get("key") or "").strip().lower() for row in entity_rows}
+        owner_context = {"selected_entity_id": owner_id, "entity_number": str(OWNER_ENTITY_NUMBER_V1)}
+        for row in self.list_rows(session, owner_context):
+            key = str(row.get("key") or "").strip().lower()
+            if key in own_keys or str(row.get("visibility_scope_mode") or "") != "all":
+                continue
+            entity_rows.append({**row, "inherited": True, "can_manage": False, "can_delete": False})
+        return entity_rows
 
     def get_for_edit(
         self,

@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from appgenesis.admin_subprocesses.registry import AUTHORIZATION_PROFILE_CONFIG
 from appgenesis.admin_subprocesses.repositories import auth_profile_repository as auth_profile_module
 from appgenesis.admin_subprocesses.repositories.auth_profile_repository import (
@@ -15,6 +17,12 @@ from appgenesis.services.profile import (
     serialize_member_profile_fields,
     serialize_menu_process_records,
 )
+
+
+@pytest.fixture(autouse=True)
+def _no_owner_scope(monkeypatch):
+    # Sem base de dados nestes testes: a entidade Owner nao existe, logo nao ha perfis herdados.
+    monkeypatch.setattr(auth_profile_module, "owner_entity_id_v1", lambda session: None)
 
 
 def _build_auth_profile_sidebar_settings() -> list[dict[str, object]]:

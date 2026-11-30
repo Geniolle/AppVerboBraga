@@ -467,7 +467,7 @@
     >✎</a>
     {% endif %}
 
-    {% if state.config.delete_endpoint %}
+    {% if state.config.delete_endpoint and row.get("can_delete", True) %}
       {% set _delete_ns = namespace(visible_when=(), condition_field="", requires_confirmation=false, confirmation_message="") %}
       {% for _act in state.config.actions %}
         {% if _act.key == "delete" %}
