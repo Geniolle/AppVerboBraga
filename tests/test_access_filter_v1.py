@@ -11,9 +11,9 @@ class _FakeSession:
 
 
 FUNCTIONS = [
-    {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["perfil_user"]},
-    {"key": "admin", "status": "ativo", "system_profile": "owner", "authorization_profiles": ["__all__"]},
-    {"key": "inativa", "status": "inativo", "system_profile": "default", "authorization_profiles": ["perfil_extra"]},
+    {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["perfil_user"], "user_ids": [7]},
+    {"key": "admin", "status": "ativo", "system_profile": "owner", "authorization_profiles": ["__all__"], "user_ids": []},
+    {"key": "inativa", "status": "inativo", "system_profile": "default", "authorization_profiles": ["perfil_extra"], "user_ids": [7]},
 ]
 PROFILES = [
     {"key": "perfil_user", "status": "ativo", "menu_origin": "meu_perfil"},
@@ -39,27 +39,28 @@ def test_owner_is_exempt(enabled):
 
 
 def test_user_gets_menus_of_function_profiles_only(enabled):
-    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default")
+    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default", user_id=7)
     assert allowed == {"meu_perfil"}
 
 
 def test_inactive_function_and_profile_are_ignored(enabled):
-    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default")
+    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default", user_id=7)
     assert "agenda" not in allowed and "membresia" not in allowed
 
 
-def test_no_matching_function_gives_no_menus(enabled):
-    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="legado")
+def test_user_without_assigned_functions_gets_no_menus(enabled):
+    # So valem as funcoes atribuidas na ficha do utilizador (mais as automaticas).
+    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default", user_id=99)
     assert allowed == set()
 
 
 def test_all_profiles_marker_gives_every_active_profile_menu(monkeypatch):
     monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
     monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: [
-        {"key": "x", "status": "ativo", "system_profile": "super_user", "authorization_profiles": ["__all__"]},
+        {"key": "x", "status": "ativo", "system_profile": "super_user", "authorization_profiles": ["__all__"], "user_ids": [7]},
     ])
     monkeypatch.setattr(af.AuthorizationProfileAdminRepository, "list_rows", lambda self, session, context=None: PROFILES)
-    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="super_user")
+    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="super_user", user_id=7)
     assert allowed == {"meu_perfil", "agenda"}
 
 
@@ -80,29 +81,29 @@ LEVEL_PROFILES = [
 def levels(monkeypatch):
     monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
     monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: [
-        {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["perfil_ver", "perfil_edit", "perfil_legado"]},
+        {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["perfil_ver", "perfil_edit", "perfil_legado"], "user_ids": [7]},
     ])
     monkeypatch.setattr(af.AuthorizationProfileAdminRepository, "list_rows", lambda self, session, context=None: LEVEL_PROFILES)
 
 
 def test_exibir_profile_gives_only_exibir(levels):
-    actions = af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="meu_perfil")
+    actions = af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="meu_perfil", user_id=7)
     assert actions == {"exibir"}
 
 
 def test_multiple_profiles_union_actions_and_legacy_editar_is_full(levels):
-    actions = af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="agenda")
+    actions = af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="agenda", user_id=7)
     assert actions == {"exibir", "editar", "criar", "eliminar"}
 
 
 def test_menu_without_profile_has_no_actions(levels):
-    actions = af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="membresia")
+    actions = af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="membresia", user_id=7)
     assert actions == frozenset()
 
 
 def test_all_actions_without_filter(monkeypatch):
     monkeypatch.delenv(af.ACCESS_FILTER_ENV_VAR, raising=False)
-    actions = af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="x")
+    actions = af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="x", user_id=7)
     assert actions == set(af.ALL_ACTIONS)
 
 
@@ -117,40 +118,39 @@ SECTION_BY_MENU = {"membresia": "igreja", "musicas": "igreja", "home": "geral", 
 def all_menus(monkeypatch):
     monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
     monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: [
-        {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["igreja_toda"]},
+        {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["igreja_toda"], "user_ids": [7]},
     ])
     monkeypatch.setattr(af.AuthorizationProfileAdminRepository, "list_rows", lambda self, session, context=None: ALL_MENUS_PROFILES)
     monkeypatch.setattr(af, "_menu_section_by_key_v1", lambda session, entity_id: SECTION_BY_MENU)
 
 
 def test_all_menus_profile_allows_every_menu_of_its_section_only(all_menus):
-    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default")
+    allowed = af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default", user_id=7)
     assert allowed == {"membresia", "musicas"}
 
 
 def test_all_menus_profile_gives_its_actions_only_inside_its_section(all_menus):
-    assert af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="musicas") == {"exibir", "criar"}
-    assert af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="entradas") == frozenset()
+    assert af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="musicas", user_id=7) == {"exibir", "criar"}
+    assert af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="entradas", user_id=7) == frozenset()
 
 
-# Funcoes atribuidas ao utilizador substituem a regra do Perfil no sistema.
-def test_assigned_functions_replace_system_profile_rule():
+# So contam as funcoes atribuidas ao utilizador (o Perfil no sistema ja nao atribui funcoes).
+def test_only_assigned_functions_apply():
     functions = [
         {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["a"], "user_ids": []},
         {"key": "extra", "status": "ativo", "system_profile": "legado", "authorization_profiles": ["b"], "user_ids": [5]},
         {"key": "off", "status": "inativo", "system_profile": "default", "authorization_profiles": ["c"], "user_ids": [5]},
     ]
-    # Utilizador 5 tem "extra" atribuida (a inativa nao conta): vale so essa, mesmo sendo default.
     assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=5, user_system_type="default")] == ["extra"]
-    # Sem atribuicoes: regra do Perfil no sistema.
-    assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=9, user_system_type="default")] == ["user"]
-    assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=None, user_system_type="default")] == ["user"]
+    # Sem atribuicoes nao ha funcoes, mesmo com o Perfil no sistema igual.
+    assert af.functions_for_user_v1(functions, user_id=9, user_system_type="default") == []
+    assert af.functions_for_user_v1(functions, user_id=None, user_system_type="default") == []
 
 
 def test_allowed_menus_use_assigned_function_of_the_user(monkeypatch):
     monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
     monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: [
-        {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["perfil_user"], "user_ids": []},
+        {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["perfil_user"], "user_ids": [6]},
         {"key": "extra", "status": "ativo", "system_profile": "legado", "authorization_profiles": ["perfil_extra"], "user_ids": [5]},
     ])
     monkeypatch.setattr(af.AuthorizationProfileAdminRepository, "list_rows", lambda self, session, context=None: PROFILES)
@@ -164,7 +164,7 @@ def test_base_function_applies_even_when_user_has_other_assignments():
         {"key": "extra", "status": "ativo", "system_profile": "legado", "authorization_profiles": ["e"], "user_ids": [5]},
         {"key": "legado", "status": "ativo", "system_profile": "legado", "authorization_profiles": ["l"], "user_ids": []},
     ]
-    # Utilizador 5 tem "extra" atribuida: vale ela + a base; a LEGADO (regra por perfil) nao entra.
+    # Utilizador 5 tem "extra" atribuida: vale ela + a base.
     assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=5, user_system_type="legado")] == ["dados_basicos", "extra"]
-    # Sem atribuicoes: base + regra por perfil (todas as legado ativas, sem a 'user' de outro perfil).
-    assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=9, user_system_type="legado")] == ["dados_basicos", "extra", "legado"]
+    # Sem atribuicoes: so a funcao automatica.
+    assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=9, user_system_type="legado")] == ["dados_basicos"]

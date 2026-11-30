@@ -1643,8 +1643,8 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 ## Regra de acesso: funções administrativas (com o filtro APPGENESIS_ACCESS_FILTER_V1 ligado)
 
 - Admin (`owner`) não passa pelo filtro: vê todos os menus. Por isso as Funções não têm a opção "Admin" no Perfil no sistema.
-- Funções **atribuídas ao utilizador** (ficha do utilizador › Funções administrativas, +/−) substituem a regra seguinte. Ficam guardadas em cada função (`user_ids`) nos dados da entidade.
-- Sem nenhuma função atribuída, aplicam-se as funções ativas da entidade com o mesmo **Perfil no sistema** do utilizador.
+- **Só valem as funções atribuídas ao utilizador** (Administrativo › Utilizador › Funções administrativas, +/−), mais as funções automáticas (Dados Básicos). Ficam guardadas em cada função (`user_ids`) nos dados da entidade.
+- O **Perfil no sistema** do utilizador já não atribui funções (sem funções atribuídas, o utilizador só tem Dados Básicos). Continua a decidir se é Owner (sem filtro) e se é administrador de entidade Legado.
 - A função dá os **Perfis de autorização**; cada perfil dá um menu (ou "Todos os menus" de uma sessão) e as ações.
 - Admin de entidade (não owner) só vê, atribui e retira funções de membros (Perfil no sistema User); não mexe nas restantes.
 - **Owner (entidade 1000) é o administrador de todo o sistema.** Cria e mantém as funções de sistema (SISTEMA Default), visíveis a todas as entidades.
