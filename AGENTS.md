@@ -1647,6 +1647,9 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - Sem nenhuma função atribuída, aplicam-se as funções ativas da entidade com o mesmo **Perfil no sistema** do utilizador.
 - A função dá os **Perfis de autorização**; cada perfil dá um menu (ou "Todos os menus" de uma sessão) e as ações.
 - Admin de entidade (não owner) só vê, atribui e retira funções de membros (Perfil no sistema User); não mexe nas restantes.
+- **Owner (entidade 1000) é o administrador de todo o sistema.** Cria e mantém as funções de sistema (SISTEMA Default), visíveis a todas as entidades.
+- **Função "Dados Básicos"** (criada pela entidade 1000, SISTEMA Default): dá acesso aos dados básicos e pessoais do próprio utilizador. É atribuída automaticamente pelo sistema a cada utilizador criado. Para o Legado é só de visualização (não editável). *Estado: a definir/implementar; ainda não existe na 1000.*
+- Funções por entidade (ex.: LEGADO da 1001) são criadas e mantidas pelo Owner ou pelo administrador da própria entidade, conforme a permissão.
 - Código: `services/access_filter.py` (`functions_for_user_v1`), `functions_repository.py` (`list_assignable_functions_v1`, `get_user_function_keys_v1`, `set_user_function_keys_v1`).
 
 ## Regra global: rodapé de paginação "Mais / Menos"
