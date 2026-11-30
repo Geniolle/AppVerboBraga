@@ -373,6 +373,21 @@ def list_base_functions_v1(session: Any, entity_id: int | None) -> list[tuple[st
     ]
 
 
+def user_functions_entity_id_v1(
+    session: Any, user_entity_id: int, *, admin_tab: str, entity_permissions: dict[str, Any]
+) -> int:
+    """Entidade de onde vem a lista de funcoes da ficha.
+
+    Na aba Administradores do sistema (so Owner) sao as funcoes da entidade Owner (as da aba
+    Funcoes administrativas da 1000); nas restantes, as da entidade do utilizador.
+    """
+    if str(admin_tab or "").strip().lower() == "admin_sistema" and entity_permissions.get("can_manage_all_entities"):
+        owner_id = owner_entity_id_v1(session)
+        if owner_id is not None:
+            return int(owner_id)
+    return int(user_entity_id)
+
+
 def list_unmanaged_user_functions_v1(
     session: Any, entity_id: int | None, user_id: int, manageable_keys: set[str]
 ) -> list[tuple[str, str]]:

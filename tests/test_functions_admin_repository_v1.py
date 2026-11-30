@@ -525,3 +525,14 @@ def test_locked_row_shows_its_reason():
     locked_row = html[html.index("data-admin-profile-multi-locked"):html.index("data-admin-profile-multi-rows")]
     assert "LEGADO" in locked_row and 'title="Só o administrador do sistema pode alterar"' in locked_row
     assert 'name="user_function_keys"' not in locked_row
+
+
+def test_system_admins_tab_uses_owner_functions(monkeypatch):
+    # Aba Administradores do sistema (Owner): a lista da ficha sao as funcoes da entidade Owner.
+    from appgenesis.admin_subprocesses.repositories.functions_repository import user_functions_entity_id_v1
+
+    _owner_is_2(monkeypatch)
+    owner = {"can_manage_all_entities": True}
+    assert user_functions_entity_id_v1(None, 1, admin_tab="admin_sistema", entity_permissions=owner) == 2
+    assert user_functions_entity_id_v1(None, 1, admin_tab="utilizador", entity_permissions=owner) == 1
+    assert user_functions_entity_id_v1(None, 1, admin_tab="admin_sistema", entity_permissions={}) == 1
