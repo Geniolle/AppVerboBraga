@@ -880,5 +880,13 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   height: 40px;
   display: block;
 }
+#edit-user-card > .admin-subsection > form > .form-action-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 18px;
+}
+#edit-user-card .action-btn-icon-v1 { margin: 0; }
 #edit-user-card .action-btn-icon-v1:hover { transform: translateY(-1px); }
 #edit-user-card .action-btn-icon-v1:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; border-radius: 9px; }
