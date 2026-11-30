@@ -49,19 +49,16 @@ def functions_for_user_v1(
 ) -> list[dict[str, Any]]:
     """Funcoes ativas que se aplicam ao utilizador.
 
-    Atribuidas diretamente ao utilizador (ficha do utilizador) substituem a regra do Perfil no
-    sistema; sem nenhuma atribuida, valem as funcoes com o mesmo Perfil no sistema. As funcoes
-    automaticas (base) valem sempre.
+    So valem as funcoes atribuidas ao utilizador na ficha (Administrativo > Utilizador >
+    Funcoes administrativas) e as funcoes automaticas (base, ex.: Dados Basicos), que valem
+    sempre. O Perfil no sistema ja nao atribui funcoes (user_system_type mantem-se na assinatura).
     """
     active = [row for row in functions if row.get("status") == "ativo"]
-    # Funcoes automaticas (ex.: Dados Basicos) aplicam-se a todos os utilizadores, sempre.
     base = [row for row in active if row.get("base")]
-    others = [row for row in active if not row.get("base")]
-    if user_id is not None:
-        assigned = [row for row in others if int(user_id) in (row.get("user_ids") or [])]
-        if assigned:
-            return base + assigned
-    return base + [row for row in others if str(row.get("system_profile") or "") == user_system_type]
+    if user_id is None:
+        return base
+    assigned = [row for row in active if not row.get("base") and int(user_id) in (row.get("user_ids") or [])]
+    return base + assigned
 
 
 def access_filter_enabled() -> bool:
