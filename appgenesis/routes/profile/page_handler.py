@@ -933,16 +933,22 @@ def new_user_page(
                 auth_profile_repo_v1 = AuthorizationProfileAdminRepository(
                     auth_profile_subprocess_config_v1
                 )
-                auth_profile_rows_v1 = auth_profile_repo_v1.list_rows(
-                    session,
-                    context={
-                        "user_id": current_user["id"],
-                        "entity_number": auth_profile_entity_context_v1.get(
-                            "selected_entity_number",
-                            "",
-                        ),
-                    },
-                )
+                # A lista mostra so os perfis da propria entidade: os Default herdados da 1000
+                # continuam a valer no acesso (via funcoes), mas nao aparecem aqui.
+                auth_profile_rows_v1 = [
+                    row
+                    for row in auth_profile_repo_v1.list_rows(
+                        session,
+                        context={
+                            "user_id": current_user["id"],
+                            "entity_number": auth_profile_entity_context_v1.get(
+                                "selected_entity_number",
+                                "",
+                            ),
+                        },
+                    )
+                    if not row.get("inherited")
+                ]
                 from appgenesis.services.profile import (
                     resolve_active_menu_options_v1,
                     resolve_active_session_options_v1,
