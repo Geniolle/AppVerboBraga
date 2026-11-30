@@ -875,6 +875,12 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   cursor: pointer;
   line-height: 0;
 }
+#edit-user-card .action-btn-icon-v1 {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: 20px !important;
+  height: 20px !important;
+}
 #edit-user-card .action-btn-icon-v1 svg {
   width: 20px;
   height: 20px;
