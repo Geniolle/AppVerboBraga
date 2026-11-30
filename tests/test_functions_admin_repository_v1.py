@@ -426,12 +426,45 @@ def test_inherited_or_base_function_cannot_be_edited_or_deleted_by_entity(monkey
     assert _repo().delete_row(session, "dados_basicos", context=CONTEXT) == (False, "owner_managed")
 
 
-def test_assignable_functions_exclude_automatic_and_inherited(monkeypatch):
+def test_assignable_functions_exclude_automatic_and_owner_only(monkeypatch):
     from appgenesis.admin_subprocesses.repositories.functions_repository import list_assignable_functions_v1
 
     _owner_is_2(monkeypatch)
     session = _session_with_owner_functions()
     assert list_assignable_functions_v1(session, 1) == [("user", "USER")]
+
+
+def test_owner_function_for_all_entities_is_assignable_and_saved_in_owner(monkeypatch):
+    # Funcao criada pelo Owner para todas as entidades: aparece na ficha de qualquer entidade e a
+    # atribuicao fica guardada na propria funcao (dados do Owner).
+    from appgenesis.admin_subprocesses.repositories.functions_repository import (
+        _load_functions,
+        _store_functions,
+        get_user_function_keys_v1,
+        list_assignable_functions_v1,
+        set_user_function_keys_v1,
+    )
+
+    _owner_is_2(monkeypatch)
+    session = _session_with_owner_functions()
+    _, owner_items = _load_functions(session, {"entity_id": 2})
+    _store_functions(session, {"entity_id": 2}, {}, owner_items + [
+        {"key": "admins_sistema", "label": "Administradores do sistema", "system_profile": "legado",
+         "visibility_scope_mode": "all", "status": "ativo", "authorization_profiles": ["teste_autorizacao"]},
+    ])
+    options = list_assignable_functions_v1(session, 1)
+    assert options == [("user", "USER"), ("admins_sistema", "Administradores do sistema")]
+    allowed = [key for key, _ in options]
+
+    assert set_user_function_keys_v1(session, 1, 4, ["user", "admins_sistema"], allowed_keys=allowed) == (True, "saved")
+    assert get_user_function_keys_v1(session, 1, 4) == ["user", "admins_sistema"]
+    _, owner_items = _load_functions(session, {"entity_id": 2})
+    assert next(i for i in owner_items if i["key"] == "admins_sistema")["user_ids"] == [4]
+    _, entity_items = _load_functions(session, {"entity_id": 1})
+    assert [i["key"] for i in entity_items if not i.get("inherited")] == ["user"]
+
+    assert set_user_function_keys_v1(session, 1, 4, ["user"], allowed_keys=allowed) == (True, "saved")
+    assert get_user_function_keys_v1(session, 1, 4) == ["user"]
 
 
 def test_base_functions_are_listed_for_the_entity(monkeypatch):

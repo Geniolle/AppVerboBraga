@@ -345,14 +345,17 @@ def list_assignable_functions_v1(
     *,
     member_profiles_only: bool = False,
 ) -> list[tuple[str, str]]:
-    """Funcoes ativas da entidade que podem ser atribuidas (admin de entidade: so funcoes de membros)."""
+    """Funcoes ativas que podem ser atribuidas: as da entidade e as do Owner para todas as entidades.
+
+    Admin de entidade: so funcoes de membros. As automaticas (Dados Basicos) nunca se atribuem.
+    """
     _menu_config, items = _load_functions(session, {"entity_id": entity_id})
     options: list[tuple[str, str]] = []
     for item in items:
         key = str(item.get("key") or "").strip().lower()
         if not key or _normalize_status(item.get("status")) != "ativo":
             continue
-        if item.get("inherited") or item.get("base"):
+        if item.get("base"):
             continue
         if member_profiles_only and normalize_user_system_type_v1(item.get("system_profile")) != "default":
             continue
@@ -420,6 +423,8 @@ def set_user_function_keys_v1(
     menu_config, items = _load_functions(session, {"entity_id": entity_id})
     wanted = set(clean_keys)
     changed = False
+    # Funcoes herdadas do Owner: a atribuicao fica guardada na propria funcao, nos dados do Owner.
+    inherited_ids: dict[str, list[int]] = {}
     for item in items:
         key = str(item.get("key") or "").strip().lower()
         if key not in allowed:
@@ -427,13 +432,31 @@ def set_user_function_keys_v1(
         ids = normalize_user_ids(item.get("user_ids"))
         has_user = int(user_id) in ids
         if key in wanted and not has_user:
-            item["user_ids"] = sorted(ids + [int(user_id)])
-            changed = True
+            new_ids = sorted(ids + [int(user_id)])
         elif key not in wanted and has_user:
-            item["user_ids"] = [value for value in ids if value != int(user_id)]
+            new_ids = [value for value in ids if value != int(user_id)]
+        else:
+            continue
+        if item.get("inherited"):
+            inherited_ids[key] = new_ids
+        else:
+            item["user_ids"] = new_ids
             changed = True
-    if not changed:
+    if not changed and not inherited_ids:
         return True, "unchanged"
-    if not _store_functions(session, {"entity_id": entity_id}, menu_config, items):
+    if changed and not _store_functions(session, {"entity_id": entity_id}, menu_config, items):
         return False, "menu_not_found"
+    if inherited_ids:
+        owner_id = owner_entity_id_v1(session)
+        owner_items = [
+            dict(item)
+            for item in (get_entity_menu_data(session, owner_id, FUNCTIONS_MENU_KEY, FUNCTIONS_MENU_CONFIG_KEY, []) or [])
+            if isinstance(item, dict)
+        ]
+        for item in owner_items:
+            key = str(item.get("key") or "").strip().lower()
+            if key in inherited_ids:
+                item["user_ids"] = inherited_ids[key]
+        if not _store_functions(session, {"entity_id": owner_id}, menu_config, owner_items):
+            return False, "menu_not_found"
     return True, "saved"
