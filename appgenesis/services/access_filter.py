@@ -6,14 +6,14 @@ perfis de autorizacao dessas funcoes -> menus (menu de origem) desses perfis.
 Uma funcao com o marcador ALL_MENUS_FUNCTION_FLAG ("all_menus") da todos os menus da entidade,
 com todas as acoes (ex.: funcao "Administrador (Owner)"), sem depender de perfis por menu.
 
-Ativo apenas com APPGENESIS_ACCESS_FILTER_V1=1. Quando inativo, ou para o
-utilizador owner, nao ha filtro (devolve None). Sem funcao/perfil, nao ha menus
-(nem Home). Os menus nao dependem de requires_admin quando o filtro esta ativo.
+O filtro esta SEMPRE ligado e vale para todos, incluindo o Owner: nao ha variavel
+de ambiente nem excecao no codigo que o desligue. Quem precisa de ver tudo recebe
+uma funcao com todos os menus. Sem funcao/perfil, nao ha menus (nem Home).
+Os menus nao dependem de requires_admin.
 """
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from sqlalchemy import select
@@ -30,8 +30,6 @@ from appgenesis.models import Entity
 from appgenesis.services.access_actions import ALL_ACTIONS, normalize_actions
 from appgenesis.services.profile import parse_all_menus_origin_v1
 
-ACCESS_FILTER_ENV_VAR = "APPGENESIS_ACCESS_FILTER_V1"
-OWNER_SYSTEM_TYPE = "owner"
 ALL_MENUS_FUNCTION_FLAG = "all_menus"
 
 
@@ -91,7 +89,8 @@ def _user_functions_v1(
 
 
 def access_filter_enabled() -> bool:
-    return os.getenv(ACCESS_FILTER_ENV_VAR, "0").strip().lower() in {"1", "true", "yes", "on"}
+    """Sempre True: o acesso passa sempre por funcao (mantida para os pontos de chamada)."""
+    return True
 
 
 def resolve_allowed_menu_keys_v1(
@@ -101,12 +100,8 @@ def resolve_allowed_menu_keys_v1(
     user_system_type: str | None,
     user_id: int | None = None,
 ) -> set[str] | None:
-    """Menus permitidos ao utilizador, ou None quando nao ha filtro."""
-    if not access_filter_enabled():
-        return None
+    """Menus permitidos ao utilizador na entidade (sempre um conjunto; nunca sem filtro)."""
     clean_system_type = str(user_system_type or "").strip().lower()
-    if clean_system_type == OWNER_SYSTEM_TYPE:
-        return None
     if entity_id is None:
         return set()
 
@@ -157,14 +152,9 @@ def resolve_menu_actions_v1(
 ) -> frozenset[str]:
     """Acoes permitidas no menu (exibir, editar, criar, eliminar).
 
-    Sem filtro (flag desligada ou owner) devolve todas as acoes.
-    Varios perfis do mesmo menu somam as acoes (uniao).
+    Vale para todos, incluindo o Owner. Varios perfis do mesmo menu somam as acoes (uniao).
     """
-    if not access_filter_enabled():
-        return frozenset(ALL_ACTIONS)
     clean_system_type = str(user_system_type or "").strip().lower()
-    if clean_system_type == OWNER_SYSTEM_TYPE:
-        return frozenset(ALL_ACTIONS)
     if entity_id is None:
         return frozenset()
 

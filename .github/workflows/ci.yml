@@ -61,7 +61,6 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/app_igreja
       APP_ENV: development
-      APPGENESIS_ACCESS_FILTER_V1: "1"
       ADMIN_LOGIN_EMAIL: ci.admin@ci.test
       ADMIN_LOGIN_PASSWORD: ci-only-not-secret
     steps:

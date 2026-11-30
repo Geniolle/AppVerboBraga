@@ -1640,13 +1640,14 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 6. Não criar documentos novos para o mesmo assunto; atualizar os existentes.
 7. Mudanças de dados em produção (SQL pontual) devem ser registadas no PR e no roadmap, com contagem antes e depois.
 
-## Regra de acesso: funções administrativas (com o filtro APPGENESIS_ACCESS_FILTER_V1 ligado)
+## Regra de acesso: funções administrativas (sempre ligada, para todos)
 
-- Admin (`owner`) não passa pelo filtro: vê todos os menus. Por isso as Funções não têm a opção "Admin" no Perfil no sistema.
+- **Todo o acesso passa por função, sem exceções.** Não há variável de ambiente nem exceção no código que desligue o filtro (a antiga `APPGENESIS_ACCESS_FILTER_V1` foi removida e é ignorada). O Owner também só vê o que as suas funções dão: a função **Administrador (Owner)** dá-lhe todos os menus da sua entidade. As Funções continuam sem a opção "Admin" no Perfil no sistema.
+- **Owner novo**: correr `python -m scripts.criar_funcao_administrador_owner_v1` (idempotente) para lhe atribuir a função Administrador (Owner); sem ela, não vê menus.
 - **Só valem as funções atribuídas ao utilizador** (Administrativo › Utilizador › Funções administrativas, +/−), mais as funções automáticas (Dados Básicos). Ficam guardadas em cada função (`user_ids`) nos dados da entidade.
-- O **Perfil no sistema** do utilizador já não atribui funções (sem funções atribuídas, o utilizador só tem Dados Básicos). Continua a decidir se é Owner (sem filtro) e se é administrador de entidade Legado.
+- O **Perfil no sistema** do utilizador já não atribui funções (sem funções atribuídas, o utilizador só tem Dados Básicos). Continua a decidir se é Owner ou administrador de entidade Legado (que, com o menu Administrativo dado por função, gere a entidade).
 - A função dá os **Perfis de autorização**; cada perfil dá um menu (ou "Todos os menus" de uma sessão) e as ações.
-- **Função "Administrador (Owner)"** (`administrador_owner`, marcador `all_menus`): dá todos os menus da entidade onde está guardada, com todas as ações, só dentro dessa entidade (não é herdada). Criada pela migração `owneradmin01` e atribuída aos Owners com vínculo ativo. Não pode ser eliminada. Passo prévio para retirar a exceção do Owner no código: todo o acesso passa a ser por função.
+- **Função "Administrador (Owner)"** (`administrador_owner`, marcador `all_menus`): dá todos os menus da entidade onde está guardada, com todas as ações, só dentro dessa entidade (não é herdada). Criada pela migração `owneradmin01` e atribuída aos Owners com vínculo ativo. Não pode ser eliminada.
 - Admin de entidade (não owner) só vê, atribui e retira funções de membros (Perfil no sistema User); não mexe nas restantes.
 - **Owner (entidade 1000) é o administrador de todo o sistema.** Cria e mantém as funções de sistema (SISTEMA Default), visíveis a todas as entidades.
 - **Função "Dados Básicos"** (criada pela entidade 1000, SISTEMA Default): dá acesso aos dados básicos e pessoais do próprio utilizador. É atribuída automaticamente pelo sistema a cada utilizador criado. Para o Legado é só de visualização (não editável). *Estado: a definir/implementar; ainda não existe na 1000.*

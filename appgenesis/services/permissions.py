@@ -158,22 +158,22 @@ def is_entity_admin_v1(
 ) -> bool:
     """Pode gerir utilizadores, funcoes e perfis da entidade da sessao?
 
-    - Owner (is_admin_user): sim.
-    - Administrador de entidade legado (system_type 'legado'): so com o filtro por funcao ligado
-      e uma funcao ativa que lhe de o menu Administrativo nessa entidade.
-    Membros ('default') nunca, mesmo com o menu: o perfil 'legado' e que identifica o administrador.
+    Sempre por funcao, tambem para o Owner: so com uma funcao ativa que lhe de o menu
+    Administrativo nessa entidade (ex.: "Administrador (Owner)").
+    Owner e administrador de entidade legado (system_type 'owner'/'legado'): sim, com essa funcao.
+    Membros ('default') nunca, mesmo com o menu: o perfil e que identifica o administrador.
     """
-    from appgenesis.services.access_filter import access_filter_enabled, resolve_allowed_menu_keys_v1
-    from appgenesis.services.auth import is_admin_user
+    from appgenesis.services.access_filter import resolve_allowed_menu_keys_v1
 
-    if is_admin_user(session, user_id, login_email):
-        return True
-    if entity_id is None or not access_filter_enabled():
+    if entity_id is None:
         return False
     system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
-    if str(system_type or "").strip().lower() != "legado":
+    clean_system_type = str(system_type or "").strip().lower()
+    if clean_system_type not in {"owner", "legado"}:
         return False
-    allowed = resolve_allowed_menu_keys_v1(session, entity_id=entity_id, user_system_type="legado", user_id=user_id)
+    allowed = resolve_allowed_menu_keys_v1(
+        session, entity_id=entity_id, user_system_type=clean_system_type, user_id=user_id
+    )
     return bool(allowed) and "administrativo" in allowed
 
 

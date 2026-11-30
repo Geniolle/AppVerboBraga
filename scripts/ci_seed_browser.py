@@ -13,6 +13,7 @@ import os
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
+from appgenesis.services.owner_admin_function import ensure_owner_admin_function_v1
 from appgenesis.services.process_settings.normalizers import (
     _resolve_sidebar_menu_settings_entity_id,
     ensure_sidebar_menu_settings_defaults,
@@ -77,6 +78,7 @@ MENUS = [
 ]
 
 
+
 def _upsert_menu(session: Session, entity_id: int | None, menu_key: str, label: str, config: dict) -> None:
     current = session.execute(
         text("SELECT menu_config FROM sidebar_menu_settings WHERE menu_key = :key"), {"key": menu_key}
@@ -100,7 +102,7 @@ def _upsert_menu(session: Session, entity_id: int | None, menu_key: str, label: 
 def main() -> None:
     engine = create_engine(os.environ["DATABASE_URL"])
     with Session(engine) as session:  # ensure_sidebar_menu_settings_defaults faz o seu proprio commit
-        # Como em producao, o admin e owner: com o filtro por funcao ligado, nao-owner sem funcao leva 403.
+        # Como em producao, o admin e owner; o acesso vem da funcao Administrador (Owner), dada mais abaixo.
         updated = session.execute(
             text("UPDATE users SET system_type = 'owner' WHERE login_email = :email"),
             {"email": os.environ["ADMIN_LOGIN_EMAIL"].strip().lower()},
@@ -121,6 +123,9 @@ def main() -> None:
         entity_id = _resolve_sidebar_menu_settings_entity_id(session)
         for menu_key, label, config in MENUS:
             _upsert_menu(session, entity_id, menu_key, label, config)
+        session.commit()
+        # O acesso passa sempre por funcao, tambem para o Owner: da-lhe a funcao com todos os menus.
+        ensure_owner_admin_function_v1(session.connection())
         session.commit()
         keys = session.execute(text("SELECT menu_key FROM sidebar_menu_settings ORDER BY menu_key")).scalars().all()
     print("menus:", ", ".join(keys))

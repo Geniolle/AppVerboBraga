@@ -110,3 +110,15 @@ def test_downgrade_removes_only_the_owner_admin_function():
         _run(conn, "downgrade")
         assert [f["key"] for f in _functions(conn, 1)] == ["dados_basicos"]
         assert _functions(conn, 2) == []
+
+
+def test_service_matches_migration_and_reports_entities():
+    from appgenesis.services.owner_admin_function import ensure_owner_admin_function_v1
+
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as conn:
+        _setup(conn)
+        assert ensure_owner_admin_function_v1(conn) == 2
+        assert _functions(conn, 1)[0]["user_ids"] == [10]
+        assert ensure_owner_admin_function_v1(conn) == 2
+        assert len(_functions(conn, 1)) == 1
