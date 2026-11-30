@@ -20,6 +20,7 @@ from appgenesis.admin_subprocesses.repositories.functions_repository import (
     list_assignable_functions_v1,
     list_base_functions_v1,
     list_unmanaged_user_functions_v1,
+    user_functions_entity_id_v1,
 )
 from appgenesis.admin_subprocesses.registry import (
     ADMIN_SISTEMA_CONFIG,
@@ -677,15 +678,19 @@ def new_user_page(
             parsed_user_edit_id,
             allowed_entity_ids=entity_permissions["allowed_entity_ids"],
         )
-        # Funcoes administrativas atribuidas ao utilizador em edicao (ativas da entidade dele).
+        # Funcoes administrativas atribuidas ao utilizador em edicao (ativas da entidade dele; na aba
+        # Administradores do sistema, as da entidade Owner).
         user_function_options: list[tuple[str, str]] = []
         user_function_selected: list[str] = []
-        user_function_base: list[tuple[str, str]] = []
+        user_function_base: list[tuple[str, str, str]] = []
         _user_edit_entity_id = str(user_edit_data.get("entity_id") or "")
         if user_edit_data.get("id") and _user_edit_entity_id.isdigit():
+            _functions_entity_id = user_functions_entity_id_v1(
+                session, int(_user_edit_entity_id), admin_tab=resolved_admin_tab, entity_permissions=entity_permissions
+            )
             user_function_options = list_assignable_functions_v1(
                 session,
-                int(_user_edit_entity_id),
+                _functions_entity_id,
                 member_profiles_only=actor_manages_only_member_functions_v1(entity_permissions),
             )
             user_function_base = [
@@ -693,16 +698,21 @@ def new_user_page(
                 for key, label in list_base_functions_v1(session, int(_user_edit_entity_id))
             ]
             _assignable_keys = {key for key, _label in user_function_options}
-            # Atribuidas mas fora do alcance do ator: visiveis, so leitura (nao se retiram ao gravar).
+            # Atribuidas mas fora desta lista: visiveis, so leitura (nao se retiram ao gravar).
+            _locked_reason = (
+                "Função da entidade do utilizador: gere-se na aba Utilizador"
+                if _functions_entity_id != int(_user_edit_entity_id)
+                else "Só o administrador do sistema pode alterar"
+            )
             user_function_base += [
-                (key, label, "Só o administrador do sistema pode alterar")
+                (key, label, _locked_reason)
                 for key, label in list_unmanaged_user_functions_v1(
                     session, int(_user_edit_entity_id), int(user_edit_data["id"]), _assignable_keys
                 )
             ]
             user_function_selected = [
                 key
-                for key in get_user_function_keys_v1(session, int(_user_edit_entity_id), int(user_edit_data["id"]))
+                for key in get_user_function_keys_v1(session, _functions_entity_id, int(user_edit_data["id"]))
                 if key in _assignable_keys
             ]
 

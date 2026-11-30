@@ -14,6 +14,7 @@ from appgenesis.admin_subprocesses.repositories.functions_repository import (
     actor_manages_only_member_functions_v1,
     list_assignable_functions_v1,
     set_user_function_keys_v1,
+    user_functions_entity_id_v1,
 )
 from appgenesis.services.auth import is_admin_user
 from appgenesis.services.navigation_context import (
@@ -351,14 +352,20 @@ def update_user(
 
         # Funcoes administrativas atribuidas (so quando o bloco veio no formulario).
         if _clean_optional_form_value_v1(user_function_keys_present) == "1" and selected_entity is not None:
-            assignable_functions = list_assignable_functions_v1(
+            functions_entity_id = user_functions_entity_id_v1(
                 session,
                 int(selected_entity.id),
+                admin_tab=sanitize_admin_tab_v1(return_admin_tab),
+                entity_permissions=entity_permissions,
+            )
+            assignable_functions = list_assignable_functions_v1(
+                session,
+                functions_entity_id,
                 member_profiles_only=actor_manages_only_member_functions_v1(entity_permissions),
             )
             functions_ok, _functions_reason = set_user_function_keys_v1(
                 session,
-                int(selected_entity.id),
+                functions_entity_id,
                 int(user.id),
                 [value for value in user_function_keys if isinstance(value, str)]
                 if isinstance(user_function_keys, list)
