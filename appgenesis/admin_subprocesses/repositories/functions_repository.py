@@ -14,6 +14,10 @@ from appgenesis.services.user_system import (
 )
 
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
+from appgenesis.services.owner_scope import owner_entity_id_v1
+
+# Funcao automatica: aplica-se a todos os utilizadores (nao depende de atribuicao).
+BASE_FUNCTION_KEY_V1 = "dados_basicos"
 
 FUNCTIONS_MENU_CONFIG_KEY = "authorization_functions"
 FUNCTIONS_MENU_KEY = "administrativo"
@@ -100,6 +104,20 @@ def _load_functions(session: Any, context: dict[str, Any] | None) -> tuple[dict[
         session, entity_id, FUNCTIONS_MENU_KEY, FUNCTIONS_MENU_CONFIG_KEY, []
     )
     items = [dict(item) for item in (raw_items or []) if isinstance(item, dict)]
+    owner_id = owner_entity_id_v1(session)
+    if owner_id is not None and owner_id != entity_id:
+        owner_items = get_entity_menu_data(
+            session, owner_id, FUNCTIONS_MENU_KEY, FUNCTIONS_MENU_CONFIG_KEY, []
+        )
+        own_keys = {str(item.get("key") or "").strip().lower() for item in items}
+        for item in owner_items or []:
+            if not isinstance(item, dict) or not str(item.get("key") or "").strip():
+                continue
+            if _normalize_scope_mode(item.get("visibility_scope_mode")) != "all":
+                continue
+            if str(item.get("key") or "").strip().lower() in own_keys:
+                continue
+            items.append({**dict(item), "inherited": True})
     return {}, items
 
 
@@ -118,8 +136,9 @@ def _store_functions(
     ).fetchone()
     if menu_exists is None:
         return False
+    own_items = [item for item in items if not item.get("inherited")]
     set_entity_menu_data(
-        session, entity_id, FUNCTIONS_MENU_KEY, FUNCTIONS_MENU_CONFIG_KEY, items
+        session, entity_id, FUNCTIONS_MENU_KEY, FUNCTIONS_MENU_CONFIG_KEY, own_items
     )
     return True
 
@@ -145,6 +164,11 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             "authorization_profiles": profile_keys,
             # Utilizadores a quem a funcao foi atribuida diretamente (ficha do utilizador).
             "user_ids": normalize_user_ids(item.get("user_ids")),
+            # Funcao do Owner (herdada, so leitura) e funcao automatica (Dados Basicos).
+            "base": bool(item.get("base")),
+            "inherited": bool(item.get("inherited")),
+            "can_manage": not item.get("inherited"),
+            "can_delete": not (item.get("inherited") or item.get("base")),
             "values": {
                 "label": label,
                 "visibility_scope_mode": scope_mode,
@@ -228,6 +252,8 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             target = next((item for item in items if str(item.get("key") or "").lower() == clean_edit_key), None)
             if target is None:
                 return False, "not_found", ""
+            if target.get("inherited"):
+                return False, "owner_managed", ""
             if member_profiles_only and normalize_user_system_type_v1(target.get("system_profile")) != "default":
                 return False, "admin_profile_owner_only", ""
             target.update(
@@ -276,6 +302,8 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         target = next((item for item in items if str(item.get("key") or "").lower() == clean_key), None)
         if target is None:
             return False, "not_found"
+        if target.get("inherited") or target.get("base"):
+            return False, "owner_managed"
         if (context or {}).get("member_profiles_only") and normalize_user_system_type_v1(
             target.get("system_profile")
         ) != "default":
@@ -321,6 +349,8 @@ def list_assignable_functions_v1(
     for item in items:
         key = str(item.get("key") or "").strip().lower()
         if not key or _normalize_status(item.get("status")) != "ativo":
+            continue
+        if item.get("inherited") or item.get("base"):
             continue
         if member_profiles_only and normalize_user_system_type_v1(item.get("system_profile")) != "default":
             continue

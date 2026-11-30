@@ -156,3 +156,15 @@ def test_allowed_menus_use_assigned_function_of_the_user(monkeypatch):
     monkeypatch.setattr(af.AuthorizationProfileAdminRepository, "list_rows", lambda self, session, context=None: PROFILES)
     assert af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default", user_id=5) == {"agenda"}
     assert af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default", user_id=6) == {"meu_perfil"}
+
+
+def test_base_function_applies_even_when_user_has_other_assignments():
+    functions = [
+        {"key": "dados_basicos", "status": "ativo", "system_profile": "default", "base": True, "authorization_profiles": ["m"], "user_ids": []},
+        {"key": "extra", "status": "ativo", "system_profile": "legado", "authorization_profiles": ["e"], "user_ids": [5]},
+        {"key": "legado", "status": "ativo", "system_profile": "legado", "authorization_profiles": ["l"], "user_ids": []},
+    ]
+    # Utilizador 5 tem "extra" atribuida: vale ela + a base; a LEGADO (regra por perfil) nao entra.
+    assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=5, user_system_type="legado")] == ["dados_basicos", "extra"]
+    # Sem atribuicoes: base + regra por perfil (todas as legado ativas, sem a 'user' de outro perfil).
+    assert [f["key"] for f in af.functions_for_user_v1(functions, user_id=9, user_system_type="legado")] == ["dados_basicos", "extra", "legado"]

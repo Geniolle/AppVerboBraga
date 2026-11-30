@@ -371,3 +371,64 @@ def test_select_with_stale_value_forces_a_new_choice():
 
     assert '<option value="" selected disabled hidden></option>' in str(macro(field, "zzz"))
     assert 'value="b"  selected' in str(macro(field, "b"))
+
+
+# Funcoes do Owner (SISTEMA Default): visiveis e so de leitura nas entidades Legado.
+def _session_with_owner_functions() -> _FakeSession:
+    from appgenesis.admin_subprocesses.repositories.functions_repository import _store_functions
+
+    session = _FakeSession({1: {}, 2: {}})
+    _store_functions(session, {"entity_id": 2}, {}, [
+        {"key": "dados_basicos", "label": "Dados Básicos", "system_profile": "default", "visibility_scope_mode": "all",
+         "status": "ativo", "authorization_profiles": ["teste_autorizacao"], "base": True},
+        {"key": "so_owner", "label": "Só Owner", "system_profile": "default", "visibility_scope_mode": "owner",
+         "status": "ativo", "authorization_profiles": ["teste_autorizacao"]},
+    ])
+    _store_functions(session, {"entity_id": 1}, {}, [
+        {"key": "user", "label": "USER", "system_profile": "default", "status": "ativo", "authorization_profiles": ["teste_autorizacao"]},
+    ])
+    return session
+
+
+def _owner_is_2(monkeypatch):
+    from appgenesis.admin_subprocesses.repositories import functions_repository as fr
+
+    monkeypatch.setattr(fr, "owner_entity_id_v1", lambda session: 2)
+
+
+def test_entity_sees_owner_default_functions_read_only(monkeypatch):
+    _owner_is_2(monkeypatch)
+    session = _session_with_owner_functions()
+    rows = {r["key"]: r for r in _repo().list_rows(session, {"entity_id": 1})}
+    assert "dados_basicos" in rows and "so_owner" not in rows
+    assert rows["dados_basicos"]["inherited"] is True
+    assert rows["dados_basicos"]["can_manage"] is False
+    assert rows["dados_basicos"]["can_delete"] is False
+    assert rows["dados_basicos"]["base"] is True
+    assert rows["user"]["inherited"] is False
+
+
+def test_inherited_functions_are_never_saved_into_the_entity(monkeypatch):
+    _owner_is_2(monkeypatch)
+    session = _session_with_owner_functions()
+    _repo().save_row(session, {"label": "Novo", "system_profile": "default", "status": "ativo",
+                               "visibility_scope_mode": "all", "authorization_profiles": ["teste_autorizacao"]},
+                     context=CONTEXT)
+    stored_keys = [i["key"] for i in _stored(session, 1)]
+    assert "dados_basicos" not in stored_keys
+
+
+def test_inherited_or_base_function_cannot_be_edited_or_deleted_by_entity(monkeypatch):
+    _owner_is_2(monkeypatch)
+    session = _session_with_owner_functions()
+    ok, reason, _ = _repo().save_row(session, _payload("Dados Básicos"), context=CONTEXT, edit_key="dados_basicos")
+    assert (ok, reason) == (False, "owner_managed")
+    assert _repo().delete_row(session, "dados_basicos", context=CONTEXT) == (False, "owner_managed")
+
+
+def test_assignable_functions_exclude_automatic_and_inherited(monkeypatch):
+    from appgenesis.admin_subprocesses.repositories.functions_repository import list_assignable_functions_v1
+
+    _owner_is_2(monkeypatch)
+    session = _session_with_owner_functions()
+    assert list_assignable_functions_v1(session, 1) == [("user", "USER")]
