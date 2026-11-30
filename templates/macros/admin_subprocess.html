@@ -25,13 +25,15 @@
   {% set _selected = selected_values if selected_values else [] %}
   <div class="field admin-subprocess-field-v1 admin-profile-multi-field-v1 {{ field.css_class }}" data-admin-subprocess-field-key="{{ field.key }}" data-admin-profile-multi="1">
     <label>{{ field.label }}{% if field.required %} *{% endif %}</label>
-    {% for _locked_key, _locked_label in locked %}
-    {# Atribuicao automatica do sistema: aparece primeiro e nao se pode retirar nem alterar. #}
+    {% for _locked in locked %}
+    {# Linha bloqueada (automatica ou fora do alcance do ator): aparece primeiro e nao se pode retirar nem alterar. #}
+    {% set _locked_key, _locked_label = _locked[0], _locked[1] %}
+    {% set _locked_reason = _locked[2] if _locked|length > 2 else "Atribuída automaticamente" %}
     <div class="admin-profile-multi-row-v1 admin-profile-multi-row-locked-v1" data-admin-profile-multi-locked="{{ _locked_key }}">
-      <select disabled aria-label="{{ field.label }}: {{ _locked_label }} (automática)">
+      <select disabled aria-label="{{ field.label }}: {{ _locked_label }} ({{ _locked_reason }})">
         <option selected>{{ _locked_label }}</option>
       </select>
-      <button type="button" class="admin-subprocess-action-btn-v1 admin-profile-multi-remove-v1" disabled title="Atribuída automaticamente" aria-label="Atribuída automaticamente">&minus;</button>
+      <button type="button" class="admin-subprocess-action-btn-v1 admin-profile-multi-remove-v1" disabled title="{{ _locked_reason }}" aria-label="{{ _locked_reason }}">&minus;</button>
     </div>
     {% endfor %}
     <div class="admin-profile-multi-rows-v1" data-admin-profile-multi-rows>

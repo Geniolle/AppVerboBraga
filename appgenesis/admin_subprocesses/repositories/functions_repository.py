@@ -370,6 +370,25 @@ def list_base_functions_v1(session: Any, entity_id: int | None) -> list[tuple[st
     ]
 
 
+def list_unmanaged_user_functions_v1(
+    session: Any, entity_id: int | None, user_id: int, manageable_keys: set[str]
+) -> list[tuple[str, str]]:
+    """Funcoes ativas atribuidas ao utilizador que o ator nao pode gerir (ex.: LEGADO para um admin de entidade).
+
+    Aparecem na ficha so para leitura: a atribuicao vale e tem de ser visivel no dado mestre.
+    """
+    _menu_config, items = _load_functions(session, {"entity_id": entity_id})
+    return [
+        (str(item.get("key") or "").strip().lower(), str(item.get("label") or item.get("key") or ""))
+        for item in items
+        if str(item.get("key") or "").strip()
+        and not item.get("base")
+        and _normalize_status(item.get("status")) == "ativo"
+        and int(user_id) in normalize_user_ids(item.get("user_ids"))
+        and str(item.get("key") or "").strip().lower() not in manageable_keys
+    ]
+
+
 def get_user_function_keys_v1(session: Any, entity_id: int | None, user_id: int) -> list[str]:
     _menu_config, items = _load_functions(session, {"entity_id": entity_id})
     return [
