@@ -84,7 +84,9 @@ def test_entity_admin_cannot_grant_admin_functions():
         assert repo.save_row(None, payload, context=CTX)[1] == "admin_profile_owner_only"
         payload_edit = {"label": "LEGADO", "system_profile": "default", "status": "ativo", "authorization_profiles": ["home"]}
         assert repo.save_row(None, payload_edit, context=CTX, edit_key="legado")[1] == "admin_profile_owner_only"
-        assert repo.delete_row(None, "legado", context=CTX)[1] == "admin_profile_owner_only"
+        # Acrescentar perfis a uma funcao de administrador: so o Owner.
+        payload_more = {"label": "LEGADO", "system_profile": "legado", "status": "inativo", "authorization_profiles": ["home", "administrativo"]}
+        assert repo.save_row(None, payload_more, context=CTX, edit_key="legado")[1] == "admin_profile_owner_only"
         # Funcao de membros: permitido.
         ok, reason, _key = repo.save_row(
             None,
@@ -100,3 +102,17 @@ def test_owner_still_manages_admin_functions():
     _store, p1, p2 = _functions_repo(ITEMS)
     with p1, p2:
         assert repo.delete_row(None, "legado", context={**CTX, "member_profiles_only": False}) == (True, "deleted")
+
+
+def test_entity_admin_can_deactivate_and_remove_own_admin_function():
+    # Funcoes guardadas na propria entidade: a entidade pode desativa-las e remove-las.
+    repo = functions_module.FunctionsAdminRepository(FUNCTIONS_ADMIN_CONFIG)
+    items = [dict(ITEMS[0]), {**ITEMS[1], "status": "ativo"}]
+    store, p1, p2 = _functions_repo(items)
+    with p1, p2:
+        assert repo.delete_row(None, "legado", context=CTX)[1] == "active_function"
+        payload = {"label": "LEGADO", "system_profile": "legado", "status": "inativo", "authorization_profiles": ["home"]}
+        ok, reason, _key = repo.save_row(None, payload, context=CTX, edit_key="legado")
+        assert ok, reason
+        assert repo.delete_row(None, "legado", context=CTX) == (True, "deleted")
+    assert [i["key"] for i in store["items"]] == ["user"]

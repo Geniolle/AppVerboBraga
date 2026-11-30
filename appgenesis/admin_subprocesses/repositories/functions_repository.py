@@ -223,9 +223,11 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                 current = next((i for i in current_items if str(i.get("key") or "").lower() == clean_edit_key), None)
                 if current is not None:
                     system_profile = normalize_user_system_type_v1(current.get("system_profile"))
-        # Admin de entidade (nao owner) so gere funcoes de membros: nao pode dar-se mais acesso.
+        # Admin de entidade (nao owner) so cria funcoes de membros: nao pode dar-se mais acesso.
+        # Nas funcoes de administrador da propria entidade pode reduzir (desativar, retirar perfis,
+        # mudar o nome) para as poder remover; acrescentar perfis continua so do Owner.
         member_profiles_only = bool((context or {}).get("member_profiles_only"))
-        if member_profiles_only and system_profile != "default":
+        if member_profiles_only and system_profile != "default" and not clean_edit_key:
             return False, "admin_profile_owner_only", ""
 
         profile_keys = normalize_profile_keys(payload.get("authorization_profiles"))
@@ -257,7 +259,11 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             if target.get("inherited"):
                 return False, "owner_managed", ""
             if member_profiles_only and normalize_user_system_type_v1(target.get("system_profile")) != "default":
-                return False, "admin_profile_owner_only", ""
+                current_profiles = set(normalize_profile_keys(target.get("authorization_profiles")))
+                if not set(profile_keys) <= current_profiles or system_profile != normalize_user_system_type_v1(
+                    target.get("system_profile")
+                ):
+                    return False, "admin_profile_owner_only", ""
             target.update(
                 {
                     "label": label,
@@ -306,10 +312,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             return False, "not_found"
         if target.get("inherited") or target.get("base") or target.get("all_menus"):
             return False, "owner_managed"
-        if (context or {}).get("member_profiles_only") and normalize_user_system_type_v1(
-            target.get("system_profile")
-        ) != "default":
-            return False, "admin_profile_owner_only"
+        # Funcoes guardadas na propria entidade: a entidade e responsavel e pode remove-las.
         if _normalize_status(target.get("status")) == "ativo":
             return False, "active_function"
         items = [item for item in items if str(item.get("key") or "").lower() != clean_key]
