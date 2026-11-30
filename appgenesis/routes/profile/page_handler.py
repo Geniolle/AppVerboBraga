@@ -699,17 +699,15 @@ def new_user_page(
             ]
             _assignable_keys = {key for key, _label in user_function_options}
             # Atribuidas mas fora desta lista: visiveis, so leitura (nao se retiram ao gravar).
-            _locked_reason = (
-                "Função da entidade do utilizador: gere-se na aba Utilizador"
-                if _functions_entity_id != int(_user_edit_entity_id)
-                else "Só o administrador do sistema pode alterar"
-            )
-            user_function_base += [
-                (key, label, _locked_reason)
-                for key, label in list_unmanaged_user_functions_v1(
-                    session, int(_user_edit_entity_id), int(user_edit_data["id"]), _assignable_keys
-                )
-            ]
+            # Na aba Administradores do sistema so aparecem as funcoes da Owner: as locais da
+            # entidade do utilizador (ex.: LEGADO) veem-se e gerem-se na aba Utilizador.
+            if _functions_entity_id == int(_user_edit_entity_id):
+                user_function_base += [
+                    (key, label, "Só o administrador do sistema pode alterar")
+                    for key, label in list_unmanaged_user_functions_v1(
+                        session, int(_user_edit_entity_id), int(user_edit_data["id"]), _assignable_keys
+                    )
+                ]
             user_function_selected = [
                 key
                 for key in get_user_function_keys_v1(session, _functions_entity_id, int(user_edit_data["id"]))
