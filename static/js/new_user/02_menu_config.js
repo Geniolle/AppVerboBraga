@@ -53,6 +53,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
       requiredWhen: option.required_when || null,
       visibleWhen: option.visible_when || null,
       autoDocumentNumber: option.auto_document_number || null,
+      autoFill: option.auto_fill || null,
       addButtonLabel: option.add_button_label || null,
       rowFields: Array.isArray(option.row_fields) ? option.row_fields : []
     });
@@ -72,6 +73,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
       requiredWhen: fieldMeta.requiredWhen || null,
       visibleWhen: fieldMeta.visibleWhen || null,
       autoDocumentNumber: fieldMeta.autoDocumentNumber || null,
+      autoFill: fieldMeta.autoFill || null,
       addButtonLabel: fieldMeta.addButtonLabel || null,
       rowFields: Array.isArray(fieldMeta.rowFields) ? fieldMeta.rowFields : [],
       listKey: normalizeMenuKey(fieldMeta.listKey),
