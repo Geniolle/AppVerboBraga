@@ -358,6 +358,16 @@ def list_assignable_functions_v1(
     return options
 
 
+def list_base_functions_v1(session: Any, entity_id: int | None) -> list[tuple[str, str]]:
+    """Funcoes automaticas ativas (ex.: Dados Basicos): aplicam-se a todos os utilizadores."""
+    _menu_config, items = _load_functions(session, {"entity_id": entity_id})
+    return [
+        (str(item.get("key") or "").strip().lower(), str(item.get("label") or item.get("key") or ""))
+        for item in items
+        if item.get("base") and _normalize_status(item.get("status")) == "ativo" and str(item.get("key") or "").strip()
+    ]
+
+
 def get_user_function_keys_v1(session: Any, entity_id: int | None, user_id: int) -> list[str]:
     _menu_config, items = _load_functions(session, {"entity_id": entity_id})
     return [
