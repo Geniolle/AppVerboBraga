@@ -109,7 +109,11 @@ async def save_authorization_function(request: Request) -> RedirectResponse:
             session,
             {
                 "label": str(submitted_form.get("functions_label") or "").strip(),
-                "system_profile": str(submitted_form.get("functions_system_profile") or "").strip().lower(),
+                **(
+                    {"system_profile": str(submitted_form.get("functions_system_profile") or "").strip().lower()}
+                    if "functions_system_profile" in submitted_form
+                    else {}
+                ),
                 "visibility_scope_mode": resolve_visibility_scope_for_entity_v1(
                     submitted_form.get("functions_visibility_scope_mode"),
                     get_entity_profile_scope_v1(session, get_session_entity_id(request)),
