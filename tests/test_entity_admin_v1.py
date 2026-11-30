@@ -26,20 +26,20 @@ class _FakeSession:
         return _Result()
 
 
-def _entity_admin(system_type, *, owner=False, filter_on=True, menus=("administrativo", "home")):
-    with patch("appgenesis.services.auth.is_admin_user", return_value=owner), patch(
-        "appgenesis.services.access_filter.access_filter_enabled", return_value=filter_on
-    ), patch("appgenesis.services.access_filter.resolve_allowed_menu_keys_v1", return_value=set(menus)):
-        return is_entity_admin_v1(_FakeSession(system_type), 4, "x@y.test", 1)
+def _entity_admin(system_type, *, menus=("administrativo", "home"), entity_id=1):
+    with patch("appgenesis.services.access_filter.resolve_allowed_menu_keys_v1", return_value=set(menus)):
+        return is_entity_admin_v1(_FakeSession(system_type), 4, "x@y.test", entity_id)
 
 
 def test_entity_admin_rule():
-    assert _entity_admin("owner", owner=True)
+    # Owner e legado so sao administradores com Administrativo dado por funcao nessa entidade.
+    assert _entity_admin("owner")
+    assert not _entity_admin("owner", menus=("home",))  # Owner sem funcao: sem excecao
     assert _entity_admin("legado")
     assert not _entity_admin("legado", menus=("home",))  # sem Administrativo na funcao
-    assert not _entity_admin("legado", filter_on=False)  # sem filtro por funcao nao ha admin de entidade
     assert not _entity_admin("default")  # membro com o menu continua a ser membro
     assert not _entity_admin("legado", menus=())
+    assert not _entity_admin("owner", entity_id=None)  # sem entidade: nunca
 
 
 def test_entity_admin_manages_only_members_of_own_entity():

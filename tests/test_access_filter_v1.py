@@ -24,18 +24,26 @@ PROFILES = [
 
 @pytest.fixture
 def enabled(monkeypatch):
-    monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
     monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: FUNCTIONS)
     monkeypatch.setattr(af.AuthorizationProfileAdminRepository, "list_rows", lambda self, session, context=None: PROFILES)
 
 
-def test_disabled_flag_means_no_filter(monkeypatch):
-    monkeypatch.delenv(af.ACCESS_FILTER_ENV_VAR, raising=False)
-    assert af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default") is None
+def test_old_env_var_does_not_disable_filter(enabled, monkeypatch):
+    # Filtro sempre ligado: a antiga APPGENESIS_ACCESS_FILTER_V1=0 ja nao o desliga.
+    monkeypatch.setenv("APPGENESIS_ACCESS_FILTER_V1", "0")
+    assert af.access_filter_enabled() is True
+    assert af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="default", user_id=99) == set()
 
 
-def test_owner_is_exempt(enabled):
-    assert af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="owner") is None
+def test_owner_without_function_gets_no_menus_and_no_actions(enabled):
+    # Sem excecao: o Owner tambem so tem o que as funcoes atribuidas lhe dao.
+    assert af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=1, user_system_type="owner", user_id=99) == set()
+    actions = af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="owner", menu_key="agenda", user_id=99)
+    assert actions == frozenset()
+
+
+def test_no_entity_means_nothing(enabled):
+    assert af.resolve_allowed_menu_keys_v1(_FakeSession(), entity_id=None, user_system_type="owner", user_id=5) == set()
 
 
 def test_user_gets_menus_of_function_profiles_only(enabled):
@@ -55,7 +63,6 @@ def test_user_without_assigned_functions_gets_no_menus(enabled):
 
 
 def test_all_profiles_marker_gives_every_active_profile_menu(monkeypatch):
-    monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
     monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: [
         {"key": "x", "status": "ativo", "system_profile": "super_user", "authorization_profiles": ["__all__"], "user_ids": [7]},
     ])
@@ -79,7 +86,6 @@ LEVEL_PROFILES = [
 
 @pytest.fixture
 def levels(monkeypatch):
-    monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
     monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: [
         {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["perfil_ver", "perfil_edit", "perfil_legado"], "user_ids": [7]},
     ])
@@ -101,12 +107,6 @@ def test_menu_without_profile_has_no_actions(levels):
     assert actions == frozenset()
 
 
-def test_all_actions_without_filter(monkeypatch):
-    monkeypatch.delenv(af.ACCESS_FILTER_ENV_VAR, raising=False)
-    actions = af.resolve_menu_actions_v1(_FakeSession(), entity_id=1, user_system_type="default", menu_key="x", user_id=7)
-    assert actions == set(af.ALL_ACTIONS)
-
-
 # "Todos os menus" de uma sessao: o perfil vale para todos os menus dessa sessao.
 ALL_MENUS_PROFILES = [
     {"key": "igreja_toda", "status": "ativo", "menu_origin": "todos@igreja", "authorization_level": "v2:exibir,criar"},
@@ -116,7 +116,6 @@ SECTION_BY_MENU = {"membresia": "igreja", "musicas": "igreja", "home": "geral", 
 
 @pytest.fixture
 def all_menus(monkeypatch):
-    monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
     monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: [
         {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["igreja_toda"], "user_ids": [7]},
     ])
@@ -148,7 +147,6 @@ def test_only_assigned_functions_apply():
 
 
 def test_allowed_menus_use_assigned_function_of_the_user(monkeypatch):
-    monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
     monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: [
         {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["perfil_user"], "user_ids": [6]},
         {"key": "extra", "status": "ativo", "system_profile": "legado", "authorization_profiles": ["perfil_extra"], "user_ids": [5]},
@@ -179,7 +177,6 @@ ENTITY_MENUS = {"meu_perfil": "geral", "administrativo": "definicoes", "musica":
 
 @pytest.fixture
 def all_menus_enabled(monkeypatch):
-    monkeypatch.setenv(af.ACCESS_FILTER_ENV_VAR, "1")
     monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: ALL_MENUS_FUNCTIONS)
     monkeypatch.setattr(af.AuthorizationProfileAdminRepository, "list_rows", lambda self, session, context=None: PROFILES)
     monkeypatch.setattr(af, "_menu_section_by_key_v1", lambda session, entity_id: dict(ENTITY_MENUS))

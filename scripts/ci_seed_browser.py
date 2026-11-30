@@ -13,6 +13,7 @@ import os
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
+from appgenesis.services.owner_admin_function import ensure_owner_admin_function_v1
 from appgenesis.services.process_settings.normalizers import (
     _resolve_sidebar_menu_settings_entity_id,
     ensure_sidebar_menu_settings_defaults,
@@ -121,6 +122,10 @@ def main() -> None:
         entity_id = _resolve_sidebar_menu_settings_entity_id(session)
         for menu_key, label, config in MENUS:
             _upsert_menu(session, entity_id, menu_key, label, config)
+        session.commit()
+        # Filtro por funcao sempre ligado, tambem para o Owner: o admin do CI precisa da funcao
+        # "Administrador (Owner)" (todos os menus da sua entidade).
+        ensure_owner_admin_function_v1(session.connection())
         session.commit()
         keys = session.execute(text("SELECT menu_key FROM sidebar_menu_settings ORDER BY menu_key")).scalars().all()
     print("menus:", ", ".join(keys))

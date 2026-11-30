@@ -3,7 +3,7 @@
 Mapeia caminhos de escrita ao menu e as acoes que permitem a escrita.
 O processo de dados dinamicos (/users/profile/process-data) valida a acao no
 proprio handler (criar, editar ou eliminar, conforme a operacao).
-Ativo apenas com APPGENESIS_ACCESS_FILTER_V1=1.
+Sempre ativo, para todos os utilizadores (incluindo o Owner).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse
 
 from appgenesis.services.access_actions import ACTION_CRIAR, ACTION_EDITAR, ACTION_ELIMINAR
-from appgenesis.services.access_filter import access_filter_enabled, resolve_menu_actions_v1
+from appgenesis.services.access_filter import resolve_menu_actions_v1
 
 # (prefixo, menu, acoes que permitem a escrita). Prefixos mais especificos primeiro.
 WRITE_RULES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -71,7 +71,7 @@ def write_denied_for_path(request: Request, menu_key: str, required_any: tuple[s
 
 
 async def access_write_guard_middleware(request: Request, call_next: Any):
-    if request.method == "POST" and access_filter_enabled():
+    if request.method == "POST":
         rule = write_rule_for_path(request.url.path)
         if rule and write_denied_for_path(request, rule[0], rule[1]):
             return HTMLResponse(
