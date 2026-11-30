@@ -536,3 +536,14 @@ def test_system_admins_tab_uses_owner_functions(monkeypatch):
     assert user_functions_entity_id_v1(None, 1, admin_tab="admin_sistema", entity_permissions=owner) == 2
     assert user_functions_entity_id_v1(None, 1, admin_tab="utilizador", entity_permissions=owner) == 1
     assert user_functions_entity_id_v1(None, 1, admin_tab="admin_sistema", entity_permissions={}) == 1
+
+
+def test_functions_delete_form_sends_the_key_the_handler_reads():
+    # O formulario Eliminar envia a chave no campo que /users/functions/delete le (functions_key).
+    import inspect
+
+    from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
+    from appgenesis.routes.profile.handlers import admin_lists
+
+    assert FUNCTIONS_ADMIN_CONFIG.action_form_key_field == "functions_key"
+    assert 'submitted_form.get("functions_key")' in inspect.getsource(admin_lists.delete_authorization_function)

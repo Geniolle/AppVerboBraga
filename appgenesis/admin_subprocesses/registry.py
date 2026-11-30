@@ -910,6 +910,8 @@ FUNCTIONS_ADMIN_CONFIG = AdminSubprocessConfig(
     label_field="label",
     mode_field="functions_mode",
     edit_key_field="original_functions_key",
+    # O handler /users/functions/delete le a chave em functions_key.
+    action_form_key_field="functions_key",
     return_url_field="functions_return_url",
     create_mode_value="create",
     edit_mode_value="edit",
