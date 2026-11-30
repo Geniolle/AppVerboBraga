@@ -32,11 +32,15 @@ def ensure_dados_basicos_v1(session: Any) -> dict[str, str]:
     owner_context = {"selected_entity_id": owner_id, "entity_number": str(OWNER_ENTITY_NUMBER_V1)}
 
     profiles = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG)
+    # Reutiliza um perfil ativo Default (scope all) de Meus dados, se ja existir na entidade Owner;
+    # a app so aceita um perfil ativo por menu/cabecalho.
     profile_key = next(
         (
             str(row.get("key"))
             for row in profiles.list_rows(session, owner_context)
-            if row.get("label") == BASE_PROFILE_LABEL_V1 and row.get("status") == "ativo"
+            if row.get("status") == "ativo"
+            and row.get("visibility_scope_mode") == "all"
+            and row.get("menu_origin") == "meu_perfil"
         ),
         "",
     )
