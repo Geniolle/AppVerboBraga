@@ -854,3 +854,10 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 #system-admins-card:has(#system-admins-create-collapse:not([open])) {
   display: none !important;
 }
+
+/* Editar utilizador: sem faixa vazia (padding/linha) acima dos botoes Guardar e Cancelar. */
+#edit-user-card > .admin-subsection {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+}
