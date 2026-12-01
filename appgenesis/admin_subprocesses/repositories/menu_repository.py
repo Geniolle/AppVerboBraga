@@ -6,6 +6,22 @@ from typing import Any
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
 
 
+def _own_menu_keys_v1(session: Any, entity_number: Any) -> set[str]:
+    from sqlalchemy import text
+
+    entity_id = session.execute(
+        text("SELECT id FROM entities WHERE CAST(entity_number AS TEXT) = :n LIMIT 1"),
+        {"n": str(entity_number)},
+    ).scalar()
+    if entity_id is None:
+        return set()
+    rows = session.execute(
+        text("SELECT menu_key FROM sidebar_menu_settings WHERE entity_id = :e AND NOT is_deleted"),
+        {"e": entity_id},
+    ).scalars()
+    return {str(key or "").strip().lower() for key in rows}
+
+
 class MenuAdminRepository(BaseAdminSubprocessRepository):
 
     def list_rows(self, session: Any, context: dict[str, Any] | None = None) -> list[dict[str, Any]]:
@@ -17,9 +33,13 @@ class MenuAdminRepository(BaseAdminSubprocessRepository):
         ctx = context or {}
         entity_number = ctx.get("entity_number")
         entity_number_display = str(entity_number) if entity_number is not None else "-"
+        # Lista de Menu: so os menus criados pela entidade atual (os Default da 1000 ficam so no menu lateral).
+        own_keys = _own_menu_keys_v1(session, entity_number) if entity_number is not None else None
 
         for raw_row in raw_rows:
             row = dict(raw_row)
+            if own_keys is not None and str(row.get("key") or "").strip().lower() not in own_keys:
+                continue
             is_active = bool(row.get("is_active"))
             is_deleted = bool(row.get("is_deleted"))
 
