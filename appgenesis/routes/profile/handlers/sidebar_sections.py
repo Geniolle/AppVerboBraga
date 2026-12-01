@@ -23,6 +23,7 @@ from appgenesis.services.permissions import get_user_entity_permissions
 from appgenesis.services.session import get_session_entity_id
 from appgenesis.services.sidebar_section_ownership import (
     can_manage_section,
+    is_section_listed_for_entity_v1,
     is_section_visible_to_entity,
     load_section_owner_map_v1,
     resolve_entity_number_v1,
@@ -106,6 +107,15 @@ def get_sidebar_sections_data_v6(request: Request) -> JSONResponse:
             sections = normalize_sidebar_sections(
                 menu_config.get(MENU_CONFIG_SIDEBAR_SECTIONS_KEY)
             )
+
+            # Lista de Sessoes: so as criadas pela entidade atual (as Default ficam so no menu lateral).
+            _list_entity_number_v1 = resolve_entity_number_v1(session, get_session_entity_id(request))
+            _list_owner_map_v1 = load_section_owner_map_v1(session)
+            sections = [
+                section
+                for section in sections
+                if is_section_listed_for_entity_v1(_list_owner_map_v1, section.get("key"), _list_entity_number_v1)
+            ]
 
             return JSONResponse(
                 {

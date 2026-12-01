@@ -78,7 +78,9 @@ from appgenesis.services.sidebar_section_ownership import (
     filter_sections_for_entity,
     is_section_visible_to_entity,
     load_section_creator_map_v1,
+    is_section_listed_for_entity_v1,
     load_section_owner_map_v1,
+    resolve_entity_number_v1,
     session_entity_display_v1,
     with_session_entity_number_v1,
 )
@@ -455,8 +457,16 @@ def _resolve_sidebar_sections_from_page_data_v22(page_data: dict[str, Any]) -> l
 def _split_sidebar_sections_for_page_v22(
     page_data: dict[str, Any],
     sidebar_section_edit_key: str,
+    list_owner_map: dict[str, int] | None = None,
+    list_entity_number: int | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
     all_sections = _resolve_sidebar_sections_from_page_data_v22(page_data)
+    if list_owner_map is not None:
+        all_sections = [
+            section
+            for section in all_sections
+            if is_section_listed_for_entity_v1(list_owner_map, section.get("key"), list_entity_number)
+        ]
 
     active_sections = [
         section
@@ -729,9 +739,12 @@ def new_user_page(
             ).scalar_one_or_none()
             selected_entity_number = _sel_entity_num
 
+        # Lista de Sessoes: so as criadas pela entidade atual (as Default ficam so no menu lateral).
         active_sidebar_sections_v22, inactive_sidebar_sections_v22, sidebar_section_edit_data_v22 = _split_sidebar_sections_for_page_v22(
             page_data,
             sidebar_section_edit_key,
+            list_owner_map=load_section_owner_map_v1(session),
+            list_entity_number=resolve_entity_number_v1(session, get_session_entity_id(request)),
         )
 
         # APPGENESIS_SESSOES_CORRIGIR_ATIVOS_SPLIT_BACKEND_V26_START
