@@ -42,15 +42,14 @@ def _request(path: str) -> Request:
 def _guard_patches(perms):
     return (
         patch.object(settings_common, "get_current_user", return_value=LEGACY_ADMIN),
-        patch.object(settings_common, "is_admin_user", return_value=True),
+        patch.object(settings_common, "can_act_on_menu_v1", return_value=bool(perms.get("can_manage_tenant_structure", perms.get("can_manage_all_entities", False)))),
         patch.object(settings_common, "get_session_entity_id", return_value=1),
-        patch.object(settings_common, "get_user_entity_permissions", return_value=perms),
     )
 
 
 def test_legacy_admin_cannot_create_or_delete_shared_menus():
-    p1, p2, p3, p4 = _guard_patches(LEGACY_PERMS)
-    with p1, p2, p3, p4, patch.object(menu_module, "SessionLocal", _Session), patch.object(
+    p1, p2, p3 = _guard_patches(LEGACY_PERMS)
+    with p1, p2, p3, patch.object(menu_module, "SessionLocal", _Session), patch.object(
         menu_module, "get_current_user", return_value=LEGACY_ADMIN
     ), patch.object(menu_module, "create_sidebar_menu_setting") as create_mock, patch.object(
         menu_module, "delete_sidebar_menu_setting"
@@ -68,12 +67,12 @@ def test_legacy_admin_cannot_create_or_delete_shared_menus():
     assert create_mock.call_count == 0 and delete_mock.call_count == 0
     for response in (saved, deleted):
         assert response.status_code == 303
-        assert "Apenas Owner" in unquote_plus(response.headers["location"])
+        assert "Sem permissão para alterar definições do menu" in unquote_plus(response.headers["location"])
 
 
 def test_owner_still_creates_shared_menu():
-    p1, p2, p3, p4 = _guard_patches(OWNER_PERMS)
-    with p1, p2, p3, p4, patch.object(menu_module, "SessionLocal", _Session), patch.object(
+    p1, p2, p3 = _guard_patches(OWNER_PERMS)
+    with p1, p2, p3, patch.object(menu_module, "SessionLocal", _Session), patch.object(
         menu_module, "get_current_user", return_value=LEGACY_ADMIN
     ), patch.object(menu_module, "get_session_entity_id", return_value=2), patch.object(
         menu_module, "create_sidebar_menu_setting", return_value=(True, "", "novo")
@@ -109,7 +108,7 @@ def test_legacy_admin_cannot_delete_entity():
 def test_empty_bulk_sections_submit_changes_nothing():
     with patch.object(sections_module, "SessionLocal", _Session), patch.object(
         sections_module, "get_current_user", return_value=LEGACY_ADMIN
-    ), patch.object(sections_module, "is_admin_user", return_value=True), patch.object(
+    ), patch.object(sections_module, "can_act_on_menu_v1", return_value=True), patch.object(
         sections_module, "get_session_entity_id", return_value=2
     ), patch.object(
         sections_module, "get_user_entity_permissions", return_value=OWNER_PERMS

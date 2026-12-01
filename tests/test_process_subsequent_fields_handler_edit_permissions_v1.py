@@ -71,12 +71,8 @@ def _call_handler(SessionLocal, current_user, is_admin, permissions, **form_over
 
     with patch.object(settings_handlers_module, "SessionLocal", SessionLocal), patch.object(
         settings_handlers_module, "get_current_user", return_value=current_user
-    ), patch.object(
-        settings_handlers_module, "is_admin_user", return_value=is_admin
-    ), patch.object(
+    ), patch.object(settings_handlers_module, "can_act_on_menu_v1", return_value=bool(is_admin and (permissions.get("can_manage_tenant_structure", permissions.get("can_manage_all_entities", False))))), patch.object(
         settings_handlers_module, "get_session_entity_id", return_value=1
-    ), patch.object(
-        settings_handlers_module, "get_user_entity_permissions", return_value=permissions
     ):
         return settings_handlers_module.edit_sidebar_menu_process_subsequent_fields_handler(
             request=_build_request(), **form
@@ -107,7 +103,7 @@ def test_edit_subsequent_fields_blocks_non_admin():
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert "Apenas%20administradores%20podem%20alterar%20campos%20subsequentes." in location
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20campos%20subsequentes." in location
     # Comportamento existente (nao corrigido nesta fase): o redirect de erro usa
     # underscore ("campos_subsequentes"), diferente do redirect de sucesso, que usa
     # hifen ("campos-subsequentes"). Ver testes de regressao_hyphen_underscore abaixo.
@@ -128,7 +124,7 @@ def test_edit_subsequent_fields_blocks_admin_non_owner():
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert "Apenas%20Owner%20pode%20configurar%20campos%20subsequentes." in location
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20campos%20subsequentes." in location
     assert "settings_tab=campos_subsequentes" in location
     assert _load_config(SessionLocal)["subsequent_fields"] == []
 
