@@ -15,6 +15,8 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from appgenesis.models import Entity
+from appgenesis.services.owner_scope import OWNER_ENTITY_NUMBER_V1
+
 from appgenesis.services.process_settings.normalizers import _normalize_sidebar_section_key
 
 MENU_CONFIG_SIDEBAR_SECTION_OWNERS_KEY = "sidebar_section_owners"
@@ -68,6 +70,20 @@ def filter_sections_for_entity(
         for section in sections
         if is_section_visible_to_entity(owner_map, section.get("key"), entity_number)
     ]
+
+
+def is_section_listed_for_entity_v1(
+    owner_map: dict[str, int], section_key: Any, entity_number: int | None
+) -> bool:
+    """Lista de Sessoes: so as criadas pela propria entidade. As Default (sem dono) sao da entidade 1000.
+
+    As Default continuam no menu lateral (ver is_section_visible_to_entity); aqui nao aparecem.
+    """
+    if entity_number is None:
+        return False
+    key = _normalize_sidebar_section_key(section_key)
+    owner = owner_map.get(key, OWNER_ENTITY_NUMBER_V1)
+    return owner == entity_number
 
 
 def can_manage_section(
