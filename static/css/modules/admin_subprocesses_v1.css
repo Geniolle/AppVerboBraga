@@ -73,9 +73,7 @@
 
 /* Nome de perfil ocupa 3 colunas; Sessao da origem e Menu de origem ocupam 1 cada (linha 1).
    Cabecalho, Autorizacao, Sistema, Estado e Entidade ocupam 1 coluna cada (linha 2). */
-.admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="label"] {
-  grid-column: 1 / -1;
-}
+/* Sem colunas fixas por campo: a grade reorganiza os campos conforme a largura do ecra. */
 
 .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key] {
   min-width: 0;
