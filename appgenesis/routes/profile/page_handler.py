@@ -751,6 +751,13 @@ def new_user_page(
         # Recalcula a separação diretamente da configuração normalizada.
         # Isto evita que o template receba a lista de ativos vazia quando houver fallback antigo.
         all_sidebar_sections_v26 = _resolve_sidebar_sections_from_page_data_v22(page_data)
+        _list_owner_map_v26 = load_section_owner_map_v1(session)
+        _list_entity_number_v26 = resolve_entity_number_v1(session, get_session_entity_id(request))
+        all_sidebar_sections_v26 = [
+            section
+            for section in all_sidebar_sections_v26
+            if is_section_listed_for_entity_v1(_list_owner_map_v26, section.get("key"), _list_entity_number_v26)
+        ]
         
         if all_sidebar_sections_v26:
             active_sidebar_sections_v22 = [
