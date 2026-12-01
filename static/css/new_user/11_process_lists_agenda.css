@@ -683,3 +683,9 @@ table tbody tr {
 .process-field-compact-v1 {
   max-width: 260px;
 }
+
+/* Ensaio: botao "-" da linha de Musica alinhado com o centro dos campos (e dos icones de video/musica). */
+#dynamic-process-edit-form[data-menu-key="ensaio"] .dynamic-process-row-remove-v1 {
+  align-self: end;
+  margin-bottom: 8px;
+}
