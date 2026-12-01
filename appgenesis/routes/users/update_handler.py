@@ -165,7 +165,15 @@ def update_user(
             else normalize_user_system_type_v1(user.system_type)
         )
 
-        if not users_repo.member_is_within_permissions(
+        # Auto-edicao: o administrador pode alterar os proprios dados basicos. Nao altera o proprio
+        # tipo, estado, entidade nem funcoes (forcados abaixo).
+        is_self_edit = int(user.id) == int(current_user["id"])
+        if is_self_edit:
+            clean_system_type = normalize_user_system_type_v1(user.system_type)
+            clean_account_status = str(user.account_status or clean_account_status)
+            raw_system_profile = None
+
+        if not is_self_edit and not users_repo.member_is_within_permissions(
             session,
             int(user.member_id),
             entity_permissions,
@@ -208,7 +216,7 @@ def update_user(
         if clean_account_status not in settings.ALLOWED_ACCOUNT_STATUS:
             errors.append("Estado de conta inválido.")
         # Admin de entidade (nao owner) nao atribui perfis de administrador.
-        if not entity_permissions.get(
+        if not is_self_edit and not entity_permissions.get(
             "can_manage_tenant_structure", entity_permissions.get("can_manage_all_entities", False)
         ) and clean_system_type != "default":
             errors.append("Só o owner atribui o perfil Admin, Super User ou Legado.")
@@ -217,7 +225,7 @@ def update_user(
         can_manage_tenant_structure = bool(
             entity_permissions.get("can_manage_tenant_structure", entity_permissions.get("can_manage_all_entities", False))
         )
-        if not can_manage_tenant_structure and clean_entity_id.isdigit() and user.member_id:
+        if not is_self_edit and not can_manage_tenant_structure and clean_entity_id.isdigit() and user.member_id:
             current_entity_ids = users_repo.get_active_entity_ids_for_member(session, user.member_id)
             if int(clean_entity_id) not in current_entity_ids:
                 errors.append("Apenas o owner pode alterar a entidade do utilizador.")
@@ -351,7 +359,7 @@ def update_user(
                         duplicate_link.exit_date = date.today()
 
         # Funcoes administrativas atribuidas (so quando o bloco veio no formulario).
-        if _clean_optional_form_value_v1(user_function_keys_present) == "1" and selected_entity is not None:
+        if _clean_optional_form_value_v1(user_function_keys_present) == "1" and selected_entity is not None and not is_self_edit:
             functions_entity_id = user_functions_entity_id_v1(
                 session,
                 int(selected_entity.id),
