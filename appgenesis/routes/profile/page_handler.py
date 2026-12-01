@@ -1361,6 +1361,17 @@ def new_user_page(
         "admin_subprocess_user_state": admin_subprocess_user_state,
         "admin_subprocess_system_admin_state": admin_subprocess_system_admin_state,
         "current_user_can_manage_tenant_structure": bool(entity_permissions.get("can_manage_tenant_structure", entity_permissions.get("can_manage_all_entities", False))),
+        # Aba Sessao do editor de processo: pela funcao (acao editar no menu sessoes), nao so Owner.
+        "current_user_can_edit_sessoes": bool(
+            current_user_is_admin
+            or can_act_on_menu_v1(
+                session,
+                user_id=current_user["id"],
+                entity_id=get_session_entity_id(request),
+                menu_key=MENU_SESSOES_KEY_V1,
+                action="editar",
+            )
+        ),
         "current_user_can_manage_all_entities": bool(entity_permissions.get("can_manage_all_entities", False)),
         "menu_missing_actions": menu_missing_actions_v1,
         "menu_missing_actions_by_menu": menu_missing_actions_by_menu_v1,
