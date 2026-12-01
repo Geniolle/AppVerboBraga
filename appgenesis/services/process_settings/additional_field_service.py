@@ -861,6 +861,12 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         if capitalize_words and item_type in {"text", "longtext"}:
             normalized_item["capitalize_words"] = capitalize_words
 
+        # Layout do formulario por campo: largura compacta e Estado logo depois deste campo.
+        if str(raw_item.get("form_width") or "").strip().lower() == "compact":
+            normalized_item["form_width"] = "compact"
+        if raw_item.get("state_after") is True:
+            normalized_item["state_after"] = True
+
         # Campo preenchido com o nome do utilizador logado, so leitura (ex.: Ausencias > Nome do colaborador).
         if item_type == "text" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_USER_V1:
             normalized_item["auto_fill"] = AUTO_FILL_LOGGED_USER_V1
