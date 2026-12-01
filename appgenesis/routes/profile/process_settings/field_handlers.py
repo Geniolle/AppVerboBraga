@@ -12,8 +12,7 @@ from appgenesis.menu_settings import (
 from appgenesis.services.process_settings.field_service import update_sidebar_menu_session_v1
 from appgenesis.db.session import SessionLocal
 from appgenesis.services.session import get_current_user, get_session_entity_id
-from appgenesis.services.auth import is_admin_user
-from appgenesis.services.permissions import get_user_entity_permissions
+from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 
 from appgenesis.routes.profile.process_settings.common import (
     _build_settings_redirect_url,
@@ -44,12 +43,12 @@ def edit_sidebar_menu_process_fields_handler(
                 status_code=status.HTTP_302_FOUND,
             )
 
-        if not is_admin_user(session, current_user["id"], current_user["login_email"]):
+        if not can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
             if is_ajax_save:
-                return JSONResponse({"ok": False, "error": "Apenas administradores podem alterar definições do menu."}, status_code=403)
+                return JSONResponse({"ok": False, "error": "Sem permissão para alterar definições do menu."}, status_code=403)
             return RedirectResponse(
                 url=_build_settings_redirect_url(
-                    error_message="Apenas administradores podem alterar definições do menu.",
+                    error_message="Sem permissão para alterar definições do menu.",
                     redirect_menu=redirect_menu,
                     redirect_target=redirect_target,
                     settings_edit_key=clean_menu_key,
@@ -60,23 +59,13 @@ def edit_sidebar_menu_process_fields_handler(
                 status_code=status.HTTP_303_SEE_OTHER,
             )
 
-        selected_entity_id = get_session_entity_id(request)
-        permissions = get_user_entity_permissions(
-            session,
-            current_user["id"],
-            current_user["login_email"],
-            selected_entity_id,
-        )
 
-        if not permissions.get(
-            "can_manage_tenant_structure",
-            permissions.get("can_manage_all_entities", False),
-        ):
+        if not can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
             if is_ajax_save:
-                return JSONResponse({"ok": False, "error": "Apenas Owner pode configurar campos do processo."}, status_code=403)
+                return JSONResponse({"ok": False, "error": "Sem permissão para configurar campos do processo."}, status_code=403)
             return RedirectResponse(
                 url=_build_settings_redirect_url(
-                    error_message="Apenas Owner pode configurar campos do processo.",
+                    error_message="Sem permissão para configurar campos do processo.",
                     redirect_menu=redirect_menu,
                     redirect_target=redirect_target,
                     settings_edit_key=clean_menu_key,
@@ -227,17 +216,7 @@ def edit_sidebar_menu_session_handler(
                 status_code=status.HTTP_302_FOUND,
             )
 
-        selected_entity_id = get_session_entity_id(request)
-        permissions = get_user_entity_permissions(
-            session,
-            current_user["id"],
-            current_user["login_email"],
-            selected_entity_id,
-        )
-        if not permissions.get(
-            "can_manage_tenant_structure",
-            permissions.get("can_manage_all_entities", False),
-        ):
+        if not can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
             return RedirectResponse(
                 url=_build_settings_redirect_url(
                     error_message="Apenas Owner pode alterar a sessão do menu.",

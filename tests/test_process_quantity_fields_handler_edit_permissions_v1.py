@@ -98,12 +98,8 @@ def _call_handler(SessionLocal, current_user, is_admin, permissions, **form_over
 
     with patch.object(settings_handlers_module, "SessionLocal", SessionLocal), patch.object(
         common_module, "get_current_user", return_value=current_user
-    ), patch.object(
-        common_module, "is_admin_user", return_value=is_admin
-    ), patch.object(
+    ), patch.object(common_module, "can_act_on_menu_v1", return_value=bool(is_admin and (permissions.get("can_manage_tenant_structure", permissions.get("can_manage_all_entities", False))))), patch.object(
         common_module, "get_session_entity_id", return_value=1
-    ), patch.object(
-        common_module, "get_user_entity_permissions", return_value=permissions
     ):
         return settings_handlers_module.edit_sidebar_menu_process_quantity_fields_handler(
             request=_build_request(), **form
@@ -129,7 +125,7 @@ def _one_row_form(**overrides):
 # Owner, sucesso do Owner. Ao contrario das 4 abas ja protegidas (que tem blocos de
 # permissao inline duplicados, com mensagens especificas por aba), esta aba usa o
 # helper partilhado _require_menu_settings_owner_v1 -- por isso a mensagem de erro
-# de "admin sem Owner" e' a mensagem GENERICA "Apenas Owner pode alterar definições
+# de "admin sem Owner" e' a mensagem GENERICA "Sem permissão para alterar definições
 # do menu.", nao uma mensagem especifica de Campos Quantidade.
 ####################################################################################
 
@@ -157,7 +153,7 @@ def test_edit_quantity_fields_blocks_non_admin():
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert "Apenas%20administradores%20podem%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
     assert "settings_tab=campos-quantidade" in location
     assert "process_quantity_fields" not in _load_config(SessionLocal)
 
@@ -166,7 +162,7 @@ def test_edit_quantity_fields_blocks_admin_non_owner_with_generic_shared_message
     """
     Diferenca confirmada em relacao as 4 abas ja protegidas: a mensagem de bloqueio
     para admin-sem-Owner e' a mensagem GENERICA do helper partilhado
-    _require_menu_settings_owner_v1 ("Apenas Owner pode alterar definições do
+    _require_menu_settings_owner_v1 ("Sem permissão para alterar definições do
     menu."), e nao uma mensagem especifica desta aba (ex.: "Apenas Owner pode
     configurar Campos Quantidade.", que nao existe no codigo).
     """
@@ -182,7 +178,7 @@ def test_edit_quantity_fields_blocks_admin_non_owner_with_generic_shared_message
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert "Apenas%20Owner%20pode%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
     assert "settings_tab=campos-quantidade" in location
     assert "process_quantity_fields" not in _load_config(SessionLocal)
 

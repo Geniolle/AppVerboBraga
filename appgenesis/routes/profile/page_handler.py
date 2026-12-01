@@ -69,6 +69,7 @@ from appgenesis.services.page import (
     get_page_data,
     get_user_edit_data,
 )
+from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
 from appgenesis.services.session import get_current_user, get_session_entity_id
@@ -868,8 +869,16 @@ def new_user_page(
 
     # APPGENESIS_ADMIN_SUBPROCESS_STATE_SESSOES_V2_START
     admin_subprocess_state_v2 = None
+    # Sessoes/Menu/Departamentos: acesso pela funcao (menu sessoes), nao por tipo fixo de utilizador.
+    _sessoes_access_v1 = current_user_is_admin or can_act_on_menu_v1(
+        session,
+        user_id=current_user["id"],
+        entity_id=get_session_entity_id(request),
+        menu_key=MENU_SESSOES_KEY_V1,
+        action="exibir",
+    )
 
-    if current_user_is_admin:
+    if _sessoes_access_v1:
         sessoes_subprocess_config_v2 = lock_visibility_scope_field_v1(
             get_admin_subprocess_config("sessoes"),
             get_entity_profile_scope_v1(session, get_session_entity_id(request)),
@@ -1148,7 +1157,7 @@ def new_user_page(
     # APPGENESIS_ADMIN_SUBPROCESS_STATE_MENU_V1_START
     admin_subprocess_menu_state_v1 = None
 
-    if current_user_is_admin:
+    if _sessoes_access_v1:
         menu_subprocess_config_v1 = lock_visibility_scope_field_v1(
             get_admin_subprocess_config("menu"),
             get_entity_profile_scope_v1(session, get_session_entity_id(request)),

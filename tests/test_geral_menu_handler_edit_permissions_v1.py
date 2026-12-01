@@ -67,12 +67,8 @@ def _call(handler_name, SessionLocal, current_user, is_admin, permissions, **for
         settings_handlers_module, "get_session_entity_id", return_value=1
     ), patch.object(
         common_module, "get_current_user", return_value=current_user
-    ), patch.object(
-        common_module, "is_admin_user", return_value=is_admin
-    ), patch.object(
+    ), patch.object(common_module, "can_act_on_menu_v1", return_value=bool(is_admin and (permissions.get("can_manage_tenant_structure", permissions.get("can_manage_all_entities", False))))), patch.object(
         common_module, "get_session_entity_id", return_value=1
-    ), patch.object(
-        common_module, "get_user_entity_permissions", return_value=permissions
     ):
         handler = getattr(settings_handlers_module, handler_name)
         return handler(request=_build_request(), **form)
@@ -168,7 +164,7 @@ def test_edit_blocks_non_admin_with_correct_action_and_tab():
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert "Apenas%20administradores%20podem%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
     assert "settings_tab=geral" in location
     assert "settings_action=edit" in location
     assert "settings_edit_key=processo_a" in location
@@ -186,7 +182,7 @@ def test_edit_blocks_admin_non_owner_with_generic_shared_message():
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert "Apenas%20Owner%20pode%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
     assert "settings_tab=geral" in location
 
 
@@ -326,7 +322,7 @@ def test_create_blocks_non_admin_with_action_create_and_default_tab_geral():
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert "Apenas%20administradores%20podem%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
     assert "settings_action=create" in location
     assert "settings_tab=geral" in location
 
@@ -341,7 +337,7 @@ def test_create_blocks_admin_non_owner():
     )
 
     assert response.status_code == 303
-    assert "Apenas%20Owner%20pode%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in response.headers["location"]
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in response.headers["location"]
 
 
 ####################################################################################
@@ -480,11 +476,9 @@ def test_create_blocks_when_active_entity_cannot_be_resolved():
     ), patch.object(
         common_module, "get_current_user", return_value=OWNER
     ), patch.object(
-        common_module, "is_admin_user", return_value=True
+        common_module, "can_act_on_menu_v1", return_value=True
     ), patch.object(
         common_module, "get_session_entity_id", return_value=None
-    ), patch.object(
-        common_module, "get_user_entity_permissions", return_value=OWNER_PERMISSIONS
     ):
         response = settings_handlers_module.create_sidebar_menu_setting_handler_v1(
             request=_build_request(), **_create_form()
@@ -529,7 +523,7 @@ def test_move_blocks_non_admin_with_leaked_default_action_and_tab():
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert "Apenas%20administradores%20podem%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
     assert "settings_action=edit" in location
     assert "settings_tab=geral" in location
 
@@ -545,7 +539,7 @@ def test_move_blocks_admin_non_owner_with_leaked_default_action_and_tab():
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert "Apenas%20Owner%20pode%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
     assert "settings_action=edit" in location
     assert "settings_tab=geral" in location
 
@@ -624,7 +618,7 @@ def test_delete_blocks_non_admin_with_leaked_default_action_and_tab():
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert "Apenas%20administradores%20podem%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
     assert "settings_action=edit" in location
     assert "settings_tab=geral" in location
 

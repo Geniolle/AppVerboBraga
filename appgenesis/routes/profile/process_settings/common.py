@@ -9,8 +9,7 @@ from fastapi.responses import RedirectResponse
 from starlette.status import HTTP_302_FOUND, HTTP_303_SEE_OTHER
 
 from appgenesis.services.session import get_current_user, get_session_entity_id
-from appgenesis.services.auth import is_admin_user
-from appgenesis.services.permissions import get_user_entity_permissions
+from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 
 
 
@@ -166,10 +165,10 @@ def _require_menu_settings_owner_v1(
             status_code=HTTP_302_FOUND,
         )
 
-    if not is_admin_user(session, current_user["id"], current_user["login_email"]):
+    if not can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
         return RedirectResponse(
             url=_build_settings_redirect_url(
-                error_message="Apenas administradores podem alterar definições do menu.",
+                error_message="Sem permissão para alterar definições do menu.",
                 redirect_menu=redirect_menu,
                 redirect_target=redirect_target,
                 settings_edit_key=settings_edit_key,
@@ -181,19 +180,17 @@ def _require_menu_settings_owner_v1(
         )
 
     selected_entity_id = get_session_entity_id(request)
-    permissions = get_user_entity_permissions(
-        session,
-        current_user["id"],
-        current_user["login_email"],
-        selected_entity_id,
-    )
 
-    if not permissions.get(
-        "can_manage_tenant_structure", permissions.get("can_manage_all_entities", False)
+    if not can_act_on_menu_v1(
+        session,
+        user_id=current_user["id"],
+        entity_id=selected_entity_id,
+        menu_key=MENU_SESSOES_KEY_V1,
+        action="editar",
     ):
         return RedirectResponse(
             url=_build_settings_redirect_url(
-                error_message="Apenas Owner pode alterar definições do menu.",
+                error_message="Sem permissão para alterar definições do menu.",
                 redirect_menu=redirect_menu,
                 redirect_target=redirect_target,
                 settings_edit_key=settings_edit_key,

@@ -92,16 +92,11 @@ def _call_handler(
         patch.object(
             settings_handlers_module, "get_current_user", return_value=current_user
         ),
-        patch.object(settings_handlers_module, "is_admin_user", return_value=is_admin),
+        patch.object(settings_handlers_module, "can_act_on_menu_v1", return_value=bool(is_admin and (permissions.get("can_manage_tenant_structure", permissions.get("can_manage_all_entities", False))))),
         patch.object(
             settings_handlers_module,
             "get_session_entity_id",
             return_value=session_entity_id,
-        ),
-        patch.object(
-            settings_handlers_module,
-            "get_user_entity_permissions",
-            return_value=permissions,
         ),
     ):
         return settings_handlers_module.edit_sidebar_menu_process_lists_handler(
@@ -138,7 +133,7 @@ def test_edit_process_lists_blocks_non_admin():
     assert response.status_code == 303
     location = response.headers["location"]
     assert (
-        "Apenas%20administradores%20podem%20alterar%20listas%20do%20processo."
+        "Sem%20permiss%C3%A3o%20para%20alterar%20listas%20do%20processo."
         in location
     )
     assert "settings_tab=lista" in location
@@ -161,7 +156,7 @@ def test_edit_process_lists_blocks_admin_non_owner():
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert "Apenas%20Owner%20pode%20configurar%20listas%20do%20processo." in location
+    assert "Sem%20permiss%C3%A3o%20para%20alterar%20listas%20do%20processo." in location
     assert "settings_tab=lista" in location
     assert _load_config(SessionLocal)["process_lists"] == []
 

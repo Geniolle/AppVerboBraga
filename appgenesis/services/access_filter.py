@@ -23,7 +23,7 @@ from appgenesis.admin_subprocesses.repositories.functions_repository import (
     ALL_PROFILES_VALUE,
     FunctionsAdminRepository,
 )
-from appgenesis.models import Entity
+from appgenesis.models import Entity, User
 from appgenesis.services.access_actions import ALL_ACTIONS, normalize_actions
 from appgenesis.services.profile import parse_all_menus_origin_v1
 
@@ -199,6 +199,20 @@ def resolve_menu_actions_map_v1(
     return {key: frozenset(value) for key, value in actions.items()}
 
 
+# Menu que governa as Definicoes (Sessoes, Menu, Departamentos) e a sua edicao.
+MENU_SESSOES_KEY_V1 = "sessoes"
+
+
+def can_act_on_menu_v1(session: Any, *, user_id: int | None, entity_id: int | None, menu_key: str, action: str) -> bool:
+    """Permissao por funcao: True se alguma funcao atribuida da entidade da a acao no menu. Sem fixos por tipo."""
+    if user_id is None:
+        return False
+    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    return action in resolve_menu_actions_v1(
+        session, entity_id=entity_id, user_system_type=system_type, menu_key=menu_key, user_id=user_id
+    )
+
+
 def resolve_menu_actions_v1(
     session: Any,
     *,
@@ -232,6 +246,8 @@ __all__ = [
     "access_filter_enabled",
     "resolve_menu_actions_map_v1",
     "resolve_menu_actions_v1",
+    "can_act_on_menu_v1",
+    "MENU_SESSOES_KEY_V1",
     "apply_access_filter_to_menu_keys_v1",
     "resolve_allowed_menu_keys_v1",
 ]
