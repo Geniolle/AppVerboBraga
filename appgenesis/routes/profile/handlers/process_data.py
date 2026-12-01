@@ -390,7 +390,10 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 status_code=status.HTTP_303_SEE_OTHER,
             )
 
-        sidebar_menu_settings = get_sidebar_menu_settings(session)
+        sidebar_menu_settings = get_sidebar_menu_settings(
+            session,
+            active_entity_id=get_session_entity_id(request),
+        )
         process_setting = next(
             (
                 row
