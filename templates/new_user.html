@@ -1282,6 +1282,7 @@
         {% set settings_process_visible_field_rows = settings_edit_data.process_visible_field_rows or [] %}
         {% set settings_has_process_fields = true %}
         {% set settings_owner_fields_enabled = current_user_can_manage_tenant_structure %}
+        {% set settings_session_tab_enabled = current_user_can_edit_sessoes %}
         {% set settings_edit_active_tab = settings_tab|default('geral') %}
         {# URL completa do proprio editor no momento do submit -- enviada como return_url por #}
         {# TODAS as abas para que o backend preserve contexto incidental (ex.: admin_tab) sem #}
@@ -1312,7 +1313,7 @@
           <p>Atualize as configurações deste processo.</p>
           {% if settings_has_process_fields %}
           <div class="process-edit-tabs" id="process-edit-tabs" role="tablist" aria-label="Abas de edição do processo">
-            {% if settings_owner_fields_enabled %}
+            {% if settings_session_tab_enabled %}
             <a href="#settings-tab-sessao" role="tab" aria-selected="{% if settings_edit_active_tab == 'sessao' %}true{% else %}false{% endif %}" class="process-edit-tab-link {% if settings_edit_active_tab == 'sessao' %}active{% endif %}" data-process-edit-tab="sessao">Sessão</a>
             {% endif %}
             <a href="#settings-tab-geral" role="tab" aria-selected="{% if settings_edit_active_tab == 'geral' %}true{% else %}false{% endif %}" class="process-edit-tab-link {% if settings_edit_active_tab == 'geral' %}active{% endif %}" data-process-edit-tab="geral">Geral</a>
@@ -1331,7 +1332,7 @@
             {% endif %}
           </div>
           {% endif %}
-          {% if settings_owner_fields_enabled %}
+          {% if settings_session_tab_enabled %}
           <div id="settings-tab-sessao" class="process-edit-pane {% if settings_edit_active_tab == 'sessao' %}active{% endif %}" data-process-edit-pane="sessao">
             <section class="card admin-subprocess-table-card-v1" id="settings-menu-session-card">
               <h2>Sessão do menu</h2>
