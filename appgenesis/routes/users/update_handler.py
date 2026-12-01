@@ -165,8 +165,8 @@ def update_user(
             else normalize_user_system_type_v1(user.system_type)
         )
 
-        # Auto-edicao: o administrador pode alterar os proprios dados basicos. Nao altera o proprio
-        # tipo, estado, entidade nem funcoes (forcados abaixo).
+        # Auto-edicao: o administrador altera os proprios dados e as proprias funcoes (dentro das que
+        # pode gerir). Nao altera o proprio tipo, estado ou entidade (forcados abaixo).
         is_self_edit = int(user.id) == int(current_user["id"])
         if is_self_edit:
             clean_system_type = normalize_user_system_type_v1(user.system_type)
@@ -359,7 +359,7 @@ def update_user(
                         duplicate_link.exit_date = date.today()
 
         # Funcoes administrativas atribuidas (so quando o bloco veio no formulario).
-        if _clean_optional_form_value_v1(user_function_keys_present) == "1" and selected_entity is not None and not is_self_edit:
+        if _clean_optional_form_value_v1(user_function_keys_present) == "1" and selected_entity is not None:
             functions_entity_id = user_functions_entity_id_v1(
                 session,
                 int(selected_entity.id),
