@@ -6,13 +6,20 @@ from typing import Any
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
 
 
-def _own_menu_keys_v1(session: Any, entity_number: Any) -> set[str]:
+def _entity_id_for_number_v1(session: Any, entity_number: Any) -> int | None:
     from sqlalchemy import text
 
-    entity_id = session.execute(
+    value = session.execute(
         text("SELECT id FROM entities WHERE CAST(entity_number AS TEXT) = :n LIMIT 1"),
         {"n": str(entity_number)},
     ).scalar()
+    return int(value) if value is not None else None
+
+
+def _own_menu_keys_v1(session: Any, entity_number: Any) -> set[str]:
+    from sqlalchemy import text
+
+    entity_id = _entity_id_for_number_v1(session, entity_number)
     if entity_id is None:
         return set()
     rows = session.execute(
@@ -27,11 +34,13 @@ class MenuAdminRepository(BaseAdminSubprocessRepository):
     def list_rows(self, session: Any, context: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         from appgenesis.menu_settings import get_sidebar_menu_settings
 
-        raw_rows = get_sidebar_menu_settings(session)
-        result: list[dict[str, Any]] = []
-
         ctx = context or {}
         entity_number = ctx.get("entity_number")
+        # Menus da entidade atual (o das linhas proprias); sem entidade, a lista padrao.
+        active_entity_id = _entity_id_for_number_v1(session, entity_number) if entity_number is not None else None
+        raw_rows = get_sidebar_menu_settings(session, active_entity_id=active_entity_id)
+        result: list[dict[str, Any]] = []
+
         entity_number_display = str(entity_number) if entity_number is not None else "-"
         # Lista de Menu: so os menus criados pela entidade atual (os Default da 1000 ficam so no menu lateral).
         own_keys = _own_menu_keys_v1(session, entity_number) if entity_number is not None else None
