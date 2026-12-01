@@ -231,7 +231,22 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
             option["value"]
             for option in resolve_active_session_options_v1(sidebar_settings_for_origin)
         }
-        if clean_session_origin not in allowed_session_origins:
+        # Edicao: origem ja guardada e inalterada (ex.: Musicas, da entidade 1001) nao e revalidada
+        # contra os menus da entidade atual; so se mudar a origem.
+        keep_stored_origin = False
+        if requested_mode == "edit" and requested_edit_key:
+            stored_profile = AuthorizationProfileAdminRepository(auth_profile_config).get_for_edit(
+                session,
+                requested_edit_key,
+                context={"selected_entity_id": resolved_selected_entity_id, "entity_number": entity_number},
+            )
+            if stored_profile:
+                keep_stored_origin = (
+                    str(stored_profile.get("session_origin") or "") == clean_session_origin
+                    and str(stored_profile.get("menu_origin") or "") == clean_menu_origin
+                    and str(stored_profile.get("tab_origin") or "") == clean_tab_origin
+                )
+        if not keep_stored_origin and clean_session_origin not in allowed_session_origins:
             return _redirect_with_profile_feedback(
                 "Definição da origem inválida ou inativa.",
                 is_error=True,
@@ -241,7 +256,7 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
             for option in resolve_active_menu_options_v1(sidebar_settings_for_origin)
             if option["section"] == clean_session_origin
         }
-        if clean_menu_origin not in allowed_menu_origins:
+        if not keep_stored_origin and clean_menu_origin not in allowed_menu_origins:
             return _redirect_with_profile_feedback(
                 "Menu de origem inválido ou não pertence à sessão escolhida.",
                 is_error=True,
@@ -251,7 +266,7 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
             for option in resolve_active_tab_options_v1(sidebar_settings_for_origin)
             if option["menu"] == clean_menu_origin
         }
-        if clean_tab_origin not in allowed_tab_origins:
+        if not keep_stored_origin and clean_tab_origin not in allowed_tab_origins:
             return _redirect_with_profile_feedback(
                 "Cabeçalho (aba) inválido ou não pertence ao menu escolhido.",
                 is_error=True,
