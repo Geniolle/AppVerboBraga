@@ -673,3 +673,10 @@ table tbody tr {
 .entity-form-actions {
   flex-wrap: nowrap !important;
 }
+
+/* Campo de formulario compacto (form_width "compact" na configuracao do campo do processo). */
+.process-field-compact-v1 {
+  flex: 0 0 auto;
+  width: 150px;
+  max-width: 150px;
+}
