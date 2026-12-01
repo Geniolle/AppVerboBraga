@@ -353,6 +353,17 @@ AUTHORIZATION_PROFILE_TECHNICAL_FIELDS = (
         ),
     ),
     AdminFieldConfig(
+        key="condicao",
+        label="Condição",
+        input_name="auth_profile_condicao",
+        field_type="select",
+        required=True,
+        options=(
+            ("todos_registos", "Todos os registos"),
+            ("registo_utilizador", "Registo do utilizador"),
+        ),
+    ),
+    AdminFieldConfig(
         key="visibility_scope_mode",
         label="Sistema",
         input_name="auth_profile_visibility_scope_mode",
