@@ -3891,7 +3891,19 @@ const createBlock = wrapper && wrapper.querySelector(".appgenesis-create-entry-b
       card.appendChild(table);
     }
 
-    anchor.parentElement.insertBefore(card, anchor);
+    // Sem cartao de sessoes inativas, a ancora e o contentor da pagina: o cartao vai logo abaixo
+    // do cabecalho do processo (nunca antes dele).
+    if (anchor.classList && anchor.classList.contains("container")) {
+      const headerEl = document.getElementById("menu-tabs-card");
+      if (headerEl && headerEl.parentElement === anchor) {
+        anchor.insertBefore(card, headerEl.nextSibling);
+      } else {
+        anchor.insertBefore(card, anchor.firstChild);
+      }
+    }
+    else {
+      anchor.parentElement.insertBefore(card, anchor);
+    }
   }
 
   //###################################################################################
