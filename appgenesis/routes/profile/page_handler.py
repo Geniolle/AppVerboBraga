@@ -989,6 +989,11 @@ def new_user_page(
                     resolve_active_tab_options_v1,
                 )
 
+                # Definicao da origem so mostra sessoes que tem menus na entidade atual (Owner: so as suas).
+                _menu_sections_v1 = {
+                    option["section"]
+                    for option in resolve_active_menu_options_v1(page_data.get("sidebar_menu_settings") or [])
+                }
                 auth_profile_subprocess_config_v1 = build_auth_profile_config_for_context_v1(
                     auth_profile_subprocess_config_v1,
                     auth_profile_entity_context_v1,
@@ -997,6 +1002,7 @@ def new_user_page(
                         for option in resolve_active_session_options_v1(
                             page_data.get("sidebar_menu_settings") or []
                         )
+                        if option["value"] in _menu_sections_v1
                     ],
                     menu_options=[
                         (option["value"], option["label"])
