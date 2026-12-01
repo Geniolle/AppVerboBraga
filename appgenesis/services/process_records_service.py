@@ -73,6 +73,7 @@ def _to_dict(row: ProcessRecord) -> dict[str, Any]:
         "created_at": created_at,
         "section_key": row.section_key or "",
         "state": row.state or STATE_ACTIVE,
+        "created_by_user_id": row.created_by_user_id,
         "values": values if isinstance(values, dict) else {},
     }
 

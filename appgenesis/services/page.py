@@ -63,6 +63,7 @@ from appgenesis.domains.meu_perfil.visibility import apply_meu_perfil_subsequent
 
 
 
+from appgenesis.services.access_filter import record_scope_for_menu_v1
 from appgenesis.services.process_records_service import (
     ENTITY_RECORD_MENU_KEYS,
     list_process_records,
@@ -408,6 +409,13 @@ def _resolve_actor_menu_process_maps(
                 if selected_entity_id is not None
                 else []
             )
+            # Condicao do perfil: "Registo do utilizador" mostra so os registos criados pelo proprio utilizador.
+            if record_scope_for_menu_v1(
+                session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
+            ) == "proprio":
+                menu_history_rows = [
+                    row for row in menu_history_rows if row.get("created_by_user_id") == actor_user_id
+                ]
             sort_field = str(
                 (sidebar_item.get("process_list_config") or {}).get("sort_field") or ""
             ).strip().lower()
