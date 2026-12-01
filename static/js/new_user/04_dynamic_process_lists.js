@@ -1186,6 +1186,28 @@ function createDynamicProcessListActionsCellV1(row, sectionFields, layoutConfig)
   });
   actionsWrapEl.appendChild(editBtnEl);
 
+  // Criar por copia: abre o formulario de criacao com os valores deste registo (novo registo ao guardar).
+  const copyBtnEl = document.createElement("button");
+  copyBtnEl.type = "button";
+  copyBtnEl.className = "admin-subprocess-action-btn-v1";
+  copyBtnEl.title = `Copiar ${layoutConfig.singularLabel} (criar por cópia)`;
+  copyBtnEl.setAttribute("aria-label", copyBtnEl.title);
+  copyBtnEl.innerHTML = "&#10697;";
+  copyBtnEl.disabled = !rowRecordId;
+  copyBtnEl.addEventListener("click", () => {
+    if (!rowRecordId) {
+      return;
+    }
+    populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, { viewOnly: false });
+    if (dynamicProcessHistoryActionInputEl) {
+      dynamicProcessHistoryActionInputEl.value = "create";
+    }
+    if (dynamicProcessHistoryRecordIdInputEl) {
+      dynamicProcessHistoryRecordIdInputEl.value = "";
+    }
+  });
+  actionsWrapEl.appendChild(copyBtnEl);
+
   if (layoutConfig.stateEnabled) {
     const currentState = getDynamicProcessRecordState(row, layoutConfig);
     const nextState = currentState === "inativo" ? "ativo" : "inativo";
