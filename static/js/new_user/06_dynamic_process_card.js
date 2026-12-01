@@ -196,6 +196,8 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   }
 
   const renderedInputsByFieldKey = new Map();
+  const renderedFieldContainersByKey = new Map();
+  let stateAnchorFieldKey = "";
   // Toggle switches (flags) ficam sempre no fim do formulario; a ordem relativa dos demais campos e mantida.
   const orderedSectionFields = [
     ...sectionFields.filter((field) => normalizeProcessFieldType(field.fieldType) !== "flag"),
@@ -238,8 +240,11 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
 
     if (dynamicProcessEditGridEl) {
       const fieldContainerEl = document.createElement("div");
-      fieldContainerEl.className = "field";
+      fieldContainerEl.className = field.formWidth === "compact" ? "field process-field-compact-v1" : "field";
       fieldContainerEl.dataset.processFieldKey = fieldKey;
+      if (field.stateAfter) {
+        stateAnchorFieldKey = fieldKey;
+      }
       if (field.editableWhen) {
         fieldContainerEl.dataset.editableWhen = JSON.stringify(field.editableWhen);
       }
@@ -372,6 +377,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       }
 
       dynamicProcessEditGridEl.appendChild(fieldContainerEl);
+      renderedFieldContainersByKey.set(fieldKey, fieldContainerEl);
     }
   });
 
@@ -396,7 +402,13 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
 
     stateFieldEl.appendChild(stateLabelEl);
     stateFieldEl.appendChild(stateSelectEl);
-    dynamicProcessEditGridEl.appendChild(stateFieldEl);
+    // Estado ao lado do campo marcado com state_after (ex.: Ensaio > Responsavel); senao, no fim.
+    const stateAnchorEl = stateAnchorFieldKey ? renderedFieldContainersByKey.get(stateAnchorFieldKey) : null;
+    if (stateAnchorEl) {
+      stateAnchorEl.after(stateFieldEl);
+    } else {
+      dynamicProcessEditGridEl.appendChild(stateFieldEl);
+    }
   }
 
   if (absenceProcessMode) {
