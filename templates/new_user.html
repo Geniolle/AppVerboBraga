@@ -1343,6 +1343,13 @@
                 <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
                 <label for="settings-menu-name-input">Nome do menu</label>
                 <input id="settings-menu-name-input" type="text" name="menu_label" value="{{ settings_edit_data.label }}" required>
+                <label for="settings-menu-icon-select">Ícone</label>
+                <select id="settings-menu-icon-select" name="menu_icon">
+                  <option value="" {% if not settings_edit_data.icon_current_key %}selected{% endif %}>Padrão</option>
+                  {% for icon_option in (settings_edit_data.icon_options or []) %}
+                  <option value="{{ icon_option.key }}" {% if icon_option.key == settings_edit_data.icon_current_key %}selected{% endif %}>{{ icon_option.label }}</option>
+                  {% endfor %}
+                </select>
                 <label for="settings-menu-session-select">Sessão</label>
                 <select id="settings-menu-session-select" name="section_key" required>
                   {% for session_option in (settings_edit_data.session_options or []) %}

@@ -10,7 +10,10 @@ from appgenesis.menu_settings import (
     update_sidebar_menu_label,
     update_sidebar_menu_process_fields,
 )
-from appgenesis.services.process_settings.field_service import update_sidebar_menu_session_v1
+from appgenesis.services.process_settings.field_service import (
+    update_sidebar_menu_icon_v1,
+    update_sidebar_menu_session_v1,
+)
 from appgenesis.db.session import SessionLocal
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
@@ -204,6 +207,7 @@ def edit_sidebar_menu_session_handler(
     menu_key: str = Form(...),
     section_key: str = Form(""),
     menu_label: str = Form(""),
+    menu_icon: str = Form(""),
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
@@ -244,6 +248,13 @@ def edit_sidebar_menu_session_handler(
                 session=session,
                 menu_key=clean_menu_key,
                 section_key=section_key,
+            )
+
+        if ok:
+            ok, error_message = update_sidebar_menu_icon_v1(
+                session=session,
+                menu_key=clean_menu_key,
+                icon_key=menu_icon,
             )
 
         if not ok:

@@ -85,7 +85,7 @@
                     title="{{ setting.label }}"
                     aria-label="{{ setting.label }}"
                   >
-                    <span class="menu-icon">{{ sidebar_icon(setting.key) }}</span>
+                    <span class="menu-icon">{{ sidebar_icon_custom_svg(setting.menu_config.sidebar_icon) or sidebar_icon(setting.key) }}</span>
                     <span class="menu-label">{{ setting.label }}</span>
                   </button>
                 {% endif %}

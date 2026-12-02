@@ -3,7 +3,7 @@ on:
   push:
     branches: [master, refactor/appgenesis-process-architecture]
   pull_request:
-    branches: [master]
+  workflow_dispatch:
 jobs:
   test:
     runs-on: ubuntu-latest

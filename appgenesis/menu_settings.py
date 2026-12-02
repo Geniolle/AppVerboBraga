@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from appgenesis.dynamic_process_layout import (
     resolve_dynamic_process_layout_config,
 )
+from appgenesis.services.sidebar_icon_catalog import sugerir_icone_por_tema
 from appgenesis.services.process_settings.normalizers import (
     ADDITIONAL_FIELD_BUTTON_STYLES,
     ADDITIONAL_FIELD_TYPES,
@@ -1275,6 +1276,9 @@ def create_sidebar_menu_setting(
     ####################################################################################
 
     menu_config = _build_menu_config_v2({})
+    suggested_icon_key = sugerir_icone_por_tema(clean_menu_label)
+    if suggested_icon_key:
+        menu_config["sidebar_icon"] = suggested_icon_key
 
     session.execute(
         text(
