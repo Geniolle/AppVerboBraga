@@ -255,6 +255,56 @@ def record_scope_for_menu_v1(
     return ""
 
 
+def allowed_object_fields_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> set[str] | None:
+    """Campos que o utilizador pode ver no processo (Objeto de autorizacao dos perfis com exibir).
+
+    None: sem restricao (algum perfil aplicavel nao tem Objeto, ou nao ha perfis).
+    set: uniao dos campos marcados nos perfis aplicaveis.
+    """
+    if entity_id is None or user_id is None:
+        return None
+    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    clean_system_type = str(system_type or "").strip().lower()
+    all_menus, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
+    )
+    if all_menus or (not all_profiles and not profile_keys):
+        return None
+    clean_menu_key = str(menu_key or "").strip().lower()
+    entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
+    profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
+        session,
+        context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
+    )
+    sections: dict[str, str] | None = None
+    fields: set[str] = set()
+    found = False
+    for profile_row in profile_rows:
+        if profile_row.get("status") != "ativo":
+            continue
+        if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
+            continue
+        if "exibir" not in normalize_actions(profile_row.get("authorization_level")):
+            continue
+        menu_origin = str(profile_row.get("menu_origin") or "").strip().lower()
+        all_menus_section = parse_all_menus_origin_v1(menu_origin)
+        if all_menus_section:
+            if sections is None:
+                sections = _menu_section_by_key_v1(session, entity_id)
+            if all_menus_section != sections.get(clean_menu_key, ""):
+                continue
+        elif menu_origin != clean_menu_key:
+            continue
+        found = True
+        objeto = str(profile_row.get("objeto") or "").strip()
+        if not objeto:
+            return None
+        fields.update(part.strip().lower() for part in objeto.split(",") if part.strip())
+    return fields if found else None
+
+
 def can_act_on_menu_v1(session: Any, *, user_id: int | None, entity_id: int | None, menu_key: str, action: str) -> bool:
     """Permissao por funcao: True se alguma funcao atribuida da entidade da a acao no menu. Sem fixos por tipo."""
     if user_id is None:
@@ -300,6 +350,7 @@ __all__ = [
     "resolve_menu_actions_v1",
     "can_act_on_menu_v1",
     "record_scope_for_menu_v1",
+    "allowed_object_fields_v1",
     "MENU_SESSOES_KEY_V1",
     "apply_access_filter_to_menu_keys_v1",
     "resolve_allowed_menu_keys_v1",
