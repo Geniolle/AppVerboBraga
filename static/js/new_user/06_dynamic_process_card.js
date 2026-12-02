@@ -374,15 +374,15 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
 
         fieldContainerEl.appendChild(labelEl);
         if (field.openLink) {
-          // Icone que abre o endereco escrito no campo, numa nova aba.
+          // Icone de video que abre o endereco escrito no campo, numa nova aba.
           const openWrapEl = document.createElement("div");
           openWrapEl.className = "process-field-open-link-wrap-v1";
           const openBtnEl = document.createElement("button");
           openBtnEl.type = "button";
           openBtnEl.className = "process-field-open-link-btn-v1";
-          openBtnEl.setAttribute("aria-label", "Abrir link");
-          openBtnEl.title = "Abrir link";
-          openBtnEl.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          openBtnEl.setAttribute("aria-label", "Abrir vídeo");
+          openBtnEl.title = "Abrir vídeo";
+          openBtnEl.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" style="display:block;width:20px;height:20px;min-width:20px;flex:0 0 auto"><rect x="2" y="6" width="13" height="12" rx="2.5" fill="currentColor"/><path d="M15 10.5l6-3.5v10l-6-3.5z" fill="currentColor"/></svg>';
           openBtnEl.addEventListener("click", () => {
             const rawUrl = inputEl.value.trim();
             if (!rawUrl) {
