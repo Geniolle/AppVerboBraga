@@ -863,6 +863,14 @@ def new_user_page(
         settings_edit_data["session_current_key"] = str(
             _load_menu_config(session, clean_settings_edit_key).get(MENU_CONFIG_SIDEBAR_SECTION_KEY) or ""
         )
+        from appgenesis.services.sidebar_icon_catalog import ICON_CATALOG
+
+        settings_edit_data["icon_options"] = [
+            {"key": key, "label": str(entry["label"])} for key, entry in ICON_CATALOG.items()
+        ]
+        settings_edit_data["icon_current_key"] = str(
+            _load_menu_config(session, clean_settings_edit_key).get("sidebar_icon") or ""
+        )
 
     process_list_source_menus_v1 = get_process_list_source_menus_v1(
         session,

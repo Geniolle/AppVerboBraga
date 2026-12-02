@@ -666,6 +666,45 @@ def update_sidebar_menu_session_v1(
     return True, ""
 
 
+def update_sidebar_menu_icon_v1(
+    session: Session,
+    menu_key: str,
+    icon_key: str,
+) -> tuple[bool, str]:
+    # Icone do menu lateral (chave do catalogo Lucide); vazio = icone padrao.
+    from appgenesis.services.sidebar_icon_catalog import ICON_CATALOG
+
+    clean_menu_key = _resolve_legacy_menu_alias(menu_key)
+    clean_icon_key = str(icon_key or "").strip()
+    if clean_icon_key and clean_icon_key not in ICON_CATALOG:
+        return False, "Ícone inválido."
+    if not clean_menu_key or not _menu_exists(session, clean_menu_key):
+        return False, "Menu não encontrado."
+
+    menu_config = _load_menu_config(session, clean_menu_key)
+    if clean_icon_key:
+        menu_config["sidebar_icon"] = clean_icon_key
+    else:
+        menu_config.pop("sidebar_icon", None)
+    menu_config[MENU_CONFIG_SIDEBAR_GLOBAL_REFRESH_VERSION_KEY] = str(uuid4())
+
+    session.execute(
+        text(
+            """
+            UPDATE sidebar_menu_settings
+            SET menu_config = :menu_config
+            WHERE lower(trim(menu_key)) = :menu_key
+            """
+        ),
+        {
+            "menu_key": clean_menu_key,
+            "menu_config": json.dumps(menu_config, ensure_ascii=False),
+        },
+    )
+    session.commit()
+    return True, ""
+
+
 def update_sidebar_menu_process_fields(
     session: Session,
     menu_key: str,
