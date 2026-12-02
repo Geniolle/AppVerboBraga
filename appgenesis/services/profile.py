@@ -577,6 +577,47 @@ def resolve_active_tab_options_v1(
     return options
 
 
+def resolve_auth_object_options_v1(
+    sidebar_menu_settings: list[dict[str, Any]] | None,
+    tab_values: list[str],
+) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Objeto de autorizacao: campos do processo de cada Cabecalho (aba) escolhido.
+
+    Devolve (opcoes, grupos): grupos = (campo, valor_da_aba), para o select dependente.
+    Aba "menu:todos" tem todos os campos do menu; "menu:cabecalho" so os desse cabecalho.
+    """
+    rows_by_menu = {
+        str(row.get("key") or "").strip().lower(): row
+        for row in (sidebar_menu_settings or [])
+        if isinstance(row, dict)
+    }
+    options: list[tuple[str, str]] = []
+    groups: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for tab_value in tab_values:
+        menu_key, _, tab_key = str(tab_value or "").partition(":")
+        row = rows_by_menu.get(menu_key.strip().lower()) or {}
+        labels = {
+            str(opt.get("key") or "").strip().lower(): str(opt.get("label") or opt.get("key") or "")
+            for opt in (row.get("process_field_options") or [])
+            if isinstance(opt, dict) and str(opt.get("field_type") or "").lower() != "header"
+        }
+        for visible in row.get("process_visible_field_rows") or []:
+            if not isinstance(visible, dict):
+                continue
+            field_key = str(visible.get("field_key") or "").strip().lower()
+            header_key = str(visible.get("header_key") or "").strip().lower()
+            if field_key not in labels:
+                continue
+            if tab_key != "todos" and header_key != tab_key:
+                continue
+            groups.append((field_key, tab_value))
+            if field_key not in seen:
+                seen.add(field_key)
+                options.append((field_key, labels[field_key]))
+    return options, groups
+
+
 def resolve_active_session_options_v1(
     sidebar_menu_settings: list[dict[str, Any]] | None,
 ) -> list[dict[str, str]]:

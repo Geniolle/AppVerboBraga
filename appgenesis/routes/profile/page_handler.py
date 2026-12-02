@@ -986,9 +986,15 @@ def new_user_page(
                 from appgenesis.services.profile import (
                     resolve_active_menu_options_v1,
                     resolve_active_session_options_v1,
+    resolve_auth_object_options_v1,
                     resolve_active_tab_options_v1,
                 )
 
+                # Objeto de autorizacao: campos do processo de cada Cabecalho (aba).
+                _object_options_v1, _object_groups_v1 = resolve_auth_object_options_v1(
+                    page_data.get("sidebar_menu_settings") or [],
+                    [option["value"] for option in resolve_active_tab_options_v1(page_data.get("sidebar_menu_settings") or [])],
+                )
                 # Definicao da origem so mostra sessoes que tem menus na entidade atual (Owner: so as suas).
                 _menu_sections_v1 = {
                     option["section"]
@@ -1028,6 +1034,8 @@ def new_user_page(
                             page_data.get("sidebar_menu_settings") or []
                         )
                     ],
+                    object_options=_object_options_v1,
+                    object_option_groups=_object_groups_v1,
                 )
                 # Rotulos legiveis para as colunas de origem do perfil (Definicao, Menu, Cabecalho, Autorizacao).
                 _auth_session_labels_v1 = {o["value"]: o["label"] for o in resolve_active_session_options_v1(page_data.get("sidebar_menu_settings") or [])}
