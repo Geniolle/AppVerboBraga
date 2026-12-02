@@ -454,6 +454,28 @@ def _resolve_sidebar_sections_from_page_data_v22(page_data: dict[str, Any]) -> l
 
     return []
 
+def _auth_object_rows_v1(session: Any, page_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Linhas de menu para o Objeto de autorizacao: o nome do campo vem da entidade que tem o menu.
+
+    Menus criados por outras entidades (ex.: Musicas da 1001) usam a configuracao dessa entidade.
+    """
+    from appgenesis.menu_settings import get_sidebar_menu_settings
+    from appgenesis.services.owner_scope import OWNER_ENTITY_NUMBER_V1
+
+    rows_by_key: dict[str, dict[str, Any]] = {
+        str(row.get("key") or "").strip().lower(): row for row in page_rows if isinstance(row, dict)
+    }
+    entity_ids = session.execute(
+        select(Entity.id).where(Entity.is_active.is_(True), Entity.entity_number != OWNER_ENTITY_NUMBER_V1)
+    ).scalars().all()
+    for entity_id in entity_ids:
+        for row in get_sidebar_menu_settings(session, active_entity_id=int(entity_id)) or []:
+            key = str(row.get("key") or "").strip().lower()
+            if key:
+                rows_by_key[key] = row
+    return list(rows_by_key.values())
+
+
 def _split_sidebar_sections_for_page_v22(
     page_data: dict[str, Any],
     sidebar_section_edit_key: str,
@@ -997,7 +1019,7 @@ def new_user_page(
 
                 # Objeto de autorizacao: campos do processo de cada Cabecalho (aba).
                 _object_options_v1, _object_groups_v1 = resolve_auth_object_options_v1(
-                    page_data.get("sidebar_menu_settings") or [],
+                    _auth_object_rows_v1(session, page_data.get("sidebar_menu_settings") or []),
                     [option["value"] for option in resolve_active_tab_options_v1(page_data.get("sidebar_menu_settings") or [])],
                 )
                 # Definicao da origem so mostra sessoes que tem menus na entidade atual (Owner: so as suas).
