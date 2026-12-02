@@ -56,7 +56,44 @@
   <div class="field admin-subprocess-field-v1 {{ field.css_class }}" data-admin-subprocess-field-key="{{ field.key }}">
     <label for="admin_subprocess_{{ field.key }}">{{ field.label }}{% if field.required %} *{% endif %}</label>
 
-    {% if field.field_type == "select" and field.multiple %}
+    {% if field.field_type == "select" and field.multiple and field.object_levels %}
+      {# Objeto de autorizacao: por campo, Visualizar e Alterar (ambos ligados por defeito). #}
+      {% set _raw_obj = (value if value is string else (value or [])|join(',')) or '' %}
+      {% set _obj_tokens = (_raw_obj | replace('v2:', '')).split(',') %}
+      {% set _obj_default = field.default_all and not value %}
+      {% set _obj_labels = namespace(items=[]) %}
+      {% for option_value, option_label in field.options %}
+        {% if _obj_default or option_value in _obj_tokens or (option_value ~ ':v') in _obj_tokens %}
+          {% set _obj_labels.items = _obj_labels.items + [option_label] %}
+        {% endif %}
+      {% endfor %}
+      <div class="admin-subprocess-multi-dropdown-v1" id="admin_subprocess_{{ field.key }}" data-multi-dropdown {% if field.depends_on_input %}data-depends-on="{{ field.depends_on_input }}" data-multi-depends{% endif %}>
+        <button type="button" class="admin-subprocess-multi-trigger-v1" aria-haspopup="true" aria-expanded="false" data-multi-trigger>
+          <span class="admin-subprocess-multi-summary-v1" data-multi-summary>{% if _obj_labels.items %}{{ _obj_labels.items|join(', ') }}{% else %}Selecione{% endif %}</span>
+          <span class="admin-subprocess-multi-chevron-v1" aria-hidden="true">&#9662;</span>
+        </button>
+        <div class="admin-subprocess-multi-panel-v1 admin-object-levels-panel-v1" role="group" aria-label="{{ field.label }}" hidden>
+          <div class="admin-object-level-head-v1" aria-hidden="true"><span>Campo</span><span>Visualizar</span><span>Alterar</span></div>
+          {% for option_value, option_label in field.options %}
+            {% set _view_on = _obj_default or option_value in _obj_tokens or (option_value ~ ':v') in _obj_tokens %}
+            {% set _edit_on = _obj_default or option_value in _obj_tokens %}
+            {% set _gns = namespace(tabs=[]) %}
+            {% for _g in (field.option_groups or []) %}{% if _g[0] == option_value %}{% set _gns.tabs = _gns.tabs + [_g[1]] %}{% endif %}{% endfor %}
+            <div class="admin-object-level-row-v1" {% if _gns.tabs %}data-groups="{{ _gns.tabs | join(' ') }}"{% endif %}>
+              <span class="admin-object-level-name-v1">{{ option_label }}</span>
+              <label class="admin-subprocess-toggle-v1 admin-object-level-toggle-v1" aria-label="Visualizar {{ option_label }}">
+                <input type="checkbox" name="{{ field.input_name }}" value="{{ option_value }}" data-object-view {% if _view_on %}checked{% endif %} {% if field.locked %}disabled{% endif %}>
+                <span class="admin-subprocess-toggle-track-v1" aria-hidden="true"><span class="admin-subprocess-toggle-thumb-v1"></span></span>
+              </label>
+              <label class="admin-subprocess-toggle-v1 admin-object-level-toggle-v1" aria-label="Alterar {{ option_label }}">
+                <input type="checkbox" name="{{ field.input_name }}_editar" value="{{ option_value }}" data-object-edit {% if _edit_on %}checked{% endif %} {% if field.locked %}disabled{% endif %}>
+                <span class="admin-subprocess-toggle-track-v1" aria-hidden="true"><span class="admin-subprocess-toggle-thumb-v1"></span></span>
+              </label>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% elif field.field_type == "select" and field.multiple %}
       {% set _selected_labels = namespace(items=[]) %}
       {% for option_value, option_label in field.options %}
         {% if (value is string and option_value in ((value or '') | replace('v2:', '')).split(',')) or (value is not string and value and option_value in value) %}

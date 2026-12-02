@@ -901,3 +901,33 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 #edit-user-card .action-btn-icon-v1 { margin: 0; }
 #edit-user-card .action-btn-icon-v1:hover { transform: translateY(-1px); }
 #edit-user-card .action-btn-icon-v1:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; border-radius: 9px; }
+
+/* Objeto de autorizacao: por campo, Visualizar e Alterar (interruptores lado a lado). */
+.admin-object-levels-panel-v1 {
+  min-width: 320px;
+}
+.admin-object-level-head-v1,
+.admin-object-level-row-v1 {
+  display: grid;
+  grid-template-columns: 1fr 96px 96px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+}
+.admin-object-level-head-v1 {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5b6474;
+  text-transform: uppercase;
+  border-bottom: 1px solid #e3e7ef;
+}
+.admin-object-level-head-v1 span:not(:first-child) {
+  text-align: center;
+}
+.admin-object-level-name-v1 {
+  font-size: 14px;
+  color: #1f2937;
+}
+.admin-object-level-toggle-v1 {
+  justify-self: center;
+}
