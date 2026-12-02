@@ -928,8 +928,9 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   font-size: 14px;
   color: #1f2937;
 }
-.admin-object-level-toggle-v1 {
+.admin-object-levels-panel-v1 .admin-object-level-toggle-v1 {
   display: flex;
+  text-align: center;
   justify-content: center;
   align-items: center;
   width: 100%;
@@ -938,10 +939,10 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   gap: 0;
   justify-self: stretch;
 }
-.admin-object-level-toggle-v1 {
+.admin-object-levels-panel-v1 .admin-object-level-toggle-v1 {
   position: relative;
 }
-.admin-object-level-toggle-v1 > input {
+.admin-object-levels-panel-v1 .admin-object-level-toggle-v1 > input {
   position: absolute;
   opacity: 0;
   width: 1px;
@@ -949,7 +950,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   margin: 0;
   pointer-events: none;
 }
-.admin-object-level-row-v1 .admin-subprocess-toggle-track-v1 {
+.admin-object-levels-panel-v1 .admin-object-level-row-v1 .admin-subprocess-toggle-track-v1 {
   margin: 0;
   flex: 0 0 auto;
 }
