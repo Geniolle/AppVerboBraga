@@ -527,8 +527,8 @@
 .admin-subprocess-table-v1 td[data-admin-column-key="tab_origin"],
 .admin-subprocess-table-v1 th[data-admin-column-key="authorization"],
 .admin-subprocess-table-v1 td[data-admin-column-key="authorization"] {
-  min-width: 140px;
-  max-width: 140px;
+  min-width: 120px;
+  max-width: 120px;
   white-space: normal;
 }
 
