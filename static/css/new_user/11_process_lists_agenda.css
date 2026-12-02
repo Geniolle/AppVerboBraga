@@ -707,6 +707,12 @@ table tbody tr {
   max-width: 260px;
 }
 
+/* Campo longtext (ex.: Comentario): ocupa a linha inteira, com altura reduzida (4 linhas). */
+.process-field-full-v1 {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+
 /* Ensaio: botao "-" da linha de Musica alinhado com o centro dos campos (e dos icones de video/musica). */
 #dynamic-process-edit-form[data-menu-key="ensaio"] .dynamic-process-row-remove-v1 {
   align-self: end;

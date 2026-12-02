@@ -327,10 +327,11 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         const areaEl = document.createElement("textarea");
         areaEl.id = inputId;
         areaEl.name = inputName;
-        areaEl.rows = 8;
+        areaEl.rows = 4;
         areaEl.value = editDefaultValue;
         areaEl.required = fieldRequired;
         renderedInputsByFieldKey.set(fieldKey, areaEl);
+        fieldContainerEl.classList.add("process-field-full-v1");
         fieldContainerEl.appendChild(labelEl);
         fieldContainerEl.appendChild(areaEl);
       } else if (fieldType === "rows") {
