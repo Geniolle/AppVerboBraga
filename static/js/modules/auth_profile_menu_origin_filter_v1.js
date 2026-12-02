@@ -58,23 +58,26 @@
       return;
     }
     const parentValue = String(parentEl.value || "");
-    wrapEl.querySelectorAll("label.admin-subprocess-toggle-v1[data-groups]").forEach((labelEl) => {
-      const groups = labelEl.getAttribute("data-groups").split(" ");
+    // Opcoes simples (label com data-groups) e linhas do Objeto (div com data-groups: Visualizar + Alterar).
+    wrapEl.querySelectorAll("[data-groups]").forEach((itemEl) => {
+      const groups = itemEl.getAttribute("data-groups").split(" ");
       const visible = groups.indexOf(parentValue) !== -1;
-      const inputEl = labelEl.querySelector("input");
-      labelEl.style.display = visible ? "" : "none";
-      if (!inputEl) {
-        return;
-      }
-      if (!visible) {
-        inputEl.checked = false;
-      } else if (resetChecks) {
-        inputEl.checked = true;
-      }
+      const inputs = Array.from(itemEl.querySelectorAll("input[type=checkbox]"));
+      itemEl.style.display = visible ? "" : "none";
+      inputs.forEach((inputEl) => {
+        if (!visible) {
+          inputEl.checked = false;
+        } else if (resetChecks) {
+          inputEl.checked = true;
+        }
+      });
     });
-    const names = Array.from(wrapEl.querySelectorAll("label.admin-subprocess-toggle-v1[data-groups]"))
-      .filter((labelEl) => labelEl.style.display !== "none" && labelEl.querySelector("input") && labelEl.querySelector("input").checked)
-      .map((labelEl) => labelEl.textContent.trim());
+    const names = Array.from(wrapEl.querySelectorAll("[data-groups]"))
+      .filter((itemEl) => itemEl.style.display !== "none" && itemEl.querySelector("input[type=checkbox]") && itemEl.querySelector("input[type=checkbox]").checked)
+      .map((itemEl) => {
+        const nameEl = itemEl.querySelector(".admin-object-level-name-v1");
+        return nameEl ? nameEl.textContent.trim() : itemEl.textContent.trim();
+      });
     const summaryEl = wrapEl.querySelector("[data-multi-summary]");
     if (summaryEl) {
       summaryEl.textContent = names.length ? names.join(", ") : "Selecione";
@@ -85,6 +88,33 @@
     (root || global.document).querySelectorAll("select[data-depends-on]").forEach(applyDependentSelectV1);
     (root || global.document).querySelectorAll("[data-multi-depends]").forEach((wrapEl) => applyDependentMultiV1(wrapEl, false));
   }
+
+  // Objeto de autorizacao: Alterar so com Visualizar; desligar Visualizar tambem desliga Alterar.
+  global.document.addEventListener("change", (event) => {
+    const target = event.target;
+    const rowEl = target && target.closest ? target.closest(".admin-object-level-row-v1") : null;
+    if (!rowEl) {
+      return;
+    }
+    const viewEl = rowEl.querySelector("input[data-object-view]");
+    const editEl = rowEl.querySelector("input[data-object-edit]");
+    if (target === editEl && editEl.checked && viewEl) {
+      viewEl.checked = true;
+    }
+    if (target === viewEl && !viewEl.checked && editEl) {
+      editEl.checked = false;
+    }
+    const wrapEl = rowEl.closest("[data-multi-dropdown]");
+    if (wrapEl) {
+      const summaryEl = wrapEl.querySelector("[data-multi-summary]");
+      const names = Array.from(wrapEl.querySelectorAll(".admin-object-level-row-v1"))
+        .filter((itemEl) => itemEl.style.display !== "none" && itemEl.querySelector("input[data-object-view]").checked)
+        .map((itemEl) => itemEl.querySelector(".admin-object-level-name-v1").textContent.trim());
+      if (summaryEl) {
+        summaryEl.textContent = names.length ? names.join(", ") : "Selecione";
+      }
+    }
+  });
 
   global.document.addEventListener("change", (event) => {
     const target = event.target;

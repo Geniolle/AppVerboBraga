@@ -712,3 +712,12 @@ table tbody tr {
   align-self: end;
   margin-bottom: 8px;
 }
+
+/* Campo so para visualizar (Objeto de autorizacao sem Alterar). */
+#dynamic-process-edit-form .process-field-object-readonly-v1 input,
+#dynamic-process-edit-form .process-field-object-readonly-v1 select,
+#dynamic-process-edit-form .process-field-object-readonly-v1 textarea {
+  pointer-events: none;
+  background: #f3f4f6;
+  color: #4b5563;
+}

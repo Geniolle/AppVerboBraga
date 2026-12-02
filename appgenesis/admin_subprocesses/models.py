@@ -35,6 +35,8 @@ class AdminFieldConfig:
     multiple: bool = False
     # Todas as opcoes marcadas por defeito ao criar (o utilizador desmarca o que nao quer).
     default_all: bool = False
+    # Objeto de autorizacao: por campo, dois interruptores (Visualizar e Alterar).
+    object_levels: bool = False
 
 
 @dataclass(frozen=True)

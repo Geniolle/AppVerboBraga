@@ -91,7 +91,19 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
         for value in submitted_form.getlist("auth_profile_objeto")
         if str(value or "").strip()
     ]
-    clean_objeto = ",".join(dict.fromkeys(clean_objetos))
+    # Objeto: campo visivel (auth_profile_objeto); com Alterar ligado (auth_profile_objeto_editar) fica
+    # "menu.campo"; so visualizar grava "menu.campo:v".
+    clean_objetos_editar = {
+        str(value or "").strip().lower()
+        for value in submitted_form.getlist("auth_profile_objeto_editar")
+        if str(value or "").strip()
+    }
+    clean_objeto = ",".join(
+        dict.fromkeys(
+            value if value in clean_objetos_editar else f"{value}:v"
+            for value in clean_objetos
+        )
+    )
     raw_return_url = str(
         submitted_form.get("auth_profile_return_url") or ""
     ).strip()

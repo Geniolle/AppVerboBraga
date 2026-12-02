@@ -263,6 +263,19 @@ def allowed_object_fields_v1(
     None: sem restricao (algum perfil aplicavel nao tem Objeto, ou nao ha perfis).
     set: uniao dos campos marcados nos perfis aplicaveis.
     """
+    levels = object_field_levels_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    return None if levels is None else set(levels)
+
+
+def object_field_levels_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> dict[str, bool] | None:
+    """Campo -> pode alterar (True) ou so visualizar (False), a partir do Objeto dos perfis aplicaveis.
+
+    Token "menu.campo": visualizar e alterar. Token "menu.campo:v": so visualizar.
+    Um campo so pode alterar se algum perfil aplicavel der Editar; campo fora do Objeto fica oculto.
+    None: sem restricao.
+    """
     if entity_id is None or user_id is None:
         return None
     system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
@@ -279,15 +292,17 @@ def allowed_object_fields_v1(
         context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
     )
     sections: dict[str, str] | None = None
-    fields: set[str] = set()
+    fields: dict[str, bool] = {}
     found = False
     for profile_row in profile_rows:
         if profile_row.get("status") != "ativo":
             continue
         if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
             continue
-        if "exibir" not in normalize_actions(profile_row.get("authorization_level")):
+        profile_actions = normalize_actions(profile_row.get("authorization_level"))
+        if "exibir" not in profile_actions:
             continue
+        profile_can_edit = "editar" in profile_actions
         menu_origin = str(profile_row.get("menu_origin") or "").strip().lower()
         all_menus_section = parse_all_menus_origin_v1(menu_origin)
         if all_menus_section:
@@ -305,13 +320,21 @@ def allowed_object_fields_v1(
             part = part.strip().lower()
             if not part:
                 continue
+            view_only = part.endswith(":v")
+            if view_only:
+                part = part[:-2]
             # Novo formato "processo.campo"; valor antigo (so o campo) vale para o processo do perfil.
             process_part, dot, field_part = part.partition(".")
             if dot:
-                if process_part == clean_menu_key:
-                    fields.add(field_part)
+                if process_part != clean_menu_key:
+                    continue
+                target_field = field_part
             elif menu_origin == clean_menu_key:
-                fields.add(part)
+                target_field = part
+            else:
+                continue
+            can_edit_here = profile_can_edit and not view_only
+            fields[target_field] = fields.get(target_field, False) or can_edit_here
     return fields if found else None
 
 
@@ -361,6 +384,7 @@ __all__ = [
     "can_act_on_menu_v1",
     "record_scope_for_menu_v1",
     "allowed_object_fields_v1",
+    "object_field_levels_v1",
     "MENU_SESSOES_KEY_V1",
     "apply_access_filter_to_menu_keys_v1",
     "resolve_allowed_menu_keys_v1",

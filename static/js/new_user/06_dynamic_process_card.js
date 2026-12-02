@@ -241,6 +241,10 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     if (dynamicProcessEditGridEl) {
       const fieldContainerEl = document.createElement("div");
       fieldContainerEl.className = field.formWidth === "compact" ? "field process-field-compact-v1" : "field";
+      if (field.objectReadonly) {
+        // Objeto de autorizacao (Alterar desligado): so visualizar.
+        fieldContainerEl.classList.add("process-field-object-readonly-v1");
+      }
       fieldContainerEl.dataset.processFieldKey = fieldKey;
       if (field.stateAfter) {
         stateAnchorFieldKey = fieldKey;
