@@ -733,6 +733,8 @@ def _apply_actor_access_filter_v1(
             _items = _row.get(_list_key)
             if not isinstance(_items, list):
                 continue
+            # Lista completa guardada: as telas administrativas (Perfil, Sessoes) continuam a ve-la toda.
+            _row.setdefault("_objeto_full", {}).setdefault(_list_key, list(_items))
             _row[_list_key] = [
                 _item
                 for _item in _items

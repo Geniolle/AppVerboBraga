@@ -640,6 +640,11 @@ def new_user_page(
             actor_login_email=current_user["login_email"],
             selected_entity_id=selected_entity_id,
         )
+        # Objeto de autorizacao so restringe as telas de processo; as administrativas veem tudo.
+        if resolved_menu in {"administrativo", "sessoes", "perfil_de_autorizacao", "funcoes_administrativas"}:
+            for _row in page_data.get("sidebar_menu_settings") or []:
+                if isinstance(_row, dict) and isinstance(_row.get("_objeto_full"), dict):
+                    _row.update(_row.pop("_objeto_full"))
         visible_menu_keys = {
             str(raw_key or "").strip().lower()
             for raw_key in page_data.get("visible_sidebar_menu_keys", [])
