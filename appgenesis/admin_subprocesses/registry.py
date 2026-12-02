@@ -371,6 +371,8 @@ AUTHORIZATION_PROFILE_TECHNICAL_FIELDS = (
         required=False,
         options=(),
         depends_on_input="auth_profile_tab_origin",
+        multiple=True,
+        default_all=True,
     ),
     AdminFieldConfig(
         key="visibility_scope_mode",

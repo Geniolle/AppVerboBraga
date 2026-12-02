@@ -48,8 +48,42 @@
     }
   }
 
+  // Lista de checkboxes (multi) dependente: mostra as opcoes da aba escolhida; ao mudar de aba
+  // (resetChecks) marca todas as visiveis por defeito. O utilizador desmarca o que nao quer.
+  function applyDependentMultiV1(wrapEl, resetChecks) {
+    const formEl = wrapEl.closest("form");
+    const parentName = wrapEl.getAttribute("data-depends-on") || "";
+    const parentEl = formEl && parentName ? formEl.querySelector('[name="' + parentName + '"]') : null;
+    if (!parentEl) {
+      return;
+    }
+    const parentValue = String(parentEl.value || "");
+    wrapEl.querySelectorAll("label.admin-subprocess-toggle-v1[data-groups]").forEach((labelEl) => {
+      const groups = labelEl.getAttribute("data-groups").split(" ");
+      const visible = groups.indexOf(parentValue) !== -1;
+      const inputEl = labelEl.querySelector("input");
+      labelEl.style.display = visible ? "" : "none";
+      if (!inputEl) {
+        return;
+      }
+      if (!visible) {
+        inputEl.checked = false;
+      } else if (resetChecks) {
+        inputEl.checked = true;
+      }
+    });
+    const names = Array.from(wrapEl.querySelectorAll("label.admin-subprocess-toggle-v1[data-groups]"))
+      .filter((labelEl) => labelEl.style.display !== "none" && labelEl.querySelector("input") && labelEl.querySelector("input").checked)
+      .map((labelEl) => labelEl.textContent.trim());
+    const summaryEl = wrapEl.querySelector("[data-multi-summary]");
+    if (summaryEl) {
+      summaryEl.textContent = names.length ? names.join(", ") : "Selecione";
+    }
+  }
+
   function applyAllV1(root) {
     (root || global.document).querySelectorAll("select[data-depends-on]").forEach(applyDependentSelectV1);
+    (root || global.document).querySelectorAll("[data-multi-depends]").forEach((wrapEl) => applyDependentMultiV1(wrapEl, false));
   }
 
   global.document.addEventListener("change", (event) => {
@@ -62,6 +96,7 @@
       return;
     }
     formEl.querySelectorAll('select[data-depends-on="' + target.name + '"]').forEach(applyDependentSelectV1);
+    formEl.querySelectorAll('[data-multi-depends][data-depends-on="' + target.name + '"]').forEach((wrapEl) => applyDependentMultiV1(wrapEl, true));
   });
 
   if (global.document.readyState === "loading") {

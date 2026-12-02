@@ -63,7 +63,7 @@
           {% set _selected_labels.items = _selected_labels.items + [option_label] %}
         {% endif %}
       {% endfor %}
-      <div class="admin-subprocess-multi-dropdown-v1" id="admin_subprocess_{{ field.key }}" data-multi-dropdown>
+      <div class="admin-subprocess-multi-dropdown-v1" id="admin_subprocess_{{ field.key }}" data-multi-dropdown {% if field.depends_on_input %}data-depends-on="{{ field.depends_on_input }}" data-multi-depends{% endif %}>
         <button type="button" class="admin-subprocess-multi-trigger-v1" aria-haspopup="true" aria-expanded="false" data-multi-trigger>
           <span class="admin-subprocess-multi-summary-v1" data-multi-summary>{% if _selected_labels.items %}{{ _selected_labels.items|join(', ') }}{% else %}Selecione{% endif %}</span>
           <span class="admin-subprocess-multi-chevron-v1" aria-hidden="true">&#9662;</span>
@@ -71,7 +71,10 @@
         <div class="admin-subprocess-multi-panel-v1" role="group" aria-label="{{ field.label }}" hidden>
           {% for option_value, option_label in field.options %}
             {% set _is_on = (value is string and option_value in ((value or '') | replace('v2:', '')).split(',')) or (value is not string and value and option_value in value) %}
-            <label class="admin-subprocess-toggle-v1">
+            {% set _gns = namespace(tabs=[]) %}
+            {% for _g in (field.option_groups or []) %}{% if _g[0] == option_value %}{% set _gns.tabs = _gns.tabs + [_g[1]] %}{% endif %}{% endfor %}
+            {% if field.default_all and not value %}{% set _is_on = true %}{% endif %}
+            <label class="admin-subprocess-toggle-v1" {% if _gns.tabs %}data-groups="{{ _gns.tabs | join(' ') }}"{% endif %}>
               <input type="checkbox" name="{{ field.input_name }}" value="{{ option_value }}" {% if _is_on %}checked{% endif %} {% if field.locked %}disabled{% endif %}>
               <span class="admin-subprocess-toggle-track-v1" aria-hidden="true"><span class="admin-subprocess-toggle-thumb-v1"></span></span>
               <span class="admin-subprocess-toggle-label-v1">{{ option_label }}</span>
