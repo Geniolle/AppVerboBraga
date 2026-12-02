@@ -301,7 +301,17 @@ def allowed_object_fields_v1(
         objeto = str(profile_row.get("objeto") or "").strip()
         if not objeto:
             return None
-        fields.update(part.strip().lower() for part in objeto.split(",") if part.strip())
+        for part in objeto.split(","):
+            part = part.strip().lower()
+            if not part:
+                continue
+            # Novo formato "processo.campo"; valor antigo (so o campo) vale para o processo do perfil.
+            process_part, dot, field_part = part.partition(".")
+            if dot:
+                if process_part == clean_menu_key:
+                    fields.add(field_part)
+            elif menu_origin == clean_menu_key:
+                fields.add(part)
     return fields if found else None
 
 

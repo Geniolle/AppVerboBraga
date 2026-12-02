@@ -38,3 +38,8 @@ def test_only_checked_fields_are_allowed(monkeypatch):
 
 def test_profile_without_objeto_means_no_restriction(monkeypatch):
     assert _run(monkeypatch, [""]) is None
+
+
+def test_new_format_and_legacy_values_both_work(monkeypatch):
+    # "musicas.custom_x" (novo) e "custom_x" (antigo, do processo do perfil) valem para musicas.
+    assert _run(monkeypatch, ["musicas.custom_status,custom_letra"]) == {"custom_status", "custom_letra"}
