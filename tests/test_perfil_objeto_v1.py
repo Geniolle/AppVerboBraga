@@ -22,7 +22,7 @@ def test_todos_cabecalhos_lists_all_fields_of_the_menu():
     options, groups = resolve_auth_object_options_v1(SETTINGS, ["agenda:todos"])
     assert [k for k, _ in options] == ["agenda.custom_data", "agenda.custom_hora", "agenda.custom_nome"]
     assert ("agenda.custom_nome", "agenda:todos") in groups
-    assert options[0][1] == "Data (agenda)"
+    assert options[0][1] == "Data"
 
 
 def test_one_header_lists_only_its_fields():
