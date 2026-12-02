@@ -26,7 +26,7 @@ def test_sugestao_ignora_acentos_e_caixa():
 def test_render_icone_catalogo():
     html = str(sidebar_icon_custom_svg("church"))
     assert html.startswith('<svg class="sidebar-icon-svg"')
-    assert 'stroke="currentColor"' in html
+    assert 'fill="currentColor"' in html
 
 
 def test_chave_desconhecida_sem_icone():

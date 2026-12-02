@@ -1345,20 +1345,33 @@
                 <input id="settings-menu-name-input" type="text" name="menu_label" value="{{ settings_edit_data.label }}" required>
                 <fieldset class="settings-menu-icon-field-v1" style="border:0;padding:0;margin:0;">
                   <legend style="font-size:12px;color:#5b6474;text-transform:uppercase;margin-bottom:6px;">Ícone</legend>
-                  <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                    <label style="display:flex;flex-direction:column;align-items:center;gap:4px;width:84px;padding:8px 4px;border:1px solid #e3e7ef;border-radius:8px;cursor:pointer;font-size:12px;text-align:center;">
+                  <input type="search" class="settings-menu-icon-search-v1" placeholder="Pesquisar ícone..." aria-label="Pesquisar ícone" style="width:100%;margin:6px 0 10px;">
+                  <div class="settings-menu-icon-grid-v1" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:320px;overflow:auto;">
+                    <label data-search="padrao" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border:1px solid #e3e7ef;border-radius:8px;cursor:pointer;font-size:12px;text-align:center;">
                       <input type="radio" name="menu_icon" value="" {% if not settings_edit_data.icon_current_key %}checked{% endif %}>
                       <span style="width:24px;height:24px;color:#4b5563;display:flex;align-items:center;justify-content:center;font-size:11px;">—</span>
                       <span>Padrão</span>
                     </label>
                     {% for icon_option in (settings_edit_data.icon_options or []) %}
-                    <label style="display:flex;flex-direction:column;align-items:center;gap:4px;width:84px;padding:8px 4px;border:1px solid #e3e7ef;border-radius:8px;cursor:pointer;font-size:12px;text-align:center;">
+                    <label data-search="{{ icon_option.search }}" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border:1px solid #e3e7ef;border-radius:8px;cursor:pointer;font-size:12px;text-align:center;">
                       <input type="radio" name="menu_icon" value="{{ icon_option.key }}" {% if icon_option.key == settings_edit_data.icon_current_key %}checked{% endif %}>
-                      <span style="width:24px;height:24px;color:#4b5563;display:flex;align-items:center;justify-content:center;">{{ sidebar_icon_custom_svg(icon_option.key) }}</span>
+                      <span style="width:28px;height:28px;color:#374151;display:flex;align-items:center;justify-content:center;">{{ sidebar_icon_custom_svg(icon_option.key) }}</span>
                       <span>{{ icon_option.label }}</span>
                     </label>
                     {% endfor %}
                   </div>
+                  <script>
+                    (function () {
+                      var search = document.querySelector('.settings-menu-icon-search-v1');
+                      if (!search) return;
+                      search.addEventListener('input', function () {
+                        var q = search.value.trim().toLowerCase();
+                        document.querySelectorAll('.settings-menu-icon-grid-v1 label[data-search]').forEach(function (el) {
+                          el.style.display = !q || el.getAttribute('data-search').indexOf(q) !== -1 ? 'flex' : 'none';
+                        });
+                      });
+                    })();
+                  </script>
                 </fieldset>
                 <label for="settings-menu-session-select">Sessão</label>
                 <select id="settings-menu-session-select" name="section_key" required>
