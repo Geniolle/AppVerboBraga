@@ -56,6 +56,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
       autoFill: option.auto_fill || null,
       formWidth: option.form_width || null,
       stateAfter: Boolean(option.state_after),
+      openLink: Boolean(option.open_link),
       addButtonLabel: option.add_button_label || null,
       rowFields: Array.isArray(option.row_fields) ? option.row_fields : []
     });
@@ -78,6 +79,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
       autoFill: fieldMeta.autoFill || null,
       formWidth: fieldMeta.formWidth || null,
       stateAfter: Boolean(fieldMeta.stateAfter),
+      openLink: Boolean(fieldMeta.openLink),
       addButtonLabel: fieldMeta.addButtonLabel || null,
       rowFields: Array.isArray(fieldMeta.rowFields) ? fieldMeta.rowFields : [],
       listKey: normalizeMenuKey(fieldMeta.listKey),

@@ -866,6 +866,9 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             normalized_item["form_width"] = "compact"
         if raw_item.get("state_after") is True:
             normalized_item["state_after"] = True
+        # Icone ao lado do campo de texto que abre o endereco escrito nele (ex.: Musicas > Url).
+        if raw_item.get("open_link") is True and item_type == "text":
+            normalized_item["open_link"] = True
 
         # Campo preenchido com o nome do utilizador logado, so leitura (ex.: Ausencias > Nome do colaborador).
         if item_type == "text" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_USER_V1:

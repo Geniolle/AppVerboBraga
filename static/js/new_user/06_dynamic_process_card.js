@@ -373,7 +373,30 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         renderedInputsByFieldKey.set(fieldKey, inputEl);
 
         fieldContainerEl.appendChild(labelEl);
-        fieldContainerEl.appendChild(inputEl);
+        if (field.openLink) {
+          // Icone que abre o endereco escrito no campo, numa nova aba.
+          const openWrapEl = document.createElement("div");
+          openWrapEl.className = "process-field-open-link-wrap-v1";
+          const openBtnEl = document.createElement("button");
+          openBtnEl.type = "button";
+          openBtnEl.className = "process-field-open-link-btn-v1";
+          openBtnEl.setAttribute("aria-label", "Abrir link");
+          openBtnEl.title = "Abrir link";
+          openBtnEl.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          openBtnEl.addEventListener("click", () => {
+            const rawUrl = inputEl.value.trim();
+            if (!rawUrl) {
+              return;
+            }
+            const href = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+            window.open(href, "_blank", "noopener");
+          });
+          openWrapEl.appendChild(inputEl);
+          openWrapEl.appendChild(openBtnEl);
+          fieldContainerEl.appendChild(openWrapEl);
+        } else {
+          fieldContainerEl.appendChild(inputEl);
+        }
       }
 
       dynamicProcessEditGridEl.appendChild(fieldContainerEl);

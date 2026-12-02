@@ -367,6 +367,29 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+/* Campo de texto com icone "abrir link" ao lado (openLink em 06_dynamic_process_card.js). */
+#dynamic-process-edit-form .process-field-open-link-wrap-v1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#dynamic-process-edit-form .process-field-open-link-wrap-v1 input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#dynamic-process-edit-form .process-field-open-link-btn-v1 {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #b9cdf5;
+  border-radius: 7px;
+  background: #eef5ff;
+  color: #174ea6;
+  cursor: pointer;
+}
 #dynamic-process-edit-form .dynamic-process-row-note-v1 {
   flex: 0 0 auto;
   width: 36px;
