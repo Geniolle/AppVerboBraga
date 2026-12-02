@@ -373,8 +373,9 @@ td.admin-col-text-v1 {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 180px;
-  max-width: 180px;
+  /* 120px: com 180px as colunas de texto empurravam AÇÕES para fora do cartão (overflow hidden). */
+  min-width: 120px;
+  max-width: 120px;
 }
 
 th.admin-col-number-v1,
