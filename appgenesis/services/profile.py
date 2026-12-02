@@ -611,13 +611,12 @@ def resolve_auth_object_options_v1(
                 continue
             if tab_key != "todos" and header_key != tab_key:
                 continue
-            # Valor "processo.campo" (unico por processo); rotulo "Campo (Processo)".
+            # Valor "processo.campo" (unico por processo); rotulo so o nome do campo.
             value = f"{menu_key.strip().lower()}.{field_key}"
             groups.append((value, tab_value))
             if value not in seen:
                 seen.add(value)
-                process_label = str(row.get("label") or menu_key).strip()
-                options.append((value, f"{labels[field_key]} ({process_label})"))
+                options.append((value, labels[field_key]))
     return options, groups
 
 
