@@ -614,25 +614,31 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
                 return False, "duplicate_key", ""
             target_index = None
 
-        # Opcao A: uma operacao (sessao + menu + cabecalho) so pode ter um perfil ativo na entidade.
-        # Para mudar o nivel, altera-se o perfil existente.
-        if status_value == "ativo":
-            operation_key = (
-                str(payload.get("session_origin") or "").strip().lower(),
-                str(payload.get("menu_origin") or "").strip().lower(),
-                str(payload.get("tab_origin") or "").strip().lower(),
+        # Nao pode haver dois perfis ativos iguais na entidade: mesma origem (sessao + menu + cabecalho),
+        # mesma autorizacao, mesma condicao e mesmo objeto. Origem igual com outro nivel/condicao/objeto e permitida.
+        def _operation_key_v1(source: dict[str, Any]) -> tuple[str, ...]:
+            objeto_parts = sorted(
+                part.strip().lower()
+                for part in str(source.get("objeto") or "").split(",")
+                if part.strip()
             )
+            return (
+                str(source.get("session_origin") or "").strip().lower(),
+                str(source.get("menu_origin") or "").strip().lower(),
+                str(source.get("tab_origin") or "").strip().lower(),
+                serialize_actions(normalize_actions(source.get("authorization_level"))),
+                str(source.get("condicao") or "todos_registos").strip().lower(),
+                ",".join(objeto_parts),
+            )
+
+        if status_value == "ativo":
+            operation_key = _operation_key_v1(payload)
             for index, row in enumerate(existing_rows):
                 if index == target_index or str(row.get("status") or "") != "ativo":
                     continue
                 if not _row_matches_entity_context_v1(row, context=entity_scoped_context):
                     continue
-                row_operation_key = (
-                    str(row.get("session_origin") or "").strip().lower(),
-                    str(row.get("menu_origin") or "").strip().lower(),
-                    str(row.get("tab_origin") or "").strip().lower(),
-                )
-                if row_operation_key == operation_key:
+                if _operation_key_v1(row) == operation_key:
                     return False, "duplicate_operation", ""
 
         if target_index is None:
