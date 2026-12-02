@@ -86,7 +86,12 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
         submitted_form.get("auth_profile_status")
     )
     clean_condicao = str(submitted_form.get("auth_profile_condicao") or "").strip().lower()
-    clean_objeto = str(submitted_form.get("auth_profile_objeto") or "").strip().lower()
+    clean_objetos = [
+        str(value or "").strip().lower()
+        for value in submitted_form.getlist("auth_profile_objeto")
+        if str(value or "").strip()
+    ]
+    clean_objeto = ",".join(dict.fromkeys(clean_objetos))
     raw_return_url = str(
         submitted_form.get("auth_profile_return_url") or ""
     ).strip()
@@ -277,13 +282,13 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
                 "Autorização inválida.",
                 is_error=True,
             )
-        if clean_objeto:
+        if clean_objetos:
             from appgenesis.services.profile import resolve_auth_object_options_v1
             _objeto_allowed = {
                 key
                 for key, _label in resolve_auth_object_options_v1(sidebar_settings_for_origin, [clean_tab_origin])[0]
             }
-            if clean_objeto not in _objeto_allowed:
+            if any(value not in _objeto_allowed for value in clean_objetos):
                 return _redirect_with_profile_feedback(
                     "Objeto de autorização inválido para o cabeçalho escolhido.",
                     is_error=True,

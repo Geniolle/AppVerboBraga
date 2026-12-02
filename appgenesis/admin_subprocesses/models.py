@@ -33,6 +33,8 @@ class AdminFieldConfig:
     locked: bool = False
     # Select de selecao multipla (valores separados por virgula no armazenamento).
     multiple: bool = False
+    # Todas as opcoes marcadas por defeito ao criar (o utilizador desmarca o que nao quer).
+    default_all: bool = False
 
 
 @dataclass(frozen=True)
