@@ -1343,13 +1343,23 @@
                 <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
                 <label for="settings-menu-name-input">Nome do menu</label>
                 <input id="settings-menu-name-input" type="text" name="menu_label" value="{{ settings_edit_data.label }}" required>
-                <label for="settings-menu-icon-select">Ícone</label>
-                <select id="settings-menu-icon-select" name="menu_icon">
-                  <option value="" {% if not settings_edit_data.icon_current_key %}selected{% endif %}>Padrão</option>
-                  {% for icon_option in (settings_edit_data.icon_options or []) %}
-                  <option value="{{ icon_option.key }}" {% if icon_option.key == settings_edit_data.icon_current_key %}selected{% endif %}>{{ icon_option.label }}</option>
-                  {% endfor %}
-                </select>
+                <fieldset class="settings-menu-icon-field-v1" style="border:0;padding:0;margin:0;">
+                  <legend style="font-size:12px;color:#5b6474;text-transform:uppercase;margin-bottom:6px;">Ícone</legend>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    <label style="display:flex;flex-direction:column;align-items:center;gap:4px;width:84px;padding:8px 4px;border:1px solid #e3e7ef;border-radius:8px;cursor:pointer;font-size:12px;text-align:center;">
+                      <input type="radio" name="menu_icon" value="" {% if not settings_edit_data.icon_current_key %}checked{% endif %}>
+                      <span style="width:24px;height:24px;color:#4b5563;display:flex;align-items:center;justify-content:center;font-size:11px;">—</span>
+                      <span>Padrão</span>
+                    </label>
+                    {% for icon_option in (settings_edit_data.icon_options or []) %}
+                    <label style="display:flex;flex-direction:column;align-items:center;gap:4px;width:84px;padding:8px 4px;border:1px solid #e3e7ef;border-radius:8px;cursor:pointer;font-size:12px;text-align:center;">
+                      <input type="radio" name="menu_icon" value="{{ icon_option.key }}" {% if icon_option.key == settings_edit_data.icon_current_key %}checked{% endif %}>
+                      <span style="width:24px;height:24px;color:#4b5563;display:flex;align-items:center;justify-content:center;">{{ sidebar_icon_custom_svg(icon_option.key) }}</span>
+                      <span>{{ icon_option.label }}</span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                </fieldset>
                 <label for="settings-menu-session-select">Sessão</label>
                 <select id="settings-menu-session-select" name="section_key" required>
                   {% for session_option in (settings_edit_data.session_options or []) %}
