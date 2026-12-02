@@ -866,7 +866,12 @@ def new_user_page(
         from appgenesis.services.sidebar_icon_catalog import ICON_CATALOG
 
         settings_edit_data["icon_options"] = [
-            {"key": key, "label": str(entry["label"])} for key, entry in ICON_CATALOG.items()
+            {
+                "key": key,
+                "label": str(entry["label"]),
+                "search": " ".join([str(entry["label"]), key, *entry["keywords"]]).lower(),
+            }
+            for key, entry in ICON_CATALOG.items()
         ]
         settings_edit_data["icon_current_key"] = str(
             _load_menu_config(session, clean_settings_edit_key).get("sidebar_icon") or ""
