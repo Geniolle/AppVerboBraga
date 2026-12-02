@@ -938,8 +938,20 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   gap: 0;
   justify-self: stretch;
 }
+.admin-object-level-toggle-v1 {
+  position: relative;
+}
+.admin-object-level-toggle-v1 > input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
 .admin-object-level-row-v1 .admin-subprocess-toggle-track-v1 {
   margin: 0;
+  flex: 0 0 auto;
 }
 .admin-object-level-row-v1 > .admin-object-level-name-v1 {
   justify-self: start;
