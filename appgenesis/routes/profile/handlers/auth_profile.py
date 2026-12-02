@@ -86,6 +86,7 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
         submitted_form.get("auth_profile_status")
     )
     clean_condicao = str(submitted_form.get("auth_profile_condicao") or "").strip().lower()
+    clean_objeto = str(submitted_form.get("auth_profile_objeto") or "").strip().lower()
     raw_return_url = str(
         submitted_form.get("auth_profile_return_url") or ""
     ).strip()
@@ -276,6 +277,17 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
                 "Autorização inválida.",
                 is_error=True,
             )
+        if clean_objeto:
+            from appgenesis.services.profile import resolve_auth_object_options_v1
+            _objeto_allowed = {
+                key
+                for key, _label in resolve_auth_object_options_v1(sidebar_settings_for_origin, [clean_tab_origin])[0]
+            }
+            if clean_objeto not in _objeto_allowed:
+                return _redirect_with_profile_feedback(
+                    "Objeto de autorização inválido para o cabeçalho escolhido.",
+                    is_error=True,
+                )
         if clean_condicao not in {"todos_registos", "registo_utilizador"}:
             return _redirect_with_profile_feedback(
                 "Condição inválida.",
@@ -297,6 +309,7 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
                 "tab_origin": clean_tab_origin,
                 "authorization_level": clean_authorization_level,
                 "condicao": clean_condicao,
+                "objeto": clean_objeto,
                 "dynamic_values": dynamic_field_values,
             },
             context={

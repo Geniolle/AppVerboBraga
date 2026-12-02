@@ -44,6 +44,7 @@ AUTH_PROFILE_SESSION_ORIGIN_KEY = "__sessao_origem"
 AUTH_PROFILE_MENU_ORIGIN_KEY = "__menu_origem"
 AUTH_PROFILE_TAB_ORIGIN_KEY = "__cabecalho_origem"
 AUTH_PROFILE_CONDICAO_KEY = "__condicao"
+AUTH_PROFILE_OBJETO_KEY = "__objeto"
 AUTH_PROFILE_AUTHORIZATION_LEVEL_KEY = "__autorizacao"
 AUTH_PROFILE_SCOPE_LABEL_KEY = "__scope_label"
 AUTH_PROFILE_STATUS_KEY = "__estado"
@@ -456,6 +457,7 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
                     "tab_origin": str(values.get(AUTH_PROFILE_TAB_ORIGIN_KEY) or "").strip(),
                     "authorization_level": serialize_actions(normalize_actions(values.get(AUTH_PROFILE_AUTHORIZATION_LEVEL_KEY))),
                     "condicao": str(values.get(AUTH_PROFILE_CONDICAO_KEY) or "todos_registos").strip(),
+                    "objeto": str(values.get(AUTH_PROFILE_OBJETO_KEY) or "").strip(),
                     "visibility_scope_label": scope_label or _scope_label(scope_mode),
                     "status": status_value,
                     "status_label": _status_label(status_value),
@@ -681,6 +683,11 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
             target_values[AUTH_PROFILE_TAB_ORIGIN_KEY] = tab_origin
         else:
             target_values.pop(AUTH_PROFILE_TAB_ORIGIN_KEY, None)
+        objeto = str(payload.get("objeto") or "").strip().lower()
+        if objeto:
+            target_values[AUTH_PROFILE_OBJETO_KEY] = objeto
+        else:
+            target_values.pop(AUTH_PROFILE_OBJETO_KEY, None)
         condicao = str(payload.get("condicao") or "").strip().lower()
         if condicao in ("todos_registos", "registo_utilizador"):
             target_values[AUTH_PROFILE_CONDICAO_KEY] = condicao

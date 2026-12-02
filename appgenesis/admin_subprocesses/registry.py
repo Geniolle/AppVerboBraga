@@ -364,6 +364,15 @@ AUTHORIZATION_PROFILE_TECHNICAL_FIELDS = (
         ),
     ),
     AdminFieldConfig(
+        key="objeto",
+        label="Objeto de autorização",
+        input_name="auth_profile_objeto",
+        field_type="select",
+        required=False,
+        options=(),
+        depends_on_input="auth_profile_tab_origin",
+    ),
+    AdminFieldConfig(
         key="visibility_scope_mode",
         label="Sistema",
         input_name="auth_profile_visibility_scope_mode",
