@@ -282,7 +282,8 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
                 "Autorização inválida.",
                 is_error=True,
             )
-        if clean_objetos:
+        # Origem guardada e inalterada (ex.: Musicas, da entidade 1001): objeto nao e revalidado contra o Owner.
+        if clean_objetos and not keep_stored_origin:
             from appgenesis.services.profile import resolve_auth_object_options_v1
             _objeto_allowed = {
                 key
