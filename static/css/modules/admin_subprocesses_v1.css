@@ -905,11 +905,14 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 /* Objeto de autorizacao: por campo, Visualizar e Alterar (interruptores lado a lado). */
 .admin-object-levels-panel-v1 {
   min-width: 320px;
+  width: max-content;
 }
 .admin-object-level-head-v1,
 .admin-object-level-row-v1 {
   display: grid;
-  grid-template-columns: 1fr 96px 96px;
+  width: 100%;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr) 96px 96px;
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
