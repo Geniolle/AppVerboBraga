@@ -232,7 +232,11 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
         )
         from appgenesis.menu_settings import get_sidebar_menu_settings
 
-        sidebar_settings_for_origin = get_sidebar_menu_settings(session)
+        # Menus da entidade escolhida (ex.: Musicas da 1001), nao so os da entidade padrao.
+        sidebar_settings_for_origin = get_sidebar_menu_settings(
+            session,
+            active_entity_id=resolved_selected_entity_id,
+        )
         allowed_session_origins = {
             option["value"]
             for option in resolve_active_session_options_v1(sidebar_settings_for_origin)
