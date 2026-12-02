@@ -929,5 +929,18 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   color: #1f2937;
 }
 .admin-object-level-toggle-v1 {
-  justify-self: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  justify-self: stretch;
+}
+.admin-object-level-row-v1 .admin-subprocess-toggle-track-v1 {
+  margin: 0;
+}
+.admin-object-level-row-v1 > .admin-object-level-name-v1 {
+  justify-self: start;
 }
