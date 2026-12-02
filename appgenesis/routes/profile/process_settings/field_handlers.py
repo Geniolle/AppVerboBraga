@@ -7,6 +7,7 @@ from appgenesis.routes.profile.router import router
 
 from appgenesis.menu_settings import (
     resolve_menu_key_alias,
+    update_sidebar_menu_label,
     update_sidebar_menu_process_fields,
 )
 from appgenesis.services.process_settings.field_service import update_sidebar_menu_session_v1
@@ -202,6 +203,7 @@ def edit_sidebar_menu_session_handler(
     request: Request,
     menu_key: str = Form(...),
     section_key: str = Form(""),
+    menu_label: str = Form(""),
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
@@ -230,11 +232,19 @@ def edit_sidebar_menu_session_handler(
                 status_code=status.HTTP_303_SEE_OTHER,
             )
 
-        ok, error_message = update_sidebar_menu_session_v1(
-            session=session,
-            menu_key=clean_menu_key,
-            section_key=section_key,
-        )
+        if menu_label.strip():
+            ok, error_message = update_sidebar_menu_label(
+                session, clean_menu_key, menu_label
+            )
+        else:
+            ok, error_message = False, "Nome do menu é obrigatório."
+
+        if ok:
+            ok, error_message = update_sidebar_menu_session_v1(
+                session=session,
+                menu_key=clean_menu_key,
+                section_key=section_key,
+            )
 
         if not ok:
             return RedirectResponse(

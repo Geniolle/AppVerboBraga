@@ -1341,6 +1341,8 @@
                 <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
                 <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
                 <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <label for="settings-menu-name-input">Nome do menu</label>
+                <input id="settings-menu-name-input" type="text" name="menu_label" value="{{ settings_edit_data.label }}" required>
                 <label for="settings-menu-session-select">Sessão</label>
                 <select id="settings-menu-session-select" name="section_key" required>
                   {% for session_option in (settings_edit_data.session_options or []) %}
