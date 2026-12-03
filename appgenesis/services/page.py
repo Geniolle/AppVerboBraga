@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from datetime import date
 from typing import Any
 from urllib.parse import urlencode
@@ -15,6 +17,8 @@ from appgenesis.services.access_filter import (
 )
 from appgenesis.services.profile import PERSONAL_GENDER_OPTIONS
 from appgenesis.config.settings import settings
+from appgenesis.models.entity_scoped import EntityMember
+from appgenesis.services.entity_scoped_sync import resolve_profile_entity_id
 from appgenesis.models import Department, Entity, Member, MemberEntity, MemberEntityStatus, User, UserAccountStatus
 from appgenesis.menu_settings import (
     MENU_CONFIG_SIDEBAR_SECTIONS_KEY,
@@ -351,13 +355,37 @@ def _resolve_actor_menu_process_maps(
 ) -> dict[str, Any]:
     actor_profile_fields: dict[str, str] = {}
     if actor_user_id is not None:
-        raw_profile_fields = session.execute(
-            select(Member.profile_custom_fields)
-           .join(User, User.member_id == Member.id)
-           .where(User.id == actor_user_id)
-           .limit(1)
-        ).scalar_one_or_none()
-        actor_profile_fields = parse_member_profile_fields(raw_profile_fields)
+        # Dados da pessoa na entidade selecionada (entity_members), com fallback legado.
+        actor_legacy_member_id = session.scalar(
+            select(User.member_id).where(User.id == actor_user_id).limit(1)
+        )
+        actor_entity_id = (
+            resolve_profile_entity_id(session, int(actor_legacy_member_id), selected_entity_id)
+            if actor_legacy_member_id is not None
+            else None
+        )
+        actor_entity_member = (
+            session.scalar(
+                select(EntityMember).where(
+                    EntityMember.entity_id == int(actor_entity_id),
+                    EntityMember.legacy_member_id == int(actor_legacy_member_id),
+                )
+            )
+            if actor_entity_id is not None
+            else None
+        )
+        if actor_entity_member is not None:
+            actor_profile_fields = parse_member_profile_fields(
+                json.dumps(actor_entity_member.profile_custom_fields or {})
+            )
+        else:
+            raw_profile_fields = session.execute(
+                select(Member.profile_custom_fields)
+               .join(User, User.member_id == Member.id)
+               .where(User.id == actor_user_id)
+               .limit(1)
+            ).scalar_one_or_none()
+            actor_profile_fields = parse_member_profile_fields(raw_profile_fields)
     menu_process_values_map: dict[str, dict[str, str]] = {}
     menu_process_history_map: dict[str, list[dict[str, Any]]] = {}
     menu_process_quantity_values_map: dict[str, dict[str, list[dict[str, str]]]] = {}

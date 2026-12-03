@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Escolher entidade{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/css/login.css?v={{ asset_version }}">
+{% endblock %}
+
+{% block body %}
+  <main class="card">
+    <h1>Escolher entidade</h1>
+
+    {% if error %}
+      <div class="alert error">{{ error }}</div>
+    {% endif %}
+
+    <p class="subtitle">
+      Este email tem acesso em mais de uma entidade. Escolha em qual pretende entrar.
+    </p>
+
+    {% for choice in choices %}
+      <form method="post" action="/login/choose-entity">
+        <input type="hidden" name="token" value="{{ token }}">
+        <input type="hidden" name="entity_id" value="{{ choice.entity_id }}">
+        <input type="hidden" name="entity_user_id" value="{{ choice.entity_user_id }}">
+        <button class="primary-btn" type="submit">{{ choice.entity_name or ("Entidade " ~ choice.entity_id) }}</button>
+      </form>
+    {% endfor %}
+
+    <p class="switch-mode">
+      <a href="/login">Voltar ao login</a>
+    </p>
+  </main>
+{% endblock %}

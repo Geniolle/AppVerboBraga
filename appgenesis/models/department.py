@@ -49,6 +49,8 @@ class Role(Base, TimestampMixin):
 
     __table_args__ = (
         UniqueConstraint("entity_id", "name", name="uq_roles_entity_name"),
+        # Alvo de FK composta (entity_id, id) das tabelas multi-tenant (mtfase0_01).
+        UniqueConstraint("entity_id", "id", name="uq_roles_entity_id"),
     )
 
 

@@ -96,7 +96,7 @@ def _prepare_user_invite_payload(
             selected_entity_id,
         )
 
-        user_row = users_repo.get_user_by_id(session, parsed_user_id)
+        user_row = users_repo.get_user_scoped(session, parsed_user_id, selected_entity_id, entity_permissions)
         if user_row is None:
             return None, _redirect_admin_users(
                 error="Utilizador não encontrado.",

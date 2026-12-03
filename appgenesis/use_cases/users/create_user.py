@@ -4,7 +4,7 @@ from datetime import date
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -421,14 +421,35 @@ def execute_create_user(
 
     existing_member: Member | None = None
     existing_user_row: Any | None = None
-    if payload.clean_email:
+    if payload.clean_email and selected_entity is not None:
+        # Por entidade: o mesmo email noutra entidade e outra pessoa (linha nova).
         existing_member = session.execute(
-            select(Member).where(func.lower(Member.email) == payload.clean_email)
+            select(Member)
+            .where(
+                func.lower(Member.email) == payload.clean_email,
+                or_(
+                    Member.id.not_in(select(MemberEntity.member_id)),
+                    Member.id.in_(
+                        select(MemberEntity.member_id).where(
+                            MemberEntity.entity_id == selected_entity.id,
+                            MemberEntity.status == MemberEntityStatus.ACTIVE.value,
+                        )
+                    ),
+                ),
+            )
+            .limit(1)
         ).scalar_one_or_none()
         existing_user_row = session.execute(
             select(
                 User.id, User.account_status, User.login_email, User.member_id, User.system_type
-            ).where(func.lower(User.login_email) == payload.clean_email)
+            )
+            .join(MemberEntity, MemberEntity.member_id == User.member_id)
+            .where(
+                func.lower(User.login_email) == payload.clean_email,
+                MemberEntity.entity_id == selected_entity.id,
+                MemberEntity.status == MemberEntityStatus.ACTIVE.value,
+            )
+            .limit(1)
         ).one_or_none()
 
         if existing_user_row is not None:

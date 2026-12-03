@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User, UserAccountStatus
+from appgenesis.models.entity_scoped import EntityUser
 from appgenesis.services.permissions import get_user_entity_permissions
 
 def get_session_user_id(request: Request) -> int | None:
@@ -116,6 +117,33 @@ def get_entity_context_for_user(
 
     return None
 
+def _entity_user_matches_session(session: Session, request: Request, user_id: int, login_email: str) -> bool:
+    """entity_user_id da sessao so vale se (entity_id, entity_user_id) existe, esta ativo, tem o mesmo e-mail
+    e o utilizador legado tem vinculo ativo a essa entidade."""
+    entity_id = get_session_entity_id(request)
+    raw_entity_user_id = request.session.get("entity_user_id")
+    if entity_id is None or not str(raw_entity_user_id or "").isdigit():
+        return False
+    entity_user = session.get(EntityUser, (entity_id, int(raw_entity_user_id)))
+    if (
+        entity_user is None
+        or not entity_user.is_active
+        or entity_user.account_status != UserAccountStatus.ACTIVE.value
+        or entity_user.login_email != str(login_email or "").strip().lower()
+    ):
+        return False
+    has_link = session.execute(
+        select(MemberEntity.id)
+       .join(User, User.member_id == MemberEntity.member_id)
+       .where(
+            User.id == user_id,
+            MemberEntity.entity_id == entity_id,
+            MemberEntity.status == MemberEntityStatus.ACTIVE.value,
+        )
+       .limit(1)
+    ).scalar_one_or_none()
+    return has_link is not None
+
 def get_current_user(request: Request, session: Session) -> dict[str, Any] | None:
     user_id = get_session_user_id(request)
     if user_id is None:
@@ -130,6 +158,12 @@ def get_current_user(request: Request, session: Session) -> dict[str, Any] | Non
     if row is None or row.account_status != UserAccountStatus.ACTIVE.value:
         request.session.clear()
         return None
+
+    if request.session.get("entity_user_id") is not None and not _entity_user_matches_session(
+        session, request, row.id, row.login_email
+    ):
+        request.session.pop("entity_user_id", None)
+        request.session.pop("entity_id", None)
 
     selected_entity_context = get_entity_context_for_user(
         session,

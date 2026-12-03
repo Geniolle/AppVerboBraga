@@ -34,7 +34,7 @@ class Member(Base, TimestampMixin):
     primary_phone: Mapped[str] = mapped_column(String(30), nullable=False)
     country: Mapped[Optional[str]] = mapped_column(String(120))
     secondary_phone: Mapped[Optional[str]] = mapped_column(String(30))
-    email: Mapped[str] = mapped_column(String(150), nullable=False, unique=True)
+    email: Mapped[str] = mapped_column(String(150), nullable=False, index=True)
 
     address: Mapped[Optional[str]] = mapped_column(String(255))
     city: Mapped[Optional[str]] = mapped_column(String(120))

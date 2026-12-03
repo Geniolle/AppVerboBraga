@@ -7,10 +7,14 @@ import unicodedata
 from datetime import date, datetime, timezone
 from typing import Any
 
+from types import SimpleNamespace
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User
+from appgenesis.models.entity_scoped import EntityMember
+from appgenesis.services.entity_scoped_sync import resolve_profile_entity_id
 
 PROCESS_SUBSEQUENT_ALLOWED_OPERATORS = {
     "equals",
@@ -1478,6 +1482,36 @@ def parse_optional_date_pt(raw_value: str) -> date | None:
 PERSONAL_GENDER_OPTIONS: tuple[str, ...] = ("Feminino", "Masculino")
 
 
+PERSONAL_OVERLAY_FIELDS = (
+    "full_name", "primary_phone", "country", "birth_date", "gender", "address", "city",
+    "freguesia", "postal_code", "whatsapp_verification_status", "whatsapp_notice_opt_in",
+    "whatsapp_last_check_at", "whatsapp_last_error", "training_discipulado_verbo_vida",
+    "training_ebvv", "training_rhema", "training_escola_ministerial", "training_escola_missoes",
+    "training_outros", "member_status", "is_collaborator", "photo_url",
+)
+
+
+def _overlay_entity_personal_row(session: Session, row: Any, selected_entity_id: int | None) -> Any:
+    """Dados pessoais da entidade selecionada (entity_members). Sem vinculo, mantem os dados legados."""
+    entity_id = resolve_profile_entity_id(session, int(row.id), selected_entity_id)
+    if entity_id is None:
+        return row
+    entity_member = session.scalar(
+        select(EntityMember).where(
+            EntityMember.entity_id == int(entity_id),
+            EntityMember.legacy_member_id == int(row.id),
+        )
+    )
+    if entity_member is None:
+        return row
+    values = row._asdict()
+    for field_name in PERSONAL_OVERLAY_FIELDS:
+        values[field_name] = getattr(entity_member, field_name)
+    values["login_email"] = entity_member.email
+    values["profile_custom_fields"] = json.dumps(entity_member.profile_custom_fields or {})
+    return SimpleNamespace(**values)
+
+
 def get_user_personal_data(
     session: Session,
     user_id: int,
@@ -1485,6 +1519,7 @@ def get_user_personal_data(
 ) -> dict[str, Any]:
     row = session.execute(
         select(
+            Member.id,
             Member.full_name,
             User.login_email,
             Member.primary_phone,
@@ -1550,6 +1585,8 @@ def get_user_personal_data(
             "primary_entity_phone": "-",
             "primary_entity_logo_url": "",
         }
+
+    row = _overlay_entity_personal_row(session, row, selected_entity_id)
 
     entity_rows = session.execute(
         select(Entity.id, Entity.name, Entity.address, Entity.phone, Entity.logo_url)

@@ -6,6 +6,9 @@ from sqlalchemy.pool import StaticPool
 from starlette.requests import Request
 
 from appgenesis.models import (
+    EntityMember,
+    EntitySequence,
+    EntityUser,
     Base,
     Entity,
     Member,
@@ -35,6 +38,9 @@ def _build_session_factory():
             Member.__table__,
             MemberEntity.__table__,
             User.__table__,
+            EntityMember.__table__,
+            EntityUser.__table__,
+            EntitySequence.__table__,
         ],
     )
     return sessionmaker(bind=engine, future=True)

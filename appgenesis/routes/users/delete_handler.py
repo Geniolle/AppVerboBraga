@@ -80,7 +80,7 @@ def delete_user(
                 status_code=status.HTTP_303_SEE_OTHER,
             )
 
-        user = users_repo.get_user_by_id(session, parsed_user_id)
+        user = users_repo.get_user_scoped(session, parsed_user_id, selected_entity_id, entity_permissions)
         if user is None:
             return RedirectResponse(
                 url=build_return_url_v1(

@@ -6,6 +6,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User, UserAccountStatus
+from appgenesis.repositories.entity_scoped_reads import get_user_scoped  # noqa: F401  (fatia B)
 
 # Perfis geridos pelo owner na aba "Administradores do sistema", em qualquer entidade.
 SYSTEM_ADMIN_TYPES = frozenset({"legado", "owner"})
@@ -24,21 +25,33 @@ def get_user_by_email_ci(session: Session, login_email: str) -> User | None:
     ).scalar_one_or_none()
 
 
-def find_other_user_id_by_email(session: Session, login_email: str, excluded_user_id: int) -> int | None:
+def find_other_user_id_by_email(session: Session, login_email: str, excluded_user_id: int, entity_id: int) -> int | None:
+    """Outro utilizador com este email NA MESMA entidade (unicidade por entidade)."""
     return session.scalar(
-        select(User.id).where(
+        select(User.id)
+        .join(MemberEntity, MemberEntity.member_id == User.member_id)
+        .where(
             func.lower(User.login_email) == (login_email or "").strip().lower(),
             User.id != excluded_user_id,
+            MemberEntity.entity_id == int(entity_id),
+            MemberEntity.status == MemberEntityStatus.ACTIVE.value,
         )
+        .limit(1)
     )
 
 
-def find_other_member_id_by_email(session: Session, email: str, excluded_member_id: int) -> int | None:
+def find_other_member_id_by_email(session: Session, email: str, excluded_member_id: int, entity_id: int) -> int | None:
+    """Outra pessoa com este email NA MESMA entidade (unicidade por entidade)."""
     return session.scalar(
-        select(Member.id).where(
+        select(Member.id)
+        .join(MemberEntity, MemberEntity.member_id == Member.id)
+        .where(
             func.lower(Member.email) == (email or "").strip().lower(),
             Member.id != excluded_member_id,
+            MemberEntity.entity_id == int(entity_id),
+            MemberEntity.status == MemberEntityStatus.ACTIVE.value,
         )
+        .limit(1)
     )
 
 

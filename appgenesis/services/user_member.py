@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from appgenesis.models import Member, MemberStatus, User, UserAccountStatus
+from appgenesis.services.entity_scoped_sync import sync_entity_scoped_account
 from appgenesis.services.passwords import hash_password
 
 
@@ -82,24 +83,9 @@ def ensure_user_for_member(
         select(User).where(User.member_id == int(member_id))
     ).scalar_one_or_none()
 
-    users_by_email = session.execute(
-        select(User).where(func.lower(User.login_email) == clean_email)
-    ).scalars().all()
-    if len(users_by_email) > 1:
-        raise ValueError(f"Email duplicado em utilizadores: {clean_email}.")
-
-    user_by_email = users_by_email[0] if users_by_email else None
-    if user_by_email is not None and int(user_by_email.member_id) != int(member_id):
-        raise ValueError("Email ja esta associado a outro utilizador.")
-
-    if (
-        user_by_member is not None
-        and user_by_email is not None
-        and int(user_by_member.id) != int(user_by_email.id)
-    ):
-        raise ValueError("Membro e email estao associados a utilizadores diferentes.")
-
-    user = user_by_member or user_by_email
+    # Por entidade: cada pessoa tem o seu utilizador (member_id). O mesmo email noutra
+    # entidade e outra linha; a unicidade por entidade fica em entity_users.
+    user = user_by_member
     user_was_created = user is None
     password_value = "" if password is None else str(password)
 
@@ -140,6 +126,13 @@ def ensure_user_for_member(
         user.created_by_user_id = int(created_by_user_id)
 
     session.flush()
+    # Fatia C: espelho por entidade (entity_members / entity_users). Senha so se foi passada.
+    sync_entity_scoped_account(
+        session,
+        member,
+        user,
+        password_hash=user.password_hash if password_value else None,
+    )
     return user
 
 

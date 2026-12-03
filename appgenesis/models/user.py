@@ -26,7 +26,7 @@ class User(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     member_id: Mapped[int] = mapped_column(ForeignKey("members.id"), nullable=False, unique=True)
-    login_email: Mapped[str] = mapped_column(String(150), nullable=False, unique=True)
+    login_email: Mapped[str] = mapped_column(String(150), nullable=False, index=True)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
 
     account_status: Mapped[str] = mapped_column(

@@ -1,0 +1,205 @@
+"""Espelho multi-tenant (fatia C): cada vinculo ativo pessoa-entidade gera linhas por entidade.
+
+Chamado por ensure_user_for_member (ponto unico de criacao/atualizacao de conta legada).
+- entity_members: uma linha por (entidade, pessoa). Ligacao a pessoa legada feita pelo e-mail.
+- entity_users: login por (entidade, e-mail). Senha so e gravada quando passada explicitamente;
+  por omissao fica NULL (primeiro acesso por redefinicao de senha da entidade).
+- Ids sequenciais por entidade via entity_sequences (lock de linha).
+- Nunca apaga linhas: vinculo inativo so marca is_active = False.
+"""
+
+from __future__ import annotations
+
+import json
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from appgenesis.models import Member, MemberEntity, User
+from appgenesis.models.entity_scoped import EntityMember, EntitySequence, EntityUser
+from appgenesis.models.enums import MemberEntityStatus
+
+
+PERSONAL_FIELDS = (
+    "gender", "birth_date", "country", "secondary_phone", "address", "city", "freguesia",
+    "postal_code", "whatsapp_verification_status", "whatsapp_notice_opt_in",
+    "whatsapp_last_check_at", "whatsapp_last_error", "whatsapp_last_wa_id",
+    "whatsapp_last_message_id", "training_discipulado_verbo_vida", "training_ebvv",
+    "training_rhema", "training_escola_ministerial", "training_escola_missoes",
+    "training_outros", "marital_status", "baptism_date", "photo_url", "notes",
+    "spouse_name", "children", "household", "profession", "identification_document",
+    "tax_number", "member_status", "is_collaborator", "first_collaboration_date",
+)
+
+
+def _copy_personal_fields(entity_member: EntityMember, member: Member) -> None:
+    """Copia os dados pessoais de members para a pessoa desta entidade (fatia D).
+
+    profile_custom_fields: members guarda texto JSON; entity_members guarda JSONB (dict).
+    """
+    for field_name in PERSONAL_FIELDS:
+        setattr(entity_member, field_name, getattr(member, field_name))
+    raw_custom = member.profile_custom_fields
+    try:
+        parsed_custom = json.loads(raw_custom) if isinstance(raw_custom, str) and raw_custom.strip() else {}
+    except json.JSONDecodeError:
+        parsed_custom = {}
+    entity_member.profile_custom_fields = parsed_custom if isinstance(parsed_custom, dict) else {}
+
+
+def next_entity_id(session: Session, entity_id: int, table_name: str) -> int:
+    sequence = session.execute(
+        select(EntitySequence)
+        .where(EntitySequence.entity_id == entity_id, EntitySequence.table_name == table_name)
+        .with_for_update()
+    ).scalar_one_or_none()
+    if sequence is None:
+        current_max = session.scalar(
+            select(func.max(EntityUser.id)).where(EntityUser.entity_id == entity_id)
+            if table_name == "entity_users"
+            else select(func.max(EntityMember.id)).where(EntityMember.entity_id == entity_id)
+        )
+        sequence = EntitySequence(entity_id=entity_id, table_name=table_name, last_value=int(current_max or 0))
+        session.add(sequence)
+        session.flush()
+    sequence.last_value = int(sequence.last_value) + 1
+    session.flush()
+    return int(sequence.last_value)
+
+
+def sync_entity_scoped_account(
+    session: Session,
+    member: Member,
+    user: User,
+    password_hash: str | None = None,
+) -> None:
+    clean_email = str(user.login_email or "").strip().lower()
+    links = session.scalars(select(MemberEntity).where(MemberEntity.member_id == int(member.id))).all()
+
+    for link in links:
+        entity_id = int(link.entity_id)
+        is_active_link = link.status == MemberEntityStatus.ACTIVE.value
+
+        entity_member = session.scalar(
+            select(EntityMember).where(
+                EntityMember.entity_id == entity_id,
+                EntityMember.legacy_member_id == int(member.id),
+                EntityMember.deleted_at.is_(None),
+            )
+        )
+        if entity_member is None:
+            entity_member = session.scalar(
+                select(EntityMember).where(
+                    EntityMember.entity_id == entity_id,
+                    func.lower(EntityMember.email) == clean_email,
+                    EntityMember.deleted_at.is_(None),
+                )
+            )
+            if entity_member is not None and entity_member.legacy_member_id not in (None, int(member.id)):
+                raise ValueError("Email ja associado a outra pessoa nesta entidade.")
+        if entity_member is None:
+            if not is_active_link:
+                continue
+            entity_member = EntityMember(
+                entity_id=entity_id,
+                id=next_entity_id(session, entity_id, "entity_members"),
+                legacy_member_id=int(member.id),
+                full_name=str(member.full_name or ""),
+                email=clean_email,
+                primary_phone=member.primary_phone,
+            )
+            _copy_personal_fields(entity_member, member)
+            session.add(entity_member)
+            session.flush()
+        else:
+            entity_member.legacy_member_id = int(member.id)
+            entity_member.full_name = str(member.full_name or entity_member.full_name or "")
+            entity_member.primary_phone = member.primary_phone
+            _copy_personal_fields(entity_member, member)
+
+        entity_user = session.scalar(
+            select(EntityUser).where(
+                EntityUser.entity_id == entity_id,
+                EntityUser.login_email == clean_email,
+            )
+        )
+        if entity_user is None:
+            if not is_active_link:
+                continue
+            entity_user = EntityUser(
+                entity_id=entity_id,
+                id=next_entity_id(session, entity_id, "entity_users"),
+                member_id=int(entity_member.id),
+                login_email=clean_email,
+                password_hash=password_hash,
+                account_status=user.account_status,
+                is_active=is_active_link and user.account_status == "active",
+            )
+            session.add(entity_user)
+        else:
+            if int(entity_user.member_id) != int(entity_member.id):
+                raise ValueError("Email ja associado a outra pessoa nesta entidade.")
+            entity_user.account_status = user.account_status
+            entity_user.is_active = is_active_link and user.account_status == "active"
+            if password_hash is not None:
+                entity_user.password_hash = password_hash
+    session.flush()
+
+
+def resolve_profile_entity_id(session: Session, legacy_member_id: int, selected_entity_id: int | None) -> int | None:
+    """Entidade cujos dados pessoais se leem/gravam: a selecionada na sessao, senao a primeira ativa."""
+    if selected_entity_id is not None:
+        return int(selected_entity_id)
+    return session.scalar(
+        select(MemberEntity.entity_id)
+        .where(
+            MemberEntity.member_id == int(legacy_member_id),
+            MemberEntity.status == MemberEntityStatus.ACTIVE.value,
+        )
+        .order_by(MemberEntity.id.asc())
+        .limit(1)
+    )
+
+
+def mirror_member_to_entity(
+    session: Session,
+    member: Member,
+    entity_id: int,
+    old_login_email: str,
+    new_login_email: str,
+) -> None:
+    """Dupla escrita de "Meus dados" (transicao): grava SO na pessoa desta entidade.
+
+    Outras entidades do mesmo utilizador mantem os seus proprios dados (regra 5).
+    """
+    entity_member = session.scalar(
+        select(EntityMember).where(
+            EntityMember.entity_id == int(entity_id),
+            EntityMember.legacy_member_id == int(member.id),
+        )
+    )
+    if entity_member is None:
+        entity_member = EntityMember(
+            entity_id=int(entity_id),
+            id=next_entity_id(session, int(entity_id), "entity_members"),
+            legacy_member_id=int(member.id),
+        )
+        session.add(entity_member)
+
+    entity_member.full_name = str(member.full_name or "")
+    entity_member.primary_phone = member.primary_phone
+    entity_member.email = str(member.email or "").strip().lower()
+    _copy_personal_fields(entity_member, member)
+    session.flush()
+
+    clean_old = str(old_login_email or "").strip().lower()
+    clean_new = str(new_login_email or "").strip().lower()
+    entity_user = session.scalar(
+        select(EntityUser).where(
+            EntityUser.entity_id == int(entity_id),
+            EntityUser.login_email == (clean_old or clean_new),
+        )
+    )
+    if entity_user is not None and clean_new:
+        entity_user.login_email = clean_new
+    session.flush()

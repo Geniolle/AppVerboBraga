@@ -8,6 +8,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from appgenesis.domains.auth.entity_login import (
+    active_entity_users_for_email,
+    authenticate_entity_login,
+    has_entity_credentials,
+    resolve_legacy_user_for_entity_user,
+    set_entity_user_password,
+)
 from appgenesis.domains.auth.repositories import resolve_invite_entity_for_member
 from appgenesis.domains.auth.schemas import (
     InviteAcceptSubmitFormInput,
@@ -16,6 +23,7 @@ from appgenesis.domains.auth.schemas import (
 )
 from appgenesis.models import (
     Entity,
+    EntityUser,
     Member,
     MemberEntity,
     MemberEntityStatus,
@@ -23,8 +31,10 @@ from appgenesis.models import (
     UserAccountStatus,
 )
 from appgenesis.services.auth import (
+    build_entity_login_choice_token,
     build_password_reset_link,
     build_password_reset_token,
+    parse_entity_login_choice_token,
     get_signup_defaults,
     hash_password,
     is_admin_user,
@@ -57,9 +67,17 @@ class LoginSuccess:
     user: User
     user_full_name: str
     selected_entity_context: dict[str, Any]
+    entity_user_id: int | None = None
 
 
-LoginResult = LoginSuccess | LoginFailure | RedirectOutcome
+@dataclass(frozen=True)
+class LoginChoiceRequired:
+    email: str
+    choices: list[dict[str, Any]]
+    token: str
+
+
+LoginResult = LoginSuccess | LoginFailure | LoginChoiceRequired | RedirectOutcome
 
 
 def execute_login(session: Session, request: Request, form: LoginFormInput) -> LoginResult:
@@ -106,42 +124,77 @@ def execute_login(session: Session, request: Request, form: LoginFormInput) -> L
     if current_user is not None:
         return RedirectOutcome(url="/users/new", status_code=status.HTTP_302_FOUND)
 
-    row = session.execute(
-        select(
-            User,
-            Member.full_name,
+    # Login so por entidade (senha definida em entity_users). Sem login legado.
+    if requested_mode == "admin":
+        return _execute_entity_admin_login(session, clean_email, clean_password, login_data, parsed_entity_id)
+    return _execute_entity_login(session, clean_email, clean_password, login_data)
+
+
+def _entity_login_success(session: Session, entity_user: EntityUser) -> LoginResult:
+    legacy_user = resolve_legacy_user_for_entity_user(session, entity_user)
+    if legacy_user is None or legacy_user.account_status != UserAccountStatus.ACTIVE.value:
+        return LoginFailure(
+            error="Credenciais inválidas.",
+            email=entity_user.login_email,
+            mode="login",
+            login_data={"entity_id": ""},
+            status_code=status.HTTP_401_UNAUTHORIZED,
         )
-        .join(Member, Member.id == User.member_id)
-        .where(func.lower(User.login_email) == clean_email)
-    ).one_or_none()
 
-    user = row[0] if row is not None else None
-    user_full_name = str(row.full_name or "") if row is not None else ""
+    entity_context = get_entity_context_for_user(
+        session,
+        legacy_user.id,
+        legacy_user.login_email,
+        int(entity_user.entity_id),
+    )
+    if entity_context is None:
+        return LoginFailure(
+            error="Não tem permissão para entrar na entidade selecionada.",
+            email=entity_user.login_email,
+            mode="login",
+            login_data={"entity_id": ""},
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
 
-    if user is None or not verify_login_password_v1(
-        user.login_email,
-        clean_password,
-        user.password_hash,
-    ):
+    full_name = session.scalar(select(Member.full_name).where(Member.id == legacy_user.member_id)) or ""
+    return LoginSuccess(
+        user=legacy_user,
+        user_full_name=str(full_name),
+        selected_entity_context=entity_context,
+        entity_user_id=int(entity_user.id),
+    )
+
+
+def _execute_entity_admin_login(
+    session: Session,
+    clean_email: str,
+    clean_password: str,
+    login_data: dict[str, Any],
+    entity_id: int,
+) -> LoginResult:
+    """Entrada admin: senha da propria entidade escolhida, e so se for administrador nessa entidade."""
+    result = authenticate_entity_login(session, clean_email, clean_password)
+    candidates = [result.user] if result.user is not None else list(result.choices)
+    entity_user = next((c for c in candidates if int(c.entity_id) == int(entity_id)), None)
+    if entity_user is None:
         return LoginFailure(
             error="Credenciais inválidas.",
             email=clean_email,
-            mode=requested_mode,
+            mode="admin",
             login_data=login_data,
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
 
-    if user.account_status != UserAccountStatus.ACTIVE.value:
+    outcome = _entity_login_success(session, entity_user)
+    if isinstance(outcome, LoginFailure):
         return LoginFailure(
-            error=f"Conta com estado '{user.account_status}'. Contacte o administrador.",
+            error=outcome.error,
             email=clean_email,
-            mode=requested_mode,
+            mode="admin",
             login_data=login_data,
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=outcome.status_code,
         )
-
-    current_user_is_admin = is_admin_user(session, user.id, user.login_email)
-    if requested_mode == "admin" and not current_user_is_admin:
+    if not is_admin_user(session, outcome.user.id, outcome.user.login_email):
         return LoginFailure(
             error="Acesso administrativo disponível apenas para utilizadores administradores.",
             email=clean_email,
@@ -149,80 +202,74 @@ def execute_login(session: Session, request: Request, form: LoginFormInput) -> L
             login_data=login_data,
             status_code=status.HTTP_403_FORBIDDEN,
         )
+    return outcome
 
-    selected_entity_context: dict[str, Any] | None = None
 
-    if requested_mode == "admin":
-        linked_entity_ids_rows = session.scalars(
-            select(MemberEntity.entity_id)
-            .where(
-                MemberEntity.member_id == int(user.member_id),
-                MemberEntity.status == MemberEntityStatus.ACTIVE.value,
+def _execute_entity_login(
+    session: Session, clean_email: str, clean_password: str, login_data: dict[str, Any]
+) -> LoginResult:
+    result = authenticate_entity_login(session, clean_email, clean_password)
+
+    if result.user is not None:
+        return _entity_login_success(session, result.user)
+
+    if result.choices:
+        choices = []
+        for entity_user in result.choices:
+            entity_name = session.scalar(select(Entity.name).where(Entity.id == entity_user.entity_id)) or ""
+            choices.append(
+                {
+                    "entity_id": int(entity_user.entity_id),
+                    "entity_user_id": int(entity_user.id),
+                    "entity_name": str(entity_name),
+                }
             )
-            .order_by(MemberEntity.id.asc())
-        ).all()
-
-        linked_entity_ids = [
-            int(linked_entity_id)
-            for linked_entity_id in linked_entity_ids_rows
-            if isinstance(linked_entity_id, int)
-        ]
-
-        if not linked_entity_ids:
-            return LoginFailure(
-                error="Utilizador sem entidade ativa associada.",
-                email=clean_email,
-                mode="admin",
-                login_data=login_data,
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
-
-        if parsed_entity_id not in linked_entity_ids:
-            return LoginFailure(
-                error="Não é permitido entrar com uma entidade diferente da associada ao seu utilizador.",
-                email=clean_email,
-                mode="admin",
-                login_data=login_data,
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
-
-        selected_entity_context = get_entity_context_for_user(
-            session,
-            user.id,
-            user.login_email,
-            parsed_entity_id,
+        token = build_entity_login_choice_token(
+            clean_email,
+            [(c["entity_id"], c["entity_user_id"]) for c in choices],
         )
+        return LoginChoiceRequired(email=clean_email, choices=choices, token=token)
 
-        if selected_entity_context is None:
-            return LoginFailure(
-                error="Não tem permissão para entrar na entidade selecionada.",
-                email=clean_email,
-                mode="admin",
-                login_data=login_data,
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
-    else:
-        selected_entity_context = get_entity_context_for_user(
-            session,
-            user.id,
-            user.login_email,
-            None,
-        )
-
-        if selected_entity_context is None:
-            return LoginFailure(
-                error="Utilizador sem entidade ativa associada.",
-                email=clean_email,
-                mode="login",
-                login_data=login_data,
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
-
-    return LoginSuccess(
-        user=user,
-        user_full_name=user_full_name,
-        selected_entity_context=selected_entity_context,
+    return LoginFailure(
+        error="Credenciais inválidas.",
+        email=clean_email,
+        mode="login",
+        login_data=login_data,
+        status_code=status.HTTP_401_UNAUTHORIZED,
     )
+
+
+def execute_entity_login_choice(
+    session: Session, token: str, entity_id: int, entity_user_id: int
+) -> LoginResult:
+    payload = parse_entity_login_choice_token(token)
+    if payload is None or (int(entity_id), int(entity_user_id)) not in payload["opts"]:
+        return LoginFailure(
+            error="Seleção de entidade inválida. Entre novamente.",
+            email="",
+            mode="login",
+            login_data={"entity_id": ""},
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    entity_user = session.get(EntityUser, (int(entity_id), int(entity_user_id)))
+    entity = session.get(Entity, int(entity_id))
+    if (
+        entity_user is None
+        or entity is None
+        or not entity.is_active
+        or not entity_user.is_active
+        or entity_user.account_status != UserAccountStatus.ACTIVE.value
+        or entity_user.login_email != payload["email"]
+    ):
+        return LoginFailure(
+            error="Entidade indisponível para este utilizador.",
+            email=payload["email"],
+            mode="login",
+            login_data={"entity_id": ""},
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    return _entity_login_success(session, entity_user)
 
 
 @dataclass(frozen=True)
@@ -285,11 +332,14 @@ def execute_signup(session: Session, request: Request, form: SignupFormInput) ->
     if current_user is not None:
         return RedirectOutcome(url="/users/new", status_code=status.HTTP_302_FOUND)
 
-    existing_user = session.execute(
-        select(User.id).where(func.lower(User.login_email) == clean_email)
-    ).scalar_one_or_none()
-    if existing_user:
-        errors.append("Já existe conta com este email. Use o login.")
+    # Por entidade: o mesmo email em outra entidade e outra pessoa (cadastro permitido).
+    if parsed_entity_id is not None and session.scalar(
+        select(EntityUser.id).where(
+            EntityUser.entity_id == parsed_entity_id,
+            EntityUser.login_email == clean_email,
+        ).limit(1)
+    ) is not None:
+        errors.append("Já existe conta com este email nesta entidade. Use o login.")
 
     if parsed_entity_id is not None:
         existing_entity = session.get(Entity, parsed_entity_id)
@@ -380,12 +430,19 @@ def execute_oauth_callback(
         or email.split("@")[0]
     )
 
-    existing_user = session.execute(
-        select(User.id, User.account_status).where(func.lower(User.login_email) == email)
-    ).one_or_none()
-    if existing_user is not None and existing_user.account_status != UserAccountStatus.ACTIVE.value:
+    # Por entidade: o OAuth so entra numa conta ativa existente, de uma unica entidade.
+    candidates = active_entity_users_for_email(session, email)
+    if not candidates:
+        return OAuthCallbackFailure(error="Conta não encontrada. Peça convite à sua entidade.")
+    if len(candidates) > 1:
         return OAuthCallbackFailure(
-            error=f"Conta com estado '{existing_user.account_status}'. Contacte o administrador."
+            error="Este email tem contas em mais de uma entidade. Entre com email e senha da entidade."
+        )
+    entity_user = candidates[0]
+    existing_legacy = resolve_legacy_user_for_entity_user(session, entity_user)
+    if existing_legacy is not None and existing_legacy.account_status != UserAccountStatus.ACTIVE.value:
+        return OAuthCallbackFailure(
+            error=f"Conta com estado '{existing_legacy.account_status}'. Contacte o administrador."
         )
 
     try:
@@ -394,7 +451,7 @@ def execute_oauth_callback(
             email=email,
             full_name=full_name,
             primary_phone="N/D",
-            entity_id=None,
+            entity_id=int(entity_user.entity_id),
         )
         user.account_status = UserAccountStatus.ACTIVE.value
         resolved_language, _ = resolve_user_language_after_auth(user, request)
@@ -577,34 +634,27 @@ class PasswordResetRequestResult:
 def execute_password_reset_request(
     session: Session, request: Request, clean_email: str
 ) -> PasswordResetRequestResult:
-    row = session.execute(
-        select(
-            User.id,
-            User.login_email,
-            User.password_hash,
-            User.account_status,
-            Member.full_name,
-        )
-        .join(Member, Member.id == User.member_id)
-        .where(func.lower(User.login_email) == clean_email)
-        .limit(1)
-    ).one_or_none()
-
-    if row is not None and row.account_status == UserAccountStatus.ACTIVE.value:
-        token = build_password_reset_token(
-            int(row.id),
-            str(row.login_email),
-            str(row.password_hash),
-        )
-        reset_link = build_password_reset_link(request, token)
-        email_ok, email_error = send_password_reset_email(
-            recipient_email=str(row.login_email),
-            recipient_name=str(row.full_name or ""),
-            reset_link=reset_link,
-        )
-
-        if not email_ok:
-            return PasswordResetRequestResult(error=email_error)
+    if has_entity_credentials(session, clean_email):
+        for entity_user in active_entity_users_for_email(session, clean_email):
+            token = build_password_reset_token(
+                int(entity_user.id),
+                str(entity_user.login_email),
+                str(entity_user.password_hash or ""),
+                entity_id=int(entity_user.entity_id),
+                entity_user_id=int(entity_user.id),
+            )
+            reset_link = build_password_reset_link(request, token)
+            recipient_name = session.scalar(
+                select(Member.full_name).where(Member.id == entity_user.member_id)
+            ) or ""
+            email_ok, email_error = send_password_reset_email(
+                recipient_email=str(entity_user.login_email),
+                recipient_name=str(recipient_name),
+                reset_link=reset_link,
+            )
+            if not email_ok:
+                return PasswordResetRequestResult(error=email_error)
+        return PasswordResetRequestResult()
 
     return PasswordResetRequestResult()
 
@@ -617,15 +667,43 @@ class PasswordResetTokenInvalid:
 
 @dataclass(frozen=True)
 class PasswordResetTokenValid:
-    user: User
+    user: User | None = None
+    entity_user: EntityUser | None = None
 
 
 PasswordResetTokenResult = PasswordResetTokenInvalid | PasswordResetTokenValid
 
 
+def _resolve_entity_password_token(
+    session: Session, token_payload: dict[str, Any]
+) -> PasswordResetTokenResult:
+    entity_user = session.get(EntityUser, (int(token_payload["eid"]), int(token_payload["eu"])))
+    entity = session.get(Entity, int(token_payload["eid"]))
+    if (
+        entity_user is None
+        or entity is None
+        or not entity.is_active
+        or entity_user.login_email != token_payload["email"]
+        or not is_password_reset_token_valid_for_user(token_payload, entity_user.password_hash or "")
+    ):
+        return PasswordResetTokenInvalid(
+            error="Link invalido ou expirado. Solicite uma nova redefinicao.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    if not entity_user.is_active or entity_user.account_status != UserAccountStatus.ACTIVE.value:
+        return PasswordResetTokenInvalid(
+            error="A conta nao esta ativa. Contacte o administrador.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    return PasswordResetTokenValid(entity_user=entity_user)
+
+
 def resolve_password_reset_token(
     session: Session, token_payload: dict[str, Any]
 ) -> PasswordResetTokenResult:
+    if "eid" in token_payload and "eu" in token_payload:
+        return _resolve_entity_password_token(session, token_payload)
+
     user = session.get(User, int(token_payload["uid"]))
     if (
         user is None
@@ -687,7 +765,15 @@ def execute_password_reset_confirm(
             keep_token=False,
         )
 
-    token_result.user.password_hash = hash_password(password)
+    if token_result.entity_user is not None:
+        set_entity_user_password(
+            session,
+            int(token_payload["eid"]),
+            int(token_payload["eu"]),
+            password,
+        )
+    else:
+        token_result.user.password_hash = hash_password(password)
 
     try:
         session.commit()

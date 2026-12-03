@@ -9,6 +9,17 @@ from appgenesis.models.department import (
     Role,
 )
 from appgenesis.models.entity import Entity
+from appgenesis.models.entity_scoped import (
+    EntityMember,
+    EntityMemberFieldValue,
+    EntityMenu,
+    EntityMenuField,
+    EntitySequence,
+    EntityUser,
+    EntityUserRole,
+    ProcessRecordAudit,
+    RolePermission,
+)
 from appgenesis.models.entity_menu_data import EntityMenuData
 from appgenesis.models.enums import (
     DepartmentMembershipStatus,
@@ -30,6 +41,12 @@ if TYPE_CHECKING:
 
 __all__ = [
     "Base",
+    "EntityMember",
+    "EntitySequence",
+    "EntityUser",
+    "EntityUserRole",
+    "ProcessRecordAudit",
+    "RolePermission",
     "TimestampMixin",
     "Department",
     "DepartmentMembership",
