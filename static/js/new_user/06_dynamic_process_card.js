@@ -411,7 +411,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
 
   if (showStateField && dynamicProcessEditGridEl) {
     const stateFieldEl = document.createElement("div");
-    stateFieldEl.className = "field";
+    stateFieldEl.className = "field process-field-state-after-v1";
 
     const stateInputId = `dynamic_process_${cleanMenuKey}_${String(selectedSection ? (selectedSection.key || "") : "")}_estado`
       .replace(/[^a-z0-9_]+/gi, "_");
