@@ -698,8 +698,11 @@ table tbody tr {
 }
 
 /* Campo de formulario compacto (form_width "compact" na configuracao do campo do processo).
-   Grade adaptativa: cabem tantas colunas de 180px quantas a tela permitir (quebra sozinha em telas menores). */
-#dynamic-process-card .profile-edit-form .personal-grid:has(.process-field-compact-v1) {
+   Grade adaptativa: cabem tantas colunas de 160px quantas a tela permitir (quebra sozinha em telas menores).
+   Seletores com mais especificidade que a grade do editor inline e dos processos dinamicos. */
+.personal-grid.personal-grid:has(.process-field-compact-v1),
+#dynamic-process-card .profile-edit-form .personal-grid:has(.process-field-compact-v1),
+.dynamic-process-inline-editor-row .profile-edit-form .personal-grid:has(.process-field-compact-v1) {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
