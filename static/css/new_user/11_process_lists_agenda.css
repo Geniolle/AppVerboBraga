@@ -698,9 +698,9 @@ table tbody tr {
 }
 
 /* Campo de formulario compacto (form_width "compact" na configuracao do campo do processo).
-   Com campos compactos, a grade passa a 4 colunas para o Estado (state_after) ficar na mesma linha. */
-.personal-grid:has(.process-field-compact-v1) {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+   Grade adaptativa: cabem tantas colunas de 180px quantas a tela permitir (quebra sozinha em telas menores). */
+#dynamic-process-card .profile-edit-form .personal-grid:has(.process-field-compact-v1) {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
 
 .process-field-compact-v1 {
