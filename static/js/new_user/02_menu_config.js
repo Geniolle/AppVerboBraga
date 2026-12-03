@@ -45,6 +45,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
       fieldType: optionType,
       size: optionSize,
       listKey: optionListKey,
+      listSourceType: String(option.list_source_type || "").trim().toLowerCase(),
       listOptions: resolvedListOptions.length
         ? resolvedListOptions
         : processListsByKey.get(optionListKey) || [],
@@ -85,6 +86,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
       addButtonLabel: fieldMeta.addButtonLabel || null,
       rowFields: Array.isArray(fieldMeta.rowFields) ? fieldMeta.rowFields : [],
       listKey: normalizeMenuKey(fieldMeta.listKey),
+      listSourceType: fieldMeta.listSourceType || "",
       listOptions: Array.isArray(fieldMeta.listOptions) ? fieldMeta.listOptions.slice() : [],
       value: typeof fieldValue === "string" ? fieldValue : "",
       storageKey

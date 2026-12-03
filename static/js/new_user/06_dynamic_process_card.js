@@ -303,6 +303,10 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         selectEl.id = inputId;
         selectEl.name = inputName;
         selectEl.required = fieldRequired;
+        // Lista manual: mantem a ordem configurada (sem ordenacao alfabetica global).
+        if (field.listSourceType === "manual") {
+          selectEl.setAttribute("data-appgenesis-keep-order", "");
+        }
 
         const defaultOptionEl = document.createElement("option");
         defaultOptionEl.value = "";
