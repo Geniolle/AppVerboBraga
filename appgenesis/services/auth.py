@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 from fastapi import Request, status
 from fastapi.responses import HTMLResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from appgenesis.config.settings import settings
@@ -194,20 +194,7 @@ def _password_reset_hash_fingerprint(password_hash: str) -> str:
     return hashlib.sha256((password_hash or "").encode("utf-8")).hexdigest()[:24]
 
 
-def build_password_reset_token(
-    user_id: int,
-    login_email: str,
-    password_hash: str,
-) -> str:
-    issued_at = int(time.time())
-    payload = {
-        "purpose": "password_reset",
-        "uid": int(user_id),
-        "email": (login_email or "").strip().lower(),
-        "iat": issued_at,
-        "pwd": _password_reset_hash_fingerprint(password_hash),
-    }
-
+def _sign_token_payload(payload: dict[str, Any]) -> str:
     payload_json = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     payload_encoded = _urlsafe_b64encode(payload_json)
     signature = hmac.new(
@@ -217,6 +204,92 @@ def build_password_reset_token(
     ).digest()
     signature_encoded = _urlsafe_b64encode(signature)
     return f"{payload_encoded}.{signature_encoded}"
+
+
+def _read_signed_token_payload(token: str, purpose: str) -> dict[str, Any] | None:
+    clean_token = (token or "").strip()
+    if "." not in clean_token:
+        return None
+
+    payload_encoded, signature_encoded = clean_token.split(".", 1)
+    if not payload_encoded or not signature_encoded:
+        return None
+
+    expected_signature = hmac.new(
+        settings.APP_SECRET_KEY.encode("utf-8"),
+        payload_encoded.encode("utf-8"),
+        hashlib.sha256,
+    ).digest()
+    try:
+        received_signature = _urlsafe_b64decode(signature_encoded)
+    except ValueError:
+        return None
+    if not hmac.compare_digest(expected_signature, received_signature):
+        return None
+
+    try:
+        payload = json.loads(_urlsafe_b64decode(payload_encoded).decode("utf-8"))
+    except (ValueError, json.JSONDecodeError, UnicodeDecodeError):
+        return None
+
+    if not isinstance(payload, dict) or payload.get("purpose") != purpose:
+        return None
+    issued_at = payload.get("iat")
+    if not isinstance(issued_at, int) or issued_at <= 0:
+        return None
+    return payload
+
+
+def build_password_reset_token(
+    user_id: int,
+    login_email: str,
+    password_hash: str,
+    entity_id: int | None = None,
+    entity_user_id: int | None = None,
+) -> str:
+    """Token de redefinicao. Com entity_id/entity_user_id, a senha e da entidade (entity_users)."""
+    payload: dict[str, Any] = {
+        "purpose": "password_reset",
+        "uid": int(user_id),
+        "email": (login_email or "").strip().lower(),
+        "iat": int(time.time()),
+        "pwd": _password_reset_hash_fingerprint(password_hash),
+    }
+    if entity_id is not None and entity_user_id is not None:
+        payload["eid"] = int(entity_id)
+        payload["eu"] = int(entity_user_id)
+    return _sign_token_payload(payload)
+
+
+def build_entity_login_choice_token(login_email: str, options: list[tuple[int, int]]) -> str:
+    """Token curto que lista (entity_id, entity_user_id) confirmados pela senha, para escolha de entidade."""
+    payload = {
+        "purpose": "entity_login_choice",
+        "email": (login_email or "").strip().lower(),
+        "opts": [[int(eid), int(eu)] for eid, eu in options],
+        "iat": int(time.time()),
+    }
+    return _sign_token_payload(payload)
+
+
+ENTITY_LOGIN_CHOICE_TTL_SECONDS = 10 * 60
+
+
+def parse_entity_login_choice_token(token: str) -> dict[str, Any] | None:
+    payload = _read_signed_token_payload(token, "entity_login_choice")
+    if payload is None:
+        return None
+    if int(time.time()) - int(payload["iat"]) > ENTITY_LOGIN_CHOICE_TTL_SECONDS:
+        return None
+    options_raw = payload.get("opts")
+    if not isinstance(options_raw, list) or not options_raw:
+        return None
+    options: list[tuple[int, int]] = []
+    for item in options_raw:
+        if not (isinstance(item, list) and len(item) == 2 and all(isinstance(v, int) for v in item)):
+            return None
+        options.append((item[0], item[1]))
+    return {"email": str(payload.get("email") or ""), "opts": options}
 
 
 def parse_password_reset_token(token: str) -> dict[str, Any] | None:
@@ -271,12 +344,20 @@ def parse_password_reset_token(token: str) -> dict[str, Any] | None:
     if int(time.time()) - issued_at > PASSWORD_RESET_TTL_SECONDS:
         return None
 
-    return {
+    result: dict[str, Any] = {
         "uid": int(user_id),
         "email": login_email,
         "iat": int(issued_at),
         "pwd": password_fingerprint,
     }
+    entity_id = payload.get("eid")
+    entity_user_id = payload.get("eu")
+    if entity_id is not None or entity_user_id is not None:
+        if not isinstance(entity_id, int) or not isinstance(entity_user_id, int):
+            return None
+        result["eid"] = int(entity_id)
+        result["eu"] = int(entity_user_id)
+    return result
 
 
 def is_password_reset_token_valid_for_user(token_payload: dict[str, Any], password_hash: str) -> bool:
@@ -558,9 +639,18 @@ def upsert_user_by_email(
     clean_email = email.strip().lower()
     clean_name = full_name.strip() or clean_email.split("@")[0]
     clean_phone = primary_phone.strip() or "N/D"
+    if entity_id is None:
+        raise ValueError("Entidade obrigatoria para associar o email.")
 
     existing_user = session.execute(
-        select(User).where(func.lower(User.login_email) == clean_email)
+        select(User)
+        .join(MemberEntity, MemberEntity.member_id == User.member_id)
+        .where(
+            func.lower(User.login_email) == clean_email,
+            MemberEntity.entity_id == int(entity_id),
+            MemberEntity.status == MemberEntityStatus.ACTIVE.value,
+        )
+        .limit(1)
     ).scalar_one_or_none()
     if existing_user is not None:
         existing_member = session.get(Member, int(existing_user.member_id))
@@ -573,9 +663,24 @@ def upsert_user_by_email(
         existing_user.login_email = clean_email
         return existing_user
 
-    member = session.execute(
-        select(Member).where(func.lower(Member.email) == clean_email)
-    ).scalar_one_or_none()
+    # Mesmo email: reaproveita a pessoa so se estiver sem entidade ou na mesma entidade.
+    # Em outra entidade e outra pessoa (linha nova).
+    member = session.scalar(
+        select(Member)
+        .where(
+            func.lower(Member.email) == clean_email,
+            or_(
+                Member.id.not_in(select(MemberEntity.member_id)),
+                Member.id.in_(
+                    select(MemberEntity.member_id).where(
+                        MemberEntity.entity_id == int(entity_id),
+                        MemberEntity.status == MemberEntityStatus.ACTIVE.value,
+                    )
+                ),
+            ),
+        )
+        .limit(1)
+    )
     if member is None:
         member = Member(
             full_name=clean_name,

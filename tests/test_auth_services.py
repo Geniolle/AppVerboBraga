@@ -8,6 +8,9 @@ from starlette.requests import Request
 import appgenesis.services.auth as auth_service
 import appgenesis.services.i18n as i18n_service
 from appgenesis.models import (
+    EntityMember,
+    EntitySequence,
+    EntityUser,
     Base,
     Entity,
     Member,
@@ -37,6 +40,13 @@ from appgenesis.services.user_member import (
 )
 
 
+def _ensure_test_entity(session) -> int:
+    if session.get(Entity, 1) is None:
+        session.add(Entity(id=1, name="Entidade Teste"))
+        session.flush()
+    return 1
+
+
 def _build_session_factory():
     engine = create_engine(
         "sqlite+pysqlite:///:memory:",
@@ -51,6 +61,9 @@ def _build_session_factory():
             Member.__table__,
             MemberEntity.__table__,
             User.__table__,
+            EntityMember.__table__,
+            EntityUser.__table__,
+            EntitySequence.__table__,
         ],
     )
     return sessionmaker(bind=engine, future=True)
@@ -390,7 +403,7 @@ def test_users_member_id_unique_constraint_rejects_second_account() -> None:
         assert session.scalar(select(func.count()).select_from(User)) == 1
 
 
-def test_users_login_email_unique_constraint_rejects_duplicate() -> None:
+def test_users_login_email_allows_same_email_in_other_row() -> None:
     SessionLocal = _build_session_factory()
 
     with SessionLocal() as session:
@@ -418,17 +431,11 @@ def test_users_login_email_unique_constraint_rejects_duplicate() -> None:
             )
         )
 
-        try:
-            session.flush()
-        except IntegrityError:
-            session.rollback()
-        else:
-            raise AssertionError("users.login_email deveria impedir emails duplicados.")
-
-        assert session.scalar(select(func.count()).select_from(User)) == 1
+        session.flush()
+        assert session.scalar(select(func.count()).select_from(User)) == 2
 
 
-def test_ensure_user_for_member_fails_if_email_belongs_to_other_member() -> None:
+def test_ensure_user_for_member_creates_own_row_for_same_email() -> None:
     SessionLocal = _build_session_factory()
 
     with SessionLocal() as session:
@@ -450,12 +457,11 @@ def test_ensure_user_for_member_fails_if_email_belongs_to_other_member() -> None
         first_user.login_email = "segundo@example.com"
         session.flush()
 
-        try:
-            ensure_user_for_member(session, second_member)
-        except ValueError as exc:
-            assert "outro utilizador" in str(exc)
-        else:
-            raise AssertionError("O helper deveria falhar para email ja ligado a outro member.")
+        # Por entidade: o segundo member tem a sua propria linha de utilizador.
+        second_user = ensure_user_for_member(session, second_member)
+        assert second_user.id != first_user.id
+        assert second_user.member_id == second_member.id
+        assert second_user.login_email == "segundo@example.com"
 
 
 def test_ensure_user_for_member_uses_supplied_password() -> None:
@@ -590,7 +596,7 @@ def test_upsert_user_by_email_creates_member_and_user_together() -> None:
             email="novo.utilizador@example.com",
             full_name="Novo Utilizador",
             primary_phone="912555666",
-            entity_id=None,
+            entity_id=_ensure_test_entity(session),
         )
         session.commit()
 
@@ -680,7 +686,7 @@ def test_login_password_flow_still_valid_after_activation() -> None:
             email="login.utilizador@example.com",
             full_name="Login Utilizador",
             primary_phone="913000111",
-            entity_id=None,
+            entity_id=_ensure_test_entity(session),
         )
         user.password_hash = hash_password("LoginSeguro123!")
         user.account_status = UserAccountStatus.ACTIVE.value

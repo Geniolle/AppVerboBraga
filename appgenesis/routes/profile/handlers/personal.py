@@ -28,6 +28,8 @@ from appgenesis.services.profile_photo import (
     delete_profile_photo_file,
     save_profile_photo_upload,
 )
+from appgenesis.services.entity_scoped_sync import mirror_member_to_entity, resolve_profile_entity_id
+from appgenesis.services.session import get_session_entity_id
 from appgenesis.services.profile import (
     mirror_meu_perfil_custom_fields_to_member_columns,
     build_menu_process_quantity_storage_key,
@@ -43,6 +45,8 @@ from appgenesis.services.profile import (
 )
 from appgenesis.models import (
     Member,
+    MemberEntity,
+    MemberEntityStatus,
     User,
 )
 from appgenesis.routes.profile.router import router
@@ -276,24 +280,33 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
                 status_code=status.HTTP_303_SEE_OTHER,
             )
 
-        email_already_exists = session.execute(
-            select(User.id)
-            .join(Member, Member.id == User.member_id)
-            .where(
-                func.lower(User.login_email) == clean_login_email,
-                User.id != current_user["id"],
-            )
-            .limit(1)
-        ).scalar_one_or_none()
-
-        member_email_already_exists = session.execute(
-            select(Member.id)
-            .where(
-                func.lower(Member.email) == clean_login_email,
-                Member.id != member.id,
-            )
-            .limit(1)
-        ).scalar_one_or_none()
+        scope_entity_id = resolve_profile_entity_id(session, int(member.id), get_session_entity_id(request))
+        email_already_exists = None
+        member_email_already_exists = None
+        if scope_entity_id is not None:
+            # Por entidade: o mesmo email em outra entidade nao conta como duplicado.
+            email_already_exists = session.execute(
+                select(User.id)
+                .join(MemberEntity, MemberEntity.member_id == User.member_id)
+                .where(
+                    func.lower(User.login_email) == clean_login_email,
+                    User.id != current_user["id"],
+                    MemberEntity.entity_id == scope_entity_id,
+                    MemberEntity.status == MemberEntityStatus.ACTIVE.value,
+                )
+                .limit(1)
+            ).scalar_one_or_none()
+            member_email_already_exists = session.execute(
+                select(Member.id)
+                .join(MemberEntity, MemberEntity.member_id == Member.id)
+                .where(
+                    func.lower(Member.email) == clean_login_email,
+                    Member.id != member.id,
+                    MemberEntity.entity_id == scope_entity_id,
+                    MemberEntity.status == MemberEntityStatus.ACTIVE.value,
+                )
+                .limit(1)
+            ).scalar_one_or_none()
 
         if email_already_exists is not None or member_email_already_exists is not None:
             return RedirectResponse(
@@ -698,6 +711,7 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             member.photo_url = None
 
         previous_phone = (member.primary_phone or "").strip()
+        previous_login_email = str(user_account.login_email or "").strip().lower()
         member.full_name = clean_full_name
         member.primary_phone = clean_primary_phone
         member.email = clean_login_email
@@ -720,6 +734,11 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             member.whatsapp_last_error = None
             member.whatsapp_last_wa_id = None
             member.whatsapp_last_message_id = None
+
+        # Dupla escrita (transicao): a entidade lida pelo Meus dados recebe os mesmos dados.
+        write_entity_id = resolve_profile_entity_id(session, int(member.id), get_session_entity_id(request))
+        if write_entity_id is not None:
+            mirror_member_to_entity(session, member, write_entity_id, previous_login_email, clean_login_email)
 
         try:
             session.commit()

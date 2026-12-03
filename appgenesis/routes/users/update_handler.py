@@ -145,7 +145,7 @@ def update_user(
             selected_entity_id,
         )
 
-        user = users_repo.get_user_by_id(session, parsed_user_id)
+        user = users_repo.get_user_scoped(session, parsed_user_id, selected_entity_id, entity_permissions)
         if user is None:
             return RedirectResponse(
                 url=build_return_url_v1(
@@ -272,11 +272,12 @@ def update_user(
         if selected_entity is None and entity_resolution_error:
             errors.append(entity_resolution_error)
 
-        if users_repo.find_other_member_id_by_email(session, clean_email, member.id) is not None:
-            errors.append("Já existe um membro com este email.")
+        if selected_entity is not None:
+            if users_repo.find_other_member_id_by_email(session, clean_email, member.id, int(selected_entity.id)) is not None:
+                errors.append("Já existe um membro com este email nesta entidade.")
 
-        if users_repo.find_other_user_id_by_email(session, clean_email, user.id) is not None:
-            errors.append("Já existe um utilizador com este email de login.")
+            if users_repo.find_other_user_id_by_email(session, clean_email, user.id, int(selected_entity.id)) is not None:
+                errors.append("Já existe um utilizador com este email de login nesta entidade.")
 
         if errors:
             return RedirectResponse(
