@@ -198,10 +198,11 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   const renderedInputsByFieldKey = new Map();
   const renderedFieldContainersByKey = new Map();
   let stateAnchorFieldKey = "";
-  // Toggle switches (flags) ficam sempre no fim do formulario; a ordem relativa dos demais campos e mantida.
+  // Toggle switches (flags) ficam no fim do formulario, exceto os marcados com keep_order (ordem configurada).
+  const isEndFlagField = (field) => normalizeProcessFieldType(field.fieldType) === "flag" && !field.keepOrder;
   const orderedSectionFields = [
-    ...sectionFields.filter((field) => normalizeProcessFieldType(field.fieldType) !== "flag"),
-    ...sectionFields.filter((field) => normalizeProcessFieldType(field.fieldType) === "flag"),
+    ...sectionFields.filter((field) => !isEndFlagField(field)),
+    ...sectionFields.filter((field) => isEndFlagField(field)),
   ];
   orderedSectionFields.forEach((field) => {
     const fieldKey = normalizeMenuKey(field.key);

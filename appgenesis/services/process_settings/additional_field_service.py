@@ -866,6 +866,9 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             normalized_item["form_width"] = "compact"
         if raw_item.get("state_after") is True:
             normalized_item["state_after"] = True
+        # Flag com keep_order: fica na posicao configurada (nao vai para o fim do formulario).
+        if raw_item.get("keep_order") is True and item_type == "flag":
+            normalized_item["keep_order"] = True
         # Icone ao lado do campo de texto que abre o endereco escrito nele (ex.: Musicas > Url).
         if raw_item.get("open_link") is True and item_type == "text":
             normalized_item["open_link"] = True
