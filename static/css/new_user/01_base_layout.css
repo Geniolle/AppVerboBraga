@@ -1282,6 +1282,35 @@ label {
 #suporte-card input.support-reply-toggle {
   display: none;
 }
+#suporte-card input.support-new-toggle {
+  display: none;
+}
+#suporte-card .support-new-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#suporte-card .support-new-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+#suporte-card form.support-new-form {
+  display: none;
+}
+#suporte-card input.support-new-toggle:checked ~ form.support-new-form {
+  display: block;
+}
+#suporte-card input.support-new-toggle:checked ~ .support-new-head .support-new-btn {
+  display: none;
+}
 #suporte-card .support-resolved-actions {
   display: flex;
   gap: 8px;
