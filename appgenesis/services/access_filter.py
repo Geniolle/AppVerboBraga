@@ -24,7 +24,7 @@ from appgenesis.admin_subprocesses.repositories.functions_repository import (
     FunctionsAdminRepository,
 )
 from appgenesis.models import Entity, User
-from appgenesis.services.access_actions import ALL_ACTIONS, normalize_actions
+from appgenesis.services.access_actions import ACTION_EXIBIR, ALL_ACTIONS, normalize_actions
 from appgenesis.services.profile import parse_all_menus_origin_v1
 
 ALL_MENUS_FUNCTION_FLAG = "all_menus"
@@ -58,6 +58,15 @@ def functions_for_user_v1(
         return base
     assigned = [row for row in active if not row.get("base") and int(user_id) in (row.get("user_ids") or [])]
     return base + assigned
+
+
+def _support_read_only_entity_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> bool:
+    """Owner com ligacao de suporte ativa nesta entidade legado: ve todos os menus, so leitura."""
+    if entity_id is None or user_id is None:
+        return False
+    from appgenesis.services.permissions import support_link_entity_ids_for_user
+
+    return int(entity_id) in support_link_entity_ids_for_user(session, int(user_id))
 
 
 def _user_functions_v1(
@@ -101,6 +110,8 @@ def resolve_allowed_menu_keys_v1(
     clean_system_type = str(user_system_type or "").strip().lower()
     if entity_id is None:
         return set()
+    if _support_read_only_entity_v1(session, entity_id=entity_id, user_id=user_id):
+        return {key for key in _menu_section_by_key_v1(session, entity_id) if key}
 
     all_menus, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
@@ -157,6 +168,8 @@ def resolve_menu_actions_map_v1(
     clean_system_type = str(user_system_type or "").strip().lower()
     if entity_id is None:
         return empty
+    if _support_read_only_entity_v1(session, entity_id=entity_id, user_id=user_id):
+        return {key: frozenset({ACTION_EXIBIR}) for key in clean_keys}
 
     all_menus, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type

@@ -9,6 +9,10 @@ class _FakeSession:
     def execute(self, *_args, **_kwargs):
         return SimpleNamespace(scalar=lambda: 1001)
 
+    def scalar(self, *_args, **_kwargs):
+        # Sem vinculo de Owner: nao ha ligacao de suporte para o utilizador.
+        return None
+
 
 FUNCTIONS = [
     {"key": "user", "status": "ativo", "system_profile": "default", "authorization_profiles": ["perfil_user"], "user_ids": [7]},
