@@ -1304,13 +1304,6 @@ label {
   gap: 8px;
   align-items: center;
 }
-.support-scope .support-reply-btn {
-  display: inline-block;
-  padding: 6px 14px;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  cursor: pointer;
-}
 .support-scope form.support-reply-collapsed {
   display: none;
 }
@@ -1320,7 +1313,7 @@ label {
 
 /* Suporte: ao abrir a resposta, some o botao Responder de cima */
 .support-scope input.support-reply-toggle:checked ~ .support-resolved-box .support-reply-btn {
-  display: none;
+  display: none !important;
 }
 
 /* Suporte: conversa com lados diferentes (cliente a direita, suporte a esquerda), como no SAP */

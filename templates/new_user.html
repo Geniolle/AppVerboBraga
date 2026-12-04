@@ -323,21 +323,26 @@
             <div class="support-resolved-actions">
               <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/confirm" class="profile-edit-form">
                 <input type="hidden" name="return_menu" value="{{ initial_menu }}">
-                <button type="submit">Confirmar</button>
+                <button type="submit" class="action-btn">Confirmar</button>
               </form>
-              <label for="support-reply-toggle" class="support-reply-btn">Responder</label>
+              <label for="support-reply-toggle" class="action-btn-cancel support-reply-btn">Responder</label>
             </div>
           </div>
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/messages" class="profile-edit-form support-reply-form support-reply-collapsed">
             <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Responder <textarea name="body" rows="3" maxlength="5000" required></textarea></label>
-            <button type="submit">Responder</button>
+            <div class="form-action-row">
+              <button type="submit" class="action-btn">Enviar</button>
+              <button type="button" class="action-btn-cancel" data-support-reply-cancel>Cancelar</button>
+            </div>
           </form>
           {% else %}
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/messages" class="profile-edit-form">
             <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Responder <textarea name="body" rows="3" maxlength="5000" required></textarea></label>
-            <button type="submit">Enviar</button>
+            <div class="form-action-row">
+              <button type="submit" class="action-btn">Enviar</button>
+            </div>
           </form>
           {% endif %}
           {% endif %}
