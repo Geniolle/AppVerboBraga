@@ -49,10 +49,20 @@ SUPPORT_STATUS_LABELS = {
 SUPPORT_CONFIRM_DAYS = 15
 
 
+class SupportTicketCounter(Base):
+    """Ultimo sequencial de codigo de solicitacao, global para todas as entidades."""
+
+    __tablename__ = "support_ticket_counters"
+
+    key: Mapped[str] = mapped_column(String(20), primary_key=True)
+    last_value: Mapped[int] = mapped_column(BigInteger().with_variant(Integer(), "sqlite"), nullable=False, default=0, server_default=text("0"))
+
+
 class SupportTicket(Base):
     __tablename__ = "support_tickets"
 
     id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer(), "sqlite"), primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(String(10), nullable=False, default="", server_default=text("''"))
     entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
     subject: Mapped[str] = mapped_column(String(200), nullable=False)
     category: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -70,6 +80,7 @@ class SupportTicket(Base):
 
     __table_args__ = (
         UniqueConstraint("entity_id", "id", name="uq_support_tickets_entity_id"),
+        UniqueConstraint("code", name="uq_support_tickets_code"),
         Index("ix_support_tickets_entity", "entity_id"),
     )
 

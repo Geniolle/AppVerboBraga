@@ -22,12 +22,30 @@ from appgenesis.models.support import (
     SupportEvent,
     SupportMessage,
     SupportTicket,
+    SupportTicketCounter,
 )
 
 SUPPORT_CATEGORIES = ("Erro no sistema", "Dúvida de uso", "Acesso/login", "Sugestão", "Outro")
 SUPPORT_INACTIVE_STATUSES = (SUPPORT_STATUS_RESOLVED, SUPPORT_STATUS_CLOSED)
 SUBJECT_MAX_LENGTH = 200
 BODY_MAX_LENGTH = 5000
+SUPPORT_CODE_PREFIX = "G00"  # G + 00 + ano (2 digitos) + sequencial global (5 digitos) = 10 caracteres
+SUPPORT_CODE_MAX_SEQUENCE = 99999
+SUPPORT_COUNTER_KEY = "tickets"
+
+
+def _next_support_ticket_code(session: Session, *, year: int) -> str:
+    counter = session.execute(
+        select(SupportTicketCounter).where(SupportTicketCounter.key == SUPPORT_COUNTER_KEY).with_for_update()
+    ).scalar_one_or_none()
+    if counter is None:
+        counter = SupportTicketCounter(key=SUPPORT_COUNTER_KEY, last_value=0)
+        session.add(counter)
+    next_value = int(counter.last_value or 0) + 1
+    if next_value > SUPPORT_CODE_MAX_SEQUENCE:
+        raise ValueError("Limite de códigos de solicitação atingido")
+    counter.last_value = next_value
+    return f"{SUPPORT_CODE_PREFIX}{year % 100:02d}{next_value:05d}"
 
 
 def _clean_text(raw: Any, max_length: int, field_label: str, *, feminine: bool = False) -> str:
@@ -53,6 +71,7 @@ def _ticket_to_dict(row: SupportTicket, entity_name: str = "", entity_number: An
     deadline = _deadline_of(row)
     return {
         "id": int(row.id),
+        "code": row.code or "",
         "entity_id": int(row.entity_id),
         "entity_name": entity_name,
         "entity_number": entity_number,
@@ -109,6 +128,7 @@ def create_support_ticket(
     if clean_category not in SUPPORT_CATEGORIES:
         raise ValueError("Categoria inválida")
     row = SupportTicket(
+        code=_next_support_ticket_code(session, year=datetime.now(timezone.utc).year),
         entity_id=int(entity_id),
         subject=clean_subject,
         category=clean_category,

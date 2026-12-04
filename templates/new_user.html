@@ -208,12 +208,13 @@
           {% macro support_casos_table(rows) %}
           <div class="admin-subprocess-table-wrap-v1">
             <table class="admin-subprocess-table-v1">
-              <thead><tr>{% if support_is_owner %}<th>Entidade</th>{% endif %}<th>Assunto</th><th>Categoria</th><th>Estado</th><th>Última mensagem</th><th>Nova</th><th class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1">AÇÕES</th></tr></thead>
+              <thead><tr>{% if support_is_owner %}<th>Entidade</th>{% endif %}<th>Código</th><th>Assunto</th><th>Categoria</th><th>Estado</th><th>Última mensagem</th><th>Nova</th><th class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1">AÇÕES</th></tr></thead>
               <tbody>
                 {% for ticket in rows %}
                 {% set _ticket_href = "/users/new?menu=servicos_e_suporte&support_ticket=" ~ ticket.id ~ "#suporte-discussao-card" %}
                 <tr>
                   {% if support_is_owner %}<td>{{ ticket.entity_name }} ({{ ticket.entity_number }})</td>{% endif %}
+                  <td>{{ ticket.code }}</td>
                   <td><a href="{{ _ticket_href }}">{{ ticket.subject }}</a></td>
                   <td>{{ ticket.category }}</td>
                   <td>{{ ticket.status_label }}</td>
@@ -290,7 +291,7 @@
           {% endif %}
 
           {% if support_selected_ticket %}
-          <h3>{{ support_selected_ticket.subject }} <small>({{ support_selected_ticket.status_label }})</small></h3>
+          <h3>{% if support_selected_ticket.code %}{{ support_selected_ticket.code }} · {% endif %}{{ support_selected_ticket.subject }} <small>({{ support_selected_ticket.status_label }})</small></h3>
           <div class="support-conversation">
             {% for message in support_selected_messages %}
             <div class="support-msg-row{% if message.author_is_owner %} support-msg-row-suporte{% else %} support-msg-row-cliente{% endif %}">

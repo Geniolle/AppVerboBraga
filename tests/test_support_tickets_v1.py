@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from appgenesis.models import Base, Entity
+from appgenesis.models.support import SupportTicket
 from appgenesis.services.support_tickets import (
     add_support_message,
     count_entity_unread,
@@ -256,3 +257,25 @@ def test_deadline_label_for_resolved_ticket(db):
     ticket = list_support_tickets(db, entity_id=1)[0]
     assert ticket["status"] == "resolvido"
     assert len(ticket["deadline_label"]) == 10
+
+
+def test_ticket_code_is_global_sequence_with_two_digit_year(db):
+    from appgenesis.services.support_tickets import _next_support_ticket_code
+
+    first = _open(db, 1)
+    second = _open(db, 2, subject="Outra entidade")
+    db.commit()
+    rows = {r.id: r.code for r in db.query(SupportTicket).all()}
+    assert rows[first] == "G002600001"
+    assert rows[second] == "G002600002"
+    assert len(rows[first]) == 10
+    assert _next_support_ticket_code(db, year=2027) == "G002700003"
+    db.commit()
+
+
+def test_ticket_code_appears_in_list_dict(db):
+    ticket_id = _open(db, 1)
+    db.commit()
+    tickets = list_support_tickets(db, entity_id=1)
+    assert tickets[0]["id"] == ticket_id
+    assert tickets[0]["code"].startswith("G00") and len(tickets[0]["code"]) == 10
