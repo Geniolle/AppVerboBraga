@@ -295,7 +295,7 @@
     );
     if (
       urlMenuKey === "servicos_e_suporte" &&
-      (normalizedHash === "#suporte-card" || normalizedHash === "#suporte-discussao-card")
+      (normalizedHash === "#suporte-card" || normalizedHash === "#suporte-discussao-card" || normalizedHash === "#suporte-ligacoes-card")
     ) {
       activateMenuTarget("servicos_e_suporte", normalizedHash);
       return;

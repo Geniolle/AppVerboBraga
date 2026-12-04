@@ -272,7 +272,8 @@
     } else if (cleanMenuKey === "servicos_e_suporte") {
       baseItems = [
         { label: "Casos", target: "#suporte-card" },
-        { label: "Discussão", target: "#suporte-discussao-card" }
+        { label: "Discussão", target: "#suporte-discussao-card" },
+        { label: "Ligações", target: "#suporte-ligacoes-card" }
       ];
     }
 
