@@ -297,6 +297,8 @@ def _resolve_initial_menu_target(
             return "#funcoes-administrativas-card", ""
         if resolved_admin_tab == "dados_empresa":
             return "#empresa-card", ""
+        if resolved_admin_tab == "suporte":
+            return "#suporte-card", ""
         return "#recent-entities-card", ""
     if clean_menu_key == ESTRUTURAS_MENU_KEY_V1:
         if settings_edit_key:
@@ -598,7 +600,7 @@ def new_user_page(
         if resolved_admin_tab not in {"contas", "sessoes", "departamentos"}:
             resolved_admin_tab = "contas"
     else:
-        if resolved_admin_tab not in {"utilizador", "entidade", "contas", "definicoes", "sessoes", "perfil_de_autorizacao", "funcoes_administrativas", "dados_empresa", "admin_sistema"}:
+        if resolved_admin_tab not in {"utilizador", "entidade", "contas", "definicoes", "sessoes", "perfil_de_autorizacao", "funcoes_administrativas", "dados_empresa", "admin_sistema", "suporte"}:
             resolved_admin_tab = "entidade"
         if resolved_admin_tab == "definicoes":
             resolved_admin_tab = "contas"

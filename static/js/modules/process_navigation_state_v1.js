@@ -101,6 +101,9 @@
     if (cleanTab === "funcoes_administrativas") {
       return "#funcoes-administrativas-card";
     }
+    if (cleanTab === "suporte") {
+      return "#suporte-card";
+    }
     if (cleanTab === "departamentos") {
       return "#departamentos-card";
     }

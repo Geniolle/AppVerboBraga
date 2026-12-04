@@ -508,6 +508,7 @@ def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str,
             ProcessTabConfig("admin_sistema", "Administradores do sistema", "#system-admins-card", "custom"),
             ProcessTabConfig("perfil_de_autorizacao", "Perfil de autorização", "#auth-profile-card", "custom"),
             ProcessTabConfig("funcoes_administrativas", "Funções Administrativas", "#funcoes-administrativas-card", "custom"),
+            ProcessTabConfig("suporte", "Suporte", "#suporte-card", "custom"),
         ]
     elif clean_menu == "sessoes":
         return [
