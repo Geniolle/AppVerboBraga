@@ -419,6 +419,8 @@ def build_support_context(
         "support_tickets": tickets,
         "support_active_tickets": [t for t in tickets if t["status"] not in SUPPORT_INACTIVE_STATUSES],
         "support_inactive_tickets": [t for t in tickets if t["status"] in SUPPORT_INACTIVE_STATUSES],
+        "support_open_total": sum(1 for t in tickets if t["status"] not in SUPPORT_INACTIVE_STATUSES),
+        "support_closed_total": sum(1 for t in tickets if t["status"] == SUPPORT_STATUS_CLOSED),
         "support_selected_ticket": selected_ticket,
         "support_selected_messages": selected_messages,
         "support_selected_events": selected_events,
