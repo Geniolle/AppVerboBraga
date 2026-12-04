@@ -38,6 +38,14 @@
 .dynamic-process-inline-editor-row .profile-edit-form .field.full {
   grid-column: 1 / -1;
 }
+/* Tabela com formulario inline: sem min-width fixo (600px do card), o formulario acompanha a largura do card. */
+.admin-subprocess-table-v1:has(.dynamic-process-inline-editor-row) {
+  min-width: 0 !important;
+}
+.dynamic-process-inline-editor-row > td {
+  white-space: normal;
+  min-width: 0;
+}
 @media (max-width: 900px) {
   .dynamic-process-inline-editor-row .profile-edit-form .personal-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
