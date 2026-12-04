@@ -395,6 +395,8 @@ def build_support_context(
     return {
         "support_is_owner": bool(is_owner),
         "support_tickets": tickets,
+        "support_active_tickets": [t for t in tickets if t["status"] != SUPPORT_STATUS_CLOSED],
+        "support_inactive_tickets": [t for t in tickets if t["status"] == SUPPORT_STATUS_CLOSED],
         "support_selected_ticket": selected_ticket,
         "support_selected_messages": selected_messages,
         "support_selected_events": selected_events,

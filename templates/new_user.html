@@ -204,7 +204,28 @@
           </div>
         </section>
 
-        <section id="suporte-card" class="card entity-panel-card" data-menu-scope="administrativo,servicos_e_suporte" {% if initial_menu not in ['administrativo', 'servicos_e_suporte'] or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
+        <section id="suporte-card" class="support-casos-wrap" data-menu-scope="administrativo,servicos_e_suporte" {% if initial_menu not in ['administrativo', 'servicos_e_suporte'] or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
+          {% macro support_casos_table(rows) %}
+          <div class="admin-subprocess-table-wrap-v1">
+            <table class="admin-subprocess-table-v1">
+              <thead><tr>{% if support_is_owner %}<th>Entidade</th>{% endif %}<th>Assunto</th><th>Categoria</th><th>Estado</th><th>Última mensagem</th><th>Nova</th></tr></thead>
+              <tbody>
+                {% for ticket in rows %}
+                <tr>
+                  {% if support_is_owner %}<td>{{ ticket.entity_name }} ({{ ticket.entity_number }})</td>{% endif %}
+                  <td><a href="/users/new?menu={{ initial_menu }}{% if initial_menu == 'administrativo' %}&amp;admin_tab=suporte{% endif %}&amp;support_ticket={{ ticket.id }}#{% if initial_menu == 'administrativo' %}suporte-card{% else %}suporte-discussao-card{% endif %}">{{ ticket.subject }}</a></td>
+                  <td>{{ ticket.category }}</td>
+                  <td>{{ ticket.status_label }}</td>
+                  <td>{{ ticket.last_message_at }}</td>
+                  <td>{% if (support_is_owner and ticket.owner_unread) or (not support_is_owner and ticket.entity_unread) %}Sim{% else %}-{% endif %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="table-limiter"></div>
+          {% endmacro %}
+
           {% if support_is_owner and support_owner_unread_count %}<p><span class="support-unread-badge">{{ support_owner_unread_count }} não lida(s)</span></p>{% endif %}
           {% if initial_menu_target != '#suporte-discussao-card' %}
           {% if support_success %}<p class="profile-success">{{ support_success }}</p>{% endif %}
@@ -212,49 +233,49 @@
           {% endif %}
 
           {% if not support_is_owner %}
-          <input type="checkbox" id="support-new-toggle" class="support-new-toggle">
-          <div class="support-new-head">
-            <h3>Nova solicitação</h3>
-            <label for="support-new-toggle" class="admin-subprocess-inline-create-btn-v1 support-new-btn" title="Nova solicitação" aria-label="Nova solicitação"><span class="admin-subprocess-inline-create-icon-v1" aria-hidden="true">+</span><span>Nova solicitação</span></label>
+          <div class="card support-new-card">
+            <input type="checkbox" id="support-new-toggle" class="support-new-toggle">
+            <div class="support-new-head">
+              <h3>Nova solicitação</h3>
+              <label for="support-new-toggle" class="admin-subprocess-inline-create-btn-v1 support-new-btn" title="Nova solicitação" aria-label="Nova solicitação"><span class="admin-subprocess-inline-create-icon-v1" aria-hidden="true">+</span><span>Nova solicitação</span></label>
+            </div>
+            <form method="post" action="/users/support/tickets" class="profile-edit-form support-new-form">
+              <input type="hidden" name="return_menu" value="{{ initial_menu }}">
+              <label>Assunto <input type="text" name="subject" maxlength="200" required></label>
+              <label>Categoria
+                <select name="category" required>
+                  {% for option in support_categories %}<option value="{{ option }}">{{ option }}</option>{% endfor %}
+                </select>
+              </label>
+              <label>Processo relacionado
+                <select name="related_menu_key">
+                  <option value="">Nenhum</option>
+                  {% for menu_row in sidebar_menu_settings if menu_row.is_active and not menu_row.is_deleted %}<option value="{{ menu_row.key }}">{{ menu_row.label }}</option>{% endfor %}
+                </select>
+              </label>
+              <label>Descrição <textarea name="body" rows="5" maxlength="5000" required></textarea></label>
+              <button type="submit">Enviar solicitação</button>
+            </form>
           </div>
-          <form method="post" action="/users/support/tickets" class="profile-edit-form support-new-form">
-            <input type="hidden" name="return_menu" value="{{ initial_menu }}">
-            <label>Assunto <input type="text" name="subject" maxlength="200" required></label>
-            <label>Categoria
-              <select name="category" required>
-                {% for option in support_categories %}<option value="{{ option }}">{{ option }}</option>{% endfor %}
-              </select>
-            </label>
-            <label>Processo relacionado
-              <select name="related_menu_key">
-                <option value="">Nenhum</option>
-                {% for menu_row in sidebar_menu_settings if menu_row.is_active and not menu_row.is_deleted %}<option value="{{ menu_row.key }}">{{ menu_row.label }}</option>{% endfor %}
-              </select>
-            </label>
-            <label>Descrição <textarea name="body" rows="5" maxlength="5000" required></textarea></label>
-            <button type="submit">Enviar solicitação</button>
-          </form>
           {% endif %}
 
-          {% if support_tickets %}
-          <table>
-            <thead><tr>{% if support_is_owner %}<th>Entidade</th>{% endif %}<th>Assunto</th><th>Categoria</th><th>Estado</th><th>Última mensagem</th><th>Nova</th></tr></thead>
-            <tbody>
-              {% for ticket in support_tickets %}
-              <tr>
-                {% if support_is_owner %}<td>{{ ticket.entity_name }} ({{ ticket.entity_number }})</td>{% endif %}
-                <td><a href="/users/new?menu={{ initial_menu }}{% if initial_menu == 'administrativo' %}&amp;admin_tab=suporte{% endif %}&amp;support_ticket={{ ticket.id }}#{% if initial_menu == 'administrativo' %}suporte-card{% else %}suporte-discussao-card{% endif %}">{{ ticket.subject }}</a></td>
-                <td>{{ ticket.category }}</td>
-                <td>{{ ticket.status_label }}</td>
-                <td>{{ ticket.last_message_at }}</td>
-                <td>{% if (support_is_owner and ticket.owner_unread) or (not support_is_owner and ticket.entity_unread) %}Sim{% else %}-{% endif %}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-          {% else %}
-          <p class="empty">Sem solicitações.</p>
-          {% endif %}
+          <div class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1 support-casos-card" data-admin-subprocess-status="ativo">
+            <h2>Casos ativos</h2>
+            {% if support_active_tickets %}
+            {{ support_casos_table(support_active_tickets) }}
+            {% else %}
+            <p class="empty">Sem casos ativos.</p>
+            {% endif %}
+          </div>
+
+          <div class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1 support-casos-card" data-admin-subprocess-status="inativo">
+            <h2>Casos inativos</h2>
+            {% if support_inactive_tickets %}
+            {{ support_casos_table(support_inactive_tickets) }}
+            {% else %}
+            <p class="empty">Sem casos inativos.</p>
+            {% endif %}
+          </div>
         </section>
 
         <section id="suporte-discussao-card" class="card entity-panel-card" data-menu-scope="administrativo,servicos_e_suporte" {% if not ((initial_menu == 'servicos_e_suporte' and initial_menu_target == '#suporte-discussao-card') or (initial_menu == 'administrativo' and initial_menu_target == '#suporte-card' and support_selected_ticket)) %}style="display: none;"{% endif %}>
