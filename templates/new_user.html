@@ -212,8 +212,12 @@
           {% endif %}
 
           {% if not support_is_owner %}
-          <h3>Nova solicitação</h3>
-          <form method="post" action="/users/support/tickets" class="profile-edit-form">
+          <input type="checkbox" id="support-new-toggle" class="support-new-toggle">
+          <div class="support-new-head">
+            <h3>Nova solicitação</h3>
+            <label for="support-new-toggle" class="support-new-btn" title="Nova solicitação" aria-label="Nova solicitação">+</label>
+          </div>
+          <form method="post" action="/users/support/tickets" class="profile-edit-form support-new-form">
             <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Assunto <input type="text" name="subject" maxlength="200" required></label>
             <label>Categoria
