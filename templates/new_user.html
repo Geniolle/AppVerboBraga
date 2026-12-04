@@ -296,7 +296,11 @@
           <div class="support-conversation">
             {% for message in support_selected_messages %}
             <div class="support-msg-row{% if message.author_is_owner %} support-msg-row-suporte{% else %} support-msg-row-cliente{% endif %}">
+              {% if message.author_is_owner %}
+              <span class="support-avatar support-avatar-headset" role="img" aria-label="Suporte" title="Suporte"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19a3 3 0 0 1-3 3h-3"/></svg></span>
+              {% else %}
               <span class="support-avatar">{{ message.author_name[:2]|upper }}</span>
+              {% endif %}
               <div class="support-msg{% if message.author_is_owner %} support-msg-owner{% endif %}">
                 <div class="support-msg-meta">Atualizado {{ message.created_label }} por {{ message.author_name }}</div>
                 <div class="support-msg-label">{% if message.author_is_owner %}Informação para cliente{% else %}Informação para o suporte{% endif %}</div>
@@ -305,14 +309,6 @@
             </div>
             {% endfor %}
           </div>
-          <h3>Log de atividades</h3>
-          <ul class="support-events">
-            {% for event in support_selected_events %}
-            <li><small>{{ event.created_at }}</small> <strong>{{ event.actor_name }}</strong>: {{ event.detail }}</li>
-            {% else %}
-            <li>Sem atividades.</li>
-            {% endfor %}
-          </ul>
           {% if support_selected_ticket.status == 'fechado' %}
           <p class="support-closed">Pedido fechado. Não pode mais ser reaberto.</p>
           {% else %}

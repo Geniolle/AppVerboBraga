@@ -1370,6 +1370,11 @@ label {
   font-weight: 600;
   font-size: 12px;
 }
-.support-scope .support-msg-row-suporte .support-avatar {
+.support-scope .support-avatar-headset {
   background: #e5e7eb;
+  color: #6b7280;
+}
+.support-scope .support-avatar-headset svg {
+  width: 20px;
+  height: 20px;
 }
