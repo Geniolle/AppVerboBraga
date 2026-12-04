@@ -279,7 +279,6 @@
         </section>
 
         <section id="suporte-discussao-card" class="card entity-panel-card" data-menu-scope="administrativo,servicos_e_suporte" {% if not ((initial_menu == 'servicos_e_suporte' and initial_menu_target == '#suporte-discussao-card') or (initial_menu == 'administrativo' and initial_menu_target == '#suporte-card' and support_selected_ticket)) %}style="display: none;"{% endif %}>
-          <h2>Discussão</h2>
           {% if initial_menu_target == '#suporte-discussao-card' %}
           {% if support_success %}<p class="profile-success">{{ support_success }}</p>{% endif %}
           {% if support_error %}<p class="profile-error">{{ support_error }}</p>{% endif %}
@@ -292,9 +291,9 @@
             <div class="support-msg-row{% if message.author_is_owner %} support-msg-row-suporte{% else %} support-msg-row-cliente{% endif %}">
               <span class="support-avatar">{{ message.author_name[:2]|upper }}</span>
               <div class="support-msg{% if message.author_is_owner %} support-msg-owner{% endif %}">
-                <strong>{{ message.author_name }}</strong> <small>{{ message.created_at }}</small>
-                <em class="support-msg-label">{% if message.author_is_owner %}Informação para cliente{% else %}Informação para o suporte{% endif %}</em>
-                <p style="white-space: pre-line">{{ message.body }}</p>
+                <div class="support-msg-meta">Atualizado {{ message.created_label }} por {{ message.author_name }}</div>
+                <div class="support-msg-label">{% if message.author_is_owner %}Informação para cliente{% else %}Informação para o suporte{% endif %}</div>
+                <div class="support-msg-body">{{ message.body }}</div>
               </div>
             </div>
             {% endfor %}
