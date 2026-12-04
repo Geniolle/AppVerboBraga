@@ -107,6 +107,9 @@
     if (cleanTab === "discussao") {
       return "#suporte-discussao-card";
     }
+    if (cleanTab === "ligacoes") {
+      return "#suporte-ligacoes-card";
+    }
     if (cleanTab === "departamentos") {
       return "#departamentos-card";
     }

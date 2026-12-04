@@ -159,3 +159,15 @@ def test_owner_with_active_link_gets_read_only_access_to_that_entity(db, monkeyp
     assert perms["selected_entity_id"] == 1
     assert perms["can_manage_tenant_structure"] is False
     assert perms["allowed_data_entity_ids"] == {1}
+
+
+def test_js_tab_builder_lists_ligacoes_for_servicos_e_suporte():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "static" / "js" / "modules"
+    builder = (root / "process_menu_config_builder_v1.js").read_text(encoding="utf-8")
+    assert 'label: "Ligações", target: "#suporte-ligacoes-card"' in builder
+    runtime = (root / "process_menu_runtime_v1.js").read_text(encoding="utf-8")
+    assert '"#suporte-ligacoes-card"' in runtime
+    nav = (root / "process_navigation_state_v1.js").read_text(encoding="utf-8")
+    assert '"#suporte-ligacoes-card"' in nav
