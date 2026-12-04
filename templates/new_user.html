@@ -246,10 +246,19 @@
             {% for message in support_selected_messages %}
             <div class="support-msg{% if message.author_is_owner %} support-msg-owner{% endif %}">
               <strong>{{ message.author_name }}</strong> <small>{{ message.created_at }}</small>
+              <em class="support-msg-label">{% if message.author_is_owner %}Informação para cliente{% else %}Informação para o suporte{% endif %}</em>
               <p style="white-space: pre-line">{{ message.body }}</p>
             </div>
             {% endfor %}
           </div>
+          <h3>Log de atividades</h3>
+          <ul class="support-events">
+            {% for event in support_selected_events %}
+            <li><small>{{ event.created_at }}</small> <strong>{{ event.actor_name }}</strong>: {{ event.detail }}</li>
+            {% else %}
+            <li>Sem atividades.</li>
+            {% endfor %}
+          </ul>
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/messages" class="profile-edit-form">
             <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Responder <textarea name="body" rows="3" maxlength="5000" required></textarea></label>

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from appgenesis.models.support import (
     SUPPORT_STATUS_LABELS,
     SUPPORT_STATUSES,
+    SupportEvent,
     SupportMessage,
     SupportTicket,
 )
@@ -48,6 +49,15 @@ def _ticket_to_dict(row: SupportTicket, entity_name: str = "", entity_number: An
         "owner_unread": bool(row.owner_unread),
         "entity_unread": bool(row.entity_unread),
         "last_message_at": row.last_message_at.isoformat() if row.last_message_at else "",
+        "created_at": row.created_at.isoformat() if row.created_at else "",
+    }
+
+
+def _event_to_dict(row: SupportEvent) -> dict[str, Any]:
+    return {
+        "action": row.action,
+        "detail": row.detail or "",
+        "actor_name": row.actor_name or "",
         "created_at": row.created_at.isoformat() if row.created_at else "",
     }
 
@@ -103,8 +113,39 @@ def create_support_ticket(
             body=clean_body,
         )
     )
+    _add_event(session, row, actor_user_id=user_id, actor_name=user_name, action="aberto", detail="Pedido aberto")
     session.flush()
     return int(row.id)
+
+
+def _add_event(
+    session: Session,
+    ticket: SupportTicket,
+    *,
+    actor_user_id: Optional[int],
+    actor_name: Any,
+    action: str,
+    detail: str,
+) -> None:
+    session.add(
+        SupportEvent(
+            entity_id=int(ticket.entity_id),
+            ticket_id=int(ticket.id),
+            actor_user_id=actor_user_id,
+            actor_name=str(actor_name or "")[:255],
+            action=action,
+            detail=detail,
+        )
+    )
+
+
+def list_events(session: Session, *, ticket: SupportTicket) -> list[dict[str, Any]]:
+    rows = session.execute(
+        select(SupportEvent)
+        .where(SupportEvent.entity_id == ticket.entity_id, SupportEvent.ticket_id == ticket.id)
+        .order_by(SupportEvent.created_at.asc(), SupportEvent.id.asc())
+    ).scalars().all()
+    return [_event_to_dict(row) for row in rows]
 
 
 def get_support_ticket(session: Session, *, ticket_id: Any, entity_id: Optional[int]) -> Optional[SupportTicket]:
@@ -185,6 +226,28 @@ def set_support_ticket_status(ticket: SupportTicket, status: Any) -> None:
     ticket.status = clean_status
 
 
+def change_support_ticket_status(
+    session: Session,
+    *,
+    ticket: SupportTicket,
+    status: Any,
+    actor_user_id: Optional[int],
+    actor_name: Any,
+) -> None:
+    old_status = ticket.status
+    set_support_ticket_status(ticket, status)
+    if ticket.status != old_status:
+        _add_event(
+            session,
+            ticket,
+            actor_user_id=actor_user_id,
+            actor_name=actor_name,
+            action="estado",
+            detail=f"Estado alterado de {SUPPORT_STATUS_LABELS.get(old_status, old_status)} para {SUPPORT_STATUS_LABELS[ticket.status]}",
+        )
+    session.flush()
+
+
 def count_owner_unread(session: Session) -> int:
     return int(
         session.scalar(select(func.count()).select_from(SupportTicket).where(SupportTicket.owner_unread.is_(True))) or 0
@@ -209,6 +272,8 @@ __all__ = [
     "count_owner_unread",
     "create_support_ticket",
     "get_support_ticket",
+    "change_support_ticket_status",
+    "list_events",
     "list_messages",
     "list_support_tickets",
     "mark_support_ticket_read",
@@ -239,6 +304,7 @@ def build_support_context(
 
     selected_ticket = None
     selected_messages: list[dict[str, Any]] = []
+    selected_events: list[dict[str, Any]] = []
     clean_selected = str(selected_ticket_id or "").strip()
     if clean_selected.isdigit() and scope_entity_id != -1:
         row = get_support_ticket(session, ticket_id=clean_selected, entity_id=scope_entity_id)
@@ -248,12 +314,14 @@ def build_support_context(
             name, number = entity_names.get(int(row.entity_id), ("", None))
             selected_ticket = _ticket_to_dict(row, name, number)
             selected_messages = list_messages(session, ticket=row)
+            selected_events = list_events(session, ticket=row)
 
     return {
         "support_is_owner": bool(is_owner),
         "support_tickets": tickets,
         "support_selected_ticket": selected_ticket,
         "support_selected_messages": selected_messages,
+        "support_selected_events": selected_events,
         "support_categories": list(SUPPORT_CATEGORIES),
         "support_status_options": [(value, SUPPORT_STATUS_LABELS[value]) for value in SUPPORT_STATUSES],
         "support_owner_unread_count": count_owner_unread(session) if is_owner else 0,

@@ -142,3 +142,20 @@ def test_servicos_e_suporte_menu_has_discussao_tab():
 
     tabs = resolve_process_tabs_v1("servicos_e_suporte", [])
     assert [(t.key, t.label, t.target) for t in tabs] == [("discussao", "Discussão", "#suporte-card")]
+
+
+def test_log_records_opening_and_status_changes(db):
+    from appgenesis.services.support_tickets import build_support_context, change_support_ticket_status, list_events
+
+    ticket_id = _open(db, 1)
+    row = get_support_ticket(db, ticket_id=ticket_id, entity_id=None)
+    change_support_ticket_status(db, ticket=row, status="em_atendimento", actor_user_id=1, actor_name="Owner")
+    change_support_ticket_status(db, ticket=row, status="em_atendimento", actor_user_id=1, actor_name="Owner")
+    db.commit()
+    events = list_events(db, ticket=row)
+    assert [e["action"] for e in events] == ["aberto", "estado"]
+    assert events[0]["detail"] == "Pedido aberto"
+    assert events[1]["detail"] == "Estado alterado de Aberto para Em atendimento"
+    assert events[1]["actor_name"] == "Owner"
+    context = build_support_context(db, entity_id=None, is_owner=True, selected_ticket_id=ticket_id)
+    assert [e["action"] for e in context["support_selected_events"]] == ["aberto", "estado"]
