@@ -1014,7 +1014,7 @@ body {
 }
 
 /* Suporte: formularios sempre visiveis (sem botao Editar) */
-#suporte-card .profile-edit-form {
+.support-scope .profile-edit-form {
   display: block;
 }
 
@@ -1279,81 +1279,81 @@ label {
 }
 
 /* Suporte: resposta oculta em Resolvido, aberta pelo botao Responder (sem JS) */
-#suporte-card input.support-reply-toggle {
+.support-scope input.support-reply-toggle {
   display: none;
 }
-#suporte-card input.support-new-toggle {
+.support-scope input.support-new-toggle {
   display: none;
 }
-#suporte-card .support-new-head {
+.support-scope .support-new-head {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-#suporte-card form.support-new-form {
+.support-scope form.support-new-form {
   display: none;
 }
-#suporte-card input.support-new-toggle:checked ~ form.support-new-form {
+.support-scope input.support-new-toggle:checked ~ form.support-new-form {
   display: block;
 }
-#suporte-card input.support-new-toggle:checked ~ .support-new-head .support-new-btn {
+.support-scope input.support-new-toggle:checked ~ .support-new-head .support-new-btn {
   display: none;
 }
-#suporte-card .support-resolved-actions {
+.support-scope .support-resolved-actions {
   display: flex;
   gap: 8px;
   align-items: center;
 }
-#suporte-card .support-reply-btn {
+.support-scope .support-reply-btn {
   display: inline-block;
   padding: 6px 14px;
   border: 1px solid currentColor;
   border-radius: 4px;
   cursor: pointer;
 }
-#suporte-card form.support-reply-collapsed {
+.support-scope form.support-reply-collapsed {
   display: none;
 }
-#suporte-card input.support-reply-toggle:checked ~ form.support-reply-collapsed {
+.support-scope input.support-reply-toggle:checked ~ form.support-reply-collapsed {
   display: block;
 }
 
 /* Suporte: ao abrir a resposta, some o botao Responder de cima */
-#suporte-card input.support-reply-toggle:checked ~ .support-resolved-box .support-reply-btn {
+.support-scope input.support-reply-toggle:checked ~ .support-resolved-box .support-reply-btn {
   display: none;
 }
 
 /* Suporte: conversa com lados diferentes (cliente a direita, suporte a esquerda), como no SAP */
-#suporte-card .support-msg-row {
+.support-scope .support-msg-row {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 20px;
 }
-#suporte-card .support-msg-row-cliente {
+.support-scope .support-msg-row-cliente {
   flex-direction: row-reverse;
 }
-#suporte-card .support-msg {
-  max-width: 78%;
-  padding: 14px 18px;
+.support-scope .support-msg {
+  width: 78%;
+  padding: 18px 22px;
   border: 1px solid #d6dbe3;
   border-radius: 6px;
   background: #ffffff;
 }
-#suporte-card .support-msg-meta {
+.support-scope .support-msg-meta {
   color: #5b6b7f;
   font-size: 13px;
   margin-bottom: 10px;
 }
-#suporte-card .support-msg-label {
+.support-scope .support-msg-label {
   font-weight: 700;
   margin-bottom: 10px;
 }
-#suporte-card .support-msg-body {
+.support-scope .support-msg-body {
   white-space: pre-line;
   line-height: 1.5;
 }
-#suporte-card .support-avatar {
+.support-scope .support-avatar {
   flex-shrink: 0;
   width: 36px;
   height: 36px;
@@ -1365,6 +1365,6 @@ label {
   font-weight: 600;
   font-size: 12px;
 }
-#suporte-card .support-msg-row-suporte .support-avatar {
+.support-scope .support-msg-row-suporte .support-avatar {
   background: #e5e7eb;
 }
