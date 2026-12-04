@@ -1342,6 +1342,15 @@ label {
   border-radius: 6px;
   background: #ffffff;
 }
+.support-scope .support-ticket-code {
+  color: #5b6b7f;
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+.support-scope .support-ticket-code strong {
+  color: #1f2937;
+  font-weight: 700;
+}
 .support-scope .support-msg-meta {
   color: #5b6b7f;
   font-size: 13px;

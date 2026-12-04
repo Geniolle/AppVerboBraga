@@ -291,7 +291,7 @@
           {% endif %}
 
           {% if support_selected_ticket %}
-          <p class="support-ticket-code"><strong>{{ support_selected_ticket.code }}</strong>{% if support_selected_ticket.created_by_name %} criado por {{ support_selected_ticket.created_by_name }}{% endif %}</p>
+          <p class="support-ticket-code"><strong>{{ support_selected_ticket.code }}</strong>{% if support_selected_messages %} atualizado em {{ support_selected_messages[-1].created_label }}{% endif %}{% if support_selected_ticket.created_by_name %} criado por {{ support_selected_ticket.created_by_name }}{% endif %}</p>
           <h3>{{ support_selected_ticket.subject }} <small>({{ support_selected_ticket.status_label }})</small></h3>
           <div class="support-conversation">
             {% for message in support_selected_messages %}
