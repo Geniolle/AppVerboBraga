@@ -145,6 +145,7 @@ def test_servicos_e_suporte_menu_has_casos_and_discussao_tabs():
     assert [(t.key, t.label, t.target) for t in tabs] == [
         ("casos", "Casos", "#suporte-card"),
         ("discussao", "Discussão", "#suporte-discussao-card"),
+        ("ligacoes", "Ligações", "#suporte-ligacoes-card"),
     ]
 
 

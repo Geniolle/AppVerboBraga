@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User, UserAccountStatus
 from appgenesis.models.entity_scoped import EntityUser
-from appgenesis.services.permissions import get_user_entity_permissions
+from appgenesis.services.permissions import get_user_entity_permissions, support_link_entity_ids_for_user
 
 def get_session_user_id(request: Request) -> int | None:
     raw_user_id = request.session.get("user_id")
@@ -16,6 +16,14 @@ def get_session_user_id(request: Request) -> int | None:
         return raw_user_id
     if isinstance(raw_user_id, str) and raw_user_id.isdigit():
         return int(raw_user_id)
+    return None
+
+def get_support_link_session_entity_id(request: Request) -> int | None:
+    raw_value = request.session.get("support_link_entity_id")
+    if isinstance(raw_value, int):
+        return raw_value
+    if isinstance(raw_value, str) and raw_value.isdigit():
+        return int(raw_value)
     return None
 
 def get_session_entity_id(request: Request) -> int | None:
@@ -57,6 +65,13 @@ def get_entity_context_for_user(
             return None
 
         if can_manage_tenant_structure:
+            return {
+                "id": int(selected_entity.id),
+                "name": selected_entity.name or "",
+                "logo_url": selected_entity.logo_url or "",
+            }
+
+        if entity_id in support_link_entity_ids_for_user(session, user_id):
             return {
                 "id": int(selected_entity.id),
                 "name": selected_entity.name or "",
@@ -158,6 +173,14 @@ def get_current_user(request: Request, session: Session) -> dict[str, Any] | Non
     if row is None or row.account_status != UserAccountStatus.ACTIVE.value:
         request.session.clear()
         return None
+
+    linked_session_entity_id = get_support_link_session_entity_id(request)
+    if linked_session_entity_id is not None and linked_session_entity_id not in support_link_entity_ids_for_user(
+        session, row.id
+    ):
+        request.session.pop("support_link_entity_id", None)
+        if get_session_entity_id(request) == linked_session_entity_id:
+            request.session.pop("entity_id", None)
 
     if request.session.get("entity_user_id") is not None and not _entity_user_matches_session(
         session, request, row.id, row.login_email

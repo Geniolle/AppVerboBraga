@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.config.settings import settings
 from appgenesis.models import Entity, MemberEntity, MemberEntityStatus, User
+from appgenesis.services.support_entity_links import active_link_entity_ids
 
 def owner_entity_exists(session: Session) -> bool:
     # ###################################################################################
@@ -68,6 +69,13 @@ def _get_user_linked_entity_ids(
         ordered_unique_ids.append(parsed_id)
     return ordered_unique_ids
 
+def support_link_entity_ids_for_user(session: Session, user_id: int) -> set[int]:
+    """Entidades legado com ligacao de suporte ativa, liberadas ao Owner. Vazio para os demais."""
+    if not user_has_owner_entity_membership(session, user_id):
+        return set()
+    return active_link_entity_ids(session)
+
+
 def get_user_entity_permissions(
     session: Session,
     user_id: int,
@@ -93,12 +101,17 @@ def get_user_entity_permissions(
         require_active_entity=True,
     )
     linked_entity_ids_set = set(linked_entity_ids)
+    support_link_ids = support_link_entity_ids_for_user(session, user_id)
 
     resolved_selected_entity_id: int | None = None
     if selected_entity_id is not None:
         selected_entity = session.get(Entity, selected_entity_id)
         if selected_entity is not None and selected_entity.is_active:
-            if can_manage_tenant_structure or selected_entity_id in linked_entity_ids_set:
+            if (
+                can_manage_tenant_structure
+                or selected_entity_id in linked_entity_ids_set
+                or selected_entity_id in support_link_ids
+            ):
                 resolved_selected_entity_id = int(selected_entity_id)
     if resolved_selected_entity_id is None and linked_entity_ids:
         resolved_selected_entity_id = linked_entity_ids[0]
@@ -111,6 +124,17 @@ def get_user_entity_permissions(
         )
         if first_active_entity_id is not None:
             resolved_selected_entity_id = int(first_active_entity_id)
+
+    # Owner dentro de entidade legado com ligacao de suporte ativa: so leitura, sem gestao do tenant.
+    support_read_only = (
+        resolved_selected_entity_id is not None
+        and resolved_selected_entity_id in support_link_ids
+        and resolved_selected_entity_id not in linked_entity_ids_set
+    )
+    if support_read_only:
+        can_manage_tenant_structure = False
+        can_create_legacy_entities = False
+        can_create_legacy_admin_users = False
 
     # allowed_structure_entity_ids: escopo estrutural do tenant.
     # Gestora do tenant vê todas as entidades para administração estrutural.
@@ -128,8 +152,10 @@ def get_user_entity_permissions(
     # Determinado pelas entidades onde o utilizador tem vínculo ativo,
     # independentemente de ser gestora do tenant.
     # A gestora do tenant NÃO acede automaticamente a dados operacionais das entidades Legado.
-    if linked_entity_ids_set:
-        allowed_data_entity_ids: set[int] = linked_entity_ids_set
+    if support_read_only:
+        allowed_data_entity_ids: set[int] = {int(resolved_selected_entity_id)}
+    elif linked_entity_ids_set:
+        allowed_data_entity_ids = linked_entity_ids_set
     elif resolved_selected_entity_id is not None:
         # Fallback para bootstrap gap ou utilizadores sem vínculo ativo
         allowed_data_entity_ids = {resolved_selected_entity_id}
@@ -143,6 +169,7 @@ def get_user_entity_permissions(
         "can_create_legacy_entities": bool(can_create_legacy_entities),
         "can_create_legacy_admin_users": bool(can_create_legacy_admin_users),
         "selected_entity_id": resolved_selected_entity_id,
+        "support_read_only": bool(support_read_only),
         "allowed_data_entity_ids": allowed_data_entity_ids,
         "allowed_structure_entity_ids": allowed_structure_entity_ids,
         # Aliases deprecated — mantidos para compatibilidade enquanto migração não é completa

@@ -35,3 +35,23 @@
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+/* Ligacoes de suporte: faixa de modo somente leitura (Owner dentro de entidade ligada). */
+.support-link-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 8px clamp(10px, 1.8vw, 24px) 0;
+  padding: 10px 14px;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 14px;
+}
+
+.support-link-banner form {
+  margin: 0;
+}
