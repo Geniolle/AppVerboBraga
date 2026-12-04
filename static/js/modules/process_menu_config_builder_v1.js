@@ -269,6 +269,11 @@
       baseItems = [
         { label: "Perfis", target: "#auth-profile-card" },
       ];
+    } else if (cleanMenuKey === "servicos_e_suporte") {
+      baseItems = [
+        { label: "Casos", target: "#suporte-card" },
+        { label: "Discussão", target: "#suporte-discussao-card" }
+      ];
     }
 
     if (!Array.isArray(baseItems)) {
@@ -278,7 +283,8 @@
     if (
       cleanMenuKey === "administrativo" ||
       cleanMenuKey === state.ESTRUTURAS_MENU_KEY_V1 ||
-      cleanMenuKey === "perfil_de_autorizacao"
+      cleanMenuKey === "perfil_de_autorizacao" ||
+      cleanMenuKey === "servicos_e_suporte"
     ) {
       return baseItems;
     }

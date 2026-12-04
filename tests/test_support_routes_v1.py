@@ -188,6 +188,28 @@ def test_redirect_returns_to_servicos_menu_without_admin_tab(env):
     assert "support_success" in query
 
 
+def test_servicos_create_returns_to_inicio_without_ticket_selected(env):
+    response = support_router_module.create_support_ticket_handler(
+        env.request,
+        subject="Novo",
+        category="Outro",
+        related_menu_key="",
+        body="Teste.",
+        return_menu="servicos_e_suporte",
+    )
+    assert "support_ticket" not in _query(response)
+    assert response.headers["location"].endswith("#suporte-card")
+
+
+def test_servicos_reply_returns_to_discussao(env):
+    ticket_id = _open_ticket(env)
+    response = support_router_module.reply_support_ticket_handler(
+        env.request, ticket_id=str(ticket_id), body="Ainda?", return_menu="servicos_e_suporte"
+    )
+    assert response.headers["location"].endswith("#suporte-discussao-card")
+    assert _query(response)["support_ticket"] == [str(ticket_id)]
+
+
 def test_unknown_return_menu_falls_back_to_administrativo(env):
     response = support_router_module.create_support_ticket_handler(
         env.request,

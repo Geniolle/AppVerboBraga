@@ -928,6 +928,9 @@ def new_user_page(
     if clean_target_from_query:
         initial_menu_target = clean_target_from_query
 
+    if resolved_menu == "servicos_e_suporte" and support_ticket:
+        initial_menu_target = "#suporte-discussao-card"
+
     if resolved_menu == MENU_MEU_PERFIL_KEY:
         initial_menu_target = "#perfil-pessoal-card"
 
