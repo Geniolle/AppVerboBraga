@@ -628,26 +628,37 @@ function getDynamicProcessLayoutConfig(setting, menuLabel, sectionLabel) {
           resolvedSectionLabel
         ).plural
   ).trim() || "registos";
-  const activeTitle = String(
-    setting && setting.process_record_active_title
-      ? setting.process_record_active_title
-      : `${toSentenceCaseText(pluralLabel) || "Registos"} ativos`
-  ).trim() || "Registos ativos";
-  const inactiveTitle = String(
-    setting && setting.process_record_inactive_title
-      ? setting.process_record_inactive_title
-      : `${toSentenceCaseText(pluralLabel) || "Registos"} inativos`
-  ).trim() || "Registos inativos";
-  const emptyActiveMessage = String(
-    setting && setting.process_record_empty_active_message
-      ? setting.process_record_empty_active_message
-      : `Sem ${pluralLabel} ativos.`
-  ).trim() || "Sem registos ativos.";
-  const emptyInactiveMessage = String(
-    setting && setting.process_record_empty_inactive_message
-      ? setting.process_record_empty_inactive_message
-      : `Sem ${pluralLabel} inativos.`
-  ).trim() || "Sem registos inativos.";
+  // Com aba (secao) selecionada, o titulo do card segue o nome da aba (ex.: "Reporte sala").
+  const hasTabTitle = Boolean(resolvedSectionLabel) && resolvedSectionLabel !== "Campos";
+  const tabTitleNoun = hasTabTitle ? toSentenceCaseText(resolvedSectionLabel) : "";
+  const activeTitle = hasTabTitle
+    ? `${tabTitleNoun} ativos`
+    : String(
+        setting && setting.process_record_active_title
+          ? setting.process_record_active_title
+          : `${toSentenceCaseText(pluralLabel) || "Registos"} ativos`
+      ).trim() || "Registos ativos";
+  const inactiveTitle = hasTabTitle
+    ? `${tabTitleNoun} inativos`
+    : String(
+        setting && setting.process_record_inactive_title
+          ? setting.process_record_inactive_title
+          : `${toSentenceCaseText(pluralLabel) || "Registos"} inativos`
+      ).trim() || "Registos inativos";
+  const emptyActiveMessage = hasTabTitle
+    ? `Sem ${tabTitleNoun} ativos.`
+    : String(
+        setting && setting.process_record_empty_active_message
+          ? setting.process_record_empty_active_message
+          : `Sem ${pluralLabel} ativos.`
+      ).trim() || "Sem registos ativos.";
+  const emptyInactiveMessage = hasTabTitle
+    ? `Sem ${tabTitleNoun} inativos.`
+    : String(
+        setting && setting.process_record_empty_inactive_message
+          ? setting.process_record_empty_inactive_message
+          : `Sem ${pluralLabel} inativos.`
+      ).trim() || "Sem registos inativos.";
   const rawListColumns = Array.isArray(setting && setting.process_list_columns)
     ? setting.process_list_columns
     : [];
