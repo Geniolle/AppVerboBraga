@@ -164,12 +164,12 @@ def test_log_records_opening_and_status_changes(db):
     assert [e["action"] for e in context["support_selected_events"]] == ["aberto", "estado"]
 
 
-def test_closed_ticket_goes_to_casos_inativos(db):
+def test_resolved_ticket_goes_to_casos_inativos(db):
     from appgenesis.services.support_tickets import build_support_context, change_support_ticket_status
 
     ticket_id = _open(db, 1)
     row = get_support_ticket(db, ticket_id=ticket_id, entity_id=None)
-    change_support_ticket_status(db, ticket=row, status="fechado", actor_user_id=1, actor_name="Owner")
+    change_support_ticket_status(db, ticket=row, status="resolvido", actor_user_id=1, actor_name="Owner")
     db.commit()
     context = build_support_context(db, entity_id=None, is_owner=True, selected_ticket_id=None)
     assert [t["id"] for t in context["support_inactive_tickets"]] == [ticket_id]
