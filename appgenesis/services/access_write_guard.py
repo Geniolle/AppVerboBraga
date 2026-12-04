@@ -8,6 +8,7 @@ Sempre ativo, para todos os utilizadores (incluindo o Owner).
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fastapi import Request
@@ -72,11 +73,16 @@ def write_denied_for_path(request: Request, menu_key: str, required_any: tuple[s
 
 # Com ligacao de suporte ativa, o Owner so le a entidade liberada. Estas rotas continuam permitidas.
 SUPPORT_LINK_WRITE_ALLOWLIST: tuple[str, ...] = ("/users/support/links/sair", "/logout")
+SUPPORT_LINK_OPEN_PATH_RE = re.compile(r"^/users/support/links/\d+/abrir$")
+
+
+def _support_link_write_allowed(path: str) -> bool:
+    return path in SUPPORT_LINK_WRITE_ALLOWLIST or SUPPORT_LINK_OPEN_PATH_RE.match(path) is not None
 
 
 async def access_write_guard_middleware(request: Request, call_next: Any):
     if request.method == "POST":
-        if request.session.get("support_link_entity_id") is not None and request.url.path not in SUPPORT_LINK_WRITE_ALLOWLIST:
+        if request.session.get("support_link_entity_id") is not None and not _support_link_write_allowed(request.url.path):
             return HTMLResponse(
                 "<!doctype html><meta charset='utf-8'><title>Somente leitura</title>"
                 "<p>Acesso de suporte em modo somente leitura. Saia da entidade para alterar dados.</p>",

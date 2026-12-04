@@ -181,6 +181,9 @@ def get_current_user(request: Request, session: Session) -> dict[str, Any] | Non
         request.session.pop("support_link_entity_id", None)
         if get_session_entity_id(request) == linked_session_entity_id:
             request.session.pop("entity_id", None)
+    elif linked_session_entity_id is not None and get_session_entity_id(request) != linked_session_entity_id:
+        # Ligacao ativa manda na entidade selecionada (evita entidade do proprio Owner com flag de suporte).
+        request.session["entity_id"] = linked_session_entity_id
 
     if request.session.get("entity_user_id") is not None and not _entity_user_matches_session(
         session, request, row.id, row.login_email

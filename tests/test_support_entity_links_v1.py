@@ -190,3 +190,12 @@ def test_support_read_only_owner_sees_all_menus_with_view_only(db, monkeypatch):
     assert access_filter.resolve_allowed_menu_keys_v1(db, entity_id=1, user_system_type="owner", user_id=user.id) == set(keys)
     actions = access_filter.resolve_menu_actions_map_v1(db, entity_id=1, user_system_type="owner", menu_keys=keys, user_id=user.id)
     assert all(actions[k] == frozenset({"exibir"}) for k in keys)
+
+
+def test_read_only_owner_can_open_another_linked_entity_without_leaving():
+    from appgenesis.services.access_write_guard import _support_link_write_allowed
+
+    assert _support_link_write_allowed("/users/support/links/2/abrir") is True
+    assert _support_link_write_allowed("/users/support/links/sair") is True
+    assert _support_link_write_allowed("/users/support/links/2/encerrar") is False
+    assert _support_link_write_allowed("/users/profile/process-data") is False
