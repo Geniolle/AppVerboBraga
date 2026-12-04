@@ -254,7 +254,10 @@
                 </select>
               </label>
               <label>Descrição <textarea name="body" rows="5" maxlength="5000" required></textarea></label>
-              <button type="submit">Enviar solicitação</button>
+              <div class="form-action-row">
+                <button type="submit" class="action-btn">Enviar</button>
+                <button type="button" class="action-btn-cancel" data-support-new-cancel>Cancelar</button>
+              </div>
             </form>
           </div>
           {% endif %}
@@ -2784,6 +2787,7 @@
   <script src="/static/js/modules/process_subsequent_fields_manager_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/process_shell_runtime_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/appgenesis_cancel_controller_v1.js?v={{ asset_version }}"></script>
+  <script src="/static/js/modules/support_new_cancel_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/top_submenu_runtime_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/process_keys_registry_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/process_reference_registry_v1.js?v={{ asset_version }}"></script>
