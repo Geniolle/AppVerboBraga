@@ -161,7 +161,7 @@
             <p>{{ support_entity_unread_count }} solicitação(ões) com resposta nova.</p>
             <ul>
               {% for ticket in support_tickets if ticket.entity_unread %}
-              <li><a href="/users/new?menu=servicos_e_suporte&amp;support_ticket={{ ticket.id }}#suporte-card">{{ ticket.subject }}</a> ({{ ticket.status_label }})</li>
+              <li><a href="/users/new?menu=servicos_e_suporte&amp;support_ticket={{ ticket.id }}#suporte-discussao-card">{{ ticket.subject }}</a> ({{ ticket.status_label }})</li>
               {% endfor %}
             </ul>
           </div>
@@ -206,8 +206,10 @@
 
         <section id="suporte-card" class="card entity-panel-card" data-menu-scope="administrativo,servicos_e_suporte" {% if initial_menu not in ['administrativo', 'servicos_e_suporte'] or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
           <h2>Suporte{% if support_is_owner and support_owner_unread_count %} <span class="support-unread-badge">{{ support_owner_unread_count }} não lida(s)</span>{% endif %}</h2>
+          {% if initial_menu_target != '#suporte-discussao-card' %}
           {% if support_success %}<p class="profile-success">{{ support_success }}</p>{% endif %}
           {% if support_error %}<p class="profile-error">{{ support_error }}</p>{% endif %}
+          {% endif %}
 
           {% if not support_is_owner %}
           <h3>Nova solicitação</h3>
@@ -238,7 +240,7 @@
               {% for ticket in support_tickets %}
               <tr>
                 {% if support_is_owner %}<td>{{ ticket.entity_name }} ({{ ticket.entity_number }})</td>{% endif %}
-                <td><a href="/users/new?menu={{ initial_menu }}{% if initial_menu == 'administrativo' %}&amp;admin_tab=suporte{% endif %}&amp;support_ticket={{ ticket.id }}#suporte-card">{{ ticket.subject }}</a></td>
+                <td><a href="/users/new?menu={{ initial_menu }}{% if initial_menu == 'administrativo' %}&amp;admin_tab=suporte{% endif %}&amp;support_ticket={{ ticket.id }}#{% if initial_menu == 'administrativo' %}suporte-card{% else %}suporte-discussao-card{% endif %}">{{ ticket.subject }}</a></td>
                 <td>{{ ticket.category }}</td>
                 <td>{{ ticket.status_label }}</td>
                 <td>{{ ticket.last_message_at }}</td>
@@ -249,6 +251,14 @@
           </table>
           {% else %}
           <p class="empty">Sem solicitações.</p>
+          {% endif %}
+        </section>
+
+        <section id="suporte-discussao-card" class="card entity-panel-card" data-menu-scope="administrativo,servicos_e_suporte" {% if not ((initial_menu == 'servicos_e_suporte' and initial_menu_target == '#suporte-discussao-card') or (initial_menu == 'administrativo' and initial_menu_target == '#suporte-card' and support_selected_ticket)) %}style="display: none;"{% endif %}>
+          <h2>Discussão</h2>
+          {% if initial_menu_target == '#suporte-discussao-card' %}
+          {% if support_success %}<p class="profile-success">{{ support_success }}</p>{% endif %}
+          {% if support_error %}<p class="profile-error">{{ support_error }}</p>{% endif %}
           {% endif %}
 
           {% if support_selected_ticket %}
@@ -312,6 +322,8 @@
             <button type="submit">Atualizar estado</button>
           </form>
           {% endif %}
+          {% else %}
+          <p class="empty">Selecione uma solicitação na aba Início.</p>
           {% endif %}
         </section>
 
