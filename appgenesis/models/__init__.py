@@ -43,6 +43,9 @@ if TYPE_CHECKING:
 __all__ = [
     "Base",
     "EntityMember",
+    "EntityMemberFieldValue",
+    "EntityMenu",
+    "EntityMenuField",
     "EntitySequence",
     "EntityUser",
     "EntityUserRole",
