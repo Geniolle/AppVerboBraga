@@ -1277,3 +1277,26 @@ label {
   border-left: 4px solid #d92d20;
   background: #fef3f2;
 }
+
+/* Suporte: resposta oculta em Resolvido, aberta pelo botao Responder (sem JS) */
+#suporte-card input.support-reply-toggle {
+  display: none;
+}
+#suporte-card .support-resolved-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#suporte-card .support-reply-btn {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#suporte-card form.support-reply-collapsed {
+  display: none;
+}
+#suporte-card input.support-reply-toggle:checked ~ form.support-reply-collapsed {
+  display: block;
+}

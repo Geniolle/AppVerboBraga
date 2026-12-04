@@ -274,19 +274,29 @@
           <p class="support-closed">Pedido fechado. Não pode mais ser reaberto.</p>
           {% else %}
           {% if not support_is_owner and support_selected_ticket.status == 'resolvido' %}
+          <input type="checkbox" id="support-reply-toggle" class="support-reply-toggle">
           <div class="support-resolved-box">
             <p>Solicitação resolvida. Confirme até {{ support_selected_ticket.deadline_label }} ou responda para continuar.</p>
-            <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/confirm" class="profile-edit-form">
-              <input type="hidden" name="return_menu" value="{{ initial_menu }}">
-              <button type="submit">Confirmar</button>
-            </form>
+            <div class="support-resolved-actions">
+              <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/confirm" class="profile-edit-form">
+                <input type="hidden" name="return_menu" value="{{ initial_menu }}">
+                <button type="submit">Confirmar</button>
+              </form>
+              <label for="support-reply-toggle" class="support-reply-btn">Responder</label>
+            </div>
           </div>
-          {% endif %}
+          <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/messages" class="profile-edit-form support-reply-form support-reply-collapsed">
+            <input type="hidden" name="return_menu" value="{{ initial_menu }}">
+            <label>Responder <textarea name="body" rows="3" maxlength="5000" required></textarea></label>
+            <button type="submit">Responder</button>
+          </form>
+          {% else %}
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/messages" class="profile-edit-form">
             <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Responder <textarea name="body" rows="3" maxlength="5000" required></textarea></label>
-            <button type="submit">{% if not support_is_owner and support_selected_ticket.status == 'resolvido' %}Responder{% else %}Enviar{% endif %}</button>
+            <button type="submit">Enviar</button>
           </form>
+          {% endif %}
           {% endif %}
           {% if support_is_owner %}
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/status" class="profile-edit-form">
