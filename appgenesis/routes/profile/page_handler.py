@@ -1411,6 +1411,7 @@ def new_user_page(
         "current_user": current_user,
         "current_user_is_admin": current_user_is_entity_admin,
         "current_user_is_owner_admin": current_user_is_admin,
+        "current_entity_number": selected_entity_number or "",
         "user_personal_data": user_personal_data,
         "entity_success": entity_success or "",
         "entity_error": entity_error or "",

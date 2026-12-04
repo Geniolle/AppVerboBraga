@@ -38,7 +38,7 @@
 
 {% block body %}
 {# Acoes em falta no menu ativo (CSS esconde os botoes). O JS troca estas marcas ao mudar de menu sem recarregar. #}
-<div id="appgenesis-current-user-v1" data-full-name="{{ (user_personal_data.full_name if user_personal_data else '') or '' }}" hidden></div>
+<div id="appgenesis-current-user-v1" data-full-name="{{ (user_personal_data.full_name if user_personal_data else '') or '' }}" data-entity-number="{{ current_entity_number or '' }}" hidden></div>
 {% if support_link_entity_name %}
 <div class="support-link-banner" role="status">
   <span>Acesso de suporte: visualizando <strong>{{ support_link_entity_name }}</strong> em modo somente leitura.</span>
