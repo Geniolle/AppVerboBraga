@@ -193,7 +193,7 @@
           </div>
         </section>
 
-        <section id="suporte-card" class="card entity-panel-card" data-menu-scope="administrativo" {% if initial_menu != 'administrativo' or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
+        <section id="suporte-card" class="card entity-panel-card" data-menu-scope="administrativo,servicos_e_suporte" {% if initial_menu not in ['administrativo', 'servicos_e_suporte'] or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
           <h2>Suporte{% if support_is_owner and support_owner_unread_count %} <span class="support-unread-badge">{{ support_owner_unread_count }} não lida(s)</span>{% endif %}</h2>
           {% if support_success %}<p class="profile-success">{{ support_success }}</p>{% endif %}
           {% if support_error %}<p class="profile-error">{{ support_error }}</p>{% endif %}
@@ -201,6 +201,7 @@
           {% if not support_is_owner %}
           <h3>Nova solicitação</h3>
           <form method="post" action="/users/support/tickets" class="profile-edit-form">
+            <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Assunto <input type="text" name="subject" maxlength="200" required></label>
             <label>Categoria
               <select name="category" required>
@@ -226,7 +227,7 @@
               {% for ticket in support_tickets %}
               <tr>
                 {% if support_is_owner %}<td>{{ ticket.entity_name }} ({{ ticket.entity_number }})</td>{% endif %}
-                <td><a href="/users/new?menu=administrativo&amp;admin_tab=suporte&amp;support_ticket={{ ticket.id }}#suporte-card">{{ ticket.subject }}</a></td>
+                <td><a href="/users/new?menu={{ initial_menu }}{% if initial_menu == 'administrativo' %}&amp;admin_tab=suporte{% endif %}&amp;support_ticket={{ ticket.id }}#suporte-card">{{ ticket.subject }}</a></td>
                 <td>{{ ticket.category }}</td>
                 <td>{{ ticket.status_label }}</td>
                 <td>{{ ticket.last_message_at }}</td>
@@ -250,11 +251,13 @@
             {% endfor %}
           </div>
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/messages" class="profile-edit-form">
+            <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Responder <textarea name="body" rows="3" maxlength="5000" required></textarea></label>
             <button type="submit">Enviar</button>
           </form>
           {% if support_is_owner %}
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/status" class="profile-edit-form">
+            <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Estado
               <select name="status">
                 {% for value, label in support_status_options %}<option value="{{ value }}"{% if value == support_selected_ticket.status %} selected{% endif %}>{{ label }}</option>{% endfor %}

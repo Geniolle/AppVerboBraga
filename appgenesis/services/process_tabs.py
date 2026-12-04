@@ -520,6 +520,10 @@ def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str,
         return [
             ProcessTabConfig("perfis", "Perfis", "#auth-profile-card", "list"),
         ]
+    elif clean_menu == "servicos_e_suporte":
+        return [
+            ProcessTabConfig("discussao", "Discussão", "#suporte-card", "custom"),
+        ]
 
     # 2. Dynamic processes sections resolution (e.g. from header options)
     for setting in sidebar_menu_settings:
