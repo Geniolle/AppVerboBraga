@@ -1305,3 +1305,39 @@ label {
 #suporte-card input.support-reply-toggle:checked ~ .support-resolved-box .support-reply-btn {
   display: none;
 }
+
+/* Suporte: conversa com lados diferentes (cliente a direita, suporte a esquerda), como no SAP */
+#suporte-card .support-msg-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+#suporte-card .support-msg-row-cliente {
+  flex-direction: row-reverse;
+}
+#suporte-card .support-msg {
+  max-width: 78%;
+  padding: 12px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+}
+#suporte-card .support-msg-row-cliente .support-msg {
+  background: #f0f7ff;
+}
+#suporte-card .support-avatar {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #dbeafe;
+  font-weight: 600;
+  font-size: 12px;
+}
+#suporte-card .support-msg-row-suporte .support-avatar {
+  background: #e5e7eb;
+}
