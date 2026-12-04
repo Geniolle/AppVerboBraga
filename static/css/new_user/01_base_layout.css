@@ -1244,3 +1244,36 @@ label {
   font-weight: 500;
 }
 
+
+/* Suporte: icone de novidades no cabecalho e aviso no Home */
+.support-alert-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.support-alert-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.support-home-alert {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-left: 4px solid #d92d20;
+  background: #fef3f2;
+}
