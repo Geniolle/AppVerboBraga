@@ -27,3 +27,8 @@ def test_sidebar_hidden_on_mobile_beats_modern_sidebar_display_flex():
     assert "display: none !important" in css
     assert "@media (max-width: 640px)" in css
     assert ".layout {\n    grid-template-columns: minmax(0, 1fr) !important;" in css
+
+
+def test_support_link_banner_style_exists():
+    css = CSS.read_text(encoding="utf-8")
+    assert ".support-link-banner" in css

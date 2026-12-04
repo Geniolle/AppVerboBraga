@@ -9,8 +9,15 @@ from fastapi.responses import RedirectResponse
 from starlette import status
 
 from appgenesis.db.session import SessionLocal
-from appgenesis.services.permissions import get_user_entity_permissions
-from appgenesis.services.session import get_current_user, get_session_entity_id
+from appgenesis.models import Entity
+from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1, support_link_entity_ids_for_user
+from appgenesis.services.session import get_current_user, get_session_entity_id, set_session_entity_context
+from appgenesis.services.support_entity_links import (
+    close_entity_link,
+    create_entity_link,
+    get_active_entity_link_by_id,
+    record_owner_open,
+)
 from appgenesis.services.support_tickets import (
     add_support_message,
     create_support_ticket,
@@ -194,3 +201,104 @@ def confirm_support_ticket_handler(
             return _redirect(row.id, error=str(error), menu=menu, discussion=True)
         session.commit()
     return _redirect(ticket_id, success="Pedido confirmado e fechado.", menu=menu, discussion=True)
+
+
+SUPPORT_LINKS_ANCHOR = "#suporte-ligacoes-card"
+
+
+def _links_redirect(success: str = "", error: str = "") -> RedirectResponse:
+    query: dict[str, str] = {"menu": "servicos_e_suporte"}
+    if success:
+        query["support_success"] = success
+    if error:
+        query["support_error"] = error
+    return RedirectResponse(
+        url="/users/new?" + urlencode(query) + SUPPORT_LINKS_ANCHOR,
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/users/support/links")
+def create_support_link_handler(request: Request, days: str = Form("")) -> RedirectResponse:
+    with SessionLocal() as session:
+        user = get_current_user(request, session)
+        if user is None:
+            return _login_redirect()
+        entity_id = get_session_entity_id(request)
+        if entity_id is None or not is_entity_admin_v1(session, user["id"], user["login_email"], entity_id):
+            return _links_redirect(error="Somente o administrador da entidade pode liberar o acesso.")
+        try:
+            create_entity_link(
+                session,
+                entity_id=entity_id,
+                days=days,
+                actor_user_id=user["id"],
+                actor_name=user.get("full_name") or user["login_email"],
+            )
+        except ValueError as error:
+            session.rollback()
+            return _links_redirect(error=str(error))
+        session.commit()
+    return _links_redirect(success="Acesso ao suporte Genesis liberado.")
+
+
+@router.post("/users/support/links/{link_id}/encerrar")
+def close_support_link_handler(request: Request, link_id: str) -> RedirectResponse:
+    with SessionLocal() as session:
+        user = get_current_user(request, session)
+        if user is None:
+            return _login_redirect()
+        entity_id = get_session_entity_id(request)
+        if entity_id is None or not is_entity_admin_v1(session, user["id"], user["login_email"], entity_id):
+            return _links_redirect(error="Somente o administrador da entidade pode encerrar o acesso.")
+        if not link_id.isdigit():
+            return _links_redirect(error="Ligação não encontrada.")
+        try:
+            close_entity_link(
+                session,
+                entity_id=entity_id,
+                link_id=int(link_id),
+                actor_user_id=user["id"],
+                actor_name=user.get("full_name") or user["login_email"],
+            )
+        except ValueError as error:
+            session.rollback()
+            return _links_redirect(error=str(error))
+        session.commit()
+    return _links_redirect(success="Acesso encerrado.")
+
+
+@router.post("/users/support/links/{link_id}/abrir")
+def open_support_link_handler(request: Request, link_id: str) -> RedirectResponse:
+    with SessionLocal() as session:
+        user = get_current_user(request, session)
+        if user is None:
+            return _login_redirect()
+        if not link_id.isdigit():
+            return _links_redirect(error="Ligação não encontrada.")
+        link = get_active_entity_link_by_id(session, link_id=int(link_id))
+        if link is None or int(link.entity_id) not in support_link_entity_ids_for_user(session, user["id"]):
+            return _links_redirect(error="Esta ligação não está ativa.")
+        entity = session.get(Entity, int(link.entity_id))
+        set_session_entity_context(
+            request,
+            {"id": int(entity.id), "name": entity.name or "", "logo_url": entity.logo_url or ""},
+        )
+        request.session["support_link_entity_id"] = int(entity.id)
+        record_owner_open(
+            session,
+            link=link,
+            actor_user_id=user["id"],
+            actor_name=user.get("full_name") or user["login_email"],
+        )
+        session.commit()
+    return RedirectResponse(url="/users/new?menu=home", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/users/support/links/sair")
+def exit_support_link_handler(request: Request) -> RedirectResponse:
+    request.session.pop("support_link_entity_id", None)
+    request.session.pop("entity_id", None)
+    request.session.pop("entity_name", None)
+    request.session.pop("entity_logo_url", None)
+    return RedirectResponse(url="/users/new?menu=home", status_code=status.HTTP_303_SEE_OTHER)

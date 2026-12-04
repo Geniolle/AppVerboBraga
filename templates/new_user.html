@@ -39,6 +39,14 @@
 {% block body %}
 {# Acoes em falta no menu ativo (CSS esconde os botoes). O JS troca estas marcas ao mudar de menu sem recarregar. #}
 <div id="appgenesis-current-user-v1" data-full-name="{{ (user_personal_data.full_name if user_personal_data else '') or '' }}" hidden></div>
+{% if support_link_entity_name %}
+<div class="support-link-banner" role="status">
+  <span>Acesso de suporte: visualizando <strong>{{ support_link_entity_name }}</strong> em modo somente leitura.</span>
+  <form method="post" action="/users/support/links/sair">
+    <button type="submit" class="action-btn-cancel">Sair da entidade</button>
+  </form>
+</div>
+{% endif %}
 <div id="appgenesis-menu-access-marks-v1" hidden>{% for _missing_action in (menu_missing_actions or []) %}<span class="access-no-{{ _missing_action }}" hidden></span>{% endfor %}</div>
 <script id="appgenesis-menu-missing-actions-v1" type="application/json">{{ (menu_missing_actions_by_menu or {})|tojson }}</script>
   <div class="layout">
@@ -293,6 +301,84 @@
             <p class="empty">Sem casos inativos.</p>
             {% endif %}
           </div>
+        </section>
+
+        <section id="suporte-ligacoes-card" class="card entity-panel-card support-scope" data-menu-scope="servicos_e_suporte" {% if not (initial_menu == 'servicos_e_suporte' and initial_menu_target == '#suporte-ligacoes-card') %}style="display: none;"{% endif %}>
+          <h3>Ligações</h3>
+          {% if support_success %}<p class="profile-success">{{ support_success }}</p>{% endif %}
+          {% if support_error %}<p class="profile-error">{{ support_error }}</p>{% endif %}
+          {% if links_is_owner %}
+          <p>Entidades legado e o acesso liberado ao suporte Genesis. Ao abrir uma entidade com ligação ativa, você vê os menus e dados dela em modo somente leitura.</p>
+          <div class="support-casos-table-wrap">
+            <table>
+              <thead>
+                <tr><th>Entidade</th><th>Nº</th><th>Estado</th><th>Expira em</th><th>Ações</th></tr>
+              </thead>
+              <tbody>
+                {% for item in links_owner_entities %}
+                <tr>
+                  <td>{{ item.entity_name }}</td>
+                  <td>{{ item.entity_number }}</td>
+                  <td>{{ item.link.state_label if item.link else 'Sem ligação' }}</td>
+                  <td>{{ item.link.expires_at if item.link else '-' }}</td>
+                  <td>
+                    {% if item.can_open %}
+                    <form method="post" action="/users/support/links/{{ item.link_id }}/abrir">
+                      <button type="submit" class="action-btn">Abrir entidade</button>
+                    </form>
+                    {% else %}-{% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          {% if links_active %}
+          <p>Acesso ao suporte Genesis liberado até <strong>{{ links_active.expires_at }}</strong> ({{ links_active.days }} dia(s)).</p>
+          {% else %}
+          <p>Nenhuma ligação ativa. Para o suporte Genesis acessar esta entidade, libere o acesso abaixo.</p>
+          {% endif %}
+          {% if links_can_manage %}
+          <div class="form-action-row">
+            {% if not links_active %}
+            <form method="post" action="/users/support/links">
+              <label for="support-link-days">Prazo (dias)</label>
+              <select id="support-link-days" name="days">
+                {% for day in range(1, links_max_days + 1) %}
+                <option value="{{ day }}" {% if day == links_default_days %}selected{% endif %}>{{ day }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="action-btn">Liberar acesso</button>
+            </form>
+            {% else %}
+            <form method="post" action="/users/support/links/{{ links_active.id }}/encerrar">
+              <button type="submit" class="action-btn-cancel">Encerrar acesso</button>
+            </form>
+            {% endif %}
+          </div>
+          {% endif %}
+          <div class="support-casos-table-wrap">
+            <table>
+              <thead>
+                <tr><th>Prazo</th><th>Concedida por</th><th>Estado</th><th>Expira em</th><th>Encerrada em</th></tr>
+              </thead>
+              <tbody>
+                {% for link in links_entity_items %}
+                <tr>
+                  <td>{{ link.days }} dia(s)</td>
+                  <td>{{ link.granted_by_name }}</td>
+                  <td>{{ link.state_label }}</td>
+                  <td>{{ link.expires_at }}</td>
+                  <td>{{ link.closed_at or '-' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5">Sem ligações.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% endif %}
         </section>
 
         <section id="suporte-discussao-card" class="card entity-panel-card support-scope" data-menu-scope="administrativo,servicos_e_suporte" {% if not ((initial_menu == 'servicos_e_suporte' and initial_menu_target == '#suporte-discussao-card') or (initial_menu == 'administrativo' and initial_menu_target == '#suporte-card' and support_selected_ticket)) %}style="display: none;"{% endif %}>

@@ -70,8 +70,18 @@ def write_denied_for_path(request: Request, menu_key: str, required_any: tuple[s
         return not any(action in actions for action in required_any)
 
 
+# Com ligacao de suporte ativa, o Owner so le a entidade liberada. Estas rotas continuam permitidas.
+SUPPORT_LINK_WRITE_ALLOWLIST: tuple[str, ...] = ("/users/support/links/sair", "/logout")
+
+
 async def access_write_guard_middleware(request: Request, call_next: Any):
     if request.method == "POST":
+        if request.session.get("support_link_entity_id") is not None and request.url.path not in SUPPORT_LINK_WRITE_ALLOWLIST:
+            return HTMLResponse(
+                "<!doctype html><meta charset='utf-8'><title>Somente leitura</title>"
+                "<p>Acesso de suporte em modo somente leitura. Saia da entidade para alterar dados.</p>",
+                status_code=403,
+            )
         rule = write_rule_for_path(request.url.path)
         if rule and write_denied_for_path(request, rule[0], rule[1]):
             return HTMLResponse(

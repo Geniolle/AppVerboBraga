@@ -71,6 +71,7 @@ from appgenesis.services.page import (
 )
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 from appgenesis.services.support_tickets import build_support_context
+from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
 from appgenesis.services.session import get_current_user, get_session_entity_id
@@ -1377,6 +1378,17 @@ def new_user_page(
         entity_id=selected_entity_id,
         is_owner=bool(entity_permissions.get("can_manage_tenant_structure")),
         selected_ticket_id=support_ticket,
+    )
+    support_context_v1.update(
+        build_entity_links_context(
+            session,
+            entity_id=selected_entity_id,
+            is_owner=bool(entity_permissions.get("can_manage_tenant_structure")),
+            can_manage_links=bool(current_user_is_entity_admin) and not bool(entity_permissions.get("support_read_only")),
+        )
+    )
+    support_context_v1["support_link_entity_name"] = (
+        request.session.get("entity_name", "") if request.session.get("support_link_entity_id") is not None else ""
     )
     context = {
         "request": request,

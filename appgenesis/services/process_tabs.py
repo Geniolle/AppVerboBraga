@@ -524,6 +524,7 @@ def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str,
         return [
             ProcessTabConfig("casos", "Casos", "#suporte-card", "custom"),
             ProcessTabConfig("discussao", "Discussão", "#suporte-discussao-card", "custom"),
+            ProcessTabConfig("ligacoes", "Ligações", "#suporte-ligacoes-card", "custom"),
         ]
 
     # 2. Dynamic processes sections resolution (e.g. from header options)
