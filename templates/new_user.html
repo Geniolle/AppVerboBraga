@@ -214,8 +214,8 @@
                 {% set _ticket_href = "/users/new?menu=servicos_e_suporte&support_ticket=" ~ ticket.id ~ "#suporte-discussao-card" %}
                 <tr>
                   {% if support_is_owner %}<td>{{ ticket.entity_name }} ({{ ticket.entity_number }})</td>{% endif %}
-                  <td>{{ ticket.code }}</td>
-                  <td><a href="{{ _ticket_href }}">{{ ticket.subject }}</a></td>
+                  <td><a href="{{ _ticket_href }}">{{ ticket.code }}</a></td>
+                  <td>{{ ticket.subject }}</td>
                   <td>{{ ticket.category }}</td>
                   <td>{{ ticket.status_label }}</td>
                   <td>{{ ticket.last_message_at }}</td>
