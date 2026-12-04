@@ -33,6 +33,7 @@ from appgenesis.models import (
     UserAccountStatus,
 )
 from appgenesis.repositories import user_repository as users_repo
+from appgenesis.services.support_account import is_support_account_email
 
 from appgenesis.routes.users.router import router
 from appgenesis.routes.users.helpers import (
@@ -146,6 +147,18 @@ def update_user(
         )
 
         user = users_repo.get_user_scoped(session, parsed_user_id, selected_entity_id, entity_permissions)
+        if user is not None and is_support_account_email(user.login_email):
+            return RedirectResponse(
+                url=build_return_url_v1(
+                    return_menu=return_menu,
+                    return_admin_tab=return_admin_tab,
+                    error="A conta de suporte Genesis não pode ser editada.",
+                    default_menu="administrativo",
+                    default_admin_tab="utilizador",
+                    default_hash="#create-user-card",
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
         if user is None:
             return RedirectResponse(
                 url=build_return_url_v1(

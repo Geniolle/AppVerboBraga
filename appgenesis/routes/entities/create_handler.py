@@ -27,6 +27,7 @@ from appgenesis.services.entities import (
     validate_entity_required_fields_v1,
 )
 from appgenesis.services.navigation_context import build_return_url_v1
+from appgenesis.services.support_account import ensure_support_account
 from appgenesis.services.page import (
     build_users_new_url,
     get_entity_edit_defaults,
@@ -269,6 +270,7 @@ def create_entity(
 
         try:
             session.flush()
+            ensure_support_account(session, entity)
             created_entity_number = entity.entity_number
             session.commit()
         except IntegrityError:
