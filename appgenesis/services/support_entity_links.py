@@ -205,14 +205,18 @@ def record_owner_open(
     link: SupportEntityLink,
     actor_user_id: Optional[int],
     actor_name: str,
+    support_login: str = "",
 ) -> None:
+    detail = "Owner abriu a entidade"
+    if support_login:
+        detail += f" via conta de suporte {support_login}"
     _add_event(
         session,
         link,
         actor_user_id=actor_user_id,
         actor_name=actor_name,
         action="aberta_pelo_owner",
-        detail="Owner abriu a entidade",
+        detail=detail,
     )
     session.flush()
 

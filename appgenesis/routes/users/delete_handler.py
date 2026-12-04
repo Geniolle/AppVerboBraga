@@ -9,8 +9,9 @@ from appgenesis.services.auth import is_admin_user
 from appgenesis.services.navigation_context import build_return_url_v1
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.session import get_current_user, get_session_entity_id
-from appgenesis.models import UserAccountStatus
+from appgenesis.models import User, UserAccountStatus
 from appgenesis.repositories import user_repository as users_repo
+from appgenesis.services.support_account import is_support_account_email
 
 from appgenesis.routes.users.router import router
 from appgenesis.routes.users.helpers import _ensure_not_last_active_admin_for_member
@@ -66,6 +67,20 @@ def delete_user(
             current_user["login_email"],
             selected_entity_id,
         )
+
+        target_account = session.get(User, parsed_user_id)
+        if target_account is not None and is_support_account_email(target_account.login_email):
+            return RedirectResponse(
+                url=build_return_url_v1(
+                    return_menu=return_menu,
+                    return_admin_tab=return_admin_tab,
+                    error="A conta de suporte Genesis não pode ser eliminada.",
+                    default_menu="administrativo",
+                    default_admin_tab="utilizador",
+                    default_hash="#create-user-card",
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
 
         if parsed_user_id == int(current_user["id"]):
             return RedirectResponse(

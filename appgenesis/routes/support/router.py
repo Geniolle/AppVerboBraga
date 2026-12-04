@@ -11,6 +11,7 @@ from starlette import status
 from appgenesis.db.session import SessionLocal
 from appgenesis.models import Entity
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1, support_link_entity_ids_for_user
+from appgenesis.services.support_account import get_support_account
 from appgenesis.services.session import get_current_user, get_session_entity_id, set_session_entity_context
 from appgenesis.services.support_entity_links import (
     close_entity_link,
@@ -285,11 +286,13 @@ def open_support_link_handler(request: Request, link_id: str) -> RedirectRespons
             {"id": int(entity.id), "name": entity.name or "", "logo_url": entity.logo_url or ""},
         )
         request.session["support_link_entity_id"] = int(entity.id)
+        support_account = get_support_account(session, int(entity.id))
         record_owner_open(
             session,
             link=link,
             actor_user_id=user["id"],
             actor_name=user.get("full_name") or user["login_email"],
+            support_login=support_account.login_email if support_account is not None else "",
         )
         session.commit()
     return RedirectResponse(url="/users/new?menu=home", status_code=status.HTTP_303_SEE_OTHER)
