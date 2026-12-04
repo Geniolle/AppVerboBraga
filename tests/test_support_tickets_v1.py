@@ -1,0 +1,124 @@
+"""Suporte: entidade abre e responde; Owner ve todas, responde e altera estado; escopo por entidade."""
+
+from __future__ import annotations
+
+import pytest
+from sqlalchemy import create_engine, event
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from appgenesis.models import Base, Entity
+from appgenesis.services.support_tickets import (
+    add_support_message,
+    count_entity_unread,
+    count_owner_unread,
+    create_support_ticket,
+    get_support_ticket,
+    list_support_tickets,
+    mark_support_ticket_read,
+    set_support_ticket_status,
+)
+
+
+@pytest.fixture()
+def db():
+    engine = create_engine("sqlite://")
+
+    @event.listens_for(engine, "connect")
+    def _enable_fk(dbapi_conn, _record):
+        dbapi_conn.execute("PRAGMA foreign_keys=ON")
+
+    Base.metadata.create_all(engine)
+    session = Session(engine)
+    session.add_all([Entity(id=1, name="Verbo Braga", is_active=True), Entity(id=2, name="Outra", is_active=True)])
+    session.commit()
+    yield session
+    session.close()
+    engine.dispose()
+
+
+def _open(db, entity_id, subject="Não consigo entrar"):
+    ticket_id = create_support_ticket(
+        db,
+        entity_id=entity_id,
+        user_id=10,
+        user_name="Ana",
+        user_email="ana@x.pt",
+        subject=subject,
+        category="Acesso/login",
+        body="Erro ao entrar.",
+        related_menu_key="",
+    )
+    db.commit()
+    return ticket_id
+
+
+def test_entity_sees_only_own_tickets_owner_sees_all(db):
+    mine = _open(db, 1)
+    _open(db, 2, subject="Outra entidade")
+    assert [t["id"] for t in list_support_tickets(db, entity_id=1)] == [mine]
+    assert len(list_support_tickets(db, entity_id=None)) == 2
+
+
+def test_entity_cannot_read_other_entity_ticket(db):
+    other = _open(db, 2)
+    assert get_support_ticket(db, ticket_id=other, entity_id=1) is None
+    assert get_support_ticket(db, ticket_id=other, entity_id=None) is not None
+
+
+def test_new_ticket_is_unread_for_owner_and_has_first_message(db):
+    ticket_id = _open(db, 1)
+    assert count_owner_unread(db) == 1
+    assert count_entity_unread(db, 1) == 0
+    row = get_support_ticket(db, ticket_id=ticket_id, entity_id=1)
+    assert row.status == "aberto"
+
+
+def test_reply_flags_the_other_side_and_reopens_resolved(db):
+    ticket_id = _open(db, 1)
+    owner_row = get_support_ticket(db, ticket_id=ticket_id, entity_id=None)
+    mark_support_ticket_read(owner_row, is_owner=True)
+    set_support_ticket_status(owner_row, "resolvido")
+    add_support_message(db, ticket=owner_row, user_id=1, user_name="Owner", is_owner=True, body="Já está resolvido?")
+    db.commit()
+    assert count_entity_unread(db, 1) == 1
+    assert count_owner_unread(db) == 0
+
+    entity_row = get_support_ticket(db, ticket_id=ticket_id, entity_id=1)
+    mark_support_ticket_read(entity_row, is_owner=False)
+    add_support_message(db, ticket=entity_row, user_id=10, user_name="Ana", is_owner=False, body="Ainda não.")
+    db.commit()
+    assert count_owner_unread(db) == 1
+    assert entity_row.status == "aberto"
+
+
+@pytest.mark.parametrize(
+    ("subject", "category", "body", "message"),
+    [
+        ("", "Outro", "x", "Assunto obrigatório"),
+        ("ok", "Inventada", "x", "Categoria inválida"),
+        ("ok", "Outro", "   ", "Descrição obrigatória"),
+    ],
+)
+def test_invalid_input_is_refused(db, subject, category, body, message):
+    with pytest.raises(ValueError, match=message):
+        create_support_ticket(
+            db, entity_id=1, user_id=10, user_name="Ana", user_email="a@x.pt",
+            subject=subject, category=category, body=body,
+        )
+
+
+def test_invalid_status_is_refused(db):
+    ticket_id = _open(db, 1)
+    row = get_support_ticket(db, ticket_id=ticket_id, entity_id=1)
+    with pytest.raises(ValueError, match="Estado inválido"):
+        set_support_ticket_status(row, "apagado")
+
+
+def test_message_cannot_point_to_ticket_of_other_entity(db):
+    from appgenesis.models.support import SupportMessage
+
+    ticket_id = _open(db, 2)
+    db.add(SupportMessage(entity_id=1, ticket_id=ticket_id, author_name="x", body="cruzada"))
+    with pytest.raises(IntegrityError):
+        db.commit()

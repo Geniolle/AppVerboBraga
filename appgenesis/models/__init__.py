@@ -34,6 +34,7 @@ from appgenesis.models.modules import (
     SidebarMenuItem,
 )
 from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
+from appgenesis.models.support import SupportMessage, SupportTicket
 from appgenesis.models.user import User
 
 if TYPE_CHECKING:
@@ -55,6 +56,8 @@ __all__ = [
     "Role",
     "Entity",
     "EntityMenuData",
+    "SupportMessage",
+    "SupportTicket",
     "DepartmentMembershipStatus",
     "MemberEntityStatus",
     "MemberStatus",

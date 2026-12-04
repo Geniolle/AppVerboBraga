@@ -70,6 +70,7 @@ from appgenesis.services.page import (
     get_user_edit_data,
 )
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
+from appgenesis.services.support_tickets import build_support_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
 from appgenesis.services.session import get_current_user, get_session_entity_id
@@ -575,6 +576,9 @@ def new_user_page(
     functions_copy_key: str = "",
     departments_edit_key: str = "",
     appgenesis_after_save: str = "",
+    support_ticket: str = "",
+    support_success: str = "",
+    support_error: str = "",
 ) -> HTMLResponse:
 
     resolved_profile_tab = profile_tab.strip().lower()
@@ -1363,6 +1367,12 @@ def new_user_page(
             active_menu_label = clean_menu_key.replace("_", " ").title()
     # APPGENESIS_RESOLVE_SUBMENU_TABS_V1_END
 
+    support_context_v1 = build_support_context(
+        session,
+        entity_id=selected_entity_id,
+        is_owner=bool(entity_permissions.get("can_manage_tenant_structure")),
+        selected_ticket_id=support_ticket,
+    )
     context = {
         "request": request,
         "initial_menu_tabs": initial_menu_tabs,
@@ -1442,6 +1452,9 @@ def new_user_page(
         "menu_missing_actions": menu_missing_actions_v1,
         "menu_missing_actions_by_menu": menu_missing_actions_by_menu_v1,
         **page_data,
+        **support_context_v1,
+        "support_success": support_success,
+        "support_error": support_error,
     }
 
     return templates.TemplateResponse(request, "new_user.html", context)

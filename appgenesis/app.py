@@ -15,6 +15,7 @@ from appgenesis.config.settings import settings
 logger = logging.getLogger(__name__)
 from appgenesis.routes.auth import router as auth_router
 from appgenesis.routes.empresa import router as empresa_router
+from appgenesis.routes.support import router as support_router
 from appgenesis.routes.entities import router as entity_router
 from appgenesis.routes.landing import router as landing_router
 from appgenesis.routes.profile import router as profile_router
@@ -66,5 +67,6 @@ def create_app() -> FastAPI:
     app.include_router(webhook_router)
     app.include_router(entity_router)
     app.include_router(empresa_router)
+    app.include_router(support_router)
     app.include_router(user_router)
     return app
