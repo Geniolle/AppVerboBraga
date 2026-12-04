@@ -1335,13 +1335,23 @@ label {
 }
 #suporte-card .support-msg {
   max-width: 78%;
-  padding: 12px 14px;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  padding: 14px 18px;
+  border: 1px solid #d6dbe3;
+  border-radius: 6px;
   background: #ffffff;
 }
-#suporte-card .support-msg-row-cliente .support-msg {
-  background: #f0f7ff;
+#suporte-card .support-msg-meta {
+  color: #5b6b7f;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+#suporte-card .support-msg-label {
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+#suporte-card .support-msg-body {
+  white-space: pre-line;
+  line-height: 1.5;
 }
 #suporte-card .support-avatar {
   flex-shrink: 0;

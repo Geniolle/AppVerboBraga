@@ -87,6 +87,7 @@ def _message_to_dict(row: SupportMessage) -> dict[str, Any]:
         "author_is_owner": bool(row.author_is_owner),
         "body": row.body,
         "created_at": row.created_at.isoformat() if row.created_at else "",
+        "created_label": _as_utc(row.created_at).strftime("%d.%m.%Y às %H:%M") if row.created_at else "",
     }
 
 
