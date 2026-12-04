@@ -205,7 +205,7 @@
         </section>
 
         <section id="suporte-card" class="card entity-panel-card" data-menu-scope="administrativo,servicos_e_suporte" {% if initial_menu not in ['administrativo', 'servicos_e_suporte'] or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
-          <h2>Suporte{% if support_is_owner and support_owner_unread_count %} <span class="support-unread-badge">{{ support_owner_unread_count }} não lida(s)</span>{% endif %}</h2>
+          {% if support_is_owner and support_owner_unread_count %}<p><span class="support-unread-badge">{{ support_owner_unread_count }} não lida(s)</span></p>{% endif %}
           {% if initial_menu_target != '#suporte-discussao-card' %}
           {% if support_success %}<p class="profile-success">{{ support_success }}</p>{% endif %}
           {% if support_error %}<p class="profile-error">{{ support_error }}</p>{% endif %}
@@ -236,7 +236,6 @@
           </form>
           {% endif %}
 
-          <h3>{% if support_is_owner %}Solicitações de todas as entidades{% else %}As minhas solicitações{% endif %}</h3>
           {% if support_tickets %}
           <table>
             <thead><tr>{% if support_is_owner %}<th>Entidade</th>{% endif %}<th>Assunto</th><th>Categoria</th><th>Estado</th><th>Última mensagem</th><th>Nova</th></tr></thead>
