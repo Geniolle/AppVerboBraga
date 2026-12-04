@@ -155,6 +155,17 @@
         </section>
 
         <section id="home-summary-card" class="card" data-menu-scope="home" {% if initial_menu != 'home' %}style="display: none;"{% endif %}>
+          {% if not support_is_owner and support_entity_unread_count %}
+          <div class="support-home-alert" role="status">
+            <h2>Novidades do suporte</h2>
+            <p>{{ support_entity_unread_count }} solicitação(ões) com resposta nova.</p>
+            <ul>
+              {% for ticket in support_tickets if ticket.entity_unread %}
+              <li><a href="/users/new?menu=servicos_e_suporte&amp;support_ticket={{ ticket.id }}#suporte-card">{{ ticket.subject }}</a> ({{ ticket.status_label }})</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
           <div class="home-summary-head">
             <h2>Resumo geral do sistema</h2>
             <p>Visao padrao com indicadores de entidades e utilizadores por perfil global.</p>

@@ -326,4 +326,8 @@ def build_support_context(
         "support_status_options": [(value, SUPPORT_STATUS_LABELS[value]) for value in SUPPORT_STATUSES],
         "support_owner_unread_count": count_owner_unread(session) if is_owner else 0,
         "support_entity_unread_count": count_entity_unread(session, entity_id) if (not is_owner and entity_id is not None) else 0,
+        "support_unread_total": (
+            count_owner_unread(session) if is_owner
+            else (count_entity_unread(session, entity_id) if entity_id is not None else 0)
+        ),
     }

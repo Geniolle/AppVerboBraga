@@ -3,6 +3,10 @@
    incluido em templates/new_user.html) em vez de viver numa topbar global
    separada (ver new_user_topbar.html). #}
 <div id="user-menu" class="user-menu process-shell-user-v1" data-photo-url="{{ user_personal_data.photo_url if user_personal_data and user_personal_data.photo_url else '' }}">
+  <a class="support-alert-btn" href="/users/new?menu=servicos_e_suporte#suporte-card" aria-label="Novidades do suporte" title="Novidades do suporte">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.91V4a1 1 0 0 0-2 0v1.09A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+    {% if support_unread_total %}<span class="support-alert-badge">{{ support_unread_total }}</span>{% endif %}
+  </a>
   <button id="user-menu-trigger" class="user-menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="user-dropdown" aria-label="Abrir menu do utilizador">
     <img id="user-avatar-image" class="avatar-img" alt="Foto do utilizador">
   </button>

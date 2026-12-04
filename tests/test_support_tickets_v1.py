@@ -159,3 +159,17 @@ def test_log_records_opening_and_status_changes(db):
     assert events[1]["actor_name"] == "Owner"
     context = build_support_context(db, entity_id=None, is_owner=True, selected_ticket_id=ticket_id)
     assert [e["action"] for e in context["support_selected_events"]] == ["aberto", "estado"]
+
+
+def test_unread_total_for_legacy_clears_when_opened(db):
+    from appgenesis.services.support_tickets import add_support_message, build_support_context
+
+    ticket_id = _open(db, 1)
+    owner_row = get_support_ticket(db, ticket_id=ticket_id, entity_id=None)
+    add_support_message(db, ticket=owner_row, user_id=1, user_name="Owner", is_owner=True, body="Resposta.")
+    db.commit()
+    before = build_support_context(db, entity_id=1, is_owner=False)
+    assert before["support_unread_total"] == 1
+    assert before["support_entity_unread_count"] == 1
+    after = build_support_context(db, entity_id=1, is_owner=False, selected_ticket_id=ticket_id)
+    assert after["support_unread_total"] == 0
