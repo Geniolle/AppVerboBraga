@@ -15,7 +15,7 @@ from appgenesis.services.support_tickets import (
     add_support_message,
     create_support_ticket,
     get_support_ticket,
-    set_support_ticket_status,
+    change_support_ticket_status,
 )
 
 router = APIRouter()
@@ -144,7 +144,13 @@ def change_support_ticket_status_handler(
         if row is None:
             return _redirect(error="Solicitação não encontrada.", menu=menu)
         try:
-            set_support_ticket_status(row, status_value)
+            change_support_ticket_status(
+                session,
+                ticket=row,
+                status=status_value,
+                actor_user_id=user["id"],
+                actor_name=user.get("full_name") or user["login_email"],
+            )
         except ValueError as error:
             session.rollback()
             return _redirect(row.id, error=str(error), menu=menu)

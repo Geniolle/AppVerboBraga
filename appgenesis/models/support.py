@@ -85,3 +85,28 @@ class SupportMessage(Base):
         ),
         Index("ix_support_messages_ticket", "entity_id", "ticket_id"),
     )
+
+
+class SupportEvent(Base):
+    """Log de atividades do pedido: abertura e mudancas de estado."""
+
+    __tablename__ = "support_events"
+
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer(), "sqlite"), primary_key=True, autoincrement=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    ticket_id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer(), "sqlite"), nullable=False)
+    actor_user_id: Mapped[Optional[int]] = mapped_column(nullable=True)
+    actor_name: Mapped[str] = mapped_column(String(255), nullable=False, default="", server_default=text("''"))
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    detail: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("''"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["entity_id", "ticket_id"],
+            ["support_tickets.entity_id", "support_tickets.id"],
+            name="fk_support_events_ticket",
+            ondelete="CASCADE",
+        ),
+        Index("ix_support_events_ticket", "entity_id", "ticket_id"),
+    )
