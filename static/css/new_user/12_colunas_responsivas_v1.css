@@ -1,0 +1,26 @@
+/* new_user/12_colunas_responsivas_v1.css: Regra global de colunas adaptativas do conteudo.
+   Carregar por ultimo em new_user.html (vence rules por ID e modulos anteriores via !important).
+   Regra: todo grid de colunas dentro de .content deve ter "grid" ou "columns" no nome da classe.
+   Documentacao: docs/specs/colunas-responsivas-v1.md */
+
+/* Ate 1100px: colunas se reorganizam conforme a largura do conteudo (sem quebra fixa de 3). */
+@media (max-width: 1100px) {
+  .content [class*="grid"],
+  .content [class*="columns"] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)) !important;
+  }
+
+  .content [class*="grid"] > *,
+  .content [class*="columns"] > * {
+    grid-column: auto !important;
+    min-width: 0;
+  }
+}
+
+/* Ate 720px: uma coluna, empilhado. */
+@media (max-width: 720px) {
+  .content [class*="grid"],
+  .content [class*="columns"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
