@@ -291,7 +291,8 @@
           {% endif %}
 
           {% if support_selected_ticket %}
-          <h3>{% if support_selected_ticket.code %}{{ support_selected_ticket.code }} · {% endif %}{{ support_selected_ticket.subject }} <small>({{ support_selected_ticket.status_label }})</small></h3>
+          <p class="support-ticket-code"><strong>{{ support_selected_ticket.code }}</strong>{% if support_selected_ticket.created_by_name %} criado por {{ support_selected_ticket.created_by_name }}{% endif %}</p>
+          <h3>{{ support_selected_ticket.subject }} <small>({{ support_selected_ticket.status_label }})</small></h3>
           <div class="support-conversation">
             {% for message in support_selected_messages %}
             <div class="support-msg-row{% if message.author_is_owner %} support-msg-row-suporte{% else %} support-msg-row-cliente{% endif %}">
