@@ -284,7 +284,7 @@ def _resolve_initial_menu_target(
     if clean_menu_key == "perfil":
         return "#perfil-pessoal-card", ""
     if clean_menu_key == "servicos_e_suporte":
-        return "#suporte-card", ""  # Início; ticket aberto é ajustado em page_handler
+        return "#suporte-card", ""
     if clean_menu_key == "administrativo":
         if settings_edit_key:
             return "#settings-menu-edit-card", ""

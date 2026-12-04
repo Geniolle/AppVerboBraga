@@ -522,7 +522,7 @@ def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str,
         ]
     elif clean_menu == "servicos_e_suporte":
         return [
-            ProcessTabConfig("inicio", "Início", "#suporte-card", "custom"),
+            ProcessTabConfig("casos", "Casos", "#suporte-card", "custom"),
             ProcessTabConfig("discussao", "Discussão", "#suporte-discussao-card", "custom"),
         ]
 

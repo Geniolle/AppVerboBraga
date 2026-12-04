@@ -89,7 +89,7 @@ def create_support_ticket_handler(
             session.rollback()
             return _redirect(error=str(error), menu=menu)
         session.commit()
-    # Nova solicitação volta para Início; só admin seleciona o ticket recém-criado.
+    # Nova solicitação volta para Casos; só admin seleciona o ticket recém-criado.
     return _redirect(ticket_id if menu == "administrativo" else "", success="Solicitação enviada.", menu=menu)
 
 

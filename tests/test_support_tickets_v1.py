@@ -137,12 +137,12 @@ def test_status_label_is_descriptive_not_key(db):
     assert ("em_atendimento", "Em atendimento") in context["support_status_options"]
 
 
-def test_servicos_e_suporte_menu_has_inicio_and_discussao_tabs():
+def test_servicos_e_suporte_menu_has_casos_and_discussao_tabs():
     from appgenesis.services.process_tabs import resolve_process_tabs_v1
 
     tabs = resolve_process_tabs_v1("servicos_e_suporte", [])
     assert [(t.key, t.label, t.target) for t in tabs] == [
-        ("inicio", "Início", "#suporte-card"),
+        ("casos", "Casos", "#suporte-card"),
         ("discussao", "Discussão", "#suporte-discussao-card"),
     ]
 

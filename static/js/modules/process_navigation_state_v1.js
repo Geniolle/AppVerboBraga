@@ -101,7 +101,7 @@
     if (cleanTab === "funcoes_administrativas") {
       return "#funcoes-administrativas-card";
     }
-    if (cleanTab === "suporte" || cleanTab === "inicio") {
+    if (cleanTab === "suporte" || cleanTab === "casos") {
       return "#suporte-card";
     }
     if (cleanTab === "discussao") {
