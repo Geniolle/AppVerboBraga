@@ -208,16 +208,18 @@
           {% macro support_casos_table(rows) %}
           <div class="admin-subprocess-table-wrap-v1">
             <table class="admin-subprocess-table-v1">
-              <thead><tr>{% if support_is_owner %}<th>Entidade</th>{% endif %}<th>Assunto</th><th>Categoria</th><th>Estado</th><th>Última mensagem</th><th>Nova</th></tr></thead>
+              <thead><tr>{% if support_is_owner %}<th>Entidade</th>{% endif %}<th>Assunto</th><th>Categoria</th><th>Estado</th><th>Última mensagem</th><th>Nova</th><th class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1">AÇÕES</th></tr></thead>
               <tbody>
                 {% for ticket in rows %}
+                {% set _ticket_href = "/users/new?menu=servicos_e_suporte&amp;support_ticket=" ~ ticket.id ~ "#suporte-discussao-card" %}
                 <tr>
                   {% if support_is_owner %}<td>{{ ticket.entity_name }} ({{ ticket.entity_number }})</td>{% endif %}
-                  <td><a href="/users/new?menu={{ initial_menu }}{% if initial_menu == 'administrativo' %}&amp;admin_tab=suporte{% endif %}&amp;support_ticket={{ ticket.id }}#{% if initial_menu == 'administrativo' %}suporte-card{% else %}suporte-discussao-card{% endif %}">{{ ticket.subject }}</a></td>
+                  <td><a href="{{ _ticket_href }}">{{ ticket.subject }}</a></td>
                   <td>{{ ticket.category }}</td>
                   <td>{{ ticket.status_label }}</td>
                   <td>{{ ticket.last_message_at }}</td>
                   <td>{% if (support_is_owner and ticket.owner_unread) or (not support_is_owner and ticket.entity_unread) %}Sim{% else %}-{% endif %}</td>
+                  <td class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1"><div class="table-actions admin-subprocess-row-actions-v1"><a class="admin-subprocess-action-btn-v1 admin-subprocess-action-link-v1" href="{{ _ticket_href }}" title="Visualizar detalhes" aria-label="Visualizar detalhes">&#128065;</a></div></td>
                 </tr>
                 {% endfor %}
               </tbody>
