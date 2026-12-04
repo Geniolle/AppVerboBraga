@@ -1013,6 +1013,11 @@ body {
   display: block;
 }
 
+/* Suporte: formularios sempre visiveis (sem botao Editar) */
+#suporte-card .profile-edit-form {
+  display: block;
+}
+
    .card.editing .profile-edit-toggle {
   display: none;
 }
