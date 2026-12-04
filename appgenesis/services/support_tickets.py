@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from appgenesis.models.support import (
+    SUPPORT_STATUS_LABELS,
     SUPPORT_STATUSES,
     SupportMessage,
     SupportTicket,
@@ -41,6 +42,7 @@ def _ticket_to_dict(row: SupportTicket, entity_name: str = "", entity_number: An
         "category": row.category,
         "related_menu_key": row.related_menu_key or "",
         "status": row.status,
+        "status_label": SUPPORT_STATUS_LABELS.get(row.status, row.status),
         "created_by_name": row.created_by_name or "",
         "created_by_email": row.created_by_email or "",
         "owner_unread": bool(row.owner_unread),
@@ -253,7 +255,7 @@ def build_support_context(
         "support_selected_ticket": selected_ticket,
         "support_selected_messages": selected_messages,
         "support_categories": list(SUPPORT_CATEGORIES),
-        "support_status_options": list(SUPPORT_STATUSES),
+        "support_status_options": [(value, SUPPORT_STATUS_LABELS[value]) for value in SUPPORT_STATUSES],
         "support_owner_unread_count": count_owner_unread(session) if is_owner else 0,
         "support_entity_unread_count": count_entity_unread(session, entity_id) if (not is_owner and entity_id is not None) else 0,
     }

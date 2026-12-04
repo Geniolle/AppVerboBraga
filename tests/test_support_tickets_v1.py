@@ -122,3 +122,16 @@ def test_message_cannot_point_to_ticket_of_other_entity(db):
     db.add(SupportMessage(entity_id=1, ticket_id=ticket_id, author_name="x", body="cruzada"))
     with pytest.raises(IntegrityError):
         db.commit()
+
+
+def test_status_label_is_descriptive_not_key(db):
+    from appgenesis.services.support_tickets import build_support_context
+
+    ticket_id = _open(db, 1)
+    row = get_support_ticket(db, ticket_id=ticket_id, entity_id=None)
+    set_support_ticket_status(row, "em_atendimento")
+    db.commit()
+    tickets = list_support_tickets(db, entity_id=None)
+    assert tickets[0]["status_label"] == "Em atendimento"
+    context = build_support_context(db, entity_id=None, is_owner=True, selected_ticket_id=ticket_id)
+    assert ("em_atendimento", "Em atendimento") in context["support_status_options"]

@@ -228,7 +228,7 @@
                 {% if support_is_owner %}<td>{{ ticket.entity_name }} ({{ ticket.entity_number }})</td>{% endif %}
                 <td><a href="/users/new?menu=administrativo&amp;admin_tab=suporte&amp;support_ticket={{ ticket.id }}#suporte-card">{{ ticket.subject }}</a></td>
                 <td>{{ ticket.category }}</td>
-                <td>{{ ticket.status }}</td>
+                <td>{{ ticket.status_label }}</td>
                 <td>{{ ticket.last_message_at }}</td>
                 <td>{% if (support_is_owner and ticket.owner_unread) or (not support_is_owner and ticket.entity_unread) %}Sim{% else %}-{% endif %}</td>
               </tr>
@@ -240,7 +240,7 @@
           {% endif %}
 
           {% if support_selected_ticket %}
-          <h3>{{ support_selected_ticket.subject }} <small>({{ support_selected_ticket.status }})</small></h3>
+          <h3>{{ support_selected_ticket.subject }} <small>({{ support_selected_ticket.status_label }})</small></h3>
           <div class="support-conversation">
             {% for message in support_selected_messages %}
             <div class="support-msg{% if message.author_is_owner %} support-msg-owner{% endif %}">
@@ -257,7 +257,7 @@
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/status" class="profile-edit-form">
             <label>Estado
               <select name="status">
-                {% for option in support_status_options %}<option value="{{ option }}"{% if option == support_selected_ticket.status %} selected{% endif %}>{{ option }}</option>{% endfor %}
+                {% for value, label in support_status_options %}<option value="{{ value }}"{% if value == support_selected_ticket.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
               </select>
             </label>
             <button type="submit">Atualizar estado</button>
