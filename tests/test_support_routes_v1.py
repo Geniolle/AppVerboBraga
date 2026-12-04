@@ -200,3 +200,25 @@ def test_unknown_return_menu_falls_back_to_administrativo(env):
     query = _query(response)
     assert query["menu"] == ["administrativo"]
     assert query["admin_tab"] == ["suporte"]
+
+
+def test_legacy_confirms_resolved_ticket_via_route(env):
+    ticket_id = _open_ticket(env)
+    env.state["is_owner"] = True
+    env.state["entity_id"] = OWNER_ENTITY
+    support_router_module.change_support_ticket_status_handler(
+        env.request, ticket_id=str(ticket_id), status_value="resolvido"
+    )
+    env.state["is_owner"] = False
+    env.state["entity_id"] = ENTITY_LEGACY
+    response = support_router_module.confirm_support_ticket_handler(env.request, ticket_id=str(ticket_id))
+    assert _query(response)["support_success"] == ["Pedido confirmado e fechado."]
+    with env.factory() as session:
+        assert session.get(SupportTicket, ticket_id).status == "fechado"
+
+
+def test_confirm_of_other_entity_ticket_is_not_found(env):
+    ticket_id = _open_ticket(env, entity_id=ENTITY_OTHER)
+    env.state["entity_id"] = ENTITY_LEGACY
+    response = support_router_module.confirm_support_ticket_handler(env.request, ticket_id=str(ticket_id))
+    assert _query(response)["support_error"] == ["Solicitação não encontrada."]
