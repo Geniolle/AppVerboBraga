@@ -25,6 +25,7 @@ from appgenesis.models.support import (
 )
 
 SUPPORT_CATEGORIES = ("Erro no sistema", "Dúvida de uso", "Acesso/login", "Sugestão", "Outro")
+SUPPORT_INACTIVE_STATUSES = (SUPPORT_STATUS_RESOLVED, SUPPORT_STATUS_CLOSED)
 SUBJECT_MAX_LENGTH = 200
 BODY_MAX_LENGTH = 5000
 
@@ -395,8 +396,8 @@ def build_support_context(
     return {
         "support_is_owner": bool(is_owner),
         "support_tickets": tickets,
-        "support_active_tickets": [t for t in tickets if t["status"] != SUPPORT_STATUS_CLOSED],
-        "support_inactive_tickets": [t for t in tickets if t["status"] == SUPPORT_STATUS_CLOSED],
+        "support_active_tickets": [t for t in tickets if t["status"] not in SUPPORT_INACTIVE_STATUSES],
+        "support_inactive_tickets": [t for t in tickets if t["status"] in SUPPORT_INACTIVE_STATUSES],
         "support_selected_ticket": selected_ticket,
         "support_selected_messages": selected_messages,
         "support_selected_events": selected_events,
