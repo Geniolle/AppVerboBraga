@@ -193,7 +193,12 @@
           </div>
         </section>
 
-        <section id="empresa-card" class="card entity-panel-card" data-menu-scope="administrativo,empresa" {% if initial_menu != 'empresa' and (initial_menu != 'administrativo' or initial_menu_target != '#empresa-card') %}style="display: none;"{% endif %}>
+        <section id="suporte-card" class="card entity-panel-card" data-menu-scope="administrativo" {% if initial_menu != 'administrativo' or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
+          <h2>Suporte</h2>
+          <p class="empty">Área de suporte da entidade.</p>
+        </section>
+
+        <section id="empresa-card" class="card entity-panel-card" data-menu-scope="administrativo,empresa"{% if initial_menu != 'empresa' and (initial_menu != 'administrativo' or initial_menu_target != '#empresa-card') %}style="display: none;"{% endif %}>
           {% if company_profile_data %}
           <div class="profile-card-header">
             <h2>Perfil institucional da entidade</h2>

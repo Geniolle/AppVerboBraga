@@ -19,6 +19,7 @@ _ALLOWED_ADMIN_TABS: frozenset[str] = frozenset({
     "contas",
     "definicoes",
     "dados_empresa",
+    "suporte",
 })
 
 
