@@ -279,3 +279,16 @@ def test_ticket_code_appears_in_list_dict(db):
     tickets = list_support_tickets(db, entity_id=1)
     assert tickets[0]["id"] == ticket_id
     assert tickets[0]["code"].startswith("G00") and len(tickets[0]["code"]) == 10
+
+
+def test_owner_home_counts_open_and_closed_tickets(db):
+    from appgenesis.services.support_tickets import build_support_context, change_support_ticket_status
+
+    _open(db, 1)
+    closed_id = _open(db, 2, subject="Fechado")
+    row = get_support_ticket(db, ticket_id=closed_id, entity_id=None)
+    change_support_ticket_status(db, ticket=row, status="fechado", actor_user_id=1, actor_name="Owner")
+    db.commit()
+    context = build_support_context(db, entity_id=None, is_owner=True)
+    assert context["support_open_total"] == 1
+    assert context["support_closed_total"] == 1

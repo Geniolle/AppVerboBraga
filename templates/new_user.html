@@ -171,6 +171,16 @@
             <p>Visao padrao com indicadores de entidades e utilizadores por perfil global.</p>
           </div>
           <div class="home-kpis">
+            {% if support_is_owner %}
+            <div class="home-kpi">
+              <p class="home-kpi-label">Tickets em aberto</p>
+              <p class="home-kpi-value">{{ support_open_total }}</p>
+            </div>
+            <div class="home-kpi">
+              <p class="home-kpi-label">Tickets fechados</p>
+              <p class="home-kpi-value">{{ support_closed_total }}</p>
+            </div>
+            {% endif %}
             <div class="home-kpi">
               <p class="home-kpi-label">Entidades totais</p>
               <p class="home-kpi-value">{{ dashboard_data.totals.entities }}</p>
