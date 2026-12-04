@@ -31,13 +31,22 @@ SUPPORT_STATUS_OPEN = "aberto"
 SUPPORT_STATUS_IN_PROGRESS = "em_atendimento"
 SUPPORT_STATUS_RESOLVED = "resolvido"
 SUPPORT_STATUS_CLOSED = "fechado"
-SUPPORT_STATUSES = (SUPPORT_STATUS_OPEN, SUPPORT_STATUS_IN_PROGRESS, SUPPORT_STATUS_RESOLVED, SUPPORT_STATUS_CLOSED)
+SUPPORT_STATUS_INFO_GENESIS = "informacao_genesis"
+SUPPORT_STATUSES = (
+    SUPPORT_STATUS_OPEN,
+    SUPPORT_STATUS_IN_PROGRESS,
+    SUPPORT_STATUS_INFO_GENESIS,
+    SUPPORT_STATUS_RESOLVED,
+    SUPPORT_STATUS_CLOSED,
+)
 SUPPORT_STATUS_LABELS = {
     SUPPORT_STATUS_OPEN: "Aberto",
     SUPPORT_STATUS_IN_PROGRESS: "Em atendimento",
+    SUPPORT_STATUS_INFO_GENESIS: "Informação para Genesis",
     SUPPORT_STATUS_RESOLVED: "Resolvido",
     SUPPORT_STATUS_CLOSED: "Fechado",
 }
+SUPPORT_CONFIRM_DAYS = 15
 
 
 class SupportTicket(Base):
@@ -54,6 +63,7 @@ class SupportTicket(Base):
     created_by_email: Mapped[str] = mapped_column(String(255), nullable=False, default="", server_default=text("''"))
     owner_unread: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     entity_unread: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     last_message_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

@@ -6,13 +6,18 @@ responde em qualquer uma. Nao lidas: a entidade ve a resposta do Owner; o Owner 
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from appgenesis.models.support import (
+    SUPPORT_CONFIRM_DAYS,
+    SUPPORT_STATUS_CLOSED,
+    SUPPORT_STATUS_INFO_GENESIS,
     SUPPORT_STATUS_LABELS,
+    SUPPORT_STATUS_RESOLVED,
     SUPPORT_STATUSES,
     SupportEvent,
     SupportMessage,
@@ -33,7 +38,18 @@ def _clean_text(raw: Any, max_length: int, field_label: str, *, feminine: bool =
     return clean
 
 
+def _as_utc(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+def _deadline_of(row: SupportTicket) -> Optional[datetime]:
+    if row.status != SUPPORT_STATUS_RESOLVED or row.resolved_at is None:
+        return None
+    return _as_utc(row.resolved_at) + timedelta(days=SUPPORT_CONFIRM_DAYS)
+
+
 def _ticket_to_dict(row: SupportTicket, entity_name: str = "", entity_number: Any = None) -> dict[str, Any]:
+    deadline = _deadline_of(row)
     return {
         "id": int(row.id),
         "entity_id": int(row.entity_id),
@@ -50,6 +66,7 @@ def _ticket_to_dict(row: SupportTicket, entity_name: str = "", entity_number: An
         "entity_unread": bool(row.entity_unread),
         "last_message_at": row.last_message_at.isoformat() if row.last_message_at else "",
         "created_at": row.created_at.isoformat() if row.created_at else "",
+        "deadline_label": deadline.strftime("%d/%m/%Y") if deadline else "",
     }
 
 
@@ -205,9 +222,19 @@ def add_support_message(
     if is_owner:
         ticket.entity_unread = True
     else:
+        if ticket.status == SUPPORT_STATUS_CLOSED:
+            raise ValueError("Pedido fechado; não pode ser respondido")
         ticket.owner_unread = True
-        if ticket.status in ("resolvido", "fechado"):
-            ticket.status = "aberto"
+        if ticket.status == SUPPORT_STATUS_RESOLVED:
+            _add_event(
+                session,
+                ticket,
+                actor_user_id=user_id,
+                actor_name=user_name,
+                action="estado",
+                detail="Estado alterado de Resolvido para Informação para Genesis",
+            )
+            ticket.status = SUPPORT_STATUS_INFO_GENESIS
     ticket.last_message_at = func.now()
     session.flush()
 
@@ -236,6 +263,8 @@ def change_support_ticket_status(
 ) -> None:
     old_status = ticket.status
     set_support_ticket_status(ticket, status)
+    if ticket.status == SUPPORT_STATUS_RESOLVED:
+        ticket.resolved_at = datetime.now(timezone.utc)
     if ticket.status != old_status:
         _add_event(
             session,
@@ -244,6 +273,48 @@ def change_support_ticket_status(
             actor_name=actor_name,
             action="estado",
             detail=f"Estado alterado de {SUPPORT_STATUS_LABELS.get(old_status, old_status)} para {SUPPORT_STATUS_LABELS[ticket.status]}",
+        )
+    session.flush()
+
+
+def confirm_support_ticket(session: Session, *, ticket: SupportTicket, actor_user_id: Optional[int], actor_name: Any) -> None:
+    """Entidade confirma a resolucao: pedido fecha e nao pode ser reaberto."""
+    deadline = _deadline_of(ticket)
+    if deadline is None:
+        raise ValueError("Pedido não está resolvido")
+    if datetime.now(timezone.utc) > deadline:
+        raise ValueError("Prazo para confirmar terminou")
+    ticket.status = SUPPORT_STATUS_CLOSED
+    _add_event(
+        session,
+        ticket,
+        actor_user_id=actor_user_id,
+        actor_name=actor_name,
+        action="estado",
+        detail="Confirmado pela entidade; pedido fechado",
+    )
+    session.flush()
+
+
+def close_expired_support_tickets(session: Session, *, entity_id: Optional[int]) -> None:
+    """Fecha pedidos resolvidos sem confirmacao dentro do prazo (avaliado ao abrir o suporte)."""
+    limit = datetime.now(timezone.utc) - timedelta(days=SUPPORT_CONFIRM_DAYS)
+    statement = select(SupportTicket).where(
+        SupportTicket.status == SUPPORT_STATUS_RESOLVED,
+        SupportTicket.resolved_at.is_not(None),
+        SupportTicket.resolved_at <= limit,
+    )
+    if entity_id is not None:
+        statement = statement.where(SupportTicket.entity_id == int(entity_id))
+    for row in session.execute(statement).scalars().all():
+        row.status = SUPPORT_STATUS_CLOSED
+        _add_event(
+            session,
+            row,
+            actor_user_id=None,
+            actor_name="Sistema",
+            action="estado",
+            detail=f"Fechado automaticamente após {SUPPORT_CONFIRM_DAYS} dias sem confirmação",
         )
     session.flush()
 
@@ -273,6 +344,8 @@ __all__ = [
     "create_support_ticket",
     "get_support_ticket",
     "change_support_ticket_status",
+    "confirm_support_ticket",
+    "close_expired_support_tickets",
     "list_events",
     "list_messages",
     "list_support_tickets",
@@ -292,6 +365,9 @@ def build_support_context(
     from appgenesis.models import Entity
 
     scope_entity_id = None if is_owner else (int(entity_id) if entity_id is not None else -1)
+    if scope_entity_id != -1:
+        close_expired_support_tickets(session, entity_id=scope_entity_id)
+        session.commit()
     entity_names: dict[int, tuple[str, Any]] = {}
     if is_owner:
         for row in session.execute(select(Entity.id, Entity.name, Entity.entity_number)).all():

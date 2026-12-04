@@ -16,6 +16,7 @@ from appgenesis.services.support_tickets import (
     create_support_ticket,
     get_support_ticket,
     change_support_ticket_status,
+    confirm_support_ticket,
 )
 
 router = APIRouter()
@@ -156,3 +157,34 @@ def change_support_ticket_status_handler(
             return _redirect(row.id, error=str(error), menu=menu)
         session.commit()
     return _redirect(ticket_id, success="Estado atualizado.", menu=menu)
+
+
+@router.post("/users/support/tickets/{ticket_id}/confirm")
+def confirm_support_ticket_handler(
+    request: Request,
+    ticket_id: str,
+    return_menu: str = Form("administrativo"),
+) -> RedirectResponse:
+    menu = _safe_menu(return_menu)
+    with SessionLocal() as session:
+        user = get_current_user(request, session)
+        if user is None:
+            return _login_redirect()
+        entity_id = get_session_entity_id(request)
+        if entity_id is None:
+            return _redirect(error="Selecione a entidade para confirmar.", menu=menu)
+        row = get_support_ticket(session, ticket_id=ticket_id, entity_id=entity_id)
+        if row is None:
+            return _redirect(error="Solicitação não encontrada.", menu=menu)
+        try:
+            confirm_support_ticket(
+                session,
+                ticket=row,
+                actor_user_id=user["id"],
+                actor_name=user.get("full_name") or user["login_email"],
+            )
+        except ValueError as error:
+            session.rollback()
+            return _redirect(row.id, error=str(error), menu=menu)
+        session.commit()
+    return _redirect(ticket_id, success="Pedido confirmado e fechado.", menu=menu)

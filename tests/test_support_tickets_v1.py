@@ -74,7 +74,7 @@ def test_new_ticket_is_unread_for_owner_and_has_first_message(db):
     assert row.status == "aberto"
 
 
-def test_reply_flags_the_other_side_and_reopens_resolved(db):
+def test_reply_flags_the_other_side_and_moves_resolved_to_info_genesis(db):
     ticket_id = _open(db, 1)
     owner_row = get_support_ticket(db, ticket_id=ticket_id, entity_id=None)
     mark_support_ticket_read(owner_row, is_owner=True)
@@ -89,7 +89,7 @@ def test_reply_flags_the_other_side_and_reopens_resolved(db):
     add_support_message(db, ticket=entity_row, user_id=10, user_name="Ana", is_owner=False, body="Ainda não.")
     db.commit()
     assert count_owner_unread(db) == 1
-    assert entity_row.status == "aberto"
+    assert entity_row.status == "informacao_genesis"
 
 
 @pytest.mark.parametrize(
@@ -173,3 +173,71 @@ def test_unread_total_for_legacy_clears_when_opened(db):
     assert before["support_entity_unread_count"] == 1
     after = build_support_context(db, entity_id=1, is_owner=False, selected_ticket_id=ticket_id)
     assert after["support_unread_total"] == 0
+
+
+def _resolve(db, ticket_id):
+    from appgenesis.services.support_tickets import change_support_ticket_status
+
+    row = get_support_ticket(db, ticket_id=ticket_id, entity_id=None)
+    change_support_ticket_status(db, ticket=row, status="resolvido", actor_user_id=1, actor_name="Owner")
+    db.commit()
+    return row
+
+
+def test_entity_confirms_resolved_ticket_and_it_cannot_reopen(db):
+    from appgenesis.services.support_tickets import add_support_message, confirm_support_ticket
+
+    ticket_id = _open(db, 1)
+    row = _resolve(db, ticket_id)
+    assert row.resolved_at is not None
+    confirm_support_ticket(db, ticket=row, actor_user_id=10, actor_name="Ana")
+    db.commit()
+    assert row.status == "fechado"
+    with pytest.raises(ValueError, match="não pode ser respondido"):
+        add_support_message(db, ticket=row, user_id=10, user_name="Ana", is_owner=False, body="Mais uma")
+
+
+def test_confirm_refused_when_not_resolved(db):
+    from appgenesis.services.support_tickets import confirm_support_ticket
+
+    ticket_id = _open(db, 1)
+    row = get_support_ticket(db, ticket_id=ticket_id, entity_id=1)
+    with pytest.raises(ValueError, match="não está resolvido"):
+        confirm_support_ticket(db, ticket=row, actor_user_id=10, actor_name="Ana")
+
+
+def test_confirm_refused_after_deadline(db):
+    from datetime import datetime, timedelta, timezone
+
+    from appgenesis.services.support_tickets import confirm_support_ticket
+
+    ticket_id = _open(db, 1)
+    row = _resolve(db, ticket_id)
+    row.resolved_at = datetime.now(timezone.utc) - timedelta(days=16)
+    db.commit()
+    with pytest.raises(ValueError, match="Prazo para confirmar terminou"):
+        confirm_support_ticket(db, ticket=row, actor_user_id=10, actor_name="Ana")
+
+
+def test_resolved_ticket_closes_automatically_after_15_days(db):
+    from datetime import datetime, timedelta, timezone
+
+    from appgenesis.services.support_tickets import build_support_context
+
+    ticket_id = _open(db, 1)
+    row = _resolve(db, ticket_id)
+    row.resolved_at = datetime.now(timezone.utc) - timedelta(days=16)
+    db.commit()
+    context = build_support_context(db, entity_id=1, is_owner=False, selected_ticket_id=ticket_id)
+    assert context["support_selected_ticket"]["status"] == "fechado"
+    assert [e["actor_name"] for e in context["support_selected_events"]][-1] == "Sistema"
+
+
+def test_deadline_label_for_resolved_ticket(db):
+    from appgenesis.services.support_tickets import list_support_tickets
+
+    ticket_id = _open(db, 1)
+    _resolve(db, ticket_id)
+    ticket = list_support_tickets(db, entity_id=1)[0]
+    assert ticket["status"] == "resolvido"
+    assert len(ticket["deadline_label"]) == 10

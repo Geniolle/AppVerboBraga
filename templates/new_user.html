@@ -270,11 +270,24 @@
             <li>Sem atividades.</li>
             {% endfor %}
           </ul>
+          {% if support_selected_ticket.status == 'fechado' %}
+          <p class="support-closed">Pedido fechado. Não pode mais ser reaberto.</p>
+          {% else %}
+          {% if not support_is_owner and support_selected_ticket.status == 'resolvido' %}
+          <div class="support-resolved-box">
+            <p>Solicitação resolvida. Confirme até {{ support_selected_ticket.deadline_label }} ou responda para continuar.</p>
+            <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/confirm" class="profile-edit-form">
+              <input type="hidden" name="return_menu" value="{{ initial_menu }}">
+              <button type="submit">Confirmar</button>
+            </form>
+          </div>
+          {% endif %}
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/messages" class="profile-edit-form">
             <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Responder <textarea name="body" rows="3" maxlength="5000" required></textarea></label>
-            <button type="submit">Enviar</button>
+            <button type="submit">{% if not support_is_owner and support_selected_ticket.status == 'resolvido' %}Responder{% else %}Enviar{% endif %}</button>
           </form>
+          {% endif %}
           {% if support_is_owner %}
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/status" class="profile-edit-form">
             <input type="hidden" name="return_menu" value="{{ initial_menu }}">
