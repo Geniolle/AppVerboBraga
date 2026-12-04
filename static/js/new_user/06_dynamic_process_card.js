@@ -1,6 +1,39 @@
 // new_user/06_dynamic_process_card.js: Processo dinamico: card principal.
 // Scripts classicos com escopo global partilhado; carregar pela ordem de templates/new_user.html.
 
+// Esconde/mostra os campos de um formulario conforme as regras subsequent_fields (desativa os ocultos
+// para nao irem no envio). So mexe quando o estado muda.
+function applyProcessSubsequentVisibilityToFormV1(rootEl, hiddenTargets) {
+  if (!rootEl) {
+    return;
+  }
+  rootEl.querySelectorAll("[data-process-field-key]").forEach((containerEl) => {
+    const hidden = hiddenTargets.has(normalizeMenuKey(containerEl.dataset.processFieldKey));
+    const wasHidden = containerEl.dataset.subsequentHiddenV1 === "1";
+    if (hidden === wasHidden) {
+      return;
+    }
+    if (hidden) {
+      containerEl.dataset.subsequentHiddenV1 = "1";
+      containerEl.style.display = "none";
+    } else {
+      delete containerEl.dataset.subsequentHiddenV1;
+      containerEl.style.display = "";
+    }
+    containerEl.querySelectorAll("input, select, textarea").forEach((controlEl) => {
+      controlEl.disabled = hidden;
+    });
+  });
+}
+
+function getCurrentDynamicProcessHiddenTargetsV1(menuKey) {
+  const processSetting = getSidebarMenuSetting(menuKey);
+  return getHiddenProcessTargets(
+    processSetting ? processSetting.process_subsequent_fields : [],
+    collectCurrentDynamicProcessValues(menuKey)
+  );
+}
+
 function renderDynamicProcessCard(menuKey, sectionKey) {
   debugTabsLogV1("renderDynamicProcessCard", { menuKey, sectionKey });
   if (!dynamicProcessCardEl) {
@@ -155,13 +188,16 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   }
 
   const selectedSectionKey = normalizeMenuKey(selectedSection ? selectedSection.key : "");
-  const sectionFields = selectedSection && Array.isArray(selectedSection.fields)
+  // Campos ocultos por regra ficam no formulario escondidos (ver applyProcessSubsequentVisibilityToFormV1),
+  // assim o editor inline mostra-os ao mudar o gatilho sem redesenhar a lista.
+  const sectionFieldsWithRules = selectedSection && Array.isArray(selectedSection.fields)
     ? selectedSection.fields.filter((field) => {
-        const fieldKey = normalizeMenuKey(field && field.key);
-        const fieldSectionKey = fieldSectionMap.get(fieldKey) || selectedSectionKey;
-        return !hiddenTargets.has(fieldKey) && !hiddenTargets.has(fieldSectionKey);
+        const fieldSectionKey = fieldSectionMap.get(normalizeMenuKey(field && field.key)) || selectedSectionKey;
+        return !hiddenTargets.has(fieldSectionKey);
       })
     : [];
+  const isRuleHiddenField = (field) => hiddenTargets.has(normalizeMenuKey(field && field.key));
+  const sectionFields = sectionFieldsWithRules.filter((field) => !isRuleHiddenField(field));
   const hasQuantityRulesForSection = normalizeProcessQuantityRules(
     processSetting ? processSetting.process_quantity_fields : []
   ).some((rule) => (
@@ -201,8 +237,8 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   // Toggle switches (flags) ficam no fim do formulario, exceto os marcados com keep_order (ordem configurada).
   const isEndFlagField = (field) => normalizeProcessFieldType(field.fieldType) === "flag" && !field.keepOrder;
   const orderedSectionFields = [
-    ...sectionFields.filter((field) => !isEndFlagField(field)),
-    ...sectionFields.filter((field) => isEndFlagField(field)),
+    ...sectionFieldsWithRules.filter((field) => !isEndFlagField(field)),
+    ...sectionFieldsWithRules.filter((field) => isEndFlagField(field)),
   ];
   orderedSectionFields.forEach((field) => {
     const fieldKey = normalizeMenuKey(field.key);
@@ -217,7 +253,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     const fieldValue = absenceProcessMode ? "" : readOnlyValue;
     const editDefaultValue = recordProcessMode ? "" : fieldValue;
 
-    if (dynamicProcessReadOnlyGridEl) {
+    if (dynamicProcessReadOnlyGridEl && !isRuleHiddenField(field)) {
       const readOnlyItemEl = document.createElement("div");
       readOnlyItemEl.className = "personal-item";
       readOnlyItemEl.dataset.processFieldKey = fieldKey;
@@ -413,6 +449,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       renderedFieldContainersByKey.set(fieldKey, fieldContainerEl);
     }
   });
+  applyProcessSubsequentVisibilityToFormV1(dynamicProcessEditGridEl, hiddenTargets);
 
   if (showStateField && dynamicProcessEditGridEl) {
     const stateFieldEl = document.createElement("div");

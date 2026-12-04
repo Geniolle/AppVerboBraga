@@ -410,12 +410,17 @@ function setupConditionalProcessVisibility() {
         if (dynamicProcessPopulatingV1) {
           return;
         }
-        // Editor inline aberto: redesenhar a lista fecharia o editor (perde a linha em edicao).
-        if (dynamicProcessInlineHolderV1) {
-          return;
-        }
         const cleanMenuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
         if (!cleanMenuKey) {
+          return;
+        }
+        // Editor inline aberto: redesenhar a lista fecharia o editor (perde a linha em edicao).
+        // Aplica so as regras subsequent_fields no formulario aberto.
+        if (dynamicProcessInlineHolderV1) {
+          applyProcessSubsequentVisibilityToFormV1(
+            dynamicProcessEditGridEl,
+            getCurrentDynamicProcessHiddenTargetsV1(cleanMenuKey)
+          );
           return;
         }
         renderDynamicProcessCard(
