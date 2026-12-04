@@ -850,6 +850,16 @@ def new_user_page(
                 break
 
     if settings_edit_data is not None:
+        # Campos do processo: Owner, ou a entidade que criou o menu (dona da linha), pode configurar.
+        _menu_owner_entity_id_v1 = settings_edit_data.get("owner_entity_id")
+        settings_edit_data["can_configure_process_fields"] = bool(
+            page_data.get("current_user_can_manage_tenant_structure")
+            or (
+                _menu_owner_entity_id_v1 is not None
+                and selected_entity_id is not None
+                and int(_menu_owner_entity_id_v1) == int(selected_entity_id)
+            )
+        )
         # Aba "Sessao": opcoes = secoes ativas da barra lateral; atual = sidebar_section do menu.
         settings_edit_data["session_options"] = [
             {"key": str(section.get("key") or ""), "label": str(section.get("label") or section.get("key") or "")}

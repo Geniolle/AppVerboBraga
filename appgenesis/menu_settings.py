@@ -220,6 +220,7 @@ def get_sidebar_menu_settings(
                 "is_active": bool(is_active),
                 "is_deleted": bool(is_deleted),
                 "can_delete": not _is_menu_delete_protected(menu_key, menu_label),
+                "owner_entity_id": None if row is None else int(row.entity_id),
                 "menu_config": menu_config,
                 "visibility_scopes": get_menu_visibility_scopes(menu_config),
                 "visibility_scope_mode": get_menu_visibility_scope_mode(menu_config),
