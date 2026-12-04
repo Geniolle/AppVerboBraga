@@ -6,6 +6,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User, UserAccountStatus
+from appgenesis.repositories.entity_scoped_reads import get_user_scoped
+
+# Reexport usado pelos handlers de utilizadores; declarado para o pyflakes.
+__all__ = ["get_user_scoped"]
 
 # Perfis geridos pelo owner na aba "Administradores do sistema", em qualquer entidade.
 SYSTEM_ADMIN_TYPES = frozenset({"legado", "owner"})
