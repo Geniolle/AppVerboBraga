@@ -17,6 +17,17 @@
   }
 }
 
+/* Ate 640px: sidebar oculto. sidebar_modern_v1.css (display:flex) venceria o display:none de 05_responsive.css. */
+@media (max-width: 640px) {
+  .layout > .sidebar {
+    display: none !important;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
 /* Ate 720px: uma coluna, empilhado. */
 @media (max-width: 720px) {
   .content [class*="grid"],

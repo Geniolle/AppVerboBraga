@@ -19,3 +19,11 @@ def test_responsive_columns_css_covers_grid_and_column_classes_at_both_breakpoin
     assert '.content [class*="grid"]' in css
     assert '.content [class*="columns"]' in css
     assert css.count("!important") >= 3
+
+
+def test_sidebar_hidden_on_mobile_beats_modern_sidebar_display_flex():
+    css = CSS.read_text(encoding="utf-8")
+    assert ".layout > .sidebar" in css
+    assert "display: none !important" in css
+    assert "@media (max-width: 640px)" in css
+    assert ".layout {\n    grid-template-columns: minmax(0, 1fr) !important;" in css
