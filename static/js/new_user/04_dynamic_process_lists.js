@@ -680,12 +680,14 @@ function applyAutoDocumentNumbersV1(formEl) {
 function applyAutoFillLoggedUserV1(formEl) {
   const markerEl = document.getElementById("appgenesis-current-user-v1");
   const fullName = markerEl ? String(markerEl.dataset.fullName || "").trim() : "";
-  formEl.querySelectorAll('[data-auto-fill="utilizador_logado"]').forEach((containerEl) => {
+  const entityNumber = markerEl ? String(markerEl.dataset.entityNumber || "").trim() : "";
+  const autoValues = { utilizador_logado: fullName, entidade_logada: entityNumber };
+  formEl.querySelectorAll('[data-auto-fill="utilizador_logado"], [data-auto-fill="entidade_logada"]').forEach((containerEl) => {
     const inputEl = containerEl.querySelector("input");
     if (!inputEl) {
       return;
     }
-    inputEl.value = fullName;
+    inputEl.value = autoValues[containerEl.dataset.autoFill];
     inputEl.readOnly = true;
     inputEl.tabIndex = -1;
     inputEl.classList.add("dynamic-process-auto-readonly-v1");

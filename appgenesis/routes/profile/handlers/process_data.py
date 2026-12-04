@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from appgenesis.db.session import SessionLocal
+from appgenesis.models import Entity
 from appgenesis.services.process_records_service import (
     ENTITY_RECORD_MENU_KEYS,
     create_process_record,
@@ -226,6 +227,13 @@ def _apply_auto_document_number_v1(values: dict[str, str], field_key: str, meta:
     values[field_key] = f"{prefix}{parsed_date.strftime('%y%m%d')}"
 
 
+def _logged_entity_number_v1(session: Session, entity_id: int | None) -> str:
+    if entity_id is None:
+        return ""
+    number = session.execute(select(Entity.entity_number).where(Entity.id == int(entity_id))).scalar_one_or_none()
+    return str(number or "").strip()
+
+
 def _logged_user_full_name_v1(session: Session, user_id: int) -> str:
     full_name = session.execute(
         select(Member.full_name).join(User, User.member_id == Member.id).where(User.id == user_id)
@@ -286,6 +294,8 @@ def _save_entity_process_record(
         raw_value = str(submitted_form.get(f"process_field__{field_key}") or "").strip()
         if str(meta.get("auto_fill") or "").strip().lower() == "utilizador_logado":
             raw_value = _logged_user_full_name_v1(session, user_id)
+        if str(meta.get("auto_fill") or "").strip().lower() == "entidade_logada":
+            raw_value = _logged_entity_number_v1(session, entity_id)
         if field_key in readonly_object_keys and not str(meta.get("auto_fill") or "").strip():
             stored_value = str(stored_values.get(field_key) or "")
             if field_type == "flag":
@@ -578,6 +588,10 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
             if field_meta.get("auto_fill") == "utilizador_logado":
                 # So leitura: o valor e sempre o nome do utilizador logado, nunca o que vem do formulario.
                 current_process_values_by_field[field_key] = str(member.full_name or "").strip()
+                continue
+            if field_meta.get("auto_fill") == "entidade_logada":
+                # So leitura: o valor e sempre o Nº da entidade logada, nunca o que vem do formulario.
+                current_process_values_by_field[field_key] = _logged_entity_number_v1(session, entity_id)
                 continue
             current_process_values_by_field[field_key] = str(submitted_form.get(input_name) or "").strip()
 
