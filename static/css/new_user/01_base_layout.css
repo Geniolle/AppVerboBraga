@@ -1300,3 +1300,8 @@ label {
 #suporte-card input.support-reply-toggle:checked ~ form.support-reply-collapsed {
   display: block;
 }
+
+/* Suporte: ao abrir a resposta, some o botao Responder de cima */
+#suporte-card input.support-reply-toggle:checked ~ .support-resolved-box .support-reply-btn {
+  display: none;
+}
