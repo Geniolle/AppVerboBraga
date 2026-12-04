@@ -204,7 +204,7 @@
           </div>
         </section>
 
-        <section id="suporte-card" class="support-casos-wrap" data-menu-scope="administrativo,servicos_e_suporte" {% if initial_menu not in ['administrativo', 'servicos_e_suporte'] or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
+        <section id="suporte-card" class="support-casos-wrap support-scope" data-menu-scope="administrativo,servicos_e_suporte" {% if initial_menu not in ['administrativo', 'servicos_e_suporte'] or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
           {% macro support_casos_table(rows) %}
           <div class="admin-subprocess-table-wrap-v1">
             <table class="admin-subprocess-table-v1">
@@ -278,7 +278,7 @@
           </div>
         </section>
 
-        <section id="suporte-discussao-card" class="card entity-panel-card" data-menu-scope="administrativo,servicos_e_suporte" {% if not ((initial_menu == 'servicos_e_suporte' and initial_menu_target == '#suporte-discussao-card') or (initial_menu == 'administrativo' and initial_menu_target == '#suporte-card' and support_selected_ticket)) %}style="display: none;"{% endif %}>
+        <section id="suporte-discussao-card" class="card entity-panel-card support-scope" data-menu-scope="administrativo,servicos_e_suporte" {% if not ((initial_menu == 'servicos_e_suporte' and initial_menu_target == '#suporte-discussao-card') or (initial_menu == 'administrativo' and initial_menu_target == '#suporte-card' and support_selected_ticket)) %}style="display: none;"{% endif %}>
           {% if initial_menu_target == '#suporte-discussao-card' %}
           {% if support_success %}<p class="profile-success">{{ support_success }}</p>{% endif %}
           {% if support_error %}<p class="profile-error">{{ support_error }}</p>{% endif %}
