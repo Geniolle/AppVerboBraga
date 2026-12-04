@@ -233,6 +233,20 @@ def _logged_user_full_name_v1(session: Session, user_id: int) -> str:
     return str(full_name or "").strip()
 
 
+def _record_state_from_status_value_v1(raw_value: Any) -> str | None:
+    """Campo Estado do registo (ex.: Ativo/Inativo) -> estado do registo; None se vazio/desconhecido."""
+    clean_value = str(raw_value or "").strip().lower()
+    if clean_value in {"inativo", "inactive"}:
+        return "inativo"
+    if clean_value in {"ativo", "active"}:
+        return "ativo"
+    return None
+
+
+def _record_status_label_v1(state: str) -> str:
+    return "Inativo" if state == "inativo" else "Ativo"
+
+
 def _save_entity_process_record(
     *,
     session: Session,
@@ -252,6 +266,7 @@ def _save_entity_process_record(
         for option in (process_setting.get("process_field_options") or [])
         if isinstance(option, dict)
     }
+    status_field_key = str(process_setting.get("process_record_status_field_key") or "").strip().lower()
     values: dict[str, str] = {}
     missing_labels: list[str] = []
     # Objeto de autorizacao: campos so de visualizar (Alterar desligado) nao podem mudar.
@@ -331,22 +346,29 @@ def _save_entity_process_record(
             return _redirect(profile_error="Registo não identificado.")
         if history_action == "toggle_status":
             requested_state = str(submitted_form.get("history_record_state") or "").strip().lower()
+            # Campo Estado do formulario acompanha o estado do registo.
+            merged_values = dict(stored_values)
+            if status_field_key in field_meta_by_key and requested_state in {"ativo", "inativo"}:
+                merged_values[status_field_key] = _record_status_label_v1(requested_state)
             changed = update_process_record(
                 session,
                 entity_id=entity_id,
                 menu_key=menu_key,
                 record_id=record_id,
+                values=merged_values if merged_values else None,
                 state=requested_state or None,
             )
         else:
             if missing_labels:
                 return _redirect(profile_error=f"Preencha: {', '.join(missing_labels)}.")
+            # Campo Estado do formulario define o estado do registo (Inativo -> inativo).
             changed = update_process_record(
                 session,
                 entity_id=entity_id,
                 menu_key=menu_key,
                 record_id=record_id,
                 values=values,
+                state=_record_state_from_status_value_v1(values.get(status_field_key)) if status_field_key in field_meta_by_key else None,
             )
         if not changed:
             return _redirect(profile_error="Registo não encontrado.")
@@ -361,6 +383,11 @@ def _save_entity_process_record(
         menu_key=menu_key,
         values=values,
         section_key=section_key,
+        state=(
+            _record_state_from_status_value_v1(values.get(status_field_key)) or "ativo"
+            if status_field_key in field_meta_by_key
+            else "ativo"
+        ),
         created_by_user_id=user_id,
     )
     session.commit()
