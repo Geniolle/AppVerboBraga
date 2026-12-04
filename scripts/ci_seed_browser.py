@@ -10,9 +10,11 @@ from __future__ import annotations
 import json
 import os
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
+from appgenesis.models import Member, User
+from appgenesis.services.entity_scoped_sync import sync_entity_scoped_account
 from appgenesis.services.owner_admin_function import ensure_owner_admin_function_v1
 from appgenesis.services.process_settings.normalizers import (
     _resolve_sidebar_menu_settings_entity_id,
@@ -107,6 +109,14 @@ def main() -> None:
             {"email": os.environ["ADMIN_LOGIN_EMAIL"].strip().lower()},
         ).rowcount
         assert updated == 1, "admin do CI nao encontrado (correr bootstrap_admin.py antes)"
+        # O login atual valida a senha em entity_users; bootstrap_admin cria a conta legada.
+        user = session.scalar(
+            select(User).where(User.login_email == os.environ["ADMIN_LOGIN_EMAIL"].strip().lower())
+        )
+        assert user is not None, "admin do CI nao encontrado"
+        member = session.get(Member, int(user.member_id))
+        assert member is not None, "membro do admin do CI nao encontrado"
+        sync_entity_scoped_account(session, member, user, password_hash=user.password_hash)
         # Entidade do admin = entidade owner 1000, como em producao (o editor mostra o Nº da entidade).
         session.execute(
             text(
