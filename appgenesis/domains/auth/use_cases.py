@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import Request, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -25,8 +25,6 @@ from appgenesis.models import (
     Entity,
     EntityUser,
     Member,
-    MemberEntity,
-    MemberEntityStatus,
     User,
     UserAccountStatus,
 )
@@ -41,7 +39,6 @@ from appgenesis.services.auth import (
     is_password_reset_token_valid_for_user,
     send_password_reset_email,
     upsert_user_by_email,
-    verify_login_password_v1,
 )
 from appgenesis.services.i18n import resolve_user_language_after_auth
 from appgenesis.services.phone_country import (
