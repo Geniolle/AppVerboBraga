@@ -171,3 +171,32 @@ def test_owner_invalid_status_is_refused(env):
     assert "Estado inválido" in _query(response)["support_error"][0]
     with env.factory() as session:
         assert session.get(SupportTicket, ticket_id).status == "aberto"
+
+
+def test_redirect_returns_to_servicos_menu_without_admin_tab(env):
+    response = support_router_module.create_support_ticket_handler(
+        env.request,
+        subject="Via menu servicos",
+        category="Outro",
+        related_menu_key="",
+        body="Teste.",
+        return_menu="servicos_e_suporte",
+    )
+    query = _query(response)
+    assert query["menu"] == ["servicos_e_suporte"]
+    assert "admin_tab" not in query
+    assert "support_success" in query
+
+
+def test_unknown_return_menu_falls_back_to_administrativo(env):
+    response = support_router_module.create_support_ticket_handler(
+        env.request,
+        subject="Menu invalido",
+        category="Outro",
+        related_menu_key="",
+        body="Teste.",
+        return_menu="home",
+    )
+    query = _query(response)
+    assert query["menu"] == ["administrativo"]
+    assert query["admin_tab"] == ["suporte"]

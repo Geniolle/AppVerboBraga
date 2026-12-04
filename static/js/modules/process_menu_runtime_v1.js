@@ -293,6 +293,10 @@
     const urlMenuKey = state.normalizeMenuKey(
       new URLSearchParams(state.windowRef.location.search || "").get("menu") || ""
     );
+    if (urlMenuKey === "servicos_e_suporte" && normalizedHash === "#suporte-card") {
+      activateMenuTarget("servicos_e_suporte", normalizedHash);
+      return;
+    }
     if (urlMenuKey !== "administrativo" && state.normalizeAuthorizationProfileTarget(normalizedHash)) {
       activateMenuTarget("perfil_de_autorizacao", normalizedHash);
       return;
