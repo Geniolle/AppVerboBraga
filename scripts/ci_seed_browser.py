@@ -110,16 +110,12 @@ def main() -> None:
         ).rowcount
         assert updated == 1, "admin do CI nao encontrado (correr bootstrap_admin.py antes)"
         # O login atual valida a senha em entity_users; bootstrap_admin cria a conta legada.
-        admin = session.scalar(
-            text("SELECT member_id FROM users WHERE lower(login_email) = :email"),
-            {"email": os.environ["ADMIN_LOGIN_EMAIL"].strip().lower()},
-        )
-        assert admin is not None, "admin do CI nao encontrado"
         user = session.scalar(
             select(User).where(User.login_email == os.environ["ADMIN_LOGIN_EMAIL"].strip().lower())
         )
-        member = session.get(Member, int(admin.member_id))
-        assert user is not None and member is not None, "conta legada do admin do CI incompleta"
+        assert user is not None, "admin do CI nao encontrado"
+        member = session.get(Member, int(user.member_id))
+        assert member is not None, "membro do admin do CI nao encontrado"
         sync_entity_scoped_account(session, member, user, password_hash=user.password_hash)
         # Entidade do admin = entidade owner 1000, como em producao (o editor mostra o Nº da entidade).
         session.execute(
