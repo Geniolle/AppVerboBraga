@@ -1,9 +1,32 @@
 
 from __future__ import annotations
 
+import unicodedata
 from typing import Any
 
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
+
+
+def _az_sort_text_v1(raw_value: Any) -> str:
+    # A-Z sem distinguir maiusculas nem acentos (regra global de ordem alfabetica).
+    return (
+        unicodedata.normalize("NFKD", str(raw_value or ""))
+        .encode("ascii", "ignore")
+        .decode("ascii")
+        .strip()
+        .casefold()
+    )
+
+
+def sort_menu_rows_az_v1(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    # Definicao A-Z e, dentro dela, Menu lateral A-Z. Vale para as linhas atuais e as criadas depois.
+    return sorted(
+        rows,
+        key=lambda row: (
+            _az_sort_text_v1(row.get("sidebar_section_label")),
+            _az_sort_text_v1(row.get("label")),
+        ),
+    )
 
 
 def _entity_id_for_number_v1(session: Any, entity_number: Any) -> int | None:
@@ -66,7 +89,7 @@ class MenuAdminRepository(BaseAdminSubprocessRepository):
 
             result.append(row)
 
-        return result
+        return sort_menu_rows_az_v1(result)
 
     def get_for_edit(
         self,
