@@ -3,14 +3,30 @@
 from __future__ import annotations
 
 import json
+import logging
+from datetime import datetime, timezone
 from typing import Any, MutableMapping
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, union
 from sqlalchemy.orm import Session
 
-from appgenesis.models.attendance import AttendanceDevice, AttendanceService, AttendanceSettings, FaceConsent, FaceEmbedding
+from appgenesis.models.attendance import (
+    AttendanceDevice,
+    AttendanceOccurrence,
+    AttendanceRecord,
+    AttendanceService,
+    AttendanceSettings,
+    FaceConsent,
+    FaceEmbedding,
+    OpenFace,
+)
 from appgenesis.models.member import Member, MemberEntity
+from appgenesis.services.attendance_crypto import AttendanceKeyMissingError
+from appgenesis.services.attendance_open_faces import list_open_faces
+from appgenesis.services.attendance_report import build_occurrence_report
 from appgenesis.services.attendance_schedule import LISBON
+
+log = logging.getLogger(__name__)
 
 # ###################################################################################
 # (1) CONSTANTES E TOKEN DE DISPOSITIVO (MOSTRADO UMA VEZ)
@@ -26,6 +42,18 @@ WEEKDAYS = (
     (6, "Domingo"),
 )
 DEVICE_TOKEN_SESSION_KEY = "attendance_device_token"
+MAX_DB_ID = 2_147_483_647
+RECENT_OCCURRENCES = 100
+STATUS_LABELS = {"aberto": "Aberto", "em_revisao": "Em revisão", "concluido": "Concluído"}
+SOURCE_LABELS = {"facial": "Reconhecimento facial", "associacao": "Associação"}
+
+
+def parse_id(raw: Any) -> int | None:
+    """Id/numero vindo de formulario ou URL: so digitos ASCII ate ao limite do INTEGER; senao None (nunca 500)."""
+    text = str(raw or "").strip()
+    if not (text.isascii() and text.isdigit()) or int(text) > MAX_DB_ID:
+        return None
+    return int(text)
 
 
 def take_device_token(request_session: MutableMapping[str, Any]) -> str:
@@ -45,13 +73,122 @@ def _hhmm(value) -> str:
     return value.strftime("%H:%M") if value is not None else ""
 
 
+def _lisbon(value: datetime | str | None, fmt: str) -> str:
+    if not value:
+        return ""
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value)
+    if value.tzinfo is None:  # SQLite devolve naive; a BD guarda UTC
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(LISBON).strftime(fmt)
+
+
+def _counts_by_occurrence(session: Session, column, *where) -> dict[int, int]:
+    return dict(session.execute(select(column, func.count()).where(*where).group_by(column)).all())
+
+
+def _report_context(
+    session: Session, entity_id: int, occurrence_id: str, include_open_faces: bool
+) -> dict:
+    rows = session.execute(
+        select(AttendanceOccurrence, AttendanceService.name)
+        .join(AttendanceService, AttendanceService.id == AttendanceOccurrence.service_id)
+        .where(AttendanceOccurrence.entity_id == entity_id)
+        .order_by(AttendanceOccurrence.capture_start_at.desc(), AttendanceOccurrence.id.desc())
+        .limit(RECENT_OCCURRENCES)
+    ).all()
+    ids = [occ.id for occ, _ in rows]
+    present = _counts_by_occurrence(
+        session, AttendanceRecord.occurrence_id,
+        AttendanceRecord.entity_id == entity_id, AttendanceRecord.occurrence_id.in_(ids),
+    )
+    open_faces = _counts_by_occurrence(
+        session, OpenFace.occurrence_id,
+        OpenFace.entity_id == entity_id, OpenFace.occurrence_id.in_(ids), OpenFace.status == "aberto",
+    )
+    occurrences = [
+        {
+            "id": occ.id,
+            "date": occ.occurrence_date.strftime("%d/%m/%Y"),
+            "service_name": name,
+            "status": occ.status,
+            "status_label": STATUS_LABELS.get(occ.status, occ.status),
+            "present_count": present.get(occ.id, 0),
+            "open_faces_count": open_faces.get(occ.id, 0),
+        }
+        for occ, name in rows
+    ]
+    wanted = parse_id(occurrence_id)
+    # shortcut: so se escolhe entre as RECENT_OCCURRENCES mais recentes; alargar se pedirem relatorios antigos.
+    selected = next((o for o in occurrences if o["id"] == wanted), None)
+    if selected is None:
+        selected = next((o for o in occurrences if o["status"] != "aberto"), occurrences[0] if occurrences else None)
+    if selected is None:
+        return {"attendance_occurrences": [], "attendance_selected_occurrence_id": None,
+                "attendance_selected_occurrence": None, "attendance_report": None, "attendance_open_faces": []}
+
+    report = build_occurrence_report(session, entity_id=entity_id, occurrence_id=selected["id"])
+    for item in report["present"]:
+        item["time"] = _lisbon(item["detected_at"], "%H:%M")
+        item["source_label"] = SOURCE_LABELS.get(item["source"], item["source"])
+    occ_info = report["occurrence"]
+    report["can_complete_review"] = occ_info["status"] == "em_revisao" and not occ_info["review_completed_at"]
+    report["review_completed_label"] = _lisbon(occ_info["review_completed_at"], "%d/%m/%Y %H:%M")
+
+    faces: list[dict] = []
+    if include_open_faces:
+        try:
+            faces = list_open_faces(session, entity_id=entity_id, occurrence_id=selected["id"])
+        except AttendanceKeyMissingError:
+            log.warning("ATTENDANCE_DATA_KEY em falta: rostos em aberto nao mostrados.")
+        for face in faces:
+            face["first_seen"] = _lisbon(face["first_seen_at"], "%H:%M")
+            face["last_seen"] = _lisbon(face["last_seen_at"], "%H:%M")
+    return {
+        "attendance_occurrences": occurrences,
+        "attendance_selected_occurrence_id": selected["id"],
+        "attendance_selected_occurrence": selected,
+        "attendance_report": report,
+        "attendance_open_faces": faces,
+    }
+
+
+def _former_members(session: Session, entity_id: int, consented: set[int], embeddings: dict[int, int]) -> list[dict]:
+    """Ex-membros (vinculo inativo) que ainda tem dados de presenca na entidade: so para o apagamento RGPD."""
+    with_data = union(
+        select(FaceConsent.member_id).where(FaceConsent.entity_id == entity_id),
+        select(FaceEmbedding.member_id).where(FaceEmbedding.entity_id == entity_id),
+        select(AttendanceRecord.member_id).where(AttendanceRecord.entity_id == entity_id),
+    )
+    return [
+        {"id": member_id, "name": name, "email": email, "has_consent": member_id in consented,
+         "embeddings": int(embeddings.get(member_id, 0))}
+        for member_id, name, email in session.execute(
+            select(Member.id, Member.full_name, Member.email)
+            .join(MemberEntity, MemberEntity.member_id == Member.id)
+            .where(
+                MemberEntity.entity_id == entity_id,
+                MemberEntity.status != "active",
+                Member.id.in_(with_data),
+            )
+            .order_by(Member.full_name, Member.email)
+        )
+    ]
+
+
 # ###################################################################################
 # (2) CONTEXTO DAS ABAS
 # ###################################################################################
 
 
 def build_attendance_context(
-    session: Session, *, entity_id: int | None, is_admin: bool, edit_service_id: str = ""
+    session: Session,
+    *,
+    entity_id: int | None,
+    is_admin: bool,
+    edit_service_id: str = "",
+    occurrence_id: str = "",
+    include_open_faces: bool = True,
 ) -> dict:
     if not is_admin or entity_id is None:
         return {"attendance_is_admin": False}
@@ -132,5 +269,7 @@ def build_attendance_context(
         "attendance_edit_service": edit_service,
         "attendance_devices": devices,
         "attendance_members": members,
+        "attendance_former_members": _former_members(session, entity_id, consented, embeddings),
         "attendance_weekdays": WEEKDAYS,
+        **_report_context(session, entity_id, occurrence_id, include_open_faces),
     }

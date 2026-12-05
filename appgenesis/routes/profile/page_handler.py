@@ -1397,6 +1397,9 @@ def new_user_page(
             entity_id=selected_entity_id,
             is_admin=bool(current_user_is_entity_admin),
             edit_service_id=request.query_params.get("attendance_service", ""),
+            occurrence_id=request.query_params.get("occurrence", ""),
+            # Recortes de rostos so para o admin da propria entidade, nunca para o suporte em leitura.
+            include_open_faces=not bool(entity_permissions.get("support_read_only")),
         )
         if any(isinstance(row, dict) and row.get("key") == "presencas" for row in sidebar_menu_settings)
         else {}

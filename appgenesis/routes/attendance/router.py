@@ -3,23 +3,24 @@
 from __future__ import annotations
 
 import json
-from datetime import date, time
+from datetime import date, datetime, time, timezone
 from typing import AsyncGenerator
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from starlette import status
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
 from appgenesis.db.session import SessionLocal
-from appgenesis.models.attendance import AttendanceService, AttendanceSettings
+from appgenesis.models.attendance import AttendanceOccurrence, AttendanceService, AttendanceSettings, OpenFace
 from appgenesis.models.member import MemberEntity
 from appgenesis.services.attendance_consent import (
+    ConsentRequiredError,
     ConsentTermMissingError,
     MemberNotInEntityError,
     add_member_embedding,
@@ -31,6 +32,7 @@ from appgenesis.services.attendance_consent import (
 )
 from appgenesis.services.attendance_crypto import AttendanceKeyMissingError
 from appgenesis.services.attendance_devices import create_device, revoke_device
+from appgenesis.services.attendance_open_faces import associate_open_face, ignore_open_face
 from appgenesis.services.attendance_face_engine import (
     MAX_IMAGE_BYTES,
     FaceEngineError,
@@ -38,7 +40,7 @@ from appgenesis.services.attendance_face_engine import (
     MultipleFacesError,
     NoFaceError,
 )
-from appgenesis.services.attendance_page import DEVICE_TOKEN_SESSION_KEY
+from appgenesis.services.attendance_page import DEVICE_TOKEN_SESSION_KEY, parse_id
 from appgenesis.services.attendance_schedule import save_service
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.session import get_current_user, get_session_entity_id
@@ -53,16 +55,27 @@ CULTOS = "presencas-cultos-card"
 DISPOSITIVOS = "presencas-dispositivos-card"
 CONFIGURACAO = "presencas-configuracao-card"
 CONSENTIMENTOS = "presencas-consentimentos-card"
+RELATORIO = "presencas-relatorio-card"
+ROSTOS = "presencas-rostos-card"
 
 MAX_PHOTO_BYTES = MAX_IMAGE_BYTES
 MAX_UPLOAD_BODY = MAX_PHOTO_BYTES + 64 * 1024
 MAX_ABSENCE_STREAK = 52
 MEMBER_NOT_FOUND = "Membro não encontrado nesta entidade."
 PHOTO_TOO_LARGE = "A foto excede 10 MB."
+MAX_SERVICE_NAME = 120
+OPEN_FACE_NOT_FOUND = "Rosto em aberto não encontrado."
+OCCURRENCE_NOT_FOUND = "Ocorrência não encontrada."
+CONSENT_MISSING = (
+    "O membro não tem consentimento biométrico ativo. Registe o consentimento na aba Consentimentos "
+    "antes de associar; o rosto continua em aberto."
+)
 
 
-def _redirect(target: str, success: str = "", error: str = "") -> RedirectResponse:
+def _redirect(target: str, success: str = "", error: str = "", occurrence: int | None = None) -> RedirectResponse:
     query = {"menu": "presencas", "target": target}
+    if occurrence is not None:
+        query["occurrence"] = str(occurrence)
     if success:
         query["attendance_success"] = success
     if error:
@@ -88,10 +101,12 @@ def _access(request: Request, session: Session, target: str) -> tuple[dict, int]
 
 
 def _member_link(session: Session, entity_id: int, member_id: str) -> MemberEntity | None:
-    if not str(member_id).isdigit():
+    # Inclui vinculos inativos: o ex-membro com dados de presenca ainda pode ser apagado (RGPD).
+    clean_id = parse_id(member_id)
+    if clean_id is None:
         return None
     return session.scalar(
-        select(MemberEntity).where(MemberEntity.entity_id == entity_id, MemberEntity.member_id == int(member_id))
+        select(MemberEntity).where(MemberEntity.entity_id == entity_id, MemberEntity.member_id == clean_id)
     )
 
 
@@ -103,12 +118,14 @@ def _member_link(session: Session, entity_id: int, member_id: str) -> MemberEnti
 def _parse_service_form(fields: dict[str, str]) -> dict:
     weekday = fields["weekday"].strip()
     service_date = fields["service_date"].strip()
-    if weekday and not weekday.isdigit():
+    if weekday and parse_id(weekday) is None:
         raise ValueError("Dia da semana inválido.")
+    if len(fields["name"].strip()) > MAX_SERVICE_NAME:
+        raise ValueError(f"O nome do culto pode ter até {MAX_SERVICE_NAME} caracteres.")
     try:
         data = {
             "name": fields["name"],
-            "weekday": int(weekday) if weekday else None,
+            "weekday": parse_id(weekday) if weekday else None,
             "service_date": date.fromisoformat(service_date) if service_date else None,
         }
     except ValueError:
@@ -145,9 +162,9 @@ def save_service_handler(
                  "end_time": end_time, "capture_start": capture_start, "capture_end": capture_end}
             )
             if service_id.strip():
-                if not service_id.strip().isdigit():
+                data["id"] = parse_id(service_id)
+                if data["id"] is None:
                     raise LookupError("Culto não encontrado.")
-                data["id"] = int(service_id)
             save_service(session, entity_id=entity_id, data=data)
         except (ValueError, LookupError) as error:
             session.rollback()
@@ -162,13 +179,12 @@ def toggle_service_handler(request: Request, service_id: str) -> RedirectRespons
         if isinstance(access, RedirectResponse):
             return access
         _, entity_id = access
+        clean_id = parse_id(service_id)
         row = (
             session.scalar(
-                select(AttendanceService).where(
-                    AttendanceService.id == int(service_id), AttendanceService.entity_id == entity_id
-                )
+                select(AttendanceService).where(AttendanceService.id == clean_id, AttendanceService.entity_id == entity_id)
             )
-            if service_id.isdigit()
+            if clean_id is not None
             else None
         )
         if row is None:
@@ -207,9 +223,10 @@ def revoke_device_handler(request: Request, device_id: str) -> RedirectResponse:
             return access
         _, entity_id = access
         try:
-            if not device_id.isdigit():
+            clean_id = parse_id(device_id)
+            if clean_id is None:
                 raise LookupError("Dispositivo não encontrado.")
-            revoke_device(session, entity_id=entity_id, device_id=int(device_id))
+            revoke_device(session, entity_id=entity_id, device_id=clean_id)
         except LookupError as error:
             return _redirect(DISPOSITIVOS, error=str(error))
     return _redirect(DISPOSITIVOS, success="Dispositivo revogado.")
@@ -233,12 +250,12 @@ def save_settings_handler(
         if isinstance(access, RedirectResponse):
             return access
         _, entity_id = access
-        threshold = absence_streak_threshold.strip()
-        if not threshold.isdigit() or not 1 <= int(threshold) <= MAX_ABSENCE_STREAK:
+        threshold = parse_id(absence_streak_threshold)
+        if threshold is None or not 1 <= threshold <= MAX_ABSENCE_STREAK:
             return _redirect(
                 CONFIGURACAO, error=f"O número de cultos seguidos tem de estar entre 1 e {MAX_ABSENCE_STREAK}."
             )
-        wanted = {int(v) for v in alert_member_ids if str(v).isdigit()}
+        wanted = {v for v in map(parse_id, alert_member_ids) if v is not None}
         alert_ids = sorted(
             session.scalars(
                 select(MemberEntity.member_id).where(
@@ -253,7 +270,7 @@ def save_settings_handler(
             cfg = AttendanceSettings(entity_id=entity_id, consent_term_text="", consent_term_version=0)
             session.add(cfg)
         cfg.enabled = enabled == "1"
-        cfg.absence_streak_threshold = int(threshold)
+        cfg.absence_streak_threshold = threshold
         cfg.alert_member_ids = json.dumps(alert_ids)
         term = consent_term_text.strip()
         if term != (cfg.consent_term_text or "").strip():
@@ -337,7 +354,7 @@ async def grant_consent_handler(request: Request) -> RedirectResponse:
         return access
     user, entity_id = access
     content_length = request.headers.get("content-length", "")
-    if content_length.isdigit() and int(content_length) > MAX_UPLOAD_BODY:
+    if content_length.isascii() and content_length.isdigit() and int(content_length) > MAX_UPLOAD_BODY:
         return _redirect(CONSENTIMENTOS, error=PHOTO_TOO_LARGE)
     if not request.headers.get("content-type", "").startswith("multipart/form-data"):
         return _redirect(CONSENTIMENTOS, error="Pedido inválido.")
@@ -365,7 +382,7 @@ def bulk_consent_handler(request: Request, member_ids: list[str] = Form([])) -> 
         if isinstance(access, RedirectResponse):
             return access
         user, entity_id = access
-        ids = sorted({int(v) for v in member_ids if str(v).isdigit()})
+        ids = sorted({v for v in map(parse_id, member_ids) if v is not None})
         if not ids:
             return _redirect(CONSENTIMENTOS, error="Selecione pelo menos um membro.")
         granted = 0
@@ -428,3 +445,100 @@ def erase_member_data_handler(request: Request, member_id: str, confirm: str = F
         erase_member_attendance_data(session, entity_id=entity_id, member_id=int(member_id))
         session.commit()
     return _redirect(CONSENTIMENTOS, success="Dados de presença do membro apagados.")
+
+
+# ###################################################################################
+# (6) RELATORIO E ROSTOS EM ABERTO
+# ###################################################################################
+
+
+def _open_face_occurrence(session: Session, entity_id: int, open_face_id: str) -> int | None:
+    clean_id = parse_id(open_face_id)
+    if clean_id is None:
+        return None
+    return session.scalar(
+        select(OpenFace.occurrence_id).where(
+            OpenFace.id == clean_id, OpenFace.entity_id == entity_id, OpenFace.status == "aberto"
+        )
+    )
+
+
+@router.post("/users/attendance/open-faces/{open_face_id}/associate")
+def associate_open_face_handler(request: Request, open_face_id: str, member_id: str = Form("")) -> RedirectResponse:
+    with SessionLocal() as session:
+        access = _access(request, session, ROSTOS)
+        if isinstance(access, RedirectResponse):
+            return access
+        user, entity_id = access
+        occurrence_id = _open_face_occurrence(session, entity_id, open_face_id)
+        if occurrence_id is None:
+            return _redirect(ROSTOS, error=OPEN_FACE_NOT_FOUND)
+        clean_member_id = parse_id(member_id)
+        if clean_member_id is None:
+            return _redirect(ROSTOS, error="Escolha o membro.", occurrence=occurrence_id)
+        try:
+            associate_open_face(
+                session, entity_id=entity_id, open_face_id=int(open_face_id), member_id=clean_member_id,
+                actor_user_id=user["id"],
+            )
+        except ConsentRequiredError:
+            error = CONSENT_MISSING
+        except MemberNotInEntityError:
+            error = MEMBER_NOT_FOUND
+        except LookupError:
+            error = OPEN_FACE_NOT_FOUND
+        else:
+            return _redirect(ROSTOS, success="Rosto associado ao membro.", occurrence=occurrence_id)
+        session.rollback()
+        return _redirect(ROSTOS, error=error, occurrence=occurrence_id)
+
+
+@router.post("/users/attendance/open-faces/{open_face_id}/ignore")
+def ignore_open_face_handler(request: Request, open_face_id: str) -> RedirectResponse:
+    with SessionLocal() as session:
+        access = _access(request, session, ROSTOS)
+        if isinstance(access, RedirectResponse):
+            return access
+        user, entity_id = access
+        occurrence_id = _open_face_occurrence(session, entity_id, open_face_id)
+        if occurrence_id is None:
+            return _redirect(ROSTOS, error=OPEN_FACE_NOT_FOUND)
+        try:
+            ignore_open_face(session, entity_id=entity_id, open_face_id=int(open_face_id), actor_user_id=user["id"])
+        except LookupError:
+            return _redirect(ROSTOS, error=OPEN_FACE_NOT_FOUND, occurrence=occurrence_id)
+    return _redirect(ROSTOS, success="Rosto ignorado.", occurrence=occurrence_id)
+
+
+@router.post("/users/attendance/occurrences/{occurrence_id}/review-completed")
+def review_completed_handler(request: Request, occurrence_id: str) -> RedirectResponse:
+    with SessionLocal() as session:
+        access = _access(request, session, RELATORIO)
+        if isinstance(access, RedirectResponse):
+            return access
+        _, entity_id = access
+        clean_id = parse_id(occurrence_id)
+        exists = clean_id is not None and session.scalar(
+            select(AttendanceOccurrence.id).where(
+                AttendanceOccurrence.id == clean_id, AttendanceOccurrence.entity_id == entity_id
+            )
+        )
+        if not exists:
+            return _redirect(RELATORIO, error=OCCURRENCE_NOT_FOUND)
+        # Atomico: dois cliques (ou o job) nao sobrescrevem a hora da primeira conclusao.
+        result = session.execute(
+            update(AttendanceOccurrence)
+            .where(
+                AttendanceOccurrence.id == clean_id,
+                AttendanceOccurrence.entity_id == entity_id,
+                AttendanceOccurrence.status == "em_revisao",
+                AttendanceOccurrence.review_completed_at.is_(None),
+            )
+            .values(review_completed_at=datetime.now(timezone.utc))
+        )
+        session.commit()
+    if result.rowcount != 1:
+        return _redirect(
+            RELATORIO, error="A revisão só pode ser concluída uma vez, com o relatório em revisão.", occurrence=clean_id
+        )
+    return _redirect(RELATORIO, success="Revisão concluída.", occurrence=clean_id)

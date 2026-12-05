@@ -74,6 +74,29 @@
           {% endif %}
         </tr>
         {% endfor %}
+        {% for member in attendance_former_members %}
+        <tr>
+          {% if attendance_can_edit %}<td></td>{% endif %}
+          <td>{{ member.name }} (ex-membro)</td>
+          <td>{{ member.email }}</td>
+          <td>{% if member.has_consent %}Sim{% else %}Não{% endif %}</td>
+          <td>{{ member.embeddings }}</td>
+          <td>-</td>
+          {% if attendance_can_edit %}
+          <td>
+            <form method="post" action="/users/attendance/members/{{ member.id }}/apagar"
+              data-appgenesis-confirm="1"
+              data-appgenesis-confirm-title="Apagar dados de presença"
+              data-appgenesis-confirm-message="Apaga consentimentos, assinaturas faciais e presenças do ex-membro nesta entidade. Não pode ser desfeito. Continuar?"
+              data-appgenesis-confirm-action-label="Apagar"
+              data-appgenesis-confirm-danger="1">
+              <label><input type="checkbox" name="confirm" value="sim" required> Confirmo</label>
+              <button type="submit" class="action-btn-cancel">Apagar dados</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
       </tbody>
     </table>
   </div>

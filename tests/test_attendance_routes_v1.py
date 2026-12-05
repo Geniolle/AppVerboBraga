@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib
-from datetime import time
+from datetime import date, datetime, time, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -20,15 +20,18 @@ from appgenesis.config.settings import settings
 from appgenesis.models import Base, Entity
 from appgenesis.models.attendance import (
     AttendanceDevice,
+    AttendanceOccurrence,
     AttendanceRecord,
     AttendanceService,
     AttendanceSettings,
     FaceConsent,
     FaceEmbedding,
+    OpenFace,
 )
 from appgenesis.models.member import Member, MemberEntity
 from appgenesis.services import attendance_crypto
 from appgenesis.services.attendance_face_engine import MultipleFacesError, NoFaceError
+from appgenesis.services.attendance_open_faces import store_open_face
 from appgenesis.services.attendance_page import build_attendance_context, take_device_token
 
 router_module = importlib.import_module("appgenesis.routes.attendance.router")
@@ -385,3 +388,242 @@ def test_partials_render_admin_and_read_only(env):
     assert 'action="/users/attendance/members/1/apagar"' not in read_only
     assert 'action="/users/attendance/devices"' not in read_only
     assert "Bruno" in read_only
+
+
+# ###################################################################################
+# Task 10: Relatorio, Rostos em aberto, validacao de ids e ex-membros
+# ###################################################################################
+
+CROP = b"\xff\xd8crop-bytes"
+
+
+def _occurrence(s, *, entity_id=1, days_ago=0, status="em_revisao", service_id=None) -> int:
+    if service_id is None:
+        service = AttendanceService(entity_id=entity_id, name=f"Culto {entity_id}", weekday=6, start_time=time(10),
+                                    end_time=time(12), capture_start=time(9, 45), capture_end=time(12))
+        s.add(service)
+        s.flush()
+        service_id = service.id
+    day = date.today() - timedelta(days=days_ago)
+    start = datetime.combine(day, time(9, 45), tzinfo=timezone.utc)
+    occ = AttendanceOccurrence(entity_id=entity_id, service_id=service_id, occurrence_date=day, capture_start_at=start,
+                               capture_end_at=start + timedelta(hours=2), ends_at=start + timedelta(hours=2),
+                               status=status)
+    s.add(occ)
+    s.commit()
+    return occ.id
+
+
+def _open_face(s, occurrence_id: int, entity_id: int = 1) -> int:
+    now = datetime.now(timezone.utc)
+    face = store_open_face(s, entity_id=entity_id, occurrence_id=occurrence_id, crop=CROP, vector=[0.2] * 128,
+                           capture_count=4, first_seen_at=now, last_seen_at=now)
+    return face.id
+
+
+def _face_env(env):
+    with env.factory() as s:
+        occ_id = _occurrence(s)
+        face_id = _open_face(s, occ_id)
+    return occ_id, face_id
+
+
+def test_associate_by_member_choice(env):
+    occ_id, face_id = _face_env(env)
+    _query(env.client.post("/users/attendance/consents/bulk", data={"member_ids": ["1"]}))
+    q = _query(env.client.post(f"/users/attendance/open-faces/{face_id}/associate", data={"member_id": "1"}))
+    assert q["attendance_success"] == ["Rosto associado ao membro."]
+    assert (q["target"], q["occurrence"]) == (["presencas-rostos-card"], [str(occ_id)])
+    with env.factory() as s:
+        face = s.get(OpenFace, face_id)
+        assert (face.status, face.resolved_member_id, face.crop_encrypted) == ("associado", 1, None)
+        record = s.query(AttendanceRecord).one()
+        assert (record.member_id, record.occurrence_id, record.source) == (1, occ_id, "associacao")
+        assert s.query(FaceEmbedding).filter_by(member_id=1, source="associacao").count() == 1
+    # Ja resolvido, membro de outra entidade e id invalido: mensagens, nunca 500.
+    q = _query(env.client.post(f"/users/attendance/open-faces/{face_id}/associate", data={"member_id": "1"}))
+    assert q["attendance_error"] == ["Rosto em aberto não encontrado."]
+    with env.factory() as s:
+        other_face = _open_face(s, occ_id)
+    q = _query(env.client.post(f"/users/attendance/open-faces/{other_face}/associate", data={"member_id": "3"}))
+    assert q["attendance_error"] == ["Membro não encontrado nesta entidade."]
+    q = _query(env.client.post(f"/users/attendance/open-faces/{other_face}/associate", data={"member_id": "x"}))
+    assert q["attendance_error"] == ["Escolha o membro."]
+    q = _query(env.client.post(f"/users/attendance/open-faces/{other_face}/ignore"))
+    assert q["attendance_success"] == ["Rosto ignorado."]
+    with env.factory() as s:
+        assert s.get(OpenFace, other_face).status == "ignorado"
+
+
+def test_open_face_of_other_entity_is_not_found(env):
+    with env.factory() as s:
+        occ_id = _occurrence(s, entity_id=2)
+        face_id = _open_face(s, occ_id, entity_id=2)
+    q = _query(env.client.post(f"/users/attendance/open-faces/{face_id}/ignore"))
+    assert q["attendance_error"] == ["Rosto em aberto não encontrado."]
+    q = _query(env.client.post(f"/users/attendance/open-faces/{face_id}/associate", data={"member_id": "1"}))
+    assert q["attendance_error"] == ["Rosto em aberto não encontrado."]
+    with env.factory() as s:
+        assert s.get(OpenFace, face_id).status == "aberto"
+
+
+def test_associate_without_consent_shows_warning_and_keeps_open(env):
+    occ_id, face_id = _face_env(env)
+    q = _query(env.client.post(f"/users/attendance/open-faces/{face_id}/associate", data={"member_id": "2"}))
+    assert q["attendance_error"] == [router_module.CONSENT_MISSING]
+    assert "continua em aberto" in router_module.CONSENT_MISSING
+    assert q["occurrence"] == [str(occ_id)]
+    with env.factory() as s:
+        assert s.get(OpenFace, face_id).status == "aberto"
+        assert s.query(AttendanceRecord).count() == 0
+        assert s.query(FaceEmbedding).count() == 0
+
+
+def test_review_completed_sets_timestamp(env):
+    with env.factory() as s:
+        occ_id = _occurrence(s)
+        open_id = _occurrence(s, status="aberto", days_ago=1)
+        other_id = _occurrence(s, entity_id=2)
+    url = "/users/attendance/occurrences/{}/review-completed"
+    q = _query(env.client.post(url.format(occ_id)))
+    assert q["attendance_success"] == ["Revisão concluída."]
+    assert (q["target"], q["occurrence"]) == (["presencas-relatorio-card"], [str(occ_id)])
+    with env.factory() as s:
+        first = s.get(AttendanceOccurrence, occ_id).review_completed_at
+        assert first is not None
+    q = _query(env.client.post(url.format(occ_id)))
+    assert "attendance_error" in q
+    q = _query(env.client.post(url.format(open_id)))
+    assert "attendance_error" in q
+    q = _query(env.client.post(url.format(other_id)))
+    assert q["attendance_error"] == ["Ocorrência não encontrada."]
+    with env.factory() as s:
+        assert s.get(AttendanceOccurrence, occ_id).review_completed_at == first
+        assert s.get(AttendanceOccurrence, open_id).review_completed_at is None
+        assert s.get(AttendanceOccurrence, other_id).review_completed_at is None
+
+
+def _render(ctx, name: str, can_edit: bool = True, target: str = "#presencas-relatorio-card") -> str:
+    from appgenesis.web.templates import templates
+
+    base = {**ctx, "initial_menu": "presencas", "initial_menu_target": target, "attendance_device_token": "",
+            "attendance_success": "", "attendance_error": "", "attendance_can_edit": can_edit}
+    return templates.get_template(f"partials/attendance/{name}.html").render(base)
+
+
+def test_report_shows_open_faces_count_and_flagged(env):
+    with env.factory() as s:
+        older = _occurrence(s, days_ago=7)
+        service_id = s.get(AttendanceOccurrence, older).service_id
+        latest = _occurrence(s, days_ago=0, service_id=service_id)
+        _occurrence(s, days_ago=-7, status="aberto", service_id=service_id)
+        s.add_all([
+            AttendanceRecord(entity_id=1, occurrence_id=older, member_id=1, source="facial",
+                             detected_at=datetime.now(timezone.utc)),
+            AttendanceRecord(entity_id=1, occurrence_id=latest, member_id=1, source="facial",
+                             detected_at=datetime.now(timezone.utc)),
+        ])
+        s.commit()
+        _open_face(s, latest)
+        # Por omissao: a ocorrencia mais recente que nao esta "aberto".
+        ctx = build_attendance_context(s, entity_id=1, is_admin=True)
+        assert ctx["attendance_selected_occurrence_id"] == latest
+        report = ctx["attendance_report"]
+        assert report["open_faces_count"] == 1
+        assert [(f["name"], f["streak"]) for f in report["flagged"]] == [("Carla", 2)]
+        assert [p["name"] for p in report["present"]] == ["Bruno"]
+        assert report["can_complete_review"] is True
+        assert len(ctx["attendance_occurrences"]) == 3
+        assert [f["capture_count"] for f in ctx["attendance_open_faces"]] == [4]
+        # Selecao explicita e ids invalidos (cai para a omissao).
+        assert build_attendance_context(s, entity_id=1, is_admin=True, occurrence_id=str(older))[
+            "attendance_selected_occurrence_id"] == older
+        for bad in ("abc", "99999999999999999999", "²"):
+            assert build_attendance_context(s, entity_id=1, is_admin=True, occurrence_id=bad)[
+                "attendance_selected_occurrence_id"] == latest
+        no_crops = build_attendance_context(s, entity_id=1, is_admin=True, include_open_faces=False)
+        assert no_crops["attendance_open_faces"] == []
+
+    html = _render(ctx, "relatorio")
+    assert "1 rosto(s) em aberto" in html
+    assert f"occurrence={latest}" in html and "presencas-rostos-card" in html
+    assert "Carla" in html and "2 cultos seguidos" in html
+    assert f'action="/users/attendance/occurrences/{latest}/review-completed"' in html
+    assert 'id="presencas-ocorrencias-table"' in html and 'id="presencas-ocorrencias-limiter"' in html
+    assert 'action="/users/attendance/occurrences' not in _render(ctx, "relatorio", can_edit=False)
+
+    rostos = _render(ctx, "rostos", target="#presencas-rostos-card")
+    assert 'src="data:image/jpeg;base64,' in rostos and 'alt="Rosto por identificar"' in rostos
+    assert "Carla (m2@x.pt) (sem consentimento)" in rostos
+    assert "/ignore" in rostos and "data-appgenesis-confirm" in rostos
+    assert "placeholder" not in html + rostos
+    read_only = _render(ctx, "rostos", can_edit=False, target="#presencas-rostos-card")
+    assert "/associate" not in read_only and "/ignore" not in read_only
+
+
+def test_service_name_length_and_numeric_ids_never_500(env):
+    data = {"name": "x" * 121, "weekday": "6", "service_date": "", "start_time": "10:00",
+            "end_time": "12:00", "capture_start": "09:45", "capture_end": "12:00"}
+    q = _query(env.client.post("/users/attendance/services", data=data))
+    assert q["attendance_error"] == ["O nome do culto pode ter até 120 caracteres."]
+    huge, sup = "99999999999999999999", "²"
+    for bad in (huge, sup, "2147483648"):
+        q = _query(env.client.post("/users/attendance/services", data={**data, "name": "Ok", "service_id": bad}))
+        assert q["attendance_error"] == ["Culto não encontrado."]
+        q = _query(env.client.post(f"/users/attendance/services/{bad}/estado"))
+        assert q["attendance_error"] == ["Culto não encontrado."]
+        q = _query(env.client.post(f"/users/attendance/devices/{bad}/revogar"))
+        assert q["attendance_error"] == ["Dispositivo não encontrado."]
+        for action in ("revogar", "acompanhamento"):
+            q = _query(env.client.post(f"/users/attendance/members/{bad}/{action}"))
+            assert q["attendance_error"] == ["Membro não encontrado nesta entidade."]
+        q = _query(env.client.post(f"/users/attendance/members/{bad}/apagar", data={"confirm": "sim"}))
+        assert q["attendance_error"] == ["Membro não encontrado nesta entidade."]
+        q = _query(env.client.post(f"/users/attendance/open-faces/{bad}/associate", data={"member_id": "1"}))
+        assert q["attendance_error"] == ["Rosto em aberto não encontrado."]
+        q = _query(env.client.post(f"/users/attendance/open-faces/{bad}/ignore"))
+        assert q["attendance_error"] == ["Rosto em aberto não encontrado."]
+        q = _query(env.client.post(f"/users/attendance/occurrences/{bad}/review-completed"))
+        assert q["attendance_error"] == ["Ocorrência não encontrada."]
+        q = _query(env.client.post("/users/attendance/consents/bulk", data={"member_ids": [bad]}))
+        assert q["attendance_error"] == ["Selecione pelo menos um membro."]
+        q = _query(_upload(env, bad))
+        assert q["attendance_error"] == ["Membro não encontrado nesta entidade."]
+        q = _query(env.client.post("/users/attendance/settings", data={"absence_streak_threshold": bad}))
+        assert "attendance_error" in q
+        q = _query(env.client.post("/users/attendance/settings",
+                                   data={"absence_streak_threshold": "2", "alert_member_ids": [bad, "1"]}))
+        assert q["attendance_success"] == ["Configuração guardada."]
+    q = _query(env.client.post("/users/attendance/services", data={**data, "name": "Ok", "weekday": sup}))
+    assert q["attendance_error"] == ["Dia da semana inválido."]
+    with env.factory() as s:
+        assert s.get(AttendanceSettings, 1).alert_member_ids == "[1]"
+
+
+def test_former_members_with_data_listed_with_erase_only(env):
+    with env.factory() as s:
+        occ_id = _occurrence(s)
+        s.add_all([
+            FaceConsent(entity_id=1, member_id=4, term_version=1, source="admin"),
+            AttendanceRecord(entity_id=1, occurrence_id=occ_id, member_id=4, source="facial",
+                             detected_at=datetime.now(timezone.utc)),
+        ])
+        s.add(Member(id=5, full_name="Sem dados", primary_phone="1", email="m5@x.pt"))
+        s.flush()
+        s.add(MemberEntity(member_id=5, entity_id=1, status="inactive"))
+        s.commit()
+        ctx = build_attendance_context(s, entity_id=1, is_admin=True)
+    former = ctx["attendance_former_members"]
+    assert [(m["id"], m["name"], m["has_consent"]) for m in former] == [(4, "Inativo", True)]
+    assert 4 not in {m["id"] for m in ctx["attendance_members"]}
+    html = _render(ctx, "consentimentos", target="#presencas-consentimentos-card")
+    assert "ex-membro" in html and 'action="/users/attendance/members/4/apagar"' in html
+    assert "/users/attendance/members/4/revogar" not in html
+    assert "/users/attendance/members/4/acompanhamento" not in html
+    assert 'name="member_ids" value="4"' not in html
+    q = _query(env.client.post("/users/attendance/members/4/apagar", data={"confirm": "sim"}))
+    assert q["attendance_success"] == ["Dados de presença do membro apagados."]
+    with env.factory() as s:
+        assert s.query(FaceConsent).filter_by(member_id=4).count() == 0
+        assert s.query(AttendanceRecord).filter_by(member_id=4).count() == 0
+        assert build_attendance_context(s, entity_id=1, is_admin=True)["attendance_former_members"] == []
