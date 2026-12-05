@@ -109,8 +109,9 @@ def get_menu_process_additional_fields(
 OCCUPATION_VALUES_V1 = ("normal", "full", "alone")
 
 
-def _normalize_occupation_v1(raw_item: dict[str, Any]) -> str:
-    """Ocupacao do campo no formulario. Dados antigos: full_width -> full, line_alone -> alone."""
+def _normalize_occupation_v1(raw_item: dict[str, Any], item_type: str = "") -> str:
+    """Ocupacao do campo no formulario. Dados antigos: full_width -> full, line_alone -> alone.
+    Texto longo sem ocupacao gravada ocupa a linha sozinha (comportamento antigo)."""
     value = str(raw_item.get("occupation") or "").strip().lower()
     if value in OCCUPATION_VALUES_V1:
         return value
@@ -118,6 +119,8 @@ def _normalize_occupation_v1(raw_item: dict[str, Any]) -> str:
         return "alone"
     if raw_item.get("full_width") is True:
         return "full"
+    if item_type == "longtext":
+        return "alone"
     return "normal"
 
 
@@ -691,6 +694,8 @@ def update_sidebar_menu_additional_field_layout_v1(
     occupation = str(layout.get("occupation") or "normal").strip().lower()
     if occupation in ("full", "alone"):
         target["occupation"] = occupation
+    elif target_type == "longtext":
+        target["occupation"] = "normal"
     else:
         target.pop("occupation", None)
 
@@ -1017,8 +1022,9 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         if raw_item.get("state_after") is True:
             normalized_item["state_after"] = True
         # Ocupacao: normal | full (linha inteira) | alone (linha sozinha, quebra antes e depois).
-        occupation = _normalize_occupation_v1(raw_item)
-        if occupation != "normal":
+        occupation = _normalize_occupation_v1(raw_item, item_type)
+        # Texto longo grava sempre a ocupacao (senao "normal" voltaria a ser "linha sozinha").
+        if occupation != "normal" or item_type == "longtext":
             normalized_item["occupation"] = occupation
         # Numero: aceita valores negativos (padrao: nao aceita).
         if item_type == "number" and raw_item.get("allow_negative") is True:

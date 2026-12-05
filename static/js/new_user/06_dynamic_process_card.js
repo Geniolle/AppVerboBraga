@@ -427,7 +427,6 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         areaEl.value = editDefaultValue;
         areaEl.required = fieldRequired;
         renderedInputsByFieldKey.set(fieldKey, areaEl);
-        fieldContainerEl.classList.add("process-field-full-v1");
         fieldContainerEl.appendChild(labelEl);
         fieldContainerEl.appendChild(areaEl);
       } else if (fieldType === "rows") {
