@@ -66,6 +66,9 @@ class PresenceTracker:
         self._timeout = timedelta(seconds=unknown_timeout_s)
         self.reset()
 
+    def set_gallery(self, gallery: list[tuple[int, list[float]]]) -> None:
+        self._gallery = gallery
+
     def reset(self) -> None:
         self._streaks: dict[int, int] = {}
         self._confirmed: set[int] = set()
