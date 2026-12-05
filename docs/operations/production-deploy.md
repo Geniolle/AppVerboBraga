@@ -43,6 +43,19 @@ sudo systemctl daemon-reload && sudo systemctl enable --now appgenesis-backup-di
 - Correr já: `sudo systemctl start appgenesis-backup-diario.service`.
 - Restaurar (destrutivo): fazer antes um backup do estado atual, parar `web`, recriar `app_igreja` vazia e depois `zcat <ficheiro>.sql.gz | sudo docker exec -i appverbobraga-db-prod psql -U appgenesis -d app_igreja`. O dump é SQL simples, sem `DROP`, por isso não restaura por cima de uma BD com tabelas.
 
+## Tick de presenças (timer systemd)
+
+- Timer `appgenesis-presencas.timer` corre de 5 em 5 minutos (`Persistent=true`). Executa `python -m scripts.operations.attendance_tick` dentro do contentor `appverbobraga-web-prod` (cria ocorrências do dia, passa a "em revisão" 30 min após o fim do culto, envia o alerta de ausências, purga rostos em aberto expirados e presenças com mais de 24 meses).
+- Instalar ou atualizar:
+
+```bash
+sudo cp /opt/appgenesis/app/scripts/operations/systemd/appgenesis-presencas.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now appgenesis-presencas.timer
+```
+
+- Verificar: `systemctl list-timers appgenesis-presencas.timer` e `journalctl -u appgenesis-presencas.service -n 20`.
+- Correr já: `sudo systemctl start appgenesis-presencas.service`.
+
 ## Certificate Management
 
 ### Current Setup
