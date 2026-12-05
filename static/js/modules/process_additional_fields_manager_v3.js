@@ -10,7 +10,7 @@
   //###################################################################################
 
   const ROOT_SELECTOR = "[data-process-additional-fields-manager-v3]";
-  const SUPPORTED_TYPES = new Set(["text", "number", "email", "phone", "date", "time", "flag", "header", "list"]);
+  const SUPPORTED_TYPES = new Set(["text", "longtext", "number", "email", "phone", "date", "time", "flag", "header", "list"]);
   const BUTTON_STYLES_V3 = new Set(["checkbox", "radio", "toggle", "segmented", "confirm"]);
   const DEFAULT_BUTTON_STYLE_V3 = "toggle";
   const LIST_BUTTON_STYLES_V3 = new Set(["radio", "segmented", "confirm"]);

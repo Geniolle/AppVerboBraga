@@ -144,3 +144,11 @@ def test_guardar_campos_adicionais_preserva_layout_gravado():
         for name, fn in originals.items():
             setattr(svc, name, fn)
         svc.SIDEBAR_MENU_ADDITIONAL_FIELDS_PROTECTED_KEYS = original_protected
+
+
+def test_tipo_texto_longo_disponivel_e_preservado_no_normalizador():
+    from appgenesis.services.process_settings.normalizers import ADDITIONAL_FIELD_TYPES
+
+    assert any(item["key"] == "longtext" and item["label"] == "Texto longo" for item in ADDITIONAL_FIELD_TYPES)
+    out = normalize_menu_process_additional_fields([{"key": "custom_obs", "label": "Observacoes", "field_type": "longtext"}])
+    assert out[0]["field_type"] == "longtext"
