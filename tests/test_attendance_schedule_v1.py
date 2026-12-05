@@ -125,3 +125,29 @@ def test_save_service_validation_and_update(db):
     assert upd.id == svc.id and upd.name == "Novo"
     with pytest.raises(LookupError):
         save_service(db, entity_id=2, data={**_svc(), "id": svc.id})
+
+
+def test_ensure_refreshes_future_open_occurrence_after_edit(db):
+    svc = save_service(db, entity_id=1, data=_svc(cs=(9, 30), ce=(10, 30)))
+    ensure_occurrences_for_date(db, entity_id=1, day=SUNDAY)
+    save_service(db, entity_id=1, data={**_svc(cs=(14, 0), ce=(15, 0)), "id": svc.id})
+    occ = ensure_occurrences_for_date(db, entity_id=1, day=SUNDAY, now=_utc(2027, 1, 1))[0]
+    assert occ.capture_start_at.replace(tzinfo=None) == datetime(2027, 1, 10, 14, 0)
+    assert find_occurrence_for_detection(db, entity_id=1, detected_at=_utc(2027, 1, 10, 14, 30)) is not None
+    assert find_occurrence_for_detection(db, entity_id=1, detected_at=_utc(2027, 1, 10, 10, 0)) is None
+
+
+def test_ensure_does_not_rewrite_past_occurrence(db):
+    svc = save_service(db, entity_id=1, data=_svc(cs=(9, 30), ce=(10, 30)))
+    ensure_occurrences_for_date(db, entity_id=1, day=SUNDAY)
+    save_service(db, entity_id=1, data={**_svc(cs=(14, 0), ce=(15, 0)), "id": svc.id})
+    occ = ensure_occurrences_for_date(db, entity_id=1, day=SUNDAY, now=_utc(2027, 1, 11))[0]
+    assert occ.capture_start_at.replace(tzinfo=None) == datetime(2027, 1, 10, 9, 30)
+
+
+def test_deactivated_service_not_detected_nor_listed(db):
+    svc = save_service(db, entity_id=1, data=_svc())
+    ensure_occurrences_for_date(db, entity_id=1, day=SUNDAY)
+    save_service(db, entity_id=1, data={"id": svc.id, "active": False})
+    assert find_occurrence_for_detection(db, entity_id=1, detected_at=_utc(2027, 1, 10, 10, 0)) is None
+    assert list_occurrences_for_agent(db, entity_id=1, day=SUNDAY) == []

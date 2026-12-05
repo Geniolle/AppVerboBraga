@@ -64,7 +64,10 @@ def save_service(session: Session, *, entity_id: int, data: dict) -> AttendanceS
     return row
 
 
-def ensure_occurrences_for_date(session: Session, *, entity_id: int, day: date) -> list[AttendanceOccurrence]:
+def ensure_occurrences_for_date(
+    session: Session, *, entity_id: int, day: date, now: datetime | None = None
+) -> list[AttendanceOccurrence]:
+    now = _as_utc(now or datetime.now(timezone.utc))
     services = session.scalars(
         select(AttendanceService)
         .where(AttendanceService.entity_id == entity_id, AttendanceService.active.is_(True))
@@ -88,6 +91,11 @@ def ensure_occurrences_for_date(session: Session, *, entity_id: int, day: date) 
                 ends_at=_utc(day, svc.end_time),
             )
             session.add(occ)
+        elif occ.status == "aberto" and _as_utc(occ.capture_end_at) > now:
+            # Reflete edicoes do culto ate a janela terminar.
+            occ.capture_start_at = _utc(day, svc.capture_start)
+            occ.capture_end_at = _utc(day, svc.capture_end)
+            occ.ends_at = _utc(day, svc.end_time)
         out.append(occ)
     session.commit()
     return out
@@ -99,7 +107,9 @@ def find_occurrence_for_detection(
     at = _as_utc(detected_at)
     return session.scalar(
         select(AttendanceOccurrence)
+        .join(AttendanceService, AttendanceService.id == AttendanceOccurrence.service_id)
         .where(
+            AttendanceService.active.is_(True),
             AttendanceOccurrence.entity_id == entity_id,
             AttendanceOccurrence.capture_start_at <= at,
             AttendanceOccurrence.capture_end_at >= at,
@@ -119,7 +129,11 @@ def list_occurrences_for_agent(session: Session, *, entity_id: int, day: date) -
         for o, svc in session.execute(
             select(AttendanceOccurrence, AttendanceService)
             .join(AttendanceService, AttendanceService.id == AttendanceOccurrence.service_id)
-            .where(AttendanceOccurrence.entity_id == entity_id, AttendanceOccurrence.occurrence_date == day)
+            .where(
+                AttendanceService.active.is_(True),
+                AttendanceOccurrence.entity_id == entity_id,
+                AttendanceOccurrence.occurrence_date == day,
+            )
             .order_by(AttendanceOccurrence.capture_start_at)
         )
     ]
