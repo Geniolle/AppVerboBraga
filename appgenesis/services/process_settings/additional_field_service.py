@@ -384,6 +384,21 @@ def update_sidebar_menu_additional_fields_v4(
 
     menu_config = _load_menu_config(session, clean_menu_key)
 
+    # O editor de Campos adicionais nao envia o layout (auto_fill, state_after, ...): preserva o gravado.
+    previous_by_key = {
+        str(item.get("key") or "").strip().lower(): item
+        for item in normalize_menu_process_additional_fields(menu_config.get("additional_fields"))
+    }
+    for raw_item in fields or []:
+        if not isinstance(raw_item, dict):
+            continue
+        previous_item = previous_by_key.get(str(raw_item.get("key") or "").strip().lower())
+        if not previous_item:
+            continue
+        for layout_key in PROCESS_FIELD_LAYOUT_KEYS_V1:
+            if layout_key not in raw_item and layout_key in previous_item:
+                raw_item[layout_key] = previous_item[layout_key]
+
     normalized_fields = normalize_menu_process_additional_fields(fields)
     menu_config = _rebuild_menu_process_hierarchy_from_additional_fields_v1(
         menu_config,
@@ -585,6 +600,8 @@ def move_sidebar_menu_additional_field(
 
     return True, ""
 
+
+PROCESS_FIELD_LAYOUT_KEYS_V1 = ("auto_fill", "state_after", "keep_order", "full_width", "line_alone", "form_width")
 
 LAYOUT_AUTO_FILL_BY_TYPE_V1 = {
     "text": AUTO_FILL_LOGGED_USER_V1,
