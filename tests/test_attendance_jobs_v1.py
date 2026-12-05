@@ -32,7 +32,7 @@ def db():
         c.execute("PRAGMA foreign_keys=ON")
 
     Base.metadata.create_all(engine)
-    s = Session(engine)
+    s = Session(engine, autoflush=False)
     s.add_all([Entity(id=1, name="A", is_active=True), Entity(id=2, name="B", is_active=True)])
     s.flush()
     for eid in (1, 2):

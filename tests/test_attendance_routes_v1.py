@@ -84,7 +84,7 @@ def _seed(factory):
 def env(monkeypatch):
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
-    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    factory = sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
     _seed(factory)
     state = {"user": dict(USER), "entity_id": 1, "is_admin": True, "read_only": False, "engine": FakeEngine()}
     monkeypatch.setattr(router_module, "SessionLocal", factory)

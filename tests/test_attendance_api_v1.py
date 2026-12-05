@@ -46,7 +46,7 @@ def _key(monkeypatch):
 def env(monkeypatch):
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
-    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    factory = sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
     with factory() as s:
         s.add_all([Entity(id=1, name="A", is_active=True), Entity(id=2, name="B", is_active=True)])
         for mid in (1, 2, 3, 4):

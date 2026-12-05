@@ -47,7 +47,7 @@ def db():
         conn.execute("PRAGMA foreign_keys=ON")
 
     Base.metadata.create_all(engine)
-    s = Session(engine)
+    s = Session(engine, autoflush=False)
     s.add_all([Entity(id=1, name="A", is_active=True), Entity(id=2, name="B", is_active=True)])
     for mid in (1, 2, 3):
         s.add(Member(id=mid, full_name=f"M{mid}", primary_phone="1", email=f"m{mid}@x.pt"))

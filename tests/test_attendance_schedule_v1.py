@@ -27,7 +27,7 @@ def db():
         dbapi_conn.execute("PRAGMA foreign_keys=ON")
 
     Base.metadata.create_all(engine)
-    session = Session(engine)
+    session = Session(engine, autoflush=False)
     session.add_all([Entity(id=1, name="Verbo Braga", is_active=True), Entity(id=2, name="Outra", is_active=True)])
     session.commit()
     yield session

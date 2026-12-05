@@ -276,6 +276,8 @@ def save_settings_handler(
         if cfg is None:
             cfg = AttendanceSettings(entity_id=entity_id, consent_term_text="", consent_term_version=0)
             session.add(cfg)
+            # SessionLocal tem autoflush=False: sem flush, update_consent_term nao ve esta linha e insere outra.
+            session.flush()
         cfg.enabled = enabled == "1"
         cfg.absence_streak_threshold = threshold
         cfg.alert_member_ids = json.dumps(alert_ids)

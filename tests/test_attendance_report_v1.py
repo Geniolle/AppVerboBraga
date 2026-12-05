@@ -33,7 +33,7 @@ def db():
         c.execute("PRAGMA foreign_keys=ON")
 
     Base.metadata.create_all(engine)
-    s = Session(engine)
+    s = Session(engine, autoflush=False)
     s.add_all([Entity(id=1, name="A", is_active=True), Entity(id=2, name="B", is_active=True)])
     s.flush()
     s.add(AttendanceService(id=1, entity_id=1, name="Culto", weekday=6, start_time=time(10), end_time=time(12),
