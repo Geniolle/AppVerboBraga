@@ -15,7 +15,9 @@ from appgenesis.models import Base, Entity, Member, MemberEntity
 from appgenesis.models.attendance import AttendanceOccurrence, AttendanceRecord, AttendanceService
 from appgenesis.services import attendance_crypto
 from appgenesis.services.attendance_crypto import (
+    AttendanceDataError,
     AttendanceKeyMissingError,
+    decrypt_bytes,
     decode_vector,
     encode_vector,
     encrypt_bytes,
@@ -112,3 +114,25 @@ def test_service_requires_weekday_xor_date(db):
     db.rollback()
     db.add(_service(service_date=date(2026, 12, 25)))
     db.commit()
+
+
+def test_wrong_key_raises_data_error(monkeypatch):
+    _set_key(monkeypatch, Fernet.generate_key().decode())
+    blob = encode_vector([0.5] * 4)
+    _set_key(monkeypatch, Fernet.generate_key().decode())
+    with pytest.raises(AttendanceDataError):
+        decode_vector(blob)
+
+
+def test_tampered_token_raises_data_error(monkeypatch):
+    _set_key(monkeypatch, Fernet.generate_key().decode())
+    blob = bytearray(encrypt_bytes(b"abcd"))
+    blob[-5] ^= 1
+    with pytest.raises(AttendanceDataError):
+        decrypt_bytes(bytes(blob))
+
+
+def test_vector_payload_not_multiple_of_four_raises_data_error(monkeypatch):
+    _set_key(monkeypatch, Fernet.generate_key().decode())
+    with pytest.raises(AttendanceDataError):
+        decode_vector(encrypt_bytes(b"12345"))

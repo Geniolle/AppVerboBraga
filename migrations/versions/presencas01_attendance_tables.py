@@ -157,9 +157,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_column("member_entities", "track_attendance")
+    if _has_column("member_entities", "track_attendance"):
+        with op.batch_alter_table("member_entities") as batch:
+            batch.drop_column("track_attendance")
     for table in (
         "attendance_devices", "open_faces", "face_embeddings", "face_consents",
         "attendance_records", "attendance_occurrences", "attendance_services", "attendance_settings",
     ):
-        op.drop_table(table)
+        if _has_table(table):
+            op.drop_table(table)
