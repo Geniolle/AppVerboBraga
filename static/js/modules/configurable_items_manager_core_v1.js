@@ -351,6 +351,13 @@
 
   function handleConfigurableAction_v1(manager, action, itemId) {
     if (action === "edit") {
+      // Editar sobre a linha ja aberta, sem alteracoes: fecha (o clique na linha pode cair no botao Editar).
+      if (manager.config.inlineEditor && manager._inlineRowV1 && String(manager.state.editingId) === String(itemId)) {
+        if (!inlineFormHasChangesV1(manager)) {
+          closeEditorItem_v1(manager);
+        }
+        return;
+      }
       editItem_v1(manager, itemId);
       return;
     }
