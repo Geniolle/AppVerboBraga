@@ -1776,7 +1776,9 @@
 
                       <div class="field full process-field-layout-editor-v1" data-process-field-layout-editor data-process-field-layout-map='{{ settings_edit_data.process_field_layout_map|default({})|tojson }}' style="display: none;">
                         <input type="hidden" name="layout_field_key" value="" data-process-field-layout-field-key>
-                        <span class="process-field-layout-title-v1">Layout do campo</span>
+                        <details class="entity-create-collapse appgenesis-process-action-details-v1 process-field-layout-details-v1">
+                          <summary class="appgenesis-process-action-toggle-v1"><span>Layout do campo</span></summary>
+                          <div class="entity-create-body appgenesis-process-action-panel-v1">
                         <div class="field">
                           <label for="process-field-layout-auto-fill">Preencher automaticamente</label>
                           <select id="process-field-layout-auto-fill" name="layout_auto_fill" data-process-field-layout-auto-fill>
@@ -1791,6 +1793,8 @@
                           <label class="profile-custom-flag-control"><input type="checkbox" name="layout_state_after" value="1" data-process-field-layout-state-after><span>Estado logo depois deste campo</span></label>
                           <label class="profile-custom-flag-control"><input type="checkbox" name="layout_keep_order" value="1" data-process-field-layout-keep-order><span>Manter ordem (flag)</span></label>
                         </div>
+                          </div>
+                        </details>
                       </div>
 
                       <div class="field full">
