@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User, UserAccountStatus
 from appgenesis.repositories.entity_scoped_reads import get_user_scoped
-from appgenesis.services.attendance_consent import delete_member_attendance_data
 
 # Reexport usado pelos handlers de utilizadores; declarado para o pyflakes.
 __all__ = ["get_user_scoped"]
@@ -210,6 +209,9 @@ def count_users_for_member(session: Session, member_id: int) -> int:
 
 
 def delete_member_with_links(session: Session, member_id: int) -> None:
+    # Import local: attendance_consent puxa o motor facial (cv2), que o resto do codigo de utilizadores nao precisa.
+    from appgenesis.services.attendance_consent import delete_member_attendance_data
+
     delete_member_attendance_data(session, member_id=member_id)
     session.execute(delete(MemberEntity).where(MemberEntity.member_id == member_id))
     member = session.get(Member, member_id)
