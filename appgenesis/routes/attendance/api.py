@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from datetime import date as date_cls
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -17,12 +19,16 @@ from appgenesis.models.attendance import AttendanceDevice, FaceConsent, FaceEmbe
 from appgenesis.services.attendance_crypto import AttendanceDataError, decode_vector
 from appgenesis.services.attendance_devices import authenticate_device, record_presences
 from appgenesis.services.attendance_face_engine import MODEL_VERSION
+from appgenesis.services.attendance_open_faces import OpenFaceExpiredError, store_open_face
 from appgenesis.services.attendance_schedule import ensure_occurrences_for_date, list_occurrences_for_agent
 
 router = APIRouter(prefix="/api/attendance/v1")
 
 MAX_RECORD_ITEMS = 500
 MAX_BODY_BYTES = 1024 * 1024
+MAX_OPEN_FACE_BODY_BYTES = 512 * 1024
+MAX_CROP_BYTES = 200 * 1024
+VECTOR_SIZE = 128
 log = logging.getLogger(__name__)
 
 
@@ -101,3 +107,73 @@ async def post_records(request: Request) -> JSONResponse:
     if len(items) > MAX_RECORD_ITEMS:
         raise HTTPException(status_code=413, detail="Demasiados itens.")
     return JSONResponse(await run_in_threadpool(_record, entity_id, items))
+
+
+def _store_open(entity_id: int, **kwargs) -> int:
+    with SessionLocal() as session:
+        try:
+            return int(store_open_face(session, entity_id=entity_id, **kwargs).id)
+        except LookupError:
+            raise HTTPException(status_code=404, detail="Ocorrência não encontrada.")
+        except OpenFaceExpiredError:
+            raise HTTPException(status_code=410, detail="Ocorrência expirada.")
+
+
+def _parse_dt(value: object) -> datetime:
+    try:
+        at = datetime.fromisoformat(str(value))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Data inválida.")
+    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+
+def _parse_vector(value: object) -> list[float]:
+    try:
+        vec = json.loads(str(value))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Vetor inválido.")
+    if (
+        not isinstance(vec, list)
+        or len(vec) != VECTOR_SIZE
+        or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in vec)
+    ):
+        raise HTTPException(status_code=422, detail="Vetor inválido.")
+    return [float(v) for v in vec]
+
+
+@router.post("/open-faces", status_code=201)
+async def post_open_face(request: Request) -> JSONResponse:
+    entity_id = await run_in_threadpool(_auth_entity_id, request)  # auth antes de ler o corpo
+    declared = request.headers.get("content-length", "")
+    if not declared.isdigit():
+        raise HTTPException(status_code=411, detail="Content-Length obrigatório.")
+    if int(declared) > MAX_OPEN_FACE_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="Corpo demasiado grande.")
+    try:
+        form = await request.form()
+    except Exception:
+        raise HTTPException(status_code=422, detail="Formulário inválido.")
+    crop = form.get("crop")
+    if not hasattr(crop, "read"):
+        raise HTTPException(status_code=422, detail="Recorte em falta.")
+    data = await crop.read(MAX_CROP_BYTES + 1)
+    if len(data) > MAX_CROP_BYTES:
+        raise HTTPException(status_code=413, detail="Recorte demasiado grande.")
+    try:
+        occurrence_id = int(str(form.get("occurrence_id")))
+        capture_count = int(str(form.get("capture_count")))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Campos inválidos.")
+    if capture_count < 1:
+        raise HTTPException(status_code=422, detail="capture_count inválido.")
+    face_id = await run_in_threadpool(
+        _store_open,
+        entity_id,
+        occurrence_id=occurrence_id,
+        crop=data,
+        vector=_parse_vector(form.get("vector")),
+        capture_count=capture_count,
+        first_seen_at=_parse_dt(form.get("first_seen_at")),
+        last_seen_at=_parse_dt(form.get("last_seen_at")),
+    )
+    return JSONResponse({"id": face_id}, status_code=201)

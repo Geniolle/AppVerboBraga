@@ -217,3 +217,86 @@ def test_embeddings_skip_corrupt_row(env):
         s.commit()
     r = env.client.get("/api/attendance/v1/embeddings", headers=_h(env.t1))
     assert r.status_code == 200 and [i["member_id"] for i in r.json()["items"]] == [2]
+
+
+# --- rostos em aberto ---
+
+OPEN_URL = "/api/attendance/v1/open-faces"
+
+
+def _open_data(**over):
+    import json as _json
+
+    data = {
+        "occurrence_id": "1", "vector": _json.dumps([0.5] * 128), "capture_count": "3",
+        "first_seen_at": "2026-12-06T10:30:00", "last_seen_at": "2026-12-06T10:31:00+00:00",
+    }
+    data.update(over)
+    return data
+
+
+def _open_post(env, token=None, data=None, crop=b"\xff\xd8jpeg"):
+    return env.client.post(
+        OPEN_URL, data=data or _open_data(), files={"crop": ("c.jpg", crop, "image/jpeg")},
+        headers=_h(token or env.t1),
+    )
+
+
+def test_open_face_stored_encrypted(env):
+    from appgenesis.models.attendance import OpenFace
+
+    r = _open_post(env)
+    assert r.status_code == 201
+    with env.factory() as s:
+        face = s.get(OpenFace, r.json()["id"])
+        assert face.entity_id == 1 and face.capture_count == 3 and face.crop_encrypted != b"\xff\xd8jpeg"
+        assert attendance_crypto.decrypt_bytes(face.crop_encrypted) == b"\xff\xd8jpeg"
+
+
+def test_open_face_requires_auth_before_body(env):
+    assert env.client.post(OPEN_URL, content=b"lixo").status_code == 401
+    assert _open_post(env, token="errado").status_code == 401
+
+
+def test_open_face_rejects_oversized_crop(env):
+    assert _open_post(env, crop=b"a" * (200 * 1024 + 1)).status_code == 413
+
+
+def test_open_face_rejects_oversized_body(env):
+    headers = {**_h(env.t1), "Content-Type": "multipart/form-data; boundary=x"}
+    assert env.client.post(OPEN_URL, content=b"a" * (512 * 1024 + 1), headers=headers).status_code == 413
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"vector": "[1, 2]"},
+        {"vector": "nao-json"},
+        {"vector": "[" + ",".join(["1e999"] * 128) + "]"},
+        {"vector": "[" + ",".join(['"a"'] * 128) + "]"},
+        {"capture_count": "0"},
+        {"capture_count": "x"},
+        {"first_seen_at": "ontem"},
+        {"occurrence_id": "x"},
+    ],
+)
+def test_open_face_validation_422(env, over):
+    assert _open_post(env, data=_open_data(**over)).status_code == 422
+
+
+def test_open_face_missing_crop_422(env):
+    r = env.client.post(OPEN_URL, data=_open_data(), files={"x": ("a", b"1")}, headers=_h(env.t1))
+    assert r.status_code == 422
+
+
+def test_open_face_other_entity_404_and_expired_410(env):
+    assert _open_post(env, token=env.t2).status_code == 404
+    with env.factory() as s:
+        s.add(
+            AttendanceOccurrence(
+                id=9, entity_id=1, service_id=1, occurrence_date=date(2020, 1, 5),
+                capture_start_at=AT, capture_end_at=AT, ends_at=AT,
+            )
+        )
+        s.commit()
+    assert _open_post(env, data=_open_data(occurrence_id="9")).status_code == 410
