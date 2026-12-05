@@ -114,3 +114,19 @@ def test_unknown_cluster_matching_gallery_is_discarded():
     t.feed([at_angle(0)], at(0))
     t.feed([at_angle(30)], at(1))
     assert t.flush(at(2)) == []
+
+
+def test_unknown_timeout_boundary():
+    t = PresenceTracker(gallery(), unknown_timeout_s=10)
+    t.feed([obs(person(5))], at(0))
+    assert t.feed([], at(9)) == []
+    assert len(t.feed([], at(10))) == 1
+
+
+def test_invalid_params_rejected():
+    import pytest
+
+    with pytest.raises(ValueError):
+        PresenceTracker([], threshold=0)
+    with pytest.raises(ValueError):
+        PresenceTracker([], confirm_frames=0)

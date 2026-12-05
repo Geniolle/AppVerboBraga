@@ -58,6 +58,8 @@ class PresenceTracker:
         confirm_frames: int = 3,
         unknown_timeout_s: float = 10.0,
     ):
+        if threshold <= 0 or confirm_frames < 1:
+            raise ValueError("threshold deve ser > 0 e confirm_frames >= 1")
         self._gallery = gallery
         self._threshold = threshold
         self._confirm = confirm_frames
@@ -93,8 +95,11 @@ class PresenceTracker:
                 self._confirmed.add(m)
                 events.append(PresenceEvent(m, now, score))
 
-        expired = [c for c in self._clusters if now - c.last_seen >= self._timeout]
-        self._clusters = [c for c in self._clusters if c not in expired]
+        keep: list[_Cluster] = []
+        expired: list[_Cluster] = []
+        for c in self._clusters:
+            (expired if now - c.last_seen >= self._timeout else keep).append(c)
+        self._clusters = keep
         return events + [self._open_face(c) for c in expired]
 
     def flush(self, now: datetime) -> list[Event]:

@@ -15,3 +15,26 @@ def test_queue_survives_restart_and_is_encrypted(tmp_path):
     q.ack([items[0][0], 9999])  # id desconhecido: sem efeito
     assert [k for _, k, _ in q.peek(10)] == ["open_face"]
     assert len(q.peek(0)) == 0
+
+
+def test_peek_drops_undecryptable_rows(tmp_path):
+    import sqlite3
+
+    path, key = tmp_path / "q.db", Fernet.generate_key()
+    q = OutboxQueue(path, key)
+    q.put("a", b"bom1")
+    q.close()
+    db = sqlite3.connect(str(path))
+    db.execute("INSERT INTO outbox (kind, payload) VALUES ('x', ?)", (b"lixo-adulterado",))
+    db.commit()
+    db.close()
+    q = OutboxQueue(path, key)
+    q.put("b", b"bom2")
+    assert [(k, p) for _, k, p in q.peek(10)] == [("a", b"bom1"), ("b", b"bom2")]
+    assert len(q.peek(10)) == 2  # linha corrompida já removida
+    q.close()
+    # chave errada: nada rebenta; linhas ilegíveis são descartadas
+    q = OutboxQueue(path, Fernet.generate_key())
+    assert q.peek(10) == []
+    q.put("c", b"novo")
+    assert [p for _, _, p in q.peek(10)] == [b"novo"]

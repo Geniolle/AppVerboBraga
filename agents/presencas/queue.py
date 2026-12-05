@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 import threading
 from pathlib import Path
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
+
+log = logging.getLogger(__name__)
 
 
 class OutboxQueue:
@@ -26,7 +29,16 @@ class OutboxQueue:
     def peek(self, limit: int) -> list[tuple[int, str, bytes]]:
         with self._lock:
             rows = self._db.execute("SELECT id, kind, payload FROM outbox ORDER BY id LIMIT ?", (limit,)).fetchall()
-        return [(i, k, self._fernet.decrypt(p)) for i, k, p in rows]
+        out, bad = [], []
+        for i, k, p in rows:
+            try:
+                out.append((i, k, self._fernet.decrypt(p)))
+            except InvalidToken:
+                bad.append(i)  # nunca decifrável: descarta para não bloquear a fila
+        if bad:
+            log.warning("Fila: %d registo(s) ilegíveis descartados (ids %s)", len(bad), bad)
+            self.ack(bad)
+        return out
 
     def ack(self, ids: list[int]) -> None:
         with self._lock, self._db:
