@@ -2489,12 +2489,36 @@
                         data-additional-field-list-wrap
                         style="display: none;"
                       >
-                        <label for="process-additional-field-editor-manual-items">Lista manual</label>
+                        <label for="process-additional-field-editor-manual-items">
+                          Lista manual
+                          <span class="field-info-tooltip-v1" data-field-info-tooltip>
+                            <button
+                              type="button"
+                              class="field-info-trigger-v1"
+                              data-field-info-trigger
+                              aria-expanded="false"
+                              aria-describedby="process-additional-field-editor-manual-items-info"
+                              aria-label="Ajuda sobre Lista manual"
+                            >
+                              <svg class="field-info-icon-v1" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"></circle>
+                                <line x1="12" y1="11" x2="12" y2="16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+                                <circle cx="12" cy="7.6" r="1.15" fill="currentColor" stroke="none"></circle>
+                              </svg>
+                            </button>
+                            <span
+                              class="field-info-panel-v1"
+                              id="process-additional-field-editor-manual-items-info"
+                              role="tooltip"
+                            >
+                              As opções devem ser separadas por vírgula (,). Cada vírgula separa uma opção da lista.
+                            </span>
+                          </span>
+                        </label>
                         <input
                           id="process-additional-field-editor-manual-items"
                           type="text"
                           data-additional-field-editor-manual-items
-                          placeholder="Ex.: Criar, Editar, Eliminar, Visualizar"
                         >
                       </div>
 
