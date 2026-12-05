@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import json
+import logging
 from datetime import date as date_cls
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.models.attendance import AttendanceDevice, FaceConsent, FaceEmbedding
-from appgenesis.services.attendance_crypto import decode_vector
+from appgenesis.services.attendance_crypto import AttendanceDataError, decode_vector
 from appgenesis.services.attendance_devices import authenticate_device, record_presences
 from appgenesis.services.attendance_face_engine import MODEL_VERSION
 from appgenesis.services.attendance_schedule import ensure_occurrences_for_date, list_occurrences_for_agent
@@ -19,6 +22,8 @@ from appgenesis.services.attendance_schedule import ensure_occurrences_for_date,
 router = APIRouter(prefix="/api/attendance/v1")
 
 MAX_RECORD_ITEMS = 500
+MAX_BODY_BYTES = 1024 * 1024
+log = logging.getLogger(__name__)
 
 
 def require_device(request: Request, session: Session) -> AttendanceDevice:
@@ -32,12 +37,12 @@ def require_device(request: Request, session: Session) -> AttendanceDevice:
 
 @router.get("/occurrences")
 def get_occurrences(request: Request, date: str) -> JSONResponse:
-    try:
-        day = date_cls.fromisoformat(date)
-    except ValueError:
-        raise HTTPException(status_code=422, detail="Data inválida.")
     with SessionLocal() as session:
         device = require_device(request, session)
+        try:
+            day = date_cls.fromisoformat(date)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Data inválida.")
         ensure_occurrences_for_date(session, entity_id=device.entity_id, day=day)
         return JSONResponse({"items": list_occurrences_for_agent(session, entity_id=device.entity_id, day=day)})
 
@@ -58,21 +63,41 @@ def get_embeddings(request: Request) -> JSONResponse:
             )
             .order_by(FaceEmbedding.id)
         ).all()
-        items = [{"member_id": int(r.member_id), "vector": decode_vector(r.vector_encrypted)} for r in rows]
+        items = []
+        for r in rows:
+            try:
+                items.append({"member_id": int(r.member_id), "vector": decode_vector(r.vector_encrypted)})
+            except AttendanceDataError:
+                log.warning("Embedding %s ilegivel; ignorado.", r.id)
     return JSONResponse({"model_version": MODEL_VERSION, "items": items})
+
+
+def _auth_entity_id(request: Request) -> int:
+    with SessionLocal() as session:
+        return int(require_device(request, session).entity_id)
+
+
+def _record(entity_id: int, items: list) -> dict:
+    with SessionLocal() as session:
+        return record_presences(session, entity_id=entity_id, items=items)
 
 
 @router.post("/records")
 async def post_records(request: Request) -> JSONResponse:
+    entity_id = await run_in_threadpool(_auth_entity_id, request)  # auth antes de ler o corpo
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="Corpo demasiado grande.")
+    raw = await request.body()
+    if len(raw) > MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="Corpo demasiado grande.")
     try:
-        body = await request.json()
+        body = json.loads(raw)
     except ValueError:
         raise HTTPException(status_code=422, detail="JSON inválido.")
     items = body.get("items") if isinstance(body, dict) else None
     if not isinstance(items, list):
         raise HTTPException(status_code=422, detail="Campo items em falta.")
-    with SessionLocal() as session:
-        device = require_device(request, session)
-        if len(items) > MAX_RECORD_ITEMS:
-            raise HTTPException(status_code=413, detail="Demasiados itens.")
-        return JSONResponse(record_presences(session, entity_id=device.entity_id, items=items))
+    if len(items) > MAX_RECORD_ITEMS:
+        raise HTTPException(status_code=413, detail="Demasiados itens.")
+    return JSONResponse(await run_in_threadpool(_record, entity_id, items))

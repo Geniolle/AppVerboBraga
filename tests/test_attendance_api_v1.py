@@ -172,3 +172,48 @@ def test_records_malformed_ignored_and_limits(env):
     assert _post(env, [_item(1)] * 501).status_code == 413
     assert env.client.post("/api/attendance/v1/records", json={"x": 1}, headers=_h(env.t1)).status_code == 422
     assert env.client.post("/api/attendance/v1/records", json={"items": []}).status_code == 401
+
+
+def test_unauthenticated_checked_before_body_and_date(env):
+    assert env.client.post("/api/attendance/v1/records", content=b"{nao json").status_code == 401
+    assert env.client.get("/api/attendance/v1/occurrences", params={"date": "x"}).status_code == 401
+
+
+def test_records_body_too_large_413(env):
+    big = b'{"items": [], "pad": "' + b"a" * (1024 * 1024) + b'"}'
+    assert env.client.post("/api/attendance/v1/records", content=big, headers=_h(env.t1)).status_code == 413
+
+
+def test_records_race_integrity_error_ignored(env, monkeypatch):
+    from sqlalchemy.orm import Session
+
+    assert _post(env, [_item(1)]).json()["accepted"] == 1
+    original = Session.scalar
+
+    def scalar(self, stmt, *a, **k):
+        # pre-check de existencia "perde" a corrida: o insert bate no unique
+        if "FROM attendance_records" in str(stmt):
+            return None
+        return original(self, stmt, *a, **k)
+
+    monkeypatch.setattr(Session, "scalar", scalar)
+    r = _post(env, [_item(1), _item(2)])
+    assert r.status_code == 200 and r.json() == {"accepted": 1, "ignored": 1}
+    monkeypatch.setattr(Session, "scalar", original)
+    assert _count(env) == 2
+
+
+def test_embeddings_skip_corrupt_row(env):
+    from appgenesis.services.attendance_crypto import encode_vector
+
+    with env.factory() as s:
+        s.add_all(
+            [
+                FaceEmbedding(entity_id=1, member_id=1, vector_encrypted=b"lixo", model_version="v", source="cadastro"),
+                FaceEmbedding(entity_id=1, member_id=2, vector_encrypted=encode_vector([0.5] * 4),
+                              model_version="v", source="cadastro"),
+            ]
+        )
+        s.commit()
+    r = env.client.get("/api/attendance/v1/embeddings", headers=_h(env.t1))
+    assert r.status_code == 200 and [i["member_id"] for i in r.json()["items"]] == [2]

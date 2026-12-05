@@ -7,6 +7,7 @@ import secrets
 from datetime import datetime, timezone
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from appgenesis.models.attendance import AttendanceDevice, AttendanceRecord
@@ -91,13 +92,16 @@ def record_presences(session: Session, *, entity_id: int, items: list[dict]) -> 
         )
         if exists is not None:
             continue
-        session.add(
-            AttendanceRecord(
-                entity_id=entity_id, occurrence_id=occ.id, member_id=member_id,
-                detected_at=at, source="facial", score=score,
-            )
-        )
-        session.flush()
+        try:
+            with session.begin_nested():  # corrida com lote concorrente: o unique decide
+                session.add(
+                    AttendanceRecord(
+                        entity_id=entity_id, occurrence_id=occ.id, member_id=member_id,
+                        detected_at=at, source="facial", score=score,
+                    )
+                )
+        except IntegrityError:
+            continue
         accepted += 1
     session.commit()
     return {"accepted": accepted, "ignored": len(items) - accepted}
