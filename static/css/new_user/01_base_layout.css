@@ -1071,6 +1071,16 @@ body {
   border-radius: 8px;
 }
 
+/* Meu perfil: termo de consentimento com as quebras de linha do texto configurado */
+.attendance-term {
+  white-space: pre-line;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid #d8dee6;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
    .card.editing .profile-edit-toggle {
   display: none;
 }

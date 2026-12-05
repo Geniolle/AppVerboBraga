@@ -1400,6 +1400,7 @@ def new_user_page(
         has_menu=any(isinstance(row, dict) and row.get("key") == "presencas" for row in sidebar_menu_settings),
         menu_key=resolved_menu,
         support_read_only=bool(entity_permissions.get("support_read_only")),
+        user_id=current_user["id"],
     )
     support_context_v1["support_link_entity_name"] = (
         request.session.get("entity_name", "") if request.session.get("support_link_entity_id") is not None else ""

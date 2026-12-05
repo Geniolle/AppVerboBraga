@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import importlib
 from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -17,7 +18,7 @@ from sqlalchemy.pool import StaticPool
 from starlette.middleware.sessions import SessionMiddleware
 
 from appgenesis.config.settings import settings
-from appgenesis.models import Base, Entity
+from appgenesis.models import Base, Entity, User
 from appgenesis.models.attendance import (
     AttendanceDevice,
     AttendanceOccurrence,
@@ -104,6 +105,11 @@ def env(monkeypatch):
     @app.get("/peek-token")
     def peek(request: Request) -> dict:
         return {"token": take_device_token(request.session)}
+
+    @app.get("/set-support-link")
+    def set_support_link(request: Request) -> dict:
+        request.session["support_link_entity_id"] = 2
+        return {}
 
     client = TestClient(app, follow_redirects=False)
     yield type("E", (), {"client": client, "factory": factory, "state": state})
@@ -684,3 +690,155 @@ def test_sidebar_click_reloads_presencas_when_report_not_built():
     runtime = (root / "static/js/modules/process_menu_runtime_v1.js").read_text(encoding="utf-8")
     assert "data-attendance-needs-reload" in runtime
     assert 'location.assign("/users/new?menu=presencas#presencas-relatorio-card")' in runtime
+
+
+# ###################################################################################
+# Task 11: consentimento do proprio membro em "Meu perfil"
+# ###################################################################################
+
+SELF_USER = {"id": 20, "full_name": "Carla", "login_email": "m2@x.pt"}
+
+
+def _as_member(env, *, member_id: int = 2, enabled: bool = True) -> None:
+    with env.factory() as s:
+        s.add(User(id=SELF_USER["id"], member_id=member_id, login_email=SELF_USER["login_email"], password_hash="x"))
+        s.get(AttendanceSettings, 1).enabled = enabled
+        s.commit()
+    env.state.update(user=dict(SELF_USER), is_admin=False)
+
+
+def _my_consent(env, content: bytes = b"", data: dict | None = None):
+    # Sem selfie o browser envia a parte do ficheiro vazia (filename "").
+    filename = "selfie.jpg" if content else ""
+    return env.client.post(
+        "/users/attendance/my-consent", data=data or {}, files={"photo": (filename, content, "image/jpeg")}
+    )
+
+
+def _profile_query(response) -> dict[str, list[str]]:
+    assert response.status_code == 303, response.text
+    location = urlparse(response.headers["location"])
+    assert (location.path, location.fragment) == ("/users/new", "perfil-reconhecimento-facial")
+    q = parse_qs(location.query)
+    assert q["menu"] == ["meu_perfil"]
+    return q
+
+
+def test_member_grants_own_consent_source_self(env):
+    _as_member(env)
+    q = _profile_query(_my_consent(env))
+    assert q["attendance_success"] == ["Consentimento registado."]
+    assert env.state["engine"].calls == []
+    with env.factory() as s:
+        consent = s.query(FaceConsent).one()
+        assert (consent.member_id, consent.source, consent.granted_by_user_id, consent.term_version) == (
+            2, "self", SELF_USER["id"], 1)
+    q = _profile_query(_my_consent(env, b"selfie-bytes"))
+    assert q["attendance_success"] == ["Consentimento registado com selfie."]
+    assert env.state["engine"].calls == [b"selfie-bytes"]
+    with env.factory() as s:
+        assert s.query(FaceConsent).count() == 1
+        emb = s.query(FaceEmbedding).one()
+        assert (emb.member_id, emb.source) == (2, "cadastro")
+
+
+def test_member_cannot_target_other_member(env):
+    _as_member(env)
+    _profile_query(_my_consent(env, b"selfie", data={"member_id": "1"}))
+    with env.factory() as s:
+        assert [c.member_id for c in s.query(FaceConsent)] == [2]
+        assert [e.member_id for e in s.query(FaceEmbedding)] == [2]
+    # Sem vinculo ativo na entidade da sessao: nada e gravado.
+    env.state["entity_id"] = 2
+    q = _profile_query(_my_consent(env))
+    assert "membro ativo" in q["attendance_error"][0]
+    with env.factory() as s:
+        assert s.query(FaceConsent).count() == 1
+
+
+def test_member_revoke_deletes_embeddings(env):
+    _as_member(env)
+    with env.factory() as s:
+        s.add(FaceConsent(entity_id=1, member_id=1, term_version=1, source="admin", granted_by_user_id=10))
+        s.commit()
+    _profile_query(_my_consent(env, b"selfie"))
+    q = _profile_query(env.client.post("/users/attendance/my-consent/revoke", data={"member_id": "1"}))
+    assert q["attendance_success"] == ["Consentimento revogado. As suas assinaturas faciais foram apagadas."]
+    with env.factory() as s:
+        assert s.query(FaceConsent).filter_by(member_id=2).one().revoked_at is not None
+        assert s.query(FaceConsent).filter_by(member_id=1).one().revoked_at is None
+        assert s.query(FaceEmbedding).count() == 0
+
+
+def test_my_consent_selfie_failure_stores_nothing(env):
+    _as_member(env)
+    env.state["engine"] = FakeEngine(NoFaceError("x"))
+    q = _profile_query(_my_consent(env, b"selfie"))
+    assert "Nenhum rosto detetado" in q["attendance_error"][0]
+    with env.factory() as s:
+        assert s.query(FaceConsent).count() == 0
+        assert s.query(FaceEmbedding).count() == 0
+
+
+def test_my_consent_blocked_for_support_session(env):
+    _as_member(env)
+    env.state["read_only"] = True
+    for response in (_my_consent(env), env.client.post("/users/attendance/my-consent/revoke")):
+        assert "suporte" in _profile_query(response)["attendance_error"][0]
+    env.state["read_only"] = False
+    env.client.get("/set-support-link")
+    assert "suporte" in _profile_query(_my_consent(env))["attendance_error"][0]
+    with env.factory() as s:
+        assert s.query(FaceConsent).count() == 0
+    env.state["user"] = None
+    assert env.client.post("/users/attendance/my-consent/revoke").status_code == 302
+
+
+def _my_ctx(s, request_session=None):
+    return build_attendance_page_context(
+        s, query={}, request_session=request_session or {}, entity_id=1, is_admin=False, has_menu=False,
+        menu_key="meu_perfil", support_read_only=False, user_id=SELF_USER["id"],
+    )["attendance_my_consent"]
+
+
+def _render_my(ctx) -> str:
+    from appgenesis.web.templates import templates
+
+    return templates.get_template("partials/attendance/meu_perfil_consentimento.html").render(
+        attendance_my_consent=ctx, attendance_success="", attendance_error=""
+    )
+
+
+def test_block_hidden_when_module_disabled(env):
+    _as_member(env, enabled=False)
+    q = _profile_query(_my_consent(env))
+    assert q["attendance_error"] == ["O reconhecimento facial não está ativo nesta entidade."]
+    with env.factory() as s:
+        cfg = s.get(AttendanceSettings, 1)
+        cfg.consent_term_text = "Linha 1\n<b>Linha 2</b>"
+        s.commit()
+        assert _my_ctx(s) is None
+        assert "Reconhecimento facial" not in _render_my(None)
+        cfg.enabled = True
+        s.commit()
+        ctx = _my_ctx(s)
+        assert (ctx["active"], ctx["term_version"]) == (False, 1)
+        assert _my_ctx(s, {"support_link_entity_id": 2}) is None
+        html = _render_my(ctx)
+        assert "Reconhecimento facial" in html and "&lt;b&gt;Linha 2&lt;/b&gt;" in html
+        assert 'capture="user"' in html and 'accept="image/*"' in html
+        assert "/my-consent/revoke" not in html and "placeholder" not in html
+        s.add(FaceConsent(entity_id=1, member_id=2, term_version=1, source="self", granted_by_user_id=20,
+                          granted_at=datetime(2026, 7, 1, 23, 30, tzinfo=timezone.utc)))
+        cfg.consent_term_version = 2
+        s.commit()
+        ctx = _my_ctx(s)
+        assert (ctx["active"], ctx["since"], ctx["consent_version"], ctx["newer_term"]) == (True, "02/07/2026", 1, True)
+        html = _render_my(ctx)
+        assert "/my-consent/revoke" in html and 'data-appgenesis-confirm="1"' in html
+        assert "versão mais recente" in html
+        cfg.consent_term_text = "  "
+        s.commit()
+        assert _my_ctx(s) is None
+    template = (Path(__file__).resolve().parents[1] / "templates/new_user.html").read_text(encoding="utf-8")
+    assert '{% include "partials/attendance/meu_perfil_consentimento.html" %}' in template

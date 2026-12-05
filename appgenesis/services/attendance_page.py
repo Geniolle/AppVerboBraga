@@ -21,6 +21,8 @@ from appgenesis.models.attendance import (
     OpenFace,
 )
 from appgenesis.models.member import Member, MemberEntity
+from appgenesis.models.user import User
+from appgenesis.services.attendance_consent import get_active_consent
 from appgenesis.services.attendance_crypto import AttendanceKeyMissingError
 from appgenesis.services.attendance_open_faces import list_open_faces
 from appgenesis.services.attendance_report import build_occurrence_report
@@ -287,6 +289,7 @@ def build_attendance_page_context(
     has_menu: bool,
     menu_key: str,
     support_read_only: bool,
+    user_id: int | None = None,
 ) -> dict:
     """Contexto Presencas do /users/new. Relatorio e recortes so com o menu Presencas aberto:
     sao pesados (ausencias seguidas por membro) e os recortes nao devem ir para o HTML de outros menus."""
@@ -308,4 +311,44 @@ def build_attendance_page_context(
     ctx["attendance_device_token"] = take_device_token(request_session)
     ctx["attendance_success"] = query.get("attendance_success", "")
     ctx["attendance_error"] = query.get("attendance_error", "")
+    # Bloco "Reconhecimento facial" do Meu perfil: nunca numa sessao de suporte (o Owner nao age pelo membro).
+    support_session = support_read_only or request_session.get("support_link_entity_id") is not None
+    ctx["attendance_my_consent"] = (
+        None
+        if support_session or user_id is None
+        else build_my_consent_context(session, entity_id=entity_id, user_id=user_id)
+    )
     return ctx
+
+
+def my_member_id(session: Session, *, user_id: int, entity_id: int | None) -> int | None:
+    """Membro do utilizador com vinculo ativo na entidade; o id vem sempre do utilizador, nunca do formulario."""
+    if entity_id is None:
+        return None
+    return session.scalar(
+        select(MemberEntity.member_id)
+        .join(User, User.member_id == MemberEntity.member_id)
+        .where(User.id == user_id, MemberEntity.entity_id == entity_id, MemberEntity.status == "active")
+    )
+
+
+def build_my_consent_context(session: Session, *, entity_id: int | None, user_id: int) -> dict | None:
+    """None quando o bloco nao aparece: modulo desligado, sem termo ou utilizador sem membro ativo na entidade."""
+    cfg = session.get(AttendanceSettings, entity_id) if entity_id is not None else None
+    if cfg is None or not cfg.enabled or not (cfg.consent_term_text or "").strip():
+        return None
+    member_id = my_member_id(session, user_id=user_id, entity_id=entity_id)
+    if member_id is None:
+        return None
+    consent = get_active_consent(session, entity_id=entity_id, member_id=member_id)
+    return {
+        "term_text": cfg.consent_term_text.strip(),
+        "term_version": cfg.consent_term_version,
+        "active": consent is not None,
+        "since": _lisbon(consent.granted_at, "%d/%m/%Y") if consent else "",
+        "consent_version": consent.term_version if consent else None,
+        "newer_term": consent is not None and consent.term_version < cfg.consent_term_version,
+        "embeddings": session.scalar(
+            select(func.count()).where(FaceEmbedding.entity_id == entity_id, FaceEmbedding.member_id == member_id)
+        ),
+    }

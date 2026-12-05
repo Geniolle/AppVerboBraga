@@ -1,4 +1,5 @@
-"""Presencas: formularios de administracao (so admin da entidade; suporte em modo leitura nao altera)."""
+"""Presencas: formularios de administracao (so admin da entidade; suporte em modo leitura nao altera)
+e consentimento do proprio membro em "Meu perfil" (secao 7)."""
 
 from __future__ import annotations
 
@@ -40,7 +41,7 @@ from appgenesis.services.attendance_face_engine import (
     MultipleFacesError,
     NoFaceError,
 )
-from appgenesis.services.attendance_page import DEVICE_TOKEN_SESSION_KEY, parse_id
+from appgenesis.services.attendance_page import DEVICE_TOKEN_SESSION_KEY, my_member_id, parse_id
 from appgenesis.services.attendance_schedule import save_service
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.session import get_current_user, get_session_entity_id
@@ -302,43 +303,75 @@ async def _limited_stream(request: Request) -> AsyncGenerator[bytes, None]:
         yield chunk
 
 
+async def _read_photo_upload(request: Request) -> tuple[str, bytes] | str:
+    """(member_id do formulario, foto) lidos so em memoria; str = mensagem de erro."""
+    content_length = request.headers.get("content-length", "")
+    if content_length.isascii() and content_length.isdigit() and int(content_length) > MAX_UPLOAD_BODY:
+        return PHOTO_TOO_LARGE
+    if not request.headers.get("content-type", "").startswith("multipart/form-data"):
+        return "Pedido inválido."
+    try:
+        form = await _InMemoryMultiPartParser(request.headers, _limited_stream(request)).parse()
+    except _BodyTooLarge:
+        return PHOTO_TOO_LARGE
+    except MultiPartException:
+        return "Pedido inválido."
+    try:
+        photo = form.get("photo")
+        image = await photo.read(MAX_PHOTO_BYTES + 1) if isinstance(photo, UploadFile) else b""
+        member_id = str(form.get("member_id") or "").strip()
+    finally:
+        await form.close()
+    if len(image) > MAX_PHOTO_BYTES:
+        return PHOTO_TOO_LARGE
+    return member_id, image
+
+
+def _grant_and_embed(
+    session: Session, *, entity_id: int, member_id: int, source: str, user_id: int, image: bytes, term_missing: str
+) -> str:
+    """Consentimento e, com foto, embedding na mesma transacao. Devolve "" (gravado) ou o erro (nada gravado)."""
+    try:
+        grant_consent(session, entity_id=entity_id, member_id=member_id, source=source, granted_by_user_id=user_id)
+        if image:
+            add_member_embedding(
+                session,
+                entity_id=entity_id,
+                member_id=member_id,
+                image_bytes=image,
+                source="cadastro",
+                embed=get_face_engine().embed_single,
+            )
+    except ConsentTermMissingError:
+        error = term_missing
+    except MemberNotInEntityError:
+        error = MEMBER_NOT_FOUND
+    except NoFaceError:
+        error = "Nenhum rosto detetado na foto. Use uma foto de frente e bem iluminada."
+    except MultipleFacesError:
+        error = "Mais de um rosto detetado na foto. Use uma foto só com o membro."
+    except (InvalidImageError, FaceEngineError):
+        error = "Não foi possível ler a foto. Use uma imagem JPG ou PNG."
+    except (FileNotFoundError, AttendanceKeyMissingError):
+        error = "Reconhecimento facial indisponível no servidor. Contacte o suporte."
+    else:
+        session.commit()
+        return ""
+    session.rollback()
+    return error
+
+
 def _grant_with_photo(user: dict, entity_id: int, member_id: str, image: bytes) -> RedirectResponse:
     with SessionLocal() as session:
         if _member_link(session, entity_id, member_id) is None:
             return _redirect(CONSENTIMENTOS, error=MEMBER_NOT_FOUND)
-        try:
-            grant_consent(
-                session, entity_id=entity_id, member_id=int(member_id), source="admin", granted_by_user_id=user["id"]
-            )
-            if image:
-                add_member_embedding(
-                    session,
-                    entity_id=entity_id,
-                    member_id=int(member_id),
-                    image_bytes=image,
-                    source="cadastro",
-                    embed=get_face_engine().embed_single,
-                )
-        except ConsentTermMissingError:
-            error = "Configure o termo de consentimento na aba Configuração."
-        except MemberNotInEntityError:
-            error = MEMBER_NOT_FOUND
-        except NoFaceError:
-            error = "Nenhum rosto detetado na foto. Use uma foto de frente e bem iluminada."
-        except MultipleFacesError:
-            error = "Mais de um rosto detetado na foto. Use uma foto só com o membro."
-        except (InvalidImageError, FaceEngineError):
-            error = "Não foi possível ler a foto. Use uma imagem JPG ou PNG."
-        except (FileNotFoundError, AttendanceKeyMissingError):
-            error = "Reconhecimento facial indisponível no servidor. Contacte o suporte."
-        else:
-            session.commit()
-            return _redirect(
-                CONSENTIMENTOS,
-                success="Consentimento registado com foto." if image else "Consentimento registado.",
-            )
-        session.rollback()
+        error = _grant_and_embed(
+            session, entity_id=entity_id, member_id=int(member_id), source="admin", user_id=user["id"], image=image,
+            term_missing="Configure o termo de consentimento na aba Configuração.",
+        )
+    if error:
         return _redirect(CONSENTIMENTOS, error=error)
+    return _redirect(CONSENTIMENTOS, success="Consentimento registado com foto." if image else "Consentimento registado.")
 
 
 @router.post("/users/attendance/consents")
@@ -353,25 +386,10 @@ async def grant_consent_handler(request: Request) -> RedirectResponse:
     if isinstance(access, RedirectResponse):
         return access
     user, entity_id = access
-    content_length = request.headers.get("content-length", "")
-    if content_length.isascii() and content_length.isdigit() and int(content_length) > MAX_UPLOAD_BODY:
-        return _redirect(CONSENTIMENTOS, error=PHOTO_TOO_LARGE)
-    if not request.headers.get("content-type", "").startswith("multipart/form-data"):
-        return _redirect(CONSENTIMENTOS, error="Pedido inválido.")
-    try:
-        form = await _InMemoryMultiPartParser(request.headers, _limited_stream(request)).parse()
-    except _BodyTooLarge:
-        return _redirect(CONSENTIMENTOS, error=PHOTO_TOO_LARGE)
-    except MultiPartException:
-        return _redirect(CONSENTIMENTOS, error="Pedido inválido.")
-    try:
-        photo = form.get("photo")
-        image = await photo.read(MAX_PHOTO_BYTES + 1) if isinstance(photo, UploadFile) else b""
-        member_id = str(form.get("member_id") or "").strip()
-    finally:
-        await form.close()
-    if len(image) > MAX_PHOTO_BYTES:
-        return _redirect(CONSENTIMENTOS, error=PHOTO_TOO_LARGE)
+    upload = await _read_photo_upload(request)
+    if isinstance(upload, str):
+        return _redirect(CONSENTIMENTOS, error=upload)
+    member_id, image = upload
     return await run_in_threadpool(_grant_with_photo, user, entity_id, member_id, image)
 
 
@@ -542,3 +560,83 @@ def review_completed_handler(request: Request, occurrence_id: str) -> RedirectRe
             RELATORIO, error="A revisão só pode ser concluída uma vez, com o relatório em revisão.", occurrence=clean_id
         )
     return _redirect(RELATORIO, success="Revisão concluída.", occurrence=clean_id)
+
+
+# ###################################################################################
+# (7) MEU PERFIL: CONSENTIMENTO DO PROPRIO MEMBRO
+# ###################################################################################
+
+MY_CONSENT_ANCHOR = "perfil-reconhecimento-facial"
+
+
+def _profile_redirect(success: str = "", error: str = "") -> RedirectResponse:
+    query = {"menu": "meu_perfil", "target": "#perfil-pessoal-card"}
+    if success:
+        query["attendance_success"] = success
+    if error:
+        query["attendance_error"] = error
+    return RedirectResponse(
+        url="/users/new?" + urlencode(query) + "#" + MY_CONSENT_ANCHOR, status_code=status.HTTP_303_SEE_OTHER
+    )
+
+
+def _self_access(request: Request, session: Session) -> tuple[dict, int, int] | RedirectResponse:
+    """Qualquer utilizador sobre o seu proprio membro; o member_id nunca vem do formulario."""
+    user = get_current_user(request, session)
+    if user is None:
+        return _login_redirect()
+    entity_id = get_session_entity_id(request)
+    if request.session.get("support_link_entity_id") is not None or (
+        entity_id is not None
+        and get_user_entity_permissions(session, user["id"], user["login_email"], entity_id).get("support_read_only")
+    ):
+        return _profile_redirect(error="Acesso de suporte: não é possível alterar o consentimento de um membro.")
+    member_id = my_member_id(session, user_id=user["id"], entity_id=entity_id)
+    if member_id is None:
+        return _profile_redirect(error="O seu utilizador não está associado a um membro ativo desta entidade.")
+    return user, entity_id, member_id
+
+
+def _grant_my_consent(user: dict, entity_id: int, member_id: int, image: bytes) -> RedirectResponse:
+    with SessionLocal() as session:
+        cfg = session.get(AttendanceSettings, entity_id)
+        if cfg is None or not cfg.enabled:
+            return _profile_redirect(error="O reconhecimento facial não está ativo nesta entidade.")
+        error = _grant_and_embed(
+            session, entity_id=entity_id, member_id=member_id, source="self", user_id=user["id"], image=image,
+            term_missing="O termo de consentimento ainda não está disponível nesta entidade.",
+        )
+    if error:
+        return _profile_redirect(error=error)
+    return _profile_redirect(success="Consentimento registado com selfie." if image else "Consentimento registado.")
+
+
+@router.post("/users/attendance/my-consent")
+async def grant_my_consent_handler(request: Request) -> RedirectResponse:
+    """Aceitar o termo em "Meu perfil", com selfie opcional (so em memoria ate virar embedding)."""
+
+    def check() -> tuple[dict, int, int] | RedirectResponse:
+        with SessionLocal() as session:
+            return _self_access(request, session)
+
+    access = await run_in_threadpool(check)
+    if isinstance(access, RedirectResponse):
+        return access
+    user, entity_id, member_id = access
+    upload = await _read_photo_upload(request)
+    if isinstance(upload, str):
+        return _profile_redirect(error=upload)
+    _, image = upload  # member_id do formulario ignorado: so o proprio membro
+    return await run_in_threadpool(_grant_my_consent, user, entity_id, member_id, image)
+
+
+@router.post("/users/attendance/my-consent/revoke")
+def revoke_my_consent_handler(request: Request) -> RedirectResponse:
+    with SessionLocal() as session:
+        access = _self_access(request, session)
+        if isinstance(access, RedirectResponse):
+            return access
+        _, entity_id, member_id = access
+        revoke_consent(session, entity_id=entity_id, member_id=member_id)
+        session.commit()
+    return _profile_redirect(success="Consentimento revogado. As suas assinaturas faciais foram apagadas.")
