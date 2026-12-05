@@ -756,16 +756,29 @@
     return parts.join("&");
   }
 
+  // Alteracao = so eventos do utilizador (isTrusted). Comparar com um snapshot falhava: o formulario
+  // e reconstruido depois de abrir (onRender), e a linha nunca fechava no segundo clique.
+  function bindInlineDirtyTrackingV1(formCard) {
+    if (!formCard || formCard.dataset.inlineDirtyBoundV1 === "1") return;
+    formCard.dataset.inlineDirtyBoundV1 = "1";
+    ["input", "change"].forEach((eventName) => {
+      formCard.addEventListener(eventName, (event) => {
+        if (event.isTrusted) formCard.dataset.inlineDirtyV1 = "1";
+      });
+    });
+  }
+
   function inlineFormHasChangesV1(manager) {
     const formCard = manager.elements && manager.elements.formCard;
     if (!formCard || manager._inlineSnapshotV1 === undefined) return false;
-    return serializeFormValuesV1(formCard) !== manager._inlineSnapshotV1;
+    return formCard.dataset.inlineDirtyV1 === "1";
   }
 
   function restoreInlineFormV1(manager) {
     const formCard = manager.elements && manager.elements.formCard;
     const origin = manager._formOriginV1;
     manager._inlineSnapshotV1 = undefined;
+    if (formCard) delete formCard.dataset.inlineDirtyV1;
 
     if (formCard && origin && origin.parent) {
       const anchor = origin.next && origin.next.parentNode === origin.parent ? origin.next : null;
@@ -803,6 +816,8 @@
     rowEl.parentNode.insertBefore(inlineRow, rowEl.nextSibling);
     manager._inlineRowV1 = inlineRow;
     manager._inlineSnapshotV1 = serializeFormValuesV1(formCard);
+    delete formCard.dataset.inlineDirtyV1;
+    bindInlineDirtyTrackingV1(formCard);
 
     // Edicao inline: sem o titulo "Editar ..." do cartao.
     if (manager.elements.formTitle) {
