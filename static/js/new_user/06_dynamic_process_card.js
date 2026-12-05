@@ -61,6 +61,9 @@ function applyProcessSubsequentVisibilityToFormV1(rootEl, hiddenTargets) {
       delete containerEl.dataset.subsequentHiddenV1;
       containerEl.style.display = "";
     }
+    (containerEl.lineBreaksV1 || []).forEach((breakEl) => {
+      breakEl.style.display = hidden ? "none" : "";
+    });
     containerEl.querySelectorAll("input, select, textarea").forEach((controlEl) => {
       controlEl.disabled = hidden;
     });
@@ -504,12 +507,18 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       }
 
       // Linha sozinha: quebra a linha antes e depois do campo (quebra = bloco vazio que ocupa a linha inteira).
+      // Quebras ficam ligadas ao campo: ocultar o campo oculta tambem as quebras dele.
+      fieldContainerEl.lineBreaksV1 = [];
       if (field.occupation === "alone") {
-        dynamicProcessEditGridEl.appendChild(createProcessLineBreakV1());
+        const breakBeforeEl = createProcessLineBreakV1();
+        fieldContainerEl.lineBreaksV1.push(breakBeforeEl);
+        dynamicProcessEditGridEl.appendChild(breakBeforeEl);
       }
       dynamicProcessEditGridEl.appendChild(fieldContainerEl);
       if (field.occupation === "alone") {
-        dynamicProcessEditGridEl.appendChild(createProcessLineBreakV1());
+        const breakAfterEl = createProcessLineBreakV1();
+        fieldContainerEl.lineBreaksV1.push(breakAfterEl);
+        dynamicProcessEditGridEl.appendChild(breakAfterEl);
       }
       renderedFieldContainersByKey.set(fieldKey, fieldContainerEl);
     }
@@ -540,7 +549,10 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     // Estado ao lado do campo marcado com state_after (ex.: Ensaio > Responsavel); senao, no fim.
     const stateAnchorEl = stateAnchorFieldKey ? renderedFieldContainersByKey.get(stateAnchorFieldKey) : null;
     if (stateAnchorEl) {
-      stateAnchorEl.after(stateFieldEl);
+      // Depois da quebra final da ancora (se for Linha sozinha), senao o Estado fica sozinho antes dela.
+      const anchorBreaks = stateAnchorEl.lineBreaksV1 || [];
+      const stateAfterEl = anchorBreaks.length ? anchorBreaks[anchorBreaks.length - 1] : stateAnchorEl;
+      stateAfterEl.after(stateFieldEl);
     } else {
       dynamicProcessEditGridEl.appendChild(stateFieldEl);
     }
