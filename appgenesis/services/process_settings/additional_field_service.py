@@ -676,17 +676,16 @@ def update_sidebar_menu_additional_field_layout_v1(
         return False, "Campo não encontrado."
 
     target_type = str(target.get("field_type") or "").strip().lower()
-    wants_state_after = bool(layout.get("state_after"))
 
-    if wants_state_after:
-        # Um unico campo ancora o Estado.
-        for item in fields:
-            item.pop("state_after", None)
-
-    if wants_state_after:
-        target["state_after"] = True
-    else:
-        target.pop("state_after", None)
+    # "state_after" so muda quando o layout o envia; sem a chave (editor sem o checkbox) preserva o gravado.
+    if "state_after" in layout:
+        if layout.get("state_after"):
+            # Um unico campo ancora o Estado.
+            for item in fields:
+                item.pop("state_after", None)
+            target["state_after"] = True
+        else:
+            target.pop("state_after", None)
 
     # Dados antigos (full_width / line_alone) passam a ser so "occupation".
     target.pop("full_width", None)
