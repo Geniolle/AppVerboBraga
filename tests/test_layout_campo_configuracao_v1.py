@@ -152,3 +152,20 @@ def test_tipo_texto_longo_disponivel_e_preservado_no_normalizador():
     assert any(item["key"] == "longtext" and item["label"] == "Texto longo" for item in ADDITIONAL_FIELD_TYPES)
     out = normalize_menu_process_additional_fields([{"key": "custom_obs", "label": "Observacoes", "field_type": "longtext"}])
     assert out[0]["field_type"] == "longtext"
+
+
+def test_texto_longo_sem_ocupacao_fica_sozinho_e_normal_gravado():
+    raw = [
+        {"key": "custom_letra", "label": "Letra", "field_type": "longtext"},
+        {"key": "custom_resumo", "label": "Resumo", "field_type": "longtext", "occupation": "normal"},
+        {"key": "custom_texto", "label": "Texto", "field_type": "text"},
+    ]
+    out = {f["key"]: f for f in normalize_menu_process_additional_fields(raw)}
+    assert out["custom_letra"]["occupation"] == "alone"
+    assert out["custom_resumo"]["occupation"] == "normal"
+    assert "occupation" not in out["custom_texto"]
+
+
+def test_js_texto_longo_nao_forca_linha_inteira_fixa():
+    js = (ROOT / "static" / "js" / "new_user" / "06_dynamic_process_card.js").read_text(encoding="utf-8")
+    assert 'classList.add("process-field-full-v1")' not in js
