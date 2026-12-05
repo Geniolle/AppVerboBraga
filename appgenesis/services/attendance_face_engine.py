@@ -1,5 +1,6 @@
 """Motor facial YuNet + SFace. Só cv2/numpy/stdlib: o agente local importa-o sem o app."""
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -11,6 +12,8 @@ MODEL_VERSION = "yunet2023mar+sface2021dec"
 DEFAULT_MATCH_THRESHOLD = 0.363
 DETECTOR_MODEL = "face_detection_yunet_2023mar.onnx"
 RECOGNIZER_MODEL = "face_recognition_sface_2021dec.onnx"
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_IMAGE_SIDE = 1280
 
 
 class FaceEngineError(Exception):
@@ -47,11 +50,14 @@ class FaceEngine:
                 raise FileNotFoundError(f"Modelo facial em falta: {p}")
         self._detector = cv2.FaceDetectorYN.create(str(det_path), "", (320, 320), det_score, 0.3, 5000)
         self._recognizer = cv2.FaceRecognizerSF.create(str(rec_path), "")
+        # detector/recognizer nativos não são thread-safe (setInputSize partilhado)
+        self._lock = threading.Lock()
 
     def detect(self, image_bgr: np.ndarray) -> list[DetectedFace]:
         h, w = image_bgr.shape[:2]
-        self._detector.setInputSize((w, h))
-        _, rows = self._detector.detect(image_bgr)
+        with self._lock:
+            self._detector.setInputSize((w, h))
+            _, rows = self._detector.detect(image_bgr)
         if rows is None:
             return []
         return [
@@ -65,17 +71,24 @@ class FaceEngine:
         ]
 
     def embed(self, image_bgr: np.ndarray, face: DetectedFace) -> list[float]:
-        aligned = self._recognizer.alignCrop(image_bgr, face.row)
-        vec = self._recognizer.feature(aligned).flatten().astype(np.float64)
+        with self._lock:
+            aligned = self._recognizer.alignCrop(image_bgr, face.row)
+            vec = self._recognizer.feature(aligned).flatten().astype(np.float64)
         norm = np.linalg.norm(vec)
         if norm == 0:
             raise FaceEngineError("Embedding nulo")
         return (vec / norm).tolist()
 
     def embed_single(self, image_bytes: bytes) -> list[float]:
+        if len(image_bytes) > MAX_IMAGE_BYTES:
+            raise InvalidImageError("Imagem demasiado grande")
         img = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             raise InvalidImageError("Imagem inválida")
+        longest = max(img.shape[:2])
+        if longest > MAX_IMAGE_SIDE:
+            scale = MAX_IMAGE_SIDE / longest
+            img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         faces = self.detect(img)
         if not faces:
             raise NoFaceError("Nenhum rosto detetado")

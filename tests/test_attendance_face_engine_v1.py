@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -7,6 +8,7 @@ import pytest
 from appgenesis.services.attendance_face_engine import (
     DEFAULT_MATCH_THRESHOLD,
     FaceEngine,
+    MAX_IMAGE_BYTES,
     InvalidImageError,
     NoFaceError,
     best_match,
@@ -46,3 +48,32 @@ def test_embed_single_blank_image_raises_no_face():
 def test_embed_single_invalid_bytes():
     with pytest.raises(InvalidImageError):
         FaceEngine(MODELS_DIR).embed_single(b"nao-e-imagem")
+
+
+@needs_models
+def test_embed_single_rejects_oversize_bytes():
+    with pytest.raises(InvalidImageError):
+        FaceEngine(MODELS_DIR).embed_single(b"0" * (MAX_IMAGE_BYTES + 1))
+
+
+@needs_models
+def test_embed_single_large_blank_image_downscaled_no_face():
+    ok, buf = cv2.imencode(".jpg", np.zeros((3000, 4000, 3), np.uint8))
+    with pytest.raises(NoFaceError):
+        FaceEngine(MODELS_DIR).embed_single(buf.tobytes())
+
+
+@needs_models
+def test_embed_single_thread_safe():
+    engine = FaceEngine(MODELS_DIR)
+    data = cv2.imencode(".jpg", np.zeros((480, 640, 3), np.uint8))[1].tobytes()
+
+    def run(_):
+        try:
+            engine.embed_single(data)
+        except NoFaceError:
+            return True
+        return False
+
+    with ThreadPoolExecutor(8) as ex:
+        assert all(ex.map(run, range(32)))

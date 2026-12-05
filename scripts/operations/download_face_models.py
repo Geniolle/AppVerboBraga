@@ -7,6 +7,7 @@ Pasta: argumento, env ATTENDANCE_MODELS_DIR ou <repo>/ml_models.
 import hashlib
 import os
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -43,11 +44,20 @@ def main(argv: list[str]) -> int:
             print(f"ok (já existe): {dest}")
             continue
         print(f"a descarregar {url}")
-        urllib.request.urlretrieve(url, dest)
-        actual = _sha256(dest)
-        if actual != expected:
-            dest.unlink()
-            print(f"ERRO: hash de {name} não confere ({actual})", file=sys.stderr)
+        part = dest.with_name(dest.name + ".part")
+        try:
+            with urllib.request.urlopen(url, timeout=60) as resp, part.open("wb") as out:
+                while chunk := resp.read(1 << 20):
+                    out.write(chunk)
+            actual = _sha256(part)
+            if actual != expected:
+                part.unlink(missing_ok=True)
+                print(f"ERRO: hash de {name} não confere ({actual})", file=sys.stderr)
+                return 1
+            os.replace(part, dest)
+        except (urllib.error.URLError, OSError) as exc:  # inclui timeout
+            part.unlink(missing_ok=True)
+            print(f"ERRO: falha ao descarregar {name}: {exc}", file=sys.stderr)
             return 1
         print(f"ok: {dest}")
     return 0
