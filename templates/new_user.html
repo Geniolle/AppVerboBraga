@@ -1776,6 +1776,7 @@
 
                       <div class="field full process-field-layout-editor-v1" data-process-field-layout-editor data-process-field-layout-map='{{ settings_edit_data.process_field_layout_map|default({})|tojson }}' style="display: none;">
                         <input type="hidden" name="layout_field_key" value="" data-process-field-layout-field-key>
+                        <span class="process-field-layout-title-v1">Layout do campo</span>
                         <div class="field">
                           <label for="process-field-layout-auto-fill">Preencher automaticamente</label>
                           <select id="process-field-layout-auto-fill" name="layout_auto_fill" data-process-field-layout-auto-fill>
@@ -1784,10 +1785,12 @@
                             <option value="entidade_logada">Nº da entidade logada (Número)</option>
                           </select>
                         </div>
-                        <label class="profile-custom-flag-control"><input type="checkbox" name="layout_full_width" value="1" data-process-field-layout-full-width><span>Ocupa a linha inteira</span></label>
-                        <label class="profile-custom-flag-control"><input type="checkbox" name="layout_line_alone" value="1" data-process-field-layout-line-alone><span>Linha sozinha</span></label>
-                        <label class="profile-custom-flag-control"><input type="checkbox" name="layout_state_after" value="1" data-process-field-layout-state-after><span>Estado logo depois deste campo</span></label>
-                        <label class="profile-custom-flag-control"><input type="checkbox" name="layout_keep_order" value="1" data-process-field-layout-keep-order><span>Manter ordem (flag)</span></label>
+                        <div class="process-field-layout-flags-v1">
+                          <label class="profile-custom-flag-control"><input type="checkbox" name="layout_full_width" value="1" data-process-field-layout-full-width><span>Ocupa a linha inteira</span></label>
+                          <label class="profile-custom-flag-control"><input type="checkbox" name="layout_line_alone" value="1" data-process-field-layout-line-alone><span>Linha sozinha</span></label>
+                          <label class="profile-custom-flag-control"><input type="checkbox" name="layout_state_after" value="1" data-process-field-layout-state-after><span>Estado logo depois deste campo</span></label>
+                          <label class="profile-custom-flag-control"><input type="checkbox" name="layout_keep_order" value="1" data-process-field-layout-keep-order><span>Manter ordem (flag)</span></label>
+                        </div>
                       </div>
 
                       <div class="field full">
