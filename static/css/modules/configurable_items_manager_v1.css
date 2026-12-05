@@ -874,8 +874,6 @@ button.action-btn.configurable-items-create-trigger-v1 {
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   color: #64748b;
-  font-size: 12px;
-  line-height: 1;
   transition: transform 0.15s ease;
 }
 
