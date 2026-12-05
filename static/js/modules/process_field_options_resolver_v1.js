@@ -5,7 +5,7 @@
 (function (window, document) {
   "use strict";
 
-  const SUPPORTED_TYPES = new Set(["text", "number", "email", "phone", "date", "flag", "header", "list"]);
+  const SUPPORTED_TYPES = new Set(["text", "longtext", "number", "email", "phone", "date", "flag", "header", "list"]);
   const ADDITIONAL_FIELDS_ROOT_SELECTOR = "[data-process-additional-fields-manager-v3='1']";
 
   //###################################################################################

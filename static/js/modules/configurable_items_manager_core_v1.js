@@ -555,6 +555,8 @@
         row.style.cursor = "pointer";
         row.addEventListener("click", (event) => {
           if (event.target.closest("button, a, input, select, textarea, label")) return;
+          // Clique na linha e tratado aqui: nao chega a regra global (16_ui_feedback.js) que clicaria Editar.
+          event.stopPropagation();
           // Segundo clique na mesma linha: fecha como Cancelar, so se nao houve alteracoes.
           if (manager._inlineRowV1 && String(manager.state.editingId) === String(itemId)) {
             if (!inlineFormHasChangesV1(manager)) {
@@ -756,16 +758,29 @@
     return parts.join("&");
   }
 
+  // Alteracao = so eventos do utilizador (isTrusted). Comparar com um snapshot falhava: o formulario
+  // e reconstruido depois de abrir (onRender), e a linha nunca fechava no segundo clique.
+  function bindInlineDirtyTrackingV1(formCard) {
+    if (!formCard || formCard.dataset.inlineDirtyBoundV1 === "1") return;
+    formCard.dataset.inlineDirtyBoundV1 = "1";
+    ["input", "change"].forEach((eventName) => {
+      formCard.addEventListener(eventName, (event) => {
+        if (event.isTrusted) formCard.dataset.inlineDirtyV1 = "1";
+      });
+    });
+  }
+
   function inlineFormHasChangesV1(manager) {
     const formCard = manager.elements && manager.elements.formCard;
     if (!formCard || manager._inlineSnapshotV1 === undefined) return false;
-    return serializeFormValuesV1(formCard) !== manager._inlineSnapshotV1;
+    return formCard.dataset.inlineDirtyV1 === "1";
   }
 
   function restoreInlineFormV1(manager) {
     const formCard = manager.elements && manager.elements.formCard;
     const origin = manager._formOriginV1;
     manager._inlineSnapshotV1 = undefined;
+    if (formCard) delete formCard.dataset.inlineDirtyV1;
 
     if (formCard && origin && origin.parent) {
       const anchor = origin.next && origin.next.parentNode === origin.parent ? origin.next : null;
@@ -803,6 +818,8 @@
     rowEl.parentNode.insertBefore(inlineRow, rowEl.nextSibling);
     manager._inlineRowV1 = inlineRow;
     manager._inlineSnapshotV1 = serializeFormValuesV1(formCard);
+    delete formCard.dataset.inlineDirtyV1;
+    bindInlineDirtyTrackingV1(formCard);
 
     // Edicao inline: sem o titulo "Editar ..." do cartao.
     if (manager.elements.formTitle) {

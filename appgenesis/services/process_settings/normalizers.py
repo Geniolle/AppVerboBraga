@@ -78,6 +78,7 @@ SIDEBAR_SECTION_DELETE_PROTECTED_KEYS = frozenset(
 ADDITIONAL_FIELD_TEXTUAL_TYPES = {"text", "email", "phone", "number"}
 ADDITIONAL_FIELD_TYPES: tuple[dict[str, str], ...] = (
     {"key": "text", "label": "Texto"},
+    {"key": "longtext", "label": "Texto longo"},
     {"key": "number", "label": "Número"},
     {"key": "email", "label": "Email"},
     {"key": "phone", "label": "Telefone"},

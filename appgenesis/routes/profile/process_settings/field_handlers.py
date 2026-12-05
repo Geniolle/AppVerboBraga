@@ -10,6 +10,9 @@ from appgenesis.menu_settings import (
     update_sidebar_menu_label,
     update_sidebar_menu_process_fields,
 )
+from appgenesis.services.process_settings.additional_field_service import (
+    update_sidebar_menu_additional_field_layout_v1,
+)
 from appgenesis.services.process_settings.field_service import (
     update_sidebar_menu_icon_v1,
     update_sidebar_menu_session_v1,
@@ -33,6 +36,13 @@ def edit_sidebar_menu_process_fields_handler(
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
+    layout_field_key: str = Form(""),
+    layout_occupation: str = Form(""),
+    layout_allow_negative: str = Form(""),
+    layout_auto_fill_editable: str = Form(""),
+    layout_state_after: str = Form(""),
+    layout_keep_order: str = Form(""),
+    layout_auto_fill: str = Form(""),
 ) -> RedirectResponse | JSONResponse:
     clean_menu_key = resolve_menu_key_alias(menu_key)
     # Gravacao AJAX (JS): responde JSON, sem redirect nem recarregamento da pagina.
@@ -163,6 +173,22 @@ def edit_sidebar_menu_process_fields_handler(
             visible_fields=clean_visible_fields,
             visible_headers=clean_visible_headers,
         )
+
+        # Layout do campo selecionado no editor (mesmo Guardar).
+        clean_layout_field_key = str(layout_field_key or "").strip().lower()
+        if ok and clean_layout_field_key:
+            ok, error_message = update_sidebar_menu_additional_field_layout_v1(
+                session=session,
+                menu_key=clean_menu_key,
+                field_key=clean_layout_field_key,
+                layout={
+                    "occupation": layout_occupation,
+                    "keep_order": layout_keep_order == "1",
+                    "allow_negative": layout_allow_negative == "1",
+                    "auto_fill": layout_auto_fill,
+                    "auto_fill_editable": layout_auto_fill_editable == "1",
+                },
+            )
 
         if not ok:
             if is_ajax_save:

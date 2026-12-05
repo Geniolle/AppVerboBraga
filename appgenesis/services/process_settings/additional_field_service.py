@@ -106,6 +106,24 @@ def get_menu_process_additional_fields(
     )
 
 
+OCCUPATION_VALUES_V1 = ("normal", "full", "alone")
+
+
+def _normalize_occupation_v1(raw_item: dict[str, Any], item_type: str = "") -> str:
+    """Ocupacao do campo no formulario. Dados antigos: full_width -> full, line_alone -> alone.
+    Texto longo sem ocupacao gravada ocupa a linha sozinha (comportamento antigo)."""
+    value = str(raw_item.get("occupation") or "").strip().lower()
+    if value in OCCUPATION_VALUES_V1:
+        return value
+    if raw_item.get("line_alone") is True:
+        return "alone"
+    if raw_item.get("full_width") is True:
+        return "full"
+    if item_type == "longtext":
+        return "alone"
+    return "normal"
+
+
 def _get_additional_field_group_key_v1(field_type: Any) -> str:
     return _get_additional_field_group_key(field_type)
 
@@ -224,7 +242,7 @@ def _rebuild_menu_process_hierarchy_from_additional_fields_v1(
     menu_config: dict[str, Any],
     normalized_fields: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    previous_additional_fields = normalize_menu_process_additional_fields_v1(
+    previous_additional_fields = normalize_menu_process_additional_fields(
         menu_config.get("additional_fields")
     )
 
@@ -384,6 +402,21 @@ def update_sidebar_menu_additional_fields_v4(
 
     menu_config = _load_menu_config(session, clean_menu_key)
 
+    # O editor de Campos adicionais nao envia o layout (auto_fill, state_after, ...): preserva o gravado.
+    previous_by_key = {
+        str(item.get("key") or "").strip().lower(): item
+        for item in normalize_menu_process_additional_fields(menu_config.get("additional_fields"))
+    }
+    for raw_item in fields or []:
+        if not isinstance(raw_item, dict):
+            continue
+        previous_item = previous_by_key.get(str(raw_item.get("key") or "").strip().lower())
+        if not previous_item:
+            continue
+        for layout_key in PROCESS_FIELD_LAYOUT_KEYS_V1:
+            if layout_key not in raw_item and layout_key in previous_item:
+                raw_item[layout_key] = previous_item[layout_key]
+
     normalized_fields = normalize_menu_process_additional_fields(fields)
     menu_config = _rebuild_menu_process_hierarchy_from_additional_fields_v1(
         menu_config,
@@ -472,7 +505,8 @@ def move_sidebar_menu_additional_field(
         except json.JSONDecodeError:
             menu_config = {}
 
-    normalized_fields = normalize_menu_process_additional_fields_v1(
+    # Usa o normalizador completo: o v1 descarta auto_fill, state_after, keep_order e form_width.
+    normalized_fields = normalize_menu_process_additional_fields(
         menu_config.get("additional_fields")
     )
 
@@ -582,6 +616,125 @@ def move_sidebar_menu_additional_field(
     )
     session.commit()
 
+    return True, ""
+
+
+PROCESS_FIELD_LAYOUT_KEYS_V1 = (
+    "auto_fill",
+    "auto_fill_editable",
+    "state_after",
+    "keep_order",
+    "occupation",
+    "allow_negative",
+    "form_width",
+)
+
+LAYOUT_AUTO_FILL_BY_TYPE_V1 = {
+    "text": AUTO_FILL_LOGGED_USER_V1,
+    "number": AUTO_FILL_LOGGED_ENTITY_V1,
+}
+
+
+def update_sidebar_menu_additional_field_layout_v1(
+    session: Session,
+    menu_key: str,
+    field_key: str,
+    layout: dict[str, Any],
+) -> tuple[bool, str]:
+    """Grava as opcoes de layout de um campo (Configuracao dos campos). Demais campos ficam intactos."""
+    clean_menu_key = _resolve_legacy_menu_alias(menu_key)
+    if not clean_menu_key or not _menu_exists(session, clean_menu_key):
+        return False, "Menu não encontrado."
+    if clean_menu_key in SIDEBAR_MENU_ADDITIONAL_FIELDS_PROTECTED_KEYS:
+        return False, "Este processo não permite alterar o layout dos campos."
+
+    raw_config = session.execute(
+        text(
+            """
+            SELECT menu_config
+            FROM sidebar_menu_settings
+            WHERE lower(trim(menu_key)) = :menu_key
+            LIMIT 1
+            """
+        ),
+        {"menu_key": clean_menu_key},
+    ).scalar_one_or_none()
+
+    menu_config: dict[str, Any] = {}
+    if isinstance(raw_config, str) and raw_config.strip():
+        try:
+            parsed_config = json.loads(raw_config)
+            if isinstance(parsed_config, dict):
+                menu_config = parsed_config
+        except json.JSONDecodeError:
+            menu_config = {}
+
+    fields = normalize_menu_process_additional_fields(menu_config.get("additional_fields"))
+    clean_field_key = str(field_key or "").strip().lower()
+    target = next((f for f in fields if str(f.get("key") or "").lower() == clean_field_key), None)
+    if target is None:
+        return False, "Campo não encontrado."
+
+    target_type = str(target.get("field_type") or "").strip().lower()
+
+    # "state_after" so muda quando o layout o envia; sem a chave (editor sem o checkbox) preserva o gravado.
+    if "state_after" in layout:
+        if layout.get("state_after"):
+            # Um unico campo ancora o Estado.
+            for item in fields:
+                item.pop("state_after", None)
+            target["state_after"] = True
+        else:
+            target.pop("state_after", None)
+
+    # Dados antigos (full_width / line_alone) passam a ser so "occupation".
+    target.pop("full_width", None)
+    target.pop("line_alone", None)
+    occupation = str(layout.get("occupation") or "normal").strip().lower()
+    if occupation in ("full", "alone"):
+        target["occupation"] = occupation
+    elif target_type == "longtext":
+        target["occupation"] = "normal"
+    else:
+        target.pop("occupation", None)
+
+    if target_type == "flag" and layout.get("keep_order"):
+        target["keep_order"] = True
+    else:
+        target.pop("keep_order", None)
+
+    if target_type == "number" and layout.get("allow_negative"):
+        target["allow_negative"] = True
+    else:
+        target.pop("allow_negative", None)
+
+    raw_auto_fill = str(layout.get("auto_fill") or "").strip().lower()
+    if raw_auto_fill and raw_auto_fill == LAYOUT_AUTO_FILL_BY_TYPE_V1.get(target_type):
+        target["auto_fill"] = raw_auto_fill
+        if layout.get("auto_fill_editable"):
+            target["auto_fill_editable"] = True
+        else:
+            target.pop("auto_fill_editable", None)
+    else:
+        target.pop("auto_fill", None)
+        target.pop("auto_fill_editable", None)
+
+    menu_config = _rebuild_menu_process_hierarchy_from_additional_fields_v1(menu_config, fields)
+
+    session.execute(
+        text(
+            """
+            UPDATE sidebar_menu_settings
+            SET menu_config = :menu_config
+            WHERE lower(trim(menu_key)) = :menu_key
+            """
+        ),
+        {
+            "menu_key": clean_menu_key,
+            "menu_config": json.dumps(menu_config, ensure_ascii=False),
+        },
+    )
+    session.commit()
     return True, ""
 
 
@@ -867,6 +1020,14 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             normalized_item["form_width"] = "compact"
         if raw_item.get("state_after") is True:
             normalized_item["state_after"] = True
+        # Ocupacao: normal | full (linha inteira) | alone (linha sozinha, quebra antes e depois).
+        occupation = _normalize_occupation_v1(raw_item, item_type)
+        # Texto longo grava sempre a ocupacao (senao "normal" voltaria a ser "linha sozinha").
+        if occupation != "normal" or item_type == "longtext":
+            normalized_item["occupation"] = occupation
+        # Numero: aceita valores negativos (padrao: nao aceita).
+        if item_type == "number" and raw_item.get("allow_negative") is True:
+            normalized_item["allow_negative"] = True
         # Flag com keep_order: fica na posicao configurada (nao vai para o fim do formulario).
         if raw_item.get("keep_order") is True and item_type == "flag":
             normalized_item["keep_order"] = True
@@ -877,9 +1038,12 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         # Campo preenchido com o nome do utilizador logado, so leitura (ex.: Ausencias > Nome do colaborador).
         if item_type == "text" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_USER_V1:
             normalized_item["auto_fill"] = AUTO_FILL_LOGGED_USER_V1
-        # Numero: preenchido com o Nº da entidade logada, so leitura.
+        # Numero: preenchido com o Nº da entidade logada.
         if item_type == "number" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_ENTITY_V1:
             normalized_item["auto_fill"] = AUTO_FILL_LOGGED_ENTITY_V1
+        # Preenchimento automatico so leitura por defeito; auto_fill_editable permite editar.
+        if normalized_item.get("auto_fill") and raw_item.get("auto_fill_editable") is True:
+            normalized_item["auto_fill_editable"] = True
 
         auto_number_rule = raw_item.get("auto_document_number")
         if isinstance(auto_number_rule, dict) and item_type == "text":

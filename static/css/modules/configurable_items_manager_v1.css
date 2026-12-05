@@ -829,6 +829,105 @@ button.action-btn.configurable-items-create-trigger-v1 {
   min-height: 38px;
 }
 
+/* Layout do campo dentro do editor (Campos configurados): titulo, select e grade 2x2 de flags */
+.process-field-layout-editor-v1 {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  margin: 4px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-control-border-color, #e2e8f0);
+  text-align: left;
+}
+
+.process-field-layout-head-v1 {
+  display: block;
+  width: 100%;
+}
+
+.process-field-layout-details-v1 {
+  width: 100%;
+}
+
+.process-field-layout-toggle-v1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.process-field-layout-toggle-v1::-webkit-details-marker {
+  display: none;
+}
+
+.process-field-layout-chevron-v1 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #64748b;
+  transition: transform 0.15s ease;
+}
+
+.process-field-layout-details-v1[open] .process-field-layout-chevron-v1 {
+  transform: rotate(180deg);
+}
+
+.process-field-layout-title-v1 {
+  font-size: 14px;
+  font-weight: 500;
+  color: #2f3540;
+}
+
+.process-field-layout-body-v1 {
+  padding-top: 10px;
+}
+
+.process-field-layout-editor-v1 .field {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.process-field-layout-flags-v1 {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.process-field-layout-editor-v1 .profile-custom-flag-control {
+  min-height: 38px;
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.process-field-layout-editor-v1 .profile-custom-flag-control input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.process-field-layout-editor-v1 .profile-custom-flag-control span {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 .process-fields-config-created-v1 {
   margin-top: 0;
 }

@@ -125,8 +125,121 @@
       emptyState: form.querySelector("[data-process-fields-config-empty]"),
       totalLabel: form.querySelector("[data-process-fields-config-total-label]"),
       pageSize: form.querySelector("[data-process-fields-config-page-size]"),
-      pagination: form.querySelector("[data-process-fields-config-pagination]")
+      pagination: form.querySelector("[data-process-fields-config-pagination]"),
+      layoutWrap: form.querySelector("[data-process-field-layout-editor]"),
+      layoutFieldKey: form.querySelector("[data-process-field-layout-field-key]"),
+      layoutOccupation: form.querySelector("[data-process-field-layout-occupation]"),
+      layoutAutoFill: form.querySelector("[data-process-field-layout-auto-fill]"),
+      layoutAutoFillEditable: form.querySelector("[data-process-field-layout-auto-fill-editable]"),
+      layoutAllowNegative: form.querySelector("[data-process-field-layout-allow-negative]"),
+      layoutKeepOrder: form.querySelector("[data-process-field-layout-keep-order]")
     };
+  }
+
+  //###################################################################################
+  // (6A) LAYOUT DO CAMPO (dentro do editor; so campos adicionais, nunca cabecalhos)
+  //###################################################################################
+
+  function lerMapaLayoutV7(elements) {
+    try {
+      return JSON.parse(elements.layoutWrap.dataset.processFieldLayoutMap || "{}") || {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  // Preenchimento automatico permitido por tipo de campo (Texto -> utilizador, Numero -> entidade).
+  const AUTO_FILL_OPCOES_POR_TIPO_V1 = {
+    text: [{ value: "utilizador_logado", label: "Utilizador logado (Texto)" }],
+    number: [{ value: "entidade_logada", label: "Nº da entidade logada (Número)" }]
+  };
+
+  function reconstruirOpcoesAutoFill_v7(elements, tipo) {
+    const select = elements.layoutAutoFill;
+    const atual = select.value;
+    const opcoes = AUTO_FILL_OPCOES_POR_TIPO_V1[tipo] || [];
+    select.innerHTML = "";
+    select.appendChild(criarOption_v7("", "Nenhum", "", ""));
+    opcoes.forEach(function (opcao) {
+      select.appendChild(criarOption_v7(opcao.value, opcao.label, "", ""));
+    });
+    select.value = opcoes.some(function (o) { return o.value === atual; }) ? atual : "";
+  }
+
+  function mostrarPorTipo_v7(elements, tipo) {
+    const ocultar = function (el, visivel) {
+      if (el) {
+        el.style.display = visivel ? "" : "none";
+      }
+    };
+    elements.layoutWrap.querySelectorAll("[data-layout-for]").forEach(function (el) {
+      const alvo = el.getAttribute("data-layout-for");
+      const visivel = alvo === "auto" ? Boolean(AUTO_FILL_OPCOES_POR_TIPO_V1[tipo]) : alvo === tipo;
+      ocultar(el, visivel);
+    });
+  }
+
+  function sincronizarLayoutEditor_v7(elements) {
+    if (!elements || !elements.layoutWrap || !elements.editorKey) {
+      return;
+    }
+
+    const selectedOption = elements.editorKey.options[elements.editorKey.selectedIndex];
+    const key = normalizarChave_v7(selectedOption ? selectedOption.value : "");
+    const isHeader = !selectedOption || selectedOption.dataset.processConfigKind === "header";
+    const map = lerMapaLayoutV7(elements);
+    const entry = !isHeader && key && map[key] && map[key].field_type !== "header" ? map[key] : null;
+    const tipo = entry ? String(entry.field_type || "") : "";
+
+    elements.layoutWrap.style.display = entry ? "" : "none";
+    elements.layoutFieldKey.value = entry ? key : "";
+    reconstruirOpcoesAutoFill_v7(elements, tipo);
+    mostrarPorTipo_v7(elements, tipo);
+    elements.layoutOccupation.value = entry && entry.occupation ? entry.occupation : "normal";
+    elements.layoutAutoFill.value = entry ? entry.auto_fill || "" : "";
+    elements.layoutAutoFillEditable.checked = Boolean(entry && entry.auto_fill_editable);
+    elements.layoutAllowNegative.checked = Boolean(entry && entry.allow_negative);
+    elements.layoutKeepOrder.checked = Boolean(entry && entry.keep_order);
+    atualizarEditavelAutoFill_v7(elements);
+  }
+
+  function capturarLayoutV7(elements) {
+    return {
+      key: elements.layoutFieldKey.value,
+      occupation: elements.layoutOccupation.value,
+      autoFill: elements.layoutAutoFill.value,
+      autoFillEditable: elements.layoutAutoFillEditable.checked,
+      allowNegative: elements.layoutAllowNegative.checked,
+      keepOrder: elements.layoutKeepOrder.checked
+    };
+  }
+
+  // Repoe o layout capturado (o editor foi limpo ao gravar o item na lista). Sem isso o envio perde o campo.
+  function restaurarLayoutV7(elements, layout) {
+    if (!layout) {
+      return;
+    }
+    if (layout.autoFill && !Array.from(elements.layoutAutoFill.options).some(function (opt) { return opt.value === layout.autoFill; })) {
+      elements.layoutAutoFill.appendChild(criarOption_v7(layout.autoFill, layout.autoFill, "", ""));
+    }
+    elements.layoutFieldKey.value = layout.key;
+    elements.layoutOccupation.value = layout.occupation;
+    elements.layoutAutoFill.value = layout.autoFill;
+    elements.layoutAutoFillEditable.checked = layout.autoFillEditable;
+    elements.layoutAllowNegative.checked = layout.allowNegative;
+    elements.layoutKeepOrder.checked = layout.keepOrder;
+  }
+
+  // "Permitir editar" so faz sentido com preenchimento automatico escolhido.
+  function atualizarEditavelAutoFill_v7(elements) {
+    const label = elements.layoutAutoFillEditable.closest("label");
+    const temAutoFill = Boolean(elements.layoutAutoFill.value);
+    if (label) {
+      label.style.display = temAutoFill ? "" : "none";
+    }
+    if (!temAutoFill) {
+      elements.layoutAutoFillEditable.checked = false;
+    }
   }
 
   function elementosMinimosValidos_v7(elements) {
@@ -569,6 +682,7 @@
 
     reconstruirSelectCampo_v7(elements, context.state || context.manager.state, "");
     reconstruirSelectCabecalho_v7(elements, context.state || context.manager.state, "");
+    sincronizarLayoutEditor_v7(elements);
   }
 
   function carregarEditor_v7(item, context) {
@@ -586,6 +700,7 @@
 
     elements.editorKey.value = item.key || "";
     elements.headerKey.value = item.headerKey || "";
+    sincronizarLayoutEditor_v7(elements);
 
     if (typeof elements.editorKey.focus === "function") {
       elements.editorKey.focus();
@@ -800,6 +915,9 @@
     elements.submitButton.addEventListener("click", function (event) {
       event.preventDefault();
 
+      // Layout do campo: capturado antes de addOrUpdate, que limpa o editor (limparEditor_v7 zera a chave).
+      const layoutCapturado = capturarLayoutV7(elements);
+
       if (existeDraft_v7(elements, manager)) {
         const item = lerEditorItem_v7({
           manager,
@@ -829,6 +947,7 @@
 
       manager.syncHiddenInputs();
       desativarInputsLegadosV8(form, elements);
+      restaurarLayoutV7(elements, layoutCapturado);
       // O formulario inline fica dentro da secção do card de edição: escondemos a secção durante o pedido.
       const editorCardEl = elements.editorBlock && elements.editorBlock.closest("section");
       if (editorCardEl) {
@@ -896,6 +1015,12 @@
 
     form.dataset.processFieldsConfigManagerBoundV7 = "1";
     form.__processFieldsConfigElementsV7 = elements;
+    elements.editorKey.addEventListener("change", function () {
+      sincronizarLayoutEditor_v7(elements);
+    });
+    elements.layoutAutoFill.addEventListener("change", function () {
+      atualizarEditavelAutoFill_v7(elements);
+    });
 
     const originalOptions = lerOpcoesOriginais_v7(elements);
 

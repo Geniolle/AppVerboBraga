@@ -103,10 +103,6 @@
 #dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_precisa_de_apoio_dos_departamentos"] {
   grid-column: span 4;
 }
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_tipo_de_agendamento"],
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_organizador"] {
-  max-width: 160px;
-}
 @media (max-width: 720px) {
   #dynamic-process-edit-form[data-menu-key="agenda"] .personal-grid {
     grid-template-columns: 1fr;
@@ -716,6 +712,23 @@ table tbody tr {
 
 .process-field-compact-v1 {
   max-width: 260px;
+}
+
+/* Regra global: todo campo do formulario de processo ocupa a coluna da grade (todos os processos,
+   atuais e futuros). Assim o espaco entre campos e sempre o gap da grade (16px), sem campos
+   mais estreitos que a coluna (vale tambem para form_width "compact"). */
+#dynamic-process-card .profile-edit-form .personal-grid > .field,
+.dynamic-process-inline-editor-row .profile-edit-form .personal-grid > .field {
+  max-width: none;
+}
+
+/* Linha sozinha (Layout do campo): bloco vazio que ocupa a linha inteira e quebra a grade. */
+.process-line-break-v1 {
+  grid-column: 1 / -1;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 /* Campo longtext (ex.: Comentario): ocupa a linha inteira, com altura reduzida (4 linhas). */

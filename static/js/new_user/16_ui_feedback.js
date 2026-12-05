@@ -5,9 +5,11 @@
 // Regra global: clicar numa linha de qualquer tabela abre a edicao do registo (ou a exibicao,
 // se nao houver permissao de edicao). Botoes, links, campos e menus dentro da linha mantem a sua acao.
 // As linhas de processo de lista (tr[data-record-id]) tem handler proprio.
+// Linhas com data-row-edit-href (macro admin_subprocess.html) tambem: o link Editar tem #hash e
+// dispara scrollIntoView, que faz a linha subir. Esse handler navega sozinho.
 document.addEventListener("click", (event) => {
   const row = event.target.closest ? event.target.closest("table tbody tr") : null;
-  if (!row || row.dataset.recordId) {
+  if (!row || row.dataset.recordId || row.dataset.rowEditHref) {
     return;
   }
   if (event.target.closest("button, a, input, select, textarea, label, summary, [role='menu'], .table-actions")) {

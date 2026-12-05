@@ -301,9 +301,12 @@ def _save_entity_process_record(
         meta = field_meta_by_key.get(field_key) or {}
         field_type = _normalize_process_field_type(meta.get("field_type"))
         raw_value = str(submitted_form.get(f"process_field__{field_key}") or "").strip()
-        if str(meta.get("auto_fill") or "").strip().lower() == "utilizador_logado":
+        auto_fill_kind = str(meta.get("auto_fill") or "").strip().lower()
+        # Preenchido pelo servidor; com auto_fill_editable so preenche se vier vazio.
+        auto_fill_locked = bool(auto_fill_kind) and not meta.get("auto_fill_editable")
+        if auto_fill_kind == "utilizador_logado" and (auto_fill_locked or not raw_value):
             raw_value = _logged_user_full_name_v1(session, user_id)
-        if str(meta.get("auto_fill") or "").strip().lower() == "entidade_logada":
+        if auto_fill_kind == "entidade_logada" and (auto_fill_locked or not raw_value):
             raw_value = _logged_entity_number_v1(session, entity_id)
         if field_key in readonly_object_keys and not str(meta.get("auto_fill") or "").strip():
             stored_value = str(stored_values.get(field_key) or "")
@@ -343,7 +346,7 @@ def _save_entity_process_record(
             for row_number in incomplete_rows:
                 missing_labels.append(f"{meta.get('label') or field_key} (linha {row_number})")
             continue
-        if field_type == "number" and _is_negative_number_v1(raw_value):
+        if field_type == "number" and not meta.get("allow_negative") and _is_negative_number_v1(raw_value):
             negative_labels.append(str(meta.get("label") or field_key))
         if raw_value:
             values[field_key] = raw_value
@@ -604,7 +607,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 continue
             if field_meta.get("auto_fill") == "entidade_logada":
                 # So leitura: o valor e sempre o Nº da entidade logada, nunca o que vem do formulario.
-                current_process_values_by_field[field_key] = _logged_entity_number_v1(session, entity_id)
+                current_process_values_by_field[field_key] = _logged_entity_number_v1(session, get_session_entity_id(request))
                 continue
             current_process_values_by_field[field_key] = str(submitted_form.get(input_name) or "").strip()
 

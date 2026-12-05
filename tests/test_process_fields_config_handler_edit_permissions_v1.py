@@ -86,6 +86,13 @@ def _call_handler(SessionLocal, current_user, is_admin, permissions, **form_over
         redirect_menu="administrativo",
         redirect_target="#settings-menu-edit-card",
         return_url="",
+        layout_field_key="",
+        layout_occupation="",
+        layout_allow_negative="",
+        layout_auto_fill_editable="",
+        layout_state_after="",
+        layout_keep_order="",
+        layout_auto_fill="",
     )
     form.update(form_overrides)
 

@@ -3,6 +3,47 @@
 
 // Esconde/mostra os campos de um formulario conforme as regras subsequent_fields (desativa os ocultos
 // para nao irem no envio). So mexe quando o estado muda.
+// Linha inteira: o campo ocupa do seu lugar ate o fim da linha (campos a esquerda ficam). CSS grid nao
+// tem isso para item auto-posicionado, entao medimos a coluna de inicio e fixamos grid-column: inicio / -1.
+// Recalcula ao redimensionar a grade. shortcut: medicao so no render e no resize, upgrade se layout mudar sem re-render.
+function fitFillRowFieldsV1(gridEl) {
+  if (!gridEl) {
+    return;
+  }
+  const fillEls = Array.from(gridEl.querySelectorAll(":scope > .process-field-fill-row-v1"));
+  fillEls.forEach((el) => {
+    el.style.gridColumn = "";
+  });
+  const visibleEls = fillEls.filter((el) => el.offsetParent !== null);
+  if (!visibleEls.length) {
+    return;
+  }
+  const gridStyle = getComputedStyle(gridEl);
+  const tracks = String(gridStyle.gridTemplateColumns || "")
+    .split(" ")
+    .map((value) => parseFloat(value))
+    .filter((value) => !Number.isNaN(value));
+  if (!tracks.length) {
+    return;
+  }
+  const gap = parseFloat(gridStyle.columnGap) || 0;
+  const trackStarts = [];
+  let cursorX = 0;
+  tracks.forEach((width) => {
+    trackStarts.push(cursorX);
+    cursorX += width + gap;
+  });
+  const gridRect = gridEl.getBoundingClientRect();
+  const contentLeft = gridRect.left + gridEl.clientLeft + (parseFloat(gridStyle.paddingLeft) || 0);
+  visibleEls.forEach((el) => {
+    const offsetX = el.getBoundingClientRect().left - contentLeft;
+    const trackIndex = trackStarts.findIndex((start) => Math.abs(start - offsetX) < 2);
+    if (trackIndex >= 0) {
+      el.style.gridColumn = `${trackIndex + 1} / -1`;
+    }
+  });
+}
+
 function applyProcessSubsequentVisibilityToFormV1(rootEl, hiddenTargets) {
   if (!rootEl) {
     return;
@@ -20,6 +61,9 @@ function applyProcessSubsequentVisibilityToFormV1(rootEl, hiddenTargets) {
       delete containerEl.dataset.subsequentHiddenV1;
       containerEl.style.display = "";
     }
+    (containerEl.lineBreaksV1 || []).forEach((breakEl) => {
+      breakEl.style.display = hidden ? "none" : "";
+    });
     containerEl.querySelectorAll("input, select, textarea").forEach((controlEl) => {
       controlEl.disabled = hidden;
     });
@@ -231,6 +275,12 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     dynamicProcessEmptyEl.style.display = "none";
   }
 
+  const createProcessLineBreakV1 = () => {
+    const breakEl = document.createElement("div");
+    breakEl.className = "process-line-break-v1";
+    breakEl.setAttribute("aria-hidden", "true");
+    return breakEl;
+  };
   const renderedInputsByFieldKey = new Map();
   const renderedFieldContainersByKey = new Map();
   let stateAnchorFieldKey = "";
@@ -278,6 +328,11 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     if (dynamicProcessEditGridEl) {
       const fieldContainerEl = document.createElement("div");
       fieldContainerEl.className = field.formWidth === "compact" ? "field process-field-compact-v1" : "field";
+      if (field.occupation === "alone") {
+        fieldContainerEl.classList.add("full");
+      } else if (field.occupation === "full") {
+        fieldContainerEl.classList.add("process-field-fill-row-v1");
+      }
       if (field.objectReadonly) {
         // Objeto de autorizacao (Alterar desligado): so visualizar.
         fieldContainerEl.classList.add("process-field-object-readonly-v1");
@@ -294,6 +349,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       }
       if (field.visibleWhen) {
         fieldContainerEl.dataset.visibleWhen = JSON.stringify(field.visibleWhen);
+      }
+      if (field.autoFill && field.autoFillEditable) {
+        fieldContainerEl.dataset.autoFillEditable = "1";
       }
       if (field.autoFill) {
         fieldContainerEl.dataset.autoFill = String(field.autoFill);
@@ -372,7 +430,6 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         areaEl.value = editDefaultValue;
         areaEl.required = fieldRequired;
         renderedInputsByFieldKey.set(fieldKey, areaEl);
-        fieldContainerEl.classList.add("process-field-full-v1");
         fieldContainerEl.appendChild(labelEl);
         fieldContainerEl.appendChild(areaEl);
       } else if (fieldType === "rows") {
@@ -413,7 +470,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         if (fieldType === "number") {
           inputEl.inputMode = "numeric";
           // Campo numerico nao aceita negativos (validacao tambem no servidor).
-          inputEl.min = "0";
+          if (!field.allowNegative) {
+            inputEl.min = "0";
+          }
         }
         if (typeof fieldSize === "number" && fieldSize > 0 && processTextualTypes.has(fieldType)) {
           inputEl.maxLength = fieldSize;
@@ -447,7 +506,20 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         }
       }
 
+      // Linha sozinha: quebra a linha antes e depois do campo (quebra = bloco vazio que ocupa a linha inteira).
+      // Quebras ficam ligadas ao campo: ocultar o campo oculta tambem as quebras dele.
+      fieldContainerEl.lineBreaksV1 = [];
+      if (field.occupation === "alone") {
+        const breakBeforeEl = createProcessLineBreakV1();
+        fieldContainerEl.lineBreaksV1.push(breakBeforeEl);
+        dynamicProcessEditGridEl.appendChild(breakBeforeEl);
+      }
       dynamicProcessEditGridEl.appendChild(fieldContainerEl);
+      if (field.occupation === "alone") {
+        const breakAfterEl = createProcessLineBreakV1();
+        fieldContainerEl.lineBreaksV1.push(breakAfterEl);
+        dynamicProcessEditGridEl.appendChild(breakAfterEl);
+      }
       renderedFieldContainersByKey.set(fieldKey, fieldContainerEl);
     }
   });
@@ -477,9 +549,20 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     // Estado ao lado do campo marcado com state_after (ex.: Ensaio > Responsavel); senao, no fim.
     const stateAnchorEl = stateAnchorFieldKey ? renderedFieldContainersByKey.get(stateAnchorFieldKey) : null;
     if (stateAnchorEl) {
-      stateAnchorEl.after(stateFieldEl);
+      // Depois da quebra final da ancora (se for Linha sozinha), senao o Estado fica sozinho antes dela.
+      const anchorBreaks = stateAnchorEl.lineBreaksV1 || [];
+      const stateAfterEl = anchorBreaks.length ? anchorBreaks[anchorBreaks.length - 1] : stateAnchorEl;
+      stateAfterEl.after(stateFieldEl);
     } else {
       dynamicProcessEditGridEl.appendChild(stateFieldEl);
+    }
+  }
+
+  if (dynamicProcessEditGridEl) {
+    fitFillRowFieldsV1(dynamicProcessEditGridEl);
+    if (!dynamicProcessEditGridEl.fillRowObserverV1 && typeof ResizeObserver === "function") {
+      dynamicProcessEditGridEl.fillRowObserverV1 = new ResizeObserver(() => fitFillRowFieldsV1(dynamicProcessEditGridEl));
+      dynamicProcessEditGridEl.fillRowObserverV1.observe(dynamicProcessEditGridEl);
     }
   }
 

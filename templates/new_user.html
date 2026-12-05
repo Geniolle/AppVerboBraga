@@ -1010,23 +1010,6 @@
               {% set user_edit_from_admin_sistema = admin_tab == 'admin_sistema' %}
               <input type="hidden" name="return_admin_tab" value="{{ 'admin_sistema' if user_edit_from_admin_sistema else 'utilizador' }}">
               <input type="hidden" name="return_target" value="{{ '#system-admins-card' if user_edit_from_admin_sistema else '#edit-user-card' }}">
-              <div class="form-action-row">
-                {% if not user_readonly_mode %}
-                <button type="submit" class="action-btn action-btn-icon-v1" title="Guardar" aria-label="Guardar">
-                  <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect x="1" y="1" width="38" height="38" rx="9" fill="#16a34a"/><path d="M11 21.5l6 6 12-13" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
-                {% endif %}
-                <button
-                  type="button"
-                  class="action-btn-cancel action-btn-icon-v1"
-                  title="{% if user_readonly_mode %}Fechar{% else %}Cancelar{% endif %}"
-                  aria-label="{% if user_readonly_mode %}Fechar{% else %}Cancelar{% endif %}"
-                  data-appgenesis-cancel="1"
-                  data-appgenesis-cancel-target="edit-user-card"
-                  data-appgenesis-cancel-return-target="{{ 'admin-system-admins-card' if user_edit_from_admin_sistema else 'admin-users-created-card' }}"
-                  data-appgenesis-cancel-return-url="{{ '/users/new?menu=administrativo&admin_tab=admin_sistema#admin-system-admins-card' if user_edit_from_admin_sistema else '/users/new?menu=administrativo&admin_tab=utilizador#admin-users-created-card' }}"
-                ><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect x="1" y="1" width="38" height="38" rx="9" fill="#dc2626"/><path d="M13 13l14 14M27 13L13 27" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg></button>
-              </div>
               <div class="grid">
                 <div class="field">
                   <label for="edit_user_full_name">Nome completo *</label>
@@ -1114,14 +1097,34 @@
               {% if user_edit_data.id and not user_readonly_mode and (user_function_options or user_function_base) %}
               {# Funcoes atribuidas a este utilizador: substituem a regra do Perfil no sistema (ver access_filter). #}
               <input type="hidden" name="user_function_keys_present" value="1">
+              {# Mesmo ocultar/visualizar do "Layout do campo" (classes process-field-layout-*). #}
+              <details class="process-field-layout-details-v1 user-functions-details-v1">
+                <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Perfil de autorização</span></summary>
+                <div class="process-field-layout-body-v1">
               {{ render_admin_subprocess_profile_multi(
-                {"key": "user_functions", "input_name": "user_function_keys", "label": "Funções administrativas", "required": false, "css_class": "user-functions-multi-v1", "options": user_function_options},
+                {"key": "user_functions", "input_name": "user_function_keys", "label": "Perfil de autorização", "required": false, "css_class": "user-functions-multi-v1", "options": user_function_options},
                 user_function_selected,
                 all_option=false,
                 item_label="função",
                 locked=user_function_base,
+                show_label=false,
               ) }}
+                </div>
+              </details>
               {% endif %}
+              <div class="form-action-row admin-subprocess-actions-v1">
+                {% if not user_readonly_mode %}
+                <button type="submit" class="action-btn">Guardar</button>
+                {% endif %}
+                <button
+                  type="button"
+                  class="action-btn-cancel"
+                  data-appgenesis-cancel="1"
+                  data-appgenesis-cancel-target="edit-user-card"
+                  data-appgenesis-cancel-return-target="{{ 'admin-system-admins-card' if user_edit_from_admin_sistema else 'admin-users-created-card' }}"
+                  data-appgenesis-cancel-return-url="{{ '/users/new?menu=administrativo&admin_tab=admin_sistema#admin-system-admins-card' if user_edit_from_admin_sistema else '/users/new?menu=administrativo&admin_tab=utilizador#admin-users-created-card' }}"
+                >{% if user_readonly_mode %}Fechar{% else %}Cancelar{% endif %}</button>
+              </div>
             </form>
           </div>
         </section>
@@ -1781,6 +1784,36 @@
                           >{{ header_option.label }}</option>
                           {% endfor %}
                         </select>
+                      </div>
+
+                      <div class="field full process-field-layout-editor-v1" data-process-field-layout-editor data-process-field-layout-map='{{ settings_edit_data.process_field_layout_map|default({})|tojson }}' style="display: none;">
+                        <input type="hidden" name="layout_field_key" value="" data-process-field-layout-field-key>
+                        <div class="process-field-layout-head-v1">
+                        <details class="process-field-layout-details-v1">
+                          <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Layout do campo</span></summary>
+                          <div class="process-field-layout-body-v1">
+                        <div class="field">
+                          <label for="process-field-layout-occupation">Ocupação no formulário</label>
+                          <select id="process-field-layout-occupation" name="layout_occupation" data-process-field-layout-occupation>
+                            <option value="normal">Normal</option>
+                            <option value="full">Linha inteira</option>
+                            <option value="alone">Linha sozinha (quebra antes e depois)</option>
+                          </select>
+                        </div>
+                        <div class="field" data-layout-for="auto">
+                          <label for="process-field-layout-auto-fill">Preencher automaticamente</label>
+                          <select id="process-field-layout-auto-fill" name="layout_auto_fill" data-process-field-layout-auto-fill>
+                            <option value="">Nenhum</option>
+                          </select>
+                        </div>
+                        <div class="process-field-layout-flags-v1">
+                          <label class="profile-custom-flag-control" data-layout-for="auto"><input type="checkbox" name="layout_auto_fill_editable" value="1" data-process-field-layout-auto-fill-editable><span>Permitir editar o valor preenchido</span></label>
+                          <label class="profile-custom-flag-control" data-layout-for="number"><input type="checkbox" name="layout_allow_negative" value="1" data-process-field-layout-allow-negative><span>Aceita valores negativos</span></label>
+                          <label class="profile-custom-flag-control" data-layout-for="flag"><input type="checkbox" name="layout_keep_order" value="1" data-process-field-layout-keep-order><span>Manter posição (não ir para o fim)</span></label>
+                        </div>
+                          </div>
+                        </details>
+                        </div>
                       </div>
 
                       <div class="field full">
@@ -2498,12 +2531,36 @@
                         data-additional-field-list-wrap
                         style="display: none;"
                       >
-                        <label for="process-additional-field-editor-manual-items">Lista manual</label>
+                        <label for="process-additional-field-editor-manual-items">
+                          Lista manual
+                          <span class="field-info-tooltip-v1" data-field-info-tooltip>
+                            <button
+                              type="button"
+                              class="field-info-trigger-v1"
+                              data-field-info-trigger
+                              aria-expanded="false"
+                              aria-describedby="process-additional-field-editor-manual-items-info"
+                              aria-label="Ajuda sobre Lista manual"
+                            >
+                              <svg class="field-info-icon-v1" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"></circle>
+                                <line x1="12" y1="11" x2="12" y2="16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+                                <circle cx="12" cy="7.6" r="1.15" fill="currentColor" stroke="none"></circle>
+                              </svg>
+                            </button>
+                            <span
+                              class="field-info-panel-v1"
+                              id="process-additional-field-editor-manual-items-info"
+                              role="tooltip"
+                            >
+                              As opções devem ser separadas por vírgula (,). Cada vírgula separa uma opção da lista.
+                            </span>
+                          </span>
+                        </label>
                         <input
                           id="process-additional-field-editor-manual-items"
                           type="text"
                           data-additional-field-editor-manual-items
-                          placeholder="Ex.: Criar, Editar, Eliminar, Visualizar"
                         >
                       </div>
 

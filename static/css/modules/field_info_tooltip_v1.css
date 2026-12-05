@@ -22,8 +22,10 @@
   width: 18px;
 }
 
-.field-info-trigger-v1:hover,
-.field-info-trigger-v1:focus-visible {
+/* button:hover global aplica fundo azul; especificidade maior evita isso */
+button.field-info-trigger-v1:hover,
+button.field-info-trigger-v1:focus-visible {
+  background: transparent;
   color: #0a6ed1;
   outline: none;
 }
@@ -43,11 +45,13 @@
   font-size: 12.5px;
   font-weight: 400;
   left: 0;
+  letter-spacing: normal;
   line-height: 1.5;
   max-width: min(300px, calc(100vw - 32px));
   padding: 10px 12px;
   position: absolute;
   text-transform: none;
+  white-space: normal;
   top: calc(100% + 8px);
   width: max-content;
   z-index: 1200;
