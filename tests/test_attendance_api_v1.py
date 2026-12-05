@@ -1,0 +1,174 @@
+"""Presencas: API autenticada do agente."""
+
+from __future__ import annotations
+
+import dataclasses
+import importlib
+from datetime import date, datetime, time, timedelta, timezone
+
+import pytest
+from cryptography.fernet import Fernet
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from appgenesis.models import Base, Entity
+from appgenesis.models.attendance import (
+    AttendanceOccurrence,
+    AttendanceRecord,
+    AttendanceService,
+    FaceConsent,
+    FaceEmbedding,
+)
+from appgenesis.models.member import Member, MemberEntity
+from appgenesis.services import attendance_crypto
+from appgenesis.services.attendance_devices import create_device, revoke_device
+
+api_module = importlib.import_module("appgenesis.routes.attendance.api")
+
+DAY = date(2026, 12, 6)
+AT = datetime(2026, 12, 6, 10, 30, tzinfo=timezone.utc)  # dentro da janela
+OUT = datetime(2026, 12, 6, 20, 0, tzinfo=timezone.utc)  # fora da janela
+
+
+@pytest.fixture(autouse=True)
+def _key(monkeypatch):
+    monkeypatch.setattr(
+        attendance_crypto,
+        "settings",
+        dataclasses.replace(attendance_crypto.settings, ATTENDANCE_DATA_KEY=Fernet.generate_key().decode()),
+    )
+
+
+@pytest.fixture()
+def env(monkeypatch):
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    with factory() as s:
+        s.add_all([Entity(id=1, name="A", is_active=True), Entity(id=2, name="B", is_active=True)])
+        for mid in (1, 2, 3, 4):
+            s.add(Member(id=mid, full_name=f"M{mid}", primary_phone="1", email=f"m{mid}@x.pt"))
+        s.flush()
+        s.add_all(
+            [MemberEntity(member_id=m, entity_id=e, status="active") for m, e in ((1, 1), (2, 1), (3, 2), (4, 1))]
+        )
+        # 1, 2 (entidade 1) e 3 (entidade 2) com consentimento; 4 sem.
+        s.add_all(
+            [FaceConsent(entity_id=e, member_id=m, term_version=1, source="admin") for m, e in ((1, 1), (2, 1), (3, 2))]
+        )
+        s.add(
+            AttendanceService(
+                id=1, entity_id=1, name="Culto", weekday=DAY.weekday(), start_time=time(10), end_time=time(12),
+                capture_start=time(10), capture_end=time(12),
+            )
+        )
+        s.flush()
+        s.add(
+            AttendanceOccurrence(
+                entity_id=1, service_id=1, occurrence_date=DAY,
+                capture_start_at=datetime(2026, 12, 6, 10, tzinfo=timezone.utc),
+                capture_end_at=datetime(2026, 12, 6, 12, tzinfo=timezone.utc),
+                ends_at=datetime(2026, 12, 6, 12, tzinfo=timezone.utc),
+            )
+        )
+        s.commit()
+        _, token1 = create_device(s, entity_id=1, name="Sala")
+        _, token2 = create_device(s, entity_id=2, name="Outra")
+    monkeypatch.setattr(api_module, "SessionLocal", factory)
+    app = FastAPI()
+    app.include_router(api_module.router)
+    yield type("E", (), {"client": TestClient(app), "factory": factory, "t1": token1, "t2": token2})
+    engine.dispose()
+
+
+def _h(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _post(env, items, token=None):
+    return env.client.post("/api/attendance/v1/records", json={"items": items}, headers=_h(token or env.t1))
+
+
+def _item(member_id=1, at=AT, score=0.8):
+    return {"member_id": member_id, "detected_at": at.isoformat(), "score": score}
+
+
+def _count(env):
+    with env.factory() as s:
+        return s.scalar(select(func.count()).select_from(AttendanceRecord))
+
+
+def test_requires_valid_token(env):
+    url = "/api/attendance/v1/embeddings"
+    r = env.client.get(url)
+    assert r.status_code == 401 and "detail" in r.json()
+    assert env.client.get(url, headers=_h("errado")).status_code == 401
+    assert env.client.get(url, headers={"Authorization": "Basic xx"}).status_code == 401
+    assert env.client.get(url, headers=_h(env.t1)).status_code == 200
+
+
+def test_revoked_device_rejected(env):
+    with env.factory() as s:
+        revoke_device(s, entity_id=1, device_id=1)
+    assert env.client.get("/api/attendance/v1/embeddings", headers=_h(env.t1)).status_code == 401
+
+
+def test_embeddings_only_from_device_entity(env):
+    from appgenesis.services.attendance_crypto import encode_vector
+
+    with env.factory() as s:
+        s.add_all(
+            [
+                FaceEmbedding(entity_id=1, member_id=1, vector_encrypted=encode_vector([0.5] * 4),
+                              model_version="v", source="cadastro"),
+                FaceEmbedding(entity_id=2, member_id=3, vector_encrypted=encode_vector([0.25] * 4),
+                              model_version="v", source="cadastro"),
+            ]
+        )
+        s.commit()
+    one = env.client.get("/api/attendance/v1/embeddings", headers=_h(env.t1)).json()
+    two = env.client.get("/api/attendance/v1/embeddings", headers=_h(env.t2)).json()
+    assert [i["member_id"] for i in one["items"]] == [1] and one["items"][0]["vector"] == [0.5] * 4
+    assert [i["member_id"] for i in two["items"]] == [3]
+    assert one["model_version"]
+
+
+def test_occurrences_creates_for_day_and_validates_date(env):
+    r = env.client.get("/api/attendance/v1/occurrences", params={"date": "2026-12-13"}, headers=_h(env.t1))
+    assert r.status_code == 200 and len(r.json()["items"]) == 1  # nova ocorrencia criada
+    assert env.client.get("/api/attendance/v1/occurrences", params={"date": "x"}, headers=_h(env.t1)).status_code == 422
+    r2 = env.client.get("/api/attendance/v1/occurrences", params={"date": "2026-12-13"}, headers=_h(env.t2))
+    assert r2.json()["items"] == []
+
+
+def test_records_idempotent_and_scoped(env):
+    assert _post(env, [_item(1)]).json() == {"accepted": 1, "ignored": 0}
+    assert _post(env, [_item(1)]).json() == {"accepted": 0, "ignored": 1}
+    assert _count(env) == 1
+    assert _post(env, [_item(3)]).json() == {"accepted": 0, "ignored": 1}  # membro da entidade 2
+    assert _post(env, [_item(2, at=AT.replace(tzinfo=None))]).json()["accepted"] == 1  # naive = UTC
+
+
+def test_records_ignore_member_without_active_consent(env):
+    assert _post(env, [_item(4)]).json() == {"accepted": 0, "ignored": 1}
+    with env.factory() as s:
+        c = s.scalars(select(FaceConsent).where(FaceConsent.member_id == 2)).one()
+        c.revoked_at = AT
+        s.commit()
+    assert _post(env, [_item(2)]).json() == {"accepted": 0, "ignored": 1}
+    assert _count(env) == 0
+
+
+def test_records_outside_window_ignored(env):
+    assert _post(env, [_item(1, at=OUT)]).json() == {"accepted": 0, "ignored": 1}
+
+
+def test_records_malformed_ignored_and_limits(env):
+    bad = [{"member_id": "x"}, {"member_id": 1, "detected_at": "nao-data"}, "lixo", _item(1, score="a")]
+    assert _post(env, bad + [_item(1)]).json() == {"accepted": 1, "ignored": 4}
+    assert _post(env, [_item(1)] * 501).status_code == 413
+    assert env.client.post("/api/attendance/v1/records", json={"x": 1}, headers=_h(env.t1)).status_code == 422
+    assert env.client.post("/api/attendance/v1/records", json={"items": []}).status_code == 401
