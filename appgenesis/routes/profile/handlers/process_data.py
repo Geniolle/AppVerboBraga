@@ -604,7 +604,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 continue
             if field_meta.get("auto_fill") == "entidade_logada":
                 # So leitura: o valor e sempre o Nº da entidade logada, nunca o que vem do formulario.
-                current_process_values_by_field[field_key] = _logged_entity_number_v1(session, entity_id)
+                current_process_values_by_field[field_key] = _logged_entity_number_v1(session, get_session_entity_id(request))
                 continue
             current_process_values_by_field[field_key] = str(submitted_form.get(input_name) or "").strip()
 
