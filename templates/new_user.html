@@ -1573,6 +1573,9 @@
         <section id="settings-menu-edit-card" class="card process-window-card" data-menu-scope="administrativo,sessoes" {% if initial_menu not in ['administrativo', 'sessoes'] or initial_menu_target != '#settings-menu-edit-card' %}style="display: none;"{% endif %}>
           <h2>Editar processo: {{ settings_edit_data.label }}</h2>
           <p>Atualize as configurações deste processo.</p>
+          {% if settings_edit_data.entity_number_label %}
+          <p class="process-edit-entity-label-v1" data-entity-number-label="1"><strong>{{ settings_edit_data.entity_number_label }}</strong></p>
+          {% endif %}
           {% if settings_has_process_fields %}
           <div class="process-edit-tabs" id="process-edit-tabs" role="tablist" aria-label="Abas de edição do processo">
             {% if settings_session_tab_enabled %}
