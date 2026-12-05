@@ -71,7 +71,7 @@ from appgenesis.services.page import (
 )
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 from appgenesis.services.support_tickets import build_support_context
-from appgenesis.services.attendance_page import build_attendance_context, take_device_token
+from appgenesis.services.attendance_page import build_attendance_page_context
 from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
@@ -1391,25 +1391,16 @@ def new_user_page(
         )
     )
     # So calcula Presencas se a entidade tiver o menu (criado pelo admin com a chave "presencas").
-    attendance_context_v1 = (
-        build_attendance_context(
-            session,
-            entity_id=selected_entity_id,
-            is_admin=bool(current_user_is_entity_admin),
-            edit_service_id=request.query_params.get("attendance_service", ""),
-            occurrence_id=request.query_params.get("occurrence", ""),
-            # Recortes de rostos so para o admin da propria entidade, nunca para o suporte em leitura.
-            include_open_faces=not bool(entity_permissions.get("support_read_only")),
-        )
-        if any(isinstance(row, dict) and row.get("key") == "presencas" for row in sidebar_menu_settings)
-        else {}
+    attendance_context_v1 = build_attendance_page_context(
+        session,
+        query=request.query_params,
+        request_session=request.session,
+        entity_id=selected_entity_id,
+        is_admin=bool(current_user_is_entity_admin),
+        has_menu=any(isinstance(row, dict) and row.get("key") == "presencas" for row in sidebar_menu_settings),
+        menu_key=resolved_menu,
+        support_read_only=bool(entity_permissions.get("support_read_only")),
     )
-    attendance_context_v1["attendance_can_edit"] = bool(attendance_context_v1.get("attendance_is_admin")) and not bool(
-        entity_permissions.get("support_read_only")
-    )
-    attendance_context_v1["attendance_device_token"] = take_device_token(request.session)
-    attendance_context_v1["attendance_success"] = request.query_params.get("attendance_success", "")
-    attendance_context_v1["attendance_error"] = request.query_params.get("attendance_error", "")
     support_context_v1["support_link_entity_name"] = (
         request.session.get("entity_name", "") if request.session.get("support_link_entity_id") is not None else ""
     )

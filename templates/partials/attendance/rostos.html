@@ -3,7 +3,9 @@
   {% include "partials/attendance/_messages.html" %}
   {% if attendance_is_admin %}
   {% set occ = attendance_selected_occurrence %}
-  {% if not occ %}
+  {% if not attendance_report_built %}
+  <p class="empty" data-attendance-needs-reload="1"><a href="/users/new?menu=presencas#presencas-rostos-card">Abrir os rostos em aberto</a></p>
+  {% elif not occ %}
   <p class="empty">Sem ocorrências.</p>
   {% else %}
   <h4>{{ occ.service_name }}, {{ occ.date }}</h4>

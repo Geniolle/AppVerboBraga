@@ -2,7 +2,9 @@
   <h3>Relatório</h3>
   {% include "partials/attendance/_messages.html" %}
   {% if attendance_is_admin %}
-  {% if not attendance_occurrences %}
+  {% if not attendance_report_built %}
+  <p class="empty" data-attendance-needs-reload="1"><a href="/users/new?menu=presencas#presencas-relatorio-card">Abrir o relatório</a></p>
+  {% elif not attendance_occurrences %}
   <p class="empty">Sem ocorrências.</p>
   {% else %}
   {% set occ = attendance_selected_occurrence %}

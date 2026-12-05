@@ -32,7 +32,8 @@ from appgenesis.models.member import Member, MemberEntity
 from appgenesis.services import attendance_crypto
 from appgenesis.services.attendance_face_engine import MultipleFacesError, NoFaceError
 from appgenesis.services.attendance_open_faces import store_open_face
-from appgenesis.services.attendance_page import build_attendance_context, take_device_token
+from appgenesis.services import attendance_page
+from appgenesis.services.attendance_page import build_attendance_context, build_attendance_page_context, take_device_token
 
 router_module = importlib.import_module("appgenesis.routes.attendance.router")
 
@@ -627,3 +628,59 @@ def test_former_members_with_data_listed_with_erase_only(env):
         assert s.query(FaceConsent).filter_by(member_id=4).count() == 0
         assert s.query(AttendanceRecord).filter_by(member_id=4).count() == 0
         assert build_attendance_context(s, entity_id=1, is_admin=True)["attendance_former_members"] == []
+
+
+def _page_ctx(s, *, menu_key="presencas", read_only=False, query=None, has_menu=True, request_session=None):
+    return build_attendance_page_context(
+        s, query=query or {}, request_session=request_session if request_session is not None else {},
+        entity_id=1, is_admin=True, has_menu=has_menu, menu_key=menu_key, support_read_only=read_only,
+    )
+
+
+def test_page_context_forwards_occurrence_and_hides_crops_from_read_only_support(env):
+    with env.factory() as s:
+        older = _occurrence(s, days_ago=7)
+        latest = _occurrence(s)
+        _open_face(s, latest)
+        admin = _page_ctx(s, query={"occurrence": str(older), "attendance_success": "ok"},
+                          request_session={"attendance_device_token": "tok"})
+        assert admin["attendance_selected_occurrence_id"] == older
+        assert (admin["attendance_can_edit"], admin["attendance_success"], admin["attendance_device_token"]) == (
+            True, "ok", "tok")
+        assert _page_ctx(s)["attendance_open_faces"] != []
+        support = _page_ctx(s, read_only=True, query={"occurrence": str(latest)})
+        assert support["attendance_selected_occurrence_id"] == latest
+        assert support["attendance_open_faces"] == [] and support["attendance_can_edit"] is False
+        assert support["attendance_report"]["open_faces_count"] == 1
+        assert _page_ctx(s, has_menu=False)["attendance_can_edit"] is False
+    assert "data:image" not in _render(support, "rostos", can_edit=False, target="#presencas-rostos-card")
+
+
+def test_other_menu_does_not_build_report_or_decrypt_crops(env, monkeypatch):
+    with env.factory() as s:
+        occ_id = _occurrence(s)
+        _open_face(s, occ_id)
+
+        def boom(*args, **kwargs):
+            raise AssertionError("nao deve ser chamado fora do menu Presencas")
+
+        monkeypatch.setattr(attendance_page, "build_occurrence_report", boom)
+        monkeypatch.setattr(attendance_page, "list_open_faces", boom)
+        ctx = _page_ctx(s, menu_key="home")
+    assert ctx["attendance_report_built"] is False
+    assert [m["name"] for m in ctx["attendance_members"]] == ["Bruno", "Carla"]
+    relatorio = _render(ctx, "relatorio", target="#presencas-relatorio-card")
+    rostos = _render(ctx, "rostos", target="#presencas-rostos-card")
+    assert 'href="/users/new?menu=presencas#presencas-relatorio-card"' in relatorio
+    assert 'href="/users/new?menu=presencas#presencas-rostos-card"' in rostos
+    assert 'data-attendance-needs-reload="1"' in relatorio + rostos
+    assert "data:image" not in rostos and "<select" not in rostos
+
+
+def test_sidebar_click_reloads_presencas_when_report_not_built():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    runtime = (root / "static/js/modules/process_menu_runtime_v1.js").read_text(encoding="utf-8")
+    assert "data-attendance-needs-reload" in runtime
+    assert 'location.assign("/users/new?menu=presencas#presencas-relatorio-card")' in runtime

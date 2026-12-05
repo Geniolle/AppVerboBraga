@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import datetime, timezone
-from typing import Any, MutableMapping
+from typing import Any, Mapping, MutableMapping
 
 from sqlalchemy import func, select, union
 from sqlalchemy.orm import Session
@@ -189,6 +189,7 @@ def build_attendance_context(
     edit_service_id: str = "",
     occurrence_id: str = "",
     include_open_faces: bool = True,
+    include_report: bool = True,
 ) -> dict:
     if not is_admin or entity_id is None:
         return {"attendance_is_admin": False}
@@ -271,5 +272,40 @@ def build_attendance_context(
         "attendance_members": members,
         "attendance_former_members": _former_members(session, entity_id, consented, embeddings),
         "attendance_weekdays": WEEKDAYS,
-        **_report_context(session, entity_id, occurrence_id, include_open_faces),
+        "attendance_report_built": include_report,
+        **(_report_context(session, entity_id, occurrence_id, include_open_faces) if include_report else {}),
     }
+
+
+def build_attendance_page_context(
+    session: Session,
+    *,
+    query: Mapping[str, str],
+    request_session: MutableMapping[str, Any],
+    entity_id: int | None,
+    is_admin: bool,
+    has_menu: bool,
+    menu_key: str,
+    support_read_only: bool,
+) -> dict:
+    """Contexto Presencas do /users/new. Relatorio e recortes so com o menu Presencas aberto:
+    sao pesados (ausencias seguidas por membro) e os recortes nao devem ir para o HTML de outros menus."""
+    ctx = (
+        build_attendance_context(
+            session,
+            entity_id=entity_id,
+            is_admin=is_admin,
+            edit_service_id=query.get("attendance_service", ""),
+            occurrence_id=query.get("occurrence", ""),
+            include_report=menu_key == "presencas",
+            # Recortes de rostos so para o admin da propria entidade, nunca para o suporte em leitura.
+            include_open_faces=not support_read_only,
+        )
+        if has_menu
+        else {}
+    )
+    ctx["attendance_can_edit"] = bool(ctx.get("attendance_is_admin")) and not support_read_only
+    ctx["attendance_device_token"] = take_device_token(request_session)
+    ctx["attendance_success"] = query.get("attendance_success", "")
+    ctx["attendance_error"] = query.get("attendance_error", "")
+    return ctx
