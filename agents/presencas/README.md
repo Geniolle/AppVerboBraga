@@ -48,7 +48,7 @@ python -m agents.presencas
 ```
 
 Se faltar uma variável obrigatória, o agente indica qual e termina. Se o servidor responder 401
-(token revogado), o agente regista o erro em log e para. Sem internet, as presenças e os rostos em
+(token revogado), o agente regista o erro em log e termina com código diferente de zero. Reiniciá-lo automaticamente (serviço com restart) não resolve: gere um novo token no módulo e atualize `PRESENCAS_DEVICE_TOKEN`. Sem internet, as presenças e os rostos em
 aberto ficam na fila cifrada e são reenviados quando o servidor voltar.
 
 ## Posição da câmera

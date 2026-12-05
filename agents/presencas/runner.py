@@ -13,7 +13,13 @@ from zoneinfo import ZoneInfo
 import cv2
 import numpy as np
 
-from agents.presencas.client import ApiClient, DeviceRejectedError, PermanentRejectionError, TransientError
+from agents.presencas.client import (
+    ApiClient,
+    DeviceRejectedError,
+    MisroutedError,
+    PermanentRejectionError,
+    TransientError,
+)
 from agents.presencas.config import Config
 from agents.presencas.queue import OutboxQueue
 from agents.presencas.tracker import Event, FaceObs, OpenFaceEvent, PresenceEvent, PresenceTracker
@@ -23,6 +29,7 @@ log = logging.getLogger(__name__)
 LOCAL_TZ = ZoneInfo("Europe/Lisbon")
 SYNC_EVERY = timedelta(minutes=10)
 SYNC_RETRY = timedelta(seconds=30)
+DRAIN_RETRY = timedelta(seconds=30)
 DRAIN_BATCH = 50
 CROP_SIDE = 256  # mantém o recorte bem abaixo do limite de 200 KB do servidor
 
@@ -58,6 +65,8 @@ class Runner:
         self._windows_day: date | None = None
         self._gallery_ready = False
         self._next_sync: datetime | None = None
+        self._retry_sync_at: datetime | None = None  # recuo após falha: vale também para a mudança de dia
+        self._next_drain: datetime | None = None
         self._active: int | None = None  # id da ocorrência com captura a decorrer
 
     def run_once(self) -> None:
@@ -73,9 +82,18 @@ class Runner:
                 self._active = window
                 self._sync(now)  # galeria fresca no início de cada janela
             self._process_frame(now, window)
-        self._drain()
+        self._drain(now)
 
-    def run_forever(self, should_stop: Callable[[], bool], sleep: Callable[[float], None] = time.sleep) -> None:
+    def close(self) -> None:
+        """Paragem limpa: o que o tracker tem em memória passa para a fila cifrada."""
+        if self._active is not None:
+            self._enqueue(self._tracker.flush(self._clock()), self._active)
+            self._tracker.reset()
+            self._active = None
+        self._queue.close()
+
+    def run_forever(self, should_stop: Callable[[], bool], sleep: Callable[[float], None] = time.sleep) -> bool:
+        """False se parou por token recusado (não adianta reiniciar)."""
         period = 1.0 / self._fps
         while not should_stop():
             started = time.monotonic()
@@ -83,16 +101,19 @@ class Runner:
                 self.run_once()
             except DeviceRejectedError as exc:
                 log.error("%s Agente parado; gere um novo token no servidor.", exc)
-                return
+                return False
             except Exception:
                 log.exception("Erro no ciclo; a tentar de novo.")
                 sleep(1.0)
             sleep(max(0.0, period - (time.monotonic() - started)))
+        return True
 
     def _active_window(self, now: datetime) -> int | None:
         return next((i for i, start, end in self._windows if start <= now < end), None)
 
     def _sync_if_due(self, now: datetime) -> None:
+        if self._retry_sync_at is not None and now < self._retry_sync_at:
+            return
         if self._next_sync is None or now >= self._next_sync or now.astimezone(LOCAL_TZ).date() != self._windows_day:
             self._sync(now)
 
@@ -106,8 +127,9 @@ class Runner:
             gallery = self._client.embeddings()
         except (TransientError, PermanentRejectionError) as exc:
             log.warning("Sincronização falhou (%s); mantém dados anteriores.", exc)
-            self._next_sync = now + SYNC_RETRY
+            self._next_sync = self._retry_sync_at = now + SYNC_RETRY
             return
+        self._retry_sync_at = None
         self._windows, self._windows_day = windows, day
         self._tracker.set_gallery(gallery)  # substitui a galeria inteira (revogações incluídas)
         self._gallery_ready = True
@@ -142,21 +164,41 @@ class Runner:
                 }
                 self._queue.put("open_face", json.dumps(item).encode())
 
-    def _drain(self) -> None:
-        """Esvazia a fila; ack só após 2xx. 4xx definitivo descarta; 5xx/rede pára o ciclo."""
+    def _drain(self, now: datetime) -> None:
+        """Esvazia a fila; ack só após 2xx. 4xx definitivo descarta; 5xx/rede recua e o vídeo continua."""
+        if self._next_drain is not None and now < self._next_drain:
+            return
         while batch := self._queue.peek(DRAIN_BATCH):
-            presences = [(i, json.loads(p)) for i, k, p in batch if k == "presence"]
+            presences = []
+            for i, k, p in batch:
+                if k == "presence":
+                    try:
+                        presences.append((i, json.loads(p)))
+                    except ValueError:
+                        self._drop_malformed(i)
             try:
                 if presences:
                     self._send(lambda: self._client.post_records([p for _, p in presences]), [i for i, _ in presences])
                 for i, k, p in batch:
                     if k == "open_face":
-                        item = json.loads(p)
-                        item["crop"] = base64.b64decode(item["crop"])
+                        try:
+                            item = json.loads(p)
+                            item["crop"] = base64.b64decode(item["crop"])
+                        except (ValueError, KeyError, TypeError):
+                            self._drop_malformed(i)
+                            continue
                         self._send(lambda item=item: self._client.post_open_face(item), [i])
             except TransientError as exc:
-                log.warning("Servidor indisponível (%s); fila mantida.", exc)
+                (log.error if isinstance(exc, MisroutedError) else log.warning)(
+                    "Envio falhou (%s); fila mantida, nova tentativa em %d s.", exc, DRAIN_RETRY.seconds
+                )
+                self._next_drain = now + DRAIN_RETRY
                 return
+        self._next_drain = None
+
+    def _drop_malformed(self, item_id: int) -> None:
+        log.warning("Fila: item %d com conteúdo inválido descartado.", item_id)
+        self._queue.ack([item_id])
 
     def _send(self, call: Callable[[], None], ids: list[int]) -> None:
         try:

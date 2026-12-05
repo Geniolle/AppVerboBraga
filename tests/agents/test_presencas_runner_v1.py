@@ -9,6 +9,7 @@ from cryptography.fernet import Fernet
 
 from agents.presencas.client import ApiClient, DeviceRejectedError
 from agents.presencas.config import Config, ConfigError
+from agents.presencas.queue import OutboxQueue
 from agents.presencas.runner import Runner
 
 T0 = datetime(2026, 12, 6, 10, 0, tzinfo=timezone.utc)
@@ -28,9 +29,18 @@ class Server:
         self.gallery = [{"member_id": 1, "vector": VEC_A}, {"member_id": 2, "vector": VEC_B}]
         self.status = 200
         self.posts = []
+        self.gets = 0
+        self.attempts = 0  # POSTs tentados (também os recusados)
+        self.sync_status = 200
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
+        if request.method == "GET":
+            self.gets += 1
+            if self.sync_status >= 400:
+                return httpx.Response(self.sync_status)
+        else:
+            self.attempts += 1
         if request.method == "GET" and path.endswith("/occurrences"):
             return httpx.Response(200, json={"items": [WINDOW]})
         if request.method == "GET" and path.endswith("/embeddings"):
@@ -72,7 +82,7 @@ def env(tmp_path):
     cfg = Config("http://s", "tok", "0", tmp_path, tmp_path / "q.db", Fernet.generate_key(), 0.363, 5.0)
     client = ApiClient("http://s", "tok", transport=httpx.MockTransport(server))
     runner = Runner(cfg, client, engine, frames, clock)
-    return SimpleNamespace(server=server, clock=clock, engine=engine, frames=calls, runner=runner)
+    return SimpleNamespace(server=server, clock=clock, engine=engine, frames=calls, runner=runner, cfg=cfg)
 
 
 def _cycle(e, seconds=0.2, n=1):
@@ -120,7 +130,7 @@ def test_events_queued_when_server_down_then_sent(env):
     assert env.server.posts == []
     assert len(env.runner._queue.peek(10)) == 1
     env.server.status = 200
-    _cycle(env)
+    _cycle(env, seconds=31)  # passou o recuo do envio
     assert _paths(env) == ["records"] and env.runner._queue.peek(10) == []
 
 
@@ -137,7 +147,7 @@ def test_unauthorized_stops_runner(env):
     with pytest.raises(DeviceRejectedError):
         _cycle(env, n=3)
     assert len(env.runner._queue.peek(10)) == 1  # nada perdido
-    env.runner.run_forever(lambda: False, sleep=lambda s: None)  # termina sozinho
+    assert env.runner.run_forever(lambda: False, sleep=lambda s: None) is False  # termina sozinho
 
 
 def test_window_end_flushes_open_faces(env):
@@ -166,3 +176,47 @@ def test_config_requires_mandatory():
     assert cfg.match_threshold == 0.363 and cfg.fps == 5
     with pytest.raises(ConfigError, match="PRESENCAS_QUEUE_KEY"):
         Config.from_env({**ok, "PRESENCAS_QUEUE_KEY": "lixo"})
+
+
+def test_sync_backs_off_when_server_down_at_startup(env):
+    env.server.sync_status = 503
+    env.engine.vectors = [VEC_A]
+    _cycle(env, n=100)  # 20 s de ciclos
+    assert env.server.gets == 1  # occurrences falha logo; um só pedido por recuo
+    _cycle(env, seconds=31)
+    assert env.server.gets == 2
+
+
+def test_drain_backs_off_after_transient_failure(env):
+    env.server.status = 503
+    env.engine.vectors = [VEC_A]
+    _cycle(env, n=3)
+    assert env.server.attempts == 1
+    _cycle(env, n=50)  # 10 s dentro do recuo
+    assert env.server.attempts == 1
+    _cycle(env, seconds=31)
+    assert env.server.attempts == 2
+
+
+@pytest.mark.parametrize("status", [403, 404])
+def test_records_403_404_keep_items(env, status):
+    env.server.status = status
+    env.engine.vectors = [VEC_A]
+    _cycle(env, n=3)
+    assert len(env.runner._queue.peek(10)) == 1
+
+
+def test_malformed_payload_is_acked(env):
+    env.runner._queue.put("open_face", b"{nao e json")
+    env.runner._queue.put("presence", b"[1")
+    _cycle(env)
+    assert env.runner._queue.peek(10) == []
+
+
+def test_close_flushes_active_window(env):
+    env.engine.vectors = [VEC_UNKNOWN]
+    _cycle(env, n=2)
+    env.server.status = 503
+    env.runner.close()
+    left = OutboxQueue(env.cfg.queue_path, env.cfg.queue_key).peek(10)
+    assert [k for _, k, _ in left] == ["open_face"]

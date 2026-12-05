@@ -3,34 +3,17 @@
 from __future__ import annotations
 
 import logging
+import signal
 import sys
+import threading
 from datetime import datetime, timezone
-
-import cv2
 
 from agents.presencas.client import ApiClient
 from agents.presencas.config import Config, ConfigError
 from agents.presencas.queue import QueueKeyMismatchError
 from agents.presencas.runner import Runner
+from agents.presencas.video import FrameSource
 from appgenesis.services.attendance_face_engine import FaceEngine
-
-
-def _frame_source(source: str):
-    target = int(source) if source.isdigit() else source
-    cap = None
-
-    def read():
-        nonlocal cap
-        if cap is None:
-            cap = cv2.VideoCapture(target)
-        ok, frame = cap.read()
-        if not ok:  # ficheiro terminou ou RTSP caiu: reabre no próximo ciclo
-            cap.release()
-            cap = None
-            return None
-        return frame
-
-    return read
 
 
 def main() -> int:
@@ -38,21 +21,26 @@ def main() -> int:
     try:
         config = Config.from_env()
         engine = FaceEngine(config.models_dir)
+        source = FrameSource(config.video_source)
         runner = Runner(
             config,
             ApiClient(config.server_url, config.device_token),
             engine,
-            _frame_source(config.video_source),
+            source.read,
             lambda: datetime.now(timezone.utc),
         )
     except (ConfigError, FileNotFoundError, QueueKeyMismatchError) as exc:
         print(f"Erro de configuração: {exc}", file=sys.stderr)
         return 2
+    stop = threading.Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: stop.set())
     try:
-        runner.run_forever(lambda: False)
-    except KeyboardInterrupt:
-        pass
-    return 0
+        accepted = runner.run_forever(stop.is_set)
+    finally:
+        runner.close()  # passa o que está em memória para a fila cifrada
+        source.close()
+    return 0 if accepted else 1
 
 
 if __name__ == "__main__":

@@ -130,3 +130,12 @@ def test_invalid_params_rejected():
         PresenceTracker([], threshold=0)
     with pytest.raises(ValueError):
         PresenceTracker([], confirm_frames=0)
+
+
+def test_member_removed_mid_streak_never_confirms():
+    t = PresenceTracker(gallery(), confirm_frames=3)
+    t.feed([obs(person(0))], at(0))
+    t.feed([obs(person(0))], at(1))
+    t.set_gallery([(2, person(1).tolist())])  # membro 1 revogou
+    events = [e for n in range(2, 8) for e in t.feed([obs(person(0))], at(n))]
+    assert not [e for e in events if isinstance(e, PresenceEvent)]
