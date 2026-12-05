@@ -170,8 +170,9 @@ def ignore_open_face(session: Session, *, entity_id: int, open_face_id: int, act
 
 
 def purge_expired_open_faces(session: Session, *, now: datetime) -> int:
+    # Todos os estados: associado/ignorado guardam membro e hora sem mais utilidade (a presenca fica no registo).
     result = session.execute(
-        delete(OpenFace).where(OpenFace.status == "aberto", OpenFace.expires_at <= _utc(now)),
+        delete(OpenFace).where(OpenFace.expires_at <= _utc(now)),
         execution_options={"synchronize_session": False},  # evaluator Python compara naive/aware (SQLite)
     )
     session.commit()

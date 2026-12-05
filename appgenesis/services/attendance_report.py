@@ -66,6 +66,14 @@ def absence_streak(session: Session, *, entity_id: int, member_id: int, up_to_oc
     return streak
 
 
+def has_detections(session: Session, *, occurrence_id: int) -> bool:
+    """Houve alguma presenca ou rosto (qualquer estado) nesta ocorrencia? Se nao, camara/agente parados."""
+    return any(
+        session.scalar(select(model.id).where(model.occurrence_id == occurrence_id).limit(1)) is not None
+        for model in (AttendanceRecord, OpenFace)
+    )
+
+
 def _iso_utc(value: datetime) -> str:
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
@@ -138,5 +146,6 @@ def build_occurrence_report(session: Session, *, entity_id: int, occurrence_id: 
         "not_detected": not_detected,
         "flagged": flagged,
         "open_faces_count": open_faces_count or 0,
+        "no_detections": not has_detections(session, occurrence_id=occ.id),
         "threshold": threshold,
     }

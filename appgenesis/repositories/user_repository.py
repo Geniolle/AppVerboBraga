@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User, UserAccountStatus
 from appgenesis.repositories.entity_scoped_reads import get_user_scoped
+from appgenesis.services.attendance_consent import delete_member_attendance_data
 
 # Reexport usado pelos handlers de utilizadores; declarado para o pyflakes.
 __all__ = ["get_user_scoped"]
@@ -209,6 +210,7 @@ def count_users_for_member(session: Session, member_id: int) -> int:
 
 
 def delete_member_with_links(session: Session, member_id: int) -> None:
+    delete_member_attendance_data(session, member_id=member_id)
     session.execute(delete(MemberEntity).where(MemberEntity.member_id == member_id))
     member = session.get(Member, member_id)
     if member is not None:

@@ -11,7 +11,10 @@ from sqlalchemy.orm import Session
 
 from appgenesis.config.settings import settings
 from appgenesis.models.attendance import (
+    AttendanceDevice,
+    AttendanceOccurrence,
     AttendanceRecord,
+    AttendanceService,
     AttendanceSettings,
     FaceConsent,
     FaceEmbedding,
@@ -125,15 +128,35 @@ def add_member_embedding(
     return row
 
 
+_MEMBER_DATA = (
+    (FaceEmbedding, FaceEmbedding.member_id),
+    (FaceConsent, FaceConsent.member_id),
+    (AttendanceRecord, AttendanceRecord.member_id),
+    (OpenFace, OpenFace.resolved_member_id),
+)
+
+
 def erase_member_attendance_data(session: Session, *, entity_id: int, member_id: int) -> None:
     """Pedido RGPD: apaga tudo o que a biometria de presencas guarda sobre o membro nesta entidade."""
-    for model, col in (
-        (FaceEmbedding, FaceEmbedding.member_id),
-        (FaceConsent, FaceConsent.member_id),
-        (AttendanceRecord, AttendanceRecord.member_id),
-        (OpenFace, OpenFace.resolved_member_id),
-    ):
+    for model, col in _MEMBER_DATA:
         session.execute(delete(model).where(model.entity_id == entity_id, col == member_id))
+    session.flush()
+
+
+def delete_member_attendance_data(session: Session, *, member_id: int) -> None:
+    """Membro apagado: remove os dados de presenca dele em todas as entidades (as FKs nao tem cascade)."""
+    for model, col in _MEMBER_DATA:
+        session.execute(delete(model).where(col == member_id))
+    session.flush()
+
+
+def delete_entity_attendance_data(session: Session, *, entity_id: int) -> None:
+    """Entidade apagada: remove todas as tabelas de presencas dela, filhos primeiro (FKs sem cascade)."""
+    for model in (
+        AttendanceRecord, OpenFace, AttendanceOccurrence, AttendanceService, FaceEmbedding, FaceConsent,
+        AttendanceDevice, AttendanceSettings,
+    ):
+        session.execute(delete(model).where(model.entity_id == entity_id))
     session.flush()
 
 

@@ -190,6 +190,19 @@ def test_purge_expired(db):
     assert _count(db, OpenFace) == 0
 
 
+def test_purge_expired_also_resolved_faces(db):
+    _consent(db)
+    associated = _store(db)
+    ignored = _store(db)
+    svc.associate_open_face(db, entity_id=1, open_face_id=associated.id, member_id=1, actor_user_id=9)
+    svc.ignore_open_face(db, entity_id=1, open_face_id=ignored.id, actor_user_id=9)
+    exp = associated.expires_at if associated.expires_at.tzinfo else associated.expires_at.replace(tzinfo=timezone.utc)
+    assert svc.purge_expired_open_faces(db, now=exp - timedelta(seconds=1)) == 0
+    assert svc.purge_expired_open_faces(db, now=exp) == 2
+    assert _count(db, OpenFace) == 0
+    assert _count(db, AttendanceRecord) == 1  # a presenca fica
+
+
 def test_store_open_face_rejects_expired_occurrence(db):
     with pytest.raises(svc.OpenFaceExpiredError):
         _store(db, occurrence_id=2)

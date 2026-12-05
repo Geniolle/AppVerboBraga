@@ -14,6 +14,7 @@ from appgenesis.models.attendance import (
     AttendanceRecord,
     AttendanceService,
     AttendanceSettings,
+    OpenFace,
 )
 from appgenesis.models.member import Member
 from appgenesis.services import attendance_jobs
@@ -83,8 +84,18 @@ def test_tick_sends_after_review_completed(db, sent):
     assert sent == [occ.id]
 
 
+def _detect(db, occ, member_id=1):
+    db.add(Member(id=member_id, full_name="M", primary_phone="912345678", email=f"m{member_id}@x.pt",
+                  member_status="active"))
+    db.flush()
+    db.add(AttendanceRecord(entity_id=occ.entity_id, occurrence_id=occ.id, member_id=member_id, source="facial",
+                            detected_at=_at(10, 0)))
+    db.commit()
+
+
 def test_tick_auto_sends_next_day_noon_lisbon(db, sent):
     run_attendance_tick(db, now=_at(12, 30))
+    _detect(db, _occ(db))
     run_attendance_tick(db, now=_at(11, 59, NEXT_DAY))
     assert sent == []
     run_attendance_tick(db, now=_at(12, 0, NEXT_DAY))
@@ -149,3 +160,43 @@ def test_tick_isolates_entity_errors(db, sent, monkeypatch):
     result = run_attendance_tick(db, now=_at(12, 30))
     assert result["errors"] == 1
     assert _occ(db, entity=2).status == "em_revisao"
+
+
+def test_tick_auto_alert_skipped_when_camera_silent(db, sent):
+    run_attendance_tick(db, now=_at(12, 30))
+    run_attendance_tick(db, now=_at(12, 0, NEXT_DAY))
+    assert sent == []  # nenhuma detecao: camara/agente parado, nao alerta toda a gente
+    occ = _occ(db)
+    assert occ.alert_sent_at is not None and occ.status == "concluido"
+    run_attendance_tick(db, now=_at(12, 5, NEXT_DAY))
+    assert sent == []
+
+
+def test_tick_auto_alert_sent_when_only_open_faces(db, sent):
+    run_attendance_tick(db, now=_at(12, 30))
+    occ = _occ(db)
+    db.add(OpenFace(entity_id=1, occurrence_id=occ.id, status="ignorado", expires_at=_at(0, 0, SUNDAY + timedelta(days=8))))
+    db.commit()
+    run_attendance_tick(db, now=_at(12, 0, NEXT_DAY))
+    assert sent == [occ.id]
+
+
+def test_tick_purges_for_disabled_entities_and_despite_errors(db, sent, monkeypatch):
+    db.add(AttendanceOccurrence(id=50, entity_id=2, service_id=2, occurrence_date=date(2023, 1, 1),
+                                capture_start_at=_at(9, 0), capture_end_at=_at(11, 0), ends_at=_at(12, 0)))
+    db.add(Member(id=7, full_name="M", primary_phone="912345678", email="m7@x.pt", member_status="active"))
+    db.flush()
+    db.add(AttendanceRecord(entity_id=2, occurrence_id=50, member_id=7, source="facial",
+                            detected_at=datetime(2023, 1, 1, 10, 0, tzinfo=UTC)))
+    db.add(OpenFace(entity_id=2, occurrence_id=50, status="aberto", expires_at=datetime(2023, 1, 9, tzinfo=UTC)))
+    db.commit()
+
+    def boom(*a, **k):
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(attendance_jobs, "ensure_occurrences_for_date", boom)
+    result = run_attendance_tick(db, now=_at(12, 30))
+    assert result["errors"] == 1
+    assert (result["records_purged"], result["open_faces_purged"]) == (1, 1)
+    assert db.scalars(select(AttendanceRecord.id)).all() == []
+    assert db.scalars(select(OpenFace.id)).all() == []

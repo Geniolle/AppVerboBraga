@@ -10,6 +10,9 @@
   {% set occ = attendance_selected_occurrence %}
   {% set report = attendance_report %}
   <h4>{{ occ.service_name }}, {{ occ.date }} ({{ occ.status_label }})</h4>
+  {% if report.no_detections and occ.status != 'aberto' %}
+  <p class="field-help">Nenhuma deteção neste culto: verifique a câmara e o agente.</p>
+  {% endif %}
   <div class="form-action-row">
     <a href="/users/new?menu=presencas&amp;target=presencas-rostos-card&amp;occurrence={{ occ.id }}#presencas-rostos-card">{{ report.open_faces_count }} rosto(s) em aberto</a>
     {% if report.can_complete_review and attendance_can_edit %}

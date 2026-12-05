@@ -19,6 +19,7 @@ from appgenesis.models.attendance import (
     AttendanceOccurrence,
     AttendanceRecord,
     AttendanceService,
+    AttendanceSettings,
     FaceConsent,
     FaceEmbedding,
 )
@@ -59,6 +60,7 @@ def env(monkeypatch):
         s.add_all(
             [FaceConsent(entity_id=e, member_id=m, term_version=1, source="admin") for m, e in ((1, 1), (2, 1), (3, 2))]
         )
+        s.add_all([AttendanceSettings(entity_id=1, enabled=True), AttendanceSettings(entity_id=2, enabled=True)])
         s.add(
             AttendanceService(
                 id=1, entity_id=1, name="Culto", weekday=DAY.weekday(), start_time=time(10), end_time=time(12),
@@ -78,6 +80,7 @@ def env(monkeypatch):
         _, token1 = create_device(s, entity_id=1, name="Sala")
         _, token2 = create_device(s, entity_id=2, name="Outra")
     monkeypatch.setattr(api_module, "SessionLocal", factory)
+    monkeypatch.setattr(api_module, "_lisbon_today", lambda: DAY)
     app = FastAPI()
     app.include_router(api_module.router)
     yield type("E", (), {"client": TestClient(app), "factory": factory, "t1": token1, "t2": token2})
@@ -136,7 +139,8 @@ def test_embeddings_only_from_device_entity(env):
     assert one["model_version"]
 
 
-def test_occurrences_creates_for_day_and_validates_date(env):
+def test_occurrences_creates_for_day_and_validates_date(env, monkeypatch):
+    monkeypatch.setattr(api_module, "_lisbon_today", lambda: date(2026, 12, 13))
     r = env.client.get("/api/attendance/v1/occurrences", params={"date": "2026-12-13"}, headers=_h(env.t1))
     assert r.status_code == 200 and len(r.json()["items"]) == 1  # nova ocorrencia criada
     assert env.client.get("/api/attendance/v1/occurrences", params={"date": "x"}, headers=_h(env.t1)).status_code == 422
@@ -300,3 +304,74 @@ def test_open_face_other_entity_404_and_expired_410(env):
         )
         s.commit()
     assert _open_post(env, data=_open_data(occurrence_id="9")).status_code == 410
+
+
+# --- revisao final: chave em falta, modulo desligado, membros ativos, data do agente ---
+
+
+def test_key_missing_returns_503_not_500(env, monkeypatch):
+    from appgenesis.services.attendance_crypto import encode_vector
+
+    with env.factory() as s:
+        s.add(FaceEmbedding(entity_id=1, member_id=1, vector_encrypted=encode_vector([0.5] * 4),
+                            model_version="v", source="cadastro"))
+        s.commit()
+    monkeypatch.setattr(
+        attendance_crypto, "settings", dataclasses.replace(attendance_crypto.settings, ATTENDANCE_DATA_KEY="")
+    )
+    r = env.client.get("/api/attendance/v1/embeddings", headers=_h(env.t1))
+    assert r.status_code == 503 and "ATTENDANCE_DATA_KEY" in r.json()["detail"]
+    r = _open_post(env)
+    assert r.status_code == 503 and "ATTENDANCE_DATA_KEY" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("state", ["disabled", "missing"])
+def test_module_off_stops_device_processing(env, state):
+    from appgenesis.models.attendance import OpenFace
+    from appgenesis.services.attendance_crypto import encode_vector
+
+    with env.factory() as s:
+        cfg = s.get(AttendanceSettings, 1)
+        if state == "disabled":
+            cfg.enabled = False
+        else:
+            s.delete(cfg)
+        s.add(FaceEmbedding(entity_id=1, member_id=1, vector_encrypted=encode_vector([0.5] * 4),
+                            model_version="v", source="cadastro"))
+        s.commit()
+        occurrences_before = s.scalar(select(func.count()).select_from(AttendanceOccurrence))
+    r = env.client.get("/api/attendance/v1/occurrences", params={"date": DAY.isoformat()}, headers=_h(env.t1))
+    assert r.status_code == 200 and r.json()["items"] == []
+    r = env.client.get("/api/attendance/v1/occurrences", params={"date": "2026-12-07"}, headers=_h(env.t1))
+    assert r.status_code == 200 and r.json()["items"] == []
+    r = env.client.get("/api/attendance/v1/embeddings", headers=_h(env.t1))
+    assert r.status_code == 200 and r.json()["items"] == []
+    assert _post(env, [_item(1)]).json() == {"accepted": 0, "ignored": 1}
+    r = _open_post(env)
+    assert 200 <= r.status_code < 300
+    with env.factory() as s:
+        assert s.scalar(select(func.count()).select_from(OpenFace)) == 0
+        assert s.scalar(select(func.count()).select_from(AttendanceOccurrence)) == occurrences_before
+    assert _count(env) == 0
+
+
+def test_embeddings_only_members_with_active_link(env):
+    from appgenesis.services.attendance_crypto import encode_vector
+
+    with env.factory() as s:
+        for mid in (1, 2):
+            s.add(FaceEmbedding(entity_id=1, member_id=mid, vector_encrypted=encode_vector([0.5] * 4),
+                                model_version="v", source="cadastro"))
+        s.scalars(select(MemberEntity).where(MemberEntity.member_id == 2)).one().status = "inactive"
+        s.commit()
+    r = env.client.get("/api/attendance/v1/embeddings", headers=_h(env.t1))
+    assert [i["member_id"] for i in r.json()["items"]] == [1]
+
+
+def test_occurrences_date_must_be_lisbon_today_plus_minus_one(env):
+    get = lambda d: env.client.get("/api/attendance/v1/occurrences", params={"date": d}, headers=_h(env.t1))
+    for ok in ("2026-12-05", "2026-12-06", "2026-12-07"):
+        assert get(ok).status_code == 200
+    for bad in ("2026-12-04", "2026-12-08", "2020-01-01"):
+        r = get(bad)
+        assert r.status_code == 422 and "data" in r.json()["detail"].lower()
