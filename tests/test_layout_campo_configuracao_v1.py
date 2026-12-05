@@ -59,6 +59,16 @@ def test_rota_process_fields_aceita_layout_e_rota_separada_removida():
     assert '"/settings/menu/process-field-layout"' not in src
 
 
+def test_js_gravar_campo_preserva_layout_apos_limpar_editor():
+    # addOrUpdate chama clearEditor (zera layout_field_key); o layout tem de ser capturado antes e reposto antes do envio.
+    js = (ROOT / "static" / "js" / "modules" / "process_fields_config_manager_v7.js").read_text(encoding="utf-8")
+    captura = js.index("const layoutCapturado = capturarLayoutV7(elements);")
+    add = js.index("manager.addOrUpdate(item);", captura)
+    repoe = js.index("restaurarLayoutV7(elements, layoutCapturado);", add)
+    envio = js.index("enviarSalvarAjaxV7(form, manager, editorCardEl);", repoe)
+    assert captura < add < repoe < envio
+
+
 def test_js_mostra_controles_por_tipo_e_opcoes_de_auto_fill():
     js = (ROOT / "static" / "js" / "modules" / "process_fields_config_manager_v7.js").read_text(encoding="utf-8")
     assert "AUTO_FILL_OPCOES_POR_TIPO_V1" in js
