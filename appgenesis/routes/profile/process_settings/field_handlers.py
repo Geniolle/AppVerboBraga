@@ -183,7 +183,6 @@ def edit_sidebar_menu_process_fields_handler(
                 field_key=clean_layout_field_key,
                 layout={
                     "occupation": layout_occupation,
-                    "state_after": layout_state_after == "1",
                     "keep_order": layout_keep_order == "1",
                     "allow_negative": layout_allow_negative == "1",
                     "auto_fill": layout_auto_fill,

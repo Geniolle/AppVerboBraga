@@ -132,7 +132,6 @@
       layoutAutoFill: form.querySelector("[data-process-field-layout-auto-fill]"),
       layoutAutoFillEditable: form.querySelector("[data-process-field-layout-auto-fill-editable]"),
       layoutAllowNegative: form.querySelector("[data-process-field-layout-allow-negative]"),
-      layoutStateAfter: form.querySelector("[data-process-field-layout-state-after]"),
       layoutKeepOrder: form.querySelector("[data-process-field-layout-keep-order]")
     };
   }
@@ -200,7 +199,6 @@
     elements.layoutAutoFill.value = entry ? entry.auto_fill || "" : "";
     elements.layoutAutoFillEditable.checked = Boolean(entry && entry.auto_fill_editable);
     elements.layoutAllowNegative.checked = Boolean(entry && entry.allow_negative);
-    elements.layoutStateAfter.checked = Boolean(entry && entry.state_after);
     elements.layoutKeepOrder.checked = Boolean(entry && entry.keep_order);
     atualizarEditavelAutoFill_v7(elements);
   }
@@ -212,7 +210,6 @@
       autoFill: elements.layoutAutoFill.value,
       autoFillEditable: elements.layoutAutoFillEditable.checked,
       allowNegative: elements.layoutAllowNegative.checked,
-      stateAfter: elements.layoutStateAfter.checked,
       keepOrder: elements.layoutKeepOrder.checked
     };
   }
@@ -230,7 +227,6 @@
     elements.layoutAutoFill.value = layout.autoFill;
     elements.layoutAutoFillEditable.checked = layout.autoFillEditable;
     elements.layoutAllowNegative.checked = layout.allowNegative;
-    elements.layoutStateAfter.checked = layout.stateAfter;
     elements.layoutKeepOrder.checked = layout.keepOrder;
   }
 
