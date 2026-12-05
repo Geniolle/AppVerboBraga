@@ -412,6 +412,8 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         }
         if (fieldType === "number") {
           inputEl.inputMode = "numeric";
+          // Campo numerico nao aceita negativos (validacao tambem no servidor).
+          inputEl.min = "0";
         }
         if (typeof fieldSize === "number" && fieldSize > 0 && processTextualTypes.has(fieldType)) {
           inputEl.maxLength = fieldSize;
