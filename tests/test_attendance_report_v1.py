@@ -170,6 +170,26 @@ def test_alert_sent_once(db, monkeypatch):
     assert len(calls) == 1
 
 
+def test_alert_concurrent_second_run_does_not_resend(db, monkeypatch):
+    cur = _alert_setup(db, monkeypatch)
+    db.get(AttendanceSettings, 1).alert_member_ids = json.dumps([1, 2])
+    db.commit()
+    calls, nested = [], []
+
+    def fake(*args):
+        calls.append(args)
+        if len(calls) == 1:  # segunda execução entra a meio do primeiro envio
+            with Session(db.get_bind()) as other:
+                nested.append(
+                    attendance_alerts.send_absence_alert(other, entity_id=1, occurrence_id=cur.id, send=fake)
+                )
+        return True, "id", ""
+
+    assert attendance_alerts.send_absence_alert(db, entity_id=1, occurrence_id=cur.id, send=fake) == 2
+    assert nested == [0]
+    assert len(calls) == 2
+
+
 def test_alert_without_template_not_marked(db, monkeypatch):
     cur = _alert_setup(db, monkeypatch, template="")
     fake = lambda *a: pytest.fail("não devia enviar")  # noqa: E731
