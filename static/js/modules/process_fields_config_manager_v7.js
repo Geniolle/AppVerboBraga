@@ -125,8 +125,47 @@
       emptyState: form.querySelector("[data-process-fields-config-empty]"),
       totalLabel: form.querySelector("[data-process-fields-config-total-label]"),
       pageSize: form.querySelector("[data-process-fields-config-page-size]"),
-      pagination: form.querySelector("[data-process-fields-config-pagination]")
+      pagination: form.querySelector("[data-process-fields-config-pagination]"),
+      layoutWrap: form.querySelector("[data-process-field-layout-editor]"),
+      layoutFieldKey: form.querySelector("[data-process-field-layout-field-key]"),
+      layoutAutoFill: form.querySelector("[data-process-field-layout-auto-fill]"),
+      layoutFullWidth: form.querySelector("[data-process-field-layout-full-width]"),
+      layoutLineAlone: form.querySelector("[data-process-field-layout-line-alone]"),
+      layoutStateAfter: form.querySelector("[data-process-field-layout-state-after]"),
+      layoutKeepOrder: form.querySelector("[data-process-field-layout-keep-order]")
     };
+  }
+
+  //###################################################################################
+  // (6A) LAYOUT DO CAMPO (dentro do editor; so campos adicionais, nunca cabecalhos)
+  //###################################################################################
+
+  function lerMapaLayoutV7(elements) {
+    try {
+      return JSON.parse(elements.layoutWrap.dataset.processFieldLayoutMap || "{}") || {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function sincronizarLayoutEditor_v7(elements) {
+    if (!elements || !elements.layoutWrap || !elements.editorKey) {
+      return;
+    }
+
+    const selectedOption = elements.editorKey.options[elements.editorKey.selectedIndex];
+    const key = normalizarChave_v7(selectedOption ? selectedOption.value : "");
+    const isHeader = !selectedOption || selectedOption.dataset.processConfigKind === "header";
+    const map = lerMapaLayoutV7(elements);
+    const entry = !isHeader && key && map[key] && map[key].field_type !== "header" ? map[key] : null;
+
+    elements.layoutWrap.style.display = entry ? "" : "none";
+    elements.layoutFieldKey.value = entry ? key : "";
+    elements.layoutAutoFill.value = entry ? entry.auto_fill || "" : "";
+    elements.layoutFullWidth.checked = Boolean(entry && entry.full_width);
+    elements.layoutLineAlone.checked = Boolean(entry && entry.line_alone);
+    elements.layoutStateAfter.checked = Boolean(entry && entry.state_after);
+    elements.layoutKeepOrder.checked = Boolean(entry && entry.keep_order);
   }
 
   function elementosMinimosValidos_v7(elements) {
@@ -569,6 +608,7 @@
 
     reconstruirSelectCampo_v7(elements, context.state || context.manager.state, "");
     reconstruirSelectCabecalho_v7(elements, context.state || context.manager.state, "");
+    sincronizarLayoutEditor_v7(elements);
   }
 
   function carregarEditor_v7(item, context) {
@@ -586,6 +626,7 @@
 
     elements.editorKey.value = item.key || "";
     elements.headerKey.value = item.headerKey || "";
+    sincronizarLayoutEditor_v7(elements);
 
     if (typeof elements.editorKey.focus === "function") {
       elements.editorKey.focus();
@@ -896,6 +937,9 @@
 
     form.dataset.processFieldsConfigManagerBoundV7 = "1";
     form.__processFieldsConfigElementsV7 = elements;
+    elements.editorKey.addEventListener("change", function () {
+      sincronizarLayoutEditor_v7(elements);
+    });
 
     const originalOptions = lerOpcoesOriginais_v7(elements);
 

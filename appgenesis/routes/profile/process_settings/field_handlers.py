@@ -36,6 +36,12 @@ def edit_sidebar_menu_process_fields_handler(
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
+    layout_field_key: str = Form(""),
+    layout_full_width: str = Form(""),
+    layout_line_alone: str = Form(""),
+    layout_state_after: str = Form(""),
+    layout_keep_order: str = Form(""),
+    layout_auto_fill: str = Form(""),
 ) -> RedirectResponse | JSONResponse:
     clean_menu_key = resolve_menu_key_alias(menu_key)
     # Gravacao AJAX (JS): responde JSON, sem redirect nem recarregamento da pagina.
@@ -167,6 +173,22 @@ def edit_sidebar_menu_process_fields_handler(
             visible_headers=clean_visible_headers,
         )
 
+        # Layout do campo selecionado no editor (mesmo Guardar).
+        clean_layout_field_key = str(layout_field_key or "").strip().lower()
+        if ok and clean_layout_field_key:
+            ok, error_message = update_sidebar_menu_additional_field_layout_v1(
+                session=session,
+                menu_key=clean_menu_key,
+                field_key=clean_layout_field_key,
+                layout={
+                    "full_width": layout_full_width == "1",
+                    "line_alone": layout_line_alone == "1",
+                    "state_after": layout_state_after == "1",
+                    "keep_order": layout_keep_order == "1",
+                    "auto_fill": layout_auto_fill,
+                },
+            )
+
         if not ok:
             if is_ajax_save:
                 return JSONResponse(
@@ -200,83 +222,6 @@ def edit_sidebar_menu_process_fields_handler(
 
         return RedirectResponse(
             url=success_redirect_url,
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
-
-
-@router.post("/settings/menu/process-field-layout", response_class=HTMLResponse, response_model=None)
-def edit_sidebar_menu_process_field_layout_handler(
-    request: Request,
-    menu_key: str = Form(...),
-    field_key: str = Form(...),
-    full_width: str = Form(""),
-    line_alone: str = Form(""),
-    state_after: str = Form(""),
-    keep_order: str = Form(""),
-    auto_fill: str = Form(""),
-    redirect_menu: str = Form("administrativo"),
-    redirect_target: str = Form("#settings-menu-edit-card"),
-    return_url: str = Form(""),
-) -> RedirectResponse:
-    clean_menu_key = resolve_menu_key_alias(menu_key)
-
-    with SessionLocal() as session:
-        current_user = get_current_user(request, session)
-        if current_user is None:
-            return RedirectResponse(
-                url="/login?error=Efetue login para continuar.",
-                status_code=status.HTTP_302_FOUND,
-            )
-
-        if not can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
-            return RedirectResponse(
-                url=_build_settings_redirect_url(
-                    error_message="Sem permissão para configurar campos do processo.",
-                    redirect_menu=redirect_menu,
-                    redirect_target=redirect_target,
-                    settings_edit_key=clean_menu_key,
-                    settings_action="edit",
-                    settings_tab="campos-config",
-                    return_url=return_url,
-                ),
-                status_code=status.HTTP_303_SEE_OTHER,
-            )
-
-        ok, error_message = update_sidebar_menu_additional_field_layout_v1(
-            session=session,
-            menu_key=clean_menu_key,
-            field_key=field_key,
-            layout={
-                "full_width": full_width == "1",
-                "line_alone": line_alone == "1",
-                "state_after": state_after == "1",
-                "keep_order": keep_order == "1",
-                "auto_fill": auto_fill,
-            },
-        )
-
-        if not ok:
-            return RedirectResponse(
-                url=_build_settings_redirect_url(
-                    error_message=error_message or "Não foi possível atualizar o layout do campo.",
-                    redirect_menu=redirect_menu,
-                    redirect_target=redirect_target,
-                    settings_edit_key=clean_menu_key,
-                    settings_action="edit",
-                    settings_tab="campos-config",
-                    return_url=return_url,
-                ),
-                status_code=status.HTTP_303_SEE_OTHER,
-            )
-
-        return RedirectResponse(
-            url=_build_settings_editor_stay_redirect_url_v1(
-                success_message="Layout do campo atualizado com sucesso.",
-                redirect_menu=redirect_menu,
-                settings_edit_key=clean_menu_key,
-                settings_tab="campos-config",
-                return_url=return_url,
-            ),
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
