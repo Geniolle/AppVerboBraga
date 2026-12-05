@@ -351,13 +351,6 @@
 
   function handleConfigurableAction_v1(manager, action, itemId) {
     if (action === "edit") {
-      // Editar sobre a linha ja aberta, sem alteracoes: fecha (o clique na linha pode cair no botao Editar).
-      if (manager.config.inlineEditor && manager._inlineRowV1 && String(manager.state.editingId) === String(itemId)) {
-        if (!inlineFormHasChangesV1(manager)) {
-          closeEditorItem_v1(manager);
-        }
-        return;
-      }
       editItem_v1(manager, itemId);
       return;
     }
@@ -562,6 +555,8 @@
         row.style.cursor = "pointer";
         row.addEventListener("click", (event) => {
           if (event.target.closest("button, a, input, select, textarea, label")) return;
+          // Clique na linha e tratado aqui: nao chega a regra global (16_ui_feedback.js) que clicaria Editar.
+          event.stopPropagation();
           // Segundo clique na mesma linha: fecha como Cancelar, so se nao houve alteracoes.
           if (manager._inlineRowV1 && String(manager.state.editingId) === String(itemId)) {
             if (!inlineFormHasChangesV1(manager)) {

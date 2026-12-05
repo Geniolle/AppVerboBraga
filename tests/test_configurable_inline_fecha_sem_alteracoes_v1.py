@@ -13,6 +13,8 @@ def test_inline_dirty_flag_uses_trusted_events_not_snapshot_compare() -> None:
     assert "bindInlineDirtyTrackingV1(formCard);" in text
 
 
-def test_edit_action_on_open_row_toggles_closed_when_no_changes() -> None:
+
+def test_row_click_stops_propagation_so_global_row_rule_does_not_reopen() -> None:
     text = (PROJECT_ROOT / "static" / "js" / "modules" / "configurable_items_manager_core_v1.js").read_text(encoding="utf-8")
-    assert "if (manager.config.inlineEditor && manager._inlineRowV1 && String(manager.state.editingId) === String(itemId)) {" in text
+    assert "event.stopPropagation();" in text
+    assert "nao chega a regra global" in text
