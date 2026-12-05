@@ -859,6 +859,10 @@ def new_user_page(
                 break
 
     if settings_edit_data is not None:
+        # Validacao visual: mostra a entidade logada (Nº) em que o processo esta a ser editado.
+        settings_edit_data["entity_number_label"] = (
+            f"Entidade Nº {selected_entity_number}" if selected_entity_number is not None else ""
+        )
         # Campos do processo: Owner, ou a entidade que criou o menu (dona da linha), pode configurar.
         _menu_owner_entity_id_v1 = settings_edit_data.get("owner_entity_id")
         settings_edit_data["can_configure_process_fields"] = bool(
