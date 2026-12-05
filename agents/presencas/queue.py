@@ -12,6 +12,10 @@ from cryptography.fernet import Fernet, InvalidToken
 log = logging.getLogger(__name__)
 
 
+class QueueKeyMismatchError(RuntimeError):
+    """A chave não abre esta fila; as linhas ficam intactas."""
+
+
 class OutboxQueue:
     def __init__(self, path: Path, key: bytes):
         self._fernet = Fernet(key)
@@ -20,6 +24,16 @@ class OutboxQueue:
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, payload BLOB NOT NULL)"
         )
+        self._db.execute("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v BLOB NOT NULL)")
+        row = self._db.execute("SELECT v FROM meta WHERE k = 'keycheck'").fetchone()
+        if row is None:
+            self._db.execute("INSERT INTO meta VALUES ('keycheck', ?)", (self._fernet.encrypt(b"ok"),))
+        else:
+            try:
+                self._fernet.decrypt(row[0])
+            except InvalidToken:
+                self._db.close()
+                raise QueueKeyMismatchError("Chave da fila não corresponde ao ficheiro.") from None
         self._db.commit()
 
     def put(self, kind: str, payload: bytes) -> None:
