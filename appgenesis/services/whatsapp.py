@@ -64,6 +64,18 @@ def send_whatsapp_verification_template(recipient_phone: str) -> tuple[bool, str
             "",
             "Configuração WhatsApp incompleta. Defina token, número, template e verify token.",
         )
+    return send_whatsapp_template(
+        recipient_phone,
+        settings.WHATSAPP_TEMPLATE_NAME,
+        settings.WHATSAPP_TEMPLATE_LANGUAGE,
+        [],
+    )
+
+def send_whatsapp_template(
+    recipient_phone: str, template_name: str, language: str, body_params: list[str]
+) -> tuple[bool, str, str]:
+    if not (settings.WHATSAPP_ACCESS_TOKEN and settings.WHATSAPP_PHONE_NUMBER_ID):
+        return False, "", "Configuração WhatsApp incompleta. Defina token e número."
 
     url = (
         f"https://graph.facebook.com/{settings.WHATSAPP_GRAPH_API_VERSION}"
@@ -73,14 +85,19 @@ def send_whatsapp_verification_template(recipient_phone: str) -> tuple[bool, str
         "Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}",
         "Content-Type": "application/json",
     }
+    template: dict[str, Any] = {
+        "name": template_name,
+        "language": {"code": language},
+    }
+    if body_params:
+        template["components"] = [
+            {"type": "body", "parameters": [{"type": "text", "text": p} for p in body_params]}
+        ]
     payload = {
         "messaging_product": "whatsapp",
         "to": recipient_phone,
         "type": "template",
-        "template": {
-            "name": settings.WHATSAPP_TEMPLATE_NAME,
-            "language": {"code": settings.WHATSAPP_TEMPLATE_LANGUAGE},
-        },
+        "template": template,
     }
 
     try:
@@ -124,5 +141,6 @@ __all__ = [
     "normalize_whatsapp_recipient",
     "extract_whatsapp_api_error",
     "send_whatsapp_verification_template",
+    "send_whatsapp_template",
     "map_whatsapp_delivery_status",
 ]

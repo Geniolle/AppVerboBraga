@@ -1,0 +1,81 @@
+"""Presencas: alerta WhatsApp de ausencias (so contagem e link, nunca nomes)."""
+
+from __future__ import annotations
+
+import json
+import logging
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from appgenesis.config.settings import settings
+from appgenesis.models.attendance import AttendanceOccurrence, AttendanceSettings
+from appgenesis.models.member import Member, MemberEntity
+from appgenesis.services.attendance_report import build_occurrence_report
+from appgenesis.services.whatsapp import normalize_whatsapp_recipient, send_whatsapp_template
+
+logger = logging.getLogger(__name__)
+
+
+def _alert_recipients(session: Session, entity_id: int, raw_ids: str) -> list[tuple[int, str]]:
+    try:
+        ids = [int(i) for i in json.loads(raw_ids or "[]")]
+    except (ValueError, TypeError):
+        return []
+    if not ids:
+        return []
+    rows = session.execute(
+        select(Member.id, Member.primary_phone)
+        .join(MemberEntity, MemberEntity.member_id == Member.id)
+        .where(
+            Member.id.in_(ids),
+            MemberEntity.entity_id == entity_id,
+            MemberEntity.status == "active",
+        )
+        .order_by(Member.id)
+    ).all()
+    out = []
+    for mid, phone in rows:
+        normalized = normalize_whatsapp_recipient(phone or "")
+        if normalized:
+            out.append((mid, normalized))
+    return out
+
+
+def send_absence_alert(
+    session: Session, *, entity_id: int, occurrence_id: int, send=send_whatsapp_template
+) -> int:
+    occ = session.get(AttendanceOccurrence, occurrence_id)
+    if occ is None or occ.entity_id != entity_id:
+        raise LookupError("Ocorrência não encontrada.")
+    if occ.alert_sent_at is not None:
+        return 0
+
+    report = build_occurrence_report(session, entity_id=entity_id, occurrence_id=occurrence_id)
+    flagged = len(report["flagged"])
+    sent = 0
+    if flagged:
+        template = settings.ATTENDANCE_WHATSAPP_TEMPLATE_NAME
+        if not template:
+            logger.warning("Template WhatsApp de presenças não configurado; alerta não enviado.")
+            return 0
+        link = f"{settings.APP_PUBLIC_URL}/users/new?menu=presencas&occurrence={occ.id}#presencas-relatorio-card"
+        params = [
+            occ.occurrence_date.strftime("%d/%m/%Y"),
+            str(flagged),
+            str(report["threshold"]),
+            link,
+        ]
+        cfg = session.get(AttendanceSettings, entity_id)
+        for member_id, phone in _alert_recipients(session, entity_id, cfg.alert_member_ids if cfg else "[]"):
+            ok, _msg_id, error = send(phone, template, settings.ATTENDANCE_WHATSAPP_TEMPLATE_LANGUAGE, params)
+            if ok:
+                sent += 1
+            else:
+                logger.warning("Falha no alerta de presenças (membro %s): %s", member_id, error)
+
+    occ.alert_sent_at = datetime.now(timezone.utc)
+    occ.status = "concluido"
+    session.commit()
+    return sent
