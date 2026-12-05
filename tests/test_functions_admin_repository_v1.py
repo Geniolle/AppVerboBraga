@@ -492,6 +492,22 @@ def test_user_functions_block_shows_automatic_function_first_and_locked():
     assert "<select disabled" in locked_row and 'name="user_function_keys"' not in locked_row
 
 
+def test_profile_multi_hides_label_when_title_is_outside():
+    # Ficha do utilizador: o titulo vem no summary do <details>; o campo nao repete o label.
+    from pathlib import Path
+
+    from jinja2 import Environment, FileSystemLoader
+
+    env = Environment(loader=FileSystemLoader(str(Path(__file__).resolve().parents[1] / "templates")))
+    macro = env.get_template("macros/admin_subprocess.html").module.render_admin_subprocess_profile_multi
+    field = {"key": "user_functions", "input_name": "user_function_keys", "label": "Perfil de autorização",
+             "required": False, "css_class": "", "options": [("user", "USER")]}
+
+    assert "<label>Perfil de autorização</label>" in str(macro(field, [], all_option=False))
+    hidden = str(macro(field, [], all_option=False, show_label=False))
+    assert "<label>" not in hidden and 'name="user_function_keys"' in hidden
+
+
 def test_unmanaged_assigned_functions_are_listed_read_only(monkeypatch):
     # LEGADO atribuida ao utilizador 4: um admin de entidade (so gere USER) ve-a bloqueada na ficha.
     from appgenesis.admin_subprocesses.repositories.functions_repository import (
