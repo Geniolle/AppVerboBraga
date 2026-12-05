@@ -169,3 +169,19 @@ def test_texto_longo_sem_ocupacao_fica_sozinho_e_normal_gravado():
 def test_js_texto_longo_nao_forca_linha_inteira_fixa():
     js = (ROOT / "static" / "js" / "new_user" / "06_dynamic_process_card.js").read_text(encoding="utf-8")
     assert 'classList.add("process-field-full-v1")' not in js
+
+
+def test_js_linha_sozinha_quebras_acompanham_visibilidade_do_campo():
+    js = (ROOT / "static" / "js" / "new_user" / "06_dynamic_process_card.js").read_text(encoding="utf-8")
+    # quebras ligadas ao campo e ocultadas junto com ele
+    assert "fieldContainerEl.lineBreaksV1 = [];" in js
+    assert "fieldContainerEl.lineBreaksV1.push(breakBeforeEl);" in js
+    assert "fieldContainerEl.lineBreaksV1.push(breakAfterEl);" in js
+    assert 'breakEl.style.display = hidden ? "none" : "";' in js
+
+
+def test_js_estado_inserido_apos_quebra_final_da_ancora():
+    js = (ROOT / "static" / "js" / "new_user" / "06_dynamic_process_card.js").read_text(encoding="utf-8")
+    assert "const stateAfterEl = anchorBreaks.length ? anchorBreaks[anchorBreaks.length - 1] : stateAnchorEl;" in js
+    assert "stateAfterEl.after(stateFieldEl);" in js
+    assert "stateAnchorEl.after(stateFieldEl);" not in js
