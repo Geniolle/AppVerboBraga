@@ -1781,18 +1781,24 @@
                           <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Layout do campo</span></summary>
                           <div class="process-field-layout-body-v1">
                         <div class="field">
+                          <label for="process-field-layout-occupation">Ocupação no formulário</label>
+                          <select id="process-field-layout-occupation" name="layout_occupation" data-process-field-layout-occupation>
+                            <option value="normal">Normal</option>
+                            <option value="full">Linha inteira</option>
+                            <option value="alone">Linha sozinha (quebra antes e depois)</option>
+                          </select>
+                        </div>
+                        <div class="field" data-layout-for="auto">
                           <label for="process-field-layout-auto-fill">Preencher automaticamente</label>
                           <select id="process-field-layout-auto-fill" name="layout_auto_fill" data-process-field-layout-auto-fill>
                             <option value="">Nenhum</option>
-                            <option value="utilizador_logado">Utilizador logado (Texto)</option>
-                            <option value="entidade_logada">Nº da entidade logada (Número)</option>
                           </select>
                         </div>
                         <div class="process-field-layout-flags-v1">
-                          <label class="profile-custom-flag-control"><input type="checkbox" name="layout_full_width" value="1" data-process-field-layout-full-width><span>Ocupa a linha inteira</span></label>
-                          <label class="profile-custom-flag-control"><input type="checkbox" name="layout_line_alone" value="1" data-process-field-layout-line-alone><span>Linha sozinha</span></label>
+                          <label class="profile-custom-flag-control" data-layout-for="auto"><input type="checkbox" name="layout_auto_fill_editable" value="1" data-process-field-layout-auto-fill-editable><span>Permitir editar o valor preenchido</span></label>
+                          <label class="profile-custom-flag-control" data-layout-for="number"><input type="checkbox" name="layout_allow_negative" value="1" data-process-field-layout-allow-negative><span>Aceita valores negativos</span></label>
                           <label class="profile-custom-flag-control"><input type="checkbox" name="layout_state_after" value="1" data-process-field-layout-state-after><span>Estado logo depois deste campo</span></label>
-                          <label class="profile-custom-flag-control"><input type="checkbox" name="layout_keep_order" value="1" data-process-field-layout-keep-order><span>Manter ordem (flag)</span></label>
+                          <label class="profile-custom-flag-control" data-layout-for="flag"><input type="checkbox" name="layout_keep_order" value="1" data-process-field-layout-keep-order><span>Manter posição (não ir para o fim)</span></label>
                         </div>
                           </div>
                         </details>

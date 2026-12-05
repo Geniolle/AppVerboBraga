@@ -37,8 +37,9 @@ def edit_sidebar_menu_process_fields_handler(
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
     layout_field_key: str = Form(""),
-    layout_full_width: str = Form(""),
-    layout_line_alone: str = Form(""),
+    layout_occupation: str = Form(""),
+    layout_allow_negative: str = Form(""),
+    layout_auto_fill_editable: str = Form(""),
     layout_state_after: str = Form(""),
     layout_keep_order: str = Form(""),
     layout_auto_fill: str = Form(""),
@@ -181,11 +182,12 @@ def edit_sidebar_menu_process_fields_handler(
                 menu_key=clean_menu_key,
                 field_key=clean_layout_field_key,
                 layout={
-                    "full_width": layout_full_width == "1",
-                    "line_alone": layout_line_alone == "1",
+                    "occupation": layout_occupation,
                     "state_after": layout_state_after == "1",
                     "keep_order": layout_keep_order == "1",
+                    "allow_negative": layout_allow_negative == "1",
                     "auto_fill": layout_auto_fill,
+                    "auto_fill_editable": layout_auto_fill_editable == "1",
                 },
             )
 

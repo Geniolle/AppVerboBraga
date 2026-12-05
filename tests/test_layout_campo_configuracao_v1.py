@@ -7,15 +7,34 @@ from appgenesis.services.process_settings.additional_field_service import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_normalizador_mantem_full_width_e_line_alone():
+def test_normalizador_converte_dados_antigos_em_ocupacao():
     raw = [
-        {"key": "custom_comentario", "label": "Resumo da aula", "field_type": "text", "full_width": True, "line_alone": True},
-        {"key": "custom_sala", "label": "Sala", "field_type": "list", "full_width": False},
+        {"key": "custom_comentario", "label": "Resumo da aula", "field_type": "text", "line_alone": True},
+        {"key": "custom_titulo", "label": "Titulo", "field_type": "text", "full_width": True},
+        {"key": "custom_sala", "label": "Sala", "field_type": "list"},
+        {"key": "custom_novo", "label": "Novo", "field_type": "text", "occupation": "full", "line_alone": True},
     ]
     out = {f["key"]: f for f in normalize_menu_process_additional_fields(raw)}
-    assert out["custom_comentario"]["full_width"] is True
-    assert out["custom_comentario"]["line_alone"] is True
-    assert "full_width" not in out["custom_sala"]
+    assert out["custom_comentario"]["occupation"] == "alone"
+    assert out["custom_titulo"]["occupation"] == "full"
+    assert "occupation" not in out["custom_sala"]
+    assert out["custom_novo"]["occupation"] == "full"
+    assert "line_alone" not in out["custom_comentario"]
+    assert "full_width" not in out["custom_titulo"]
+
+
+def test_normalizador_aceita_negativos_so_em_numero_e_bloqueio_so_com_auto_fill():
+    raw = [
+        {"key": "custom_qtd", "label": "Quantidade", "field_type": "number", "allow_negative": True},
+        {"key": "custom_txt", "label": "Texto", "field_type": "text", "allow_negative": True},
+        {"key": "custom_resp", "label": "Responsavel", "field_type": "text", "auto_fill": "utilizador_logado", "auto_fill_editable": True},
+        {"key": "custom_outro", "label": "Outro", "field_type": "text", "auto_fill_editable": True},
+    ]
+    out = {f["key"]: f for f in normalize_menu_process_additional_fields(raw)}
+    assert out["custom_qtd"]["allow_negative"] is True
+    assert "allow_negative" not in out["custom_txt"]
+    assert out["custom_resp"]["auto_fill_editable"] is True
+    assert "auto_fill_editable" not in out["custom_outro"]
 
 
 def test_layout_do_campo_fica_dentro_do_editor_de_campos_configurados():
@@ -25,8 +44,9 @@ def test_layout_do_campo_fica_dentro_do_editor_de_campos_configurados():
     editor = html[editor_start:editor_end]
     assert "data-process-field-layout-editor" in editor
     assert 'name="layout_field_key"' in editor
-    assert 'name="layout_line_alone"' in editor
-    assert 'name="layout_full_width"' in editor
+    assert 'name="layout_occupation"' in editor
+    assert 'name="layout_allow_negative"' in editor
+    assert 'name="layout_auto_fill_editable"' in editor
     assert "settings-process-field-layout-card" not in html
     assert "/settings/menu/process-field-layout" not in html
 
@@ -34,8 +54,15 @@ def test_layout_do_campo_fica_dentro_do_editor_de_campos_configurados():
 def test_rota_process_fields_aceita_layout_e_rota_separada_removida():
     src = (ROOT / "appgenesis" / "routes" / "profile" / "process_settings" / "field_handlers.py").read_text(encoding="utf-8")
     assert "layout_field_key" in src
+    assert "layout_occupation" in src
     assert "update_sidebar_menu_additional_field_layout_v1" in src
     assert '"/settings/menu/process-field-layout"' not in src
+
+
+def test_js_mostra_controles_por_tipo_e_opcoes_de_auto_fill():
+    js = (ROOT / "static" / "js" / "modules" / "process_fields_config_manager_v7.js").read_text(encoding="utf-8")
+    assert "AUTO_FILL_OPCOES_POR_TIPO_V1" in js
+    assert "mostrarPorTipo_v7" in js
 
 
 def test_js_sincroniza_layout_no_editor_e_ignora_cabecalhos():
@@ -46,7 +73,7 @@ def test_js_sincroniza_layout_no_editor_e_ignora_cabecalhos():
 
 def test_js_renderiza_linha_sozinha_com_quebra():
     js = (ROOT / "static" / "js" / "new_user" / "06_dynamic_process_card.js").read_text(encoding="utf-8")
-    assert "field.lineAlone" in js
+    assert 'field.occupation === "alone"' in js
     assert "process-line-break-v1" in js
 
 
