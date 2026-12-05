@@ -128,9 +128,10 @@
       pagination: form.querySelector("[data-process-fields-config-pagination]"),
       layoutWrap: form.querySelector("[data-process-field-layout-editor]"),
       layoutFieldKey: form.querySelector("[data-process-field-layout-field-key]"),
+      layoutOccupation: form.querySelector("[data-process-field-layout-occupation]"),
       layoutAutoFill: form.querySelector("[data-process-field-layout-auto-fill]"),
-      layoutFullWidth: form.querySelector("[data-process-field-layout-full-width]"),
-      layoutLineAlone: form.querySelector("[data-process-field-layout-line-alone]"),
+      layoutAutoFillEditable: form.querySelector("[data-process-field-layout-auto-fill-editable]"),
+      layoutAllowNegative: form.querySelector("[data-process-field-layout-allow-negative]"),
       layoutStateAfter: form.querySelector("[data-process-field-layout-state-after]"),
       layoutKeepOrder: form.querySelector("[data-process-field-layout-keep-order]")
     };
@@ -148,6 +149,37 @@
     }
   }
 
+  // Preenchimento automatico permitido por tipo de campo (Texto -> utilizador, Numero -> entidade).
+  const AUTO_FILL_OPCOES_POR_TIPO_V1 = {
+    text: [{ value: "utilizador_logado", label: "Utilizador logado (Texto)" }],
+    number: [{ value: "entidade_logada", label: "Nº da entidade logada (Número)" }]
+  };
+
+  function reconstruirOpcoesAutoFill_v7(elements, tipo) {
+    const select = elements.layoutAutoFill;
+    const atual = select.value;
+    const opcoes = AUTO_FILL_OPCOES_POR_TIPO_V1[tipo] || [];
+    select.innerHTML = "";
+    select.appendChild(criarOption_v7("", "Nenhum", "", ""));
+    opcoes.forEach(function (opcao) {
+      select.appendChild(criarOption_v7(opcao.value, opcao.label, "", ""));
+    });
+    select.value = opcoes.some(function (o) { return o.value === atual; }) ? atual : "";
+  }
+
+  function mostrarPorTipo_v7(elements, tipo) {
+    const ocultar = function (el, visivel) {
+      if (el) {
+        el.style.display = visivel ? "" : "none";
+      }
+    };
+    elements.layoutWrap.querySelectorAll("[data-layout-for]").forEach(function (el) {
+      const alvo = el.getAttribute("data-layout-for");
+      const visivel = alvo === "auto" ? Boolean(AUTO_FILL_OPCOES_POR_TIPO_V1[tipo]) : alvo === tipo;
+      ocultar(el, visivel);
+    });
+  }
+
   function sincronizarLayoutEditor_v7(elements) {
     if (!elements || !elements.layoutWrap || !elements.editorKey) {
       return;
@@ -158,12 +190,16 @@
     const isHeader = !selectedOption || selectedOption.dataset.processConfigKind === "header";
     const map = lerMapaLayoutV7(elements);
     const entry = !isHeader && key && map[key] && map[key].field_type !== "header" ? map[key] : null;
+    const tipo = entry ? String(entry.field_type || "") : "";
 
     elements.layoutWrap.style.display = entry ? "" : "none";
     elements.layoutFieldKey.value = entry ? key : "";
+    reconstruirOpcoesAutoFill_v7(elements, tipo);
+    mostrarPorTipo_v7(elements, tipo);
+    elements.layoutOccupation.value = entry && entry.occupation ? entry.occupation : "normal";
     elements.layoutAutoFill.value = entry ? entry.auto_fill || "" : "";
-    elements.layoutFullWidth.checked = Boolean(entry && entry.full_width);
-    elements.layoutLineAlone.checked = Boolean(entry && entry.line_alone);
+    elements.layoutAutoFillEditable.checked = Boolean(entry && entry.auto_fill_editable);
+    elements.layoutAllowNegative.checked = Boolean(entry && entry.allow_negative);
     elements.layoutStateAfter.checked = Boolean(entry && entry.state_after);
     elements.layoutKeepOrder.checked = Boolean(entry && entry.keep_order);
   }

@@ -284,7 +284,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     if (dynamicProcessEditGridEl) {
       const fieldContainerEl = document.createElement("div");
       fieldContainerEl.className = field.formWidth === "compact" ? "field process-field-compact-v1" : "field";
-      if (field.fullWidth || field.lineAlone) {
+      if (field.occupation === "full" || field.occupation === "alone") {
         fieldContainerEl.classList.add("full");
       }
       if (field.objectReadonly) {
@@ -303,6 +303,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       }
       if (field.visibleWhen) {
         fieldContainerEl.dataset.visibleWhen = JSON.stringify(field.visibleWhen);
+      }
+      if (field.autoFill && field.autoFillEditable) {
+        fieldContainerEl.dataset.autoFillEditable = "1";
       }
       if (field.autoFill) {
         fieldContainerEl.dataset.autoFill = String(field.autoFill);
@@ -422,7 +425,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         if (fieldType === "number") {
           inputEl.inputMode = "numeric";
           // Campo numerico nao aceita negativos (validacao tambem no servidor).
-          inputEl.min = "0";
+          if (!field.allowNegative) {
+            inputEl.min = "0";
+          }
         }
         if (typeof fieldSize === "number" && fieldSize > 0 && processTextualTypes.has(fieldType)) {
           inputEl.maxLength = fieldSize;
@@ -457,11 +462,11 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       }
 
       // Linha sozinha: quebra a linha antes e depois do campo (quebra = bloco vazio que ocupa a linha inteira).
-      if (field.lineAlone) {
+      if (field.occupation === "alone") {
         dynamicProcessEditGridEl.appendChild(createProcessLineBreakV1());
       }
       dynamicProcessEditGridEl.appendChild(fieldContainerEl);
-      if (field.lineAlone) {
+      if (field.occupation === "alone") {
         dynamicProcessEditGridEl.appendChild(createProcessLineBreakV1());
       }
       renderedFieldContainersByKey.set(fieldKey, fieldContainerEl);

@@ -864,8 +864,9 @@ def new_user_page(
         settings_edit_data["process_field_layout_map"] = {
             str(item.get("key") or ""): {
                 "field_type": str(item.get("field_type") or ""),
-                "full_width": bool(item.get("full_width")),
-                "line_alone": bool(item.get("line_alone")),
+                "occupation": str(item.get("occupation") or "normal"),
+                "allow_negative": bool(item.get("allow_negative")),
+                "auto_fill_editable": bool(item.get("auto_fill_editable")),
                 "state_after": bool(item.get("state_after")),
                 "keep_order": bool(item.get("keep_order")),
                 "auto_fill": str(item.get("auto_fill") or ""),

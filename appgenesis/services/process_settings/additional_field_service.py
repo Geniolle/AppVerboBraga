@@ -106,6 +106,21 @@ def get_menu_process_additional_fields(
     )
 
 
+OCCUPATION_VALUES_V1 = ("normal", "full", "alone")
+
+
+def _normalize_occupation_v1(raw_item: dict[str, Any]) -> str:
+    """Ocupacao do campo no formulario. Dados antigos: full_width -> full, line_alone -> alone."""
+    value = str(raw_item.get("occupation") or "").strip().lower()
+    if value in OCCUPATION_VALUES_V1:
+        return value
+    if raw_item.get("line_alone") is True:
+        return "alone"
+    if raw_item.get("full_width") is True:
+        return "full"
+    return "normal"
+
+
 def _get_additional_field_group_key_v1(field_type: Any) -> str:
     return _get_additional_field_group_key(field_type)
 
@@ -601,7 +616,15 @@ def move_sidebar_menu_additional_field(
     return True, ""
 
 
-PROCESS_FIELD_LAYOUT_KEYS_V1 = ("auto_fill", "state_after", "keep_order", "full_width", "line_alone", "form_width")
+PROCESS_FIELD_LAYOUT_KEYS_V1 = (
+    "auto_fill",
+    "auto_fill_editable",
+    "state_after",
+    "keep_order",
+    "occupation",
+    "allow_negative",
+    "form_width",
+)
 
 LAYOUT_AUTO_FILL_BY_TYPE_V1 = {
     "text": AUTO_FILL_LOGGED_USER_V1,
@@ -657,24 +680,40 @@ def update_sidebar_menu_additional_field_layout_v1(
         for item in fields:
             item.pop("state_after", None)
 
-    for key in ("full_width", "line_alone", "state_after"):
-        if key == "state_after" and wants_state_after:
-            target["state_after"] = True
-        elif layout.get(key):
-            target[key] = True
-        else:
-            target.pop(key, None)
+    if wants_state_after:
+        target["state_after"] = True
+    else:
+        target.pop("state_after", None)
+
+    # Dados antigos (full_width / line_alone) passam a ser so "occupation".
+    target.pop("full_width", None)
+    target.pop("line_alone", None)
+    occupation = str(layout.get("occupation") or "normal").strip().lower()
+    if occupation in ("full", "alone"):
+        target["occupation"] = occupation
+    else:
+        target.pop("occupation", None)
 
     if target_type == "flag" and layout.get("keep_order"):
         target["keep_order"] = True
     else:
         target.pop("keep_order", None)
 
+    if target_type == "number" and layout.get("allow_negative"):
+        target["allow_negative"] = True
+    else:
+        target.pop("allow_negative", None)
+
     raw_auto_fill = str(layout.get("auto_fill") or "").strip().lower()
     if raw_auto_fill and raw_auto_fill == LAYOUT_AUTO_FILL_BY_TYPE_V1.get(target_type):
         target["auto_fill"] = raw_auto_fill
+        if layout.get("auto_fill_editable"):
+            target["auto_fill_editable"] = True
+        else:
+            target.pop("auto_fill_editable", None)
     else:
         target.pop("auto_fill", None)
+        target.pop("auto_fill_editable", None)
 
     menu_config = _rebuild_menu_process_hierarchy_from_additional_fields_v1(menu_config, fields)
 
@@ -977,11 +1016,13 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             normalized_item["form_width"] = "compact"
         if raw_item.get("state_after") is True:
             normalized_item["state_after"] = True
-        # Layout: ocupa a linha inteira; linha sozinha (ocupa a linha e quebra antes e depois).
-        if raw_item.get("full_width") is True:
-            normalized_item["full_width"] = True
-        if raw_item.get("line_alone") is True:
-            normalized_item["line_alone"] = True
+        # Ocupacao: normal | full (linha inteira) | alone (linha sozinha, quebra antes e depois).
+        occupation = _normalize_occupation_v1(raw_item)
+        if occupation != "normal":
+            normalized_item["occupation"] = occupation
+        # Numero: aceita valores negativos (padrao: nao aceita).
+        if item_type == "number" and raw_item.get("allow_negative") is True:
+            normalized_item["allow_negative"] = True
         # Flag com keep_order: fica na posicao configurada (nao vai para o fim do formulario).
         if raw_item.get("keep_order") is True and item_type == "flag":
             normalized_item["keep_order"] = True
@@ -992,9 +1033,12 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         # Campo preenchido com o nome do utilizador logado, so leitura (ex.: Ausencias > Nome do colaborador).
         if item_type == "text" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_USER_V1:
             normalized_item["auto_fill"] = AUTO_FILL_LOGGED_USER_V1
-        # Numero: preenchido com o Nº da entidade logada, so leitura.
+        # Numero: preenchido com o Nº da entidade logada.
         if item_type == "number" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_ENTITY_V1:
             normalized_item["auto_fill"] = AUTO_FILL_LOGGED_ENTITY_V1
+        # Preenchimento automatico so leitura por defeito; auto_fill_editable permite editar.
+        if normalized_item.get("auto_fill") and raw_item.get("auto_fill_editable") is True:
+            normalized_item["auto_fill_editable"] = True
 
         auto_number_rule = raw_item.get("auto_document_number")
         if isinstance(auto_number_rule, dict) and item_type == "text":
