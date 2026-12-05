@@ -18,16 +18,30 @@ def test_normalizador_mantem_full_width_e_line_alone():
     assert "full_width" not in out["custom_sala"]
 
 
-def test_formulario_de_layout_existe_na_aba_configuracao_dos_campos():
+def test_layout_do_campo_fica_dentro_do_editor_de_campos_configurados():
     html = (ROOT / "templates" / "new_user.html").read_text(encoding="utf-8")
-    assert 'action="/settings/menu/process-field-layout"' in html
-    assert 'name="line_alone"' in html
-    assert 'name="full_width"' in html
+    editor_start = html.index("data-process-fields-config-editor-block")
+    editor_end = html.index("data-process-fields-config-submit", editor_start)
+    editor = html[editor_start:editor_end]
+    assert "data-process-field-layout-editor" in editor
+    assert 'name="layout_field_key"' in editor
+    assert 'name="layout_line_alone"' in editor
+    assert 'name="layout_full_width"' in editor
+    assert "settings-process-field-layout-card" not in html
+    assert "/settings/menu/process-field-layout" not in html
 
 
-def test_rota_de_layout_registrada():
+def test_rota_process_fields_aceita_layout_e_rota_separada_removida():
     src = (ROOT / "appgenesis" / "routes" / "profile" / "process_settings" / "field_handlers.py").read_text(encoding="utf-8")
-    assert '"/settings/menu/process-field-layout"' in src
+    assert "layout_field_key" in src
+    assert "update_sidebar_menu_additional_field_layout_v1" in src
+    assert '"/settings/menu/process-field-layout"' not in src
+
+
+def test_js_sincroniza_layout_no_editor_e_ignora_cabecalhos():
+    js = (ROOT / "static" / "js" / "modules" / "process_fields_config_manager_v7.js").read_text(encoding="utf-8")
+    assert "sincronizarLayoutEditor_v7" in js
+    assert 'dataset.processConfigKind === "header"' in js
 
 
 def test_js_renderiza_linha_sozinha_com_quebra():

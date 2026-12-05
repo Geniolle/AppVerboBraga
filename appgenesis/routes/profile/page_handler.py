@@ -860,6 +860,19 @@ def new_user_page(
 
     if settings_edit_data is not None:
         # Campos do processo: Owner, ou a entidade que criou o menu (dona da linha), pode configurar.
+        # Layout por campo (Configuracao dos campos): mapa key -> opcoes, usado no editor da linha.
+        settings_edit_data["process_field_layout_map"] = {
+            str(item.get("key") or ""): {
+                "field_type": str(item.get("field_type") or ""),
+                "full_width": bool(item.get("full_width")),
+                "line_alone": bool(item.get("line_alone")),
+                "state_after": bool(item.get("state_after")),
+                "keep_order": bool(item.get("keep_order")),
+                "auto_fill": str(item.get("auto_fill") or ""),
+            }
+            for item in (settings_edit_data.get("process_additional_fields") or [])
+            if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") != "header"
+        }
         _menu_owner_entity_id_v1 = settings_edit_data.get("owner_entity_id")
         settings_edit_data["can_configure_process_fields"] = bool(
             page_data.get("current_user_can_manage_tenant_structure")
