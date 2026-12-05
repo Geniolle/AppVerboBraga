@@ -680,7 +680,7 @@
           </thead>
           <tbody>
             {% for row in rows %}
-              {% set _row_edit_href = "/users/new?menu=" ~ (state.menu_key or 'administrativo') ~ ("&" ~ state.config.edit_url_extra_params if state.config.edit_url_extra_params else "") ~ "&target=" ~ state.config.edit_target ~ "&" ~ state.config.edit_param ~ "=" ~ row.get(state.config.identity_field, row.get("key", row.get("id", ""))) ~ "#" ~ state.config.edit_target %}
+              {% set _row_edit_href = "/users/new?menu=" ~ (state.menu_key or 'administrativo') ~ ("&" ~ state.config.edit_url_extra_params if state.config.edit_url_extra_params else "") ~ "&target=" ~ state.config.edit_target ~ "&" ~ state.config.edit_param ~ "=" ~ row.get(state.config.identity_field, row.get("key", row.get("id", ""))) %}
               <tr{% if state.config.row_click_edit and row.get("can_manage", True) != false %} class="admin-subprocess-row-clickable-v1" data-row-edit-href="{{ _row_edit_href }}"{% endif %}{% if row.get("can_manage", True) == false %} data-row-locked-message="Sessões default são de exclusiva manutenção da Genesis."{% endif %}>
                 {% for column in state.config.columns %}
                   {% set cell_value = row.get(column.source, "") %}
@@ -733,6 +733,14 @@
           const row = event.target.closest("tr[data-row-edit-href]");
           if (!row || event.target.closest("a, button, form, input, select, textarea, label, summary, details")) {
             return;
+          }
+          // Sem #hash nem &target: o editor inline abre logo abaixo da linha. A posicao da rolagem
+          // e guardada para a linha ficar no mesmo sitio depois da recarga (ver admin_subprocess_inline_editor_v1.js).
+          const scroller = document.querySelector("main.content");
+          try {
+            sessionStorage.setItem("appgenesisRowEditScrollV1", String(scroller ? scroller.scrollTop : window.scrollY));
+          } catch (error) {
+            // Sem sessionStorage a linha sobe; nao bloqueia a navegacao.
           }
           window.location.href = row.dataset.rowEditHref;
         });

@@ -130,7 +130,33 @@
     return null;
   }
 
+  // Posicao da rolagem guardada pelo clique na linha (macro admin_subprocess.html), antes da recarga.
+  const SCROLL_KEY = "appgenesisRowEditScrollV1";
+
+  function takeSavedScrollV1() {
+    try {
+      const raw = global.sessionStorage.getItem(SCROLL_KEY);
+      global.sessionStorage.removeItem(SCROLL_KEY);
+      return raw === null ? null : Number(raw);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function restoreScrollV1(savedTop) {
+    if (savedTop === null || !Number.isFinite(savedTop)) {
+      return;
+    }
+    const scroller = global.document.querySelector("main.content");
+    if (scroller) {
+      scroller.scrollTop = savedTop;
+    } else {
+      global.scrollTo(0, savedTop);
+    }
+  }
+
   function placeInlineEditorV1() {
+    const savedScrollTop = takeSavedScrollV1();
     const target = findEditTargetV1();
 
     if (!target) {
@@ -160,9 +186,8 @@
     state.holderEl = holderEl;
     state.snapshot = serializeFormV1(formEl);
 
-    if (typeof formEl.scrollIntoView === "function") {
-      formEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
+    // Sem scrollIntoView: a linha clicada fica onde estava e o formulario abre logo abaixo dela.
+    restoreScrollV1(savedScrollTop);
   }
 
   // Captura antes do handler de clique de linha: o segundo clique na linha aberta fecha o editor
