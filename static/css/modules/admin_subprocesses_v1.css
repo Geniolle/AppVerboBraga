@@ -742,6 +742,11 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   gap: 8px;
 }
 
+/* Ficha do utilizador: o campo fica fora da grelha; mesmo espaco que o gap da grelha (12px). */
+.user-functions-multi-v1 {
+  margin-top: 12px;
+}
+
 .admin-profile-multi-row-v1 select {
   flex: 1;
   min-width: 0;
