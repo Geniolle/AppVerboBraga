@@ -829,6 +829,61 @@ button.action-btn.configurable-items-create-trigger-v1 {
   min-height: 38px;
 }
 
+/* Layout do campo dentro do editor (Campos configurados): titulo, select e grade 2x2 de flags */
+.process-field-layout-editor-v1 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-control-border-color, #e2e8f0);
+}
+
+.process-field-layout-title-v1 {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 700;
+  color: #313845;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.process-field-layout-editor-v1 .field {
+  min-width: 0;
+  margin: 0;
+}
+
+.process-field-layout-flags-v1 {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.process-field-layout-editor-v1 .profile-custom-flag-control {
+  min-height: 38px;
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.process-field-layout-editor-v1 .profile-custom-flag-control input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.process-field-layout-editor-v1 .profile-custom-flag-control span {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 .process-fields-config-created-v1 {
   margin-top: 0;
 }
