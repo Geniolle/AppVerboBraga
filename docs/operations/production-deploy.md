@@ -56,6 +56,14 @@ sudo systemctl daemon-reload && sudo systemctl enable --now appgenesis-presencas
 - Verificar: `systemctl list-timers appgenesis-presencas.timer` e `journalctl -u appgenesis-presencas.service -n 20`.
 - Correr já: `sudo systemctl start appgenesis-presencas.service`.
 
+### Chave de cifra das presenças (`ATTENDANCE_DATA_KEY`)
+
+- Os embeddings faciais e os recortes de rostos em aberto são cifrados com Fernet. A chave vem só da variável `ATTENDANCE_DATA_KEY`, no mesmo ficheiro de ambiente do servidor onde está `APP_SECRET_KEY` (passada ao `web` pelo `docker-compose.prod.yml`); nunca vai para a BD nem para o git.
+- Gerar uma vez: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` e colar o valor em `ATTENDANCE_DATA_KEY=` nesse ficheiro. Depois: `sudo docker compose -f docker-compose.prod.yml up -d web`.
+- Fazer backup da chave fora do servidor (gestor de passwords). Os backups da BD não a incluem. **Se a chave se perder ou mudar, todos os embeddings e recortes ficam ilegíveis** e os membros têm de voltar a dar a selfie.
+- Sem a chave, a API do agente responde 503 em `/embeddings` e `/open-faces`.
+- Template WhatsApp do alerta de ausências: `ATTENDANCE_WHATSAPP_TEMPLATE_NAME` e `ATTENDANCE_WHATSAPP_TEMPLATE_LANGUAGE` (padrão `pt_PT`). Sem nome de template o alerta não é enviado.
+
 ## Certificate Management
 
 ### Current Setup
