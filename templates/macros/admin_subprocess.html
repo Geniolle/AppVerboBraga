@@ -21,10 +21,11 @@
 {% endmacro %}
 
 
-{% macro render_admin_subprocess_profile_multi(field, selected_values, all_option=True, item_label="perfil", locked=[]) %}
+{% macro render_admin_subprocess_profile_multi(field, selected_values, all_option=True, item_label="perfil", locked=[], show_label=True) %}
   {% set _selected = selected_values if selected_values else [] %}
   <div class="field admin-subprocess-field-v1 admin-profile-multi-field-v1 {{ field.css_class }}" data-admin-subprocess-field-key="{{ field.key }}" data-admin-profile-multi="1">
-    <label>{{ field.label }}{% if field.required %} *{% endif %}</label>
+    {# show_label=False quando o titulo ja aparece fora (ex.: summary de um <details>). #}
+    {% if show_label %}<label>{{ field.label }}{% if field.required %} *{% endif %}</label>{% endif %}
     {% for _locked in locked %}
     {# Linha bloqueada (automatica ou fora do alcance do ator): aparece primeiro e nao se pode retirar nem alterar. #}
     {% set _locked_key, _locked_label = _locked[0], _locked[1] %}
