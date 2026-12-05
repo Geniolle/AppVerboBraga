@@ -202,6 +202,19 @@
     elements.layoutAllowNegative.checked = Boolean(entry && entry.allow_negative);
     elements.layoutStateAfter.checked = Boolean(entry && entry.state_after);
     elements.layoutKeepOrder.checked = Boolean(entry && entry.keep_order);
+    atualizarEditavelAutoFill_v7(elements);
+  }
+
+  // "Permitir editar" so faz sentido com preenchimento automatico escolhido.
+  function atualizarEditavelAutoFill_v7(elements) {
+    const label = elements.layoutAutoFillEditable.closest("label");
+    const temAutoFill = Boolean(elements.layoutAutoFill.value);
+    if (label) {
+      label.style.display = temAutoFill ? "" : "none";
+    }
+    if (!temAutoFill) {
+      elements.layoutAutoFillEditable.checked = false;
+    }
   }
 
   function elementosMinimosValidos_v7(elements) {
@@ -975,6 +988,9 @@
     form.__processFieldsConfigElementsV7 = elements;
     elements.editorKey.addEventListener("change", function () {
       sincronizarLayoutEditor_v7(elements);
+    });
+    elements.layoutAutoFill.addEventListener("change", function () {
+      atualizarEditavelAutoFill_v7(elements);
     });
 
     const originalOptions = lerOpcoesOriginais_v7(elements);
