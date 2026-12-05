@@ -842,14 +842,8 @@ button.action-btn.configurable-items-create-trigger-v1 {
   text-align: left;
 }
 
-.process-field-layout-title-v1 {
-  display: block;
-  text-align: left;
-  font-size: 12px;
-  font-weight: 700;
-  color: #313845;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.process-field-layout-details-v1 {
+  width: 100%;
 }
 
 .process-field-layout-editor-v1 .field {
