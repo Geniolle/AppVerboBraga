@@ -306,7 +306,8 @@ def test_menu_move_browser_diagnostic_v1() -> None:
 
         move_up_button.click()
 
-        wait.until(lambda drv: _get_visible_menu_labels_v1(drv) != before)
+        # A tabela Menus ativos e A-Z (nao segue a ordem manual): o efeito do Subir fica no banco e no menu lateral.
+        wait.until(lambda drv: len(_get_submit_probe_v1(drv).get("submits", [])) >= 1)
         probe = _get_submit_probe_v1(driver)
         network_logs = _get_menu_move_logs_v1(driver)
         after = _get_visible_menu_labels_v1(driver)
