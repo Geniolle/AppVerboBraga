@@ -224,7 +224,7 @@ def _rebuild_menu_process_hierarchy_from_additional_fields_v1(
     menu_config: dict[str, Any],
     normalized_fields: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    previous_additional_fields = normalize_menu_process_additional_fields_v1(
+    previous_additional_fields = normalize_menu_process_additional_fields(
         menu_config.get("additional_fields")
     )
 
@@ -472,7 +472,8 @@ def move_sidebar_menu_additional_field(
         except json.JSONDecodeError:
             menu_config = {}
 
-    normalized_fields = normalize_menu_process_additional_fields_v1(
+    # Usa o normalizador completo: o v1 descarta auto_fill, state_after, keep_order e form_width.
+    normalized_fields = normalize_menu_process_additional_fields(
         menu_config.get("additional_fields")
     )
 
