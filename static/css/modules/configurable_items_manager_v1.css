@@ -847,27 +847,16 @@ button.action-btn.configurable-items-create-trigger-v1 {
   width: 100%;
 }
 
-.process-field-layout-title-v1 {
-  display: block;
-  margin-bottom: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #313845;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
 .process-field-layout-details-v1 {
   width: 100%;
 }
 
 .process-field-layout-toggle-v1 {
-  display: inline-block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   list-style: none;
   cursor: pointer;
-  color: #0a6ed1;
-  font-size: 13px;
-  font-weight: 500;
   user-select: none;
 }
 
@@ -875,16 +864,29 @@ button.action-btn.configurable-items-create-trigger-v1 {
   display: none;
 }
 
-.process-field-layout-hide-v1 {
-  display: none;
+.process-field-layout-chevron-v1 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1;
+  transition: transform 0.15s ease;
 }
 
-.process-field-layout-details-v1[open] .process-field-layout-show-v1 {
-  display: none;
+.process-field-layout-details-v1[open] .process-field-layout-chevron-v1 {
+  transform: rotate(180deg);
 }
 
-.process-field-layout-details-v1[open] .process-field-layout-hide-v1 {
-  display: inline;
+.process-field-layout-title-v1 {
+  font-size: 14px;
+  font-weight: 500;
+  color: #2f3540;
 }
 
 .process-field-layout-body-v1 {
