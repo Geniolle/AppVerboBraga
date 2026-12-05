@@ -205,6 +205,35 @@
     atualizarEditavelAutoFill_v7(elements);
   }
 
+  function capturarLayoutV7(elements) {
+    return {
+      key: elements.layoutFieldKey.value,
+      occupation: elements.layoutOccupation.value,
+      autoFill: elements.layoutAutoFill.value,
+      autoFillEditable: elements.layoutAutoFillEditable.checked,
+      allowNegative: elements.layoutAllowNegative.checked,
+      stateAfter: elements.layoutStateAfter.checked,
+      keepOrder: elements.layoutKeepOrder.checked
+    };
+  }
+
+  // Repoe o layout capturado (o editor foi limpo ao gravar o item na lista). Sem isso o envio perde o campo.
+  function restaurarLayoutV7(elements, layout) {
+    if (!layout) {
+      return;
+    }
+    if (layout.autoFill && !Array.from(elements.layoutAutoFill.options).some(function (opt) { return opt.value === layout.autoFill; })) {
+      elements.layoutAutoFill.appendChild(criarOption_v7(layout.autoFill, layout.autoFill, "", ""));
+    }
+    elements.layoutFieldKey.value = layout.key;
+    elements.layoutOccupation.value = layout.occupation;
+    elements.layoutAutoFill.value = layout.autoFill;
+    elements.layoutAutoFillEditable.checked = layout.autoFillEditable;
+    elements.layoutAllowNegative.checked = layout.allowNegative;
+    elements.layoutStateAfter.checked = layout.stateAfter;
+    elements.layoutKeepOrder.checked = layout.keepOrder;
+  }
+
   // "Permitir editar" so faz sentido com preenchimento automatico escolhido.
   function atualizarEditavelAutoFill_v7(elements) {
     const label = elements.layoutAutoFillEditable.closest("label");
@@ -890,6 +919,9 @@
     elements.submitButton.addEventListener("click", function (event) {
       event.preventDefault();
 
+      // Layout do campo: capturado antes de addOrUpdate, que limpa o editor (limparEditor_v7 zera a chave).
+      const layoutCapturado = capturarLayoutV7(elements);
+
       if (existeDraft_v7(elements, manager)) {
         const item = lerEditorItem_v7({
           manager,
@@ -919,6 +951,7 @@
 
       manager.syncHiddenInputs();
       desativarInputsLegadosV8(form, elements);
+      restaurarLayoutV7(elements, layoutCapturado);
       // O formulario inline fica dentro da secção do card de edição: escondemos a secção durante o pedido.
       const editorCardEl = elements.editorBlock && elements.editorBlock.closest("section");
       if (editorCardEl) {
