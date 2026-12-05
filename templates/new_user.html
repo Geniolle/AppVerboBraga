@@ -1001,23 +1001,6 @@
               {% set user_edit_from_admin_sistema = admin_tab == 'admin_sistema' %}
               <input type="hidden" name="return_admin_tab" value="{{ 'admin_sistema' if user_edit_from_admin_sistema else 'utilizador' }}">
               <input type="hidden" name="return_target" value="{{ '#system-admins-card' if user_edit_from_admin_sistema else '#edit-user-card' }}">
-              <div class="form-action-row">
-                {% if not user_readonly_mode %}
-                <button type="submit" class="action-btn action-btn-icon-v1" title="Guardar" aria-label="Guardar">
-                  <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect x="1" y="1" width="38" height="38" rx="9" fill="#16a34a"/><path d="M11 21.5l6 6 12-13" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
-                {% endif %}
-                <button
-                  type="button"
-                  class="action-btn-cancel action-btn-icon-v1"
-                  title="{% if user_readonly_mode %}Fechar{% else %}Cancelar{% endif %}"
-                  aria-label="{% if user_readonly_mode %}Fechar{% else %}Cancelar{% endif %}"
-                  data-appgenesis-cancel="1"
-                  data-appgenesis-cancel-target="edit-user-card"
-                  data-appgenesis-cancel-return-target="{{ 'admin-system-admins-card' if user_edit_from_admin_sistema else 'admin-users-created-card' }}"
-                  data-appgenesis-cancel-return-url="{{ '/users/new?menu=administrativo&admin_tab=admin_sistema#admin-system-admins-card' if user_edit_from_admin_sistema else '/users/new?menu=administrativo&admin_tab=utilizador#admin-users-created-card' }}"
-                ><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect x="1" y="1" width="38" height="38" rx="9" fill="#dc2626"/><path d="M13 13l14 14M27 13L13 27" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg></button>
-              </div>
               <div class="grid">
                 <div class="field">
                   <label for="edit_user_full_name">Nome completo *</label>
@@ -1120,6 +1103,19 @@
                 </div>
               </details>
               {% endif %}
+              <div class="form-action-row admin-subprocess-actions-v1">
+                {% if not user_readonly_mode %}
+                <button type="submit" class="action-btn">Guardar</button>
+                {% endif %}
+                <button
+                  type="button"
+                  class="action-btn-cancel"
+                  data-appgenesis-cancel="1"
+                  data-appgenesis-cancel-target="edit-user-card"
+                  data-appgenesis-cancel-return-target="{{ 'admin-system-admins-card' if user_edit_from_admin_sistema else 'admin-users-created-card' }}"
+                  data-appgenesis-cancel-return-url="{{ '/users/new?menu=administrativo&admin_tab=admin_sistema#admin-system-admins-card' if user_edit_from_admin_sistema else '/users/new?menu=administrativo&admin_tab=utilizador#admin-users-created-card' }}"
+                >{% if user_readonly_mode %}Fechar{% else %}Cancelar{% endif %}</button>
+              </div>
             </form>
           </div>
         </section>
