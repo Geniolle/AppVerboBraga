@@ -51,6 +51,14 @@ Se faltar uma variável obrigatória, o agente indica qual e termina. Se o servi
 (token revogado), o agente regista o erro em log e termina com código diferente de zero. Reiniciá-lo automaticamente (serviço com restart) não resolve: gere um novo token no módulo e atualize `PRESENCAS_DEVICE_TOKEN`. Sem internet, as presenças e os rostos em
 aberto ficam na fila cifrada e são reenviados quando o servidor voltar.
 
+## Relógio (NTP)
+
+O relógio da máquina tem de estar certo: sincronização automática da hora ligada (NTP; no
+Windows, "Definir a hora automaticamente"). O agente pede os cultos do dia pela data local
+(Lisboa) e o servidor recusa (422) datas que não sejam hoje, ontem ou amanhã; com o relógio
+errado o agente não captura nada e regista "Sincronização falhou" no log. A hora das presenças
+também vem deste relógio.
+
 ## Posição da câmera
 
 - Câmera IP RTSP de 2 a 4 MP, na porta de entrada, à altura do rosto.

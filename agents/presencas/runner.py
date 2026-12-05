@@ -125,8 +125,9 @@ class Runner:
                 for o in self._client.occurrences(day)
             ]
             gallery = self._client.embeddings()
-        except (TransientError, PermanentRejectionError) as exc:
-            log.warning("Sincronização falhou (%s); mantém dados anteriores.", exc)
+        except (TransientError, PermanentRejectionError, ValueError, KeyError, TypeError) as exc:
+            # ValueError/KeyError/TypeError: 2xx com corpo inválido (proxy, página HTML): transitório, com recuo.
+            log.warning("Sincronização falhou (%r); mantém dados anteriores.", exc)
             self._next_sync = self._retry_sync_at = now + SYNC_RETRY
             return
         self._retry_sync_at = None

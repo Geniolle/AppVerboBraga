@@ -32,6 +32,7 @@ class Server:
         self.gets = 0
         self.attempts = 0  # POSTs tentados (também os recusados)
         self.sync_status = 200
+        self.sync_bad_body = None  # 2xx com corpo inválido (proxy, página HTML, formato errado)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -39,6 +40,8 @@ class Server:
             self.gets += 1
             if self.sync_status >= 400:
                 return httpx.Response(self.sync_status)
+            if self.sync_bad_body is not None:
+                return httpx.Response(200, content=self.sync_bad_body)
         else:
             self.attempts += 1
         if request.method == "GET" and path.endswith("/occurrences"):
@@ -185,6 +188,21 @@ def test_sync_backs_off_when_server_down_at_startup(env):
     assert env.server.gets == 1  # occurrences falha logo; um só pedido por recuo
     _cycle(env, seconds=31)
     assert env.server.gets == 2
+
+
+@pytest.mark.parametrize(
+    "body", [b"<html>proxy</html>", b'{"x": 1}', b'{"items": [{"id": 1}]}', b'{"items": 5}']
+)
+def test_sync_bad_2xx_body_is_transient_with_backoff(env, body):
+    env.server.sync_bad_body = body
+    env.engine.vectors = [VEC_A]
+    _cycle(env, n=100)  # 20 s de ciclos
+    assert env.server.gets == 1
+    assert env.runner._gallery_ready is False
+    env.server.sync_bad_body = None
+    _cycle(env, seconds=31)
+    assert env.runner._gallery_ready is True
+    assert env.server.gets == 5  # sync retomada (2 GET) + sync no início da janela (2 GET)
 
 
 def test_drain_backs_off_after_transient_failure(env):
