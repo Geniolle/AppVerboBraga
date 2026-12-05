@@ -294,7 +294,7 @@ def test_automatic_list_source_menu_real_flow() -> None:
             for option in subprocess.find_elements(By.TAG_NAME, "option")
         ]
         assert subprocess_options[0] == ("", "Todos os subprocessos")
-        assert ("perfil_de_autorizacao", "Perfil de autorização") in subprocess_options
+        assert ("perfil_de_autorizacao", "Funções administrativas") in subprocess_options
         driver.execute_script("arguments[0].value='perfil_de_autorizacao'", subprocess)
         assert subprocess.get_attribute("value") == "perfil_de_autorizacao"
         driver.find_element(By.CSS_SELECTOR, "[data-process-list-editor-label]").send_keys(label)
@@ -307,7 +307,7 @@ def test_automatic_list_source_menu_real_flow() -> None:
         table_body = driver.find_element(By.CSS_SELECTOR, "[data-process-lists-table-body]")
         assert label.lower() in table_body.text.lower()
         assert "Administrativo" in table_body.text
-        assert "Perfil de autorização" in table_body.text
+        assert "Funções administrativas" in table_body.text
         row = next(row for row in table_body.find_elements(By.TAG_NAME, "tr") if label.lower() in row.text.lower())
         edit_button = row.find_element(By.CSS_SELECTOR, "[data-configurable-action='edit']")
         driver.execute_script("arguments[0].click()", edit_button)

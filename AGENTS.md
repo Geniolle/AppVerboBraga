@@ -1642,6 +1642,8 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 
 ## Regra de acesso: funções administrativas (sempre ligada, para todos)
 
+> **Nomes das abas trocados (só texto).** Em Administrativo, a aba com chave `perfil_de_autorizacao` (perfis: menu, ações, Condição, Objeto; dados em `authorization_profile_fields`) mostra **"Funções administrativas"**, e a aba com chave `funcoes_administrativas` (funções: grupos de perfis atribuídos ao utilizador; dados em `authorization_functions`) mostra **"Perfil de autorização"**. Chaves, dados, código e o resto desta secção continuam com os nomes técnicos antigos. Textos: `services/process_tabs.py` e `static/js/modules/process_menu_config_builder_v1.js`. O interior das abas (títulos do `registry.py`, campos, mensagens) ainda usa os nomes antigos.
+
 - **Todo o acesso passa por função, sem exceções.** A variável `APPGENESIS_ACCESS_FILTER_V1` foi retirada: o filtro está sempre ligado. O Owner também passa por função (a "Administrador (Owner)"); sem função atribuída não vê menus nem tem ações. Sem entidade selecionada, nada.
 - **Só valem as funções atribuídas ao utilizador** (Administrativo › Utilizador › Funções administrativas, +/−), mais as funções automáticas (Dados Básicos). Ficam guardadas em cada função (`user_ids`) nos dados da entidade.
 - O **Perfil no sistema** do utilizador já não atribui funções (sem funções atribuídas, o utilizador só tem Dados Básicos). Continua a decidir quem pode ser administrador de entidade: só `owner` ou `legado` com o menu Administrativo dado por função nessa entidade (`default` nunca).
