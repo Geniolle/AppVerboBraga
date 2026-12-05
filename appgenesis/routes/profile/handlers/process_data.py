@@ -7,6 +7,7 @@ from datetime import (
     datetime,
     timezone,
 )
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import uuid4
 from fastapi import (
@@ -81,6 +82,13 @@ def _normalize_process_field_size(raw_size: Any, field_type: str) -> int | None:
     except (TypeError, ValueError):
         return 255
     return max(1, min(parsed_size, 255))
+
+def _is_negative_number_v1(raw_value: str) -> bool:
+    try:
+        return Decimal(str(raw_value).replace(",", ".")) < 0
+    except InvalidOperation:
+        return False
+
 
 def _is_start_date_field(field_key: str, field_label: str) -> bool:
     joined = f"{_normalize_lookup_text(field_key)} {_normalize_lookup_text(field_label)}".strip()
@@ -288,6 +296,7 @@ def _save_entity_process_record(
         stored_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
         stored_values = (stored_record or {}).get("values") or {}
     blocked_labels: list[str] = []
+    negative_labels: list[str] = []
     for field_key in section_field_keys:
         meta = field_meta_by_key.get(field_key) or {}
         field_type = _normalize_process_field_type(meta.get("field_type"))
@@ -334,6 +343,8 @@ def _save_entity_process_record(
             for row_number in incomplete_rows:
                 missing_labels.append(f"{meta.get('label') or field_key} (linha {row_number})")
             continue
+        if field_type == "number" and _is_negative_number_v1(raw_value):
+            negative_labels.append(str(meta.get("label") or field_key))
         if raw_value:
             values[field_key] = raw_value
         elif is_required_now:
@@ -350,6 +361,8 @@ def _save_entity_process_record(
 
     if blocked_labels:
         return _redirect(profile_error=f"Sem permissão para alterar: {', '.join(blocked_labels)}.")
+    if negative_labels:
+        return _redirect(profile_error=f"Valor negativo não permitido: {', '.join(negative_labels)}.")
 
     if history_action in {"update", "toggle_status"}:
         if not record_id:
