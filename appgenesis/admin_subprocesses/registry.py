@@ -45,6 +45,17 @@ SIDEBAR_SECTION_FIELDS = (
         placeholder="Informe o nome da sessão",
     ),
     AdminFieldConfig(
+        key="status",
+        label="Estado",
+        input_name="section_status",
+        field_type="select",
+        required=True,
+        options=(
+            ("ativo", "Ativo"),
+            ("inativo", "Inativo"),
+        ),
+    ),
+    AdminFieldConfig(
         key="entity_number",
         label="Nº DA ENTIDADE",
         input_name="section_entity_number",
@@ -60,17 +71,6 @@ SIDEBAR_SECTION_FIELDS = (
             ("all", "Default"),
             ("owner", "Owner"),
             ("legado", "Legado"),
-        ),
-    ),
-    AdminFieldConfig(
-        key="status",
-        label="Estado",
-        input_name="section_status",
-        field_type="select",
-        required=True,
-        options=(
-            ("ativo", "Ativo"),
-            ("inativo", "Inativo"),
         ),
     ),
 )
