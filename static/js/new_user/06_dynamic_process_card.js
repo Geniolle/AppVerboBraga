@@ -3,6 +3,47 @@
 
 // Esconde/mostra os campos de um formulario conforme as regras subsequent_fields (desativa os ocultos
 // para nao irem no envio). So mexe quando o estado muda.
+// Linha inteira: o campo ocupa do seu lugar ate o fim da linha (campos a esquerda ficam). CSS grid nao
+// tem isso para item auto-posicionado, entao medimos a coluna de inicio e fixamos grid-column: inicio / -1.
+// Recalcula ao redimensionar a grade. shortcut: medicao so no render e no resize, upgrade se layout mudar sem re-render.
+function fitFillRowFieldsV1(gridEl) {
+  if (!gridEl) {
+    return;
+  }
+  const fillEls = Array.from(gridEl.querySelectorAll(":scope > .process-field-fill-row-v1"));
+  fillEls.forEach((el) => {
+    el.style.gridColumn = "";
+  });
+  const visibleEls = fillEls.filter((el) => el.offsetParent !== null);
+  if (!visibleEls.length) {
+    return;
+  }
+  const gridStyle = getComputedStyle(gridEl);
+  const tracks = String(gridStyle.gridTemplateColumns || "")
+    .split(" ")
+    .map((value) => parseFloat(value))
+    .filter((value) => !Number.isNaN(value));
+  if (!tracks.length) {
+    return;
+  }
+  const gap = parseFloat(gridStyle.columnGap) || 0;
+  const trackStarts = [];
+  let cursorX = 0;
+  tracks.forEach((width) => {
+    trackStarts.push(cursorX);
+    cursorX += width + gap;
+  });
+  const gridRect = gridEl.getBoundingClientRect();
+  const contentLeft = gridRect.left + gridEl.clientLeft + (parseFloat(gridStyle.paddingLeft) || 0);
+  visibleEls.forEach((el) => {
+    const offsetX = el.getBoundingClientRect().left - contentLeft;
+    const trackIndex = trackStarts.findIndex((start) => Math.abs(start - offsetX) < 2);
+    if (trackIndex >= 0) {
+      el.style.gridColumn = `${trackIndex + 1} / -1`;
+    }
+  });
+}
+
 function applyProcessSubsequentVisibilityToFormV1(rootEl, hiddenTargets) {
   if (!rootEl) {
     return;
@@ -284,8 +325,10 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     if (dynamicProcessEditGridEl) {
       const fieldContainerEl = document.createElement("div");
       fieldContainerEl.className = field.formWidth === "compact" ? "field process-field-compact-v1" : "field";
-      if (field.occupation === "full" || field.occupation === "alone") {
+      if (field.occupation === "alone") {
         fieldContainerEl.classList.add("full");
+      } else if (field.occupation === "full") {
+        fieldContainerEl.classList.add("process-field-fill-row-v1");
       }
       if (field.objectReadonly) {
         // Objeto de autorizacao (Alterar desligado): so visualizar.
@@ -501,6 +544,14 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       stateAnchorEl.after(stateFieldEl);
     } else {
       dynamicProcessEditGridEl.appendChild(stateFieldEl);
+    }
+  }
+
+  if (dynamicProcessEditGridEl) {
+    fitFillRowFieldsV1(dynamicProcessEditGridEl);
+    if (!dynamicProcessEditGridEl.fillRowObserverV1 && typeof ResizeObserver === "function") {
+      dynamicProcessEditGridEl.fillRowObserverV1 = new ResizeObserver(() => fitFillRowFieldsV1(dynamicProcessEditGridEl));
+      dynamicProcessEditGridEl.fillRowObserverV1.observe(dynamicProcessEditGridEl);
     }
   }
 
