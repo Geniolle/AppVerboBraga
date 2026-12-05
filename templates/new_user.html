@@ -1836,6 +1836,85 @@
               {% else %}
               <p class="empty">Apenas Owner pode configurar os campos do processo.</p>
               {% endif %}
+{% if settings_owner_fields_enabled %}
+              {% set layout_items = settings_edit_data.process_additional_fields or [] %}
+              {% if layout_items %}
+              <div class="admin-subsection process-field-layout-panel-v1" id="settings-process-field-layout-card">
+                <h4>Layout do campo</h4>
+                <form method="post" action="/settings/menu/process-field-layout" class="process-field-layout-form-v1" data-process-field-layout-form-v1>
+                  <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+                  <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                  <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                  <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                  <div class="field">
+                    <label for="process-field-layout-field-key">Campo</label>
+                    <select id="process-field-layout-field-key" name="field_key" data-process-field-layout-field required>
+                      {% for item in layout_items %}
+                      <option
+                        value="{{ item.key }}"
+                        data-field-type="{{ item.field_type or '' }}"
+                        data-full-width="{{ '1' if item.full_width else '0' }}"
+                        data-line-alone="{{ '1' if item.line_alone else '0' }}"
+                        data-state-after="{{ '1' if item.state_after else '0' }}"
+                        data-keep-order="{{ '1' if item.keep_order else '0' }}"
+                        data-auto-fill="{{ item.auto_fill or '' }}"
+                      >{{ item.label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="process-field-layout-auto-fill">Preencher automaticamente</label>
+                    <select id="process-field-layout-auto-fill" name="auto_fill" data-process-field-layout-auto-fill>
+                      <option value="">Nenhum</option>
+                      <option value="utilizador_logado">Utilizador logado (Texto)</option>
+                      <option value="entidade_logada">Nº da entidade logada (Número)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="profile-custom-flag-control"><input type="checkbox" name="full_width" value="1" data-process-field-layout-full-width><span>Ocupa a linha inteira</span></label>
+                  </div>
+                  <div class="field">
+                    <label class="profile-custom-flag-control"><input type="checkbox" name="line_alone" value="1" data-process-field-layout-line-alone><span>Linha sozinha</span></label>
+                  </div>
+                  <div class="field">
+                    <label class="profile-custom-flag-control"><input type="checkbox" name="state_after" value="1" data-process-field-layout-state-after><span>Estado logo depois deste campo</span></label>
+                  </div>
+                  <div class="field">
+                    <label class="profile-custom-flag-control"><input type="checkbox" name="keep_order" value="1" data-process-field-layout-keep-order><span>Manter ordem (flag)</span></label>
+                  </div>
+                  <div class="field full">
+                    <button type="submit" class="action-btn">Guardar layout</button>
+                  </div>
+                </form>
+              </div>
+              <script>
+                (function () {
+                  var form = document.querySelector("[data-process-field-layout-form-v1]");
+                  if (!form) return;
+                  var fieldSel = form.querySelector("[data-process-field-layout-field]");
+                  var autoSel = form.querySelector("[data-process-field-layout-auto-fill]");
+                  var cb = {
+                    full_width: form.querySelector("[data-process-field-layout-full-width]"),
+                    line_alone: form.querySelector("[data-process-field-layout-line-alone]"),
+                    state_after: form.querySelector("[data-process-field-layout-state-after]"),
+                    keep_order: form.querySelector("[data-process-field-layout-keep-order]")
+                  };
+                  function load() {
+                    var opt = fieldSel.options[fieldSel.selectedIndex];
+                    if (!opt) return;
+                    var d = opt.dataset;
+                    cb.full_width.checked = d.fullWidth === "1";
+                    cb.line_alone.checked = d.lineAlone === "1";
+                    cb.state_after.checked = d.stateAfter === "1";
+                    cb.keep_order.checked = d.keepOrder === "1";
+                    autoSel.value = d.autoFill || "";
+                  }
+                  fieldSel.addEventListener("change", load);
+                  load();
+                })();
+              </script>
+              {% endif %}
+{% endif %}
             </div>
           </div>
           {% if settings_owner_fields_enabled %}

@@ -718,6 +718,15 @@ table tbody tr {
   max-width: 260px;
 }
 
+/* Linha sozinha (Layout do campo): bloco vazio que ocupa a linha inteira e quebra a grade. */
+.process-line-break-v1 {
+  grid-column: 1 / -1;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* Campo longtext (ex.: Comentario): ocupa a linha inteira, com altura reduzida (4 linhas). */
 .process-field-full-v1 {
   grid-column: 1 / -1;

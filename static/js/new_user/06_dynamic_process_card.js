@@ -231,6 +231,12 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     dynamicProcessEmptyEl.style.display = "none";
   }
 
+  const createProcessLineBreakV1 = () => {
+    const breakEl = document.createElement("div");
+    breakEl.className = "process-line-break-v1";
+    breakEl.setAttribute("aria-hidden", "true");
+    return breakEl;
+  };
   const renderedInputsByFieldKey = new Map();
   const renderedFieldContainersByKey = new Map();
   let stateAnchorFieldKey = "";
@@ -278,6 +284,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     if (dynamicProcessEditGridEl) {
       const fieldContainerEl = document.createElement("div");
       fieldContainerEl.className = field.formWidth === "compact" ? "field process-field-compact-v1" : "field";
+      if (field.fullWidth || field.lineAlone) {
+        fieldContainerEl.classList.add("full");
+      }
       if (field.objectReadonly) {
         // Objeto de autorizacao (Alterar desligado): so visualizar.
         fieldContainerEl.classList.add("process-field-object-readonly-v1");
@@ -447,7 +456,14 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         }
       }
 
+      // Linha sozinha: quebra a linha antes e depois do campo (quebra = bloco vazio que ocupa a linha inteira).
+      if (field.lineAlone) {
+        dynamicProcessEditGridEl.appendChild(createProcessLineBreakV1());
+      }
       dynamicProcessEditGridEl.appendChild(fieldContainerEl);
+      if (field.lineAlone) {
+        dynamicProcessEditGridEl.appendChild(createProcessLineBreakV1());
+      }
       renderedFieldContainersByKey.set(fieldKey, fieldContainerEl);
     }
   });

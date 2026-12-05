@@ -586,6 +586,98 @@ def move_sidebar_menu_additional_field(
     return True, ""
 
 
+LAYOUT_AUTO_FILL_BY_TYPE_V1 = {
+    "text": AUTO_FILL_LOGGED_USER_V1,
+    "number": AUTO_FILL_LOGGED_ENTITY_V1,
+}
+
+
+def update_sidebar_menu_additional_field_layout_v1(
+    session: Session,
+    menu_key: str,
+    field_key: str,
+    layout: dict[str, Any],
+) -> tuple[bool, str]:
+    """Grava as opcoes de layout de um campo (Configuracao dos campos). Demais campos ficam intactos."""
+    clean_menu_key = _resolve_legacy_menu_alias(menu_key)
+    if not clean_menu_key or not _menu_exists(session, clean_menu_key):
+        return False, "Menu não encontrado."
+    if clean_menu_key in SIDEBAR_MENU_ADDITIONAL_FIELDS_PROTECTED_KEYS:
+        return False, "Este processo não permite alterar o layout dos campos."
+
+    raw_config = session.execute(
+        text(
+            """
+            SELECT menu_config
+            FROM sidebar_menu_settings
+            WHERE lower(trim(menu_key)) = :menu_key
+            LIMIT 1
+            """
+        ),
+        {"menu_key": clean_menu_key},
+    ).scalar_one_or_none()
+
+    menu_config: dict[str, Any] = {}
+    if isinstance(raw_config, str) and raw_config.strip():
+        try:
+            parsed_config = json.loads(raw_config)
+            if isinstance(parsed_config, dict):
+                menu_config = parsed_config
+        except json.JSONDecodeError:
+            menu_config = {}
+
+    fields = normalize_menu_process_additional_fields(menu_config.get("additional_fields"))
+    clean_field_key = str(field_key or "").strip().lower()
+    target = next((f for f in fields if str(f.get("key") or "").lower() == clean_field_key), None)
+    if target is None:
+        return False, "Campo não encontrado."
+
+    target_type = str(target.get("field_type") or "").strip().lower()
+    wants_state_after = bool(layout.get("state_after"))
+
+    if wants_state_after:
+        # Um unico campo ancora o Estado.
+        for item in fields:
+            item.pop("state_after", None)
+
+    for key in ("full_width", "line_alone", "state_after"):
+        if key == "state_after" and wants_state_after:
+            target["state_after"] = True
+        elif layout.get(key):
+            target[key] = True
+        else:
+            target.pop(key, None)
+
+    if target_type == "flag" and layout.get("keep_order"):
+        target["keep_order"] = True
+    else:
+        target.pop("keep_order", None)
+
+    raw_auto_fill = str(layout.get("auto_fill") or "").strip().lower()
+    if raw_auto_fill and raw_auto_fill == LAYOUT_AUTO_FILL_BY_TYPE_V1.get(target_type):
+        target["auto_fill"] = raw_auto_fill
+    else:
+        target.pop("auto_fill", None)
+
+    menu_config = _rebuild_menu_process_hierarchy_from_additional_fields_v1(menu_config, fields)
+
+    session.execute(
+        text(
+            """
+            UPDATE sidebar_menu_settings
+            SET menu_config = :menu_config
+            WHERE lower(trim(menu_key)) = :menu_key
+            """
+        ),
+        {
+            "menu_key": clean_menu_key,
+            "menu_config": json.dumps(menu_config, ensure_ascii=False),
+        },
+    )
+    session.commit()
+    return True, ""
+
+
 def _normalize_process_list_key_v8(raw_key: Any) -> str:
     return _normalize_process_list_key_v8_cached(str(raw_key or ""))
 
@@ -868,6 +960,11 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             normalized_item["form_width"] = "compact"
         if raw_item.get("state_after") is True:
             normalized_item["state_after"] = True
+        # Layout: ocupa a linha inteira; linha sozinha (ocupa a linha e quebra antes e depois).
+        if raw_item.get("full_width") is True:
+            normalized_item["full_width"] = True
+        if raw_item.get("line_alone") is True:
+            normalized_item["line_alone"] = True
         # Flag com keep_order: fica na posicao configurada (nao vai para o fim do formulario).
         if raw_item.get("keep_order") is True and item_type == "flag":
             normalized_item["keep_order"] = True
