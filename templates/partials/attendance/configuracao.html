@@ -1,0 +1,25 @@
+<section id="presencas-configuracao-card" class="card entity-panel-card attendance-scope" data-menu-scope="presencas" {% if not (initial_menu == 'presencas' and initial_menu_target == '#presencas-configuracao-card') %}style="display: none;"{% endif %}>
+  <h3>Configuração</h3>
+  {% include "partials/attendance/_messages.html" %}
+  {% if attendance_is_admin %}
+  {% set cfg = attendance_settings %}
+  <form method="post" action="/users/attendance/settings" class="profile-edit-form">
+    <fieldset {% if not attendance_can_edit %}disabled{% endif %}>
+      <div><label><input type="checkbox" name="enabled" value="1"{% if cfg.enabled %} checked{% endif %}> Módulo de presenças ligado</label></div>
+      <label>Alertar ausência após quantos cultos seguidos
+        <input type="number" name="absence_streak_threshold" min="1" max="52" required value="{{ cfg.absence_streak_threshold }}">
+      </label>
+      <label>Responsáveis do alerta
+        <select name="alert_member_ids" multiple size="6">
+          {% for member in attendance_members %}<option value="{{ member.id }}"{% if member.id in cfg.alert_member_ids %} selected{% endif %}>{{ member.name }} ({{ member.email }})</option>{% endfor %}
+        </select>
+      </label>
+      <label>Termo de consentimento
+        <textarea name="consent_term_text" rows="8" maxlength="20000">{{ cfg.consent_term_text }}</textarea>
+      </label>
+      <p class="field-help">Versão atual do termo: {{ cfg.consent_term_version }}. Alterar o texto cria uma nova versão.</p>
+      {% if attendance_can_edit %}<div class="form-action-row"><button type="submit" class="action-btn">Guardar</button></div>{% endif %}
+    </fieldset>
+  </form>
+  {% endif %}
+</section>

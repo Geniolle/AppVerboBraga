@@ -1013,9 +1013,30 @@ body {
   display: block;
 }
 
-/* Suporte: formularios sempre visiveis (sem botao Editar) */
-.support-scope .profile-edit-form {
+/* Suporte e Presencas: formularios sempre visiveis (sem botao Editar) */
+.support-scope .profile-edit-form,
+.attendance-scope .profile-edit-form {
   display: block;
+}
+
+/* Presencas: caixas de selecao e "Confirmo" nas tabelas com o tamanho nativo */
+.attendance-scope input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.attendance-scope fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.attendance-scope td label {
+  text-transform: none;
+  white-space: nowrap;
 }
 
    .card.editing .profile-edit-toggle {

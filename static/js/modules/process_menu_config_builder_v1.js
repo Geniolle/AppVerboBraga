@@ -275,6 +275,15 @@
         { label: "Discussão", target: "#suporte-discussao-card" },
         { label: "Ligações", target: "#suporte-ligacoes-card" }
       ];
+    } else if (cleanMenuKey === "presencas") {
+      baseItems = [
+        { label: "Relatório", target: "#presencas-relatorio-card" },
+        { label: "Rostos em aberto", target: "#presencas-rostos-card" },
+        { label: "Cultos", target: "#presencas-cultos-card" },
+        { label: "Consentimentos", target: "#presencas-consentimentos-card" },
+        { label: "Dispositivos", target: "#presencas-dispositivos-card" },
+        { label: "Configuração", target: "#presencas-configuracao-card" }
+      ];
     }
 
     if (!Array.isArray(baseItems)) {
@@ -285,7 +294,8 @@
       cleanMenuKey === "administrativo" ||
       cleanMenuKey === state.ESTRUTURAS_MENU_KEY_V1 ||
       cleanMenuKey === "perfil_de_autorizacao" ||
-      cleanMenuKey === "servicos_e_suporte"
+      cleanMenuKey === "servicos_e_suporte" ||
+      cleanMenuKey === "presencas"
     ) {
       return baseItems;
     }

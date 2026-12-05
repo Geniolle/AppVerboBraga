@@ -1,0 +1,3 @@
+{% if attendance_success %}<p class="profile-success">{{ attendance_success }}</p>{% endif %}
+{% if attendance_error %}<p class="profile-error">{{ attendance_error }}</p>{% endif %}
+{% if not attendance_is_admin %}<p class="empty">Somente o administrador da entidade pode gerir as presenças.</p>{% endif %}

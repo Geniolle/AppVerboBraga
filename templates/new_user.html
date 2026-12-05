@@ -455,6 +455,13 @@
           {% endif %}
         </section>
 
+        {% include "partials/attendance/relatorio.html" %}
+        {% include "partials/attendance/rostos.html" %}
+        {% include "partials/attendance/cultos.html" %}
+        {% include "partials/attendance/consentimentos.html" %}
+        {% include "partials/attendance/dispositivos.html" %}
+        {% include "partials/attendance/configuracao.html" %}
+
         <section id="empresa-card" class="card entity-panel-card" data-menu-scope="administrativo,empresa"{% if initial_menu != 'empresa' and (initial_menu != 'administrativo' or initial_menu_target != '#empresa-card') %}style="display: none;"{% endif %}>
           {% if company_profile_data %}
           <div class="profile-card-header">

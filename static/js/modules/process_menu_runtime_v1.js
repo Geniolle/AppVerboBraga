@@ -300,6 +300,18 @@
       activateMenuTarget("servicos_e_suporte", normalizedHash);
       return;
     }
+    const presencasTargets = [
+      "#presencas-relatorio-card",
+      "#presencas-rostos-card",
+      "#presencas-cultos-card",
+      "#presencas-consentimentos-card",
+      "#presencas-dispositivos-card",
+      "#presencas-configuracao-card"
+    ];
+    if (urlMenuKey === "presencas" && presencasTargets.includes(normalizedHash)) {
+      activateMenuTarget("presencas", normalizedHash);
+      return;
+    }
     if (urlMenuKey !== "administrativo" && state.normalizeAuthorizationProfileTarget(normalizedHash)) {
       activateMenuTarget("perfil_de_autorizacao", normalizedHash);
       return;
