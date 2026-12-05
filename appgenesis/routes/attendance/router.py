@@ -26,6 +26,7 @@ from appgenesis.services.attendance_consent import (
     MemberNotInEntityError,
     add_member_embedding,
     erase_member_attendance_data,
+    get_active_consent,
     get_face_engine,
     grant_consent,
     revoke_consent,
@@ -41,7 +42,12 @@ from appgenesis.services.attendance_face_engine import (
     MultipleFacesError,
     NoFaceError,
 )
-from appgenesis.services.attendance_page import DEVICE_TOKEN_SESSION_KEY, my_member_id, parse_id
+from appgenesis.services.attendance_page import (
+    DEVICE_TOKEN_SESSION_KEY,
+    count_member_embeddings,
+    my_member_id,
+    parse_id,
+)
 from appgenesis.services.attendance_schedule import save_service
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.session import get_current_user, get_session_entity_id
@@ -580,8 +586,11 @@ def _profile_redirect(success: str = "", error: str = "") -> RedirectResponse:
     )
 
 
-def _self_access(request: Request, session: Session) -> tuple[dict, int, int] | RedirectResponse:
-    """Qualquer utilizador sobre o seu proprio membro; o member_id nunca vem do formulario."""
+def _self_access(
+    request: Request, session: Session, *, active_only: bool = True
+) -> tuple[dict, int, int] | RedirectResponse:
+    """Qualquer utilizador sobre o seu proprio membro; o member_id nunca vem do formulario.
+    Revogar aceita vinculo inativo (active_only=False); aceitar exige vinculo ativo."""
     user = get_current_user(request, session)
     if user is None:
         return _login_redirect()
@@ -591,9 +600,13 @@ def _self_access(request: Request, session: Session) -> tuple[dict, int, int] | 
         and get_user_entity_permissions(session, user["id"], user["login_email"], entity_id).get("support_read_only")
     ):
         return _profile_redirect(error="Acesso de suporte: não é possível alterar o consentimento de um membro.")
-    member_id = my_member_id(session, user_id=user["id"], entity_id=entity_id)
+    member_id = my_member_id(session, user_id=user["id"], entity_id=entity_id, active_only=active_only)
     if member_id is None:
-        return _profile_redirect(error="O seu utilizador não está associado a um membro ativo desta entidade.")
+        return _profile_redirect(
+            error="O seu utilizador não está associado a um membro ativo desta entidade."
+            if active_only
+            else "O seu utilizador não está associado a um membro desta entidade."
+        )
     return user, entity_id, member_id
 
 
@@ -633,10 +646,14 @@ async def grant_my_consent_handler(request: Request) -> RedirectResponse:
 @router.post("/users/attendance/my-consent/revoke")
 def revoke_my_consent_handler(request: Request) -> RedirectResponse:
     with SessionLocal() as session:
-        access = _self_access(request, session)
+        access = _self_access(request, session, active_only=False)
         if isinstance(access, RedirectResponse):
             return access
         _, entity_id, member_id = access
+        if get_active_consent(session, entity_id=entity_id, member_id=member_id) is None and not count_member_embeddings(
+            session, entity_id=entity_id, member_id=member_id
+        ):
+            return _profile_redirect(error="Não existe consentimento ativo.")
         revoke_consent(session, entity_id=entity_id, member_id=member_id)
         session.commit()
     return _profile_redirect(success="Consentimento revogado. As suas assinaturas faciais foram apagadas.")

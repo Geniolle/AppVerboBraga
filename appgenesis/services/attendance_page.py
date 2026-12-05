@@ -321,34 +321,52 @@ def build_attendance_page_context(
     return ctx
 
 
-def my_member_id(session: Session, *, user_id: int, entity_id: int | None) -> int | None:
-    """Membro do utilizador com vinculo ativo na entidade; o id vem sempre do utilizador, nunca do formulario."""
+def my_member_id(session: Session, *, user_id: int, entity_id: int | None, active_only: bool = True) -> int | None:
+    """Membro do utilizador vinculado a entidade; o id vem sempre do utilizador, nunca do formulario.
+    active_only=False aceita vinculo inativo: revogar tem de continuar possivel para o ex-membro (RGPD art. 7.3)."""
     if entity_id is None:
         return None
-    return session.scalar(
+    query = (
         select(MemberEntity.member_id)
         .join(User, User.member_id == MemberEntity.member_id)
-        .where(User.id == user_id, MemberEntity.entity_id == entity_id, MemberEntity.status == "active")
+        .where(User.id == user_id, MemberEntity.entity_id == entity_id)
+    )
+    if active_only:
+        query = query.where(MemberEntity.status == "active")
+    return session.scalars(query).first()
+
+
+def count_member_embeddings(session: Session, *, entity_id: int, member_id: int) -> int:
+    return session.scalar(
+        select(func.count()).where(FaceEmbedding.entity_id == entity_id, FaceEmbedding.member_id == member_id)
     )
 
 
 def build_my_consent_context(session: Session, *, entity_id: int | None, user_id: int) -> dict | None:
-    """None quando o bloco nao aparece: modulo desligado, sem termo ou utilizador sem membro ativo na entidade."""
-    cfg = session.get(AttendanceSettings, entity_id) if entity_id is not None else None
-    if cfg is None or not cfg.enabled or not (cfg.consent_term_text or "").strip():
-        return None
-    member_id = my_member_id(session, user_id=user_id, entity_id=entity_id)
+    """mode "full": termo, Aceitar/selfie e Revogar (modulo ligado, termo e vinculo ativo).
+    mode "revoke": so estado e Revogar, sempre que houver consentimento ativo ou assinaturas faciais.
+    None: nada a mostrar."""
+    member_id = my_member_id(session, user_id=user_id, entity_id=entity_id, active_only=False)
     if member_id is None:
         return None
+    cfg = session.get(AttendanceSettings, entity_id)
     consent = get_active_consent(session, entity_id=entity_id, member_id=member_id)
+    embeddings = count_member_embeddings(session, entity_id=entity_id, member_id=member_id)
+    full = (
+        cfg is not None
+        and cfg.enabled
+        and bool((cfg.consent_term_text or "").strip())
+        and my_member_id(session, user_id=user_id, entity_id=entity_id) is not None
+    )
+    if not full and consent is None and not embeddings:
+        return None
     return {
-        "term_text": cfg.consent_term_text.strip(),
-        "term_version": cfg.consent_term_version,
+        "mode": "full" if full else "revoke",
+        "term_text": cfg.consent_term_text.strip() if full else "",
+        "term_version": cfg.consent_term_version if full else None,
         "active": consent is not None,
         "since": _lisbon(consent.granted_at, "%d/%m/%Y") if consent else "",
         "consent_version": consent.term_version if consent else None,
-        "newer_term": consent is not None and consent.term_version < cfg.consent_term_version,
-        "embeddings": session.scalar(
-            select(func.count()).where(FaceEmbedding.entity_id == entity_id, FaceEmbedding.member_id == member_id)
-        ),
+        "newer_term": full and consent is not None and consent.term_version < cfg.consent_term_version,
+        "embeddings": embeddings,
     }

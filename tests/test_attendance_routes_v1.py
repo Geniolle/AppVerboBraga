@@ -756,17 +756,84 @@ def test_member_cannot_target_other_member(env):
         assert s.query(FaceConsent).count() == 1
 
 
+def _embedding(s, member_id: int) -> None:
+    s.add(FaceEmbedding(entity_id=1, member_id=member_id, vector_encrypted=b"v", model_version="sface", source="cadastro"))
+
+
 def test_member_revoke_deletes_embeddings(env):
     _as_member(env)
     with env.factory() as s:
         s.add(FaceConsent(entity_id=1, member_id=1, term_version=1, source="admin", granted_by_user_id=10))
+        _embedding(s, 1)
         s.commit()
     _profile_query(_my_consent(env, b"selfie"))
+    with env.factory() as s:
+        assert s.query(FaceEmbedding).filter_by(member_id=2).count() == 1
     q = _profile_query(env.client.post("/users/attendance/my-consent/revoke", data={"member_id": "1"}))
     assert q["attendance_success"] == ["Consentimento revogado. As suas assinaturas faciais foram apagadas."]
     with env.factory() as s:
         assert s.query(FaceConsent).filter_by(member_id=2).one().revoked_at is not None
         assert s.query(FaceConsent).filter_by(member_id=1).one().revoked_at is None
+        assert s.query(FaceEmbedding).filter_by(member_id=2).count() == 0
+        assert s.query(FaceEmbedding).filter_by(member_id=1).count() == 1
+
+
+def test_revoke_with_nothing_shows_neutral_message(env):
+    _as_member(env)
+    q = _profile_query(env.client.post("/users/attendance/my-consent/revoke"))
+    assert q["attendance_error"] == ["Não existe consentimento ativo."]
+    assert "attendance_success" not in q
+
+
+def test_inactive_link_can_revoke_but_not_accept(env):
+    _as_member(env)
+    with env.factory() as s:
+        s.query(MemberEntity).filter_by(member_id=2, entity_id=1).one().status = "inactive"
+        s.add(FaceConsent(entity_id=1, member_id=2, term_version=1, source="self", granted_by_user_id=20))
+        _embedding(s, 2)
+        s.commit()
+        ctx = _my_ctx(s)
+    assert ctx["mode"] == "revoke"
+    html = _render_my(ctx)
+    assert "/users/attendance/my-consent/revoke" in html and 'action="/users/attendance/my-consent"' not in html
+    assert "membro ativo" in _profile_query(_my_consent(env))["attendance_error"][0]
+    q = _profile_query(env.client.post("/users/attendance/my-consent/revoke"))
+    assert q["attendance_success"] == ["Consentimento revogado. As suas assinaturas faciais foram apagadas."]
+    with env.factory() as s:
+        assert s.query(FaceConsent).one().revoked_at is not None
+        assert s.query(FaceEmbedding).count() == 0
+        assert _my_ctx(s) is None
+    from appgenesis.web.templates import templates
+
+    message_only = templates.get_template("partials/attendance/meu_perfil_consentimento.html").render(
+        attendance_my_consent=None, initial_menu="meu_perfil", attendance_success=q["attendance_success"][0],
+        attendance_error="",
+    )
+    assert "Consentimento revogado." in message_only and "/my-consent/revoke" not in message_only
+
+
+@pytest.mark.parametrize("enabled,term", [(False, "Termo v1"), (True, "  ")])
+def test_revoke_only_block_when_module_off_or_term_blank(env, enabled, term):
+    _as_member(env, enabled=enabled)
+    with env.factory() as s:
+        cfg = s.get(AttendanceSettings, 1)
+        cfg.consent_term_text = term
+        s.commit()
+        assert _my_ctx(s) is None
+        _embedding(s, 2)  # assinaturas sem consentimento ativo tambem dao direito a revogar
+        s.commit()
+        assert _my_ctx(s)["mode"] == "revoke"
+        s.add(FaceConsent(entity_id=1, member_id=2, term_version=1, source="self", granted_by_user_id=20))
+        s.commit()
+        ctx = _my_ctx(s)
+    assert (ctx["mode"], ctx["active"], ctx["embeddings"]) == ("revoke", True, 1)
+    html = _render_my(ctx)
+    assert "/users/attendance/my-consent/revoke" in html and 'data-appgenesis-confirm="1"' in html
+    assert 'action="/users/attendance/my-consent"' not in html and 'type="file"' not in html
+    assert "Termo v1" not in html
+    q = _profile_query(env.client.post("/users/attendance/my-consent/revoke"))
+    assert q["attendance_success"] == ["Consentimento revogado. As suas assinaturas faciais foram apagadas."]
+    with env.factory() as s:
         assert s.query(FaceEmbedding).count() == 0
 
 
@@ -837,8 +904,9 @@ def test_block_hidden_when_module_disabled(env):
         html = _render_my(ctx)
         assert "/my-consent/revoke" in html and 'data-appgenesis-confirm="1"' in html
         assert "versão mais recente" in html
+        assert ctx["mode"] == "full"
         cfg.consent_term_text = "  "
         s.commit()
-        assert _my_ctx(s) is None
+        assert _my_ctx(s)["mode"] == "revoke"
     template = (Path(__file__).resolve().parents[1] / "templates/new_user.html").read_text(encoding="utf-8")
     assert '{% include "partials/attendance/meu_perfil_consentimento.html" %}' in template
