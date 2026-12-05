@@ -1106,7 +1106,7 @@
               {# Funcoes atribuidas a este utilizador: substituem a regra do Perfil no sistema (ver access_filter). #}
               <input type="hidden" name="user_function_keys_present" value="1">
               {{ render_admin_subprocess_profile_multi(
-                {"key": "user_functions", "input_name": "user_function_keys", "label": "Funções administrativas", "required": false, "css_class": "user-functions-multi-v1", "options": user_function_options},
+                {"key": "user_functions", "input_name": "user_function_keys", "label": "Perfil de autorização", "required": false, "css_class": "user-functions-multi-v1", "options": user_function_options},
                 user_function_selected,
                 all_option=false,
                 item_label="função",
