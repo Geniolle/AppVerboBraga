@@ -11,9 +11,10 @@
       </label>
       <label>Responsáveis do alerta
         <select name="alert_member_ids" multiple size="6">
-          {% for member in attendance_members %}<option value="{{ member.id }}"{% if member.id in cfg.alert_member_ids %} selected{% endif %}>{{ member.name }} ({{ member.email }})</option>{% endfor %}
+          {% for member in attendance_alert_candidates %}<option value="{{ member.id }}"{% if member.id in cfg.alert_member_ids %} selected{% endif %}>{{ member.name }} ({{ member.email }})</option>{% endfor %}
         </select>
       </label>
+      <p class="field-help">Só administradores da entidade: o alerta leva um link para o relatório.</p>
       <label>Termo de consentimento
         <textarea name="consent_term_text" rows="8" maxlength="20000">{{ cfg.consent_term_text }}</textarea>
       </label>

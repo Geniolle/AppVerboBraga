@@ -32,6 +32,7 @@ from appgenesis.services.attendance_consent import (
     revoke_consent,
     update_consent_term,
 )
+from appgenesis.services.attendance_alerts import entity_admin_member_ids
 from appgenesis.services.attendance_crypto import AttendanceKeyMissingError
 from appgenesis.services.attendance_devices import create_device, revoke_device
 from appgenesis.services.attendance_open_faces import associate_open_face, ignore_open_face
@@ -263,15 +264,15 @@ def save_settings_handler(
                 CONFIGURACAO, error=f"O número de cultos seguidos tem de estar entre 1 e {MAX_ABSENCE_STREAK}."
             )
         wanted = {v for v in map(parse_id, alert_member_ids) if v is not None}
-        alert_ids = sorted(
-            session.scalars(
-                select(MemberEntity.member_id).where(
-                    MemberEntity.entity_id == entity_id,
-                    MemberEntity.status == "active",
-                    MemberEntity.member_id.in_(wanted),
-                )
+        active = session.scalars(
+            select(MemberEntity.member_id).where(
+                MemberEntity.entity_id == entity_id,
+                MemberEntity.status == "active",
+                MemberEntity.member_id.in_(wanted),
             )
-        ) if wanted else []
+        ).all() if wanted else []
+        # So admins da entidade: o alerta leva um link para o relatorio, que so eles conseguem abrir.
+        alert_ids = sorted(entity_admin_member_ids(session, entity_id=entity_id, member_ids=active))
         cfg = session.get(AttendanceSettings, entity_id)
         if cfg is None:
             cfg = AttendanceSettings(entity_id=entity_id, consent_term_text="", consent_term_version=0)

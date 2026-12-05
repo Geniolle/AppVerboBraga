@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 
-from appgenesis.models import Base, Entity
+from appgenesis.models import Base, Entity, User
 from appgenesis.models.attendance import (
     AttendanceOccurrence,
     AttendanceRecord,
@@ -137,6 +137,10 @@ def _alert_setup(db, monkeypatch, template="tpl"):
     _member(db, 1)
     _member(db, 2, phone="912000111")
     _member(db, 3, phone="")
+    monkeypatch.setattr(attendance_alerts, "is_entity_admin_v1", lambda s, uid, email, eid: True)
+    for mid in (1, 2, 3):  # destinatarios do alerta tem de ser admins da entidade
+        db.add(User(id=100 + mid, member_id=mid, login_email=f"m{mid}@x.pt", password_hash="x",
+                    system_type="owner", account_status="active"))
     db.get(AttendanceSettings, 1).alert_member_ids = json.dumps([2, 3])
     db.commit()
     _occ(db, 0)
@@ -159,6 +163,14 @@ def test_alert_never_includes_member_names(db, monkeypatch):
     assert not any(f"Nome{i}" in p for p in params for i in (1, 2, 3))
     db.refresh(cur)
     assert cur.status == "concluido" and cur.alert_sent_at is not None
+
+
+def test_alert_skips_recipient_no_longer_admin(db, monkeypatch):
+    cur = _alert_setup(db, monkeypatch)
+    db.get(User, 102).system_type = "default"
+    db.commit()
+    fake = lambda *a: pytest.fail("não devia enviar")  # noqa: E731
+    assert attendance_alerts.send_absence_alert(db, entity_id=1, occurrence_id=cur.id, send=fake) == 0
 
 
 def test_alert_sent_once(db, monkeypatch):

@@ -22,6 +22,7 @@ from appgenesis.models.attendance import (
 )
 from appgenesis.models.member import Member, MemberEntity
 from appgenesis.models.user import User
+from appgenesis.services.attendance_alerts import entity_admin_member_ids
 from appgenesis.services.attendance_consent import get_active_consent
 from appgenesis.services.attendance_crypto import AttendanceKeyMissingError
 from appgenesis.services.attendance_open_faces import list_open_faces
@@ -258,6 +259,7 @@ def build_attendance_context(
             .order_by(Member.full_name, Member.email)
         )
     ]
+    alert_admins = entity_admin_member_ids(session, entity_id=entity_id, member_ids=[m["id"] for m in members])
     edit_service = next((s for s in services if str(s["id"]) == str(edit_service_id or "").strip()), None)
     return {
         "attendance_is_admin": True,
@@ -272,6 +274,7 @@ def build_attendance_context(
         "attendance_edit_service": edit_service,
         "attendance_devices": devices,
         "attendance_members": members,
+        "attendance_alert_candidates": [m for m in members if m["id"] in alert_admins],
         "attendance_former_members": _former_members(session, entity_id, consented, embeddings),
         "attendance_weekdays": WEEKDAYS,
         "attendance_report_built": include_report,

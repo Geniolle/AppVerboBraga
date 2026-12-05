@@ -127,6 +127,15 @@ def test_save_service_validation_and_update(db):
         save_service(db, entity_id=2, data={**_svc(), "id": svc.id})
 
 
+def test_capture_end_at_most_30_min_after_service_end(db):
+    late = _svc(start_time=time(10, 0), end_time=time(12, 0), capture_start=time(9, 45), capture_end=time(12, 31))
+    with pytest.raises(ValueError, match="30 minutos"):
+        save_service(db, entity_id=1, data=late)
+    ok = save_service(db, entity_id=1, data={**late, "capture_end": time(12, 30)})
+    with pytest.raises(ValueError, match="30 minutos"):
+        save_service(db, entity_id=1, data={"id": ok.id, "end_time": time(11, 0)})
+
+
 def test_ensure_refreshes_future_open_occurrence_after_edit(db):
     svc = save_service(db, entity_id=1, data=_svc(cs=(9, 30), ce=(10, 30)))
     ensure_occurrences_for_date(db, entity_id=1, day=SUNDAY)

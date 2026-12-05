@@ -30,7 +30,7 @@ from appgenesis.models.attendance import (
     OpenFace,
 )
 from appgenesis.models.member import Member, MemberEntity
-from appgenesis.services import attendance_crypto
+from appgenesis.services import attendance_alerts, attendance_crypto
 from appgenesis.services.attendance_face_engine import MultipleFacesError, NoFaceError
 from appgenesis.services.attendance_open_faces import store_open_face
 from appgenesis.services import attendance_page
@@ -86,7 +86,8 @@ def env(monkeypatch):
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
     _seed(factory)
-    state = {"user": dict(USER), "entity_id": 1, "is_admin": True, "read_only": False, "engine": FakeEngine()}
+    state = {"user": dict(USER), "entity_id": 1, "is_admin": True, "read_only": False, "engine": FakeEngine(),
+             "admin_user_ids": set()}
     monkeypatch.setattr(router_module, "SessionLocal", factory)
     monkeypatch.setattr(router_module, "get_current_user", lambda request, session: state["user"])
     monkeypatch.setattr(router_module, "get_session_entity_id", lambda request: state["entity_id"])
@@ -97,6 +98,9 @@ def env(monkeypatch):
         lambda session, uid, email, eid: {"support_read_only": state["read_only"]},
     )
     monkeypatch.setattr(router_module, "get_face_engine", lambda: state["engine"])
+    monkeypatch.setattr(
+        attendance_alerts, "is_entity_admin_v1", lambda session, uid, email, eid: uid in state["admin_user_ids"]
+    )
 
     app = FastAPI()
     app.add_middleware(SessionMiddleware, secret_key="test")
@@ -114,6 +118,16 @@ def env(monkeypatch):
     client = TestClient(app, follow_redirects=False)
     yield type("E", (), {"client": client, "factory": factory, "state": state})
     engine.dispose()
+
+
+def _admins(env, *member_ids: int) -> None:
+    """Da a cada membro um utilizador admin da entidade (os unicos destinatarios validos do alerta)."""
+    with env.factory() as s:
+        for mid in member_ids:
+            s.add(User(id=100 + mid, member_id=mid, login_email=f"m{mid}@x.pt", password_hash="x",
+                       system_type="owner", account_status="active"))
+            env.state["admin_user_ids"].add(100 + mid)
+        s.commit()
 
 
 def _query(response) -> dict[str, list[str]]:
@@ -259,6 +273,7 @@ def test_consent_without_term_is_refused(env):
 
 
 def test_settings_term_edit_bumps_version(env):
+    _admins(env, 2)
     base = {"enabled": "1", "absence_streak_threshold": "3", "alert_member_ids": ["2", "3"]}
     q = _query(env.client.post("/users/attendance/settings", data={**base, "consent_term_text": "Termo v1"}))
     assert q["attendance_success"] == ["Configuração guardada."]
@@ -274,6 +289,29 @@ def test_settings_term_edit_bumps_version(env):
         assert (cfg.consent_term_text, cfg.consent_term_version) == ("Termo v2", 2)
     q = _query(env.client.post("/users/attendance/settings", data={**base, "absence_streak_threshold": "0"}))
     assert "attendance_error" in q
+
+
+def test_alert_recipients_only_entity_admins(env):
+    _admins(env, 1, 2)
+    with env.factory() as s:
+        s.add_all([Member(id=5, full_name="Sem admin", primary_phone="1", email="m5@x.pt"),
+                   Member(id=6, full_name="Utilizador comum", primary_phone="1", email="m6@x.pt")])
+        s.flush()
+        s.add_all([MemberEntity(member_id=5, entity_id=1, status="active"),
+                   MemberEntity(member_id=6, entity_id=1, status="active"),
+                   User(id=106, member_id=6, login_email="m6@x.pt", password_hash="x", system_type="default",
+                        account_status="active")])
+        s.commit()
+    env.state["admin_user_ids"].add(106)  # mesmo que a verificacao de menu passasse, 'default' nunca e admin
+    env.state["admin_user_ids"].discard(102)  # owner sem o menu Administrativo nesta entidade
+    data = {"enabled": "1", "absence_streak_threshold": "2", "alert_member_ids": ["1", "2", "5", "6"]}
+    _query(env.client.post("/users/attendance/settings", data=data))
+    with env.factory() as s:
+        assert s.get(AttendanceSettings, 1).alert_member_ids == "[1]"
+        ctx = build_attendance_context(s, entity_id=1, is_admin=True)
+    assert [m["id"] for m in ctx["attendance_alert_candidates"]] == [1]
+    html = _render(ctx, "configuracao", target="#presencas-configuracao-card")
+    assert '<option value="1"' in html and "Carla" not in html and "Sem admin" not in html
 
 
 def test_settings_row_created_lazily(env):
@@ -568,7 +606,27 @@ def test_report_shows_open_faces_count_and_flagged(env):
     assert "/associate" not in read_only and "/ignore" not in read_only
 
 
+SILENT_WARNING = "Nenhuma deteção neste culto: verifique a câmara e o agente."
+
+
+def test_report_warns_when_occurrence_has_no_detections(env):
+    with env.factory() as s:
+        silent = _occurrence(s, days_ago=7)
+        service_id = s.get(AttendanceOccurrence, silent).service_id
+        detected = _occurrence(s, days_ago=0, service_id=service_id)
+        s.add(AttendanceRecord(entity_id=1, occurrence_id=detected, member_id=1, source="facial",
+                               detected_at=datetime.now(timezone.utc)))
+        live = _occurrence(s, days_ago=-7, status="aberto", service_id=service_id)
+        s.commit()
+        ctx = {o: build_attendance_context(s, entity_id=1, is_admin=True, occurrence_id=str(o))
+               for o in (silent, detected, live)}
+    assert SILENT_WARNING in _render(ctx[silent], "relatorio")
+    assert SILENT_WARNING not in _render(ctx[detected], "relatorio")
+    assert SILENT_WARNING not in _render(ctx[live], "relatorio")  # captura ainda a decorrer
+
+
 def test_service_name_length_and_numeric_ids_never_500(env):
+    _admins(env, 1)
     data = {"name": "x" * 121, "weekday": "6", "service_date": "", "start_time": "10:00",
             "end_time": "12:00", "capture_start": "09:45", "capture_end": "12:00"}
     q = _query(env.client.post("/users/attendance/services", data=data))
@@ -910,3 +968,34 @@ def test_block_hidden_when_module_disabled(env):
         assert _my_ctx(s)["mode"] == "revoke"
     template = (Path(__file__).resolve().parents[1] / "templates/new_user.html").read_text(encoding="utf-8")
     assert '{% include "partials/attendance/meu_perfil_consentimento.html" %}' in template
+
+
+def test_partials_form_controls_have_accessible_names():
+    from html.parser import HTMLParser
+
+    class Controls(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.depth, self.ids_for, self.unnamed = 0, set(), []
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if tag == "label":
+                self.depth += 1
+                if a.get("for"):
+                    self.ids_for.add(a["for"])
+            elif tag in ("input", "select", "textarea") and a.get("type") != "hidden":
+                assert "placeholder" not in a, a
+                if not (self.depth or a.get("aria-label") or a.get("aria-labelledby")):
+                    self.unnamed.append((tag, a))
+
+        def handle_endtag(self, tag):
+            if tag == "label":
+                self.depth -= 1
+
+    root = Path(__file__).resolve().parents[1] / "templates/partials/attendance"
+    for partial in sorted(root.glob("*.html")):
+        parser = Controls()
+        parser.feed(partial.read_text(encoding="utf-8"))
+        missing = [c for c in parser.unnamed if c[1].get("id") not in parser.ids_for]
+        assert missing == [], (partial.name, missing)

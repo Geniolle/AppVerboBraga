@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from appgenesis.models.attendance import AttendanceOccurrence, AttendanceService
 
 LISBON = ZoneInfo("Europe/Lisbon")
+MAX_CAPTURE_AFTER_END = timedelta(minutes=30)
 
 _FIELDS = ("name", "weekday", "service_date", "start_time", "end_time", "capture_start", "capture_end", "active")
 
@@ -52,6 +53,9 @@ def save_service(session: Session, *, entity_id: int, data: dict) -> AttendanceS
         raise ValueError("A hora de início tem de ser anterior à hora de fim.")
     if merged["capture_start"] >= merged["capture_end"]:
         raise ValueError("O início da captura tem de ser anterior ao fim da captura.")
+    # A revisao abre 30 min apos o fim do culto: captura mais tardia ficaria fora do relatorio.
+    if datetime.combine(date.min, merged["capture_end"]) > datetime.combine(date.min, merged["end_time"]) + MAX_CAPTURE_AFTER_END:
+        raise ValueError("O fim da captura não pode passar mais de 30 minutos do fim do culto.")
 
     values["name"] = name
     if row is None:
