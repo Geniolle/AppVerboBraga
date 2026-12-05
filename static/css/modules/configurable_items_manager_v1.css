@@ -842,8 +842,53 @@ button.action-btn.configurable-items-create-trigger-v1 {
   text-align: left;
 }
 
+.process-field-layout-head-v1 {
+  display: block;
+  width: 100%;
+}
+
+.process-field-layout-title-v1 {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #313845;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .process-field-layout-details-v1 {
   width: 100%;
+}
+
+.process-field-layout-toggle-v1 {
+  display: inline-block;
+  list-style: none;
+  cursor: pointer;
+  color: #0a6ed1;
+  font-size: 13px;
+  font-weight: 500;
+  user-select: none;
+}
+
+.process-field-layout-toggle-v1::-webkit-details-marker {
+  display: none;
+}
+
+.process-field-layout-hide-v1 {
+  display: none;
+}
+
+.process-field-layout-details-v1[open] .process-field-layout-show-v1 {
+  display: none;
+}
+
+.process-field-layout-details-v1[open] .process-field-layout-hide-v1 {
+  display: inline;
+}
+
+.process-field-layout-body-v1 {
+  padding-top: 10px;
 }
 
 .process-field-layout-editor-v1 .field {
