@@ -57,15 +57,15 @@
   }
 }
 
-/* Agenda: grade de 12 colunas. A largura de cada campo vem da Ocupacao da linha (06_dynamic_process_card.js). */
-#dynamic-process-edit-form[data-menu-key="agenda"] .personal-grid {
+/* Processos: grade de 12 colunas para todos. A largura de cada campo vem da Ocupacao da linha (06_dynamic_process_card.js). */
+#dynamic-process-edit-form.profile-edit-form .personal-grid {
   grid-template-columns: repeat(12, minmax(0, 1fr));
 }
 @media (max-width: 720px) {
-  #dynamic-process-edit-form[data-menu-key="agenda"] .personal-grid {
+  #dynamic-process-edit-form.profile-edit-form .personal-grid {
     grid-template-columns: 1fr;
   }
-  #dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key] {
+  #dynamic-process-edit-form.profile-edit-form .field[data-process-field-key] {
     grid-column: auto;
   }
 }
@@ -108,24 +108,6 @@
   min-width: 0;
   max-width: none;
   width: 1%;
-}
-
-/* Ensaio: linha 1 com Data, Horario e Responsavel (3 colunas). Campo Musicas ocupa a linha inteira. */
-#dynamic-process-edit-form[data-menu-key="ensaio"] .personal-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-#dynamic-process-edit-form[data-menu-key="ensaio"] .field[data-process-field-key="custom_responsavel"] {
-  grid-column: span 1;
-}
-@media (max-width: 900px) {
-  #dynamic-process-edit-form[data-menu-key="ensaio"] .personal-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 720px) {
-  #dynamic-process-edit-form[data-menu-key="ensaio"] .personal-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Botao "+" para revelar o proximo par de campos (ex.: Musica/Tom no Ensaio). */
@@ -204,41 +186,6 @@
   align-self: flex-start;
 }
 
-/* Musicas: 4 campos por linha; Url ao lado da Versao e o campo mais largo. */
-#dynamic-process-edit-form[data-menu-key="musicas"] .personal-grid {
-  grid-template-columns: minmax(0, 1fr) 135px minmax(0, 1.4fr) minmax(0, 1.6fr);
-}
-#dynamic-process-edit-form[data-menu-key="musicas"] .field[data-process-field-key] {
-  grid-column: span 1;
-}
-@media (max-width: 900px) {
-  #dynamic-process-edit-form[data-menu-key="musicas"] .personal-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 720px) {
-  #dynamic-process-edit-form[data-menu-key="musicas"] .personal-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Musicas: o campo Letra ocupa a linha inteira (linha 2). */
-#dynamic-process-edit-form[data-menu-key="musicas"] .field[data-process-field-key="custom_letra"] {
-  grid-column: 1 / -1;
-}
-
-/* Musicas: linha 3 = Status Projecao | Obsoleta | Comentarios (ocupa o resto da linha). */
-#dynamic-process-edit-form[data-menu-key="musicas"] .field[data-process-field-key="custom_status"] {
-  order: 1;
-}
-#dynamic-process-edit-form[data-menu-key="musicas"] .field[data-process-field-key="custom_obsoleta"] {
-  order: 2;
-}
-#dynamic-process-edit-form[data-menu-key="musicas"] .field[data-process-field-key="custom_comentarios"] {
-  order: 3;
-  grid-column: span 2;
-}
-
 /* Musicas: campo Letra como area de texto de 8 linhas, linha inteira. */
 #dynamic-process-edit-form[data-menu-key="musicas"] textarea[name="process_field__custom_letra"] {
   width: 100%;
@@ -265,11 +212,6 @@
 #dynamic-process-edit-form[data-menu-key="ensaio"] .dynamic-process-row-head-v1,
 #dynamic-process-edit-form[data-menu-key="ensaio"] .dynamic-process-row-v1 {
   grid-template-columns: 250px 250px 250px 36px !important;
-}
-
-/* Ensaio: campo Musicas ocupa a linha inteira (as colunas de Musica/Autor/Tom precisam da largura toda). */
-#dynamic-process-edit-form[data-menu-key="ensaio"] .field[data-process-field-key="custom_musicas"] {
-  grid-column: 1 / -1;
 }
 
 /* Campo rows: nome do sub-campo em cima do campo, alinhado a esquerda (Musica | Autor | Tom). */
@@ -399,50 +341,11 @@
   cursor: default;
 }
 
-/* Ausencias: Data inicio, Data fim, Nome do colaborador e Motivo numa unica linha (Motivo o maior). */
-#dynamic-process-edit-form[data-menu-key="ausencias"] .personal-grid {
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-}
-#dynamic-process-edit-form[data-menu-key="ausencias"] .field[data-process-field-key="custom_data_inicio"],
-#dynamic-process-edit-form[data-menu-key="ausencias"] .field[data-process-field-key="custom_data_fim"] {
-  grid-column: span 2;
-}
-#dynamic-process-edit-form[data-menu-key="ausencias"] .field[data-process-field-key="custom_nome_colaborador"] {
-  grid-column: span 3;
-}
-#dynamic-process-edit-form[data-menu-key="ausencias"] .field[data-process-field-key="custom_motivo"] {
-  grid-column: span 5;
-}
-@media (max-width: 720px) {
-  #dynamic-process-edit-form[data-menu-key="ausencias"] .personal-grid {
-    grid-template-columns: 1fr;
-  }
-  #dynamic-process-edit-form[data-menu-key="ausencias"] .field[data-process-field-key] {
-    grid-column: auto;
-  }
-}
-
 /* Numero calculado a partir de uma data (ex.: Entradas): fechado e cinzento. */
 #dynamic-process-edit-form input.dynamic-process-auto-readonly-v1 {
   background: #e5e7eb;
   color: #6b7280;
   cursor: not-allowed;
-}
-
-/* Entradas: 2 linhas de 4 campos iguais (Dia, Data, Tipo, Numero / Valor, Aux. 1, Aux. 2, Aux. substituto). */
-#dynamic-process-edit-form[data-menu-key="entradas"] .personal-grid {
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-}
-#dynamic-process-edit-form[data-menu-key="entradas"] .field[data-process-field-key] {
-  grid-column: span 3;
-}
-@media (max-width: 720px) {
-  #dynamic-process-edit-form[data-menu-key="entradas"] .personal-grid {
-    grid-template-columns: 1fr;
-  }
-  #dynamic-process-edit-form[data-menu-key="entradas"] .field[data-process-field-key] {
-    grid-column: auto;
-  }
 }
 
 .cidade-combo-v1 {
