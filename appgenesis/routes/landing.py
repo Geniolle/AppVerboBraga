@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -230,4 +232,7 @@ async def eventos_agenda():
             _cache["mtime"] = mtime
         except (OSError, ValueError):
             return JSONResponse(_VAZIO, headers={"Cache-Control": "no-store"})
-    return JSONResponse(_cache["dados"], headers={"Cache-Control": "public, max-age=300"})
+    # Filtra no serviço: o ficheiro só é regenerado pelo timer diário e pode ficar desatualizado.
+    hoje = datetime.now(ZoneInfo("Europe/Lisbon")).date().isoformat()
+    futuros = [e for e in _cache["dados"].get("eventos", []) if e.get("data", "") >= hoje]
+    return JSONResponse({**_cache["dados"], "eventos": futuros}, headers={"Cache-Control": "public, max-age=300"})
