@@ -49,6 +49,7 @@ function fitFillRowFieldsV1(gridEl) {
 // Linha inteira fica na linha do campo; Linha sozinha ocupa uma linha propria (quebras ficam na mesma linha).
 const PROCESS_ROW_DEFAULT_SIZE_V1 = 3;
 const PROCESS_ROW_TRACKS_V1 = 12;
+const PROCESS_ROW_FIXED_MENU_KEYS_V1 = new Set(["ausencias", "entradas", "ensaio", "musicas"]);
 
 function applyProcessRowSizesV1(gridEl) {
   if (!gridEl) {
@@ -66,7 +67,7 @@ function applyProcessRowSizesV1(gridEl) {
   const formEl = gridEl.closest("[data-menu-key]");
   const menuKey = formEl ? String(formEl.dataset.menuKey || "") : "";
   const narrow = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 720px)").matches;
-  if (!scopeEl || !menuKey || narrow) {
+  if (!scopeEl || !menuKey || narrow || PROCESS_ROW_FIXED_MENU_KEYS_V1.has(menuKey)) {
     return;
   }
   const isFillRow = (el) => el.classList.contains("process-field-fill-row-v1");
