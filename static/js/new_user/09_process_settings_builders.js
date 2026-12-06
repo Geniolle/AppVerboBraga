@@ -178,6 +178,7 @@ function setupProcessAdditionalFieldsBuilder() {
   if (!Array.isArray(fieldTypes) || !fieldTypes.length) {
     fieldTypes = [
       { key: "text", label: "Texto" },
+      { key: "nome", label: "Nome" },
       { key: "number", label: "Número" },
       { key: "email", label: "Email" },
       { key: "phone", label: "Telefone" },
@@ -199,7 +200,7 @@ function setupProcessAdditionalFieldsBuilder() {
     return;
   }
 
-  const sizedTypes = new Set(["text", "number", "email", "phone"]);
+  const sizedTypes = new Set(["text", "nome", "number", "email", "phone"]);
   let additionalFieldsPageSize = Number.parseInt(pageSizeEl ? pageSizeEl.value : "5", 10) || 5;
   let additionalFieldsCurrentPage = 1;
 
@@ -529,7 +530,7 @@ function setupProcessAdditionalFieldsManagerV2() {
   let tempIndex = 1;
   let currentPage = 1;
   let pageSize = Number.parseInt(pageSizeEl.value, 10) || 5;
-  const sizedTypes = new Set(["text", "number", "email", "phone"]);
+  const sizedTypes = new Set(["text", "nome", "number", "email", "phone"]);
 
   try {
     fieldTypes = JSON.parse(fieldTypesRaw);

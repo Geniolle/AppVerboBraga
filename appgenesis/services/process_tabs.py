@@ -4,10 +4,10 @@ from typing import Any
 _SYSTEM_HARDCODED_PROCESS_KEYS: frozenset[str] = frozenset({"administrativo", "sessoes"})
 
 _SUPPORTED_RENDER_FIELD_TYPES_V1: frozenset[str] = frozenset(
-    {"text", "number", "email", "phone", "date", "time", "flag", "header", "list"}
+    {"text", "nome", "number", "email", "phone", "date", "time", "flag", "header", "list"}
 )
 _TEXTUAL_RENDER_FIELD_TYPES_V1: frozenset[str] = frozenset(
-    {"text", "number", "email", "phone"}
+    {"text", "nome", "number", "email", "phone"}
 )
 
 

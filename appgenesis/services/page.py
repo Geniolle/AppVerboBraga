@@ -969,13 +969,13 @@ def get_page_data(
                 profile_personal_duplicate_custom_keys.add(clean_key)
                 continue
             field_type = str(custom_field.get("field_type") or "text").strip().lower()
-            if field_type not in {"text", "number", "email", "phone", "date", "time", "flag", "header", "list"}:
+            if field_type not in {"text", "nome", "number", "email", "phone", "date", "time", "flag", "header", "list"}:
                 field_type = "text"
             try:
                 parsed_size = int(str(custom_field.get("size") or "").strip())
             except (TypeError, ValueError):
                 parsed_size = 30
-            if field_type in {"text", "number", "email", "phone"}:
+            if field_type in {"text", "nome", "number", "email", "phone"}:
                 field_size: int | None = max(1, min(parsed_size, 255))
             else:
                 field_size = None

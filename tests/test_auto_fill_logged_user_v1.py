@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_auto_fill_is_kept_for_text_fields_only():
     fields = normalize_menu_process_additional_fields([
-        {"key": "custom_nome_colaborador", "label": "Nome do colaborador", "field_type": "text", "auto_fill": "utilizador_logado"},
+        {"key": "custom_nome_colaborador", "label": "Nome do colaborador", "field_type": "nome", "auto_fill": "utilizador_logado"},
         {"key": "custom_data", "label": "Data", "field_type": "date", "auto_fill": "utilizador_logado"},
         {"key": "custom_outro", "label": "Outro", "field_type": "text", "auto_fill": "qualquer"},
     ])

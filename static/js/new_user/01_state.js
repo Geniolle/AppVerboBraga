@@ -169,8 +169,8 @@ const dynamicProcessDataByMenu = appGenesisProcessMenuConfigBuilderV1
 const selectedDynamicSectionByMenu = appGenesisProcessMenuConfigBuilderV1
   ? appGenesisProcessMenuConfigBuilderV1.selectedDynamicSectionByMenu
   : {};
-const processTextualTypes = new Set(["text", "number", "email", "phone"]);
-const processSupportedTypes = new Set(["text", "number", "email", "phone", "date", "time", "flag", "list", "rows", "longtext"]);
+const processTextualTypes = new Set(["text", "nome", "number", "email", "phone"]);
+const processSupportedTypes = new Set(["text", "nome", "number", "email", "phone", "date", "time", "flag", "list", "rows", "longtext"]);
 const processSubsequentOperators = new Set(["equals", "not_equals", "is_empty", "is_not_empty"]);
 
 

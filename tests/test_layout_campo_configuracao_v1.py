@@ -27,7 +27,7 @@ def test_normalizador_aceita_negativos_so_em_numero_e_bloqueio_so_com_auto_fill(
     raw = [
         {"key": "custom_qtd", "label": "Quantidade", "field_type": "number", "allow_negative": True},
         {"key": "custom_txt", "label": "Texto", "field_type": "text", "allow_negative": True},
-        {"key": "custom_resp", "label": "Responsavel", "field_type": "text", "auto_fill": "utilizador_logado", "auto_fill_editable": True},
+        {"key": "custom_resp", "label": "Responsavel", "field_type": "nome", "auto_fill": "utilizador_logado", "auto_fill_editable": True},
         {"key": "custom_outro", "label": "Outro", "field_type": "text", "auto_fill_editable": True},
     ]
     out = {f["key"]: f for f in normalize_menu_process_additional_fields(raw)}
@@ -106,7 +106,7 @@ def test_guardar_campos_adicionais_preserva_layout_gravado():
 
     cfg = {
         "additional_fields": [
-            {"key": "custom_responsavel", "label": "Responsável", "field_type": "text", "auto_fill": "utilizador_logado"},
+            {"key": "custom_responsavel", "label": "Responsável", "field_type": "nome", "auto_fill": "utilizador_logado"},
             {"key": "custom_resolucao_do_incidente", "label": "Resolução", "field_type": "text", "state_after": True},
             {"key": "custom_houve_algum_problema", "label": "Informar", "field_type": "flag", "keep_order": True},
         ]
@@ -130,7 +130,7 @@ def test_guardar_campos_adicionais_preserva_layout_gravado():
         svc.SIDEBAR_MENU_ADDITIONAL_FIELDS_PROTECTED_KEYS = set()
         session = sessionmaker(bind=engine)()
         posted = [
-            {"key": "custom_responsavel", "label": "Responsável", "field_type": "text"},
+            {"key": "custom_responsavel", "label": "Responsável", "field_type": "nome"},
             {"key": "custom_resolucao_do_incidente", "label": "Resolução", "field_type": "text"},
             {"key": "custom_houve_algum_problema", "label": "Informar", "field_type": "flag"},
         ]

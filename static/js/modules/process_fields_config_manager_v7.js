@@ -151,7 +151,7 @@
 
   // Preenchimento automatico permitido por tipo de campo (Texto -> utilizador, Numero -> entidade).
   const AUTO_FILL_OPCOES_POR_TIPO_V1 = {
-    text: [{ value: "utilizador_logado", label: "Utilizador logado (Texto)" }],
+    nome: [{ value: "utilizador_logado", label: "Utilizador logado (Nome)" }],
     number: [{ value: "entidade_logada", label: "Nº da entidade logada (Número)" }]
   };
 

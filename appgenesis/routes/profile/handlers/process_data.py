@@ -64,8 +64,8 @@ from appgenesis.routes.profile.handlers.profile_common import (
     _normalize_process_state,
 )
 
-PROCESS_FIELD_TYPES = {"text", "number", "email", "phone", "date", "flag", "list", "rows", "longtext"}
-PROCESS_TEXTUAL_FIELD_TYPES = {"text", "number", "email", "phone"}
+PROCESS_FIELD_TYPES = {"text", "nome", "number", "email", "phone", "date", "flag", "list", "rows", "longtext"}
+PROCESS_TEXTUAL_FIELD_TYPES = {"text", "nome", "number", "email", "phone"}
 PROCESS_DEFAULT_FIELD_TYPE = "text"
 
 def _normalize_process_field_type(raw_field_type: Any) -> str:

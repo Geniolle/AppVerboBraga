@@ -650,7 +650,7 @@ PROCESS_FIELD_LAYOUT_KEYS_V1 = (
 )
 
 LAYOUT_AUTO_FILL_BY_TYPE_V1 = {
-    "text": AUTO_FILL_LOGGED_USER_V1,
+    "nome": AUTO_FILL_LOGGED_USER_V1,
     "number": AUTO_FILL_LOGGED_ENTITY_V1,
 }
 
@@ -1033,7 +1033,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         if item_type == "rows":
             normalized_item["row_fields"] = _normalize_row_fields_v1(raw_item.get("row_fields"))
 
-        if str(raw_item.get("text_format") or "").strip().lower() == "sentence" and item_type in {"text", "longtext"}:
+        if str(raw_item.get("text_format") or "").strip().lower() == "sentence" and item_type in {"text", "nome", "longtext"}:
             normalized_item["text_format"] = "sentence"
 
         capitalize_words = [
@@ -1041,7 +1041,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             for word in (raw_item.get("capitalize_words") or [])
             if str(word or "").strip()
         ]
-        if capitalize_words and item_type in {"text", "longtext"}:
+        if capitalize_words and item_type in {"text", "nome", "longtext"}:
             normalized_item["capitalize_words"] = capitalize_words
 
         # Layout do formulario por campo: largura compacta e Estado logo depois deste campo.
@@ -1068,7 +1068,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             normalized_item["open_link"] = True
 
         # Campo preenchido com o nome do utilizador logado, so leitura (ex.: Ausencias > Nome do colaborador).
-        if item_type == "text" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_USER_V1:
+        if item_type == "nome" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_USER_V1:
             normalized_item["auto_fill"] = AUTO_FILL_LOGGED_USER_V1
         # Numero: preenchido com o Nº da entidade logada.
         if item_type == "number" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_ENTITY_V1:

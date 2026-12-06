@@ -5,7 +5,7 @@ from appgenesis.services.process_settings.additional_field_service import (
 
 def test_normalizador_completo_mantem_chaves_de_layout():
     raw = [
-        {"key": "custom_responsavel", "label": "Responsável", "field_type": "text", "auto_fill": "utilizador_logado"},
+        {"key": "custom_responsavel", "label": "Responsável", "field_type": "nome", "auto_fill": "utilizador_logado"},
         {"key": "custom_houve_algum_problema", "label": "Informar incidente na aula", "field_type": "flag", "keep_order": True},
         {"key": "custom_resolucao_do_incidente", "label": "Resolução do incidente", "field_type": "text", "state_after": True},
         {"key": "custom_n_da_entidade", "label": "Nº da entidade", "field_type": "number", "auto_fill": "entidade_logada"},

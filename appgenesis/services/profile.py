@@ -22,7 +22,7 @@ PROCESS_SUBSEQUENT_ALLOWED_OPERATORS = {
     "is_empty",
     "is_not_empty",
 }
-PROCESS_QUANTITY_ALLOWED_FIELD_TYPES = {"text", "number", "email", "phone", "date", "flag", "list"}
+PROCESS_QUANTITY_ALLOWED_FIELD_TYPES = {"text", "nome", "number", "email", "phone", "date", "flag", "list"}
 
 
 def _normalize_process_rule_lookup_text(raw_value: Any) -> str:
