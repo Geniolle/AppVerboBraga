@@ -131,7 +131,6 @@
       layoutOccupation: form.querySelector("[data-process-field-layout-occupation]"),
       layoutRowSize: form.querySelector("[data-process-field-layout-row-size]"),
       layoutAutoFill: form.querySelector("[data-process-field-layout-auto-fill]"),
-      layoutAutoFillEditable: form.querySelector("[data-process-field-layout-auto-fill-editable]"),
       layoutAllowNegative: form.querySelector("[data-process-field-layout-allow-negative]"),
       layoutKeepOrder: form.querySelector("[data-process-field-layout-keep-order]")
     };
@@ -199,10 +198,8 @@
     elements.layoutOccupation.value = entry && entry.occupation ? entry.occupation : "normal";
     elements.layoutRowSize.value = entry && entry.row_size ? String(entry.row_size) : "";
     elements.layoutAutoFill.value = entry ? entry.auto_fill || "" : "";
-    elements.layoutAutoFillEditable.checked = Boolean(entry && entry.auto_fill_editable);
     elements.layoutAllowNegative.checked = Boolean(entry && entry.allow_negative);
     elements.layoutKeepOrder.checked = Boolean(entry && entry.keep_order);
-    atualizarEditavelAutoFill_v7(elements);
   }
 
   function capturarLayoutV7(elements) {
@@ -211,7 +208,6 @@
       occupation: elements.layoutOccupation.value,
       rowSize: elements.layoutRowSize.value,
       autoFill: elements.layoutAutoFill.value,
-      autoFillEditable: elements.layoutAutoFillEditable.checked,
       allowNegative: elements.layoutAllowNegative.checked,
       keepOrder: elements.layoutKeepOrder.checked
     };
@@ -229,21 +225,8 @@
     elements.layoutOccupation.value = layout.occupation;
     elements.layoutRowSize.value = layout.rowSize || "";
     elements.layoutAutoFill.value = layout.autoFill;
-    elements.layoutAutoFillEditable.checked = layout.autoFillEditable;
     elements.layoutAllowNegative.checked = layout.allowNegative;
     elements.layoutKeepOrder.checked = layout.keepOrder;
-  }
-
-  // "Permitir editar" so faz sentido com preenchimento automatico escolhido.
-  function atualizarEditavelAutoFill_v7(elements) {
-    const label = elements.layoutAutoFillEditable.closest("label");
-    const temAutoFill = Boolean(elements.layoutAutoFill.value);
-    if (label) {
-      label.style.display = temAutoFill ? "" : "none";
-    }
-    if (!temAutoFill) {
-      elements.layoutAutoFillEditable.checked = false;
-    }
   }
 
   function elementosMinimosValidos_v7(elements) {
@@ -1021,9 +1004,6 @@
     form.__processFieldsConfigElementsV7 = elements;
     elements.editorKey.addEventListener("change", function () {
       sincronizarLayoutEditor_v7(elements);
-    });
-    elements.layoutAutoFill.addEventListener("change", function () {
-      atualizarEditavelAutoFill_v7(elements);
     });
 
     const originalOptions = lerOpcoesOriginais_v7(elements);

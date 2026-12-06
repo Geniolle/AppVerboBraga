@@ -687,13 +687,6 @@ function applyAutoFillLoggedUserV1(formEl) {
     if (!inputEl) {
       return;
     }
-    if (containerEl.dataset.autoFillEditable === "1") {
-      // Editavel: preenche so quando vazio; o utilizador pode alterar.
-      if (!inputEl.value) {
-        inputEl.value = autoValues[containerEl.dataset.autoFill];
-      }
-      return;
-    }
     inputEl.value = autoValues[containerEl.dataset.autoFill];
     inputEl.readOnly = true;
     inputEl.tabIndex = -1;

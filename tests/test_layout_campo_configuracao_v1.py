@@ -27,13 +27,13 @@ def test_normalizador_aceita_negativos_so_em_numero_e_bloqueio_so_com_auto_fill(
     raw = [
         {"key": "custom_qtd", "label": "Quantidade", "field_type": "number", "allow_negative": True},
         {"key": "custom_txt", "label": "Texto", "field_type": "text", "allow_negative": True},
-        {"key": "custom_resp", "label": "Responsavel", "field_type": "nome", "auto_fill": "utilizador_logado", "auto_fill_editable": True},
+        {"key": "custom_resp", "label": "Responsavel", "field_type": "nome", "auto_fill": "utilizador_logado"},
         {"key": "custom_outro", "label": "Outro", "field_type": "text", "auto_fill_editable": True},
     ]
     out = {f["key"]: f for f in normalize_menu_process_additional_fields(raw)}
     assert out["custom_qtd"]["allow_negative"] is True
     assert "allow_negative" not in out["custom_txt"]
-    assert out["custom_resp"]["auto_fill_editable"] is True
+    assert "auto_fill_editable" not in out["custom_resp"]
     assert "auto_fill_editable" not in out["custom_outro"]
 
 
@@ -46,7 +46,7 @@ def test_layout_do_campo_fica_dentro_do_editor_de_campos_configurados():
     assert 'name="layout_field_key"' in editor
     assert 'name="layout_occupation"' in editor
     assert 'name="layout_allow_negative"' in editor
-    assert 'name="layout_auto_fill_editable"' in editor
+    assert 'name="layout_auto_fill_editable"' not in editor
     assert "settings-process-field-layout-card" not in html
     assert "/settings/menu/process-field-layout" not in html
 

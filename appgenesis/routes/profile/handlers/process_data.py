@@ -302,8 +302,8 @@ def _save_entity_process_record(
         field_type = _normalize_process_field_type(meta.get("field_type"))
         raw_value = str(submitted_form.get(f"process_field__{field_key}") or "").strip()
         auto_fill_kind = str(meta.get("auto_fill") or "").strip().lower()
-        # Preenchido pelo servidor; com auto_fill_editable so preenche se vier vazio.
-        auto_fill_locked = bool(auto_fill_kind) and not meta.get("auto_fill_editable")
+        # Preenchido pelo servidor, sempre so leitura (sem opcao de editar).
+        auto_fill_locked = bool(auto_fill_kind)
         if auto_fill_kind == "utilizador_logado" and (auto_fill_locked or not raw_value):
             raw_value = _logged_user_full_name_v1(session, user_id)
         if auto_fill_kind == "entidade_logada" and (auto_fill_locked or not raw_value):

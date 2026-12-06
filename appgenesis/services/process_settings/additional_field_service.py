@@ -640,7 +640,6 @@ def move_sidebar_menu_additional_field(
 
 PROCESS_FIELD_LAYOUT_KEYS_V1 = (
     "auto_fill",
-    "auto_fill_editable",
     "state_after",
     "keep_order",
     "occupation",
@@ -740,13 +739,8 @@ def update_sidebar_menu_additional_field_layout_v1(
     raw_auto_fill = str(layout.get("auto_fill") or "").strip().lower()
     if raw_auto_fill and raw_auto_fill == LAYOUT_AUTO_FILL_BY_TYPE_V1.get(target_type):
         target["auto_fill"] = raw_auto_fill
-        if layout.get("auto_fill_editable"):
-            target["auto_fill_editable"] = True
-        else:
-            target.pop("auto_fill_editable", None)
     else:
         target.pop("auto_fill", None)
-        target.pop("auto_fill_editable", None)
 
     menu_config = _rebuild_menu_process_hierarchy_from_additional_fields_v1(menu_config, fields)
 
@@ -1073,9 +1067,6 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         # Numero: preenchido com o Nº da entidade logada.
         if item_type == "number" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_ENTITY_V1:
             normalized_item["auto_fill"] = AUTO_FILL_LOGGED_ENTITY_V1
-        # Preenchimento automatico so leitura por defeito; auto_fill_editable permite editar.
-        if normalized_item.get("auto_fill") and raw_item.get("auto_fill_editable") is True:
-            normalized_item["auto_fill_editable"] = True
 
         auto_number_rule = raw_item.get("auto_document_number")
         if isinstance(auto_number_rule, dict) and item_type == "text":

@@ -40,7 +40,6 @@ def edit_sidebar_menu_process_fields_handler(
     layout_occupation: str = Form(""),
     layout_row_size: str = Form(""),
     layout_allow_negative: str = Form(""),
-    layout_auto_fill_editable: str = Form(""),
     layout_state_after: str = Form(""),
     layout_keep_order: str = Form(""),
     layout_auto_fill: str = Form(""),
@@ -188,7 +187,6 @@ def edit_sidebar_menu_process_fields_handler(
                     "keep_order": layout_keep_order == "1",
                     "allow_negative": layout_allow_negative == "1",
                     "auto_fill": layout_auto_fill,
-                    "auto_fill_editable": layout_auto_fill_editable == "1",
                 },
             )
 

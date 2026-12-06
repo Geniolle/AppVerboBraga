@@ -867,7 +867,6 @@ def new_user_page(
                 "occupation": str(item.get("occupation") or "normal"),
                 "row_size": int(item.get("row_size") or 0),
                 "allow_negative": bool(item.get("allow_negative")),
-                "auto_fill_editable": bool(item.get("auto_fill_editable")),
                 "state_after": bool(item.get("state_after")),
                 "keep_order": bool(item.get("keep_order")),
                 "auto_fill": str(item.get("auto_fill") or ""),
