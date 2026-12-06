@@ -889,6 +889,10 @@ button.action-btn.configurable-items-create-trigger-v1 {
 
 .process-field-layout-body-v1 {
   padding-top: 10px;
+  /* Regra global: campos do layout empilhados com o mesmo espaço entre eles (novos campos incluídos). */
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .process-field-layout-editor-v1 .field {
