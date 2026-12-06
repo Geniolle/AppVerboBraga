@@ -27,6 +27,7 @@
 
   const TYPE_LABELS = {
     text: "Texto",
+    nome: "Nome",
     number: "Numero",
     email: "Email",
     phone: "Telefone",
