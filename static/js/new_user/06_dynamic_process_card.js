@@ -44,9 +44,9 @@ function fitFillRowFieldsV1(gridEl) {
   });
 }
 
-// Ocupacao da linha: agrupa os campos visiveis na ordem da configuracao. Um campo abre a linha com N campos
-// (rowSize; 0 = Padrao de 3) e os N-1 seguintes entram nela. As 12 colunas sao divididas entre os campos da linha.
-// Linha inteira / Linha sozinha (e as quebras da Linha sozinha) fecham a linha. Menus com spans fixos no CSS ficam como estao.
+// Ocupacao da linha: campo com numero (Linha N) fica na linha N. Campos sem numero (Padrao) entram de 3 em 3
+// na proxima linha livre, na ordem da configuracao. A largura de cada campo = 12 colunas divididas pelos campos da linha.
+// Linha inteira fica na linha do campo; Linha sozinha ocupa uma linha propria (quebras ficam na mesma linha).
 const PROCESS_ROW_DEFAULT_SIZE_V1 = 3;
 const PROCESS_ROW_TRACKS_V1 = 12;
 const PROCESS_ROW_FIXED_MENU_KEYS_V1 = new Set(["ausencias", "entradas", "ensaio", "musicas"]);
@@ -57,6 +57,7 @@ function applyProcessRowSizesV1(gridEl) {
   }
   const children = Array.from(gridEl.children);
   children.forEach((el) => {
+    el.style.gridRow = "";
     if (el.classList.contains("field") && !el.classList.contains("process-field-fill-row-v1")) {
       el.style.gridColumn = "";
     }
@@ -69,36 +70,82 @@ function applyProcessRowSizesV1(gridEl) {
   if (!scopeEl || !menuKey || narrow || PROCESS_ROW_FIXED_MENU_KEYS_V1.has(menuKey)) {
     return;
   }
-  let group = [];
-  let groupSize = PROCESS_ROW_DEFAULT_SIZE_V1;
-  const flush = () => {
-    if (!group.length) {
+  const isFillRow = (el) => el.classList.contains("process-field-fill-row-v1");
+  const isAlone = (el) => el.classList.contains("full") && !isFillRow(el);
+  const isVisible = (el) => el.offsetParent !== null;
+
+  // 1) Campos com numero reservam a propria linha.
+  const numbered = new Map();
+  children.forEach((el) => {
+    if (!el.classList.contains("field") || isFillRow(el) || isAlone(el) || !isVisible(el)) {
       return;
     }
-    const base = Math.floor(PROCESS_ROW_TRACKS_V1 / group.length);
-    const extra = PROCESS_ROW_TRACKS_V1 % group.length;
-    group.forEach((el, index) => {
+    const rowNo = Number(el.dataset.rowSize) || 0;
+    if (rowNo) {
+      numbered.set(rowNo, [...(numbered.get(rowNo) || []), el]);
+    }
+  });
+  const usedRows = new Set(numbered.keys());
+  let cursor = 1;
+  const takeRow = () => {
+    while (usedRows.has(cursor)) {
+      cursor += 1;
+    }
+    usedRows.add(cursor);
+    const rowNo = cursor;
+    cursor += 1;
+    return rowNo;
+  };
+  const placeRow = (members, rowNo) => {
+    if (!members.length) {
+      return;
+    }
+    const base = Math.floor(PROCESS_ROW_TRACKS_V1 / members.length);
+    const extra = PROCESS_ROW_TRACKS_V1 % members.length;
+    members.forEach((el, index) => {
+      el.style.gridRow = String(rowNo);
       el.style.gridColumn = `span ${base + (index < extra ? 1 : 0)}`;
     });
-    group = [];
+  };
+
+  // 2) Campos sem numero: grupos de 3 na ordem, cada grupo na proxima linha livre.
+  let chunk = [];
+  const flush = () => {
+    if (chunk.length) {
+      placeRow(chunk, takeRow());
+      chunk = [];
+    }
   };
   children.forEach((el) => {
-    if (el.classList.contains("process-line-break-v1") || el.classList.contains("full") || el.classList.contains("process-field-fill-row-v1")) {
+    if (el.classList.contains("process-line-break-v1") || !isVisible(el)) {
+      return;
+    }
+    if (isAlone(el)) {
       flush();
+      const rowNo = takeRow();
+      el.style.gridRow = String(rowNo);
+      (el.lineBreaksV1 || []).forEach((breakEl) => {
+        breakEl.style.gridRow = String(rowNo);
+      });
       return;
     }
-    if (!el.classList.contains("field") || el.offsetParent === null) {
+    if (isFillRow(el)) {
+      flush();
+      el.style.gridRow = String(takeRow());
       return;
     }
-    if (!group.length) {
-      groupSize = Number(el.dataset.rowSize) || PROCESS_ROW_DEFAULT_SIZE_V1;
+    if (!el.classList.contains("field") || Number(el.dataset.rowSize) || 0) {
+      return;
     }
-    group.push(el);
-    if (group.length >= groupSize) {
+    chunk.push(el);
+    if (chunk.length >= PROCESS_ROW_DEFAULT_SIZE_V1) {
       flush();
     }
   });
   flush();
+
+  // 3) Campos numerados.
+  numbered.forEach((members, rowNo) => placeRow(members, rowNo));
 }
 
 function relayoutProcessGridV1(gridEl) {
