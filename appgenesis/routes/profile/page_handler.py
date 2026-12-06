@@ -865,6 +865,7 @@ def new_user_page(
             str(item.get("key") or ""): {
                 "field_type": str(item.get("field_type") or ""),
                 "occupation": str(item.get("occupation") or "normal"),
+                "row_size": int(item.get("row_size") or 0),
                 "allow_negative": bool(item.get("allow_negative")),
                 "auto_fill_editable": bool(item.get("auto_fill_editable")),
                 "state_after": bool(item.get("state_after")),
