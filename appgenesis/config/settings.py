@@ -108,6 +108,11 @@ class Settings:
     ENTITY_NUMBER_MIN: int
     ENTITY_NUMBER_MAX: int
 
+    ATTENDANCE_DATA_KEY: str
+    ATTENDANCE_MODELS_DIR: Path
+    ATTENDANCE_WHATSAPP_TEMPLATE_NAME: str
+    ATTENDANCE_WHATSAPP_TEMPLATE_LANGUAGE: str
+
 
 def _build_settings() -> Settings:
     base_dir = Path(__file__).resolve().parents[2]
@@ -176,6 +181,10 @@ def _build_settings() -> Settings:
         ALLOWED_ENTITY_PROFILE_SCOPE={"owner", "legado"},
         ENTITY_NUMBER_MIN=1000,
         ENTITY_NUMBER_MAX=9999,
+        ATTENDANCE_DATA_KEY=(os.getenv("ATTENDANCE_DATA_KEY", "") or "").strip(),
+        ATTENDANCE_MODELS_DIR=Path((os.getenv("ATTENDANCE_MODELS_DIR", "") or "").strip() or base_dir / "ml_models"),
+        ATTENDANCE_WHATSAPP_TEMPLATE_NAME=(os.getenv("ATTENDANCE_WHATSAPP_TEMPLATE_NAME", "") or "").strip(),
+        ATTENDANCE_WHATSAPP_TEMPLATE_LANGUAGE=(os.getenv("ATTENDANCE_WHATSAPP_TEMPLATE_LANGUAGE", "pt_PT") or "pt_PT").strip(),
     )
 
 

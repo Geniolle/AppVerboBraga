@@ -1,0 +1,46 @@
+<section id="presencas-rostos-card" class="card entity-panel-card attendance-scope" data-menu-scope="presencas" {% if not (initial_menu == 'presencas' and initial_menu_target == '#presencas-rostos-card') %}style="display: none;"{% endif %}>
+  <h3>Rostos em aberto</h3>
+  {% include "partials/attendance/_messages.html" %}
+  {% if attendance_is_admin %}
+  {% set occ = attendance_selected_occurrence %}
+  {% if not attendance_report_built %}
+  <p class="empty" data-attendance-needs-reload="1"><a href="/users/new?menu=presencas#presencas-rostos-card">Abrir os rostos em aberto</a></p>
+  {% elif not occ %}
+  <p class="empty">Sem ocorrências.</p>
+  {% else %}
+  <h4>{{ occ.service_name }}, {{ occ.date }}</h4>
+  <p class="field-help">Para ver outra ocorrência, escolha-a na aba Relatório. Só se pode associar a membros com consentimento.</p>
+  {% if not attendance_can_edit %}
+  <p class="empty">{{ attendance_report.open_faces_count }} rosto(s) em aberto. As imagens só são mostradas ao administrador da entidade.</p>
+  {% elif not attendance_open_faces %}
+  <p class="empty">Sem rostos em aberto.</p>
+  {% else %}
+  <ul class="attendance-faces-grid">
+    {% for face in attendance_open_faces %}
+    <li class="attendance-face">
+      <img src="data:image/jpeg;base64,{{ face.crop_b64 }}" alt="Rosto por identificar" width="160" height="160">
+      <p class="field-help">Visto {{ face.capture_count }} vez(es), {{ face.first_seen }} - {{ face.last_seen }}</p>
+      <form method="post" action="/users/attendance/open-faces/{{ face.id }}/associate" class="profile-edit-form">
+        <label>Membro
+          <select name="member_id" required>
+            <option value=""></option>
+            {% for member in attendance_members %}<option value="{{ member.id }}">{{ member.name }} ({{ member.email }}){% if not member.has_consent %} (sem consentimento){% endif %}</option>{% endfor %}
+          </select>
+        </label>
+        <div class="form-action-row"><button type="submit" class="action-btn">Associar</button></div>
+      </form>
+      <form method="post" action="/users/attendance/open-faces/{{ face.id }}/ignore"
+        data-appgenesis-confirm="1"
+        data-appgenesis-confirm-title="Ignorar rosto"
+        data-appgenesis-confirm-message="O rosto é marcado como não sendo membro e a imagem é apagada. Continuar?"
+        data-appgenesis-confirm-action-label="Ignorar"
+        data-appgenesis-confirm-danger="1">
+        <button type="submit" class="action-btn-cancel attendance-btn-auto">Não é membro / ignorar</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+  {% endif %}
+</section>

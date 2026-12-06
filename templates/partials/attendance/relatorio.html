@@ -1,0 +1,93 @@
+<section id="presencas-relatorio-card" class="card entity-panel-card attendance-scope" data-menu-scope="presencas" {% if not (initial_menu == 'presencas' and initial_menu_target == '#presencas-relatorio-card') %}style="display: none;"{% endif %}>
+  <h3>Relatório</h3>
+  {% include "partials/attendance/_messages.html" %}
+  {% if attendance_is_admin %}
+  {% if not attendance_report_built %}
+  <p class="empty" data-attendance-needs-reload="1"><a href="/users/new?menu=presencas#presencas-relatorio-card">Abrir o relatório</a></p>
+  {% elif not attendance_occurrences %}
+  <p class="empty">Sem ocorrências.</p>
+  {% else %}
+  {% set occ = attendance_selected_occurrence %}
+  {% set report = attendance_report %}
+  <h4>{{ occ.service_name }}, {{ occ.date }} ({{ occ.status_label }})</h4>
+  {% if report.no_detections and occ.status != 'aberto' %}
+  <p class="field-help">Nenhuma deteção neste culto: verifique a câmara e o agente.</p>
+  {% endif %}
+  <div class="form-action-row">
+    <a href="/users/new?menu=presencas&amp;target=presencas-rostos-card&amp;occurrence={{ occ.id }}#presencas-rostos-card">{{ report.open_faces_count }} rosto(s) em aberto</a>
+    {% if report.can_complete_review and attendance_can_edit %}
+    <form method="post" action="/users/attendance/occurrences/{{ occ.id }}/review-completed">
+      <button type="submit" class="action-btn attendance-btn-auto">Revisão concluída</button>
+    </form>
+    {% elif report.review_completed_label %}
+    <span>Revisão concluída em {{ report.review_completed_label }}.</span>
+    {% endif %}
+  </div>
+
+  <h4>Ausentes há {{ report.threshold }} ou mais cultos seguidos</h4>
+  {% if report.flagged %}
+  <ul class="attendance-flagged">
+    {% for member in report.flagged %}<li><strong>{{ member.name }}</strong> ({{ member.email }}): {{ member.streak }} cultos seguidos</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Ninguém.</p>
+  {% endif %}
+
+  <h4>Presentes ({{ report.present|length }})</h4>
+  {% if report.present %}
+  <div class="support-casos-table-wrap">
+    <table id="presencas-presentes-table">
+      <thead><tr><th>Nome</th><th>Email</th><th>Hora</th><th>Origem</th></tr></thead>
+      <tbody>
+        {% for member in report.present %}
+        <tr><td>{{ member.name }}</td><td>{{ member.email }}</td><td>{{ member.time }}</td><td>{{ member.source_label }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="presencas-presentes-limiter" class="table-limiter"></div>
+  {% else %}
+  <p class="empty">Ninguém detetado.</p>
+  {% endif %}
+
+  <h4>Não detetados ({{ report.not_detected|length }})</h4>
+  {% if report.not_detected %}
+  <div class="support-casos-table-wrap">
+    <table id="presencas-nao-detetados-table">
+      <thead><tr><th>Nome</th><th>Email</th></tr></thead>
+      <tbody>
+        {% for member in report.not_detected %}<tr><td>{{ member.name }}</td><td>{{ member.email }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="presencas-nao-detetados-limiter" class="table-limiter"></div>
+  {% else %}
+  <p class="empty">Todos os membros acompanhados foram detetados.</p>
+  {% endif %}
+
+  <h4>Ocorrências recentes</h4>
+  <div class="support-casos-table-wrap">
+    <table id="presencas-ocorrencias-table">
+      <thead><tr><th>Data</th><th>Culto</th><th>Estado</th><th>Presentes</th><th>Rostos em aberto</th><th>Ações</th></tr></thead>
+      <tbody>
+        {% for item in attendance_occurrences %}
+        <tr>
+          <td>{{ item.date }}</td>
+          <td>{{ item.service_name }}</td>
+          <td>{{ item.status_label }}</td>
+          <td>{{ item.present_count }}</td>
+          <td>{{ item.open_faces_count }}</td>
+          <td>
+            {% if item.id == occ.id %}Selecionada{% else %}
+            <a class="action-btn" href="/users/new?menu=presencas&amp;target=presencas-relatorio-card&amp;occurrence={{ item.id }}#presencas-relatorio-card">Ver</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="presencas-ocorrencias-limiter" class="table-limiter"></div>
+  {% endif %}
+  {% endif %}
+</section>

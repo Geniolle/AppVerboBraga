@@ -1013,9 +1013,72 @@ body {
   display: block;
 }
 
-/* Suporte: formularios sempre visiveis (sem botao Editar) */
-.support-scope .profile-edit-form {
+/* Suporte e Presencas: formularios sempre visiveis (sem botao Editar) */
+.support-scope .profile-edit-form,
+.attendance-scope .profile-edit-form {
   display: block;
+}
+
+/* Presencas: caixas de selecao e "Confirmo" nas tabelas com o tamanho nativo */
+.attendance-scope input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.attendance-scope fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.attendance-scope td label {
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* Presencas: botoes com texto longo ("Revisão concluída", "Não é membro / ignorar") crescem com o texto */
+.attendance-scope .action-btn.attendance-btn-auto,
+.attendance-scope .action-btn-cancel.attendance-btn-auto {
+  width: auto !important;
+}
+
+/* Presencas: ausentes ha N ou mais cultos seguidos em destaque */
+.attendance-scope .attendance-flagged {
+  border-left: 4px solid #c0392b;
+  background: #fdecea;
+  padding: 8px 8px 8px 28px;
+  border-radius: 6px;
+}
+
+/* Presencas: grelha de rostos em aberto */
+.attendance-faces-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.attendance-face img {
+  display: block;
+  width: 160px;
+  height: 160px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+/* Meu perfil: termo de consentimento com as quebras de linha do texto configurado */
+.attendance-term {
+  white-space: pre-line;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid #d8dee6;
+  border-radius: 6px;
+  padding: 10px 12px;
 }
 
    .card.editing .profile-edit-toggle {
