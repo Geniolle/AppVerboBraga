@@ -108,6 +108,25 @@ def get_menu_process_additional_fields(
 
 OCCUPATION_VALUES_V1 = ("normal", "full", "alone")
 
+# Ocupacao da linha: quantos campos ficam na mesma linha (1 a 10). 0 = Padrao (regra global, 3 por linha).
+ROW_SIZE_MIN_V1 = 1
+ROW_SIZE_MAX_V1 = 10
+
+
+def _normalize_row_size_v1(raw_item: dict[str, Any], item_type: str = "") -> int:
+    if item_type == "header":
+        return 0
+    raw_value = raw_item.get("row_size")
+    if isinstance(raw_value, bool):
+        return 0
+    try:
+        value = int(raw_value)
+    except (TypeError, ValueError):
+        return 0
+    if ROW_SIZE_MIN_V1 <= value <= ROW_SIZE_MAX_V1:
+        return value
+    return 0
+
 
 def _normalize_occupation_v1(raw_item: dict[str, Any], item_type: str = "") -> str:
     """Ocupacao do campo no formulario. Dados antigos: full_width -> full, line_alone -> alone.
@@ -625,6 +644,7 @@ PROCESS_FIELD_LAYOUT_KEYS_V1 = (
     "state_after",
     "keep_order",
     "occupation",
+    "row_size",
     "allow_negative",
     "form_width",
 )
@@ -690,6 +710,11 @@ def update_sidebar_menu_additional_field_layout_v1(
     # Dados antigos (full_width / line_alone) passam a ser so "occupation".
     target.pop("full_width", None)
     target.pop("line_alone", None)
+    row_size = _normalize_row_size_v1({"row_size": layout.get("row_size")}, target_type)
+    if row_size:
+        target["row_size"] = row_size
+    else:
+        target.pop("row_size", None)
     occupation = str(layout.get("occupation") or "normal").strip().lower()
     if occupation in ("full", "alone"):
         target["occupation"] = occupation
@@ -1025,6 +1050,9 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         # Texto longo grava sempre a ocupacao (senao "normal" voltaria a ser "linha sozinha").
         if occupation != "normal" or item_type == "longtext":
             normalized_item["occupation"] = occupation
+        row_size = _normalize_row_size_v1(raw_item, item_type)
+        if row_size:
+            normalized_item["row_size"] = row_size
         # Numero: aceita valores negativos (padrao: nao aceita).
         if item_type == "number" and raw_item.get("allow_negative") is True:
             normalized_item["allow_negative"] = True

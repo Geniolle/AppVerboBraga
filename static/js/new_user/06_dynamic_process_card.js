@@ -44,6 +44,68 @@ function fitFillRowFieldsV1(gridEl) {
   });
 }
 
+// Ocupacao da linha: agrupa os campos visiveis na ordem da configuracao. Um campo abre a linha com N campos
+// (rowSize; 0 = Padrao de 3) e os N-1 seguintes entram nela. As 12 colunas sao divididas entre os campos da linha.
+// Linha inteira / Linha sozinha (e as quebras da Linha sozinha) fecham a linha. Menus com spans fixos no CSS ficam como estao.
+const PROCESS_ROW_DEFAULT_SIZE_V1 = 3;
+const PROCESS_ROW_TRACKS_V1 = 12;
+const PROCESS_ROW_FIXED_MENU_KEYS_V1 = new Set(["ausencias", "entradas", "ensaio", "musicas"]);
+
+function applyProcessRowSizesV1(gridEl) {
+  if (!gridEl) {
+    return;
+  }
+  const children = Array.from(gridEl.children);
+  children.forEach((el) => {
+    if (el.classList.contains("field") && !el.classList.contains("process-field-fill-row-v1")) {
+      el.style.gridColumn = "";
+    }
+  });
+  // So formularios de processo (nunca perfil ou outros formularios com grade).
+  const scopeEl = gridEl.closest("#dynamic-process-card, .dynamic-process-inline-editor-row");
+  const formEl = gridEl.closest("[data-menu-key]");
+  const menuKey = formEl ? String(formEl.dataset.menuKey || "") : "";
+  const narrow = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 720px)").matches;
+  if (!scopeEl || !menuKey || narrow || PROCESS_ROW_FIXED_MENU_KEYS_V1.has(menuKey)) {
+    return;
+  }
+  let group = [];
+  let groupSize = PROCESS_ROW_DEFAULT_SIZE_V1;
+  const flush = () => {
+    if (!group.length) {
+      return;
+    }
+    const base = Math.floor(PROCESS_ROW_TRACKS_V1 / group.length);
+    const extra = PROCESS_ROW_TRACKS_V1 % group.length;
+    group.forEach((el, index) => {
+      el.style.gridColumn = `span ${base + (index < extra ? 1 : 0)}`;
+    });
+    group = [];
+  };
+  children.forEach((el) => {
+    if (el.classList.contains("process-line-break-v1") || el.classList.contains("full") || el.classList.contains("process-field-fill-row-v1")) {
+      flush();
+      return;
+    }
+    if (!el.classList.contains("field") || el.offsetParent === null) {
+      return;
+    }
+    if (!group.length) {
+      groupSize = Number(el.dataset.rowSize) || PROCESS_ROW_DEFAULT_SIZE_V1;
+    }
+    group.push(el);
+    if (group.length >= groupSize) {
+      flush();
+    }
+  });
+  flush();
+}
+
+function relayoutProcessGridV1(gridEl) {
+  applyProcessRowSizesV1(gridEl);
+  fitFillRowFieldsV1(gridEl);
+}
+
 function applyProcessSubsequentVisibilityToFormV1(rootEl, hiddenTargets) {
   if (!rootEl) {
     return;
@@ -68,6 +130,9 @@ function applyProcessSubsequentVisibilityToFormV1(rootEl, hiddenTargets) {
       controlEl.disabled = hidden;
     });
   });
+  if (rootEl) {
+    relayoutProcessGridV1(rootEl);
+  }
 }
 
 function getCurrentDynamicProcessHiddenTargetsV1(menuKey) {
@@ -338,6 +403,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         fieldContainerEl.classList.add("process-field-object-readonly-v1");
       }
       fieldContainerEl.dataset.processFieldKey = fieldKey;
+      fieldContainerEl.dataset.rowSize = field.rowSize ? String(field.rowSize) : "";
       if (field.stateAfter) {
         stateAnchorFieldKey = fieldKey;
       }
@@ -559,9 +625,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   }
 
   if (dynamicProcessEditGridEl) {
-    fitFillRowFieldsV1(dynamicProcessEditGridEl);
+    relayoutProcessGridV1(dynamicProcessEditGridEl);
     if (!dynamicProcessEditGridEl.fillRowObserverV1 && typeof ResizeObserver === "function") {
-      dynamicProcessEditGridEl.fillRowObserverV1 = new ResizeObserver(() => fitFillRowFieldsV1(dynamicProcessEditGridEl));
+      dynamicProcessEditGridEl.fillRowObserverV1 = new ResizeObserver(() => relayoutProcessGridV1(dynamicProcessEditGridEl));
       dynamicProcessEditGridEl.fillRowObserverV1.observe(dynamicProcessEditGridEl);
     }
   }

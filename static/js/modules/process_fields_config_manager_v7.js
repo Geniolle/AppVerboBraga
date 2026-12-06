@@ -129,6 +129,7 @@
       layoutWrap: form.querySelector("[data-process-field-layout-editor]"),
       layoutFieldKey: form.querySelector("[data-process-field-layout-field-key]"),
       layoutOccupation: form.querySelector("[data-process-field-layout-occupation]"),
+      layoutRowSize: form.querySelector("[data-process-field-layout-row-size]"),
       layoutAutoFill: form.querySelector("[data-process-field-layout-auto-fill]"),
       layoutAutoFillEditable: form.querySelector("[data-process-field-layout-auto-fill-editable]"),
       layoutAllowNegative: form.querySelector("[data-process-field-layout-allow-negative]"),
@@ -196,6 +197,7 @@
     reconstruirOpcoesAutoFill_v7(elements, tipo);
     mostrarPorTipo_v7(elements, tipo);
     elements.layoutOccupation.value = entry && entry.occupation ? entry.occupation : "normal";
+    elements.layoutRowSize.value = entry && entry.row_size ? String(entry.row_size) : "";
     elements.layoutAutoFill.value = entry ? entry.auto_fill || "" : "";
     elements.layoutAutoFillEditable.checked = Boolean(entry && entry.auto_fill_editable);
     elements.layoutAllowNegative.checked = Boolean(entry && entry.allow_negative);
@@ -207,6 +209,7 @@
     return {
       key: elements.layoutFieldKey.value,
       occupation: elements.layoutOccupation.value,
+      rowSize: elements.layoutRowSize.value,
       autoFill: elements.layoutAutoFill.value,
       autoFillEditable: elements.layoutAutoFillEditable.checked,
       allowNegative: elements.layoutAllowNegative.checked,
@@ -224,6 +227,7 @@
     }
     elements.layoutFieldKey.value = layout.key;
     elements.layoutOccupation.value = layout.occupation;
+    elements.layoutRowSize.value = layout.rowSize || "";
     elements.layoutAutoFill.value = layout.autoFill;
     elements.layoutAutoFillEditable.checked = layout.autoFillEditable;
     elements.layoutAllowNegative.checked = layout.allowNegative;

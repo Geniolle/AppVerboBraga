@@ -91,7 +91,8 @@ def test_js_linha_inteira_preenche_resto_da_linha_sem_quebrar():
     js = (ROOT / "static" / "js" / "new_user" / "06_dynamic_process_card.js").read_text(encoding="utf-8")
     assert 'field.occupation === "full"' in js
     assert 'classList.add("process-field-fill-row-v1")' in js
-    assert "fitFillRowFieldsV1(dynamicProcessEditGridEl)" in js
+    assert "relayoutProcessGridV1(dynamicProcessEditGridEl)" in js
+    assert "fitFillRowFieldsV1(gridEl)" in js
     assert "${trackIndex + 1} / -1" in js
 
 
