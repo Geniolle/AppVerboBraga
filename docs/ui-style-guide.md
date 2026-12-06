@@ -46,6 +46,10 @@ Tokens usados:
 - `--ui-button-font-weight`
 - `--ui-button-line-height`
 
+## Espacamento entre campos empilhados (regra global)
+
+Campos do editor "Layout do campo" (Ocupacao no formulario, Ocupacao da linha, etc.) ficam em coluna flex com `gap: 16px` em `.process-field-layout-body-v1`. O espaco entre o select de cima e o rotulo do campo seguinte deve ser igual ao espaco entre rotulo e select. Novo campo de layout herda isso automaticamente; nao usar margens soltas.
+
 ## Excecoes permitidas
 
 - Botoes iconicos compactos (`.table-icon-btn`, paginacao, remover item) podem manter tamanho proprio.
