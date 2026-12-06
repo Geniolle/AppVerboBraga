@@ -710,11 +710,6 @@ def update_sidebar_menu_additional_field_layout_v1(
     # Dados antigos (full_width / line_alone) passam a ser so "occupation".
     target.pop("full_width", None)
     target.pop("line_alone", None)
-    row_size = _normalize_row_size_v1({"row_size": layout.get("row_size")}, target_type)
-    if row_size:
-        target["row_size"] = row_size
-    else:
-        target.pop("row_size", None)
     occupation = str(layout.get("occupation") or "normal").strip().lower()
     if occupation in ("full", "alone"):
         target["occupation"] = occupation
@@ -722,6 +717,15 @@ def update_sidebar_menu_additional_field_layout_v1(
         target["occupation"] = "normal"
     else:
         target.pop("occupation", None)
+
+    # Ocupacao da linha (Linha N) so vale com Ocupacao no formulario = Padrao; senao sobrepoe a configuracao.
+    row_size = _normalize_row_size_v1({"row_size": layout.get("row_size")}, target_type)
+    if row_size and target.get("occupation") in ("full", "alone"):
+        return False, "Campo com Linha inteira ou Linha sozinha não pode ter Ocupação da linha. Escolha Padrão em Ocupação no formulário."
+    if row_size:
+        target["row_size"] = row_size
+    else:
+        target.pop("row_size", None)
 
     if target_type == "flag" and layout.get("keep_order"):
         target["keep_order"] = True
@@ -1051,7 +1055,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         if occupation != "normal" or item_type == "longtext":
             normalized_item["occupation"] = occupation
         row_size = _normalize_row_size_v1(raw_item, item_type)
-        if row_size:
+        if row_size and occupation == "normal":
             normalized_item["row_size"] = row_size
         # Numero: aceita valores negativos (padrao: nao aceita).
         if item_type == "number" and raw_item.get("allow_negative") is True:

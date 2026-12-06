@@ -47,3 +47,15 @@ def test_row_layout_scoped_to_process_forms():
     assert "function applyProcessRowSizesV1(gridEl)" in js
     assert 'closest("#dynamic-process-card, .dynamic-process-inline-editor-row")' in js
     assert "PROCESS_ROW_DEFAULT_SIZE_V1 = 3" in js
+
+
+def test_row_size_dropped_when_occupation_is_full_or_alone():
+    fields = normalize_menu_process_additional_fields(
+        [
+            {"key": "linha", "label": "Linha", "field_type": "text", "occupation": "full", "row_size": 3},
+            {"key": "sozinho", "label": "Sozinho", "field_type": "text", "occupation": "alone", "row_size": 2},
+        ]
+    )
+    by_key = {item["key"]: item for item in fields}
+    assert "row_size" not in by_key["custom_linha"]
+    assert "row_size" not in by_key["custom_sozinho"]
