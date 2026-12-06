@@ -336,7 +336,7 @@
       : [];
     // Origem: campo numerico, de texto ou de lista (o valor inteiro preenchido define a quantidade).
     const quantityOptions = selectableOptions.filter((option) =>
-      ["number", "text", "list"].indexOf(option.fieldType) !== -1
+      ["number", "text", "nome", "list"].indexOf(option.fieldType) !== -1
     );
 
     rebuildSelectOptions_v1(elements.editorQuantityField, quantityOptions, {

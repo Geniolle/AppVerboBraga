@@ -10,7 +10,7 @@
   //###################################################################################
 
   const ROOT_SELECTOR = "[data-process-additional-fields-manager-v3]";
-  const SUPPORTED_TYPES = new Set(["text", "longtext", "number", "email", "phone", "date", "time", "flag", "header", "list"]);
+  const SUPPORTED_TYPES = new Set(["text", "nome", "longtext", "number", "email", "phone", "date", "time", "flag", "header", "list"]);
   const BUTTON_STYLES_V3 = new Set(["checkbox", "radio", "toggle", "segmented", "confirm"]);
   const DEFAULT_BUTTON_STYLE_V3 = "toggle";
   const LIST_BUTTON_STYLES_V3 = new Set(["radio", "segmented", "confirm"]);
@@ -23,7 +23,7 @@
     const clean = toSafeString_v3(value).trim().toLowerCase();
     return BUTTON_STYLES_V3.has(clean) ? clean : DEFAULT_BUTTON_STYLE_V3;
   }
-  const TEXTUAL_TYPES = new Set(["text", "number", "email", "phone"]);
+  const TEXTUAL_TYPES = new Set(["text", "nome", "number", "email", "phone"]);
 
   const TYPE_LABELS = {
     text: "Texto",
@@ -1240,7 +1240,7 @@
       automaticOnlyActive ||
       isRequired ||
       (fieldType === "list" && listSourceType !== "manual") ||
-      fieldType !== "text" ||
+      (fieldType !== "text" && fieldType !== "nome") ||
       (size && size !== "255" && size !== "30")
     );
   }
