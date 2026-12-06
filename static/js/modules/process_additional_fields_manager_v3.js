@@ -28,6 +28,7 @@
   const TYPE_LABELS = {
     text: "Texto",
     nome: "Nome",
+    longtext: "Texto longo",
     number: "Numero",
     email: "Email",
     phone: "Telefone",
@@ -146,8 +147,16 @@
     return String(Math.min(255, Math.max(1, parsedSize)));
   }
 
+  // Rotulo do tipo: mapa conhecido, senao o texto do select de tipos do editor (vem do servidor).
+  // Nunca cai em "Texto" por defeito: tipo desconhecido mostra o proprio tipo.
   function getFieldTypeLabel_v3(fieldType) {
-    return TYPE_LABELS[normalizeFieldType_v3(fieldType)] || "Texto";
+    const key = toSafeString_v3(fieldType).trim().toLowerCase().replace(/_/g, "-");
+    if (TYPE_LABELS[key]) {
+      return TYPE_LABELS[key];
+    }
+    const typeSelect = document.querySelector("[data-additional-field-editor-type]");
+    const option = typeSelect ? Array.from(typeSelect.options).find((opt) => opt.value === key) : null;
+    return option && option.text ? option.text.trim() : (key || "Texto");
   }
 
   function getInputValue_v3(root, selector) {

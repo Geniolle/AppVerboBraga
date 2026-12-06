@@ -30,3 +30,10 @@ def test_process_additional_fields_manager_v3_supports_time_field_type() -> None
     assert 'time: "Horário"' in script_text
     # "time" nao deve ser tratado como tipo textual (tamanho maximo continua opcional)
     assert 'const TEXTUAL_TYPES = new Set(["text", "nome", "number", "email", "phone"]);' in script_text
+
+
+def test_process_additional_fields_manager_v3_rotulo_tipo_sem_fallback_texto():
+    script_text = (PROJECT_ROOT / "static" / "js" / "modules" / "process_additional_fields_manager_v3.js").read_text(encoding="utf-8")
+    assert 'nome: "Nome"' in script_text
+    assert 'TYPE_LABELS[normalizeFieldType_v3(fieldType)] || "Texto"' not in script_text
+    assert 'document.querySelector("[data-additional-field-editor-type]")' in script_text
