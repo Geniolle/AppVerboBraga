@@ -181,6 +181,14 @@ def _conditional_field_rule_met_v1(rule: Any, submitted_form: Any) -> bool:
     return submitted_trigger == trigger_value
 
 
+def _submitted_process_field_value_v1(submitted_form: Any, input_name: str, field_type: str) -> str:
+    # Lista em checkbox envia varios valores com o mesmo nome: junta como "a, b".
+    if field_type == "list" and hasattr(submitted_form, "getlist"):
+        values = [str(raw or "").strip() for raw in submitted_form.getlist(input_name)]
+        return ", ".join(value for value in values if value)
+    return str(submitted_form.get(input_name) or "").strip()
+
+
 def _normalize_rows_submission_v1(raw_value: Any, row_fields: list[dict[str, Any]]) -> tuple[list[dict[str, str]], list[int]]:
     # Campo "rows" (ex.: Musica + Tom): devolve as linhas preenchidas e os numeros das linhas incompletas.
     try:
@@ -300,7 +308,7 @@ def _save_entity_process_record(
     for field_key in section_field_keys:
         meta = field_meta_by_key.get(field_key) or {}
         field_type = _normalize_process_field_type(meta.get("field_type"))
-        raw_value = str(submitted_form.get(f"process_field__{field_key}") or "").strip()
+        raw_value = _submitted_process_field_value_v1(submitted_form, f"process_field__{field_key}", field_type)
         auto_fill_kind = str(meta.get("auto_fill") or "").strip().lower()
         # Preenchido pelo servidor, sempre so leitura (sem opcao de editar).
         auto_fill_locked = bool(auto_fill_kind)
@@ -811,7 +819,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
             if not bool(field_meta.get("is_required")):
                 continue
             input_name = f"process_field__{field_key}"
-            clean_value = str(submitted_form.get(input_name) or "").strip()
+            clean_value = _submitted_process_field_value_v1(submitted_form, input_name, field_type)
             if clean_value:
                 continue
             field_label = str(field_meta.get("label") or field_key).strip() or field_key
