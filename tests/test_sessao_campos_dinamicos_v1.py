@@ -64,3 +64,10 @@ def test_normalize_non_dict_values_are_ignored():
     )
     by_key = {section["key"]: section for section in sections}
     assert by_key["financeiro"]["dynamic_values"] == {}
+
+
+def test_sessoes_is_not_a_hardcoded_process_so_fields_are_configurable():
+    from appgenesis.services.process_tabs import is_system_hardcoded_process
+
+    assert is_system_hardcoded_process("sessoes") is False
+    assert is_system_hardcoded_process("administrativo") is True
