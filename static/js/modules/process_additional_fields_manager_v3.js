@@ -14,6 +14,7 @@
   const BUTTON_STYLES_V3 = new Set(["checkbox", "radio", "toggle", "segmented", "confirm"]);
   const DEFAULT_BUTTON_STYLE_V3 = "toggle";
   const LIST_BUTTON_STYLES_V3 = new Set(["radio", "segmented", "confirm"]);
+  const LIST_FIELD_BUTTON_STYLES_V3 = new Set(["checkbox", "radio", "segmented", "confirm"]);
 
   function effectiveFieldType_v3(fieldType, buttonStyle) {
     return fieldType === "flag" && LIST_BUTTON_STYLES_V3.has(buttonStyle) ? "list" : fieldType;
@@ -598,7 +599,7 @@
           : false,
         buttonStyle: fieldType === "flag"
           ? normalizeButtonStyle_v3(buttonStyles[index])
-          : (fieldType === "list" && LIST_BUTTON_STYLES_V3.has(toSafeString_v3(buttonStyles[index]).trim().toLowerCase())
+          : (fieldType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(toSafeString_v3(buttonStyles[index]).trim().toLowerCase())
             ? toSafeString_v3(buttonStyles[index]).trim().toLowerCase()
             : ""),
         order: index + 1
@@ -650,7 +651,7 @@
 
     setInputValue_v3(editor, "[data-additional-field-editor-key]", item.key || "");
     setInputValue_v3(editor, "[data-additional-field-editor-label]", item.label || "");
-    const isRadioLike = item.fieldType === "list" && LIST_BUTTON_STYLES_V3.has(item.buttonStyle);
+    const isRadioLike = item.fieldType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(item.buttonStyle);
     setInputValue_v3(editor, "[data-additional-field-editor-type]", isRadioLike ? "flag" : (item.fieldType || "text"));
     setInputValue_v3(editor, "[data-additional-field-editor-button-style]", isRadioLike ? item.buttonStyle : normalizeButtonStyle_v3(item.buttonStyle));
     setInputValue_v3(editor, "[data-additional-field-editor-size]", item.size || "");
@@ -1146,7 +1147,7 @@
 
     const buttonStyleWrap = editor.querySelector("[data-additional-field-button-style-wrap]");
     if (buttonStyleWrap) {
-      buttonStyleWrap.style.display = selectedType === "flag" ? "" : "none";
+      buttonStyleWrap.style.display = selectedType === "flag" || selectedType === "list" ? "" : "none";
     }
 
     const listKeyWrap = editor.querySelector("[data-additional-field-list-key-wrap]");
@@ -1369,7 +1370,7 @@
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_button_style",
         fieldType === "flag"
           ? normalizeButtonStyle_v3(item.buttonStyle)
-          : (fieldType === "list" && LIST_BUTTON_STYLES_V3.has(item.buttonStyle) ? item.buttonStyle : "")
+          : (fieldType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(item.buttonStyle) ? item.buttonStyle : "")
       ));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_required", item.isRequired ? "1" : ""));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_size", normalizeSize_v3(item.size, fieldType)));

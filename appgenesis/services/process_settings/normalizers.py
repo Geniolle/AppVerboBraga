@@ -109,7 +109,7 @@ def _normalize_additional_field_button_style(raw_value: Any) -> str:
     return ADDITIONAL_FIELD_BUTTON_STYLE_DEFAULT
 
 
-ADDITIONAL_FIELD_LIST_BUTTON_STYLES = ("radio", "segmented", "confirm")
+ADDITIONAL_FIELD_LIST_BUTTON_STYLES = ("checkbox", "radio", "segmented", "confirm")
 
 
 def _normalize_additional_field_button_style_for_type(item_type: Any, raw_value: Any) -> str:
