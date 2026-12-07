@@ -80,3 +80,12 @@ def test_editor_saves_button_style_for_list_fields() -> None:
 
     assert 'selectedType === "flag" || selectedType === "list"' in js_text
     assert "LIST_FIELD_BUTTON_STYLES_V3.has(selectedStyle) ? selectedStyle" in js_text
+
+
+def test_session_headers_preview_is_labeled_disabled_select() -> None:
+    source = (
+        PROJECT_ROOT / "static" / "js" / "modules" / "process_additional_fields_manager_v3.js"
+    ).read_text(encoding="utf-8")
+    assert 'select.setAttribute("data-additional-field-session-headers-select", "");' in source
+    assert "select.disabled = true;" in source
+    assert 'label.setAttribute("for", "process-additional-field-session-headers-preview-select");' in source
