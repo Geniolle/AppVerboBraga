@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from sqlalchemy import func, select
@@ -9,6 +10,22 @@ from appgenesis.models.department import Department, DepartmentMembership
 
 DEPARTMENT_STATUS_ACTIVE = "ativo"
 DEPARTMENT_STATUS_INACTIVE = "inativo"
+
+# Campos dinamicos (cabecalho custom_departamentos) que correspondem a colunas da tabela.
+DEPARTMENT_DYNAMIC_COLUMN_FIELDS = {
+    "custom_nome_do_departamento": "label",
+    "custom_descricao": "description",
+}
+
+
+def _parse_dynamic_values(raw_value: Any) -> dict[str, str]:
+    try:
+        parsed = json.loads(raw_value) if raw_value else {}
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    return {str(k): str(v or "") for k, v in parsed.items() if str(k or "").strip()}
 
 
 def _entity_id_from_context(context: dict[str, Any] | None) -> int | None:
@@ -33,6 +50,12 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
         status_value = DEPARTMENT_STATUS_ACTIVE if department.is_active else DEPARTMENT_STATUS_INACTIVE
         label = str(department.name or "").strip()
         description = str(department.description or "").strip()
+        dynamic_values = _parse_dynamic_values(department.dynamic_values)
+        values = {**dynamic_values}
+        values.update({
+            "custom_nome_do_departamento": label,
+            "custom_descricao": description,
+        })
         return {
             "key": str(department.id),
             "label": label,
@@ -40,6 +63,7 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
             "status_label": "Ativo" if status_value == DEPARTMENT_STATUS_ACTIVE else "Inativo",
             "description": description,
             "values": {
+                **values,
                 "label": label,
                 "description": description,
                 "status": status_value,
@@ -80,10 +104,20 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
         entity_id = _entity_id_from_context(context)
         if entity_id is None:
             return False, "menu_not_found", ""
-        name = str(payload.get("label") or "").strip()
+        dynamic_values = {
+            str(k): str(v or "").strip()
+            for k, v in (payload.get("dynamic_values") or {}).items()
+            if str(k or "").strip()
+        }
+        name = str(payload.get("label") or "").strip() or dynamic_values.get("custom_nome_do_departamento", "")
         if not name:
             return False, "label_required", ""
-        description = str(payload.get("description") or "").strip()
+        description = str(payload.get("description") or "").strip() or dynamic_values.get("custom_descricao", "")
+        extra_values = {
+            k: v for k, v in dynamic_values.items()
+            if v and k not in DEPARTMENT_DYNAMIC_COLUMN_FIELDS
+        }
+        extra_json = json.dumps(extra_values, ensure_ascii=False) if extra_values else None
         is_active = _normalize_status(payload.get("status")) == DEPARTMENT_STATUS_ACTIVE
 
         duplicate_query = select(Department.id).where(
@@ -107,6 +141,7 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
             department.name = name
             department.description = description or None
             department.is_active = is_active
+            department.dynamic_values = extra_json
             session.flush()
             return True, "saved", str(department.id)
 
@@ -117,6 +152,7 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
             name=name,
             description=description or None,
             is_active=is_active,
+            dynamic_values=extra_json,
         )
         session.add(department)
         session.flush()

@@ -54,14 +54,20 @@ _MENU_SUBPROCESS_DEFAULT_RETURN_URL = (
 )
 
 @router.post("/settings/menu/menu-save", response_class=HTMLResponse)
-def menu_subprocess_save_handler_v1(
+async def menu_subprocess_save_handler_v1(
     request: Request,
-    menu_label: str = Form(...),
+    menu_label: str = Form(""),
     menu_visibility_scope: str = Form("all"),
     subprocess_mode: str = Form("create"),
     subprocess_edit_key: str = Form(""),
     subprocess_return_url: str = Form(_MENU_SUBPROCESS_DEFAULT_RETURN_URL),
 ) -> RedirectResponse:
+    submitted_form = await request.form()
+    dynamic_values = {
+        str(_name)[len("process_field__"):]: str(_value or "").strip()
+        for _name, _value in submitted_form.multi_items()
+        if str(_name or "").startswith("process_field__")
+    }
     clean_return_url = (
         str(subprocess_return_url or "").strip() or _MENU_SUBPROCESS_DEFAULT_RETURN_URL
     )
@@ -98,6 +104,7 @@ def menu_subprocess_save_handler_v1(
             selected_entity_id,
             menu_label,
             menu_visibility_scope,
+            dynamic_values=dynamic_values,
         )
 
         if not ok:

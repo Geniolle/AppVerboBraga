@@ -1,3 +1,4 @@
+import asyncio
 """Estrutura partilhada (menus, sessoes, entidades) so pode ser mudada pela gestora do tenant (owner).
 
 Um utilizador com system_type 'owner' ligado so a uma entidade legado passa em is_admin_user,
@@ -54,11 +55,11 @@ def test_legacy_admin_cannot_create_or_delete_shared_menus():
     ), patch.object(menu_module, "create_sidebar_menu_setting") as create_mock, patch.object(
         menu_module, "delete_sidebar_menu_setting"
     ) as delete_mock:
-        saved = menu_module.menu_subprocess_save_handler_v1(
+        saved = asyncio.run(menu_module.menu_subprocess_save_handler_v1(
             request=_request("/settings/menu/menu-save"),
             menu_label="Novo",
             subprocess_return_url="/users/new?menu=sessoes",
-        )
+        ))
         deleted = menu_module.menu_subprocess_delete_handler_v1(
             request=_request("/settings/menu/menu-delete"),
             menu_key="geral",
@@ -77,11 +78,11 @@ def test_owner_still_creates_shared_menu():
     ), patch.object(menu_module, "get_session_entity_id", return_value=2), patch.object(
         menu_module, "create_sidebar_menu_setting", return_value=(True, "", "novo")
     ) as create_mock:
-        response = menu_module.menu_subprocess_save_handler_v1(
+        response = asyncio.run(menu_module.menu_subprocess_save_handler_v1(
             request=_request("/settings/menu/menu-save"),
             menu_label="Novo",
             subprocess_return_url="/users/new?menu=sessoes",
-        )
+        ))
     assert create_mock.call_count == 1
     assert "success=" in response.headers["location"]
 
