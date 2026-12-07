@@ -34,7 +34,6 @@ EDITOR_RETURN_URL = (
         "campos-config",
         "campos-adicionais",
         "campos-quantidade",
-        "lista",
         "campos-subsequentes",
     ],
 )
@@ -116,7 +115,7 @@ def test_lists_save_and_cancel_stay_in_editor_in_browser() -> None:
     if not email or not password:
         pytest.skip("ADMIN_LOGIN_EMAIL / ADMIN_LOGIN_PASSWORD nao definidos.")
 
-    target_url = "http://127.0.0.1:8000" + EDITOR_RETURN_URL.format(settings_tab="lista")
+    target_url = "http://127.0.0.1:8000" + EDITOR_RETURN_URL.format(settings_tab="geral")
     driver = _build_driver_v1()
     wait = WebDriverWait(driver, 30)
 
@@ -176,7 +175,7 @@ def test_lists_save_and_cancel_stay_in_editor_in_browser() -> None:
         params = dict(parse_qsl(parsed.query, keep_blank_values=True))
         assert parsed.fragment == "settings-menu-edit-card"
         assert params["settings_edit_key"] == "calendario"
-        assert params["settings_tab"] == "lista"
+        assert params["settings_tab"] == "geral"
         assert params["target"] == "settings-menu-edit-card"
 
         driver.refresh()

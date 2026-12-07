@@ -108,15 +108,6 @@ def test_process_lists_css_is_scoped_to_the_reusable_editor():
     assert "@media (max-width: 768px)" in css_text
 
 
-def test_process_lists_template_uses_current_css_and_scoped_editor_markup():
-    template_text = Path("templates/new_user.html").read_text(encoding="utf-8")
-
-    assert "/static/css/modules/configurable_items_manager_v1.css?v=" in template_text
-    assert "data-process-list-reusable-manager" in template_text
-    assert "data-process-list-reusable-editor-block" in template_text
-    assert "process-lists-editor-grid-v1" in template_text
-    assert "data-process-list-editor-source-subprocess" in template_text
-    assert "data-process-list-source-subprocess-map" in template_text
 
 
 def _extract_lista_tab_html() -> str:
@@ -126,27 +117,10 @@ def _extract_lista_tab_html() -> str:
     return template_text[start:end]
 
 
-def test_process_lists_entity_field_uses_entity_number_not_entity_name():
-    lista_tab_html = _extract_lista_tab_html()
-
-    assert "selected_entity_number" in lista_tab_html
-    assert "current_user_entity_name" not in lista_tab_html
-    assert 'value="{{ selected_entity_number }}"' in lista_tab_html
-    assert 'data-entity-number="{{ selected_entity_number }}"' in lista_tab_html
 
 
-def test_process_lists_columns_section_is_not_rendered_in_lista_tab():
-    lista_tab_html = _extract_lista_tab_html()
-
-    assert "data-process-list-columns-manager" not in lista_tab_html
-    assert "Colunas da listagem do processo" not in lista_tab_html
 
 
-def test_process_lists_columns_configured_hidden_input_is_not_forced_to_one():
-    lista_tab_html = _extract_lista_tab_html()
-
-    assert 'name="process_list_columns_configured" value="1"' not in lista_tab_html
-    assert 'name="process_list_columns_configured" value="0"' in lista_tab_html
 
 
 def test_update_process_lists_isolated_between_menu_keys():
