@@ -911,6 +911,33 @@ def new_user_page(
             )
             if _sidebar_section_is_active_for_page_v22(section)
         ]
+        # Fonte "Sessoes ativas": Sessao > Menu (processo da sessao) > Cabecalhos (campos tipo Cabecalho).
+        _session_menus_v1: dict[str, list[dict[str, str]]] = {}
+        _menu_headers_v1: dict[str, list[dict[str, str]]] = {}
+        _menu_labels_v1: dict[str, str] = {}
+        for _row_v1 in page_data.get("sidebar_menu_settings", []):
+            _menu_key_v1 = str(_row_v1.get("key") or "").strip().lower()
+            _section_key_v1 = str(_row_v1.get("sidebar_section") or "").strip().lower()
+            _row_fields_v1 = _row_v1.get("process_additional_fields")
+            if not _menu_key_v1 or not _section_key_v1 or not isinstance(_row_fields_v1, list):
+                continue
+            _headers_v1 = [
+                {"key": str(f.get("key") or ""), "label": str(f.get("label") or f.get("key") or "")}
+                for f in _row_fields_v1
+                if isinstance(f, dict) and str(f.get("field_type") or "") == "header" and f.get("key")
+            ]
+            _menu_labels_v1[_menu_key_v1] = str(_row_v1.get("label") or _menu_key_v1)
+            _menu_headers_v1[_menu_key_v1] = _headers_v1
+            if _headers_v1:
+                _session_menus_v1.setdefault(_section_key_v1, []).append(
+                    {"key": _menu_key_v1, "label": _menu_labels_v1[_menu_key_v1]}
+                )
+        settings_edit_data["process_session_source_map"] = {
+            "sessions": settings_edit_data.get("session_options") or [],
+            "menus": _session_menus_v1,
+            "headers": _menu_headers_v1,
+            "menu_labels": _menu_labels_v1,
+        }
         settings_edit_data["session_current_key"] = str(
             _load_menu_config(session, clean_settings_edit_key).get(MENU_CONFIG_SIDEBAR_SECTION_KEY) or ""
         )
