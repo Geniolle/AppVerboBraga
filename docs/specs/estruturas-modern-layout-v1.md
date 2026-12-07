@@ -110,8 +110,8 @@ O resultado esperado é uma interface semelhante ao mockup aprovado, com:
 
 - `appgenesis/admin_subprocesses/registry.py`
   - Define `SIDEBAR_SECTION_FIELDS`:
-    - `label` / `Nome da sessão`
     - `visibility_scope_mode` / `Sistema`
+    - Nome da sessão: campo dinâmico `custom_nome_da_sessao` (cabeçalho `custom_sessao`), sem campo fixo
     - `status` / `Estado`
   - Define `DEFAULT_COLUMNS`:
     - `NOME`

@@ -36,15 +36,6 @@ ENTITY_FIELDS = (
 
 SIDEBAR_SECTION_FIELDS = (
     AdminFieldConfig(
-        key="label",
-        label="Nome da sessão",
-        input_name="section_label",
-        field_type="text",
-        required=True,
-        max_length=80,
-        placeholder="Informe o nome da sessão",
-    ),
-    AdminFieldConfig(
         key="status",
         label="Estado",
         input_name="section_status",
@@ -685,15 +676,6 @@ ADMIN_SISTEMA_CONFIG = replace(
 
 MENU_FIELDS = (
     AdminFieldConfig(
-        key="menu_label",
-        label="Nome no menu lateral",
-        input_name="menu_label",
-        field_type="text",
-        required=True,
-        max_length=100,
-        placeholder="Ex.: Assiduidade",
-    ),
-    AdminFieldConfig(
         key="menu_visibility_scope",
         label="Sistema",
         input_name="menu_visibility_scope",
@@ -958,21 +940,6 @@ FUNCTIONS_ADMIN_CONFIG = AdminSubprocessConfig(
 
 
 DEPARTAMENTOS_ADMIN_TECHNICAL_FIELDS = (
-    AdminFieldConfig(
-        key="label",
-        label="Nome do departamento",
-        input_name="departments_label",
-        field_type="text",
-        required=True,
-        max_length=150,
-    ),
-    AdminFieldConfig(
-        key="description",
-        label="Descrição",
-        input_name="departments_description",
-        field_type="text",
-        max_length=500,
-    ),
     AdminFieldConfig(
         key="status",
         label="Estado",

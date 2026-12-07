@@ -130,3 +130,11 @@ def test_menu_fixed_label_still_works_without_dynamic_values(menu_session):
         select(SidebarMenuSetting).where(SidebarMenuSetting.menu_key == menu_key)
     ).scalar_one()
     assert "dynamic_values" not in json.loads(row.menu_config)
+
+
+def test_fixed_name_fields_removed_from_forms():
+    from appgenesis.admin_subprocesses.registry import DEPARTAMENTOS_ADMIN_CONFIG, MENU_CONFIG, SESSOES_CONFIG
+
+    assert "label" not in {f.key for f in SESSOES_CONFIG.fields}
+    assert "menu_label" not in {f.key for f in MENU_CONFIG.fields}
+    assert {f.key for f in DEPARTAMENTOS_ADMIN_CONFIG.fields} == {"status"}
