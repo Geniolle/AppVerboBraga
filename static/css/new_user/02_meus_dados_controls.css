@@ -248,3 +248,11 @@
   justify-content: center;
 }
 
+
+/* Lista em checkbox (campo Lista com estilo Checkbox): uma opcao por linha, sem cortar. */
+.profile-custom-checkbox-group-v1 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
