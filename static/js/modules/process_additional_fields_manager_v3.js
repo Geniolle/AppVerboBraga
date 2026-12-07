@@ -380,6 +380,11 @@
   function refreshAutomaticSourceOptions_v3(root, selectedValues) {
     const resolver = getProcessFieldResolver_v3();
     const editor = getEditorRoot_v3(root);
+
+    // Fonte "Sessoes ativas" usa Sessao/Menu proprios (refreshSessionSource_v3): nao reconstruir aqui.
+    if (normalizeListSourceType_v3(getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")) === "active_sessions") {
+      return;
+    }
     const processSelect = editor.querySelector("[data-additional-field-editor-source-process-key]");
     const sectionSelect = editor.querySelector("[data-additional-field-editor-source-section-key]");
     const fieldSelect = editor.querySelector("[data-additional-field-editor-source-field-key]");
