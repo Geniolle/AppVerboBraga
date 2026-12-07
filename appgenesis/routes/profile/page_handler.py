@@ -1046,6 +1046,10 @@ def new_user_page(
                 error=error if resolved_admin_tab == "sessoes" else "",
                 menu_key=ESTRUTURAS_MENU_KEY_V1,
                 return_url="/users/new?menu=sessoes&admin_tab=sessoes&sidebar_sections_tab=sessoes&target=admin-sidebar-sections-card#admin-sidebar-sections-card",
+                sidebar_menu_settings=list(page_data.get("sidebar_menu_settings") or []),
+                visible_sidebar_menu_keys=visible_menu_keys,
+                menu_process_history_map=dict(page_data.get("menu_process_history_map") or {}),
+                active_entity_id=selected_entity_id,
             )
     # APPGENESIS_ADMIN_SUBPROCESS_STATE_SESSOES_V2_END
 
