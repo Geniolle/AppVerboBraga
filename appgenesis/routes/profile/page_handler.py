@@ -880,7 +880,7 @@ def new_user_page(
         settings_edit_data["process_field_value_options_map"] = {
             str(item.get("key") or ""): [
                 {
-                    "value": str(option.get("value") or ""),
+                    "key": str(option.get("value") or ""),
                     "label": str(option.get("label") or option.get("value") or ""),
                 }
                 for option in _resolve_list_options_v1(
