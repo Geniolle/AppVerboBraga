@@ -87,5 +87,6 @@ def test_session_headers_preview_is_labeled_disabled_select() -> None:
         PROJECT_ROOT / "static" / "js" / "modules" / "process_additional_fields_manager_v3.js"
     ).read_text(encoding="utf-8")
     assert 'select.setAttribute("data-additional-field-session-headers-select", "");' in source
-    assert "select.disabled = true;" in source
+    assert "select.disabled" not in source
+    assert "select.size" not in source
     assert 'label.setAttribute("for", "process-additional-field-session-headers-preview-select");' in source

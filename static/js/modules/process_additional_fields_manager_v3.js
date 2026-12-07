@@ -1010,7 +1010,6 @@
     const select = document.createElement("select");
     select.id = "process-additional-field-session-headers-preview-select";
     select.setAttribute("data-additional-field-session-headers-select", "");
-    select.disabled = true;
 
     const headers = map.headers && Array.isArray(map.headers[menuKey]) ? map.headers[menuKey] : null;
     let placeholder = "";
@@ -1026,10 +1025,6 @@
       empty.textContent = placeholder;
       select.appendChild(empty);
     } else {
-      // size = qtd de cabecalhos: mostra a lista inteira, nao so o primeiro item.
-      select.size = headers.length;
-      select.style.height = "auto";
-      select.style.padding = "4px 8px";
       headers.forEach(function (header) {
         const option = document.createElement("option");
         option.value = header.key || "";
