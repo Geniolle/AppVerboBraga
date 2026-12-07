@@ -80,3 +80,9 @@ def test_sessao_vem_antes_do_menu_no_editor():
     assert html.index("data-additional-field-automatic-section-wrap") < html.index(
         "data-additional-field-automatic-process-wrap"
     )
+
+
+def test_refresh_legado_nao_reconstroi_sessao_menu():
+    js = (ROOT / "static" / "js" / "modules" / "process_additional_fields_manager_v3.js").read_text(encoding="utf-8")
+    start = js.index("function refreshAutomaticSourceOptions_v3(")
+    assert 'active_sessions' in js[start:start + 600]
