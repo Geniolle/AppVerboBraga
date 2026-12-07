@@ -691,7 +691,15 @@
     const editor = getEditorRoot_v3(root);
 
     const label = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-label]")).trim();
-    const explicitRawKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-key]")).trim();
+    // Ao editar, a chave do item existente e mantida: renomear o rotulo nao pode mudar a chave.
+    const editingId = toSafeString_v3(context.state && context.state.editingId);
+    const editingItem = editingId && context.manager && typeof context.manager.getItems === "function"
+      ? context.manager.getItems().find(function (existingItem) {
+          return toSafeString_v3(existingItem.__managerId) === editingId;
+        })
+      : null;
+    const explicitRawKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-key]")).trim()
+      || toSafeString_v3(editingItem && editingItem.key).trim();
     const rawKey = explicitRawKey || label;
     const selectedType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     const selectedStyle = selectedType === "flag"
