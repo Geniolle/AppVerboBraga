@@ -928,10 +928,9 @@ def new_user_page(
             ]
             _menu_labels_v1[_menu_key_v1] = str(_row_v1.get("label") or _menu_key_v1)
             _menu_headers_v1[_menu_key_v1] = _headers_v1
-            if _headers_v1:
-                _session_menus_v1.setdefault(_section_key_v1, []).append(
-                    {"key": _menu_key_v1, "label": _menu_labels_v1[_menu_key_v1]}
-                )
+            _session_menus_v1.setdefault(_section_key_v1, []).append(
+                {"key": _menu_key_v1, "label": _menu_labels_v1[_menu_key_v1]}
+            )
         settings_edit_data["process_session_source_map"] = {
             "sessions": settings_edit_data.get("session_options") or [],
             "menus": _session_menus_v1,
