@@ -1149,7 +1149,7 @@
 
     const buttonStyleWrap = editor.querySelector("[data-additional-field-button-style-wrap]");
     if (buttonStyleWrap) {
-      buttonStyleWrap.style.display = selectedType === "flag" || selectedType === "list" ? "" : "none";
+      buttonStyleWrap.style.display = selectedType === "flag" ? "" : "none";
     }
 
     const listKeyWrap = editor.querySelector("[data-additional-field-list-key-wrap]");
