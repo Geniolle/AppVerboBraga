@@ -496,6 +496,29 @@ class ProcessTabConfig:
         }
 
 
+# Cabecalho de Sessoes -> aba (tab key, card alvo). Nome e ordem da aba vem do cabecalho configurado.
+_SESSOES_HEADER_TAB_TARGETS_V1 = {
+    "custom_sessao": ("sessoes", "#admin-sidebar-sections-card"),
+    "custom_menu": ("contas", "#menu-subprocess-card-active"),
+    "custom_departamentos": ("departamentos", "#departamentos-card"),
+}
+
+
+def _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
+    for setting in sidebar_menu_settings:
+        if not isinstance(setting, dict) or str(setting.get("key") or "").strip().lower() != "sessoes":
+            continue
+        tabs = []
+        for field in setting.get("process_additional_fields") or []:
+            if not isinstance(field, dict) or str(field.get("field_type") or "").strip().lower() != "header":
+                continue
+            target = _SESSOES_HEADER_TAB_TARGETS_V1.get(str(field.get("key") or "").strip().lower())
+            if target:
+                tabs.append(ProcessTabConfig(target[0], str(field.get("label") or "").strip(), target[1], "custom"))
+        return tabs
+    return []
+
+
 def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
     clean_menu = str(menu_key or "").strip().lower()
     
@@ -511,6 +534,9 @@ def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str,
             ProcessTabConfig("suporte", "Suporte", "#suporte-card", "custom"),
         ]
     elif clean_menu == "sessoes":
+        header_tabs = _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings)
+        if header_tabs:
+            return header_tabs
         return [
             ProcessTabConfig("sessoes", "Sessões", "#admin-sidebar-sections-card", "custom"),
             ProcessTabConfig("contas", "Menu", "#menu-subprocess-card-active", "custom"),
