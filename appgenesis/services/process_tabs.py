@@ -1,7 +1,7 @@
 from typing import Any
 
 
-_SYSTEM_HARDCODED_PROCESS_KEYS: frozenset[str] = frozenset({"administrativo", "sessoes"})
+_SYSTEM_HARDCODED_PROCESS_KEYS: frozenset[str] = frozenset({"administrativo"})
 
 _SUPPORTED_RENDER_FIELD_TYPES_V1: frozenset[str] = frozenset(
     {"text", "nome", "number", "email", "phone", "date", "time", "flag", "header", "list"}
