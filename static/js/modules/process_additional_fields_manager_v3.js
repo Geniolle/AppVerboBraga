@@ -1003,7 +1003,7 @@
     preview.innerHTML = "";
 
     const label = document.createElement("label");
-    label.textContent = "Cabeçalhos do menu (opções da lista)";
+    label.textContent = "Cabeçalhos do menu";
     label.setAttribute("for", "process-additional-field-session-headers-preview-select");
     preview.appendChild(label);
 
