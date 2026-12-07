@@ -1614,14 +1614,18 @@
                   {% endfor %}
                 </select>
                 <fieldset class="settings-menu-icon-field-v1" style="border:0;padding:0;margin:18px 0 0;">
-                  <legend class="settings-menu-icon-legend-v1">Ícone</legend>
+                  <details class="settings-menu-icon-details-v1" open>
+                  <summary class="settings-menu-icon-legend-v1">Ícone</summary>
                   <input type="search" class="settings-menu-icon-search-v1" placeholder="Pesquisar ícone..." aria-label="Pesquisar ícone" style="width:100%;margin:6px 0 10px;">
                   <style>
                     .settings-menu-icon-tile-v1 { display:flex; flex-direction:column; align-items:center; gap:4px; padding:4px; border:1px solid #e3e7ef; border-radius:8px; cursor:pointer; font-size:12px; text-align:center; position:relative; }
                     .settings-menu-icon-tile-v1:has(.settings-menu-icon-radio-v1:checked) { border-color:#4f46e5; background:#eef2ff; box-shadow:0 0 0 1px #4f46e5; }
                     .settings-menu-icon-tile-v1:focus-within { outline:2px solid #4f46e5; outline-offset:2px; }
                     form[data-menu-session-form-v1] > label { display:block; margin:18px 0 6px; }
-                    form[data-menu-session-form-v1] legend.settings-menu-icon-legend-v1 { display:block; float:none; width:100%; margin:0 0 6px; padding:0; font-size:13px; color:#586273; text-transform:uppercase; }
+                    .settings-menu-icon-details-v1 > summary.settings-menu-icon-legend-v1 { display:flex; align-items:center; justify-content:space-between; list-style:none; cursor:pointer; margin:0 0 6px; padding:8px 12px; border:1px solid #e3e7ef; border-radius:8px; font-size:13px; font-weight:600; color:#374151; }
+                    .settings-menu-icon-details-v1 > summary.settings-menu-icon-legend-v1::-webkit-details-marker { display:none; }
+                    .settings-menu-icon-details-v1 > summary.settings-menu-icon-legend-v1::after { content:"▾"; color:#586273; transition:transform .15s; }
+                    .settings-menu-icon-details-v1:not([open]) > summary.settings-menu-icon-legend-v1::after { transform:rotate(-90deg); }
                     .settings-menu-icon-radio-v1 { position:absolute; opacity:0; width:1px; height:1px; margin:0; pointer-events:none; }
                   </style>
                   <div class="settings-menu-icon-grid-v1" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;max-height:180px;overflow:auto;">
@@ -1636,6 +1640,7 @@
                     </label>
                     {% endfor %}
                   </div>
+                  </details>
                   <script>
                     (function () {
                       var search = document.querySelector('.settings-menu-icon-search-v1');
