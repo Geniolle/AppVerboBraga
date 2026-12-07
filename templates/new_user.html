@@ -1617,7 +1617,7 @@
                   <details class="settings-menu-icon-details-v1" open>
                   <summary class="settings-menu-icon-legend-v1">Ícone</summary>
                   <style>
-                    .settings-menu-icon-tile-v1 { display:flex; flex-direction:column; align-items:center; gap:4px; padding:4px; border:1px solid #e3e7ef; border-radius:8px; cursor:pointer; font-size:12px; text-align:center; position:relative; }
+                    .settings-menu-icon-tile-v1 { display:flex; flex-direction:column; align-items:center; gap:2px; padding:2px; border:1px solid #e3e7ef; border-radius:8px; cursor:pointer; font-size:12px; text-align:center; position:relative; }
                     .settings-menu-icon-tile-v1:has(.settings-menu-icon-radio-v1:checked) { border-color:#4f46e5; background:#eef2ff; box-shadow:0 0 0 1px #4f46e5; }
                     .settings-menu-icon-tile-v1:focus-within { outline:2px solid #4f46e5; outline-offset:2px; }
                     form[data-menu-session-form-v1] > label { display:block; margin:18px 0 6px; }
@@ -1626,17 +1626,18 @@
                     .settings-menu-icon-details-v1 > summary.settings-menu-icon-legend-v1::before { content:""; display:inline-block; width:28px; height:28px; box-sizing:border-box; border:1px solid #d1d5db; border-radius:6px; flex-shrink:0; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center/14px 14px no-repeat; }
                     .settings-menu-icon-details-v1:not([open]) > summary.settings-menu-icon-legend-v1::before { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 6 15 12 9 18'/%3E%3C/svg%3E"); }
                     .settings-menu-icon-details-v1[open] { padding-left:4px; }
+                    .settings-menu-icon-tile-v1 svg { width:16px; height:16px; }
                     .settings-menu-icon-radio-v1 { position:absolute; opacity:0; width:1px; height:1px; margin:0; pointer-events:none; }
                   </style>
-                  <div class="settings-menu-icon-grid-v1" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;max-height:180px;overflow:auto;">
+                  <div class="settings-menu-icon-grid-v1" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;max-height:150px;overflow:auto;">
                     <label class="settings-menu-icon-tile-v1" data-search="padrao" title="Padrão" aria-label="Padrão">
                       <input class="settings-menu-icon-radio-v1" type="radio" name="menu_icon" value="" {% if not settings_edit_data.icon_current_key %}checked{% endif %}>
-                      <span style="width:24px;height:24px;color:#4b5563;display:flex;align-items:center;justify-content:center;font-size:11px;">—</span>
+                      <span style="width:16px;height:16px;color:#4b5563;display:flex;align-items:center;justify-content:center;font-size:10px;">—</span>
                     </label>
                     {% for icon_option in (settings_edit_data.icon_options or []) %}
                     <label class="settings-menu-icon-tile-v1" data-search="{{ icon_option.search }}" title="{{ icon_option.label }}" aria-label="{{ icon_option.label }}">
                       <input class="settings-menu-icon-radio-v1" type="radio" name="menu_icon" value="{{ icon_option.key }}" {% if icon_option.key == settings_edit_data.icon_current_key %}checked{% endif %}>
-                      <span style="width:28px;height:28px;color:#374151;display:flex;align-items:center;justify-content:center;">{{ sidebar_icon_custom_svg(icon_option.key) }}</span>
+                      <span style="width:20px;height:20px;color:#374151;display:flex;align-items:center;justify-content:center;">  {{ sidebar_icon_custom_svg(icon_option.key) }}</span>
                     </label>
                     {% endfor %}
                   </div>
