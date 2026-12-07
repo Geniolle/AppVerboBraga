@@ -917,7 +917,7 @@ def new_user_page(
         _menu_labels_v1: dict[str, str] = {}
         for _row_v1 in page_data.get("sidebar_menu_settings", []):
             _menu_key_v1 = str(_row_v1.get("key") or "").strip().lower()
-            _section_key_v1 = str(_row_v1.get("sidebar_section") or "").strip().lower()
+            _section_key_v1 = str(_row_v1.get("sidebar_section_key") or _row_v1.get("sidebar_section") or "").strip().lower()
             _row_fields_v1 = _row_v1.get("process_additional_fields")
             if not _menu_key_v1 or not _section_key_v1 or not isinstance(_row_fields_v1, list):
                 continue
