@@ -631,6 +631,36 @@ def resolve_active_session_options_v1(
     return _resolve_active_sidebar_sections_list_options_v1(sidebar_menu_settings=settings)
 
 
+def _resolve_session_menu_header_options_v1(
+    *,
+    menu_key: str,
+    sidebar_menu_settings: list[dict[str, Any]],
+) -> list[dict[str, str]]:
+    # Cabecalhos = campos adicionais do tipo Cabecalho do menu escolhido.
+    menu_row = next(
+        (
+            row
+            for row in sidebar_menu_settings
+            if _normalize_process_list_source_key_v1(row.get("key")) == menu_key
+        ),
+        None,
+    )
+    if menu_row is None:
+        return []
+
+    return [
+        {
+            "value": str(field.get("key") or ""),
+            "label": str(field.get("label") or field.get("key") or ""),
+            "status": "active",
+        }
+        for field in (menu_row.get("process_additional_fields") or [])
+        if isinstance(field, dict)
+        and str(field.get("field_type") or "") == "header"
+        and str(field.get("key") or "").strip()
+    ]
+
+
 def _resolve_active_sidebar_sections_list_options_v1(
     *,
     sidebar_menu_settings: list[dict[str, Any]],
@@ -1217,6 +1247,16 @@ def resolve_field_list_options_v1(
         )
 
     if list_source_type == "active_sessions":
+        # Sessao > Menu > Cabecalho: com menu escolhido, as opcoes sao os cabecalhos do menu.
+        chosen_menu_key = _normalize_process_list_source_key_v1(
+            field_definition.get("automatic_source_process_key")
+            or field_definition.get("automaticSourceProcessKey")
+        )
+        if chosen_menu_key:
+            return _resolve_session_menu_header_options_v1(
+                menu_key=chosen_menu_key,
+                sidebar_menu_settings=settings,
+            )
         return _resolve_active_sidebar_sections_list_options_v1(
             sidebar_menu_settings=settings,
         )

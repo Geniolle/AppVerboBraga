@@ -913,6 +913,165 @@
     }
   }
 
+  //###################################################################################
+  // FONTE "SESSOES ATIVAS": SESSAO > MENU > CABECALHOS (grava secao = sessao, processo = menu)
+  //###################################################################################
+
+  function readSessionSourceMap_v3(root) {
+    const holder = getEditorRoot_v3(root).querySelector("[data-additional-field-session-source-map]");
+
+    try {
+      const parsed = JSON.parse(holder ? holder.getAttribute("data-additional-field-session-source-map") || "{}" : "{}");
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function fillSelectWithOptions_v3(select, options, placeholder, selectedValue) {
+    if (!select) {
+      return;
+    }
+
+    select.innerHTML = "";
+
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = placeholder;
+    select.appendChild(emptyOption);
+
+    (Array.isArray(options) ? options : []).forEach(function (option) {
+      const element = document.createElement("option");
+      element.value = option.key || "";
+      element.textContent = option.label || option.key || "";
+      select.appendChild(element);
+    });
+
+    // Valor gravado que nao existe mais (renomeado/removido) fica visivel como indisponivel.
+    if (selectedValue && !Array.from(select.options).some(function (option) { return option.value === selectedValue; })) {
+      const missing = document.createElement("option");
+      missing.value = selectedValue;
+      missing.textContent = "Indisponível (" + selectedValue + ")";
+      select.appendChild(missing);
+    }
+
+    select.value = selectedValue || "";
+  }
+
+  function getSessionHeadersPreview_v3(editor) {
+    let preview = editor.querySelector("[data-additional-field-session-headers-preview]");
+
+    if (!preview) {
+      const menuWrap = editor.querySelector("[data-additional-field-automatic-process-wrap]");
+      preview = document.createElement("div");
+      preview.className = "field";
+      preview.setAttribute("data-additional-field-session-headers-preview", "");
+      preview.style.display = "none";
+      if (menuWrap) {
+        menuWrap.after(preview);
+      }
+    }
+
+    return preview;
+  }
+
+  function renderSessionHeadersPreview_v3(editor, map, menuKey) {
+    const preview = getSessionHeadersPreview_v3(editor);
+
+    if (!menuKey) {
+      preview.style.display = "none";
+      return;
+    }
+
+    preview.style.display = "";
+    preview.innerHTML = "";
+
+    const title = document.createElement("label");
+    title.textContent = "Cabeçalhos do menu (opções da lista)";
+    preview.appendChild(title);
+
+    const headers = map.headers && Array.isArray(map.headers[menuKey]) ? map.headers[menuKey] : null;
+    const body = document.createElement("div");
+    body.style.fontSize = "14px";
+
+    if (!headers) {
+      body.textContent = "Menu indisponível (" + menuKey + ")";
+    } else if (!headers.length) {
+      body.textContent = "Este menu não tem campos do tipo Cabeçalho.";
+    } else {
+      const list = document.createElement("ul");
+      headers.forEach(function (header) {
+        const item = document.createElement("li");
+        item.textContent = header.label || header.key;
+        list.appendChild(item);
+      });
+      body.appendChild(list);
+    }
+
+    preview.appendChild(body);
+  }
+
+  function refreshSessionSource_v3(root) {
+    const editor = getEditorRoot_v3(root);
+    const map = readSessionSourceMap_v3(root);
+    const sessionSelect = editor.querySelector("[data-additional-field-editor-source-section-key]");
+    const menuSelect = editor.querySelector("[data-additional-field-editor-source-process-key]");
+    const sessionKey = sessionSelect ? sessionSelect.value : "";
+    const menuKey = menuSelect ? menuSelect.value : "";
+    fillSelectWithOptions_v3(sessionSelect, map.sessions, "Selecione a sessão", sessionKey);
+    fillSelectWithOptions_v3(
+      menuSelect,
+      sessionKey && map.menus ? map.menus[sessionKey] || [] : [],
+      "Selecione o menu",
+      menuKey
+    );
+    renderSessionHeadersPreview_v3(editor, map, menuSelect ? menuSelect.value : "");
+  }
+
+  function bindSessionSourceChange_v3(root) {
+    if (root.dataset.sessionSourceBoundV3 === "1") {
+      return;
+    }
+    root.dataset.sessionSourceBoundV3 = "1";
+
+    root.addEventListener("change", function (event) {
+      const target = event.target;
+      if (!target || !target.matches) {
+        return;
+      }
+
+      const editor = getEditorRoot_v3(root);
+      const sourceType = normalizeListSourceType_v3(
+        getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
+      );
+      if (sourceType !== "active_sessions") {
+        return;
+      }
+
+      if (target.matches("[data-additional-field-editor-source-section-key]")) {
+        const menuSelect = editor.querySelector("[data-additional-field-editor-source-process-key]");
+        if (menuSelect) {
+          menuSelect.value = "";
+        }
+        refreshSessionSource_v3(root);
+      } else if (target.matches("[data-additional-field-editor-source-process-key]")) {
+        refreshSessionSource_v3(root);
+      }
+    });
+  }
+
+  function setSourceGroupLabels_v3(editor, isSession) {
+    const sectionLabel = editor.querySelector("[data-additional-field-automatic-section-wrap] label");
+    const processLabel = editor.querySelector("[data-additional-field-automatic-process-wrap] label");
+
+    if (sectionLabel) {
+      sectionLabel.textContent = isSession ? "Sessão" : "Aba/seção de origem";
+    }
+    if (processLabel) {
+      processLabel.textContent = isSession ? "Menu" : "Processo de origem";
+    }
+  }
+
   function updateEditorVisibility_v3(root) {
     const editor = getEditorRoot_v3(root);
     const selectedType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
@@ -943,7 +1102,14 @@
         resetManual: false,
         resetAutomatic: true
       });
-    } else if (listSourceType === "active_menus" || listSourceType === "active_sessions" || listSourceType === "active_departments" || listSourceType === "profile_menu_tabs") {
+    } else if (listSourceType === "active_sessions") {
+      // Sessao/Menu ficam gravados nos selects de origem: nao resetar.
+      resetListSourceFields_v3(root, {
+        resetSourceType: false,
+        resetManual: true,
+        resetAutomatic: false
+      });
+    } else if (listSourceType === "active_menus" || listSourceType === "active_departments" || listSourceType === "profile_menu_tabs") {
       resetListSourceFields_v3(root, {
         resetSourceType: false,
         resetManual: true,
@@ -982,17 +1148,28 @@
     }
 
     const isSourceGroupVisible = isListField && (listSourceType === "automatic" || listSourceType === "field_list");
+    const isSessionSource = isListField && listSourceType === "active_sessions";
 
     if (automaticProcessWrap) {
-      automaticProcessWrap.style.display = isSourceGroupVisible ? "" : "none";
+      automaticProcessWrap.style.display = (isSourceGroupVisible || isSessionSource) ? "" : "none";
     }
 
     if (automaticSectionWrap) {
-      automaticSectionWrap.style.display = isSourceGroupVisible ? "" : "none";
+      automaticSectionWrap.style.display = (isSourceGroupVisible || isSessionSource) ? "" : "none";
     }
 
     if (automaticFieldWrap) {
       automaticFieldWrap.style.display = isSourceGroupVisible ? "" : "none";
+    }
+
+    setSourceGroupLabels_v3(editor, isSessionSource);
+    if (isSessionSource) {
+      refreshSessionSource_v3(root);
+    } else {
+      const previewEl = editor.querySelector("[data-additional-field-session-headers-preview]");
+      if (previewEl) {
+        previewEl.style.display = "none";
+      }
     }
 
     if (automaticOnlyActiveWrap) {
@@ -1518,6 +1695,7 @@
     }
 
     root.dataset.additionalFieldsManagerReadyV3 = "1";
+    bindSessionSourceChange_v3(root);
     bindEditorExtras_v4(root, manager);
     refreshAutomaticSourceOptions_v3(root);
     manager.syncHiddenInputs();

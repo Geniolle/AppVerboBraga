@@ -2271,6 +2271,7 @@
                         data-additional-field-list-source-wrap
                         style="display: none;"
                       >
+                        <div hidden data-additional-field-session-source-map='{{ settings_edit_data.process_session_source_map|default({})|tojson }}'></div>
                         <label for="process-additional-field-editor-list-source-type">
                           Fonte dos dados
                           <span class="field-info-tooltip-v1" data-field-info-tooltip>

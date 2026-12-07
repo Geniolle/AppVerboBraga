@@ -1101,6 +1101,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
                 "automatic",
                 "field_list",
                 "profile_menu_tabs",
+                "active_sessions",
             }:
                 normalized_item["automatic_source_process_key"] = (
                     item_automatic_source_process_key
