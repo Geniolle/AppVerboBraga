@@ -86,3 +86,11 @@ def test_refresh_legado_nao_reconstroi_sessao_menu():
     js = (ROOT / "static" / "js" / "modules" / "process_additional_fields_manager_v3.js").read_text(encoding="utf-8")
     start = js.index("function refreshAutomaticSourceOptions_v3(")
     assert 'active_sessions' in js[start:start + 600]
+
+
+def test_mapa_sessao_menu_inclui_menus_sem_cabecalho():
+    src = (ROOT / "appgenesis" / "routes" / "profile" / "page_handler.py").read_text(encoding="utf-8")
+    start = src.index("_session_menus_v1: dict")
+    end = src.index('settings_edit_data["process_session_source_map"]', start)
+    block = src[start:end]
+    assert "if _headers_v1:" not in block
