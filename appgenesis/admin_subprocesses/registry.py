@@ -939,19 +939,8 @@ FUNCTIONS_ADMIN_CONFIG = AdminSubprocessConfig(
 )
 
 
-DEPARTAMENTOS_ADMIN_TECHNICAL_FIELDS = (
-    AdminFieldConfig(
-        key="status",
-        label="Estado",
-        input_name="departments_status",
-        field_type="select",
-        required=True,
-        options=(
-            ("ativo", "Ativo"),
-            ("inativo", "Inativo"),
-        ),
-    ),
-)
+# Estado e nome do departamento vem dos campos adicionais (custom_estado, custom_nome_do_departamento).
+DEPARTAMENTOS_ADMIN_TECHNICAL_FIELDS: tuple[AdminFieldConfig, ...] = ()
 
 _DEPARTAMENTOS_ADMIN_COLUMNS = tuple(
     replace(column, label="DEPARTAMENTO") if column.key == "label" else column

@@ -15,7 +15,11 @@ DEPARTMENT_STATUS_INACTIVE = "inativo"
 DEPARTMENT_DYNAMIC_COLUMN_FIELDS = {
     "custom_nome_do_departamento": "label",
     "custom_descricao": "description",
+    "custom_estado": "status",
 }
+# Opcoes do campo custom_estado (lista manual). Valor gravado = rotulo; _normalize_status ignora maiusculas.
+DEPARTMENT_STATUS_LABEL_ACTIVE = "Ativo"
+DEPARTMENT_STATUS_LABEL_INACTIVE = "Inativo"
 
 
 def _parse_dynamic_values(raw_value: Any) -> dict[str, str]:
@@ -55,6 +59,11 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
         values.update({
             "custom_nome_do_departamento": label,
             "custom_descricao": description,
+            "custom_estado": (
+                DEPARTMENT_STATUS_LABEL_ACTIVE
+                if status_value == DEPARTMENT_STATUS_ACTIVE
+                else DEPARTMENT_STATUS_LABEL_INACTIVE
+            ),
         })
         return {
             "key": str(department.id),
@@ -118,7 +127,10 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
             if v and k not in DEPARTMENT_DYNAMIC_COLUMN_FIELDS
         }
         extra_json = json.dumps(extra_values, ensure_ascii=False) if extra_values else None
-        is_active = _normalize_status(payload.get("status")) == DEPARTMENT_STATUS_ACTIVE
+        # Estado vem do campo custom_estado; sem valor enviado, edicao mantem o estado atual.
+        raw_status = dynamic_values.get("custom_estado") or str(payload.get("status") or "").strip()
+        has_status = bool(raw_status)
+        is_active = _normalize_status(raw_status) == DEPARTMENT_STATUS_ACTIVE
 
         duplicate_query = select(Department.id).where(
             Department.entity_id == entity_id,
@@ -140,7 +152,8 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
                 return False, "duplicate_name", ""
             department.name = name
             department.description = description or None
-            department.is_active = is_active
+            if has_status:
+                department.is_active = is_active
             department.dynamic_values = extra_json
             session.flush()
             return True, "saved", str(department.id)

@@ -137,4 +137,37 @@ def test_fixed_name_fields_removed_from_forms():
 
     assert "label" not in {f.key for f in SESSOES_CONFIG.fields}
     assert "menu_label" not in {f.key for f in MENU_CONFIG.fields}
-    assert {f.key for f in DEPARTAMENTOS_ADMIN_CONFIG.fields} == {"status"}
+    assert {f.key for f in DEPARTAMENTOS_ADMIN_CONFIG.fields} == set()
+
+
+def test_department_estado_custom_field_maps_to_status(dept_session):
+    ok, _reason, key = _dept_repo().save_row(
+        dept_session,
+        {"dynamic_values": {"custom_nome_do_departamento": "Coral", "custom_estado": "Inativo"}},
+        context={"entity_id": 1},
+    )
+    dept_session.commit()
+    assert (ok, _reason) == (True, "saved")
+    row = _dept_repo().get_for_edit(dept_session, key, {"entity_id": 1})
+    assert row["status"] == "inativo"
+    assert row["values"]["custom_estado"] == "Inativo"
+    assert dept_session.execute(select(Department.dynamic_values)).scalar_one() is None
+
+
+def test_department_edit_without_estado_keeps_current_status(dept_session):
+    ok, _reason, key = _dept_repo().save_row(
+        dept_session,
+        {"dynamic_values": {"custom_nome_do_departamento": "Coral", "custom_estado": "Inativo"}},
+        context={"entity_id": 1},
+    )
+    dept_session.commit()
+    _dept_repo().save_row(
+        dept_session,
+        {"dynamic_values": {"custom_nome_do_departamento": "Coral 2"}},
+        context={"entity_id": 1},
+        edit_key=key,
+    )
+    dept_session.commit()
+    row = _dept_repo().get_for_edit(dept_session, key, {"entity_id": 1})
+    assert row["label"] == "Coral 2"
+    assert row["status"] == "inativo"
