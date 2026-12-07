@@ -212,6 +212,11 @@ async def save_department(request: Request) -> RedirectResponse:
     mode = str(submitted_form.get("departments_mode") or "create").strip().lower()
     edit_key = str(submitted_form.get("original_departments_key") or "").strip() if mode == "edit" else ""
     return_url = str(submitted_form.get("departments_return_url") or "").strip()
+    dynamic_values = {
+        str(_name)[len("process_field__"):]: str(_value or "").strip()
+        for _name, _value in submitted_form.multi_items()
+        if str(_name or "").startswith("process_field__")
+    }
 
     with SessionLocal() as session:
         current_user = _departments_actor_allowed(request, session)
@@ -224,6 +229,7 @@ async def save_department(request: Request) -> RedirectResponse:
                 "label": str(submitted_form.get("departments_label") or "").strip(),
                 "description": str(submitted_form.get("departments_description") or "").strip(),
                 "status": str(submitted_form.get("departments_status") or "").strip(),
+                "dynamic_values": dynamic_values,
             },
             context={"entity_id": get_session_entity_id(request)},
             edit_key=edit_key,

@@ -1090,12 +1090,20 @@ def create_sidebar_menu_setting(
     entity_id: int,
     menu_label: str,
     visibility_scope_mode: str = "all",
+    dynamic_values: dict[str, str] | None = None,
 ) -> tuple[bool, str, str]:
     ####################################################################################
     # (1) NORMALIZAR NOME E CHAVE DA PASTA
     ####################################################################################
 
-    clean_menu_label = _normalize_menu_label_preserve_case(menu_label)
+    clean_dynamic_values = {
+        str(k): str(v or "").strip()
+        for k, v in (dynamic_values or {}).items()
+        if str(k or "").strip() and str(v or "").strip()
+    }
+    clean_menu_label = _normalize_menu_label_preserve_case(
+        menu_label or clean_dynamic_values.get("custom_nome_no_menu_lateral", "")
+    )
     if not clean_menu_label:
         return False, "Informe o nome da pasta.", ""
 
@@ -1165,6 +1173,9 @@ def create_sidebar_menu_setting(
 
         if not isinstance(menu_config.get("visible_field_headers"), dict):
             menu_config["visible_field_headers"] = {}
+
+        if clean_dynamic_values:
+            menu_config["dynamic_values"] = dict(clean_dynamic_values)
 
         display_order = _normalize_menu_display_order(
             menu_config.get(MENU_CONFIG_DISPLAY_ORDER_KEY)

@@ -23,6 +23,8 @@ class Department(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # JSON texto: campos dinamicos extra (Configuracao dos campos, cabecalho custom_departamentos).
+    dynamic_values: Mapped[Optional[str]] = mapped_column(Text)
 
     entity: Mapped["Entity"] = relationship(back_populates="departments")
     memberships: Mapped[List["DepartmentMembership"]] = relationship(back_populates="department")
