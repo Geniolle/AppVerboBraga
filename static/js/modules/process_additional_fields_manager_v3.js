@@ -1002,29 +1002,39 @@
     preview.style.display = "";
     preview.innerHTML = "";
 
-    const title = document.createElement("label");
-    title.textContent = "Cabeçalhos do menu (opções da lista)";
-    preview.appendChild(title);
+    const label = document.createElement("label");
+    label.textContent = "Cabeçalhos do menu (opções da lista)";
+    label.setAttribute("for", "process-additional-field-session-headers-preview-select");
+    preview.appendChild(label);
+
+    const select = document.createElement("select");
+    select.id = "process-additional-field-session-headers-preview-select";
+    select.setAttribute("data-additional-field-session-headers-select", "");
+    select.disabled = true;
 
     const headers = map.headers && Array.isArray(map.headers[menuKey]) ? map.headers[menuKey] : null;
-    const body = document.createElement("div");
-    body.style.fontSize = "14px";
-
+    let placeholder = "";
     if (!headers) {
-      body.textContent = "Menu indisponível (" + menuKey + ")";
+      placeholder = "Menu indisponível (" + menuKey + ")";
     } else if (!headers.length) {
-      body.textContent = "Este menu não tem campos do tipo Cabeçalho.";
-    } else {
-      const list = document.createElement("ul");
-      headers.forEach(function (header) {
-        const item = document.createElement("li");
-        item.textContent = header.label || header.key;
-        list.appendChild(item);
-      });
-      body.appendChild(list);
+      placeholder = "Este menu não tem campos do tipo Cabeçalho.";
     }
 
-    preview.appendChild(body);
+    if (placeholder) {
+      const empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = placeholder;
+      select.appendChild(empty);
+    } else {
+      headers.forEach(function (header) {
+        const option = document.createElement("option");
+        option.value = header.key || "";
+        option.textContent = header.label || header.key;
+        select.appendChild(option);
+      });
+    }
+
+    preview.appendChild(select);
   }
 
   function refreshSessionSource_v3(root) {
