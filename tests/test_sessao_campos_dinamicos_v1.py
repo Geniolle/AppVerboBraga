@@ -11,7 +11,7 @@ from appgenesis.services.process_settings.normalizers import (
 def test_sessoes_config_uses_dynamic_fields_from_sessoes_menu():
     assert SESSOES_CONFIG.uses_dynamic_fields is True
     assert SESSOES_CONFIG.dynamic_fields_menu_key == "sessoes"
-    assert SESSOES_CONFIG.dynamic_fields_section_header_key == "sessao"
+    assert SESSOES_CONFIG.dynamic_fields_section_header_key == "custom_sessao"
 
 
 def test_sessoes_menu_is_seeded_as_default_sidebar_menu():
