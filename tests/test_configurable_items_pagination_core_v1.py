@@ -116,7 +116,7 @@ def test_pagination_footer_markup_exists_once_in_the_shared_macro_only() -> None
         'from "macros/configurable_items_pagination.html" import '
         "render_configurable_items_pagination_footer" in template_text
     )
-    assert template_text.count("render_configurable_items_pagination_footer(") == 5
+    assert template_text.count("render_configurable_items_pagination_footer(") == 4
     assert (
         macro_text.count(
             'class="appgenesis-load-more-footer-v1 configurable-items-pagination-footer-v1"'
@@ -136,13 +136,3 @@ def test_pagination_footer_markup_exists_once_in_the_shared_macro_only() -> None
 # (5) TITULO DUPLICADO REMOVIDO DA ABA LISTAS ("Listas" + "Listas reutilizaveis"
 # TORNARAM-SE UM UNICO <h3>Listas reutilizaveis</h3>).
 ####################################################################################
-
-def test_process_lists_tab_heading_is_not_duplicated() -> None:
-    template_text = (PROJECT_ROOT / "templates" / "new_user.html").read_text(encoding="utf-8")
-
-    tab_start = template_text.index('data-process-edit-pane="lista"')
-    tab_end = template_text.index('data-process-edit-pane="', tab_start + 1)
-    tab_body = template_text[tab_start:tab_end]
-
-    assert tab_body.count("<h3>") <= 1
-    assert "<h4>Listas reutilizáveis</h4>" not in tab_body

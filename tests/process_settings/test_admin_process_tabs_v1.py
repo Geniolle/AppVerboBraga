@@ -20,7 +20,6 @@ def test_get_admin_process_settings_tabs_v1():
         "configuracao_campos",
         "campos_adicionais",
         "campos_quantidade",
-        "lista",
         "campos_subsequentes",
     ]
 
@@ -79,7 +78,7 @@ def test_build_admin_process_settings_context_v1():
 
     assert context["settings_tabs_enabled"] is True
     assert context["settings_tab"] == "campos_adicionais"
-    assert len(context["settings_tabs"]) == 6
+    assert len(context["settings_tabs"]) == 5
 
 
 ####################################################################################
