@@ -1026,6 +1026,8 @@
       empty.textContent = placeholder;
       select.appendChild(empty);
     } else {
+      // size = qtd de cabecalhos: mostra a lista inteira, nao so o primeiro item.
+      select.size = headers.length;
       headers.forEach(function (header) {
         const option = document.createElement("option");
         option.value = header.key || "";
