@@ -1339,6 +1339,7 @@ def new_user_page(
                     return_url=_menu_return_url_v1,
                     success=success if resolved_admin_tab == "contas" else "",
                     error=error if resolved_admin_tab == "contas" else "",
+                    sidebar_menu_settings=list(page_data.get("sidebar_menu_settings") or []),
                 )
             except Exception:
                 admin_subprocess_menu_state_v1 = None
