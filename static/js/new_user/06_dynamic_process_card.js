@@ -502,6 +502,35 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
 
         fieldContainerEl.appendChild(labelEl);
         fieldContainerEl.appendChild(wrapperEl);
+      } else if (fieldType === "list" && field.buttonStyle === "checkbox") {
+        // Lista em checkbox: varias opcoes; valores guardados como "a, b" (mesmo formato do save).
+        const groupEl = document.createElement("div");
+        groupEl.className = "profile-custom-checkbox-group-v1";
+        groupEl.setAttribute("role", "group");
+        groupEl.setAttribute("aria-label", fieldLabel);
+        const selectedValues = String(editDefaultValue || "").split(",").map((item) => item.trim()).filter(Boolean);
+        const listOptionsCb = Array.isArray(field.listOptions) ? field.listOptions : [];
+        listOptionsCb.forEach((optionValue, optionIndex) => {
+          const wrapperCbEl = document.createElement("label");
+          wrapperCbEl.className = "profile-custom-flag-control profile-custom-flag-control--checkbox";
+          const inputCbEl = document.createElement("input");
+          inputCbEl.type = "checkbox";
+          inputCbEl.name = inputName;
+          inputCbEl.value = String(optionValue || "");
+          if (optionIndex === 0) {
+            inputCbEl.id = inputId;
+          }
+          inputCbEl.checked = selectedValues.includes(String(optionValue || ""));
+          inputCbEl.defaultChecked = inputCbEl.checked;
+          const textCbEl = document.createElement("span");
+          textCbEl.textContent = String(optionValue || "");
+          wrapperCbEl.appendChild(inputCbEl);
+          wrapperCbEl.appendChild(textCbEl);
+          groupEl.appendChild(wrapperCbEl);
+        });
+        renderedInputsByFieldKey.set(fieldKey, groupEl.querySelector("input"));
+        fieldContainerEl.appendChild(labelEl);
+        fieldContainerEl.appendChild(groupEl);
       } else if (fieldType === "list") {
         const selectEl = document.createElement("select");
         selectEl.id = inputId;
