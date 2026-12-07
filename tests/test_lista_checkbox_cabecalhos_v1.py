@@ -71,3 +71,12 @@ def test_dynamic_card_renders_checkbox_for_list_button_style() -> None:
     assert 'fieldType === "list" && field.buttonStyle === "checkbox"' in card_js
     assert "buttonStyle: String(option.button_style" in meta_js
     assert "buttonStyle: fieldMeta.buttonStyle" in meta_js
+
+
+def test_editor_saves_button_style_for_list_fields() -> None:
+    js_text = (
+        PROJECT_ROOT / "static" / "js" / "modules" / "process_additional_fields_manager_v3.js"
+    ).read_text(encoding="utf-8")
+
+    assert 'selectedType === "flag" || selectedType === "list"' in js_text
+    assert "LIST_FIELD_BUTTON_STYLES_V3.has(selectedStyle) ? selectedStyle" in js_text

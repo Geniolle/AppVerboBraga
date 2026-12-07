@@ -703,11 +703,13 @@
       || toSafeString_v3(editingItem && editingItem.key).trim();
     const rawKey = explicitRawKey || label;
     const selectedType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
-    const selectedStyle = selectedType === "flag"
+    const selectedStyle = selectedType === "flag" || selectedType === "list"
       ? normalizeButtonStyle_v3(getInputValue_v3(editor, "[data-additional-field-editor-button-style]"))
       : "";
     const fieldType = effectiveFieldType_v3(selectedType, selectedStyle);
-    const buttonStyle = selectedType === "flag" ? selectedStyle : "";
+    const buttonStyle = selectedType === "flag"
+      ? selectedStyle
+      : (selectedType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(selectedStyle) ? selectedStyle : "");
     const key = normalizeFieldKey_v3(rawKey);
     const listSourceType = normalizeListSourceType_v3(
       getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
