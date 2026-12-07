@@ -2280,6 +2280,10 @@
                       <div class="field">
                         <label for="process-subsequent-trigger-value">Valor acionador</label>
                         <input id="process-subsequent-trigger-value" type="text" data-process-subsequent-trigger-value>
+                        <select id="process-subsequent-trigger-value-select" data-process-subsequent-trigger-value-select style="display:none">
+                          <option value="">Selecione</option>
+                        </select>
+                        <div hidden data-process-subsequent-trigger-options-map='{{ settings_edit_data.process_field_value_options_map|default({})|tojson }}'></div>
                       </div>
 
                       <div class="field">
