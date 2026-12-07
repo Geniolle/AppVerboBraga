@@ -652,7 +652,9 @@ def save_one_sidebar_section_v19(
 
         clean_mode = _normalize_sidebar_section_text_v19(section_mode).lower()
         clean_original_key = _slugify_sidebar_section_key_v19(original_section_key)
-        clean_label = _normalize_sidebar_section_text_v19(section_label)
+        clean_label = _normalize_sidebar_section_text_v19(
+            section_label or (dynamic_values or {}).get("custom_nome_da_sessao", "")
+        )
         clean_scope = _normalize_sidebar_section_scope_v19(
             section_visibility_scope_mode
         )
