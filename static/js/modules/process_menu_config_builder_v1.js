@@ -242,6 +242,26 @@
     return baseMenuConfig;
   }
 
+  // Abas de Definições (sessoes) vêm dos cabeçalhos configurados; mesmo mapa do servidor (_SESSOES_HEADER_TAB_TARGETS_V1).
+  const SESSOES_HEADER_TAB_TARGETS_V1 = {
+    custom_sessao: "#admin-sidebar-sections-card",
+    custom_menu: "#menu-subprocess-card-active",
+    custom_departamentos: "#departamentos-card"
+  };
+
+  function buildSessoesHeaderItemsV1() {
+    const rows = Array.isArray(state.sidebarMenuSettings) ? state.sidebarMenuSettings : [];
+    const row = rows.find((item) => item && String(item.key || "").trim().toLowerCase() === "sessoes");
+    const fields = row && Array.isArray(row.process_additional_fields) ? row.process_additional_fields : [];
+    return fields
+      .filter((field) => field && String(field.field_type || "").trim().toLowerCase() === "header")
+      .map((field) => ({
+        label: String(field.label || "").trim(),
+        target: SESSOES_HEADER_TAB_TARGETS_V1[String(field.key || "").trim().toLowerCase()]
+      }))
+      .filter((item) => item.label && item.target);
+  }
+
   function buildStructuredProcessMenuItemsV1(menuKey, dynamicItems) {
     const cleanMenuKey = state.normalizeMenuKey(menuKey);
     let baseItems = null;
@@ -260,7 +280,8 @@
         { label: "Suporte", target: "#suporte-card" }
       ];
     } else if (cleanMenuKey === state.ESTRUTURAS_MENU_KEY_V1) {
-      baseItems = [
+      const headerItems = buildSessoesHeaderItemsV1();
+      baseItems = headerItems.length ? headerItems : [
         { label: "Sessões", target: "#admin-sidebar-sections-card" },
         { label: "Menu", target: "#menu-subprocess-card-active" },
         { label: "Departamentos", target: "#departamentos-card" }
