@@ -1616,7 +1616,6 @@
                 <fieldset class="settings-menu-icon-field-v1" style="border:0;padding:0;margin:18px 0 0;">
                   <details class="settings-menu-icon-details-v1" open>
                   <summary class="settings-menu-icon-legend-v1">Ícone</summary>
-                  <input type="search" class="settings-menu-icon-search-v1" placeholder="Pesquisar ícone..." aria-label="Pesquisar ícone" style="width:100%;margin:6px 0 10px;">
                   <style>
                     .settings-menu-icon-tile-v1 { display:flex; flex-direction:column; align-items:center; gap:4px; padding:4px; border:1px solid #e3e7ef; border-radius:8px; cursor:pointer; font-size:12px; text-align:center; position:relative; }
                     .settings-menu-icon-tile-v1:has(.settings-menu-icon-radio-v1:checked) { border-color:#4f46e5; background:#eef2ff; box-shadow:0 0 0 1px #4f46e5; }
@@ -1642,18 +1641,6 @@
                     {% endfor %}
                   </div>
                   </details>
-                  <script>
-                    (function () {
-                      var search = document.querySelector('.settings-menu-icon-search-v1');
-                      if (!search) return;
-                      search.addEventListener('input', function () {
-                        var q = search.value.trim().toLowerCase();
-                        document.querySelectorAll('.settings-menu-icon-grid-v1 label[data-search]').forEach(function (el) {
-                          el.style.display = !q || el.getAttribute('data-search').indexOf(q) !== -1 ? 'flex' : 'none';
-                        });
-                      });
-                    })();
-                  </script>
                 </fieldset>
                 <div class="form-action-row">
                   <button type="submit" class="action-btn">Guardar</button>
