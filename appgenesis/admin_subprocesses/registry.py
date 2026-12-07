@@ -304,7 +304,7 @@ SESSOES_CONFIG = AdminSubprocessConfig(
     create_toggle_in_active_header=True,
     uses_dynamic_fields=True,
     dynamic_fields_menu_key="sessoes",
-    dynamic_fields_section_header_key="sessao",
+    dynamic_fields_section_header_key="custom_sessao",
 )
 
 
