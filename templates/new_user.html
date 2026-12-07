@@ -1624,8 +1624,8 @@
                     form[data-menu-session-form-v1] > label { display:block; margin:18px 0 6px; }
                     .settings-menu-icon-details-v1 > summary.settings-menu-icon-legend-v1 { display:flex; align-items:center; gap:8px; list-style:none; cursor:pointer; margin:0 0 8px; padding:6px 0; font-size:14px; font-weight:600; color:#374151; text-transform:none; }
                     .settings-menu-icon-details-v1 > summary.settings-menu-icon-legend-v1::-webkit-details-marker { display:none; }
-                    .settings-menu-icon-details-v1 > summary.settings-menu-icon-legend-v1::before { content:"⌄"; font-size:16px; color:#586273; transition:transform .15s; }
-                    .settings-menu-icon-details-v1:not([open]) > summary.settings-menu-icon-legend-v1::before { transform:rotate(-90deg); }
+                    .settings-menu-icon-details-v1 > summary.settings-menu-icon-legend-v1::before { content:"⌄"; display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border:1px solid #d1d5db; border-radius:6px; font-size:15px; color:#586273; flex-shrink:0; }
+                    .settings-menu-icon-details-v1:not([open]) > summary.settings-menu-icon-legend-v1::before { content:"›"; }
                     .settings-menu-icon-details-v1[open] { padding-left:4px; }
                     .settings-menu-icon-radio-v1 { position:absolute; opacity:0; width:1px; height:1px; margin:0; pointer-events:none; }
                   </style>
