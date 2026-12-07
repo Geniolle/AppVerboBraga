@@ -190,6 +190,8 @@
       subsequentField: form.querySelector("[data-process-subsequent-field]"),
       operator: form.querySelector("[data-process-subsequent-operator]"),
       triggerValue: form.querySelector("[data-process-subsequent-trigger-value]"),
+      triggerValueSelect: form.querySelector("[data-process-subsequent-trigger-value-select]"),
+      triggerValueOptionsMap: readTriggerValueOptionsMap_v1(form),
       submitButton: form.querySelector("[data-process-subsequent-field-submit]"),
       cancelButton: form.querySelector("[data-process-subsequent-field-cancel]"),
       table: form.querySelector("[data-process-subsequent-fields-table]"),
@@ -222,6 +224,74 @@
 
     if (elements.fieldLabel) {
       elements.fieldLabel.textContent = isSection ? "Aba subsequente" : "Campo subsequente";
+    }
+  }
+
+  // Valor acionador: campo tipo lista usa select com as opcoes; os demais usam texto livre.
+  function readTriggerValueOptionsMap_v1(form) {
+    const holder = form.querySelector("[data-process-subsequent-trigger-options-map]");
+
+    try {
+      const parsed = holder ? JSON.parse(holder.getAttribute("data-process-subsequent-trigger-options-map") || "{}") : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function getTriggerValue_v1(elements) {
+    if (elements.triggerValueSelect && elements.triggerValueSelect.style.display !== "none") {
+      return toSafeString_v1(elements.triggerValueSelect.value).trim();
+    }
+
+    return toSafeString_v1(elements.triggerValue.value).trim();
+  }
+
+  function setTriggerValue_v1(elements, value) {
+    const cleanValue = toSafeString_v1(value).trim();
+
+    if (elements.triggerValueSelect && elements.triggerValueSelect.style.display !== "none") {
+      const hasOption = Array.from(elements.triggerValueSelect.options).some(function (option) {
+        return option.value === cleanValue;
+      });
+
+      if (cleanValue && !hasOption) {
+        const option = document.createElement("option");
+        option.value = cleanValue;
+        option.textContent = cleanValue;
+        elements.triggerValueSelect.appendChild(option);
+      }
+
+      elements.triggerValueSelect.value = cleanValue;
+      return;
+    }
+
+    elements.triggerValue.value = cleanValue;
+  }
+
+  function syncTriggerValueControl_v1(elements, keepValue) {
+    if (!elements.triggerValueSelect) {
+      return;
+    }
+
+    const triggerKey = toSafeString_v1(elements.triggerField.value).trim();
+    const options = Array.isArray(elements.triggerValueOptionsMap[triggerKey])
+      ? elements.triggerValueOptionsMap[triggerKey]
+      : [];
+    const useSelect = options.length > 0;
+
+    elements.triggerValue.style.display = useSelect ? "none" : "";
+    elements.triggerValueSelect.style.display = useSelect ? "" : "none";
+
+    if (!useSelect) {
+      return;
+    }
+
+    rebuildSelectOptions_v1(elements.triggerValueSelect, options, { placeholder: "Selecione" });
+    if (keepValue) {
+      setTriggerValue_v1(elements, keepValue);
+    } else {
+      elements.triggerValueSelect.value = "";
     }
   }
 
@@ -340,6 +410,7 @@
     }
     elements.subsequentField.value = "";
     elements.operator.value = "equals";
+    syncTriggerValueControl_v1(elements, "");
     elements.triggerValue.value = "";
   }
 
@@ -360,7 +431,8 @@
     }
     elements.subsequentField.value = item.fieldKey || "";
     elements.operator.value = item.operator || "equals";
-    elements.triggerValue.value = item.triggerValue || "";
+    syncTriggerValueControl_v1(elements, item.triggerValue || "");
+    setTriggerValue_v1(elements, item.triggerValue || "");
     elements.triggerField.focus();
   }
 
@@ -370,7 +442,7 @@
     const triggerField = toSafeString_v1(elements.triggerField ? elements.triggerField.value : "").trim();
     const fieldKey = toSafeString_v1(elements.subsequentField ? elements.subsequentField.value : "").trim();
     const operator = toSafeString_v1(elements.operator ? elements.operator.value : "").trim() || "equals";
-    const triggerValue = toSafeString_v1(elements.triggerValue ? elements.triggerValue.value : "").trim();
+    const triggerValue = getTriggerValue_v1(elements);
     const currentKey = toSafeString_v1(elements.editorKey ? elements.editorKey.value : "").trim();
     const key = currentKey || "sub_" + normalizeKey_v1(triggerField + "_" + fieldKey + "_" + operator + "_" + Date.now());
 
@@ -635,6 +707,10 @@
         rebuildSubsequentOptions_v1(elements, optionCache, false);
       });
     }
+
+    elements.triggerField.addEventListener("change", function () {
+      syncTriggerValueControl_v1(elements, "");
+    });
     manager.syncHiddenInputs();
 
     return manager;
