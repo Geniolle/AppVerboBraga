@@ -1028,6 +1028,8 @@
     } else {
       // size = qtd de cabecalhos: mostra a lista inteira, nao so o primeiro item.
       select.size = headers.length;
+      select.style.height = "auto";
+      select.style.padding = "4px 8px";
       headers.forEach(function (header) {
         const option = document.createElement("option");
         option.value = header.key || "";
