@@ -73,3 +73,10 @@ def test_js_e_template_do_fluxo_sessao_menu_cabecalho():
     assert "Indisponível (" in js
     assert "data-additional-field-session-source-map" in html
     assert "process_session_source_map" in (ROOT / "appgenesis" / "routes" / "profile" / "page_handler.py").read_text(encoding="utf-8")
+
+
+def test_sessao_vem_antes_do_menu_no_editor():
+    html = (ROOT / "templates" / "new_user.html").read_text(encoding="utf-8")
+    assert html.index("data-additional-field-automatic-section-wrap") < html.index(
+        "data-additional-field-automatic-process-wrap"
+    )
