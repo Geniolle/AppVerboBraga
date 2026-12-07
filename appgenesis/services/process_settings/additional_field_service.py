@@ -287,6 +287,21 @@ def _rebuild_menu_process_hierarchy_from_additional_fields_v1(
     visible_rows: list[dict[str, Any]] = []
     field_header_map: dict[str, str] = {}
 
+    # Cabeçalho escolhido em Configuração dos campos fica gravado em process_visible_field_rows.
+    # Campos já existentes mantêm esse cabeçalho; só campos novos herdam o cabeçalho acima na lista.
+    saved_header_by_field: dict[str, str] = {}
+    for saved_row in existing_visible_raw_rows(menu_config):
+        saved_field_key = str(saved_row.get("field_key") or "").strip().lower()
+        if saved_field_key:
+            saved_header_by_field[saved_field_key] = str(
+                saved_row.get("header_key") or ""
+            ).strip().lower()
+    header_keys_in_fields = {
+        str(item.get("key") or "").strip().lower()
+        for item in normalized_fields
+        if str(item.get("field_type") or "").strip().lower() == "header"
+    }
+
     active_header_key = ""
 
     for field_index, field_item in enumerate(normalized_fields):
@@ -322,13 +337,20 @@ def _rebuild_menu_process_hierarchy_from_additional_fields_v1(
         if field_key not in visible_order:
             visible_order.append(field_key)
 
-        if active_header_key:
-            field_header_map[field_key] = active_header_key
+        if not is_new_field and field_key in saved_header_by_field:
+            field_header_key = saved_header_by_field[field_key]
+            if field_header_key not in header_keys_in_fields:
+                field_header_key = ""
+        else:
+            field_header_key = active_header_key
+
+        if field_header_key:
+            field_header_map[field_key] = field_header_key
 
         visible_rows.append(
             {
                 "field_key": field_key,
-                "header_key": active_header_key,
+                "header_key": field_header_key,
                 "display_order": field_index,
             }
         )
