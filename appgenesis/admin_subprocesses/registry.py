@@ -302,6 +302,9 @@ SESSOES_CONFIG = AdminSubprocessConfig(
     empty_inactive_message="Sem sessões inativas.",
     edit_url_extra_params="admin_tab=sessoes&sidebar_sections_tab=sessoes",
     create_toggle_in_active_header=True,
+    uses_dynamic_fields=True,
+    dynamic_fields_menu_key="sessoes",
+    dynamic_fields_section_header_key="sessao",
 )
 
 

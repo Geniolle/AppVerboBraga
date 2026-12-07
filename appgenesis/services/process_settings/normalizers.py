@@ -18,6 +18,7 @@ SIDEBAR_MENU_DEFAULTS: tuple[dict[str, Any], ...] = (
     {"key": "administrativo", "label": "Administrativo", "requires_admin": True},
     {"key": "empresa", "label": "Empresa", "requires_admin": True},
     {"key": MENU_MEU_PERFIL_KEY, "label": "Meus dados", "requires_admin": True},
+    {"key": "sessoes", "label": "Definições", "requires_admin": True},
 )
 
 SIDEBAR_MENU_KEYS = {item["key"] for item in SIDEBAR_MENU_DEFAULTS}
@@ -542,12 +543,18 @@ def _build_sidebar_section_payload(
     section_label: str,
     visibility_scopes: Any,
     status: Any = "ativo",
+    dynamic_values: Any = None,
 ) -> dict[str, Any]:
     normalized_scopes = _normalize_sidebar_section_visibility_scopes(visibility_scopes)
     visibility_scope_mode = _resolve_visibility_scope_mode_from_scopes(
         normalized_scopes
     )
     normalized_status = _normalize_sidebar_section_status_v5(status)
+    clean_dynamic_values = {
+        str(k): str(v or "").strip()
+        for k, v in (dynamic_values or {}).items()
+        if str(k or "").strip()
+    } if isinstance(dynamic_values, dict) else {}
 
     return {
         "key": section_key,
@@ -561,6 +568,7 @@ def _build_sidebar_section_payload(
         "is_active": normalized_status == "ativo",
         "status_label": _sidebar_section_status_label_v5(normalized_status),
         "can_delete": not _is_sidebar_section_delete_protected(section_key),
+        "dynamic_values": clean_dynamic_values,
     }
 
 
@@ -589,7 +597,9 @@ def normalize_sidebar_sections(raw_sections: Any) -> list[dict[str, Any]]:
             clean_key = _normalize_sidebar_section_key(raw_item.get("key"))
             clean_visibility_scopes = get_sidebar_section_visibility_scopes(raw_item)
             clean_status = raw_item.get("status", raw_item.get("is_active", "ativo"))
+            clean_dynamic_values = raw_item.get("dynamic_values")
         else:
+            clean_dynamic_values = None
             clean_label = _normalize_sidebar_section_label(raw_item)
             clean_key = ""
             clean_visibility_scopes = list(MENU_VISIBILITY_SCOPES)
@@ -605,7 +615,11 @@ def normalize_sidebar_sections(raw_sections: Any) -> list[dict[str, Any]]:
         seen_keys.add(clean_key)
         normalized_sections.append(
             _build_sidebar_section_payload(
-                clean_key, clean_label, clean_visibility_scopes, clean_status
+                clean_key,
+                clean_label,
+                clean_visibility_scopes,
+                clean_status,
+                dynamic_values=clean_dynamic_values,
             )
         )
 

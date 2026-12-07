@@ -15,7 +15,11 @@ class SidebarSectionAdminRepository(BaseAdminSubprocessRepository):
     def _normalize_sections(self, raw_sections: object) -> list[dict[str, Any]]:
         from appgenesis.menu_settings import normalize_sidebar_sections
 
-        return [dict(row) for row in normalize_sidebar_sections(raw_sections)]
+        # "values" alimenta o pre-preenchimento dos campos dinamicos no formulario de edicao.
+        return [
+            dict(row, values=dict(row.get("dynamic_values") or {}))
+            for row in normalize_sidebar_sections(raw_sections)
+        ]
 
     def list_rows(self, session: Any, context: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         from appgenesis.menu_settings import MENU_CONFIG_SIDEBAR_SECTIONS_KEY

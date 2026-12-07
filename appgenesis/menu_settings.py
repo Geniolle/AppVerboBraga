@@ -1560,6 +1560,7 @@ def update_sidebar_sections_v2(
                 clean_label,
                 _visibility_scope_mode_to_scopes(scope_mode),
                 raw_section.get("status"),
+                dynamic_values=raw_section.get("dynamic_values"),
             )
         )
 

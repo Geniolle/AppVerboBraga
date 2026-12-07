@@ -10,6 +10,7 @@ from fastapi.responses import (
     RedirectResponse,
 )
 from sqlalchemy import text
+from starlette.concurrency import run_in_threadpool
 from appgenesis.routes.profile.router import router
 from appgenesis.menu_settings import (
     delete_sidebar_section,
@@ -518,6 +519,7 @@ def _persist_sidebar_sections_status_v19(
                 "status": clean_status,
                 "is_active": clean_status == "ativo",
                 "status_label": _sidebar_section_status_label_v19(clean_status),
+                "dynamic_values": section.get("dynamic_values") or {},
             }
         )
 
@@ -540,7 +542,7 @@ def _persist_sidebar_sections_status_v19(
     session.commit()
 
 @router.post("/settings/menu/sidebar-section-save", response_class=HTMLResponse)
-def save_one_sidebar_section_v19(
+async def save_one_sidebar_section_route_v1(
     request: Request,
     section_mode: str = Form("create"),
     original_section_key: str = Form(""),
@@ -549,6 +551,41 @@ def save_one_sidebar_section_v19(
     section_status: str = Form("ativo"),
     section_status_override_v19: str = Form(""),
     sidebar_section_return_url: str = Form(""),
+):
+    # Campos dinamicos da Sessao chegam como process_field__<key> (mesmo padrao de auth_profile).
+    submitted_form = await request.form()
+    dynamic_values: dict[str, str] = {}
+    for _field_name, _field_value in submitted_form.multi_items():
+        _clean_name = str(_field_name or "").strip()
+        if _clean_name.startswith("process_field__"):
+            _field_key = _clean_name[len("process_field__"):].strip().lower()
+            if _field_key:
+                dynamic_values[_field_key] = str(_field_value or "").strip()
+
+    return await run_in_threadpool(
+        save_one_sidebar_section_v19,
+        request,
+        section_mode=section_mode,
+        original_section_key=original_section_key,
+        section_label=section_label,
+        section_visibility_scope_mode=section_visibility_scope_mode,
+        section_status=section_status,
+        section_status_override_v19=section_status_override_v19,
+        sidebar_section_return_url=sidebar_section_return_url,
+        dynamic_values=dynamic_values,
+    )
+
+
+def save_one_sidebar_section_v19(
+    request: Request,
+    section_mode: str = "create",
+    original_section_key: str = "",
+    section_label: str = "",
+    section_visibility_scope_mode: str = "all",
+    section_status: str = "ativo",
+    section_status_override_v19: str = "",
+    sidebar_section_return_url: str = "",
+    dynamic_values: dict[str, str] | None = None,
 ) -> RedirectResponse:
     _is_ajax = _is_sidebar_section_ajax_request_v1(request)
 
@@ -685,6 +722,7 @@ def save_one_sidebar_section_v19(
                             "label": clean_label,
                             "visibility_scope_mode": clean_scope,
                             "status": clean_status,
+                            "dynamic_values": dynamic_values or {},
                         }
                     )
                 else:
@@ -700,6 +738,7 @@ def save_one_sidebar_section_v19(
                             "status": _normalize_sidebar_section_status_v19(
                                 section.get("status")
                             ),
+                            "dynamic_values": section.get("dynamic_values") or {},
                         }
                     )
 
@@ -736,6 +775,7 @@ def save_one_sidebar_section_v19(
                         "status": _normalize_sidebar_section_status_v19(
                             section.get("status")
                         ),
+                        "dynamic_values": section.get("dynamic_values") or {},
                     }
                 )
 
@@ -745,6 +785,7 @@ def save_one_sidebar_section_v19(
                     "label": clean_label,
                     "visibility_scope_mode": clean_scope,
                     "status": clean_status,
+                    "dynamic_values": dynamic_values or {},
                 }
             )
 
@@ -890,6 +931,7 @@ def move_one_sidebar_section_v25(
                     "status": _normalize_sidebar_section_status_v19(
                         section.get("status")
                     ),
+                    "dynamic_values": section.get("dynamic_values") or {},
                 }
             )
 
@@ -1116,6 +1158,11 @@ def edit_sidebar_sections_v2(
             )
 
         payload_sections: list[dict[str, str]] = []
+        # Lote nao traz campos dinamicos: preserva os valores atuais de cada sessao.
+        current_dynamic_by_key = {
+            str(s.get("key") or ""): s.get("dynamic_values") or {}
+            for s in _read_sidebar_sections_for_save_one_v19(session)
+        }
 
         for row_index in range(rows_count):
             payload_sections.append(
@@ -1123,6 +1170,10 @@ def edit_sidebar_sections_v2(
                     "key": section_key[row_index]
                     if row_index < len(section_key)
                     else "",
+                    "dynamic_values": current_dynamic_by_key.get(
+                        str(section_key[row_index] if row_index < len(section_key) else ""),
+                        {},
+                    ),
                     "label": section_label[row_index]
                     if row_index < len(section_label)
                     else "",
@@ -1151,6 +1202,7 @@ def edit_sidebar_sections_v2(
                         "label": current_section.get("label"),
                         "visibility_scope_mode": current_section.get("visibility_scope_mode"),
                         "status": current_section.get("status"),
+                        "dynamic_values": current_section.get("dynamic_values") or {},
                     }
                 )
 
