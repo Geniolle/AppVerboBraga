@@ -857,6 +857,21 @@
                   >
                   <span>Ativo</span>
                 </label>
+                {% elif custom_type == "list" and custom_meta.get("button_style") == "checkbox" %}
+                {% set custom_selected_values = (user_personal_data.custom_fields.get(field_key, '') or '').split(', ') %}
+                <div class="profile-custom-checkbox-group-v1" role="group" aria-label="{{ profile_personal_field_labels.get(field_key, field_key) }}">
+                  {% for option_value in custom_list_options %}
+                  <label class="profile-custom-flag-control profile-custom-flag-control--checkbox">
+                    <input
+                      type="checkbox"
+                      name="custom_field__{{ field_key }}"
+                      value="{{ option_value }}"
+                      {% if option_value in custom_selected_values %}checked{% endif %}
+                    >
+                    <span>{{ option_value }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
                 {% elif custom_type == "list" and custom_meta.get("button_style") in ["radio", "segmented", "confirm"] %}
                 <div class="profile-button-group profile-button-group--{{ custom_meta.get('button_style') }}" role="radiogroup" aria-label="{{ profile_personal_field_labels.get(field_key, field_key) }}">
                   {% for option_value in custom_list_options %}
