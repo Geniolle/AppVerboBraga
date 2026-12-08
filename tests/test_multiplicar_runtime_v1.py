@@ -29,6 +29,7 @@ def test_meus_dados_multiply_has_plus_minus_buttons():
     assert 'multiplyPlusEl.textContent = "+";' in source
     assert "changeCount(-1, itemIndex)" in source
     assert "count = Math.min(existingItems.length, rule.maxItems);" in source
+    assert "host.querySelectorAll(\".profile-quantity-item-v1[data-process-quantity-item-index]\")" in source
     assert "const anchorFieldKey = isMultiplyRule" in source
     assert "if (!quantityControl && !isMultiplyRule) {" in source
 
