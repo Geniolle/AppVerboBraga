@@ -68,3 +68,6 @@ nginx/certs/
 # Artefactos locais
 appverbobraga.egg-info/
 graphify-out/
+
+# CodeGraph index (local, regenerable)
+.codegraph/
