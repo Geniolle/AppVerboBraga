@@ -240,7 +240,7 @@
 
   function syncQuantityPayloadV1(rule, host) {
     // So os blocos de item (os controlos tambem tem o indice e gerariam entradas vazias).
-    const rows = Array.from(host.querySelectorAll(".profile-quantity-item-v1[data-process-quantity-item-index]"));
+    const rows = Array.from(host.querySelectorAll(".dynamic-process-quantity-item-edit[data-process-quantity-item-index]"));
     const payload = [];
 
     rows.forEach((row) => {
@@ -320,6 +320,13 @@
       host.appendChild(payloadInput);
     }
 
+    function placeMultiplyToolbarV1() {
+      // "+" fica sempre depois dos itens (igual ao Departamento na Agenda).
+      if (multiplyPlusEl) {
+        host.appendChild(multiplyPlusEl.parentElement);
+      }
+    }
+
     function renderQuantityBlocksV1() {
       const existingItems = multiplyItems || getMeuPerfilQuantityValuesV1(rule.key);
       let count = 0;
@@ -340,7 +347,14 @@
       });
 
       if (!count) {
+        if (isMultiplyRule) {
+          const emptyEl = document.createElement("p");
+          emptyEl.className = "empty profile-quantity-items-wrap-v1";
+          emptyEl.textContent = "Nenhum item registado. Use + para adicionar.";
+          host.appendChild(emptyEl);
+        }
         payloadInput.value = "[]";
+        placeMultiplyToolbarV1();
         return;
       }
 
@@ -351,10 +365,10 @@
       for (let itemIndex = 0; itemIndex < count; itemIndex += 1) {
         const itemValues = existingItems[itemIndex] || {};
         const itemBlock = document.createElement("div");
-        itemBlock.className = "profile-quantity-item-v1";
+        itemBlock.className = "dynamic-process-quantity-item-edit";
         itemBlock.dataset.processQuantityItemIndex = String(itemIndex);
 
-        // Multiplicar: sem titulo "Item N" (igual ao Departamento); a linha tem o botao - a direita.
+        // Multiplicar: sem titulo "Item N" (igual ao Departamento).
         if (!isMultiplyRule) {
           const itemTitle = document.createElement("h4");
           itemTitle.className = "profile-quantity-item-title-v1";
@@ -363,7 +377,7 @@
         }
 
         const fieldsGrid = document.createElement("div");
-        fieldsGrid.className = "personal-grid profile-quantity-item-grid-v1";
+        fieldsGrid.className = "settings-general-grid";
 
         rule.repeatedFieldKeys.forEach((fieldKey) => {
           const fieldMeta = fieldMetaMap.get(fieldKey);
@@ -403,11 +417,11 @@
 
         if (isMultiplyRule) {
           const itemRowEl = document.createElement("div");
-          itemRowEl.className = "profile-quantity-item-row-v1";
+          itemRowEl.className = "dynamic-process-quantity-item-row-v1";
           itemRowEl.appendChild(fieldsGrid);
           const removeItemEl = document.createElement("button");
           removeItemEl.type = "button";
-          removeItemEl.className = "profile-quantity-remove-v1";
+          removeItemEl.className = "dynamic-process-row-remove-v1";
           removeItemEl.textContent = "−";
           removeItemEl.title = "Remover " + (rule.itemLabel || "item") + " " + (itemIndex + 1);
           removeItemEl.setAttribute("aria-label", removeItemEl.title);
@@ -421,6 +435,7 @@
       }
 
       host.appendChild(wrapper);
+      placeMultiplyToolbarV1();
       syncQuantityPayloadV1(rule, host);
     }
 
@@ -653,49 +668,37 @@
   //###################################################################################
 
   function renderReadonlyRuleQuantityReadonlyV1(grid, setting, rule, fieldMetaMap) {
-    let values = getQuantityReadonlyValuesV1(rule.key);
-
-    if (!Array.isArray(values) || !values.length) {
-      // Sem itens gravados: mostra os itens previstos pela quantidade (igual ao modo de edicao).
-      const originEl = document.querySelector(
-        "#perfil-pessoal-card [data-profile-field-key='" + rule.quantityFieldKey + "'] .personal-value"
-      );
-      const originCount = parseInt(originEl ? originEl.textContent.trim() : "", 10);
-      if (!Number.isInteger(originCount) || originCount < 1) {
-        return;
-      }
-      values = Array.from({length: Math.min(originCount, 50)}, () => ({}));
-    }
+    const values = getQuantityReadonlyValuesV1(rule.key);
 
     // Evita duplicados: cada render substitui o bloco de leitura anterior da regra.
     grid.querySelectorAll("[data-profile-quantity-readonly-rule-key='" + rule.key + "']").forEach((oldEl) => oldEl.remove());
 
+    // Mesma estrutura do Departamento (Agenda): titulo da regra + um cartao por item, sem contagem por quantidade.
     const host = document.createElement("div");
-
-    host.className = "personal-item profile-quantity-readonly-v1";
-    host.style.gridColumn = "1 / -1";
+    host.className = "dynamic-process-quantity-group";
     host.dataset.profileQuantityReadonlyRuleKey = rule.key;
     host.dataset.profileSectionPane = rule.headerKey || "";
 
-    const mainLabel = document.createElement("span");
-    mainLabel.className = "personal-label";
-    mainLabel.textContent = rule.label || rule.itemLabel || "Itens";
-    host.appendChild(mainLabel);
+    const titleEl = document.createElement("div");
+    titleEl.className = "dynamic-process-quantity-title";
+    titleEl.textContent = rule.label || rule.itemLabel || "Itens";
+    host.appendChild(titleEl);
 
-    const listWrapper = document.createElement("div");
-    listWrapper.className = "profile-quantity-readonly-list-v1";
+    if (!values.length) {
+      const emptyEl = document.createElement("p");
+      emptyEl.className = "empty";
+      emptyEl.textContent = "Sem " + String(rule.itemLabel || "item").toLowerCase() + "s registados.";
+      host.appendChild(emptyEl);
+    }
 
     values.forEach((itemValues, itemIndex) => {
-      const itemBlock = document.createElement("div");
-      itemBlock.className = "profile-quantity-readonly-item-v1";
+      const itemCardEl = document.createElement("div");
+      itemCardEl.className = "personal-item dynamic-process-quantity-item";
 
-      const itemTitle = document.createElement("strong");
-      itemTitle.className = "personal-value profile-quantity-readonly-title-v1";
-      itemTitle.textContent = (rule.itemLabel || "Item") + " " + (itemIndex + 1);
-      itemBlock.appendChild(itemTitle);
-
-      const fieldsList = document.createElement("div");
-      fieldsList.className = "profile-quantity-readonly-fields-v1";
+      const itemLabelEl = document.createElement("span");
+      itemLabelEl.className = "personal-label";
+      itemLabelEl.textContent = (rule.itemLabel || "Item") + " " + (itemIndex + 1);
+      itemCardEl.appendChild(itemLabelEl);
 
       rule.repeatedFieldKeys.forEach((fieldKey) => {
         const cleanFieldKey = normalizeMenuKey(fieldKey);
@@ -704,30 +707,27 @@
           fieldType: "text"
         };
 
-        const row = document.createElement("div");
-        row.className = "profile-quantity-readonly-field-v1";
+        const valueRowEl = document.createElement("div");
+        valueRowEl.className = "dynamic-process-quantity-value-row";
 
-        const label = document.createElement("span");
-        label.className = "personal-label";
-        label.textContent = fieldMeta.label || cleanFieldKey;
+        const valueLabelEl = document.createElement("span");
+        valueLabelEl.className = "dynamic-process-quantity-value-label";
+        valueLabelEl.textContent = (fieldMeta.label || cleanFieldKey) + ":";
 
-        const value = document.createElement("strong");
-        value.className = "personal-value";
-        value.textContent = formatReadonlyValueQuantityReadonlyV1(
+        const valueTextEl = document.createElement("strong");
+        valueTextEl.className = "personal-value";
+        valueTextEl.textContent = formatReadonlyValueQuantityReadonlyV1(
           itemValues ? itemValues[cleanFieldKey] : "",
           fieldMeta.fieldType
         );
 
-        row.appendChild(label);
-        row.appendChild(value);
-        fieldsList.appendChild(row);
+        valueRowEl.appendChild(valueLabelEl);
+        valueRowEl.appendChild(valueTextEl);
+        itemCardEl.appendChild(valueRowEl);
       });
 
-      itemBlock.appendChild(fieldsList);
-      listWrapper.appendChild(itemBlock);
+      host.appendChild(itemCardEl);
     });
-
-    host.appendChild(listWrapper);
 
     const insertionPoint = findInsertionPointQuantityReadonlyV1(grid, rule);
 
@@ -1213,7 +1213,7 @@
       (
         element.classList.contains("field") ||
         element.classList.contains("profile-quantity-rule-v1") ||
-        element.classList.contains("profile-quantity-readonly-v1")
+        element.classList.contains("dynamic-process-quantity-group")
       )
     ) {
       return element;
