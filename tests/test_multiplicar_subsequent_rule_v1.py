@@ -11,7 +11,7 @@ def _read(relative_path: str) -> str:
 def test_process_save_skips_hidden_multiply_rule_targets():
     source = _read("appgenesis/routes/profile/handlers/process_data.py")
     assert "hidden_process_targets = get_hidden_process_targets_from_rules(" in source
-    assert 'if is_multiply_rule and any(key in hidden_process_targets for key in repeated_field_keys):' in source
+    assert "if any(key in hidden_process_targets for key in repeated_field_keys):" in source
 
 
 def test_multiply_render_skips_hidden_owner_field():

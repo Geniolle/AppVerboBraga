@@ -2179,145 +2179,31 @@ def test_delete_sidebar_section_rejects_active_or_protected_rows() -> None:
         assert error_protected == "Não é permitido eliminar esta sessão."
 
 
-def test_normalize_menu_process_quantity_fields() -> None:
+def test_normalize_menu_process_quantity_fields_drops_legacy_count_rules() -> None:
     normalized = normalize_menu_process_quantity_fields(
         [
             {
                 "label": "Agregados",
                 "quantity_field_key": "custom_quantos_filhos_tens",
-                "repeated_field_keys": [
-                    "custom_nome_do_agregado",
-                    "custom_data_nascimento_do_agregado",
-                    "custom_nome_do_agregado",
-                ],
+                "repeated_field_keys": ["custom_nome_do_agregado"],
                 "header_key": "custom_dados_de_agregados",
                 "max_items": "10",
                 "item_label": "Agregado",
-            }
+            },
+            {
+                "key": "mult_agregados",
+                "label": "Agregados",
+                "mode": "multiply",
+                "repeated_field_keys": ["custom_nome_do_agregado"],
+                "header_key": "custom_dados_de_agregados",
+                "max_items": "10",
+                "item_label": "Agregado",
+            },
         ]
     )
 
-    assert normalized == [
-        {
-            "key": "qty_agregados",
-            "label": "Agregados",
-            "quantity_field_key": "custom_quantos_filhos_tens",
-            "repeated_field_keys": [
-                "custom_nome_do_agregado",
-                "custom_data_nascimento_do_agregado",
-            ],
-            "header_key": "custom_dados_de_agregados",
-            "max_items": 10,
-            "item_label": "Agregado",
-        }
-    ]
-
-
-def test_update_sidebar_menu_process_quantity_fields_persists_per_menu() -> None:
-    engine = create_engine("sqlite+pysqlite:///:memory:", future=True)
-    Base.metadata.create_all(engine)
-
-    with Session(engine) as session:
-        session.add(
-            Entity(
-                entity_number=1,
-                name="Igreja Teste",
-                is_active=True,
-            )
-        )
-        session.add(
-            SidebarMenuSetting(
-                entity_id=1,
-                menu_key="empresa",
-                menu_label="Empresa",
-                is_active=True,
-                is_deleted=False,
-                menu_config=json.dumps(
-                    {
-                        "created_from": "administrativo_menu",
-                        "settings_tabs_enabled": True,
-                        "additional_fields": [
-                            {
-                                "key": "custom_dados_agregados",
-                                "label": "Dados agregados",
-                                "field_type": "header",
-                            },
-                            {
-                                "key": "custom_quantos_filhos_tens",
-                                "label": "Quantos filhos tens?",
-                                "field_type": "number",
-                            },
-                            {
-                                "key": "custom_nome_do_agregado",
-                                "label": "Nome do agregado",
-                                "field_type": "text",
-                                "size": 80,
-                            },
-                            {
-                                "key": "custom_data_nascimento_do_agregado",
-                                "label": "Data de nascimento do agregado",
-                                "field_type": "date",
-                            },
-                        ],
-                    },
-                    ensure_ascii=False,
-                ),
-            )
-        )
-        session.commit()
-
-        ok, error_message = update_sidebar_menu_process_quantity_fields_v1(
-            session,
-            "empresa",
-            [
-                {
-                    "label": "Agregados",
-                    "quantity_field_key": "custom_quantos_filhos_tens",
-                    "repeated_field_keys": json.dumps(
-                        [
-                            "custom_nome_do_agregado",
-                            "custom_data_nascimento_do_agregado",
-                        ]
-                    ),
-                    "header_key": "custom_dados_agregados",
-                    "max_items": "10",
-                    "item_label": "Agregado",
-                }
-            ],
-        )
-
-        assert ok is True
-        assert error_message == ""
-
-        saved_row = session.scalar(
-            select(SidebarMenuSetting).where(SidebarMenuSetting.menu_key == "empresa")
-        )
-        assert saved_row is not None
-
-        saved_config = json.loads(saved_row.menu_config or "{}")
-        assert saved_config["process_quantity_fields"] == [
-            {
-                "key": "qty_agregados",
-                "label": "Agregados",
-                "quantity_field_key": "custom_quantos_filhos_tens",
-                "repeated_field_keys": [
-                    "custom_nome_do_agregado",
-                    "custom_data_nascimento_do_agregado",
-                ],
-                "header_key": "custom_dados_agregados",
-                "max_items": 10,
-                "item_label": "Agregado",
-            }
-        ]
-
-        sidebar_settings = get_sidebar_menu_settings(session)
-        empresa_setting = next(
-            item for item in sidebar_settings if item["key"] == "empresa"
-        )
-        assert (
-            empresa_setting["process_quantity_fields"]
-            == saved_config["process_quantity_fields"]
-        )
+    assert [item["key"] for item in normalized] == ["mult_agregados"]
+    assert normalized[0]["mode"] == "multiply"
 
 
 def test_normalize_additional_fields_manual_list_inline_csv() -> None:

@@ -51,11 +51,6 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
         rule_label = _normalize_sentence_case_text(
             raw_item.get("label") or raw_item.get("rule_label") or raw_item.get("name")
         )
-        quantity_field_key = _normalize_custom_field_key(
-            raw_item.get("quantity_field_key")
-            or raw_item.get("quantityFieldKey")
-            or raw_item.get("field_key")
-        )
         raw_repeated_field_keys = (
             raw_item.get("repeated_field_keys")
             or raw_item.get("repeatedFieldKeys")
@@ -105,13 +100,12 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
                 rule_label or item_label, row_index
             )
 
-        # mode "multiply": sem campo origem; a quantidade e o numero de blocos (+ e -).
-        raw_mode = str(raw_item.get("mode") or "").strip().lower()
-        mode = raw_mode if raw_mode in {"multiply", "multiply_unique"} else "count"
+        # Multiplicar: sem campo origem; a quantidade e o numero de blocos (+ e -). Modos fora de Multiplicar sao ignorados.
+        mode = str(raw_item.get("mode") or "").strip().lower()
 
         if (
-            not rule_label
-            or (mode == "count" and not quantity_field_key)
+            mode not in {"multiply", "multiply_unique"}
+            or not rule_label
             or not repeated_field_keys
             or rule_key in seen_rule_keys
         ):
@@ -123,7 +117,6 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
                 "key": rule_key,
                 "label": rule_label,
                 "mode": mode,
-                "quantity_field_key": quantity_field_key,
                 "repeated_field_keys": repeated_field_keys,
                 "header_key": header_key,
                 "max_items": max_items,
@@ -174,7 +167,6 @@ def update_sidebar_menu_process_quantity_fields_v1(
     for row_index, item in enumerate(normalized_fields):
         rule_key = str(item.get("key") or "").strip().lower()
         rule_label = str(item.get("label") or "").strip()
-        quantity_field_key = str(item.get("quantity_field_key") or "").strip().lower()
         repeated_field_keys = [
             str(raw_field_key or "").strip().lower()
             for raw_field_key in (item.get("repeated_field_keys") or [])
@@ -183,7 +175,7 @@ def update_sidebar_menu_process_quantity_fields_v1(
         header_key = str(item.get("header_key") or "").strip().lower()
         item_label = str(item.get("item_label") or "").strip() or "Item"
         max_items = _normalize_process_quantity_max_items_v1(item.get("max_items"))
-        rule_mode = str(item.get("mode") or "count").strip().lower()
+        rule_mode = str(item.get("mode") or "").strip().lower()
 
         if not rule_label:
             return False, f"Informe o nome da regra na linha {row_index + 1}."
@@ -196,17 +188,7 @@ def update_sidebar_menu_process_quantity_fields_v1(
         seen_rule_keys.add(rule_key)
 
         if rule_mode not in {"multiply", "multiply_unique"}:
-            quantity_field_meta = additional_fields_by_key.get(quantity_field_key)
-            if quantity_field_meta is None:
-                return (
-                    False,
-                    f"O campo origem da regra '{rule_label}' deve existir em Campos adicionais.",
-                )
-            # A quantidade e' o valor inteiro preenchido no campo origem (numero, texto ou lista com numeros).
-            if str(quantity_field_meta.get("field_type") or "").strip().lower() not in {"number", "text", "list"}:
-                return False, f"O campo origem da regra '{rule_label}' deve ser numérico, texto ou lista."
-        else:
-            quantity_field_key = ""
+            return False, f"Modo inválido na regra '{rule_label}'."
 
         if not repeated_field_keys:
             return False, f"Selecione os campos repetidos da regra '{rule_label}'."
@@ -225,11 +207,6 @@ def update_sidebar_menu_process_quantity_fields_v1(
             )
             if repeated_field_type == "header":
                 return False, f"A regra '{rule_label}' não pode repetir cabeçalhos."
-            if repeated_field_key == quantity_field_key:
-                return (
-                    False,
-                    f"A regra '{rule_label}' não pode repetir o próprio campo de quantidade.",
-                )
             if repeated_field_key in seen_repeated_field_keys:
                 continue
             seen_repeated_field_keys.add(repeated_field_key)
@@ -246,7 +223,6 @@ def update_sidebar_menu_process_quantity_fields_v1(
                 "key": rule_key,
                 "label": rule_label,
                 "mode": rule_mode,
-                "quantity_field_key": quantity_field_key,
                 "repeated_field_keys": validated_repeated_field_keys,
                 "header_key": header_key,
                 "max_items": max_items,

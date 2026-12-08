@@ -59,7 +59,6 @@ def _normalize_process_quantity_rules(raw_rules: Any) -> list[dict[str, Any]]:
         if not isinstance(raw_rule, dict):
             continue
         rule_key = str(raw_rule.get("key") or "").strip().lower()
-        quantity_field_key = str(raw_rule.get("quantity_field_key") or "").strip().lower()
         header_key = str(raw_rule.get("header_key") or "").strip().lower()
         item_label = str(raw_rule.get("item_label") or "").strip() or "Item"
         try:
@@ -74,17 +73,15 @@ def _normalize_process_quantity_rules(raw_rules: Any) -> list[dict[str, Any]]:
                 continue
             seen_repeated_keys.add(clean_field_key)
             repeated_field_keys.append(clean_field_key)
-        # mode "multiply": sem campo origem; o numero de blocos vem de + e -.
-        raw_mode = str(raw_rule.get("mode") or "").strip().lower()
-        rule_mode = raw_mode if raw_mode in {"multiply", "multiply_unique"} else "count"
-        if not rule_key or (rule_mode == "count" and not quantity_field_key) or not repeated_field_keys:
+        # Multiplicar: sem campo origem; o numero de blocos vem de + e -. Regras sem modo valido sao ignoradas.
+        rule_mode = str(raw_rule.get("mode") or "").strip().lower()
+        if rule_mode not in {"multiply", "multiply_unique"} or not rule_key or not repeated_field_keys:
             continue
         normalized_rules.append(
             {
                 "key": rule_key,
                 "label": str(raw_rule.get("label") or rule_key).strip() or rule_key,
                 "mode": rule_mode,
-                "quantity_field_key": quantity_field_key,
                 "repeated_field_keys": repeated_field_keys,
                 "header_key": header_key,
                 "max_items": max(1, min(max_items, 50)),
