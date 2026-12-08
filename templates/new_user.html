@@ -2284,35 +2284,6 @@
                         <div hidden data-additional-field-session-source-map='{{ settings_edit_data.process_session_source_map|default({})|tojson }}'></div>
                         <label for="process-additional-field-editor-list-source-type">
                           Fonte dos dados
-                          <span class="field-info-tooltip-v1" data-field-info-tooltip>
-                            <button
-                              type="button"
-                              class="field-info-trigger-v1"
-                              data-field-info-trigger
-                              aria-expanded="false"
-                              aria-describedby="process-additional-field-editor-list-source-type-info"
-                              aria-label="Ajuda sobre Fonte dos dados"
-                            >
-                              <svg class="field-info-icon-v1" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"></circle>
-                                <line x1="12" y1="11" x2="12" y2="16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
-                                <circle cx="12" cy="7.6" r="1.15" fill="currentColor" stroke="none"></circle>
-                              </svg>
-                            </button>
-                            <span
-                              class="field-info-panel-v1"
-                              id="process-additional-field-editor-list-source-type-info"
-                              role="tooltip"
-                            >
-                              <ul>
-                                <li><strong>Manual:</strong> opções escritas manualmente.</li>
-                                <li><strong>Menus ativos:</strong> carrega os menus/processos ativos do sistema.</li>
-                                <li><strong>Abas do processo selecionado:</strong> carrega automaticamente as abas/subprocessos do processo escolhido em outro campo. Exemplo: se o campo Processo for "Extrato", esta lista mostra as abas do Extrato.</li>
-                                <li><strong>Automática por registos:</strong> monta a lista com base em valores já registados.</li>
-                                <li><strong>Lista de outro campo:</strong> reutiliza a lista configurada noutro campo.</li>
-                              </ul>
-                            </span>
-                          </span>
                         </label>
                         <select
                           id="process-additional-field-editor-list-source-type"
