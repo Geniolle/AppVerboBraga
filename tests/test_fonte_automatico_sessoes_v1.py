@@ -28,7 +28,7 @@ def test_automatico_shows_session_menu_header_fields_in_editor():
 def test_escolher_menu_nao_apaga_sessao_automatica():
     js = _read("static/js/modules/process_additional_fields_manager_v3.js")
     assert 'sectionKey: "",\n          fieldKey: ""' not in js
-    assert "sectionKey: sourceSectionSelect ? sourceSectionSelect.value : \"\"" in js
+    assert 'sectionKey: getInputValue_v3(getEditorRoot_v3(root), "[data-additional-field-editor-source-section-key]")' in js
 
 
 def test_automatico_cabecalho_departamentos_resolve_departamentos_ativos():
