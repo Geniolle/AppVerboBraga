@@ -629,7 +629,8 @@
             ? toSafeString_v3(buttonStyles[index]).trim().toLowerCase()
             : ""),
         // CONDICAO do processo: so campos tipo Lista; configuracao, nao aparece no formulario.
-        isProcessCondition: fieldType === "list" && normalizeRequired_v3(conditionValues[index]),
+        // Condicao = Valor "Multiplicar com opcoes unicas" em campo lista; Padrao nao tem efeito.
+        isProcessCondition: fieldType === "list" && normalizeConditionMode_v3(conditionModeValues[index]) === "multiply_unique",
         conditionMode: normalizeConditionMode_v3(conditionModeValues[index]),
         conditionTargetKey: fieldType === "list" ? normalizeListKey_v3(conditionTargetValues[index]) : "",
         order: index + 1
@@ -660,7 +661,6 @@
     setInputValue_v3(editor, "[data-additional-field-editor-source-section-key]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-source-field-key]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]", "");
-    setInputValue_v3(editor, "[data-additional-field-editor-condition]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-condition-mode]", "padrao");
     setInputValue_v3(editor, "[data-additional-field-editor-condition-target]", "");
     refreshAutomaticSourceOptions_v3(root, {
@@ -705,7 +705,6 @@
     setInputValue_v3(editor, "[data-additional-field-editor-source-section-key]", item.automaticSourceSectionKey || "");
     setInputValue_v3(editor, "[data-additional-field-editor-source-field-key]", item.automaticSourceFieldKey || "");
     setInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]", item.automaticOnlyActive ? "1" : "");
-    setInputValue_v3(editor, "[data-additional-field-editor-condition]", item.isProcessCondition ? "1" : "");
     setInputValue_v3(editor, "[data-additional-field-editor-condition-mode]", normalizeConditionMode_v3(item.conditionMode));
     setInputValue_v3(editor, "[data-additional-field-editor-condition-target]", item.conditionTargetKey || "");
     refreshAutomaticSourceOptions_v3(root, {
@@ -795,7 +794,8 @@
       automaticOnlyActive: fieldType === "list"
         ? normalizeRequired_v3(getInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]"))
         : false,
-      isProcessCondition: fieldType === "list" && Boolean(editor.querySelector("[data-additional-field-editor-condition]")?.checked),
+      isProcessCondition: fieldType === "list"
+        && normalizeConditionMode_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-mode]")) === "multiply_unique",
       conditionMode: normalizeConditionMode_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-mode]")),
       conditionTargetKey: fieldType === "list"
         ? normalizeListKey_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-target]"))
@@ -1020,7 +1020,7 @@
 
   function placeConditionFieldsAfter_v3(editor, anchorEl) {
     let reference = anchorEl;
-    editor.querySelectorAll("[data-additional-field-condition-wrap], [data-additional-field-condition-options-wrap]")
+    editor.querySelectorAll("[data-additional-field-condition-value-wrap], [data-additional-field-condition-options-wrap]")
       .forEach(function (fieldEl) {
         reference.after(fieldEl);
         reference = fieldEl;
@@ -1200,13 +1200,13 @@
     const requiredWrap = editor.querySelector("[data-additional-field-required-wrap]");
     const isListField = fieldType === "list";
     // Campo de condicao: so em Lista; o valor e o campo afetado aparecem so com o checkbox marcado.
-    const conditionChecked = Boolean(editor.querySelector("[data-additional-field-editor-condition]")?.checked);
-    const conditionWrap = editor.querySelector("[data-additional-field-condition-wrap]");
-    if (conditionWrap) {
-      conditionWrap.style.display = isListField ? "" : "none";
+    const conditionMode = normalizeConditionMode_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-mode]"));
+    const conditionValueWrap = editor.querySelector("[data-additional-field-condition-value-wrap]");
+    if (conditionValueWrap) {
+      conditionValueWrap.style.display = isListField ? "" : "none";
     }
     editor.querySelectorAll("[data-additional-field-condition-options-wrap]").forEach((optionWrap) => {
-      optionWrap.style.display = isListField && conditionChecked ? "" : "none";
+      optionWrap.style.display = isListField && conditionMode === "multiply_unique" ? "" : "none";
     });
 
     if (!isListField) {
@@ -1620,9 +1620,9 @@
 
     root.dataset.additionalFieldsExtrasBoundV4 = "1";
 
-    const conditionCheckbox = getEditorRoot_v3(root).querySelector("[data-additional-field-editor-condition]");
-    if (conditionCheckbox) {
-      conditionCheckbox.addEventListener("change", () => updateEditorVisibility_v3(root));
+    const conditionModeSelect = getEditorRoot_v3(root).querySelector("[data-additional-field-editor-condition-mode]");
+    if (conditionModeSelect) {
+      conditionModeSelect.addEventListener("change", () => updateEditorVisibility_v3(root));
     }
 
     const editor = getEditorRoot_v3(root);
