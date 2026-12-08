@@ -239,7 +239,8 @@
   }
 
   function syncQuantityPayloadV1(rule, host) {
-    const rows = Array.from(host.querySelectorAll("[data-process-quantity-item-index]"));
+    // So os blocos de item (os controlos tambem tem o indice e gerariam entradas vazias).
+    const rows = Array.from(host.querySelectorAll(".profile-quantity-item-v1[data-process-quantity-item-index]"));
     const payload = [];
 
     rows.forEach((row) => {
