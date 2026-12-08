@@ -1373,7 +1373,7 @@
       sourceProcessSelect.addEventListener("change", () => {
         refreshAutomaticSourceOptions_v3(root, {
           processKey: sourceProcessSelect.value,
-          sectionKey: "",
+          sectionKey: sourceSectionSelect ? sourceSectionSelect.value : "",
           fieldKey: ""
         });
       });
@@ -1615,7 +1615,7 @@
       sourceProcessSelect.addEventListener("change", () => {
         refreshAutomaticSourceOptions_v3(root, {
           processKey: sourceProcessSelect.value,
-          sectionKey: "",
+          sectionKey: sourceSectionSelect ? sourceSectionSelect.value : "",
           fieldKey: ""
         });
       });
