@@ -866,35 +866,77 @@ def _sync_condition_quantity_rules_v1(
     menu_config["process_quantity_fields"] = rules
 
 
+MULTIPLY_FREE_MAX_ITEMS_V1 = 10
+
+
+def validate_multiply_group_v1(
+    field_keys: list[str],
+    field_header_map: dict[str, str],
+) -> str:
+    """Grupo Multiplicar (spec docs/specs/multiplicar-unificado-v1.md): campos do mesmo cabecalho.
+    Devolve mensagem de erro ou "" se valido."""
+    clean_keys = [str(key or "").strip().lower() for key in field_keys if str(key or "").strip()]
+    if not clean_keys:
+        return "Escolha pelo menos um campo para Multiplicar."
+    if len(set(clean_keys)) != len(clean_keys):
+        return "Campo repetido no grupo Multiplicar."
+    headers = {str(field_header_map.get(key) or "").strip().lower() for key in clean_keys}
+    if "" in headers or len(headers) != 1:
+        return "Campos do grupo Multiplicar devem ter o mesmo cabeçalho."
+    return ""
+
+
+def _sync_multiply_group_rule_v1(
+    menu_config: dict[str, Any],
+    group_key: str,
+    group_label: str,
+    field_keys: list[str],
+    enabled: bool,
+    header_key: str,
+) -> None:
+    """Grupo Multiplicar (modo livre) vira regra interna mult_<group_key>, repete todos os campos do grupo.
+    Regra antiga do grupo e sempre removida antes; Campos Quantidade manuais (qty_*) ficam intactos."""
+    clean_group_key = str(group_key or "").strip().lower()
+    rule_key = MULTIPLY_QUANTITY_RULE_PREFIX_V1 + clean_group_key
+    rules = [
+        rule for rule in (menu_config.get("process_quantity_fields") or [])
+        if isinstance(rule, dict) and str(rule.get("key") or "") != rule_key
+    ]
+    clean_fields = [str(key or "").strip().lower() for key in field_keys if str(key or "").strip()]
+    if enabled and clean_group_key and clean_fields:
+        label = str(group_label or clean_group_key).strip() or clean_group_key
+        rules.append(
+            {
+                "key": rule_key,
+                "label": label,
+                "mode": "multiply",
+                "quantity_field_key": "",
+                "repeated_field_keys": clean_fields,
+                "header_key": str(header_key or "").strip().lower(),
+                "max_items": MULTIPLY_FREE_MAX_ITEMS_V1,
+                "item_label": label,
+            }
+        )
+    menu_config["process_quantity_fields"] = rules
+
+
 def _sync_multiply_quantity_rule_v1(
     menu_config: dict[str, Any],
     field: dict[str, Any],
     enabled: bool,
     header_key: str,
 ) -> None:
-    """Campo com Ocupacao = Multiplicar vira regra interna (mode multiply, sem campo origem).
-    Regra antiga do campo e sempre removida antes; Campos Quantidade manuais (qty_*) ficam intactos."""
+    """Campo com Ocupacao = Multiplicar: grupo de um campo (compatibilidade)."""
     field_key = str(field.get("key") or "").strip().lower()
-    rule_key = MULTIPLY_QUANTITY_RULE_PREFIX_V1 + field_key
-    rules = [
-        rule for rule in (menu_config.get("process_quantity_fields") or [])
-        if isinstance(rule, dict) and str(rule.get("key") or "") != rule_key
-    ]
-    if enabled and field_key:
-        field_label = str(field.get("label") or field_key).strip() or field_key
-        rules.append(
-            {
-                "key": rule_key,
-                "label": field_label,
-                "mode": "multiply",
-                "quantity_field_key": "",
-                "repeated_field_keys": [field_key],
-                "header_key": header_key,
-                "max_items": 10,
-                "item_label": field_label,
-            }
-        )
-    menu_config["process_quantity_fields"] = rules
+    field_label = str(field.get("label") or field_key).strip() or field_key
+    _sync_multiply_group_rule_v1(
+        menu_config,
+        field_key,
+        field_label,
+        [field_key],
+        enabled,
+        header_key,
+    )
 
 
 def _normalize_process_list_key_v8(raw_key: Any) -> str:
