@@ -734,9 +734,12 @@
     const automaticSourceSectionKey = normalizeLookup_v3(
       getInputValue_v3(editor, "[data-additional-field-editor-source-section-key]")
     );
-    const automaticSourceFieldKey = normalizeLookup_v3(
-      getInputValue_v3(editor, "[data-additional-field-editor-source-field-key]")
-    );
+    // Fonte "Sessoes ativas": o cabecalho escolhido vai em automatic_source_field_key.
+    const automaticSourceFieldKey = listSourceType === "active_sessions"
+      ? normalizeLookup_v3(getSessionHeaderKey_v3(editor))
+      : normalizeLookup_v3(
+          getInputValue_v3(editor, "[data-additional-field-editor-source-field-key]")
+        );
 
     return {
       id: key,
@@ -995,7 +998,8 @@
     return preview;
   }
 
-  function renderSessionHeadersPreview_v3(editor, map, menuKey) {
+  // Cabecalho escolhido e gravado em automatic_source_field_key: vazio = todos os cabecalhos do menu.
+  function renderSessionHeadersPreview_v3(editor, map, menuKey, headerKey) {
     const preview = getSessionHeadersPreview_v3(editor);
 
     if (!menuKey) {
@@ -1014,6 +1018,7 @@
     const select = document.createElement("select");
     select.id = "process-additional-field-session-headers-preview-select";
     select.setAttribute("data-additional-field-session-headers-select", "");
+    select.setAttribute("data-additional-field-editor-source-header-key", "");
 
     const headers = map.headers && Array.isArray(map.headers[menuKey]) ? map.headers[menuKey] : null;
     let placeholder = "";
@@ -1029,6 +1034,10 @@
       empty.textContent = placeholder;
       select.appendChild(empty);
     } else {
+      const all = document.createElement("option");
+      all.value = "";
+      all.textContent = "Todos os cabeçalhos";
+      select.appendChild(all);
       headers.forEach(function (header) {
         const option = document.createElement("option");
         option.value = header.key || "";
@@ -1037,7 +1046,22 @@
       });
     }
 
+    // Cabecalho gravado que nao existe mais no menu fica visivel como indisponivel.
+    const savedHeader = toSafeString_v3(headerKey).trim();
+    if (savedHeader && !Array.from(select.options).some(function (option) { return option.value === savedHeader; })) {
+      const missing = document.createElement("option");
+      missing.value = savedHeader;
+      missing.textContent = "Indisponível (" + savedHeader + ")";
+      select.appendChild(missing);
+    }
+    select.value = savedHeader;
+
     preview.appendChild(select);
+  }
+
+  function getSessionHeaderKey_v3(editor) {
+    const headerSelect = editor.querySelector("[data-additional-field-editor-source-header-key]");
+    return headerSelect ? toSafeString_v3(headerSelect.value).trim() : "";
   }
 
   function refreshSessionSource_v3(root, selectedValues) {
@@ -1052,6 +1076,9 @@
     const menuKey = selectedValues && selectedValues.processKey !== undefined
       ? toSafeString_v3(selectedValues.processKey).trim()
       : (menuSelect ? menuSelect.value : "");
+    const headerKey = selectedValues && selectedValues.fieldKey !== undefined
+      ? toSafeString_v3(selectedValues.fieldKey).trim()
+      : getSessionHeaderKey_v3(editor);
     fillSelectWithOptions_v3(sessionSelect, map.sessions, "Selecione a sessão", sessionKey);
     fillSelectWithOptions_v3(
       menuSelect,
@@ -1059,7 +1086,7 @@
       "Selecione o menu",
       menuKey
     );
-    renderSessionHeadersPreview_v3(editor, map, menuSelect ? menuSelect.value : "");
+    renderSessionHeadersPreview_v3(editor, map, menuSelect ? menuSelect.value : "", headerKey);
   }
 
   function bindSessionSourceChange_v3(root) {
@@ -1087,9 +1114,13 @@
         if (menuSelect) {
           menuSelect.value = "";
         }
-        refreshSessionSource_v3(root);
+        refreshSessionSource_v3(root, { processKey: "", sectionKey: target.value, fieldKey: "" });
       } else if (target.matches("[data-additional-field-editor-source-process-key]")) {
-        refreshSessionSource_v3(root);
+        refreshSessionSource_v3(root, {
+          processKey: target.value,
+          sectionKey: getInputValue_v3(editor, "[data-additional-field-editor-source-section-key]"),
+          fieldKey: ""
+        });
       }
     });
   }
@@ -1442,7 +1473,9 @@
     const listKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-manual-items]")).trim();
     const automaticSourceProcessKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-source-process-key]")).trim();
     const automaticSourceSectionKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-source-section-key]")).trim();
-    const automaticSourceFieldKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-source-field-key]")).trim();
+    const automaticSourceFieldKey = listSourceType === "active_sessions"
+      ? getSessionHeaderKey_v3(editor)
+      : toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-source-field-key]")).trim();
     const automaticOnlyActive = normalizeRequired_v3(
       getInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]")
     );

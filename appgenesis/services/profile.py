@@ -635,8 +635,10 @@ def _resolve_session_menu_header_options_v1(
     *,
     menu_key: str,
     sidebar_menu_settings: list[dict[str, Any]],
+    header_key: str = "",
 ) -> list[dict[str, str]]:
     # Cabecalhos = campos adicionais do tipo Cabecalho do menu escolhido.
+    # header_key gravado (automatic_source_field_key) limita as opcoes a esse cabecalho.
     menu_row = next(
         (
             row
@@ -658,6 +660,7 @@ def _resolve_session_menu_header_options_v1(
         if isinstance(field, dict)
         and str(field.get("field_type") or "") == "header"
         and str(field.get("key") or "").strip()
+        and (not header_key or str(field.get("key") or "").strip() == header_key)
     ]
 
 
@@ -1256,6 +1259,10 @@ def resolve_field_list_options_v1(
             return _resolve_session_menu_header_options_v1(
                 menu_key=chosen_menu_key,
                 sidebar_menu_settings=settings,
+                header_key=_normalize_process_list_source_key_v1(
+                    field_definition.get("automatic_source_field_key")
+                    or field_definition.get("automaticSourceFieldKey")
+                ),
             )
         return _resolve_active_sidebar_sections_list_options_v1(
             sidebar_menu_settings=settings,
