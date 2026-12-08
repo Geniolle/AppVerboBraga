@@ -702,10 +702,13 @@ function renderDynamicProcessQuantityGroups(
         editBlockEl.dataset.processQuantityOwnerKeyV1 = rule.repeatedFieldKeys[0] || "";
       }
 
-      const blockTitleEl = document.createElement("label");
-      blockTitleEl.className = "dynamic-process-quantity-title";
-      blockTitleEl.textContent = rule.label;
-      editBlockEl.appendChild(blockTitleEl);
+      // Multiplicar: sem titulo do bloco (o rotulo do campo do item ja mostra o nome), como no Perfil de autorizacao.
+      if (!isMultiplyRule) {
+        const blockTitleEl = document.createElement("label");
+        blockTitleEl.className = "dynamic-process-quantity-title";
+        blockTitleEl.textContent = rule.label;
+        editBlockEl.appendChild(blockTitleEl);
+      }
 
       if (!nextItems.length) {
         const emptyEl = document.createElement("p");

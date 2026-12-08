@@ -223,10 +223,30 @@
 #dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 > .settings-general-grid {
   flex: 1 1 auto;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 #dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 > .dynamic-process-row-remove-v1 {
   flex: 0 0 auto;
-  margin-bottom: 0;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 15px;
+}
+#dynamic-process-edit-form .dynamic-process-quantity-multiply-toolbar {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+}
+#dynamic-process-edit-form .dynamic-process-quantity-multiply-toolbar > .dynamic-process-row-add-v1 {
+  align-self: flex-start;
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
 }
 
 /* Campo rows: nome do sub-campo em cima do campo, alinhado a esquerda (Musica | Autor | Tom). */
