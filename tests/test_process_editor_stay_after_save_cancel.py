@@ -33,7 +33,6 @@ EDITOR_RETURN_URL = (
         "geral",
         "campos-config",
         "campos-adicionais",
-        "campos-quantidade",
         "campos-subsequentes",
     ],
 )

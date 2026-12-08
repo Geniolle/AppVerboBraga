@@ -636,7 +636,6 @@ def new_user_page(
         "geral",
         "campos-config",
         "campos-adicionais",
-        "campos-quantidade",
         "campos-subsequentes",
         "sessoes-sidebar",
         "sessao",

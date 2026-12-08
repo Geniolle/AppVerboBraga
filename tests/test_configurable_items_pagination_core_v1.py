@@ -75,7 +75,6 @@ def test_all_five_managers_reference_shared_page_size_constants_not_literals() -
         "process_additional_fields_manager_v3.js",
         "process_fields_config_manager_v7.js",
         "process_lists_manager_v1.js",
-        "process_quantity_fields_manager_v1.js",
         "process_subsequent_fields_manager_v1.js",
     ]
 
