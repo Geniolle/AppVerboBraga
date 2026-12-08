@@ -22,7 +22,8 @@ def test_opcoes_de_lista_manual_chegam_ao_valor_acionador():
 def test_handler_monta_mapa_de_opcoes_so_para_campos_lista():
     src = (ROOT / "appgenesis" / "routes" / "profile" / "page_handler.py").read_text(encoding="utf-8")
     assert "process_field_value_options_map" in src
-    assert 'str(item.get("field_type") or "") == "list"' in src
+    assert 'str(item.get("field_type") or "") in {"list", "flag"}' in src
+    assert '[{"key": "1", "label": "Ativo"}]' in src
 
 
 def test_template_tem_select_do_valor_acionador_e_mapa():
