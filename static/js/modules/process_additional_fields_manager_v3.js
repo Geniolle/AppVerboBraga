@@ -104,9 +104,15 @@
       .replace(/^_|_$/g, "");
   }
 
+  // Fontes que abrem Sessao/Menu/Cabecalho: "Sessoes ativas" e "Automatico" (mesmo comportamento).
+  function isSessionListSource_v3(value) {
+    const clean = normalizeLookup_v3(value);
+    return clean === "active_sessions" || clean === "automatic_sessions";
+  }
+
   function normalizeListSourceType_v3(value) {
     const clean = normalizeLookup_v3(value);
-    if (clean === "automatic" || clean === "field_list" || clean === "active_menus" || clean === "active_sessions" || clean === "active_departments" || clean === "profile_menu_tabs") return clean;
+    if (clean === "automatic" || clean === "field_list" || clean === "active_menus" || clean === "active_sessions" || clean === "automatic_sessions" || clean === "active_departments" || clean === "profile_menu_tabs") return clean;
     return "manual";
   }
 
@@ -336,7 +342,11 @@
       return "Menus ativos";
     }
 
-    if (listSourceType === "active_sessions") {
+    if (listSourceType === "automatic_sessions") {
+      return "Automático";
+    }
+
+    if (isSessionListSource_v3(listSourceType)) {
       return "Sessões ativas";
     }
 
@@ -383,7 +393,7 @@
     const editor = getEditorRoot_v3(root);
 
     // Fonte "Sessoes ativas" usa Sessao/Menu proprios (refreshSessionSource_v3), com os valores gravados.
-    if (normalizeListSourceType_v3(getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")) === "active_sessions") {
+    if (isSessionListSource_v3(normalizeListSourceType_v3(getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")))) {
       refreshSessionSource_v3(root, selectedValues || {
         processKey: getInputValue_v3(editor, "[data-additional-field-editor-source-process-key]"),
         sectionKey: getInputValue_v3(editor, "[data-additional-field-editor-source-section-key]")
@@ -735,7 +745,7 @@
       getInputValue_v3(editor, "[data-additional-field-editor-source-section-key]")
     );
     // Fonte "Sessoes ativas": o cabecalho escolhido vai em automatic_source_field_key.
-    const automaticSourceFieldKey = listSourceType === "active_sessions"
+    const automaticSourceFieldKey = isSessionListSource_v3(listSourceType)
       ? normalizeLookup_v3(getSessionHeaderKey_v3(editor))
       : normalizeLookup_v3(
           getInputValue_v3(editor, "[data-additional-field-editor-source-field-key]")
@@ -1105,7 +1115,7 @@
       const sourceType = normalizeListSourceType_v3(
         getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
       );
-      if (sourceType !== "active_sessions") {
+      if (!isSessionListSource_v3(sourceType)) {
         return;
       }
 
@@ -1167,7 +1177,7 @@
         resetManual: false,
         resetAutomatic: true
       });
-    } else if (listSourceType === "active_sessions") {
+    } else if (isSessionListSource_v3(listSourceType)) {
       // Sessao/Menu ficam gravados nos selects de origem: nao resetar.
       resetListSourceFields_v3(root, {
         resetSourceType: false,
@@ -1213,7 +1223,7 @@
     }
 
     const isSourceGroupVisible = isListField && (listSourceType === "automatic" || listSourceType === "field_list");
-    const isSessionSource = isListField && listSourceType === "active_sessions";
+    const isSessionSource = isListField && isSessionListSource_v3(listSourceType);
 
     if (automaticProcessWrap) {
       automaticProcessWrap.style.display = (isSourceGroupVisible || isSessionSource) ? "" : "none";
@@ -1473,7 +1483,7 @@
     const listKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-manual-items]")).trim();
     const automaticSourceProcessKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-source-process-key]")).trim();
     const automaticSourceSectionKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-source-section-key]")).trim();
-    const automaticSourceFieldKey = listSourceType === "active_sessions"
+    const automaticSourceFieldKey = isSessionListSource_v3(listSourceType)
       ? getSessionHeaderKey_v3(editor)
       : toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-source-field-key]")).trim();
     const automaticOnlyActive = normalizeRequired_v3(

@@ -470,7 +470,7 @@ def serialize_menu_process_records(values: list[dict[str, Any]] | tuple[dict[str
 
 def normalize_process_list_source_type_v1(raw_value: Any) -> str:
     clean_value = str(raw_value or "").strip().lower()
-    if clean_value in {"automatic", "field_list", "active_menus", "active_sessions", "active_departments", "profile_menu_tabs"}:
+    if clean_value in {"automatic", "field_list", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "profile_menu_tabs"}:
         return clean_value
     return "manual"
 
@@ -1249,7 +1249,7 @@ def resolve_field_list_options_v1(
             visible_sidebar_menu_keys=visible_keys,
         )
 
-    if list_source_type == "active_sessions":
+    if list_source_type in {"active_sessions", "automatic_sessions"}:
         # Sessao > Menu > Cabecalho: com menu escolhido, as opcoes sao os cabecalhos do menu.
         chosen_menu_key = _normalize_process_list_source_key_v1(
             field_definition.get("automatic_source_process_key")

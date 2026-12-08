@@ -842,7 +842,7 @@ def _normalize_process_list_key_v8_cached(raw_key: str) -> str:
 
 def _normalize_additional_field_list_source_type_v1(raw_value: Any) -> str:
     clean_value = str(raw_value or "").strip().lower()
-    if clean_value in {"automatic", "field_list", "active_menus", "active_sessions", "active_departments", "profile_menu_tabs"}:
+    if clean_value in {"automatic", "field_list", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "profile_menu_tabs"}:
         return clean_value
     return "manual"
 
@@ -1164,6 +1164,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
                 "field_list",
                 "profile_menu_tabs",
                 "active_sessions",
+                "automatic_sessions",
             }:
                 normalized_item["automatic_source_process_key"] = (
                     item_automatic_source_process_key

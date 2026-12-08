@@ -85,7 +85,8 @@ def test_sessao_vem_antes_do_menu_no_editor():
 def test_refresh_legado_nao_reconstroi_sessao_menu():
     js = (ROOT / "static" / "js" / "modules" / "process_additional_fields_manager_v3.js").read_text(encoding="utf-8")
     start = js.index("function refreshAutomaticSourceOptions_v3(")
-    assert 'active_sessions' in js[start:start + 600]
+    snippet = js[start:start + 600]
+    assert 'active_sessions' in snippet or 'isSessionListSource_v3' in snippet
 
 
 def test_mapa_sessao_menu_inclui_menus_sem_cabecalho():
