@@ -150,3 +150,36 @@ def test_condition_field_is_added_to_existing_layout_that_lacks_it():
     rows = {row["field_key"]: row for row in menu_config["process_visible_field_rows"]}
     assert "custom_departamento" in menu_config["process_visible_fields"]
     assert rows["custom_departamento"]["header_key"] == "custom_agenda"
+
+
+def test_condition_field_uses_preceding_header_even_if_saved_header_is_empty():
+    fields = [
+        {"key": "custom_agenda", "label": "Agenda", "field_type": "header"},
+        {"key": "custom_tipo", "label": "Tipo", "field_type": "list"},
+        {
+            "key": "custom_departamento",
+            "label": "Departamento",
+            "field_type": "list",
+            "is_process_condition": True,
+            "condition_mode": "multiply_unique",
+            "condition_target_key": "custom_departamento",
+        },
+    ]
+    menu_config = {
+        "additional_fields": [
+            {"key": "custom_agenda", "label": "Agenda", "field_type": "header"},
+            {"key": "custom_tipo", "label": "Tipo", "field_type": "list"},
+            {"key": "custom_departamento", "label": "Departamento", "field_type": "list"},
+        ],
+        "process_visible_fields": ["custom_agenda", "custom_tipo", "custom_departamento"],
+        "process_visible_field_rows": [
+            {"field_key": "custom_tipo", "header_key": "custom_agenda"},
+            {"field_key": "custom_departamento", "header_key": ""},
+        ],
+        "process_quantity_fields": [],
+    }
+
+    menu_config = svc._rebuild_menu_process_hierarchy_from_additional_fields_v1(menu_config, fields)
+
+    rows = {row["field_key"]: row for row in menu_config["process_visible_field_rows"]}
+    assert rows["custom_departamento"]["header_key"] == "custom_agenda"

@@ -338,7 +338,10 @@ def _rebuild_menu_process_hierarchy_from_additional_fields_v1(
         if field_key not in visible_order:
             visible_order.append(field_key)
 
-        if not is_new_field and field_key in saved_header_by_field:
+        # CONDICAO nao tem cabecalho proprio na lista: usa sempre o cabecalho anterior (nao o salvo vazio).
+        if field_item.get("is_process_condition"):
+            field_header_key = active_header_key
+        elif not is_new_field and field_key in saved_header_by_field:
             field_header_key = saved_header_by_field[field_key]
             if field_header_key not in header_keys_in_fields:
                 field_header_key = ""
