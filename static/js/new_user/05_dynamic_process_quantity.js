@@ -434,6 +434,61 @@ function renderMeuPerfilQuantityGroups() {
   }
 }
 
+let lastDynamicProcessQuantityRenderArgsV1 = null;
+
+// Multiplicar: + e - alteram so os blocos da regra (o cartao de processo nao e reaberto).
+function changeDynamicProcessMultiplyCountV1(menuKey, rule, delta) {
+  const values = collectCurrentDynamicProcessQuantityValues(normalizeMenuKey(menuKey));
+  const items = normalizeProcessQuantityItems(values[rule.key]);
+  if (delta > 0 && items.length < rule.maxItems) {
+    items.push({});
+  }
+  if (delta < 0 && items.length > 0) {
+    items.pop();
+  }
+  values[rule.key] = items;
+  if (!lastDynamicProcessQuantityRenderArgsV1) {
+    return;
+  }
+  const renderArgs = lastDynamicProcessQuantityRenderArgsV1.slice();
+  renderArgs[5] = values;
+  if (dynamicProcessEditGridEl) {
+    dynamicProcessEditGridEl.querySelectorAll(".dynamic-process-quantity-editor-block").forEach((el) => el.remove());
+  }
+  if (dynamicProcessReadOnlyGridEl) {
+    dynamicProcessReadOnlyGridEl.querySelectorAll(".dynamic-process-quantity-group").forEach((el) => el.remove());
+  }
+  renderDynamicProcessQuantityGroups(...renderArgs);
+  if (dynamicProcessEditGridEl) {
+    relayoutProcessGridV1(dynamicProcessEditGridEl);
+  }
+}
+
+function buildDynamicProcessMultiplyToolbarV1(menuKey, rule, currentCount) {
+  const toolbarEl = document.createElement("div");
+  toolbarEl.className = "dynamic-process-quantity-multiply-toolbar";
+
+  const minusEl = document.createElement("button");
+  minusEl.type = "button";
+  minusEl.className = "btn btn-small";
+  minusEl.textContent = "−";
+  minusEl.setAttribute("aria-label", `Remover ${rule.itemLabel}`);
+  minusEl.disabled = currentCount <= 0;
+  minusEl.addEventListener("click", () => changeDynamicProcessMultiplyCountV1(menuKey, rule, -1));
+
+  const plusEl = document.createElement("button");
+  plusEl.type = "button";
+  plusEl.className = "btn btn-small";
+  plusEl.textContent = "+";
+  plusEl.setAttribute("aria-label", `Adicionar ${rule.itemLabel}`);
+  plusEl.disabled = currentCount >= rule.maxItems;
+  plusEl.addEventListener("click", () => changeDynamicProcessMultiplyCountV1(menuKey, rule, 1));
+
+  toolbarEl.appendChild(minusEl);
+  toolbarEl.appendChild(plusEl);
+  return toolbarEl;
+}
+
 function renderDynamicProcessQuantityGroups(
   menuKey,
   setting,
@@ -443,6 +498,9 @@ function renderDynamicProcessQuantityGroups(
   processQuantityValuesByRule
 ) {
   const cleanMenuKey = normalizeMenuKey(menuKey);
+  lastDynamicProcessQuantityRenderArgsV1 = [
+    menuKey, setting, selectedSection, sectionFields, processValuesByField, processQuantityValuesByRule
+  ];
   const normalizedRules = normalizeProcessQuantityRules(setting && setting.process_quantity_fields);
   if (!normalizedRules.length) {
     syncDynamicProcessQuantityHiddenInputs(cleanMenuKey, {});
@@ -477,11 +535,17 @@ function renderDynamicProcessQuantityGroups(
   };
 
   rulesForSection.forEach((rule) => {
-    const sourceValueRaw = Number.parseInt(String(processValuesByField[rule.quantityFieldKey] || "").trim(), 10);
-    const desiredCount = Number.isFinite(sourceValueRaw)
-      ? Math.min(Math.max(sourceValueRaw, 0), rule.maxItems)
-      : 0;
+    const isMultiplyRule = rule.mode === "multiply";
     const existingItems = normalizeProcessQuantityItems(nextQuantityValuesByRule[rule.key]);
+    let desiredCount = 0;
+    if (isMultiplyRule) {
+      desiredCount = Math.min(existingItems.length, rule.maxItems);
+    } else {
+      const sourceValueRaw = Number.parseInt(String(processValuesByField[rule.quantityFieldKey] || "").trim(), 10);
+      desiredCount = Number.isFinite(sourceValueRaw)
+        ? Math.min(Math.max(sourceValueRaw, 0), rule.maxItems)
+        : 0;
+    }
     const nextItems = [];
 
     for (let index = 0; index < desiredCount; index += 1) {
@@ -495,6 +559,7 @@ function renderDynamicProcessQuantityGroups(
     if (dynamicProcessReadOnlyGridEl) {
       const readOnlyBlockEl = document.createElement("div");
       readOnlyBlockEl.className = "dynamic-process-quantity-group";
+      readOnlyBlockEl.dataset.processQuantityRuleKey = rule.key;
 
       const readOnlyTitleEl = document.createElement("div");
       readOnlyTitleEl.className = "dynamic-process-quantity-title";
@@ -554,10 +619,16 @@ function renderDynamicProcessQuantityGroups(
       blockTitleEl.textContent = rule.label;
       editBlockEl.appendChild(blockTitleEl);
 
+      if (isMultiplyRule) {
+        editBlockEl.appendChild(buildDynamicProcessMultiplyToolbarV1(cleanMenuKey, rule, nextItems.length));
+      }
+
       if (!nextItems.length) {
         const emptyEl = document.createElement("p");
         emptyEl.className = "empty";
-        emptyEl.textContent = `Informe ${rule.quantityFieldKey === rule.itemLabel ? "uma quantidade" : "a quantidade"} para gerar blocos.`;
+        emptyEl.textContent = isMultiplyRule
+          ? "Nenhum item registado. Use + para adicionar."
+          : `Informe ${rule.quantityFieldKey === rule.itemLabel ? "uma quantidade" : "a quantidade"} para gerar blocos.`;
         editBlockEl.appendChild(emptyEl);
       } else {
         nextItems.forEach((itemValues, index) => {

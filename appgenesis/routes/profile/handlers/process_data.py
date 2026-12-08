@@ -624,19 +624,20 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
             rule_key = str(rule.get("key") or "").strip().lower()
             header_key = str(rule.get("header_key") or "").strip().lower()
             quantity_field_key = str(rule.get("quantity_field_key") or "").strip().lower()
+            rule_mode = str(rule.get("mode") or "count").strip().lower()
             repeated_field_keys = [
                 str(raw_field_key or "").strip().lower()
                 for raw_field_key in rule.get("repeated_field_keys", [])
                 if str(raw_field_key or "").strip()
             ]
-            if not rule_key or not quantity_field_key or not repeated_field_keys:
+            if not rule_key or not repeated_field_keys or (rule_mode != "multiply" and not quantity_field_key):
                 continue
 
             applies_to_current_section = False
             if header_key:
                 applies_to_current_section = header_key == str(requested_section_key or "").strip().lower()
             else:
-                applies_to_current_section = quantity_field_key in section_field_keys
+                applies_to_current_section = (quantity_field_key or repeated_field_keys[0]) in section_field_keys
 
             if not applies_to_current_section:
                 continue
@@ -652,12 +653,16 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 submitted_quantity_values_by_rule[rule_key] = []
                 continue
 
-            try:
-                requested_quantity = int(str(current_process_values_by_field.get(quantity_field_key) or "").strip())
-            except (TypeError, ValueError):
-                requested_quantity = 0
+            if rule_mode == "multiply":
+                # Multiplicar: o numero de blocos e o que o utilizador adicionou (+ e -), limitado a max_items.
+                limited_quantity = max(0, min(len(parsed_payload), int(rule.get("max_items") or 1)))
+            else:
+                try:
+                    requested_quantity = int(str(current_process_values_by_field.get(quantity_field_key) or "").strip())
+                except (TypeError, ValueError):
+                    requested_quantity = 0
 
-            limited_quantity = max(0, min(requested_quantity, int(rule.get("max_items") or 1)))
+                limited_quantity = max(0, min(requested_quantity, int(rule.get("max_items") or 1)))
             limited_items = parsed_payload[:limited_quantity]
             normalized_items: list[dict[str, str]] = []
 

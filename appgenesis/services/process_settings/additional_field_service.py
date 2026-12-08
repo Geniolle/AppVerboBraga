@@ -764,6 +764,12 @@ def update_sidebar_menu_additional_field_layout_v1(
     else:
         target.pop("auto_fill", None)
 
+    _sync_multiply_quantity_rule_v1(
+        menu_config,
+        target,
+        occupation == "multiply",
+        str((menu_config.get("process_visible_field_header_map") or {}).get(clean_field_key) or ""),
+    )
     menu_config = _rebuild_menu_process_hierarchy_from_additional_fields_v1(menu_config, fields)
 
     session.execute(
@@ -781,6 +787,40 @@ def update_sidebar_menu_additional_field_layout_v1(
     )
     session.commit()
     return True, ""
+
+
+MULTIPLY_QUANTITY_RULE_PREFIX_V1 = "mult_"
+
+
+def _sync_multiply_quantity_rule_v1(
+    menu_config: dict[str, Any],
+    field: dict[str, Any],
+    enabled: bool,
+    header_key: str,
+) -> None:
+    """Campo com Ocupacao = Multiplicar vira regra interna (mode multiply, sem campo origem).
+    Regra antiga do campo e sempre removida antes; Campos Quantidade manuais (qty_*) ficam intactos."""
+    field_key = str(field.get("key") or "").strip().lower()
+    rule_key = MULTIPLY_QUANTITY_RULE_PREFIX_V1 + field_key
+    rules = [
+        rule for rule in (menu_config.get("process_quantity_fields") or [])
+        if isinstance(rule, dict) and str(rule.get("key") or "") != rule_key
+    ]
+    if enabled and field_key:
+        field_label = str(field.get("label") or field_key).strip() or field_key
+        rules.append(
+            {
+                "key": rule_key,
+                "label": field_label,
+                "mode": "multiply",
+                "quantity_field_key": "",
+                "repeated_field_keys": [field_key],
+                "header_key": header_key,
+                "max_items": 10,
+                "item_label": field_label,
+            }
+        )
+    menu_config["process_quantity_fields"] = rules
 
 
 def _normalize_process_list_key_v8(raw_key: Any) -> str:

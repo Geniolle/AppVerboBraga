@@ -273,12 +273,18 @@
   //###################################################################################
 
   function setupMeuPerfilQuantityRuleV1(form, setting, rule, fieldMetaMap) {
-    const quantityControlName = resolveQuantityControlNameV1(rule.quantityFieldKey);
+    // Multiplicar: sem campo origem; ancora no primeiro campo repetido e conta pelos blocos (+ / -).
+    const isMultiplyRule = rule.mode === "multiply";
+    const anchorFieldKey = isMultiplyRule ? rule.repeatedFieldKeys[0] : rule.quantityFieldKey;
+    const quantityControlName = resolveQuantityControlNameV1(anchorFieldKey);
     const quantityControl = getFormControlByNameQuantityV1(form, quantityControlName);
 
     if (!quantityControl) {
       return;
     }
+    let multiplyItems = null;
+    let multiplyMinusEl = null;
+    let multiplyPlusEl = null;
 
     const quantityFieldWrapper = quantityControl.closest(".field") || quantityControl.parentElement;
     const personalGrid = quantityControl.closest(".personal-grid") || form.querySelector(".personal-grid") || form;
@@ -314,10 +320,20 @@
     }
 
     function renderQuantityBlocksV1() {
-      const existingItems = getMeuPerfilQuantityValuesV1(rule.key);
-      const requestedCount = parseQuantityCountV1(quantityControl.value, rule.maxItems);
-      const fallbackCount = requestedCount || existingItems.length;
-      const count = parseQuantityCountV1(String(fallbackCount), rule.maxItems);
+      const existingItems = multiplyItems || getMeuPerfilQuantityValuesV1(rule.key);
+      let count = 0;
+      if (isMultiplyRule) {
+        count = Math.min(existingItems.length, rule.maxItems);
+      } else {
+        const requestedCount = parseQuantityCountV1(quantityControl.value, rule.maxItems);
+        const fallbackCount = requestedCount || existingItems.length;
+        count = parseQuantityCountV1(String(fallbackCount), rule.maxItems);
+      }
+
+      if (multiplyMinusEl) {
+        multiplyMinusEl.disabled = count <= 0;
+        multiplyPlusEl.disabled = count >= rule.maxItems;
+      }
 
       Array.from(host.querySelectorAll(".profile-quantity-items-wrap-v1")).forEach((element) => {
         element.remove();
@@ -390,13 +406,57 @@
       syncQuantityPayloadV1(rule, host);
     }
 
-    quantityControl.addEventListener("input", renderQuantityBlocksV1);
-    quantityControl.addEventListener("change", renderQuantityBlocksV1);
+    if (isMultiplyRule) {
+      const toolbarEl = document.createElement("div");
+      toolbarEl.className = "profile-quantity-multiply-toolbar-v1";
+      multiplyMinusEl = document.createElement("button");
+      multiplyMinusEl.type = "button";
+      multiplyMinusEl.className = "btn btn-small";
+      multiplyMinusEl.textContent = "−";
+      multiplyMinusEl.setAttribute("aria-label", "Remover " + (rule.itemLabel || "item"));
+      multiplyPlusEl = document.createElement("button");
+      multiplyPlusEl.type = "button";
+      multiplyPlusEl.className = "btn btn-small";
+      multiplyPlusEl.textContent = "+";
+      multiplyPlusEl.setAttribute("aria-label", "Adicionar " + (rule.itemLabel || "item"));
+      const changeCount = function (delta) {
+        let current = [];
+        try {
+          current = JSON.parse(payloadInput.value || "[]");
+        } catch (error) {
+          current = [];
+        }
+        if (!Array.isArray(current)) {
+          current = [];
+        }
+        if (delta > 0 && current.length < rule.maxItems) {
+          current.push({});
+        }
+        if (delta < 0 && current.length > 0) {
+          current.pop();
+        }
+        multiplyItems = current;
+        renderQuantityBlocksV1();
+      };
+      multiplyMinusEl.addEventListener("click", function () { changeCount(-1); });
+      multiplyPlusEl.addEventListener("click", function () { changeCount(1); });
+      toolbarEl.appendChild(multiplyMinusEl);
+      toolbarEl.appendChild(multiplyPlusEl);
+      host.appendChild(toolbarEl);
+      // Cancelar (form.reset) volta aos itens guardados.
+      form.addEventListener("reset", function () {
+        multiplyItems = null;
+        window.setTimeout(renderQuantityBlocksV1, 0);
+      });
+    } else {
+      quantityControl.addEventListener("input", renderQuantityBlocksV1);
+      quantityControl.addEventListener("change", renderQuantityBlocksV1);
 
-    if (!toSafeStringMeuPerfilQuantityV1(quantityControl.value).trim()) {
-      const existingItems = getMeuPerfilQuantityValuesV1(rule.key);
-      if (existingItems.length) {
-        quantityControl.value = String(Math.min(existingItems.length, rule.maxItems || existingItems.length));
+      if (!toSafeStringMeuPerfilQuantityV1(quantityControl.value).trim()) {
+        const existingItems = getMeuPerfilQuantityValuesV1(rule.key);
+        if (existingItems.length) {
+          quantityControl.value = String(Math.min(existingItems.length, rule.maxItems || existingItems.length));
+        }
       }
     }
 
