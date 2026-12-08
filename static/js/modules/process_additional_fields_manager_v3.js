@@ -1017,11 +1017,6 @@
   function renderSessionHeadersPreview_v3(editor, map, menuKey, headerKey) {
     const preview = getSessionHeadersPreview_v3(editor);
 
-    if (!menuKey) {
-      preview.style.display = "none";
-      return;
-    }
-
     preview.style.display = "";
     preview.innerHTML = "";
 
@@ -1035,9 +1030,11 @@
     select.setAttribute("data-additional-field-session-headers-select", "");
     select.setAttribute("data-additional-field-editor-source-header-key", "");
 
-    const headers = map.headers && Array.isArray(map.headers[menuKey]) ? map.headers[menuKey] : null;
+    const headers = menuKey && map.headers && Array.isArray(map.headers[menuKey]) ? map.headers[menuKey] : null;
     let placeholder = "";
-    if (!headers) {
+    if (!menuKey) {
+      placeholder = "Selecione o menu primeiro";
+    } else if (!headers) {
       placeholder = "Menu indisponível (" + menuKey + ")";
     } else if (!headers.length) {
       placeholder = "Este menu não tem campos do tipo Cabeçalho.";
