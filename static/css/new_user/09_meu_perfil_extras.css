@@ -129,6 +129,19 @@
 #perfil-pessoal-card .dynamic-process-quantity-group {
   grid-column: 1 / -1;
 }
+/* Multiplicar em leitura: uma linha por item, campos lado a lado. */
+#perfil-pessoal-card .dynamic-process-quantity-readonly-row-v1 {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e5e7eb;
+}
+#perfil-pessoal-card .dynamic-process-quantity-readonly-row-v1 .dynamic-process-row-cell-label-v1 {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+}
 
 /* Bolinha vermelha informativa nas abas de Meus dados com campo obrigatorio em falta. */
 .submenu-item .profile-tab-missing-dot-v1,
