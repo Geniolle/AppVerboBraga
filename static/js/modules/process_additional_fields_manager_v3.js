@@ -211,6 +211,11 @@
     );
   }
 
+  // Sessao/Menu ficam em blocos diferentes; o escopo do formulario alcanca os dois.
+  function getSourceScope_v3(root) {
+    return root.closest("form") || getEditorRoot_v3(root);
+  }
+
   function getHiddenContainer_v3(root) {
     return root.querySelector("[data-additional-fields-hidden-container]");
   }
@@ -395,8 +400,8 @@
     // Fonte "Sessoes ativas" usa Sessao/Menu proprios (refreshSessionSource_v3), com os valores gravados.
     if (isSessionListSource_v3(normalizeListSourceType_v3(getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")))) {
       refreshSessionSource_v3(root, selectedValues || {
-        processKey: getInputValue_v3(editor, "[data-additional-field-editor-source-process-key]"),
-        sectionKey: getInputValue_v3(editor, "[data-additional-field-editor-source-section-key]")
+        processKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-process-key]"),
+        sectionKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-section-key]")
       });
       return;
     }
@@ -1075,7 +1080,7 @@
   }
 
   function refreshSessionSource_v3(root, selectedValues) {
-    const editor = getEditorRoot_v3(root);
+    const editor = getSourceScope_v3(root);
     const map = readSessionSourceMap_v3(root);
     const sessionSelect = editor.querySelector("[data-additional-field-editor-source-section-key]");
     const menuSelect = editor.querySelector("[data-additional-field-editor-source-process-key]");
@@ -1111,7 +1116,7 @@
         return;
       }
 
-      const editor = getEditorRoot_v3(root);
+      const editor = getSourceScope_v3(root);
       const sourceType = normalizeListSourceType_v3(
         getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
       );
@@ -1373,7 +1378,7 @@
       sourceProcessSelect.addEventListener("change", () => {
         refreshAutomaticSourceOptions_v3(root, {
           processKey: sourceProcessSelect.value,
-          sectionKey: getInputValue_v3(getEditorRoot_v3(root), "[data-additional-field-editor-source-section-key]"),
+          sectionKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-section-key]"),
           fieldKey: ""
         });
       });
@@ -1615,7 +1620,7 @@
       sourceProcessSelect.addEventListener("change", () => {
         refreshAutomaticSourceOptions_v3(root, {
           processKey: sourceProcessSelect.value,
-          sectionKey: getInputValue_v3(getEditorRoot_v3(root), "[data-additional-field-editor-source-section-key]"),
+          sectionKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-section-key]"),
           fieldKey: ""
         });
       });
