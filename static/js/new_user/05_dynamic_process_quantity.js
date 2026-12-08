@@ -488,11 +488,23 @@ function refreshDynamicProcessMultiplyBlocksV1(menuKey, hiddenTargets) {
   }
   const renderArgs = lastDynamicProcessQuantityRenderArgsV1.slice();
   const nextSig = getMultiplyHiddenSigV1(renderArgs[1], hiddenTargets);
-  if (dynamicProcessEditGridEl.dataset.multiplyHiddenSigV1 === nextSig) {
+  const prevSig = dynamicProcessEditGridEl.dataset.multiplyHiddenSigV1 || "";
+  if (prevSig === nextSig) {
     return;
   }
+  const prevHidden = new Set(prevSig ? prevSig.split("|") : []);
+  const nextHidden = new Set(nextSig ? nextSig.split("|") : []);
   renderArgs[5] = collectCurrentDynamicProcessQuantityValues(normalizeMenuKey(menuKey));
   renderArgs[6] = hiddenTargets;
+  // Bloco que acabou de aparecer (gatilho ligado): comeca com 1 item vazio, para o campo do item ficar visivel.
+  // So na transicao oculto -> visivel; remover todos os itens com + / - nao volta a criar um.
+  normalizeProcessQuantityRules(renderArgs[1] && renderArgs[1].process_quantity_fields)
+    .filter((rule) => rule.mode === "multiply" && prevHidden.has(rule.key) && !nextHidden.has(rule.key))
+    .forEach((rule) => {
+      if (!normalizeProcessQuantityItems(renderArgs[5][rule.key]).length) {
+        renderArgs[5][rule.key] = [{}];
+      }
+    });
   dynamicProcessEditGridEl.querySelectorAll(".dynamic-process-quantity-editor-block").forEach((el) => el.remove());
   renderDynamicProcessQuantityGroups(...renderArgs);
   relayoutProcessGridV1(dynamicProcessEditGridEl);
