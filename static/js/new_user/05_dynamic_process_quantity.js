@@ -464,6 +464,38 @@ function changeDynamicProcessMultiplyCountV1(menuKey, rule, delta) {
   }
 }
 
+// Multiplicar em registos (ex.: Agenda): os blocos vem do proprio registo (row.values[rule_key]); sem registo = vazio.
+function applyDynamicProcessRecordMultiplyV1(recordValues) {
+  if (!lastDynamicProcessQuantityRenderArgsV1) {
+    return;
+  }
+  const renderArgs = lastDynamicProcessQuantityRenderArgsV1.slice();
+  const values = {};
+  normalizeProcessQuantityRules(renderArgs[1] && renderArgs[1].process_quantity_fields)
+    .filter((rule) => rule.mode === "multiply")
+    .forEach((rule) => {
+      const raw = recordValues && typeof recordValues === "object" ? recordValues[rule.key] : "";
+      let parsed = [];
+      try {
+        parsed = JSON.parse(String(raw || "[]"));
+      } catch (error) {
+        parsed = [];
+      }
+      values[rule.key] = normalizeProcessQuantityItems(parsed);
+    });
+  renderArgs[5] = values;
+  if (dynamicProcessEditGridEl) {
+    dynamicProcessEditGridEl.querySelectorAll(".dynamic-process-quantity-editor-block").forEach((el) => el.remove());
+  }
+  if (dynamicProcessReadOnlyGridEl) {
+    dynamicProcessReadOnlyGridEl.querySelectorAll(".dynamic-process-quantity-group").forEach((el) => el.remove());
+  }
+  renderDynamicProcessQuantityGroups(...renderArgs);
+  if (dynamicProcessEditGridEl) {
+    relayoutProcessGridV1(dynamicProcessEditGridEl);
+  }
+}
+
 function buildDynamicProcessMultiplyToolbarV1(menuKey, rule, currentCount) {
   const toolbarEl = document.createElement("div");
   toolbarEl.className = "dynamic-process-quantity-multiply-toolbar";

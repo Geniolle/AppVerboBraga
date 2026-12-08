@@ -38,3 +38,17 @@ def test_process_save_applies_multiply_rule_before_repeated_fields_are_removed()
     source = _read("appgenesis/routes/profile/handlers/process_data.py")
     assert "section_field_keys_for_rules = list(section_field_keys)" in source
     assert "in section_field_keys_for_rules" in source
+
+
+def test_entity_record_save_stores_multiply_items_in_record_values():
+    source = _read("appgenesis/routes/profile/handlers/process_data.py")
+    assert "values[rule_key] = json.dumps(record_items, ensure_ascii=False)" in source
+    assert 'str(rule.get("mode") or "count") != "multiply"' in source
+
+
+def test_record_edit_and_create_render_multiply_blocks_from_record():
+    list_source = (JS_DIR / "04_dynamic_process_lists.js").read_text(encoding="utf-8")
+    quantity_source = (JS_DIR / "05_dynamic_process_quantity.js").read_text(encoding="utf-8")
+    assert "applyDynamicProcessRecordMultiplyV1(values);" in list_source
+    assert "applyDynamicProcessRecordMultiplyV1({});" in list_source
+    assert "function applyDynamicProcessRecordMultiplyV1(recordValues)" in quantity_source

@@ -373,6 +373,7 @@ function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, opti
     dynamicProcessPopulatingV1 = false;
   }
   resetProcessRowsFieldsV1(dynamicProcessEditFormEl, values);
+  applyDynamicProcessRecordMultiplyV1(values);
   applyConditionalProcessFieldRulesV1(dynamicProcessEditFormEl);
   applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, isViewOnly);
   // Repoe o estado de edicao do registo selecionado.
@@ -406,6 +407,7 @@ function openDynamicProcessCreateInlineV1(sectionFields, layoutConfig, bodyEl) {
   }
   dynamicProcessEditFormEl.reset();
   resetProcessRowsFieldsV1(dynamicProcessEditFormEl, {});
+  applyDynamicProcessRecordMultiplyV1({});
   if (dynamicProcessHistoryActionInputEl) {
     dynamicProcessHistoryActionInputEl.value = "create";
   }
