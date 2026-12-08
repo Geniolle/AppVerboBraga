@@ -502,10 +502,11 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
         for quantity_rule in quantity_rules:
             rule_key = str(quantity_rule.get("key") or "").strip().lower()
             quantity_field_key = str(quantity_rule.get("quantity_field_key") or "").strip().lower()
-            if not rule_key or not quantity_field_key:
+            rule_mode = str(quantity_rule.get("mode") or "count").strip().lower()
+            if not rule_key or (rule_mode != "multiply" and not quantity_field_key):
                 continue
 
-            if (
+            if quantity_field_key and (
                 quantity_field_key in hidden_meu_perfil_targets
                 or visible_field_section_map.get(quantity_field_key) in hidden_meu_perfil_targets
             ):

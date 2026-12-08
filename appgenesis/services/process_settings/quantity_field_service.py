@@ -105,9 +105,12 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
                 rule_label or item_label, row_index
             )
 
+        # mode "multiply": sem campo origem; a quantidade e o numero de blocos (+ e -).
+        mode = "multiply" if str(raw_item.get("mode") or "").strip().lower() == "multiply" else "count"
+
         if (
             not rule_label
-            or not quantity_field_key
+            or (mode == "count" and not quantity_field_key)
             or not repeated_field_keys
             or rule_key in seen_rule_keys
         ):
@@ -118,6 +121,7 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
             {
                 "key": rule_key,
                 "label": rule_label,
+                "mode": mode,
                 "quantity_field_key": quantity_field_key,
                 "repeated_field_keys": repeated_field_keys,
                 "header_key": header_key,
@@ -178,6 +182,7 @@ def update_sidebar_menu_process_quantity_fields_v1(
         header_key = str(item.get("header_key") or "").strip().lower()
         item_label = str(item.get("item_label") or "").strip() or "Item"
         max_items = _normalize_process_quantity_max_items_v1(item.get("max_items"))
+        rule_mode = str(item.get("mode") or "count").strip().lower()
 
         if not rule_label:
             return False, f"Informe o nome da regra na linha {row_index + 1}."
@@ -189,15 +194,18 @@ def update_sidebar_menu_process_quantity_fields_v1(
             return False, f"Já existe uma regra com a chave '{rule_key}'."
         seen_rule_keys.add(rule_key)
 
-        quantity_field_meta = additional_fields_by_key.get(quantity_field_key)
-        if quantity_field_meta is None:
-            return (
-                False,
-                f"O campo origem da regra '{rule_label}' deve existir em Campos adicionais.",
-            )
-        # A quantidade e' o valor inteiro preenchido no campo origem (numero, texto ou lista com numeros).
-        if str(quantity_field_meta.get("field_type") or "").strip().lower() not in {"number", "text", "list"}:
-            return False, f"O campo origem da regra '{rule_label}' deve ser numérico, texto ou lista."
+        if rule_mode != "multiply":
+            quantity_field_meta = additional_fields_by_key.get(quantity_field_key)
+            if quantity_field_meta is None:
+                return (
+                    False,
+                    f"O campo origem da regra '{rule_label}' deve existir em Campos adicionais.",
+                )
+            # A quantidade e' o valor inteiro preenchido no campo origem (numero, texto ou lista com numeros).
+            if str(quantity_field_meta.get("field_type") or "").strip().lower() not in {"number", "text", "list"}:
+                return False, f"O campo origem da regra '{rule_label}' deve ser numérico, texto ou lista."
+        else:
+            quantity_field_key = ""
 
         if not repeated_field_keys:
             return False, f"Selecione os campos repetidos da regra '{rule_label}'."
@@ -236,6 +244,7 @@ def update_sidebar_menu_process_quantity_fields_v1(
             {
                 "key": rule_key,
                 "label": rule_label,
+                "mode": rule_mode,
                 "quantity_field_key": quantity_field_key,
                 "repeated_field_keys": validated_repeated_field_keys,
                 "header_key": header_key,
@@ -243,6 +252,12 @@ def update_sidebar_menu_process_quantity_fields_v1(
                 "item_label": item_label,
             }
         )
+
+    # Regras Multiplicar sao geridas pela ocupacao do campo; preserva as que nao vieram do formulario.
+    for stored_rule in menu_config.get("process_quantity_fields") or []:
+        stored_key = str(stored_rule.get("key") or "").strip().lower()
+        if str(stored_rule.get("mode") or "") == "multiply" and stored_key not in seen_rule_keys:
+            validated_fields.append(stored_rule)
 
     menu_config["process_quantity_fields"] = validated_fields
 

@@ -515,12 +515,14 @@ function normalizeProcessQuantityRules(rawRules) {
         seenRepeatedFieldKeys.add(cleanFieldKey);
         cleanRepeatedFieldKeys.push(cleanFieldKey);
       });
-      if (!quantityFieldKey || !cleanRepeatedFieldKeys.length) {
+      const mode = String(rawRule.mode || "count").trim().toLowerCase() === "multiply" ? "multiply" : "count";
+      if ((mode !== "multiply" && !quantityFieldKey) || !cleanRepeatedFieldKeys.length) {
         return null;
       }
       return {
         key,
         label,
+        mode,
         quantityFieldKey,
         repeatedFieldKeys: cleanRepeatedFieldKeys,
         headerKey,

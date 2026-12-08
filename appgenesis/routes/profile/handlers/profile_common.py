@@ -74,12 +74,15 @@ def _normalize_process_quantity_rules(raw_rules: Any) -> list[dict[str, Any]]:
                 continue
             seen_repeated_keys.add(clean_field_key)
             repeated_field_keys.append(clean_field_key)
-        if not rule_key or not quantity_field_key or not repeated_field_keys:
+        # mode "multiply": sem campo origem; o numero de blocos vem de + e -.
+        rule_mode = "multiply" if str(raw_rule.get("mode") or "").strip().lower() == "multiply" else "count"
+        if not rule_key or (rule_mode == "count" and not quantity_field_key) or not repeated_field_keys:
             continue
         normalized_rules.append(
             {
                 "key": rule_key,
                 "label": str(raw_rule.get("label") or rule_key).strip() or rule_key,
+                "mode": rule_mode,
                 "quantity_field_key": quantity_field_key,
                 "repeated_field_keys": repeated_field_keys,
                 "header_key": header_key,
