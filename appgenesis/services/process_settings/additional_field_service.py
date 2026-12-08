@@ -773,12 +773,33 @@ def update_sidebar_menu_additional_field_layout_v1(
     else:
         target.pop("auto_fill", None)
 
-    _sync_multiply_quantity_rule_v1(
-        menu_config,
-        target,
-        occupation == "multiply",
-        str((menu_config.get("process_visible_field_header_map") or {}).get(clean_field_key) or ""),
-    )
+    # Cabecalho de cada campo: process_visible_field_rows (gravado em Configuracao dos campos).
+    header_map = {
+        str(row.get("field_key") or "").strip().lower(): str(row.get("header_key") or "").strip().lower()
+        for row in existing_visible_raw_rows(menu_config)
+    } or (menu_config.get("process_visible_field_header_map") or {})
+    field_label = str(target.get("label") or clean_field_key).strip() or clean_field_key
+    if occupation == "multiply":
+        # Grupo Multiplicar: o proprio campo + campos extra escolhidos (mesmo cabecalho).
+        extra_keys = [
+            str(raw_key or "").strip().lower()
+            for raw_key in (layout.get("multiply_group_fields") or [])
+            if str(raw_key or "").strip().lower() != clean_field_key
+        ]
+        group_keys = [clean_field_key, *dict.fromkeys(extra_keys)]
+        group_error = validate_multiply_group_v1(group_keys, header_map)
+        if group_error:
+            return False, group_error
+        _sync_multiply_group_rule_v1(
+            menu_config,
+            clean_field_key,
+            field_label,
+            group_keys,
+            True,
+            str(header_map.get(clean_field_key) or ""),
+        )
+    else:
+        _sync_multiply_group_rule_v1(menu_config, clean_field_key, field_label, [clean_field_key], False, "")
     menu_config = _rebuild_menu_process_hierarchy_from_additional_fields_v1(menu_config, fields)
 
     session.execute(

@@ -43,6 +43,7 @@ def edit_sidebar_menu_process_fields_handler(
     layout_state_after: str = Form(""),
     layout_keep_order: str = Form(""),
     layout_auto_fill: str = Form(""),
+    layout_multiply_group_fields: list[str] = Form(default=[]),
 ) -> RedirectResponse | JSONResponse:
     clean_menu_key = resolve_menu_key_alias(menu_key)
     # Gravacao AJAX (JS): responde JSON, sem redirect nem recarregamento da pagina.
@@ -187,6 +188,7 @@ def edit_sidebar_menu_process_fields_handler(
                     "keep_order": layout_keep_order == "1",
                     "allow_negative": layout_allow_negative == "1",
                     "auto_fill": layout_auto_fill,
+                    "multiply_group_fields": layout_multiply_group_fields,
                 },
             )
 
