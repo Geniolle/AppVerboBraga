@@ -97,6 +97,10 @@
     return normalizeFieldKey_v3(`${getFieldGroup_v3(fieldType)}_${label}`);
   }
 
+  function normalizeConditionMode_v3(value) {
+    return toSafeString_v3(value).trim().toLowerCase() === "multiply_unique" ? "multiply_unique" : "padrao";
+  }
+
   function normalizeListKey_v3(value) {
     return normalizeLookup_v3(value)
       .replace(/[^a-z0-9_]+/g, "_")
@@ -551,6 +555,9 @@
     const automaticSourceSectionKeys = getLegacyValues_v3(container, "additional_field_automatic_source_section_key");
     const automaticSourceFieldKeys = getLegacyValues_v3(container, "additional_field_automatic_source_field_key");
     const automaticOnlyActiveValues = getLegacyValues_v3(container, "additional_field_automatic_only_active");
+    const conditionValues = getLegacyValues_v3(container, "additional_field_is_process_condition");
+    const conditionModeValues = getLegacyValues_v3(container, "additional_field_condition_mode");
+    const conditionTargetValues = getLegacyValues_v3(container, "additional_field_condition_target_key");
 
     const rowsCount = Math.max(
       keys.length,
@@ -621,6 +628,10 @@
           : (fieldType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(toSafeString_v3(buttonStyles[index]).trim().toLowerCase())
             ? toSafeString_v3(buttonStyles[index]).trim().toLowerCase()
             : ""),
+        // CONDICAO do processo: so campos tipo Lista; configuracao, nao aparece no formulario.
+        isProcessCondition: fieldType === "list" && normalizeRequired_v3(conditionValues[index]),
+        conditionMode: normalizeConditionMode_v3(conditionModeValues[index]),
+        conditionTargetKey: fieldType === "list" ? normalizeListKey_v3(conditionTargetValues[index]) : "",
         order: index + 1
       });
     }
@@ -649,6 +660,9 @@
     setInputValue_v3(editor, "[data-additional-field-editor-source-section-key]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-source-field-key]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]", "");
+    setInputValue_v3(editor, "[data-additional-field-editor-condition]", "");
+    setInputValue_v3(editor, "[data-additional-field-editor-condition-mode]", "padrao");
+    setInputValue_v3(editor, "[data-additional-field-editor-condition-target]", "");
     refreshAutomaticSourceOptions_v3(root, {
       processKey: "",
       sectionKey: "",
@@ -691,6 +705,9 @@
     setInputValue_v3(editor, "[data-additional-field-editor-source-section-key]", item.automaticSourceSectionKey || "");
     setInputValue_v3(editor, "[data-additional-field-editor-source-field-key]", item.automaticSourceFieldKey || "");
     setInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]", item.automaticOnlyActive ? "1" : "");
+    setInputValue_v3(editor, "[data-additional-field-editor-condition]", item.isProcessCondition ? "1" : "");
+    setInputValue_v3(editor, "[data-additional-field-editor-condition-mode]", normalizeConditionMode_v3(item.conditionMode));
+    setInputValue_v3(editor, "[data-additional-field-editor-condition-target]", item.conditionTargetKey || "");
     refreshAutomaticSourceOptions_v3(root, {
       processKey: item.automaticSourceProcessKey || "",
       sectionKey: item.automaticSourceSectionKey || "",
@@ -777,7 +794,12 @@
       automaticSourceFieldKey: fieldType === "list" ? automaticSourceFieldKey : "",
       automaticOnlyActive: fieldType === "list"
         ? normalizeRequired_v3(getInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]"))
-        : false
+        : false,
+      isProcessCondition: fieldType === "list" && Boolean(editor.querySelector("[data-additional-field-editor-condition]")?.checked),
+      conditionMode: normalizeConditionMode_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-mode]")),
+      conditionTargetKey: fieldType === "list"
+        ? normalizeListKey_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-target]"))
+        : ""
     };
   }
 
@@ -1166,6 +1188,15 @@
     const automaticOnlyActiveWrap = editor.querySelector("[data-additional-field-automatic-only-active-wrap]");
     const requiredWrap = editor.querySelector("[data-additional-field-required-wrap]");
     const isListField = fieldType === "list";
+    // Campo de condicao: so em Lista; o valor e o campo afetado aparecem so com o checkbox marcado.
+    const conditionChecked = Boolean(editor.querySelector("[data-additional-field-editor-condition]")?.checked);
+    const conditionWrap = editor.querySelector("[data-additional-field-condition-wrap]");
+    if (conditionWrap) {
+      conditionWrap.style.display = isListField ? "" : "none";
+    }
+    editor.querySelectorAll("[data-additional-field-condition-options-wrap]").forEach((optionWrap) => {
+      optionWrap.style.display = isListField && conditionChecked ? "" : "none";
+    });
 
     if (!isListField) {
       resetListSourceFields_v3(root, {
@@ -1445,6 +1476,9 @@
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_automatic_source_section_key", fieldType === "list" ? item.automaticSourceSectionKey || "" : ""));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_automatic_source_field_key", fieldType === "list" ? item.automaticSourceFieldKey || "" : ""));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_automatic_only_active", fieldType === "list" && listSourceType === "automatic" && item.automaticOnlyActive ? "1" : ""));
+      hiddenContainer.appendChild(createHiddenInput_v3("additional_field_is_process_condition", fieldType === "list" && item.isProcessCondition ? "1" : ""));
+      hiddenContainer.appendChild(createHiddenInput_v3("additional_field_condition_mode", normalizeConditionMode_v3(item.conditionMode)));
+      hiddenContainer.appendChild(createHiddenInput_v3("additional_field_condition_target_key", fieldType === "list" && item.isProcessCondition ? normalizeListKey_v3(item.conditionTargetKey) : ""));
     });
   }
 
@@ -1574,6 +1608,11 @@
     }
 
     root.dataset.additionalFieldsExtrasBoundV4 = "1";
+
+    const conditionCheckbox = getEditorRoot_v3(root).querySelector("[data-additional-field-editor-condition]");
+    if (conditionCheckbox) {
+      conditionCheckbox.addEventListener("change", () => updateEditorVisibility_v3(root));
+    }
 
     const editor = getEditorRoot_v3(root);
     const parentForm = root.closest("form");

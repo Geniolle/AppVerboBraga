@@ -3,6 +3,7 @@
 # ###################################################################################
 
 import json
+from typing import Annotated
 
 from fastapi import Request, Form, status
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -389,6 +390,9 @@ def edit_sidebar_menu_process_additional_fields_v1(
     additional_field_automatic_source_section_key: list[str] = Form(default=[]),
     additional_field_automatic_source_field_key: list[str] = Form(default=[]),
     additional_field_automatic_only_active: list[str] = Form(default=[]),
+    additional_field_is_process_condition: Annotated[list[str] | None, Form()] = None,
+    additional_field_condition_mode: Annotated[list[str] | None, Form()] = None,
+    additional_field_condition_target_key: Annotated[list[str] | None, Form()] = None,
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
@@ -448,9 +452,12 @@ def edit_sidebar_menu_process_additional_fields_v1(
             len(additional_field_automatic_source_section_key),
             len(additional_field_automatic_source_field_key),
             len(additional_field_automatic_only_active),
+            len(additional_field_is_process_condition or []),
+            len(additional_field_condition_mode or []),
+            len(additional_field_condition_target_key or []),
         )
 
-        payload_fields: list[dict[str, str]] = []
+        payload_fields: list[dict] = []
 
         for row_index in range(rows_count):
             payload_fields.append(
@@ -504,6 +511,18 @@ def edit_sidebar_menu_process_additional_fields_v1(
                         row_index
                     ]
                     if row_index < len(additional_field_automatic_only_active)
+                    else "",
+                    "is_process_condition": (
+                        (additional_field_is_process_condition or [])[row_index]
+                        if row_index < len(additional_field_is_process_condition or [])
+                        else ""
+                    )
+                    == "1",
+                    "condition_mode": (additional_field_condition_mode or [])[row_index]
+                    if row_index < len(additional_field_condition_mode or [])
+                    else "",
+                    "condition_target_key": (additional_field_condition_target_key or [])[row_index]
+                    if row_index < len(additional_field_condition_target_key or [])
                     else "",
                 }
             )
