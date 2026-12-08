@@ -69,3 +69,5 @@ def test_meus_dados_multiply_uses_agenda_structure():
     assert "placeMultiplyToolbarV1();" in source
     assert 'itemRowEl.className = "dynamic-process-quantity-item-row-v1";' in source
     assert 'removeItemEl.className = "dynamic-process-row-remove-v1";' in source
+    assert 'multiplyPlusEl.className = "dynamic-process-row-add-v1";' in source
+    assert 'toolbarEl.className = "dynamic-process-quantity-multiply-toolbar";' in source
