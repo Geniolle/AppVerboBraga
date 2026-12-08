@@ -444,10 +444,32 @@ let lastDynamicProcessQuantityRenderArgsV1 = null;
 
 // Multiplicar: + e - alteram so os blocos da regra (o cartao de processo nao e reaberto).
 // removeIndex: remove aquele item (botao - ao lado do item); sem indice, remove o ultimo.
+// Maximo efetivo: Multiplicar com opcoes unicas = nº de opcoes da lista alvo (ou maxItems, se menor).
+function getMultiplyMaxItemsV1(rule, setting) {
+  if (!rule.unique) {
+    return rule.maxItems;
+  }
+  const targetMeta = buildProcessOptionMetaMap(setting).get(rule.repeatedFieldKeys[0]) || {};
+  const optionsCount = targetMeta.fieldType === "list" ? (targetMeta.listOptions || []).length : 0;
+  return Math.min(rule.maxItems, optionsCount);
+}
+
+// Opcoes da lista alvo que ainda nao foram usadas por outros itens (o valor do proprio item continua disponivel).
+function getUniqueMultiplyAvailableOptionsV1(fieldMeta, items, index, fieldKey) {
+  const usedElsewhere = new Set(
+    items
+      .filter((_, itemIndex) => itemIndex !== index)
+      .map((itemValues) => String((itemValues && itemValues[fieldKey]) || "").trim())
+      .filter(Boolean)
+  );
+  return (fieldMeta.listOptions || []).filter((optionValue) => !usedElsewhere.has(String(optionValue || "")));
+}
+
 function changeDynamicProcessMultiplyCountV1(menuKey, rule, delta, removeIndex = -1) {
   const values = collectCurrentDynamicProcessQuantityValues(normalizeMenuKey(menuKey));
   const items = normalizeProcessQuantityItems(values[rule.key]);
-  if (delta > 0 && items.length < rule.maxItems) {
+  const setting = lastDynamicProcessQuantityRenderArgsV1 ? lastDynamicProcessQuantityRenderArgsV1[1] : null;
+  if (delta > 0 && items.length < getMultiplyMaxItemsV1(rule, setting)) {
     items.push({});
   }
   if (delta < 0 && items.length > 0) {
@@ -623,7 +645,7 @@ function renderDynamicProcessQuantityGroups(
     const existingItems = normalizeProcessQuantityItems(nextQuantityValuesByRule[rule.key]);
     let desiredCount = 0;
     if (isMultiplyRule) {
-      desiredCount = Math.min(existingItems.length, rule.maxItems);
+      desiredCount = Math.min(existingItems.length, getMultiplyMaxItemsV1(rule, setting));
     } else {
       const sourceValueRaw = Number.parseInt(String(processValuesByField[rule.quantityFieldKey] || "").trim(), 10);
       desiredCount = Number.isFinite(sourceValueRaw)
@@ -780,7 +802,10 @@ function renderDynamicProcessQuantityGroups(
               defaultOptionEl.textContent = "Selecione";
               selectEl.appendChild(defaultOptionEl);
 
-              (Array.isArray(fieldMeta.listOptions) ? fieldMeta.listOptions : []).forEach((optionValue) => {
+              const selectableOptions = rule.unique
+                ? getUniqueMultiplyAvailableOptionsV1(fieldMeta, nextItems, index, fieldKey)
+                : (Array.isArray(fieldMeta.listOptions) ? fieldMeta.listOptions : []);
+              selectableOptions.forEach((optionValue) => {
                 const optionEl = document.createElement("option");
                 optionEl.value = String(optionValue || "");
                 optionEl.textContent = String(optionValue || "");
@@ -790,6 +815,9 @@ function renderDynamicProcessQuantityGroups(
                 selectEl.appendChild(optionEl);
               });
 
+              if (rule.unique) {
+                selectEl.addEventListener("change", () => changeDynamicProcessMultiplyCountV1(cleanMenuKey, rule, 0));
+              }
               fieldContainerEl.appendChild(selectEl);
             } else {
               const inputEl = document.createElement("input");
@@ -841,7 +869,8 @@ function renderDynamicProcessQuantityGroups(
         });
       }
 
-      if (isMultiplyRule) {
+      // Opcoes unicas sem opcao restante: o + some (nao fica desabilitado).
+      if (isMultiplyRule && !(rule.unique && nextItems.length >= getMultiplyMaxItemsV1(rule, setting))) {
         editBlockEl.appendChild(buildDynamicProcessMultiplyToolbarV1(cleanMenuKey, rule, nextItems.length));
       }
 

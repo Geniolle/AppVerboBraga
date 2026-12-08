@@ -2217,6 +2217,9 @@
                       <input type="hidden" name="additional_field_automatic_source_section_key" value="{{ field.automatic_source_section_key|default('') }}" disabled>
                       <input type="hidden" name="additional_field_automatic_source_field_key" value="{{ field.automatic_source_field_key|default('') }}" disabled>
                       <input type="hidden" name="additional_field_automatic_only_active" value="{% if field.automatic_only_active|default(false) %}1{% else %}{% endif %}" disabled>
+                      <input type="hidden" name="additional_field_is_process_condition" value="{% if field.is_process_condition|default(false) %}1{% else %}{% endif %}" disabled>
+                      <input type="hidden" name="additional_field_condition_mode" value="{{ field.condition_mode|default('padrao') }}" disabled>
+                      <input type="hidden" name="additional_field_condition_target_key" value="{{ field.condition_target_key|default('') }}" disabled>
                     </div>
                     {% endfor %}
                   </div>
@@ -2291,6 +2294,33 @@
                         >
                           <option value="manual">Manual</option>
                           <option value="automatic_sessions">Automático</option>
+                        </select>
+                      </div>
+
+                      <div class="field" data-additional-field-condition-wrap style="display: none;">
+                        <label class="profile-custom-flag-control">
+                          <input type="checkbox" data-additional-field-editor-condition>
+                          <span>Campo de condição do processo</span>
+                        </label>
+                      </div>
+
+                      <div class="field" data-additional-field-condition-options-wrap style="display: none;">
+                        <label for="process-additional-field-editor-condition-target">Campo afetado</label>
+                        <select id="process-additional-field-editor-condition-target" data-additional-field-editor-condition-target>
+                          <option value="">Selecione</option>
+                          {% for target_field in settings_edit_data.process_additional_fields|default([]) %}
+                          {% if target_field.field_type|default('') == 'list' and not target_field.is_process_condition|default(false) %}
+                          <option value="{{ target_field.key }}">{{ target_field.label }}</option>
+                          {% endif %}
+                          {% endfor %}
+                        </select>
+                      </div>
+
+                      <div class="field" data-additional-field-condition-options-wrap style="display: none;">
+                        <label for="process-additional-field-editor-condition-mode">Valor</label>
+                        <select id="process-additional-field-editor-condition-mode" data-additional-field-editor-condition-mode>
+                          <option value="padrao">Padrão</option>
+                          <option value="multiply_unique">Multiplicar com opções únicas</option>
                         </select>
                       </div>
 

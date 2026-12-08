@@ -515,7 +515,10 @@ function normalizeProcessQuantityRules(rawRules) {
         seenRepeatedFieldKeys.add(cleanFieldKey);
         cleanRepeatedFieldKeys.push(cleanFieldKey);
       });
-      const mode = String(rawRule.mode || "count").trim().toLowerCase() === "multiply" ? "multiply" : "count";
+      // multiply_unique: Multiplicar em que cada item escolhe opcao unica da lista (regra CONDICAO).
+      const rawMode = String(rawRule.mode || "count").trim().toLowerCase();
+      const unique = rawMode === "multiply_unique";
+      const mode = rawMode === "multiply" || unique ? "multiply" : "count";
       if ((mode !== "multiply" && !quantityFieldKey) || !cleanRepeatedFieldKeys.length) {
         return null;
       }
@@ -527,7 +530,8 @@ function normalizeProcessQuantityRules(rawRules) {
         repeatedFieldKeys: cleanRepeatedFieldKeys,
         headerKey,
         maxItems,
-        itemLabel
+        itemLabel,
+        unique
       };
     })
     .filter(Boolean);

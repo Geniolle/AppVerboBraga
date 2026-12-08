@@ -378,7 +378,8 @@ def _save_entity_process_record(
     # Multiplicar: os itens ficam no proprio registo (values_json), com chave = rule_key.
     for rule in _normalize_process_quantity_rules(process_setting.get("process_quantity_fields")):
         rule_key = str(rule.get("key") or "").strip().lower()
-        if str(rule.get("mode") or "count") != "multiply" or not rule_key:
+        rule_mode_saved = str(rule.get("mode") or "count")
+        if rule_mode_saved not in {"multiply", "multiply_unique"} or not rule_key:
             continue
         repeated_field_keys = [
             str(raw_field_key or "").strip().lower()
@@ -398,6 +399,7 @@ def _save_entity_process_record(
             str(submitted_form.get(f"process_quantity_payload__{rule_key}") or "").strip()
         )
         record_items: list[dict[str, str]] = []
+        seen_unique_values: set[str] = set()
         for raw_item in parsed_items[: int(rule.get("max_items") or 1)]:
             clean_item: dict[str, str] = {}
             for repeated_field_key in repeated_field_keys:
@@ -412,6 +414,12 @@ def _save_entity_process_record(
                     clean_value = clean_value[:field_size]
                 if clean_value:
                     clean_item[repeated_field_key] = clean_value
+            # Multiplicar com opcoes unicas: cada opcao so pode ser usada uma vez.
+            if rule_mode_saved == "multiply_unique":
+                unique_value = clean_item.get(repeated_field_keys[0], "")
+                if not unique_value or unique_value in seen_unique_values:
+                    continue
+                seen_unique_values.add(unique_value)
             record_items.append(clean_item)
         values[rule_key] = json.dumps(record_items, ensure_ascii=False)
 
@@ -676,7 +684,8 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 for raw_field_key in rule.get("repeated_field_keys", [])
                 if str(raw_field_key or "").strip()
             ]
-            if not rule_key or not repeated_field_keys or (rule_mode != "multiply" and not quantity_field_key):
+            is_multiply_rule = rule_mode in {"multiply", "multiply_unique"}
+            if not rule_key or not repeated_field_keys or (not is_multiply_rule and not quantity_field_key):
                 continue
 
             applies_to_current_section = False
@@ -688,7 +697,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
             if not applies_to_current_section:
                 continue
             # Multiplicar de campo oculto por regra: nao grava (igual aos campos ocultos).
-            if rule_mode == "multiply" and any(key in hidden_process_targets for key in repeated_field_keys):
+            if is_multiply_rule and any(key in hidden_process_targets for key in repeated_field_keys):
                 continue
 
             payload_name = f"process_quantity_payload__{rule_key}"
@@ -702,7 +711,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 submitted_quantity_values_by_rule[rule_key] = []
                 continue
 
-            if rule_mode == "multiply":
+            if is_multiply_rule:
                 # Multiplicar: o numero de blocos e o que o utilizador adicionou (+ e -), limitado a max_items.
                 limited_quantity = max(0, min(len(parsed_payload), int(rule.get("max_items") or 1)))
             else:
@@ -730,6 +739,18 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                     if clean_value:
                         clean_item[repeated_field_key] = clean_value
                 normalized_items.append(clean_item)
+
+            if rule_mode == "multiply_unique":
+                # Opcoes unicas: remove repetidas entre itens (o limite e o numero de opcoes, aplicado no formulario).
+                seen_unique: set[str] = set()
+                unique_items: list[dict[str, str]] = []
+                for clean_item in normalized_items:
+                    unique_value = clean_item.get(repeated_field_keys[0], "")
+                    if not unique_value or unique_value in seen_unique:
+                        continue
+                    seen_unique.add(unique_value)
+                    unique_items.append(clean_item)
+                normalized_items = unique_items
 
             submitted_quantity_values_by_rule[rule_key] = normalized_items
         active_section_field_keys = filter_process_fields_by_hidden_targets(
@@ -893,6 +914,12 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 for raw_field_key in rule.get("repeated_field_keys", [])
                 if str(raw_field_key or "").strip()
             ]
+            # Multiplicar com opcoes unicas: campo obrigatorio visivel precisa de pelo menos 1 item.
+            if rule.get("mode") == "multiply_unique" and repeated_field_keys and not submitted_quantity_values_by_rule.get(rule_key):
+                target_meta = field_meta_by_key.get(repeated_field_keys[0]) or {}
+                if bool(target_meta.get("is_required")):
+                    target_label = str(target_meta.get("label") or repeated_field_keys[0]).strip() or repeated_field_keys[0]
+                    missing_required_quantity_labels.append(f"Adicione pelo menos um item em {target_label}")
             for item_index, item_values in enumerate(submitted_quantity_values_by_rule.get(rule_key, []), start=1):
                 for repeated_field_key in repeated_field_keys:
                     field_meta = field_meta_by_key.get(repeated_field_key) or {}

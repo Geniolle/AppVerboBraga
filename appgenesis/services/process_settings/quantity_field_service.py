@@ -106,7 +106,8 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
             )
 
         # mode "multiply": sem campo origem; a quantidade e o numero de blocos (+ e -).
-        mode = "multiply" if str(raw_item.get("mode") or "").strip().lower() == "multiply" else "count"
+        raw_mode = str(raw_item.get("mode") or "").strip().lower()
+        mode = raw_mode if raw_mode in {"multiply", "multiply_unique"} else "count"
 
         if (
             not rule_label
@@ -194,7 +195,7 @@ def update_sidebar_menu_process_quantity_fields_v1(
             return False, f"Já existe uma regra com a chave '{rule_key}'."
         seen_rule_keys.add(rule_key)
 
-        if rule_mode != "multiply":
+        if rule_mode not in {"multiply", "multiply_unique"}:
             quantity_field_meta = additional_fields_by_key.get(quantity_field_key)
             if quantity_field_meta is None:
                 return (
@@ -256,7 +257,7 @@ def update_sidebar_menu_process_quantity_fields_v1(
     # Regras Multiplicar sao geridas pela ocupacao do campo; preserva as que nao vieram do formulario.
     for stored_rule in menu_config.get("process_quantity_fields") or []:
         stored_key = str(stored_rule.get("key") or "").strip().lower()
-        if str(stored_rule.get("mode") or "") == "multiply" and stored_key not in seen_rule_keys:
+        if str(stored_rule.get("mode") or "") in {"multiply", "multiply_unique"} and stored_key not in seen_rule_keys:
             validated_fields.append(stored_rule)
 
     menu_config["process_quantity_fields"] = validated_fields

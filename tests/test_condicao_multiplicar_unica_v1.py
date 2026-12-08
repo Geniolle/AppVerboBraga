@@ -1,0 +1,112 @@
+from pathlib import Path
+
+from appgenesis.services.process_settings import additional_field_service as svc
+
+ROOT = Path(__file__).resolve().parents[1]
+JS_DIR = ROOT / "static" / "js"
+
+
+def _read(relative_path: str) -> str:
+    return (ROOT / relative_path).read_text(encoding="utf-8")
+
+
+def test_sync_creates_multiply_unique_rule_for_list_target():
+    fields = [
+        {"key": "departamento", "label": "Departamento", "field_type": "list"},
+        {
+            "key": "condicao",
+            "label": "Condicao",
+            "field_type": "list",
+            "is_process_condition": True,
+            "condition_mode": "multiply_unique",
+            "condition_target_key": "departamento",
+        },
+    ]
+    menu_config = {"process_quantity_fields": []}
+
+    svc._sync_condition_quantity_rules_v1(menu_config, fields, {"departamento": "dados"})
+
+    assert menu_config["process_quantity_fields"] == [
+        {
+            "key": "mult_departamento",
+            "label": "Departamento",
+            "mode": "multiply_unique",
+            "quantity_field_key": "",
+            "repeated_field_keys": ["departamento"],
+            "header_key": "dados",
+            "max_items": svc.CONDITION_RULE_MAX_ITEMS_V1,
+            "item_label": "Departamento",
+        }
+    ]
+
+
+def test_sync_padrao_or_missing_target_creates_no_rule_and_removes_stale_rule():
+    stale_rule = {"key": "mult_departamento", "mode": "multiply_unique", "repeated_field_keys": ["departamento"]}
+    fields = [
+        {"key": "departamento", "label": "Departamento", "field_type": "list"},
+        {
+            "key": "condicao",
+            "label": "Condicao",
+            "field_type": "list",
+            "is_process_condition": True,
+            "condition_mode": "padrao",
+            "condition_target_key": "departamento",
+        },
+    ]
+    menu_config = {"process_quantity_fields": [stale_rule]}
+
+    svc._sync_condition_quantity_rules_v1(menu_config, fields, {})
+
+    assert menu_config["process_quantity_fields"] == []
+
+
+def test_sync_ignores_non_list_and_condition_targets():
+    fields = [
+        {"key": "nome", "label": "Nome", "field_type": "text"},
+        {"key": "outra", "label": "Outra", "field_type": "list", "is_process_condition": True},
+        {
+            "key": "condicao",
+            "label": "Condicao",
+            "field_type": "list",
+            "is_process_condition": True,
+            "condition_mode": "multiply_unique",
+            "condition_target_key": "nome",
+        },
+    ]
+    menu_config = {"process_quantity_fields": []}
+
+    svc._sync_condition_quantity_rules_v1(menu_config, fields, {})
+
+    assert menu_config["process_quantity_fields"] == []
+
+
+def test_quantity_rule_normalizer_accepts_multiply_unique_mode():
+    source = _read("appgenesis/routes/profile/handlers/profile_common.py")
+    assert '"multiply_unique"' in source
+
+
+def test_front_state_normalizes_multiply_unique_as_multiply_with_unique_flag():
+    source = (JS_DIR / "new_user" / "01_state.js").read_text(encoding="utf-8")
+    assert 'const unique = rawMode === "multiply_unique";' in source
+    assert 'const mode = rawMode === "multiply" || unique ? "multiply" : "count";' in source
+
+
+def test_front_multiply_unique_filters_used_options_and_hides_plus_when_full():
+    source = (JS_DIR / "new_user" / "05_dynamic_process_quantity.js").read_text(encoding="utf-8")
+    assert "function getUniqueMultiplyAvailableOptionsV1(" in source
+    assert "!usedElsewhere.has(String(optionValue || \"\"))" in source
+    assert "!(rule.unique && nextItems.length >= getMultiplyMaxItemsV1(rule, setting))" in source
+
+
+def test_editor_has_condition_controls_and_hidden_round_trip():
+    template = _read("templates/new_user.html")
+    manager = _read("static/js/modules/process_additional_fields_manager_v3.js")
+    for name in (
+        "data-additional-field-editor-condition",
+        "data-additional-field-editor-condition-mode",
+        "data-additional-field-editor-condition-target",
+    ):
+        assert name in template
+        assert name in manager
+    assert 'createHiddenInput_v3("additional_field_condition_mode"' in manager
+    assert 'name="additional_field_condition_target_key"' in template

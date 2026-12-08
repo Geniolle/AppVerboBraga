@@ -16,7 +16,7 @@ def test_normalize_rules_reads_multiply_mode_without_origin():
 
 def test_processo_multiply_count_comes_from_stored_items():
     source = (JS_DIR / "05_dynamic_process_quantity.js").read_text(encoding="utf-8")
-    assert "desiredCount = Math.min(existingItems.length, rule.maxItems);" in source
+    assert "desiredCount = Math.min(existingItems.length, getMultiplyMaxItemsV1(rule, setting));" in source
     assert "changeDynamicProcessMultiplyCountV1(menuKey, rule, 1)" in source
     assert "changeDynamicProcessMultiplyCountV1(cleanMenuKey, rule, -1, index)" in source
     assert "dynamic-process-row-add-v1" in source
@@ -32,7 +32,7 @@ def test_meus_dados_multiply_has_plus_minus_buttons():
 
 def test_quantity_service_preserves_stored_multiply_rules():
     source = _read("appgenesis/services/process_settings/quantity_field_service.py")
-    assert 'str(stored_rule.get("mode") or "") == "multiply"' in source
+    assert 'str(stored_rule.get("mode") or "") in {"multiply", "multiply_unique"}' in source
 
 
 def test_process_save_applies_multiply_rule_before_repeated_fields_are_removed():
@@ -44,7 +44,7 @@ def test_process_save_applies_multiply_rule_before_repeated_fields_are_removed()
 def test_entity_record_save_stores_multiply_items_in_record_values():
     source = _read("appgenesis/routes/profile/handlers/process_data.py")
     assert "values[rule_key] = json.dumps(record_items, ensure_ascii=False)" in source
-    assert 'str(rule.get("mode") or "count") != "multiply"' in source
+    assert 'is_multiply_rule = rule_mode in {"multiply", "multiply_unique"}' in source
 
 
 def test_record_edit_and_create_render_multiply_blocks_from_record():

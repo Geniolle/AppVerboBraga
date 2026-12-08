@@ -310,6 +310,10 @@ def _rebuild_menu_process_hierarchy_from_additional_fields_v1(
         if not field_key:
             continue
 
+        # CONDICAO do processo nao entra no formulario.
+        if field_item.get("is_process_condition"):
+            continue
+
         field_type = str(field_item.get("field_type") or "").strip().lower()
         is_new_field = field_key not in previous_field_keys
 
@@ -462,6 +466,11 @@ def update_sidebar_menu_additional_fields_v4(
     menu_config = _rebuild_menu_process_hierarchy_from_additional_fields_v1(
         menu_config,
         normalized_fields,
+    )
+    _sync_condition_quantity_rules_v1(
+        menu_config,
+        normalized_fields,
+        menu_config.get("process_visible_field_header_map") or {},
     )
 
     refresh_token = str(uuid4())
@@ -790,6 +799,54 @@ def update_sidebar_menu_additional_field_layout_v1(
 
 
 MULTIPLY_QUANTITY_RULE_PREFIX_V1 = "mult_"
+CONDITION_MODE_PADRAO_V1 = "padrao"
+CONDITION_MODE_MULTIPLY_UNIQUE_V1 = "multiply_unique"
+# Regra criada pela CONDICAO (Multiplicar com opcoes unicas); o maximo real e o numero de opcoes da lista.
+CONDITION_RULE_MAX_ITEMS_V1 = 50
+
+
+def _sync_condition_quantity_rules_v1(
+    menu_config: dict[str, Any],
+    normalized_fields: list[dict[str, Any]],
+    field_header_map: dict[str, str],
+) -> None:
+    """Campo CONDICAO = Multiplicar com opcoes unicas vira regra mult_<alvo> (mode multiply_unique).
+    Regras de condicao antigas sao removidas antes; regras de ocupacao e Campos Quantidade ficam intactas."""
+    fields_by_key = {
+        str(item.get("key") or "").strip().lower(): item
+        for item in normalized_fields
+        if str(item.get("key") or "").strip()
+    }
+    wanted: dict[str, dict[str, Any]] = {}
+    for condition_field in normalized_fields:
+        if not condition_field.get("is_process_condition"):
+            continue
+        if condition_field.get("condition_mode") != CONDITION_MODE_MULTIPLY_UNIQUE_V1:
+            continue
+        target_key = str(condition_field.get("condition_target_key") or "").strip().lower()
+        target = fields_by_key.get(target_key)
+        if not target or target.get("field_type") != "list" or target.get("is_process_condition"):
+            continue
+        rule_key = MULTIPLY_QUANTITY_RULE_PREFIX_V1 + target_key
+        wanted[rule_key] = {
+            "key": rule_key,
+            "label": str(target.get("label") or target_key).strip() or target_key,
+            "mode": CONDITION_MODE_MULTIPLY_UNIQUE_V1,
+            "quantity_field_key": "",
+            "repeated_field_keys": [target_key],
+            "header_key": str(field_header_map.get(target_key) or "").strip().lower(),
+            "max_items": CONDITION_RULE_MAX_ITEMS_V1,
+            "item_label": str(target.get("label") or target_key).strip() or target_key,
+        }
+
+    rules = [
+        rule for rule in (menu_config.get("process_quantity_fields") or [])
+        if isinstance(rule, dict)
+        and str(rule.get("mode") or "") != CONDITION_MODE_MULTIPLY_UNIQUE_V1
+        and str(rule.get("key") or "") not in wanted
+    ]
+    rules.extend(wanted.values())
+    menu_config["process_quantity_fields"] = rules
 
 
 def _sync_multiply_quantity_rule_v1(
@@ -1151,6 +1208,19 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             conditional_rule = _normalize_conditional_field_rule_v1(raw_item.get(conditional_key))
             if conditional_rule:
                 normalized_item[conditional_key] = conditional_rule
+
+        # CONDICAO do processo: campo de configuracao (nao aparece no formulario).
+        if item_type == "list" and raw_item.get("is_process_condition") is True:
+            condition_mode = str(raw_item.get("condition_mode") or "").strip().lower()
+            normalized_item["is_process_condition"] = True
+            normalized_item["condition_mode"] = (
+                CONDITION_MODE_MULTIPLY_UNIQUE_V1
+                if condition_mode == CONDITION_MODE_MULTIPLY_UNIQUE_V1
+                else CONDITION_MODE_PADRAO_V1
+            )
+            normalized_item["condition_target_key"] = _normalize_process_list_key_v8(
+                raw_item.get("condition_target_key") or ""
+            )
 
         if item_type == "list":
             normalized_item["list_source_type"] = item_list_source_type
