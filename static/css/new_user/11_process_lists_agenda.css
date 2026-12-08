@@ -214,6 +214,21 @@
   grid-template-columns: 250px 250px 250px 36px !important;
 }
 
+/* Multiplicar: item = campos + botao - a direita, alinhado na base do campo; + embaixo (igual ao campo tipo linhas). */
+#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 > .settings-general-grid {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 > .dynamic-process-row-remove-v1 {
+  flex: 0 0 auto;
+  margin-bottom: 0;
+}
+
 /* Campo rows: nome do sub-campo em cima do campo, alinhado a esquerda (Musica | Autor | Tom). */
 #dynamic-process-edit-form .dynamic-process-row-cell-v1 {
   display: flex;
