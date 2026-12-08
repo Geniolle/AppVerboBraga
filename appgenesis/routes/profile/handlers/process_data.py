@@ -375,6 +375,46 @@ def _save_entity_process_record(
     if negative_labels:
         return _redirect(profile_error=f"Valor negativo não permitido: {', '.join(negative_labels)}.")
 
+    # Multiplicar: os itens ficam no proprio registo (values_json), com chave = rule_key.
+    for rule in _normalize_process_quantity_rules(process_setting.get("process_quantity_fields")):
+        rule_key = str(rule.get("key") or "").strip().lower()
+        if str(rule.get("mode") or "count") != "multiply" or not rule_key:
+            continue
+        repeated_field_keys = [
+            str(raw_field_key or "").strip().lower()
+            for raw_field_key in rule.get("repeated_field_keys", [])
+            if str(raw_field_key or "").strip()
+        ]
+        if not repeated_field_keys:
+            continue
+        rule_header_key = str(rule.get("header_key") or "").strip().lower()
+        if rule_header_key:
+            applies_to_section = rule_header_key == str(section_key or "").strip().lower()
+        else:
+            applies_to_section = repeated_field_keys[0] in section_field_keys
+        if not applies_to_section:
+            continue
+        parsed_items = parse_menu_process_quantity_values(
+            str(submitted_form.get(f"process_quantity_payload__{rule_key}") or "").strip()
+        )
+        record_items: list[dict[str, str]] = []
+        for raw_item in parsed_items[: int(rule.get("max_items") or 1)]:
+            clean_item: dict[str, str] = {}
+            for repeated_field_key in repeated_field_keys:
+                field_meta = field_meta_by_key.get(repeated_field_key) or {}
+                field_type = _normalize_process_field_type(field_meta.get("field_type"))
+                field_size = _normalize_process_field_size(field_meta.get("size"), field_type)
+                clean_value = str(raw_item.get(repeated_field_key) or "").strip()
+                if field_type == "flag":
+                    clean_item[repeated_field_key] = "1" if clean_value == "1" else "0"
+                    continue
+                if isinstance(field_size, int) and field_size > 0:
+                    clean_value = clean_value[:field_size]
+                if clean_value:
+                    clean_item[repeated_field_key] = clean_value
+            record_items.append(clean_item)
+        values[rule_key] = json.dumps(record_items, ensure_ascii=False)
+
     if history_action in {"update", "toggle_status"}:
         if not record_id:
             return _redirect(profile_error="Registo não identificado.")
