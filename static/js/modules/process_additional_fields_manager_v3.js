@@ -382,8 +382,12 @@
     const resolver = getProcessFieldResolver_v3();
     const editor = getEditorRoot_v3(root);
 
-    // Fonte "Sessoes ativas" usa Sessao/Menu proprios (refreshSessionSource_v3): nao reconstruir aqui.
+    // Fonte "Sessoes ativas" usa Sessao/Menu proprios (refreshSessionSource_v3), com os valores gravados.
     if (normalizeListSourceType_v3(getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")) === "active_sessions") {
+      refreshSessionSource_v3(root, selectedValues || {
+        processKey: getInputValue_v3(editor, "[data-additional-field-editor-source-process-key]"),
+        sectionKey: getInputValue_v3(editor, "[data-additional-field-editor-source-section-key]")
+      });
       return;
     }
     const processSelect = editor.querySelector("[data-additional-field-editor-source-process-key]");
@@ -1036,13 +1040,18 @@
     preview.appendChild(select);
   }
 
-  function refreshSessionSource_v3(root) {
+  function refreshSessionSource_v3(root, selectedValues) {
     const editor = getEditorRoot_v3(root);
     const map = readSessionSourceMap_v3(root);
     const sessionSelect = editor.querySelector("[data-additional-field-editor-source-section-key]");
     const menuSelect = editor.querySelector("[data-additional-field-editor-source-process-key]");
-    const sessionKey = sessionSelect ? sessionSelect.value : "";
-    const menuKey = menuSelect ? menuSelect.value : "";
+    // Valores vindos do item gravado (abrir edicao) antes de os selects terem opcoes.
+    const sessionKey = selectedValues && selectedValues.sectionKey !== undefined
+      ? toSafeString_v3(selectedValues.sectionKey).trim()
+      : (sessionSelect ? sessionSelect.value : "");
+    const menuKey = selectedValues && selectedValues.processKey !== undefined
+      ? toSafeString_v3(selectedValues.processKey).trim()
+      : (menuSelect ? menuSelect.value : "");
     fillSelectWithOptions_v3(sessionSelect, map.sessions, "Selecione a sessão", sessionKey);
     fillSelectWithOptions_v3(
       menuSelect,
