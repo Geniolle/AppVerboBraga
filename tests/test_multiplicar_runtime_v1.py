@@ -25,9 +25,12 @@ def test_processo_multiply_count_comes_from_stored_items():
 def test_meus_dados_multiply_has_plus_minus_buttons():
     source = (JS_DIR / "13_meu_perfil_runtime.js").read_text(encoding="utf-8")
     assert 'const isMultiplyRule = rule.mode === "multiply";' in source
-    assert 'multiplyMinusEl.textContent = "−";' in source
+    assert 'removeItemEl.textContent = "−";' in source
     assert 'multiplyPlusEl.textContent = "+";' in source
+    assert "changeCount(-1, itemIndex)" in source
     assert "count = Math.min(existingItems.length, rule.maxItems);" in source
+    assert "const anchorFieldKey = isMultiplyRule" in source
+    assert "if (!quantityControl && !isMultiplyRule) {" in source
 
 
 def test_quantity_service_preserves_stored_multiply_rules():

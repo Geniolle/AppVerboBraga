@@ -279,15 +279,15 @@
     const quantityControlName = resolveQuantityControlNameV1(anchorFieldKey);
     const quantityControl = getFormControlByNameQuantityV1(form, quantityControlName);
 
-    if (!quantityControl) {
+    // Multiplicar pode nao ter controlo no formulario (campos repetidos nao sao renderizados na edicao).
+    if (!quantityControl && !isMultiplyRule) {
       return;
     }
     let multiplyItems = null;
-    let multiplyMinusEl = null;
     let multiplyPlusEl = null;
 
-    const quantityFieldWrapper = quantityControl.closest(".field") || quantityControl.parentElement;
-    const personalGrid = quantityControl.closest(".personal-grid") || form.querySelector(".personal-grid") || form;
+    const quantityFieldWrapper = quantityControl ? (quantityControl.closest(".field") || quantityControl.parentElement) : null;
+    const personalGrid = (quantityControl && quantityControl.closest(".personal-grid")) || form.querySelector(".personal-grid") || form;
     const sectionPane = rule.headerKey
       || toSafeStringMeuPerfilQuantityV1(quantityFieldWrapper && quantityFieldWrapper.dataset.profileSectionPane)
       || "";
@@ -330,8 +330,7 @@
         count = parseQuantityCountV1(String(fallbackCount), rule.maxItems);
       }
 
-      if (multiplyMinusEl) {
-        multiplyMinusEl.disabled = count <= 0;
+      if (multiplyPlusEl) {
         multiplyPlusEl.disabled = count >= rule.maxItems;
       }
 
@@ -354,10 +353,13 @@
         itemBlock.className = "profile-quantity-item-v1";
         itemBlock.dataset.processQuantityItemIndex = String(itemIndex);
 
-        const itemTitle = document.createElement("h4");
-        itemTitle.className = "profile-quantity-item-title-v1";
-        itemTitle.textContent = (rule.itemLabel || "Item") + " " + (itemIndex + 1);
-        itemBlock.appendChild(itemTitle);
+        // Multiplicar: sem titulo "Item N" (igual ao Departamento); a linha tem o botao - a direita.
+        if (!isMultiplyRule) {
+          const itemTitle = document.createElement("h4");
+          itemTitle.className = "profile-quantity-item-title-v1";
+          itemTitle.textContent = (rule.itemLabel || "Item") + " " + (itemIndex + 1);
+          itemBlock.appendChild(itemTitle);
+        }
 
         const fieldsGrid = document.createElement("div");
         fieldsGrid.className = "personal-grid profile-quantity-item-grid-v1";
@@ -398,7 +400,22 @@
           fieldsGrid.appendChild(fieldWrapper);
         });
 
-        itemBlock.appendChild(fieldsGrid);
+        if (isMultiplyRule) {
+          const itemRowEl = document.createElement("div");
+          itemRowEl.className = "profile-quantity-item-row-v1";
+          itemRowEl.appendChild(fieldsGrid);
+          const removeItemEl = document.createElement("button");
+          removeItemEl.type = "button";
+          removeItemEl.className = "profile-quantity-remove-v1";
+          removeItemEl.textContent = "−";
+          removeItemEl.title = "Remover " + (rule.itemLabel || "item") + " " + (itemIndex + 1);
+          removeItemEl.setAttribute("aria-label", removeItemEl.title);
+          removeItemEl.addEventListener("click", function () { changeCount(-1, itemIndex); });
+          itemRowEl.appendChild(removeItemEl);
+          itemBlock.appendChild(itemRowEl);
+        } else {
+          itemBlock.appendChild(fieldsGrid);
+        }
         wrapper.appendChild(itemBlock);
       }
 
@@ -406,41 +423,41 @@
       syncQuantityPayloadV1(rule, host);
     }
 
+    // Multiplicar: + adiciona no fim; - (por item) remove aquele item.
+    const changeCount = function (delta, removeIndex) {
+      let current = [];
+      try {
+        current = JSON.parse(payloadInput.value || "[]");
+      } catch (error) {
+        current = [];
+      }
+      if (!Array.isArray(current)) {
+        current = [];
+      }
+      if (delta > 0 && current.length < rule.maxItems) {
+        current.push({});
+      }
+      if (delta < 0 && current.length > 0) {
+        if (removeIndex >= 0 && removeIndex < current.length) {
+          current.splice(removeIndex, 1);
+        } else {
+          current.pop();
+        }
+      }
+      multiplyItems = current;
+      renderQuantityBlocksV1();
+    };
+
     if (isMultiplyRule) {
       const toolbarEl = document.createElement("div");
       toolbarEl.className = "profile-quantity-multiply-toolbar-v1";
-      multiplyMinusEl = document.createElement("button");
-      multiplyMinusEl.type = "button";
-      multiplyMinusEl.className = "btn btn-small";
-      multiplyMinusEl.textContent = "−";
-      multiplyMinusEl.setAttribute("aria-label", "Remover " + (rule.itemLabel || "item"));
       multiplyPlusEl = document.createElement("button");
       multiplyPlusEl.type = "button";
-      multiplyPlusEl.className = "btn btn-small";
+      multiplyPlusEl.className = "profile-quantity-add-v1";
       multiplyPlusEl.textContent = "+";
-      multiplyPlusEl.setAttribute("aria-label", "Adicionar " + (rule.itemLabel || "item"));
-      const changeCount = function (delta) {
-        let current = [];
-        try {
-          current = JSON.parse(payloadInput.value || "[]");
-        } catch (error) {
-          current = [];
-        }
-        if (!Array.isArray(current)) {
-          current = [];
-        }
-        if (delta > 0 && current.length < rule.maxItems) {
-          current.push({});
-        }
-        if (delta < 0 && current.length > 0) {
-          current.pop();
-        }
-        multiplyItems = current;
-        renderQuantityBlocksV1();
-      };
-      multiplyMinusEl.addEventListener("click", function () { changeCount(-1); });
+      multiplyPlusEl.title = "Adicionar " + (rule.itemLabel || "item");
+      multiplyPlusEl.setAttribute("aria-label", multiplyPlusEl.title);
       multiplyPlusEl.addEventListener("click", function () { changeCount(1); });
-      toolbarEl.appendChild(multiplyMinusEl);
       toolbarEl.appendChild(multiplyPlusEl);
       host.appendChild(toolbarEl);
       // Cancelar (form.reset) volta aos itens guardados.

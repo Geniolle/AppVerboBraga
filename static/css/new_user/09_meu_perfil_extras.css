@@ -186,6 +186,44 @@
 #dynamic-process-card .profile-quantity-item-grid-v1 {
   grid-template-columns: minmax(0, 1fr) 400px !important;
 }
+/* Multiplicar (Meu perfil): item = campos + "-" a direita; "+" embaixo (mesmo formato do Departamento). */
+#perfil-pessoal-card .profile-quantity-item-row-v1 {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+#perfil-pessoal-card .profile-quantity-item-row-v1 > .profile-quantity-item-grid-v1 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#perfil-pessoal-card .profile-quantity-remove-v1,
+#perfil-pessoal-card .profile-quantity-add-v1 {
+  width: 30px;
+  height: 30px;
+  border: 1px solid #b9cdf5;
+  border-radius: 7px;
+  background: #eef5ff;
+  color: #174ea6;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+#perfil-pessoal-card .profile-quantity-item-row-v1 > .profile-quantity-remove-v1 {
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+}
+#perfil-pessoal-card .profile-quantity-add-v1:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+#perfil-pessoal-card .profile-quantity-multiply-toolbar-v1 {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  margin-top: 8px;
+}
 
 /* Bolinha vermelha informativa nas abas de Meus dados com campo obrigatorio em falta. */
 .submenu-item .profile-tab-missing-dot-v1,
