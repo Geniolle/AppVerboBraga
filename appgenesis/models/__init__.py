@@ -8,6 +8,16 @@ from appgenesis.models.department import (
     DepartmentMembershipRole,
     Role,
 )
+from appgenesis.models.attendance import (
+    AttendanceDevice,
+    AttendanceOccurrence,
+    AttendanceRecord,
+    AttendanceService,
+    AttendanceSettings,
+    FaceConsent,
+    FaceEmbedding,
+    OpenFace,
+)
 from appgenesis.models.entity import Entity
 from appgenesis.models.entity_scoped import (
     EntityMember,
@@ -62,6 +72,14 @@ __all__ = [
     "Role",
     "Entity",
     "EntityMenuData",
+    "AttendanceDevice",
+    "AttendanceOccurrence",
+    "AttendanceRecord",
+    "AttendanceService",
+    "AttendanceSettings",
+    "FaceConsent",
+    "FaceEmbedding",
+    "OpenFace",
     "SupportEvent",
     "SupportMessage",
     "SupportTicket",

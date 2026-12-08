@@ -300,6 +300,18 @@
       activateMenuTarget("servicos_e_suporte", normalizedHash);
       return;
     }
+    const presencasTargets = [
+      "#presencas-relatorio-card",
+      "#presencas-rostos-card",
+      "#presencas-cultos-card",
+      "#presencas-consentimentos-card",
+      "#presencas-dispositivos-card",
+      "#presencas-configuracao-card"
+    ];
+    if (urlMenuKey === "presencas" && presencasTargets.includes(normalizedHash)) {
+      activateMenuTarget("presencas", normalizedHash);
+      return;
+    }
     if (urlMenuKey !== "administrativo" && state.normalizeAuthorizationProfileTarget(normalizedHash)) {
       activateMenuTarget("perfil_de_autorizacao", normalizedHash);
       return;
@@ -352,6 +364,14 @@
       btn.setAttribute("data-appgenesis-menu-runtime-bound", "1");
       btn.addEventListener("click", () => {
         const clickedMenuKey = state.normalizeMenuKey(btn.dataset.menu);
+        // Presencas: relatorio e rostos so vem do servidor com ?menu=presencas; sem eles, recarrega.
+        if (
+          clickedMenuKey === "presencas" &&
+          global.document.querySelector('[data-attendance-needs-reload="1"]')
+        ) {
+          global.location.assign("/users/new?menu=presencas#presencas-relatorio-card");
+          return;
+        }
         state.logNavigationBootDebug("sidebar_click:before", {
           clickedMenuKey,
           hrefBefore: state.windowRef.location.href,

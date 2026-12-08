@@ -209,6 +209,10 @@ def count_users_for_member(session: Session, member_id: int) -> int:
 
 
 def delete_member_with_links(session: Session, member_id: int) -> None:
+    # Import local: attendance_consent puxa o motor facial (cv2), que o resto do codigo de utilizadores nao precisa.
+    from appgenesis.services.attendance_consent import delete_member_attendance_data
+
+    delete_member_attendance_data(session, member_id=member_id)
     session.execute(delete(MemberEntity).where(MemberEntity.member_id == member_id))
     member = session.get(Member, member_id)
     if member is not None:

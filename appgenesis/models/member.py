@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     String,
     Text,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -101,6 +102,9 @@ class MemberEntity(Base, TimestampMixin):
 
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default=MemberEntityStatus.ACTIVE.value
+    )
+    track_attendance: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
     )
 
     member: Mapped["Member"] = relationship(back_populates="entity_links")

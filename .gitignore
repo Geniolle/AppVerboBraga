@@ -68,3 +68,6 @@ nginx/certs/
 # Artefactos locais
 appverbobraga.egg-info/
 graphify-out/
+
+# Modelos de reconhecimento facial (nao versionados)
+ml_models/

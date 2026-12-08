@@ -1,0 +1,9 @@
+[Unit]
+Description=AppGenesis - tick de presencas (revisao, alertas, purga)
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/usr/bin/sudo /usr/bin/docker exec appverbobraga-web-prod python -m scripts.operations.attendance_tick

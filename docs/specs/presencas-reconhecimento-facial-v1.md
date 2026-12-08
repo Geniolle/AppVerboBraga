@@ -103,6 +103,12 @@ API do agente (token de dispositivo, escopo da entidade do dispositivo):
   apaga revogados).
 - `POST` presenças (idempotente por `occurrence_id` + `member_id`).
 - `POST` rostos em aberto.
+- Módulo desligado (ou sem configuração): ocorrências e embeddings vêm vazios (o agente larga
+  janelas e galeria); presenças e rostos respondem 2xx sem gravar (o agente esvazia a fila).
+- Ocorrências: só aceita a data de hoje (Lisboa) ± 1 dia; outra data = 422 (relógio do agente errado).
+- Embeddings: só de membros com consentimento ativo **e** vínculo ativo à entidade.
+- Sem `ATTENDANCE_DATA_KEY`: embeddings e rostos em aberto respondem 503 (o agente guarda na fila
+  e tenta depois).
 
 Cálculo de embedding no servidor (cadastro): mesmo motor e modelos do agente
 (`appgenesis/services/attendance_face_engine.py`, partilhado). Implica `opencv-python-headless`
@@ -114,12 +120,18 @@ no contentor `web`), a cada 5 minutos:
 - Criar ocorrências do dia a partir dos cultos recorrentes.
 - 30 min após o fim do culto: gerar relatório e passar ocorrência a `em_revisao`.
 - Enviar alerta quando o admin clica "revisão concluída", ou automaticamente no **dia seguinte
-  às 12h** (Europe/Lisbon) se ninguém concluir.
-- Apagar rostos em aberto expirados (7 dias) e presenças com mais de 24 meses.
+  às 12h** (Europe/Lisbon) se ninguém concluir. O envio automático não acontece se a ocorrência
+  não tiver nenhuma presença nem nenhum rosto (câmara ou agente parados): a ocorrência fecha
+  sem alerta e o relatório avisa "Nenhuma deteção neste culto: verifique a câmara e o agente.".
+- Apagar rostos (qualquer estado) com mais de 7 dias e presenças com mais de 24 meses, em todas
+  as entidades, mesmo com o módulo desligado.
+- Apagar um membro apaga os seus dados de presença; apagar uma entidade apaga todas as tabelas
+  de presenças dela.
 
 ## 6. Telas
 
-1. **Cultos**: CRUD de cultos recorrentes e avulsos (janela de captura incluída).
+1. **Cultos**: CRUD de cultos recorrentes e avulsos (janela de captura incluída). O fim da
+   captura não pode passar mais de 30 minutos do fim do culto (a revisão abre nesse momento).
 2. **Ocorrência / relatório**: presentes (hora, origem), não detetados, destaque para quem está
    ausente há N ou mais cultos seguidos (N das settings), contador "N rostos em aberto",
    botão **Revisão concluída**.
@@ -130,7 +142,8 @@ no contentor `web`), a cada 5 minutos:
    - Em "Meu perfil": aceitar termo (versão atual) + selfie opcional; revogar num clique.
    - No admin do membro: registar termo assinado + tirar/carregar foto.
 5. **Dispositivos**: criar/revogar token do agente, ver último contacto.
-6. **Configuração**: ligar módulo, N de cultos seguidos, responsáveis do alerta,
+6. **Configuração**: ligar módulo, N de cultos seguidos, responsáveis do alerta (só
+   administradores da entidade, que conseguem abrir o link do relatório),
    `track_attendance` por membro.
 
 Listas paginadas usam o rodapé "Mais / Menos" (`rodape-paginacao-mais-menos.md`).
