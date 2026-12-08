@@ -2297,11 +2297,12 @@
                         </select>
                       </div>
 
-                      <div class="field" data-additional-field-condition-wrap style="display: none;">
-                        <label class="profile-custom-flag-control">
-                          <input type="checkbox" data-additional-field-editor-condition>
-                          <span>Campo de condição do processo</span>
-                        </label>
+                      <div class="field" data-additional-field-condition-value-wrap style="display: none;">
+                        <label for="process-additional-field-editor-condition-mode">Condição</label>
+                        <select id="process-additional-field-editor-condition-mode" data-additional-field-editor-condition-mode>
+                          <option value="padrao">Padrão</option>
+                          <option value="multiply_unique">Multiplicar com opções únicas</option>
+                        </select>
                       </div>
 
                       <div class="field" data-additional-field-condition-options-wrap style="display: none;">
@@ -2313,14 +2314,6 @@
                           <option value="{{ target_field.key }}">{{ target_field.label }}</option>
                           {% endif %}
                           {% endfor %}
-                        </select>
-                      </div>
-
-                      <div class="field" data-additional-field-condition-options-wrap style="display: none;">
-                        <label for="process-additional-field-editor-condition-mode">Valor</label>
-                        <select id="process-additional-field-editor-condition-mode" data-additional-field-editor-condition-mode>
-                          <option value="padrao">Padrão</option>
-                          <option value="multiply_unique">Multiplicar com opções únicas</option>
                         </select>
                       </div>
 
