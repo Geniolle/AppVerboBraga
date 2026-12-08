@@ -7,7 +7,6 @@ from appgenesis.routes.profile.process_settings import (
     general_handlers,
     additional_field_handlers,
     field_handlers,
-    quantity_field_handlers,
     list_handlers,
     subsequent_field_handlers,
 )
@@ -17,7 +16,6 @@ __all__ = [
     "general_handlers",
     "additional_field_handlers",
     "field_handlers",
-    "quantity_field_handlers",
     "list_handlers",
     "subsequent_field_handlers",
 ]
