@@ -10,8 +10,8 @@ def _read(relative_path: str) -> str:
 
 def test_normalize_rules_reads_multiply_mode_without_origin():
     source = (JS_DIR / "01_state.js").read_text(encoding="utf-8")
-    assert 'rawRule.mode || "count"' in source
-    assert '(mode !== "multiply" && !quantityFieldKey)' in source
+    assert 'String(rawRule.mode || "").trim().toLowerCase()' in source
+    assert "if (!mode || !cleanRepeatedFieldKeys.length) {" in source
 
 
 def test_processo_multiply_count_comes_from_stored_items():
@@ -44,7 +44,7 @@ def test_process_save_applies_multiply_rule_before_repeated_fields_are_removed()
 def test_entity_record_save_stores_multiply_items_in_record_values():
     source = _read("appgenesis/routes/profile/handlers/process_data.py")
     assert "values[rule_key] = json.dumps(record_items, ensure_ascii=False)" in source
-    assert 'is_multiply_rule = rule_mode in {"multiply", "multiply_unique"}' in source
+    assert "limited_quantity = max(0, min(len(parsed_payload), int(rule.get(\"max_items\") or 1)))" in source
 
 
 def test_record_edit_and_create_render_multiply_blocks_from_record():

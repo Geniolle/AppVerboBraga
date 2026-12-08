@@ -79,7 +79,7 @@ def test_quantity_rule_normalizer_accepts_multiply_unique_mode():
 def test_front_state_normalizes_multiply_unique_as_multiply_with_unique_flag():
     source = (JS_DIR / "new_user" / "01_state.js").read_text(encoding="utf-8")
     assert 'const unique = rawMode === "multiply_unique";' in source
-    assert 'const mode = rawMode === "multiply" || unique ? "multiply" : "count";' in source
+    assert 'const mode = rawMode === "multiply" || unique ? "multiply" : "";' in source
 
 
 def test_front_multiply_unique_filters_used_options_and_hides_plus_when_full():

@@ -501,20 +501,7 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
         active_quantity_rule_keys: set[str] = set()
         for quantity_rule in quantity_rules:
             rule_key = str(quantity_rule.get("key") or "").strip().lower()
-            quantity_field_key = str(quantity_rule.get("quantity_field_key") or "").strip().lower()
-            rule_mode = str(quantity_rule.get("mode") or "count").strip().lower()
-            if not rule_key or (rule_mode != "multiply" and not quantity_field_key):
-                continue
-
-            if quantity_field_key and (
-                quantity_field_key in hidden_meu_perfil_targets
-                or visible_field_section_map.get(quantity_field_key) in hidden_meu_perfil_targets
-            ):
-                storage_key = build_menu_process_quantity_storage_key(MENU_MEU_PERFIL_KEY, rule_key)
-
-                if storage_key:
-                    updated_quantity_values.pop(storage_key, None)
-
+            if not rule_key:
                 continue
 
             parsed_quantity_items = _resolve_submitted_process_quantity_items(
@@ -533,30 +520,6 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             else:
                 updated_quantity_values.pop(storage_key, None)
 
-        # Campos origem de quantidade sao contagens: so inteiros nao negativos.
-        quantity_origin_keys = {
-            str(quantity_rule.get("quantity_field_key") or "").strip().lower()
-            for quantity_rule in quantity_rules
-        }
-        invalid_quantity_labels: list[str] = []
-        for custom_key in active_custom_keys:
-            if custom_key not in quantity_origin_keys:
-                continue
-            origin_value = str(current_meu_perfil_values.get(custom_key) or "").strip()
-            if origin_value and not (origin_value.isascii() and origin_value.isdigit()):
-                origin_label = option_labels_by_key.get(custom_key) or custom_key
-                if origin_label not in invalid_quantity_labels:
-                    invalid_quantity_labels.append(origin_label)
-        if invalid_quantity_labels:
-            return RedirectResponse(
-                url=_build_post_save_redirect_url_v6(
-                    submitted_form,
-                    profile_error=" ".join(f"{label} só aceita números inteiros não negativos." for label in invalid_quantity_labels),
-                    profile_tab="pessoal",
-                ),
-                status_code=status.HTTP_303_SEE_OTHER,
-            )
-
         if missing_required_custom_labels:
             return RedirectResponse(
                 url=_build_post_save_redirect_url_v6(submitted_form, profile_error="Preencha os campos obrigatórios: " + ", ".join(missing_required_custom_labels) + ".",
@@ -565,49 +528,6 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
                 status_code=status.HTTP_303_SEE_OTHER,
             )
 
-
-        # Validacao: nao diminuir a quantidade enquanto os itens que deixam de existir tiverem dados gravados.
-        # O utilizador limpa esses itens, grava, e so depois diminui a quantidade.
-        for quantity_rule in quantity_rules:
-            rule_key = str(quantity_rule.get("key") or "").strip().lower()
-            quantity_field_key = str(quantity_rule.get("quantity_field_key") or "").strip().lower()
-            if not rule_key or not quantity_field_key:
-                continue
-            if (
-                quantity_field_key in hidden_meu_perfil_targets
-                or visible_field_section_map.get(quantity_field_key) in hidden_meu_perfil_targets
-            ):
-                continue
-            try:
-                new_quantity_count = int(str(current_meu_perfil_values.get(quantity_field_key) or "").strip())
-            except ValueError:
-                continue
-
-            validation_storage_key = build_menu_process_quantity_storage_key(MENU_MEU_PERFIL_KEY, rule_key)
-            stored_quantity_items = parse_menu_process_quantity_values(
-                existing_profile_fields.get(validation_storage_key)
-            )
-            blocked_item_numbers = [
-                str(item_index + 1)
-                for item_index, stored_item in enumerate(stored_quantity_items)
-                if item_index >= new_quantity_count
-                and any(str(stored_value or "").strip() for stored_value in stored_item.values())
-            ]
-            if blocked_item_numbers:
-                origin_label = option_labels_by_key.get(quantity_field_key) or quantity_field_key
-                rule_label = quantity_rule.get("label") or rule_key
-                return RedirectResponse(
-                    url=_build_post_save_redirect_url_v6(
-                        submitted_form,
-                        profile_error=(
-                            f"Antes de diminuir '{origin_label}' para {new_quantity_count}, "
-                            f"limpe os dados do(s) Item(ns) {', '.join(blocked_item_numbers)} "
-                            f"em '{rule_label}' e grave."
-                        ),
-                        profile_tab="pessoal",
-                    ),
-                    status_code=status.HTTP_303_SEE_OTHER,
-                )
 
         # APPGENESIS_MEU_PERFIL_QUANTITY_PERSISTENCE_V1_START
         # Reforco de persistencia dos Campos Quantidade do Meu perfil.
@@ -631,15 +551,6 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
                 rule_key,
             )
             if not storage_key:
-                continue
-
-            quantity_field_key_hidden = str(quantity_rule.get("quantity_field_key") or "").strip().lower()
-            if (
-                quantity_field_key_hidden in hidden_meu_perfil_targets
-                or visible_field_section_map.get(quantity_field_key_hidden) in hidden_meu_perfil_targets
-            ):
-                # Campo origem oculto por regra: os itens do grupo nao podem ficar guardados.
-                updated_quantity_values.pop(storage_key, None)
                 continue
 
             payload_field_name = f"process_quantity_payload__{rule_key}"

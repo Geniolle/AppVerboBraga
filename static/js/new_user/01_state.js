@@ -516,10 +516,11 @@ function normalizeProcessQuantityRules(rawRules) {
         cleanRepeatedFieldKeys.push(cleanFieldKey);
       });
       // multiply_unique: Multiplicar em que cada item escolhe opcao unica da lista (regra CONDICAO).
-      const rawMode = String(rawRule.mode || "count").trim().toLowerCase();
+      // Regras sem modo Multiplicar (legado "count") sao ignoradas.
+      const rawMode = String(rawRule.mode || "").trim().toLowerCase();
       const unique = rawMode === "multiply_unique";
-      const mode = rawMode === "multiply" || unique ? "multiply" : "count";
-      if ((mode !== "multiply" && !quantityFieldKey) || !cleanRepeatedFieldKeys.length) {
+      const mode = rawMode === "multiply" || unique ? "multiply" : "";
+      if (!mode || !cleanRepeatedFieldKeys.length) {
         return null;
       }
       return {
