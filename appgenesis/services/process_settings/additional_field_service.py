@@ -823,9 +823,10 @@ def _sync_condition_quantity_rules_v1(
             continue
         if condition_field.get("condition_mode") != CONDITION_MODE_MULTIPLY_UNIQUE_V1:
             continue
-        target_key = str(condition_field.get("condition_target_key") or "").strip().lower()
+        # Alvo e sempre o proprio campo lista (sem campo afetado).
+        target_key = str(condition_field.get("key") or "").strip().lower()
         target = fields_by_key.get(target_key)
-        if not target or target.get("field_type") != "list" or target.get("is_process_condition"):
+        if not target or target.get("field_type") != "list":
             continue
         rule_key = MULTIPLY_QUANTITY_RULE_PREFIX_V1 + target_key
         wanted[rule_key] = {
@@ -834,7 +835,12 @@ def _sync_condition_quantity_rules_v1(
             "mode": CONDITION_MODE_MULTIPLY_UNIQUE_V1,
             "quantity_field_key": "",
             "repeated_field_keys": [target_key],
-            "header_key": str(field_header_map.get(target_key) or "").strip().lower(),
+            # Campo oculto no formulario nao tem cabecalho na visao: usa o cabecalho da fonte Automatico.
+            "header_key": str(
+                field_header_map.get(target_key)
+                or target.get("automatic_source_field_key")
+                or ""
+            ).strip().lower(),
             "max_items": CONDITION_RULE_MAX_ITEMS_V1,
             "item_label": str(target.get("label") or target_key).strip() or target_key,
         }
@@ -1218,9 +1224,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
                 if condition_mode == CONDITION_MODE_MULTIPLY_UNIQUE_V1
                 else CONDITION_MODE_PADRAO_V1
             )
-            normalized_item["condition_target_key"] = _normalize_process_list_key_v8(
-                raw_item.get("condition_target_key") or ""
-            )
+            normalized_item["condition_target_key"] = unique_key
 
         if item_type == "list":
             normalized_item["list_source_type"] = item_list_source_type
