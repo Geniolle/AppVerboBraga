@@ -470,6 +470,34 @@ function changeDynamicProcessMultiplyCountV1(menuKey, rule, delta) {
   }
 }
 
+// Assinatura das regras Multiplicar ocultas: so muda quando a visibilidade delas muda.
+function getMultiplyHiddenSigV1(setting, hiddenTargets) {
+  const hidden = hiddenTargets || new Set();
+  return normalizeProcessQuantityRules(setting && setting.process_quantity_fields)
+    .filter((rule) => rule.mode === "multiply" && rule.repeatedFieldKeys.some((fieldKey) => hidden.has(fieldKey)))
+    .map((rule) => rule.key)
+    .sort()
+    .join("|");
+}
+
+// Formulario inline: ao mudar o gatilho, refaz so os blocos de Multiplicar (sem redesenhar o cartao).
+// Refaz apenas quando a visibilidade de um Multiplicar muda, para nao perder foco ao digitar.
+function refreshDynamicProcessMultiplyBlocksV1(menuKey, hiddenTargets) {
+  if (!dynamicProcessEditGridEl || !lastDynamicProcessQuantityRenderArgsV1) {
+    return;
+  }
+  const renderArgs = lastDynamicProcessQuantityRenderArgsV1.slice();
+  const nextSig = getMultiplyHiddenSigV1(renderArgs[1], hiddenTargets);
+  if (dynamicProcessEditGridEl.dataset.multiplyHiddenSigV1 === nextSig) {
+    return;
+  }
+  renderArgs[5] = collectCurrentDynamicProcessQuantityValues(normalizeMenuKey(menuKey));
+  renderArgs[6] = hiddenTargets;
+  dynamicProcessEditGridEl.querySelectorAll(".dynamic-process-quantity-editor-block").forEach((el) => el.remove());
+  renderDynamicProcessQuantityGroups(...renderArgs);
+  relayoutProcessGridV1(dynamicProcessEditGridEl);
+}
+
 // Multiplicar em registos (ex.: Agenda): os blocos vem do proprio registo (row.values[rule_key]); sem registo = vazio.
 function applyDynamicProcessRecordMultiplyV1(recordValues) {
   if (!lastDynamicProcessQuantityRenderArgsV1) {
@@ -540,6 +568,9 @@ function renderDynamicProcessQuantityGroups(
   lastDynamicProcessQuantityRenderArgsV1 = [
     menuKey, setting, selectedSection, sectionFields, processValuesByField, processQuantityValuesByRule, hiddenTargets
   ];
+  if (dynamicProcessEditGridEl) {
+    dynamicProcessEditGridEl.dataset.multiplyHiddenSigV1 = getMultiplyHiddenSigV1(setting, hiddenTargets);
+  }
   const normalizedRules = normalizeProcessQuantityRules(setting && setting.process_quantity_fields);
   if (!normalizedRules.length) {
     syncDynamicProcessQuantityHiddenInputs(cleanMenuKey, {});

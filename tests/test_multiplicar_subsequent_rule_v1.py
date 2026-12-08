@@ -25,6 +25,14 @@ def test_card_passes_hidden_targets_to_multiply_render():
     assert "currentProcessQuantityValuesByRule,\n    hiddenTargets\n  );" in source
 
 
+def test_inline_form_redraws_multiply_blocks_when_trigger_changes():
+    quantity = (JS_DIR / "05_dynamic_process_quantity.js").read_text(encoding="utf-8")
+    meu_perfil = (JS_DIR / "08_meu_perfil.js").read_text(encoding="utf-8")
+    assert "function refreshDynamicProcessMultiplyBlocksV1(menuKey, hiddenTargets)" in quantity
+    assert 'dataset.multiplyHiddenSigV1 === nextSig' in quantity
+    assert "refreshDynamicProcessMultiplyBlocksV1(cleanMenuKey, inlineHiddenTargets);" in meu_perfil
+
+
 def test_inline_visibility_toggles_multiply_blocks():
     source = (JS_DIR / "06_dynamic_process_card.js").read_text(encoding="utf-8")
     assert ".dynamic-process-quantity-editor-block[data-process-quantity-owner-key-v1]" in source
