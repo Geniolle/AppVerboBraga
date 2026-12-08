@@ -13,7 +13,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 CANCEL_BUTTON_MARKERS = [
     "data-process-fields-config-cancel",
-    "data-process-quantity-editor-cancel",
     "data-process-subsequent-field-cancel",
     "data-additional-field-editor-cancel",
 ]
@@ -47,11 +46,11 @@ def test_process_editor_cancel_buttons_reuse_editor_exit_url() -> None:
         'data-appgenesis-cancel-return-url="{{ settings_edit_exit_url }}"'
     )
 
-    # Os 5 managers do editor (campos-config, quantidade, subsequentes, adicionais, sessao).
+    # Os 4 managers do editor (campos-config, subsequentes, adicionais, sessao); Campos Quantidade foi removido.
     # A aba Geral nao possui formulario proprio (apenas mostra campos disponiveis).
     # O editor de colunas da listagem foi consolidado dentro do manager de Listas e nao tem
     # mais botao Cancelar proprio.
-    assert matches == 5
+    assert matches == 4
 
     for hardcoded_menu in ("menu=calendario", "menu=administrativo\"", "menu=sessoes\""):
         assert hardcoded_menu not in html_text
@@ -62,7 +61,7 @@ def test_process_editor_cancel_return_target_is_the_origin_list() -> None:
 
     assert html_text.count(
         'data-appgenesis-cancel-return-target="#{{ settings_edit_exit_target }}"'
-    ) == 5
+    ) == 4
 
 
 ####################################################################################
@@ -73,7 +72,6 @@ def test_process_editor_cancel_return_target_is_the_origin_list() -> None:
 
 PROCESS_EDITOR_FORM_ACTIONS = [
     "/settings/menu/process-fields",
-    "/settings/menu/process-quantity-fields",
     "/settings/menu/process-subsequent-fields",
     "/settings/menu/process-additional-fields",
     "/settings/menu/session",

@@ -7,7 +7,7 @@ from appgenesis.models import SidebarMenuSetting
 from appgenesis.services.process_settings.additional_field_service import (
     update_sidebar_menu_additional_field_layout_v1,
 )
-from tests.test_process_fields_config_persistence_isolation_v1 import (
+from test_process_fields_config_persistence_isolation_v1 import (
     _build_session_factory,
     _seed_menu,
 )

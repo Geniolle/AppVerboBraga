@@ -115,7 +115,7 @@ def test_pagination_footer_markup_exists_once_in_the_shared_macro_only() -> None
         'from "macros/configurable_items_pagination.html" import '
         "render_configurable_items_pagination_footer" in template_text
     )
-    assert template_text.count("render_configurable_items_pagination_footer(") == 4
+    assert template_text.count("render_configurable_items_pagination_footer(") == 3
     assert (
         macro_text.count(
             'class="appgenesis-load-more-footer-v1 configurable-items-pagination-footer-v1"'

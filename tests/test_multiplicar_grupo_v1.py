@@ -62,7 +62,7 @@ def test_validate_group_rejects_empty_duplicate_and_mixed_headers():
 
 
 def _layout_group_menu():
-    from tests.test_process_fields_config_persistence_isolation_v1 import _build_session_factory, _seed_menu
+    from test_process_fields_config_persistence_isolation_v1 import _build_session_factory, _seed_menu
 
     session_factory = _build_session_factory()
     _seed_menu(
