@@ -1256,13 +1256,17 @@ def resolve_field_list_options_v1(
             or field_definition.get("automaticSourceProcessKey")
         )
         if chosen_menu_key:
+            chosen_header_key = _normalize_process_list_source_key_v1(
+                field_definition.get("automatic_source_field_key")
+                or field_definition.get("automaticSourceFieldKey")
+            )
+            # Cabecalho Departamentos: opcoes sao os departamentos ativos da entidade.
+            if chosen_header_key == "custom_departamentos":
+                return [dict(option) for option in (department_options or [])]
             return _resolve_session_menu_header_options_v1(
                 menu_key=chosen_menu_key,
                 sidebar_menu_settings=settings,
-                header_key=_normalize_process_list_source_key_v1(
-                    field_definition.get("automatic_source_field_key")
-                    or field_definition.get("automaticSourceFieldKey")
-                ),
+                header_key=chosen_header_key,
             )
         return _resolve_active_sidebar_sections_list_options_v1(
             sidebar_menu_settings=settings,
