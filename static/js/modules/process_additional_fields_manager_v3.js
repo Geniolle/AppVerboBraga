@@ -1018,6 +1018,15 @@
     select.value = selectedValue || "";
   }
 
+  function placeConditionFieldsAfter_v3(editor, anchorEl) {
+    let reference = anchorEl;
+    editor.querySelectorAll("[data-additional-field-condition-wrap], [data-additional-field-condition-options-wrap]")
+      .forEach(function (fieldEl) {
+        reference.after(fieldEl);
+        reference = fieldEl;
+      });
+  }
+
   function getSessionHeadersPreview_v3(editor) {
     let preview = editor.querySelector("[data-additional-field-session-headers-preview]");
 
@@ -1041,6 +1050,8 @@
 
     preview.style.display = "";
     preview.innerHTML = "";
+    // Campo de condicao fica logo depois de Cabecalhos do menu.
+    placeConditionFieldsAfter_v3(editor, preview);
 
     const label = document.createElement("label");
     label.textContent = "Cabeçalhos do menu";
