@@ -528,6 +528,8 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
             process_setting.get("process_visible_field_rows"),
             requested_section_key,
         )
+        # Regras Multiplicar sem cabecalho: a secao inclui os campos repetidos (removidos abaixo).
+        section_field_keys_for_rules = list(section_field_keys)
         quantity_repeated_field_keys = {
             repeated_field_key
             for rule in quantity_rules
@@ -637,7 +639,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
             if header_key:
                 applies_to_current_section = header_key == str(requested_section_key or "").strip().lower()
             else:
-                applies_to_current_section = (quantity_field_key or repeated_field_keys[0]) in section_field_keys
+                applies_to_current_section = (quantity_field_key or repeated_field_keys[0]) in section_field_keys_for_rules
 
             if not applies_to_current_section:
                 continue

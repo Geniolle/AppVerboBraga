@@ -32,3 +32,9 @@ def test_meus_dados_multiply_has_plus_minus_buttons():
 def test_quantity_service_preserves_stored_multiply_rules():
     source = _read("appgenesis/services/process_settings/quantity_field_service.py")
     assert 'str(stored_rule.get("mode") or "") == "multiply"' in source
+
+
+def test_process_save_applies_multiply_rule_before_repeated_fields_are_removed():
+    source = _read("appgenesis/routes/profile/handlers/process_data.py")
+    assert "section_field_keys_for_rules = list(section_field_keys)" in source
+    assert "in section_field_keys_for_rules" in source
