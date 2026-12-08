@@ -160,7 +160,8 @@
   color: #6b7280;
   cursor: not-allowed;
 }
-#dynamic-process-edit-form .dynamic-process-row-remove-v1 {
+#dynamic-process-edit-form .dynamic-process-row-remove-v1,
+#perfil-pessoal-card .dynamic-process-row-remove-v1 {
   width: 36px;
   height: 36px;
   border: 1px solid #b9cdf5;
@@ -172,7 +173,8 @@
 }
 
 /* Botao "+" (icone) para adicionar linha em campos "rows". */
-#dynamic-process-edit-form .dynamic-process-row-add-v1 {
+#dynamic-process-edit-form .dynamic-process-row-add-v1,
+#perfil-pessoal-card .dynamic-process-row-add-v1 {
   width: 36px;
   height: 36px;
   border: 1px solid #b9cdf5;
@@ -215,17 +217,20 @@
 }
 
 /* Multiplicar: item = campos + botao - a direita, alinhado na base do campo; + embaixo (igual ao campo tipo linhas). */
-#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 {
+#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1,
+#perfil-pessoal-card .dynamic-process-quantity-item-row-v1 {
   display: flex;
   align-items: flex-end;
   gap: 8px;
 }
-#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 > .settings-general-grid {
+#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 > .settings-general-grid,
+#perfil-pessoal-card .dynamic-process-quantity-item-row-v1 > .settings-general-grid {
   flex: 1 1 auto;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
-#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 > .dynamic-process-row-remove-v1 {
+#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 > .dynamic-process-row-remove-v1,
+#perfil-pessoal-card .dynamic-process-quantity-item-row-v1 > .dynamic-process-row-remove-v1 {
   flex: 0 0 auto;
   width: 30px;
   min-width: 30px;
@@ -235,14 +240,16 @@
   padding: 0;
   font-size: 15px;
 }
-#dynamic-process-edit-form .dynamic-process-quantity-multiply-toolbar {
+#dynamic-process-edit-form .dynamic-process-quantity-multiply-toolbar,
+#perfil-pessoal-card .dynamic-process-quantity-multiply-toolbar {
   display: flex;
   justify-content: flex-start;
   width: 100%;
   box-sizing: border-box;
   margin-top: 8px;
 }
-#dynamic-process-edit-form .dynamic-process-quantity-multiply-toolbar > .dynamic-process-row-add-v1 {
+#dynamic-process-edit-form .dynamic-process-quantity-multiply-toolbar > .dynamic-process-row-add-v1,
+#perfil-pessoal-card .dynamic-process-quantity-multiply-toolbar > .dynamic-process-row-add-v1 {
   align-self: flex-start;
   width: 30px;
   height: 30px;

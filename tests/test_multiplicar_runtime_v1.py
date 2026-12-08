@@ -29,7 +29,7 @@ def test_meus_dados_multiply_has_plus_minus_buttons():
     assert 'multiplyPlusEl.textContent = "+";' in source
     assert "changeCount(-1, itemIndex)" in source
     assert "count = Math.min(existingItems.length, rule.maxItems);" in source
-    assert "host.querySelectorAll(\".profile-quantity-item-v1[data-process-quantity-item-index]\")" in source
+    assert "host.querySelectorAll(\".dynamic-process-quantity-item-edit[data-process-quantity-item-index]\")" in source
     assert "const anchorFieldKey = isMultiplyRule" in source
     assert "if (!quantityControl && !isMultiplyRule) {" in source
 
@@ -57,3 +57,15 @@ def test_record_edit_and_create_render_multiply_blocks_from_record():
     assert "applyDynamicProcessRecordMultiplyV1(values);" in list_source
     assert "applyDynamicProcessRecordMultiplyV1({});" in list_source
     assert "function applyDynamicProcessRecordMultiplyV1(recordValues)" in quantity_source
+
+
+def test_meus_dados_multiply_uses_agenda_structure():
+    source = (JS_DIR / "13_meu_perfil_runtime.js").read_text(encoding="utf-8")
+    # Leitura: mesmo cartao por item do Departamento (Agenda), sem contagem por quantidade.
+    assert 'host.className = "dynamic-process-quantity-group";' in source
+    assert 'itemCardEl.className = "personal-item dynamic-process-quantity-item";' in source
+    assert "profile-quantity-readonly-v1" not in source
+    # Edicao: "+" depois dos itens, mesmas classes de linha e botoes.
+    assert "placeMultiplyToolbarV1();" in source
+    assert 'itemRowEl.className = "dynamic-process-quantity-item-row-v1";' in source
+    assert 'removeItemEl.className = "dynamic-process-row-remove-v1";' in source

@@ -13,31 +13,6 @@
   cursor: pointer;
 }
 
-/* Grupo repetido (Quantidade de filhos): sempre no fim da aba, depois dos campos fixos (ordem 190/200). */
-#perfil-pessoal-card .personal-grid > .profile-quantity-rule-v1,
-#perfil-pessoal-card .personal-grid > .profile-quantity-readonly-v1,
-#dynamic-process-card .personal-grid > .profile-quantity-readonly-v1 {
-  order: 300;
-}
-/* Itens do grupo repetido: cada item e' uma coluna, lado a lado (campos empilhados dentro de cada coluna). */
-#perfil-pessoal-card .profile-quantity-items-wrap-v1,
-#perfil-pessoal-card .profile-quantity-readonly-list-v1,
-#dynamic-process-card .profile-quantity-readonly-list-v1 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
-  align-items: start;
-}
-#perfil-pessoal-card .profile-quantity-item-v1,
-#dynamic-process-card .profile-quantity-item-v1 {
-  min-width: 0;
-}
-#perfil-pessoal-card .profile-quantity-item-grid-v1,
-#dynamic-process-card .profile-quantity-item-grid-v1 {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 /* Botoes Gravar/Cancelar sempre por ultimo (ordem inline do JS pode ser 230). */
 #perfil-pessoal-card .personal-grid > .profile-edit-actions,
 #dynamic-process-card .personal-grid > .profile-edit-actions {
@@ -146,83 +121,13 @@
   display: none !important;
 }
 
-/* Itens da quantidade: campos lado a lado; data com a largura da descricao (nao ocupa a linha toda). */
-#perfil-pessoal-card .profile-quantity-item-grid-v1,
-#dynamic-process-card .profile-quantity-item-grid-v1 {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  grid-auto-flow: row;
-  align-items: end;
-  gap: 16px;
+/* Multiplicar (Meus dados): grupo no fim da aba, depois dos campos fixos. Mesmas classes do Departamento (Agenda). */
+#perfil-pessoal-card .personal-grid > .profile-quantity-rule-v1,
+#perfil-pessoal-card .personal-grid > .dynamic-process-quantity-group {
+  order: 300;
 }
-#perfil-pessoal-card .profile-quantity-item-grid-v1 > .field,
-#dynamic-process-card .profile-quantity-item-grid-v1 > .field {
-  grid-column: auto !important;
-  order: 0 !important;
-  min-width: 0;
-}
-#perfil-pessoal-card .profile-quantity-item-grid-v1 > .field:has(input[type="date"]),
-#dynamic-process-card .profile-quantity-item-grid-v1 > .field:has(input[type="date"]) {
-  width: 400px;
-}
-
-/* Cada item numa linha propria; o campo Nome ocupa a largura disponivel; a data mantem a largura da descricao. */
-#perfil-pessoal-card .profile-quantity-items-wrap-v1,
-#dynamic-process-card .profile-quantity-items-wrap-v1 {
-  grid-template-columns: minmax(0, 1fr) !important;
-  gap: 24px;
-}
-#perfil-pessoal-card .profile-quantity-item-v1,
-#dynamic-process-card .profile-quantity-item-v1 {
-  width: 100%;
-}
-#perfil-pessoal-card .profile-quantity-item-grid-v1,
-#dynamic-process-card .profile-quantity-item-grid-v1 {
-  width: 100%;
-  max-width: none;
-  justify-self: stretch;
-}
-#perfil-pessoal-card .profile-quantity-item-grid-v1,
-#dynamic-process-card .profile-quantity-item-grid-v1 {
-  grid-template-columns: minmax(0, 1fr) 400px !important;
-}
-/* Multiplicar (Meu perfil): item = campos + "-" a direita; "+" embaixo (mesmo formato do Departamento). */
-#perfil-pessoal-card .profile-quantity-item-row-v1 {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-}
-#perfil-pessoal-card .profile-quantity-item-row-v1 > .profile-quantity-item-grid-v1 {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-#perfil-pessoal-card .profile-quantity-remove-v1,
-#perfil-pessoal-card .profile-quantity-add-v1 {
-  width: 30px;
-  height: 30px;
-  border: 1px solid #b9cdf5;
-  border-radius: 7px;
-  background: #eef5ff;
-  color: #174ea6;
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0;
-}
-#perfil-pessoal-card .profile-quantity-item-row-v1 > .profile-quantity-remove-v1 {
-  flex: 0 0 auto;
-  margin-bottom: 6px;
-}
-#perfil-pessoal-card .profile-quantity-add-v1:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-#perfil-pessoal-card .profile-quantity-multiply-toolbar-v1 {
-  display: flex;
-  justify-content: flex-start;
-  width: 100%;
-  margin-top: 8px;
+#perfil-pessoal-card .dynamic-process-quantity-group {
+  grid-column: 1 / -1;
 }
 
 /* Bolinha vermelha informativa nas abas de Meus dados com campo obrigatorio em falta. */
