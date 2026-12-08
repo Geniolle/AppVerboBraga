@@ -317,6 +317,7 @@ def _rebuild_menu_process_hierarchy_from_additional_fields_v1(
             not has_existing_visible_config
             or field_key in existing_visible_keys
             or is_new_field
+            or field_item.get("is_process_condition")
             or field_type == "header"
         )
 
