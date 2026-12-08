@@ -31,13 +31,19 @@ function buildProcessOptionMetaMap(setting) {
     const optionRequiredRaw = Object.prototype.hasOwnProperty.call(option || {}, "is_required")
       ? option.is_required
       : option.required;
+    // Opcoes resolvidas pelo servidor (ex.: fonte "Sessoes ativas") tem prioridade; senao, lista da aba Listas.
+    const resolvedListOptions = Array.isArray(option.list_options)
+      ? option.list_options.map((item) => String(item || "").trim()).filter(Boolean)
+      : [];
     metaByKey.set(optionKey, {
       key: optionKey,
       label: toSentenceCaseText(option.label || optionKey) || optionKey,
       fieldType,
       size: normalizeProcessFieldSize(option.size, fieldType),
       listKey,
-      listOptions: processListsByKey.get(listKey) || [],
+      listOptions: resolvedListOptions.length
+        ? resolvedListOptions
+        : processListsByKey.get(listKey) || [],
       isRequired: normalizeProcessFieldRequired(optionRequiredRaw)
     });
   });
