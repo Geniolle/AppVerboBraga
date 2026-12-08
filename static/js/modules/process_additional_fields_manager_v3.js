@@ -1373,7 +1373,7 @@
       sourceProcessSelect.addEventListener("change", () => {
         refreshAutomaticSourceOptions_v3(root, {
           processKey: sourceProcessSelect.value,
-          sectionKey: sourceSectionSelect ? sourceSectionSelect.value : "",
+          sectionKey: getInputValue_v3(getEditorRoot_v3(root), "[data-additional-field-editor-source-section-key]"),
           fieldKey: ""
         });
       });
@@ -1615,7 +1615,7 @@
       sourceProcessSelect.addEventListener("change", () => {
         refreshAutomaticSourceOptions_v3(root, {
           processKey: sourceProcessSelect.value,
-          sectionKey: sourceSectionSelect ? sourceSectionSelect.value : "",
+          sectionKey: getInputValue_v3(getEditorRoot_v3(root), "[data-additional-field-editor-source-section-key]"),
           fieldKey: ""
         });
       });
