@@ -106,7 +106,7 @@ def get_menu_process_additional_fields(
     )
 
 
-OCCUPATION_VALUES_V1 = ("normal", "full", "alone")
+OCCUPATION_VALUES_V1 = ("normal", "full", "alone", "multiply")
 
 # Ocupacao da linha: quantos campos ficam na mesma linha (1 a 10). 0 = Padrao (regra global, 3 por linha).
 ROW_SIZE_MIN_V1 = 1
@@ -732,7 +732,7 @@ def update_sidebar_menu_additional_field_layout_v1(
     target.pop("full_width", None)
     target.pop("line_alone", None)
     occupation = str(layout.get("occupation") or "normal").strip().lower()
-    if occupation in ("full", "alone"):
+    if occupation in ("full", "alone", "multiply"):
         target["occupation"] = occupation
     elif target_type == "longtext":
         target["occupation"] = "normal"
@@ -741,7 +741,7 @@ def update_sidebar_menu_additional_field_layout_v1(
 
     # Ocupacao da linha (Linha N) so vale com Ocupacao no formulario = Padrao; senao sobrepoe a configuracao.
     row_size = _normalize_row_size_v1({"row_size": layout.get("row_size")}, target_type)
-    if row_size and target.get("occupation") in ("full", "alone"):
+    if row_size and target.get("occupation") in ("full", "alone", "multiply"):
         return False, "Campo com Linha inteira ou Linha sozinha não pode ter Ocupação da linha. Escolha Padrão em Ocupação no formulário."
     if row_size:
         target["row_size"] = row_size
