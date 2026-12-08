@@ -98,3 +98,24 @@ def test_editor_has_condition_controls_and_hidden_round_trip():
         assert name in template
         assert name in manager
     assert 'createHiddenInput_v3("additional_field_condition_mode"' in manager
+
+
+def test_condition_field_stays_in_layout_under_header_so_multiply_block_renders():
+    fields = [
+        {"key": "custom_agenda", "label": "Agenda", "field_type": "header"},
+        {
+            "key": "departamento",
+            "label": "Departamento",
+            "field_type": "list",
+            "is_process_condition": True,
+            "condition_mode": "multiply_unique",
+            "condition_target_key": "departamento",
+        },
+    ]
+    menu_config = {"process_quantity_fields": []}
+
+    menu_config = svc._rebuild_menu_process_hierarchy_from_additional_fields_v1(menu_config, fields)
+
+    assert "departamento" in menu_config["process_visible_fields"]
+    rows = {row["field_key"]: row for row in menu_config["process_visible_field_rows"]}
+    assert rows["departamento"]["header_key"] == "custom_agenda"

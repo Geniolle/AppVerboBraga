@@ -310,10 +310,6 @@ def _rebuild_menu_process_hierarchy_from_additional_fields_v1(
         if not field_key:
             continue
 
-        # CONDICAO do processo nao entra no formulario.
-        if field_item.get("is_process_condition"):
-            continue
-
         field_type = str(field_item.get("field_type") or "").strip().lower()
         is_new_field = field_key not in previous_field_keys
 
