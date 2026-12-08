@@ -250,7 +250,8 @@ async def delete_department(request: Request) -> RedirectResponse:
     from appgenesis.admin_subprocesses.repositories.departments_repository import DepartmentsAdminRepository
 
     submitted_form = await request.form()
-    key = str(submitted_form.get("departments_key") or "").strip()
+    # Formulario de eliminar envia section_key (chave do departamento); departments_key e aceite tambem.
+    key = str(submitted_form.get("departments_key") or submitted_form.get("section_key") or "").strip()
     return_url = str(submitted_form.get("departments_return_url") or "").strip()
 
     with SessionLocal() as session:
