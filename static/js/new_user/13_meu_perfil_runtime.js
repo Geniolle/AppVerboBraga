@@ -466,10 +466,10 @@
 
     if (isMultiplyRule) {
       const toolbarEl = document.createElement("div");
-      toolbarEl.className = "profile-quantity-multiply-toolbar-v1";
+      toolbarEl.className = "dynamic-process-quantity-multiply-toolbar";
       multiplyPlusEl = document.createElement("button");
       multiplyPlusEl.type = "button";
-      multiplyPlusEl.className = "profile-quantity-add-v1";
+      multiplyPlusEl.className = "dynamic-process-row-add-v1";
       multiplyPlusEl.textContent = "+";
       multiplyPlusEl.title = "Adicionar " + (rule.itemLabel || "item");
       multiplyPlusEl.setAttribute("aria-label", multiplyPlusEl.title);
