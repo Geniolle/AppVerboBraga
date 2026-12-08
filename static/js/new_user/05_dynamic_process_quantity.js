@@ -533,11 +533,12 @@ function renderDynamicProcessQuantityGroups(
   selectedSection,
   sectionFields,
   processValuesByField,
-  processQuantityValuesByRule
+  processQuantityValuesByRule,
+  hiddenTargets = new Set()
 ) {
   const cleanMenuKey = normalizeMenuKey(menuKey);
   lastDynamicProcessQuantityRenderArgsV1 = [
-    menuKey, setting, selectedSection, sectionFields, processValuesByField, processQuantityValuesByRule
+    menuKey, setting, selectedSection, sectionFields, processValuesByField, processQuantityValuesByRule, hiddenTargets
   ];
   const normalizedRules = normalizeProcessQuantityRules(setting && setting.process_quantity_fields);
   if (!normalizedRules.length) {
@@ -555,6 +556,10 @@ function renderDynamicProcessQuantityGroups(
       : []
   );
   const rulesForSection = normalizedRules.filter((rule) => {
+    // Multiplicar de campo oculto por regra: nao mostra (o cabecalho pode continuar visivel).
+    if (rule.mode === "multiply" && rule.repeatedFieldKeys.some((fieldKey) => hiddenTargets.has(fieldKey))) {
+      return false;
+    }
     if (rule.headerKey) {
       return rule.headerKey === selectedSectionKey;
     }
@@ -651,6 +656,10 @@ function renderDynamicProcessQuantityGroups(
       const editBlockEl = document.createElement("div");
       editBlockEl.className = "field full dynamic-process-quantity-editor-block";
       editBlockEl.dataset.processQuantityRuleKey = rule.key;
+      if (isMultiplyRule) {
+        // Campo dono da regra: ocultar por regra (applyProcessSubsequentVisibilityToFormV1) sem redesenhar.
+        editBlockEl.dataset.processQuantityOwnerKeyV1 = rule.repeatedFieldKeys[0] || "";
+      }
 
       const blockTitleEl = document.createElement("label");
       blockTitleEl.className = "dynamic-process-quantity-title";
