@@ -10,21 +10,21 @@ def _read(relative_path: str) -> str:
     return (ROOT / relative_path).read_text(encoding="utf-8")
 
 
-def test_sync_creates_multiply_unique_rule_for_list_target():
+def test_sync_creates_multiply_unique_rule_for_the_field_itself():
     fields = [
-        {"key": "departamento", "label": "Departamento", "field_type": "list"},
         {
-            "key": "condicao",
-            "label": "Condicao",
+            "key": "departamento",
+            "label": "Departamento",
             "field_type": "list",
             "is_process_condition": True,
             "condition_mode": "multiply_unique",
             "condition_target_key": "departamento",
+            "automatic_source_field_key": "custom_departamentos",
         },
     ]
     menu_config = {"process_quantity_fields": []}
 
-    svc._sync_condition_quantity_rules_v1(menu_config, fields, {"departamento": "dados"})
+    svc._sync_condition_quantity_rules_v1(menu_config, fields, {})
 
     assert menu_config["process_quantity_fields"] == [
         {
@@ -33,25 +33,17 @@ def test_sync_creates_multiply_unique_rule_for_list_target():
             "mode": "multiply_unique",
             "quantity_field_key": "",
             "repeated_field_keys": ["departamento"],
-            "header_key": "dados",
+            "header_key": "custom_departamentos",
             "max_items": svc.CONDITION_RULE_MAX_ITEMS_V1,
             "item_label": "Departamento",
         }
     ]
 
 
-def test_sync_padrao_or_missing_target_creates_no_rule_and_removes_stale_rule():
+def test_sync_padrao_creates_no_rule_and_removes_stale_rule():
     stale_rule = {"key": "mult_departamento", "mode": "multiply_unique", "repeated_field_keys": ["departamento"]}
     fields = [
-        {"key": "departamento", "label": "Departamento", "field_type": "list"},
-        {
-            "key": "condicao",
-            "label": "Condicao",
-            "field_type": "list",
-            "is_process_condition": True,
-            "condition_mode": "padrao",
-            "condition_target_key": "departamento",
-        },
+        {"key": "departamento", "label": "Departamento", "field_type": "list", "is_process_condition": False},
     ]
     menu_config = {"process_quantity_fields": [stale_rule]}
 
@@ -60,14 +52,12 @@ def test_sync_padrao_or_missing_target_creates_no_rule_and_removes_stale_rule():
     assert menu_config["process_quantity_fields"] == []
 
 
-def test_sync_ignores_non_list_and_condition_targets():
+def test_sync_ignores_non_list_fields():
     fields = [
-        {"key": "nome", "label": "Nome", "field_type": "text"},
-        {"key": "outra", "label": "Outra", "field_type": "list", "is_process_condition": True},
         {
-            "key": "condicao",
-            "label": "Condicao",
-            "field_type": "list",
+            "key": "nome",
+            "label": "Nome",
+            "field_type": "text",
             "is_process_condition": True,
             "condition_mode": "multiply_unique",
             "condition_target_key": "nome",
@@ -102,11 +92,8 @@ def test_editor_has_condition_controls_and_hidden_round_trip():
     template = _read("templates/new_user.html")
     manager = _read("static/js/modules/process_additional_fields_manager_v3.js")
     for name in (
-        "data-additional-field-editor-condition",
         "data-additional-field-editor-condition-mode",
-        "data-additional-field-editor-condition-target",
     ):
         assert name in template
         assert name in manager
     assert 'createHiddenInput_v3("additional_field_condition_mode"' in manager
-    assert 'name="additional_field_condition_target_key"' in template

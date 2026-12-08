@@ -557,7 +557,6 @@
     const automaticOnlyActiveValues = getLegacyValues_v3(container, "additional_field_automatic_only_active");
     const conditionValues = getLegacyValues_v3(container, "additional_field_is_process_condition");
     const conditionModeValues = getLegacyValues_v3(container, "additional_field_condition_mode");
-    const conditionTargetValues = getLegacyValues_v3(container, "additional_field_condition_target_key");
 
     const rowsCount = Math.max(
       keys.length,
@@ -632,7 +631,8 @@
         // Condicao = Valor "Multiplicar com opcoes unicas" em campo lista; Padrao nao tem efeito.
         isProcessCondition: fieldType === "list" && normalizeConditionMode_v3(conditionModeValues[index]) === "multiply_unique",
         conditionMode: normalizeConditionMode_v3(conditionModeValues[index]),
-        conditionTargetKey: fieldType === "list" ? normalizeListKey_v3(conditionTargetValues[index]) : "",
+        // Alvo da condicao e sempre o proprio campo.
+        conditionTargetKey: fieldType === "list" ? key : "",
         order: index + 1
       });
     }
@@ -662,7 +662,6 @@
     setInputValue_v3(editor, "[data-additional-field-editor-source-field-key]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-condition-mode]", "padrao");
-    setInputValue_v3(editor, "[data-additional-field-editor-condition-target]", "");
     refreshAutomaticSourceOptions_v3(root, {
       processKey: "",
       sectionKey: "",
@@ -706,7 +705,6 @@
     setInputValue_v3(editor, "[data-additional-field-editor-source-field-key]", item.automaticSourceFieldKey || "");
     setInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]", item.automaticOnlyActive ? "1" : "");
     setInputValue_v3(editor, "[data-additional-field-editor-condition-mode]", normalizeConditionMode_v3(item.conditionMode));
-    setInputValue_v3(editor, "[data-additional-field-editor-condition-target]", item.conditionTargetKey || "");
     refreshAutomaticSourceOptions_v3(root, {
       processKey: item.automaticSourceProcessKey || "",
       sectionKey: item.automaticSourceSectionKey || "",
@@ -797,9 +795,7 @@
       isProcessCondition: fieldType === "list"
         && normalizeConditionMode_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-mode]")) === "multiply_unique",
       conditionMode: normalizeConditionMode_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-mode]")),
-      conditionTargetKey: fieldType === "list"
-        ? normalizeListKey_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-target]"))
-        : ""
+      conditionTargetKey: fieldType === "list" ? key : ""
     };
   }
 
@@ -1020,7 +1016,7 @@
 
   function placeConditionFieldsAfter_v3(editor, anchorEl) {
     let reference = anchorEl;
-    editor.querySelectorAll("[data-additional-field-condition-value-wrap], [data-additional-field-condition-options-wrap]")
+    editor.querySelectorAll("[data-additional-field-condition-value-wrap]")
       .forEach(function (fieldEl) {
         reference.after(fieldEl);
         reference = fieldEl;
@@ -1200,14 +1196,10 @@
     const requiredWrap = editor.querySelector("[data-additional-field-required-wrap]");
     const isListField = fieldType === "list";
     // Campo de condicao: so em Lista; o valor e o campo afetado aparecem so com o checkbox marcado.
-    const conditionMode = normalizeConditionMode_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-mode]"));
     const conditionValueWrap = editor.querySelector("[data-additional-field-condition-value-wrap]");
     if (conditionValueWrap) {
       conditionValueWrap.style.display = isListField ? "" : "none";
     }
-    editor.querySelectorAll("[data-additional-field-condition-options-wrap]").forEach((optionWrap) => {
-      optionWrap.style.display = isListField && conditionMode === "multiply_unique" ? "" : "none";
-    });
 
     if (!isListField) {
       resetListSourceFields_v3(root, {
