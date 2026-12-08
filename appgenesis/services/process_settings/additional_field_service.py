@@ -817,6 +817,18 @@ def _sync_condition_quantity_rules_v1(
         for item in normalized_fields
         if str(item.get("key") or "").strip()
     }
+    # Campo oculto (condicao) nao tem cabecalho na visao: usa o cabecalho anterior na ordem dos campos.
+    header_by_field: dict[str, str] = {}
+    current_header = ""
+    for item in normalized_fields:
+        item_key = str(item.get("key") or "").strip().lower()
+        if not item_key:
+            continue
+        if str(item.get("field_type") or "").strip().lower() == "header":
+            current_header = item_key
+            continue
+        header_by_field[item_key] = current_header
+
     wanted: dict[str, dict[str, Any]] = {}
     for condition_field in normalized_fields:
         if not condition_field.get("is_process_condition"):
@@ -835,10 +847,9 @@ def _sync_condition_quantity_rules_v1(
             "mode": CONDITION_MODE_MULTIPLY_UNIQUE_V1,
             "quantity_field_key": "",
             "repeated_field_keys": [target_key],
-            # Campo oculto no formulario nao tem cabecalho na visao: usa o cabecalho da fonte Automatico.
             "header_key": str(
                 field_header_map.get(target_key)
-                or target.get("automatic_source_field_key")
+                or header_by_field.get(target_key)
                 or ""
             ).strip().lower(),
             "max_items": CONDITION_RULE_MAX_ITEMS_V1,
