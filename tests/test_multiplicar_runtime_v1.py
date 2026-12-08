@@ -18,7 +18,8 @@ def test_processo_multiply_count_comes_from_stored_items():
     source = (JS_DIR / "05_dynamic_process_quantity.js").read_text(encoding="utf-8")
     assert "desiredCount = Math.min(existingItems.length, rule.maxItems);" in source
     assert "changeDynamicProcessMultiplyCountV1(menuKey, rule, 1)" in source
-    assert "changeDynamicProcessMultiplyCountV1(menuKey, rule, -1)" in source
+    assert "changeDynamicProcessMultiplyCountV1(cleanMenuKey, rule, -1, index)" in source
+    assert "dynamic-process-row-add-v1" in source
 
 
 def test_meus_dados_multiply_has_plus_minus_buttons():

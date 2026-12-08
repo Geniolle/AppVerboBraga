@@ -443,14 +443,19 @@ function renderMeuPerfilQuantityGroups() {
 let lastDynamicProcessQuantityRenderArgsV1 = null;
 
 // Multiplicar: + e - alteram so os blocos da regra (o cartao de processo nao e reaberto).
-function changeDynamicProcessMultiplyCountV1(menuKey, rule, delta) {
+// removeIndex: remove aquele item (botao - ao lado do item); sem indice, remove o ultimo.
+function changeDynamicProcessMultiplyCountV1(menuKey, rule, delta, removeIndex = -1) {
   const values = collectCurrentDynamicProcessQuantityValues(normalizeMenuKey(menuKey));
   const items = normalizeProcessQuantityItems(values[rule.key]);
   if (delta > 0 && items.length < rule.maxItems) {
     items.push({});
   }
   if (delta < 0 && items.length > 0) {
-    items.pop();
+    if (removeIndex >= 0 && removeIndex < items.length) {
+      items.splice(removeIndex, 1);
+    } else {
+      items.pop();
+    }
   }
   values[rule.key] = items;
   if (!lastDynamicProcessQuantityRenderArgsV1) {
@@ -542,27 +547,20 @@ function applyDynamicProcessRecordMultiplyV1(recordValues) {
   }
 }
 
+// Botao + de Multiplicar: fica embaixo dos itens (padrao do campo tipo linhas).
 function buildDynamicProcessMultiplyToolbarV1(menuKey, rule, currentCount) {
   const toolbarEl = document.createElement("div");
   toolbarEl.className = "dynamic-process-quantity-multiply-toolbar";
 
-  const minusEl = document.createElement("button");
-  minusEl.type = "button";
-  minusEl.className = "btn btn-small";
-  minusEl.textContent = "−";
-  minusEl.setAttribute("aria-label", `Remover ${rule.itemLabel}`);
-  minusEl.disabled = currentCount <= 0;
-  minusEl.addEventListener("click", () => changeDynamicProcessMultiplyCountV1(menuKey, rule, -1));
-
   const plusEl = document.createElement("button");
   plusEl.type = "button";
-  plusEl.className = "btn btn-small";
+  plusEl.className = "dynamic-process-row-add-v1";
   plusEl.textContent = "+";
   plusEl.setAttribute("aria-label", `Adicionar ${rule.itemLabel}`);
+  plusEl.title = `Adicionar ${rule.itemLabel}`;
   plusEl.disabled = currentCount >= rule.maxItems;
   plusEl.addEventListener("click", () => changeDynamicProcessMultiplyCountV1(menuKey, rule, 1));
 
-  toolbarEl.appendChild(minusEl);
   toolbarEl.appendChild(plusEl);
   return toolbarEl;
 }
@@ -709,10 +707,6 @@ function renderDynamicProcessQuantityGroups(
       blockTitleEl.textContent = rule.label;
       editBlockEl.appendChild(blockTitleEl);
 
-      if (isMultiplyRule) {
-        editBlockEl.appendChild(buildDynamicProcessMultiplyToolbarV1(cleanMenuKey, rule, nextItems.length));
-      }
-
       if (!nextItems.length) {
         const emptyEl = document.createElement("p");
         emptyEl.className = "empty";
@@ -725,9 +719,12 @@ function renderDynamicProcessQuantityGroups(
           const itemWrapEl = document.createElement("div");
           itemWrapEl.className = "dynamic-process-quantity-item-edit";
 
-          const itemHeadingEl = document.createElement("h4");
-          itemHeadingEl.textContent = `${rule.itemLabel} ${index + 1}`;
-          itemWrapEl.appendChild(itemHeadingEl);
+          // Multiplicar: sem titulo "Item N" (padrao do campo tipo linhas).
+          if (!isMultiplyRule) {
+            const itemHeadingEl = document.createElement("h4");
+            itemHeadingEl.textContent = `${rule.itemLabel} ${index + 1}`;
+            itemWrapEl.appendChild(itemHeadingEl);
+          }
 
           const itemGridEl = document.createElement("div");
           itemGridEl.className = "grid settings-general-grid";
@@ -820,9 +817,29 @@ function renderDynamicProcessQuantityGroups(
             itemGridEl.appendChild(fieldContainerEl);
           });
 
-          itemWrapEl.appendChild(itemGridEl);
+          if (isMultiplyRule) {
+            // Campo a esquerda, botao - a direita do proprio item (alinhado na base do campo).
+            const itemRowEl = document.createElement("div");
+            itemRowEl.className = "dynamic-process-quantity-item-row-v1";
+            itemRowEl.appendChild(itemGridEl);
+            const removeItemEl = document.createElement("button");
+            removeItemEl.type = "button";
+            removeItemEl.className = "dynamic-process-row-remove-v1";
+            removeItemEl.textContent = "−";
+            removeItemEl.setAttribute("aria-label", `Remover ${rule.itemLabel} ${index + 1}`);
+            removeItemEl.title = `Remover ${rule.itemLabel} ${index + 1}`;
+            removeItemEl.addEventListener("click", () => changeDynamicProcessMultiplyCountV1(cleanMenuKey, rule, -1, index));
+            itemRowEl.appendChild(removeItemEl);
+            itemWrapEl.appendChild(itemRowEl);
+          } else {
+            itemWrapEl.appendChild(itemGridEl);
+          }
           editBlockEl.appendChild(itemWrapEl);
         });
+      }
+
+      if (isMultiplyRule) {
+        editBlockEl.appendChild(buildDynamicProcessMultiplyToolbarV1(cleanMenuKey, rule, nextItems.length));
       }
 
       dynamicProcessEditGridEl.appendChild(editBlockEl);
