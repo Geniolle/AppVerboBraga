@@ -156,6 +156,14 @@ function applyProcessSubsequentVisibilityToFormV1(rootEl, hiddenTargets) {
   if (!rootEl) {
     return;
   }
+  // Multiplicar (blocos renderizados depois dos campos): mesma regra, pelo campo dono.
+  rootEl.querySelectorAll(".dynamic-process-quantity-editor-block[data-process-quantity-owner-key-v1]").forEach((blockEl) => {
+    const hidden = hiddenTargets.has(normalizeMenuKey(blockEl.dataset.processQuantityOwnerKeyV1));
+    blockEl.style.display = hidden ? "none" : "";
+    blockEl.querySelectorAll("input, select, textarea, button").forEach((controlEl) => {
+      controlEl.disabled = hidden;
+    });
+  });
   rootEl.querySelectorAll("[data-process-field-key]").forEach((containerEl) => {
     const hidden = hiddenTargets.has(normalizeMenuKey(containerEl.dataset.processFieldKey));
     const wasHidden = containerEl.dataset.subsequentHiddenV1 === "1";
@@ -714,7 +722,8 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     selectedSection,
     sectionFields,
     currentProcessValuesByField,
-    currentProcessQuantityValuesByRule
+    currentProcessQuantityValuesByRule,
+    hiddenTargets
   );
 
   if (listProcessLayoutMode) {

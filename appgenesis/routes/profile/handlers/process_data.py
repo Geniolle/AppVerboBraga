@@ -661,6 +661,10 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 continue
             current_process_values_by_field[field_key] = str(submitted_form.get(input_name) or "").strip()
 
+        hidden_process_targets = get_hidden_process_targets_from_rules(
+            process_setting.get("process_subsequent_fields"),
+            current_process_values_by_field,
+        )
         submitted_quantity_values_by_rule: dict[str, list[dict[str, str]]] = {}
         for rule in quantity_rules:
             rule_key = str(rule.get("key") or "").strip().lower()
@@ -682,6 +686,9 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 applies_to_current_section = (quantity_field_key or repeated_field_keys[0]) in section_field_keys_for_rules
 
             if not applies_to_current_section:
+                continue
+            # Multiplicar de campo oculto por regra: nao grava (igual aos campos ocultos).
+            if rule_mode == "multiply" and any(key in hidden_process_targets for key in repeated_field_keys):
                 continue
 
             payload_name = f"process_quantity_payload__{rule_key}"
@@ -725,10 +732,6 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 normalized_items.append(clean_item)
 
             submitted_quantity_values_by_rule[rule_key] = normalized_items
-        hidden_process_targets = get_hidden_process_targets_from_rules(
-            process_setting.get("process_subsequent_fields"),
-            current_process_values_by_field,
-        )
         active_section_field_keys = filter_process_fields_by_hidden_targets(
             section_field_keys,
             hidden_process_targets,
