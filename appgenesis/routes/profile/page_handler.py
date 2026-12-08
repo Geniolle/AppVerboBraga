@@ -873,24 +873,28 @@ def new_user_page(
             for item in (settings_edit_data.get("process_additional_fields") or [])
             if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") != "header"
         }
-        # Valor acionador: campo tipo lista mostra as opcoes existentes (mapa key -> opcoes).
+        # Valor acionador: campo lista mostra as opcoes existentes; Botao (flag) mostra o estado marcado (valor 1).
         from appgenesis.services.profile import resolve_field_list_options_v1 as _resolve_list_options_v1
 
         settings_edit_data["process_field_value_options_map"] = {
-            str(item.get("key") or ""): [
-                {
-                    "key": str(option.get("value") or ""),
-                    "label": str(option.get("label") or option.get("value") or ""),
-                }
-                for option in _resolve_list_options_v1(
-                    current_menu_key=clean_settings_edit_key,
-                    field_definition=item,
-                    sidebar_menu_settings=page_data.get("sidebar_menu_settings") or [],
-                )
-                if str(option.get("value") or "").strip()
-            ]
+            str(item.get("key") or ""): (
+                [{"key": "1", "label": "Ativo"}]
+                if str(item.get("field_type") or "") == "flag"
+                else [
+                    {
+                        "key": str(option.get("value") or ""),
+                        "label": str(option.get("label") or option.get("value") or ""),
+                    }
+                    for option in _resolve_list_options_v1(
+                        current_menu_key=clean_settings_edit_key,
+                        field_definition=item,
+                        sidebar_menu_settings=page_data.get("sidebar_menu_settings") or [],
+                    )
+                    if str(option.get("value") or "").strip()
+                ]
+            )
             for item in (settings_edit_data.get("process_additional_fields") or [])
-            if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") == "list"
+            if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") in {"list", "flag"}
         }
         _menu_owner_entity_id_v1 = settings_edit_data.get("owner_entity_id")
         settings_edit_data["can_configure_process_fields"] = bool(
