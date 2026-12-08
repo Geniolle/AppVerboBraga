@@ -29,7 +29,8 @@ def test_inline_form_redraws_multiply_blocks_when_trigger_changes():
     quantity = (JS_DIR / "05_dynamic_process_quantity.js").read_text(encoding="utf-8")
     meu_perfil = (JS_DIR / "08_meu_perfil.js").read_text(encoding="utf-8")
     assert "function refreshDynamicProcessMultiplyBlocksV1(menuKey, hiddenTargets)" in quantity
-    assert 'dataset.multiplyHiddenSigV1 === nextSig' in quantity
+    assert 'prevSig === nextSig' in quantity
+    assert "renderArgs[5][rule.key] = [{}];" in quantity
     assert "refreshDynamicProcessMultiplyBlocksV1(cleanMenuKey, inlineHiddenTargets);" in meu_perfil
 
 
