@@ -417,10 +417,9 @@ function setupConditionalProcessVisibility() {
         // Editor inline aberto: redesenhar a lista fecharia o editor (perde a linha em edicao).
         // Aplica so as regras subsequent_fields no formulario aberto.
         if (dynamicProcessInlineHolderV1) {
-          applyProcessSubsequentVisibilityToFormV1(
-            dynamicProcessEditGridEl,
-            getCurrentDynamicProcessHiddenTargetsV1(cleanMenuKey)
-          );
+          const inlineHiddenTargets = getCurrentDynamicProcessHiddenTargetsV1(cleanMenuKey);
+          applyProcessSubsequentVisibilityToFormV1(dynamicProcessEditGridEl, inlineHiddenTargets);
+          refreshDynamicProcessMultiplyBlocksV1(cleanMenuKey, inlineHiddenTargets);
           return;
         }
         renderDynamicProcessCard(
