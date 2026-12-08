@@ -22,6 +22,7 @@ def test_sync_creates_multiply_unique_rule_for_the_field_itself():
             "automatic_source_field_key": "custom_departamentos",
         },
     ]
+    fields.insert(0, {"key": "custom_agenda", "label": "Agenda", "field_type": "header"})
     menu_config = {"process_quantity_fields": []}
 
     svc._sync_condition_quantity_rules_v1(menu_config, fields, {})
@@ -33,7 +34,7 @@ def test_sync_creates_multiply_unique_rule_for_the_field_itself():
             "mode": "multiply_unique",
             "quantity_field_key": "",
             "repeated_field_keys": ["departamento"],
-            "header_key": "custom_departamentos",
+            "header_key": "custom_agenda",
             "max_items": svc.CONDITION_RULE_MAX_ITEMS_V1,
             "item_label": "Departamento",
         }
