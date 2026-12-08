@@ -136,17 +136,20 @@
   font-weight: 700;
   color: #374151;
 }
-#dynamic-process-edit-form .dynamic-process-rows-list-v1 {
+#dynamic-process-edit-form .dynamic-process-rows-list-v1,
+#perfil-pessoal-card .dynamic-process-rows-list-v1 {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-#dynamic-process-edit-form .dynamic-process-row-v1 {
+#dynamic-process-edit-form .dynamic-process-row-v1,
+#perfil-pessoal-card .dynamic-process-row-v1 {
   display: grid;
   gap: 8px;
   align-items: center;
 }
-#dynamic-process-edit-form .dynamic-process-row-v1 input {
+#dynamic-process-edit-form .dynamic-process-row-v1 input,
+#perfil-pessoal-card .dynamic-process-row-v1 input {
   height: 42px;
   padding: 0 12px;
   border: 1px solid #cfd5df;
@@ -155,7 +158,8 @@
   color: #111827;
   font: inherit;
 }
-#dynamic-process-edit-form .dynamic-process-row-v1 input:disabled {
+#dynamic-process-edit-form .dynamic-process-row-v1 input:disabled,
+#perfil-pessoal-card .dynamic-process-row-v1 input:disabled {
   background: #e5e7eb;
   color: #6b7280;
   cursor: not-allowed;
@@ -204,7 +208,8 @@
 }
 
 /* Campo automatico de linha (ex.: Autor no Ensaio): fechado e cinzento. */
-#dynamic-process-edit-form .dynamic-process-row-v1 input.dynamic-process-row-readonly-v1 {
+#dynamic-process-edit-form .dynamic-process-row-v1 input.dynamic-process-row-readonly-v1,
+#perfil-pessoal-card .dynamic-process-row-v1 input.dynamic-process-row-readonly-v1 {
   background: #e5e7eb;
   color: #6b7280;
   cursor: not-allowed;
@@ -257,14 +262,16 @@
 }
 
 /* Campo rows: nome do sub-campo em cima do campo, alinhado a esquerda (Musica | Autor | Tom). */
-#dynamic-process-edit-form .dynamic-process-row-cell-v1 {
+#dynamic-process-edit-form .dynamic-process-row-cell-v1,
+#perfil-pessoal-card .dynamic-process-row-cell-v1 {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
   min-width: 0;
 }
-#dynamic-process-edit-form .dynamic-process-row-cell-label-v1 {
+#dynamic-process-edit-form .dynamic-process-row-cell-label-v1,
+#perfil-pessoal-card .dynamic-process-row-cell-label-v1 {
   display: block;
   font-size: 12px;
   font-weight: 700;

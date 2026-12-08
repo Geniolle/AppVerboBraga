@@ -59,15 +59,18 @@ def test_record_edit_and_create_render_multiply_blocks_from_record():
     assert "function applyDynamicProcessRecordMultiplyV1(recordValues)" in quantity_source
 
 
-def test_meus_dados_multiply_uses_agenda_structure():
+def test_meus_dados_multiply_uses_row_layout():
     source = (JS_DIR / "13_meu_perfil_runtime.js").read_text(encoding="utf-8")
-    # Leitura: mesmo cartao por item do Departamento (Agenda), sem contagem por quantidade.
-    assert 'host.className = "dynamic-process-quantity-group";' in source
-    assert 'itemCardEl.className = "personal-item dynamic-process-quantity-item";' in source
-    assert "profile-quantity-readonly-v1" not in source
-    # Edicao: "+" depois dos itens, mesmas classes de linha e botoes.
-    assert "placeMultiplyToolbarV1();" in source
-    assert 'itemRowEl.className = "dynamic-process-quantity-item-row-v1";' in source
+    # Campo tipo linhas: cada item e uma linha com os campos lado a lado e "-" a direita.
+    assert 'rowEl.className = "dynamic-process-row-v1 dynamic-process-quantity-item-edit";' in source
+    assert 'cellEl.className = "dynamic-process-row-cell-v1";' in source
+    assert 'labelEl.className = "dynamic-process-row-cell-label-v1";' in source
     assert 'removeItemEl.className = "dynamic-process-row-remove-v1";' in source
+    assert 'rowEl.style.gridTemplateColumns = "repeat(" + Math.max(rowFieldMetas.length, 1) + ", minmax(0, 1fr)) 36px";' in source
+    # Leitura: uma linha por item, sem contagem por quantidade.
+    assert 'rowEl.className = "dynamic-process-quantity-readonly-row-v1";' in source
+    assert "profile-quantity-readonly-v1" not in source
+    # "+" depois dos itens.
+    assert "placeMultiplyToolbarV1();" in source
     assert 'multiplyPlusEl.className = "dynamic-process-row-add-v1";' in source
     assert 'toolbarEl.className = "dynamic-process-quantity-multiply-toolbar";' in source
