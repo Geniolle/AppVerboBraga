@@ -59,3 +59,84 @@ def test_validate_group_rejects_empty_duplicate_and_mixed_headers():
     assert svc.validate_multiply_group_v1(["custom_a", "custom_a"], header_map) != ""
     assert svc.validate_multiply_group_v1(["custom_a", "custom_c"], header_map) != ""
     assert svc.validate_multiply_group_v1(["custom_a", "custom_b"], header_map) == ""
+
+
+def _layout_group_menu():
+    from tests.test_process_fields_config_persistence_isolation_v1 import _build_session_factory, _seed_menu
+
+    session_factory = _build_session_factory()
+    _seed_menu(
+        session_factory,
+        menu_key="sessoes",
+        entity_id=2,
+        menu_config={
+            "additional_fields": [
+                {"key": "custom_h", "label": "H", "field_type": "header", "is_required": False},
+                {"key": "custom_a", "label": "A", "field_type": "text", "is_required": False},
+                {"key": "custom_b", "label": "B", "field_type": "text", "is_required": False},
+                {"key": "custom_c", "label": "C", "field_type": "text", "is_required": False},
+            ],
+            "process_visible_fields": ["custom_h", "custom_a", "custom_b", "custom_c"],
+            "process_visible_field_rows": [
+                {"field_key": "custom_a", "header_key": "custom_h"},
+                {"field_key": "custom_b", "header_key": "custom_h"},
+                {"field_key": "custom_c", "header_key": ""},
+            ],
+        },
+    )
+    return session_factory
+
+
+def _group_rule(session_factory, field_key):
+    import json as _json
+
+    from sqlalchemy import select
+
+    from appgenesis.models import SidebarMenuSetting
+
+    session = session_factory()
+    row = session.execute(select(SidebarMenuSetting).where(SidebarMenuSetting.menu_key == "sessoes")).scalar_one()
+    config = _json.loads(row.menu_config)
+    session.close()
+    return [r for r in config.get("process_quantity_fields", []) if r.get("key") == "mult_" + field_key]
+
+
+def test_layout_multiply_saves_group_of_same_header_fields():
+    from appgenesis.services.process_settings.additional_field_service import (
+        update_sidebar_menu_additional_field_layout_v1,
+    )
+
+    session_factory = _layout_group_menu()
+    session = session_factory()
+    ok, error = update_sidebar_menu_additional_field_layout_v1(
+        session=session,
+        menu_key="sessoes",
+        field_key="custom_a",
+        layout={"occupation": "multiply", "multiply_group_fields": ["custom_b"]},
+    )
+    session.close()
+
+    assert ok is True and error == ""
+    rules = _group_rule(session_factory, "custom_a")
+    assert len(rules) == 1
+    assert rules[0]["repeated_field_keys"] == ["custom_a", "custom_b"]
+    assert rules[0]["header_key"] == "custom_h"
+
+
+def test_layout_multiply_rejects_group_with_other_header():
+    from appgenesis.services.process_settings.additional_field_service import (
+        update_sidebar_menu_additional_field_layout_v1,
+    )
+
+    session_factory = _layout_group_menu()
+    session = session_factory()
+    ok, error = update_sidebar_menu_additional_field_layout_v1(
+        session=session,
+        menu_key="sessoes",
+        field_key="custom_a",
+        layout={"occupation": "multiply", "multiply_group_fields": ["custom_c"]},
+    )
+    session.close()
+
+    assert ok is False
+    assert "mesmo cabeçalho" in error

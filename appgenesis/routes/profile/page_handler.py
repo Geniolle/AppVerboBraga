@@ -860,6 +860,14 @@ def new_user_page(
     if settings_edit_data is not None:
         # Campos do processo: Owner, ou a entidade que criou o menu (dona da linha), pode configurar.
         # Layout por campo (Configuracao dos campos): mapa key -> opcoes, usado no editor da linha.
+        _header_map_v1 = settings_edit_data.get("process_visible_field_header_map") or {}
+        _group_by_owner_v1 = {
+            str(rule.get("key") or "").strip().lower(): [
+                str(k or "").strip().lower() for k in (rule.get("repeated_field_keys") or [])
+            ]
+            for rule in (settings_edit_data.get("process_quantity_fields") or [])
+            if isinstance(rule, dict) and str(rule.get("mode") or "") == "multiply"
+        }
         settings_edit_data["process_field_layout_map"] = {
             str(item.get("key") or ""): {
                 "field_type": str(item.get("field_type") or ""),
@@ -869,6 +877,11 @@ def new_user_page(
                 "state_after": bool(item.get("state_after")),
                 "keep_order": bool(item.get("keep_order")),
                 "auto_fill": str(item.get("auto_fill") or ""),
+                "header_key": str(_header_map_v1.get(str(item.get("key") or "")) or ""),
+                "multiply_group_fields": [
+                    k for k in _group_by_owner_v1.get("mult_" + str(item.get("key") or "").strip().lower(), [])
+                    if k != str(item.get("key") or "").strip().lower()
+                ],
             }
             for item in (settings_edit_data.get("process_additional_fields") or [])
             if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") != "header"

@@ -179,6 +179,52 @@
     });
   }
 
+  // Grupo Multiplicar: campos extra com o mesmo cabecalho do campo (so aparece com Ocupacao = Multiplicar).
+  function sincronizarGrupoMultiplicarV1(elements, entry) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return;
+    }
+    const key = elements.layoutFieldKey.value;
+    if (entry) {
+      wrap.dataset.headerKey = String(entry.header_key || "");
+      wrap.dataset.fieldKey = key;
+    }
+    const header = wrap.dataset.headerKey || "";
+    const selected = new Set(entry && Array.isArray(entry.multiply_group_fields) ? entry.multiply_group_fields : []);
+    wrap.style.display = elements.layoutOccupation.value === "multiply" ? "" : "none";
+    wrap.querySelectorAll("[data-process-field-layout-group-option]").forEach(function (label) {
+      const checkbox = label.querySelector("input[type=checkbox]");
+      const mesmoCabecalho = Boolean(header) && label.dataset.headerKey === header && label.dataset.fieldKey !== wrap.dataset.fieldKey;
+      label.style.display = mesmoCabecalho ? "" : "none";
+      if (entry) {
+        checkbox.checked = mesmoCabecalho && selected.has(label.dataset.fieldKey);
+      }
+    });
+  }
+
+  // Restaura os campos marcados do grupo (sem filtrar por cabecalho: o campo ainda nao foi reselecionado).
+  function restaurarGrupoMultiplicarV1(elements, selectedKeys) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return;
+    }
+    const selected = new Set(selectedKeys || []);
+    wrap.querySelectorAll("input[type=checkbox]").forEach(function (cb) {
+      cb.checked = selected.has(cb.value);
+    });
+  }
+
+  function lerGrupoMultiplicarV1(elements) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return [];
+    }
+    return Array.from(wrap.querySelectorAll("input[type=checkbox]:checked")).map(function (cb) {
+      return cb.value;
+    });
+  }
+
   function sincronizarLayoutEditor_v7(elements) {
     if (!elements || !elements.layoutWrap || !elements.editorKey) {
       return;
@@ -200,6 +246,13 @@
     elements.layoutAutoFill.value = entry ? entry.auto_fill || "" : "";
     elements.layoutAllowNegative.checked = Boolean(entry && entry.allow_negative);
     elements.layoutKeepOrder.checked = Boolean(entry && entry.keep_order);
+    if (!elements.layoutOccupation.dataset.grupoMultiplicarV1) {
+      elements.layoutOccupation.dataset.grupoMultiplicarV1 = "1";
+      elements.layoutOccupation.addEventListener("change", function () {
+        sincronizarGrupoMultiplicarV1(elements, null);
+      });
+    }
+    sincronizarGrupoMultiplicarV1(elements, entry);
   }
 
   function capturarLayoutV7(elements) {
@@ -209,7 +262,8 @@
       rowSize: elements.layoutRowSize.value,
       autoFill: elements.layoutAutoFill.value,
       allowNegative: elements.layoutAllowNegative.checked,
-      keepOrder: elements.layoutKeepOrder.checked
+      keepOrder: elements.layoutKeepOrder.checked,
+      multiplyGroup: lerGrupoMultiplicarV1(elements)
     };
   }
 
@@ -227,6 +281,7 @@
     elements.layoutAutoFill.value = layout.autoFill;
     elements.layoutAllowNegative.checked = layout.allowNegative;
     elements.layoutKeepOrder.checked = layout.keepOrder;
+    restaurarGrupoMultiplicarV1(elements, layout.multiplyGroup || []);
   }
 
   function elementosMinimosValidos_v7(elements) {
