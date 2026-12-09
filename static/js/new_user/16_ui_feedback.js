@@ -192,8 +192,9 @@ if (document.readyState === "loading") {
   const hasProfileSectionInUrl = new URL(window.location.href).searchParams.has("profile_section");
   if (hasProfileSectionInUrl) {
     // Espera o estado inicial assentar (leitura) antes de revelar: o HTML do servidor pode pintar em edicao por instantes.
+    // 320 ms cobre a ultima passagem da visibilidade dos campos (250 ms em 15_meu_perfil_sections.js).
     document.addEventListener("appgenesis:profile-section-restored", () => {
-      window.setTimeout(() => window.requestAnimationFrame(markReady), 1000);
+      window.setTimeout(() => window.requestAnimationFrame(markReady), 320);
     }, { once: true });
   } else {
     window.setTimeout(markReady, 260);
