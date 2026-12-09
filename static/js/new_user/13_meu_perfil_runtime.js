@@ -680,10 +680,7 @@ function applySubsequentToNewMultiplyHostsV1() {
       host.dataset.profileSubsequentHiddenV1 = "1";
     }
 
-    const titleEl = document.createElement("div");
-    titleEl.className = "dynamic-process-quantity-title";
-    titleEl.textContent = rule.label || rule.itemLabel || "Itens";
-    host.appendChild(titleEl);
+    // Sem titulo do bloco: o rotulo de cada campo ja mostra o nome (igual ao modo edicao).
 
     const rowFieldMetas = rule.repeatedFieldKeys.map((fieldKey) => {
       const cleanFieldKey = normalizeMenuKey(fieldKey);
