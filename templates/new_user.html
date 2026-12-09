@@ -589,6 +589,7 @@
         {% if _first_paint_section %}
         <style>
           #perfil-pessoal-card:not(.profile-ready) { visibility: visible; }
+          #perfil-pessoal-card:not(.profile-ready) > .alert { display: none; }
           #perfil-pessoal-card:not(.profile-ready) [data-profile-section-pane]:not([data-profile-section-pane="{{ _first_paint_section.key }}"]) { display: none; }
         </style>
         {% endif %}

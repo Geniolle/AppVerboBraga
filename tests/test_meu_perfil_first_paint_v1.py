@@ -39,6 +39,8 @@ def test_template_paints_requested_profile_section_without_waiting_for_js() -> N
 
     assert '{% set _first_paint_section = (profile_personal_sections | selectattr("key", "equalto"' in html_text
     assert "#perfil-pessoal-card:not(.profile-ready) { visibility: visible; }" in html_text
+    # O JS remove o alerta antes de revelar; no primeiro frame ele so causaria um salto.
+    assert "#perfil-pessoal-card:not(.profile-ready) > .alert { display: none; }" in html_text
     assert (
         '#perfil-pessoal-card:not(.profile-ready) [data-profile-section-pane]'
         ':not([data-profile-section-pane="{{ _first_paint_section.key }}"]) { display: none; }'
