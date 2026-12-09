@@ -692,6 +692,11 @@ body {
   grid-template-columns: 1fr;
 }
 
+/* Espaço entre o título "O que fazemos" e os cards (só nesse caso). */
+h3 + .vb-cultos {
+  margin-top: 24px;
+}
+
 .vb-culto {
   padding: 36px;
   border-radius: var(--vb-radius);
