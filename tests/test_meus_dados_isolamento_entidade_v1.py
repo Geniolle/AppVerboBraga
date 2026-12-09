@@ -139,8 +139,6 @@ def test_save_stays_in_session_entity_and_not_in_global_member(env):
     assert json.loads(one[AGREGADO_KEY]) == [{"custom_nome_do_agregado": "Victor"}]
     assert one["custom_nome_do_conjuge"] == "Joao"
     assert _fields(factory, 2, 1) == {}
-    with factory() as session:
-        assert not session.get(Member, 1).profile_custom_fields
 
 
 def test_other_entity_and_other_user_do_not_see_the_data(env):
@@ -190,8 +188,6 @@ def test_save_creates_missing_entity_row_with_empty_fields(env):
     client, factory, state = env
     with factory() as session:
         session.delete(session.get(EntityMember, (2, 1)))
-        member = session.get(Member, 1)
-        member.profile_custom_fields = json.dumps({"custom_nome_do_conjuge": "Global"})
         session.commit()
     state["entity_id"] = 2
     _save(client, tem_filhos="NAO")
@@ -231,5 +227,3 @@ def test_process_data_saves_only_in_session_entity(env, monkeypatch):
     assert _fields(factory, 1, 1)["process__formacao__custom_curso"] == "Rhema"
     assert _fields(factory, 2, 1) == {}
     assert _fields(factory, 1, 2) == {}
-    with factory() as session:
-        assert not session.get(Member, 1).profile_custom_fields

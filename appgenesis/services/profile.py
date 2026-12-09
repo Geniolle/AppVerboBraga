@@ -1609,7 +1609,6 @@ def get_user_personal_data(
             Member.training_escola_ministerial,
             Member.training_escola_missoes,
             Member.training_outros,
-            Member.profile_custom_fields,
             Member.member_status,
             User.account_status,
             Member.is_collaborator,
