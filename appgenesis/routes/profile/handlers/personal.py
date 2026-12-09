@@ -582,6 +582,12 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
                 if str(field_key or "").strip()
             }
 
+            # Bloco Multiplicar oculto por Campos Subsequentes (ex.: Tem filhos = Nao): apaga os itens,
+            # como os campos simples ocultos (conjuge).
+            if allowed_repeated_fields & hidden_meu_perfil_targets:
+                updated_quantity_values.pop(storage_key, None)
+                continue
+
             try:
                 max_quantity_items = int(str(quantity_rule.get("max_items") or "1").strip())
             except (TypeError, ValueError):
