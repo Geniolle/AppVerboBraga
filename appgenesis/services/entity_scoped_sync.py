@@ -32,13 +32,19 @@ PERSONAL_FIELDS = (
 )
 
 
-def _copy_personal_fields(entity_member: EntityMember, member: Member) -> None:
+def _copy_personal_fields(entity_member: EntityMember, member: Member, *, copy_custom_fields: bool = True) -> None:
     """Copia os dados pessoais de members para a pessoa desta entidade (fatia D).
 
     profile_custom_fields: members guarda texto JSON; entity_members guarda JSONB (dict).
+    copy_custom_fields=False: os campos de Meus dados (ex.: conjuge, agregado) sao da pessoa NESTA
+    entidade; a linha global members pode ter dados de outra entidade e nao os pode trazer.
     """
     for field_name in PERSONAL_FIELDS:
         setattr(entity_member, field_name, getattr(member, field_name))
+    if not copy_custom_fields:
+        if entity_member.profile_custom_fields is None:
+            entity_member.profile_custom_fields = {}
+        return
     raw_custom = member.profile_custom_fields
     try:
         parsed_custom = json.loads(raw_custom) if isinstance(raw_custom, str) and raw_custom.strip() else {}
@@ -108,14 +114,23 @@ def sync_entity_scoped_account(
                 email=clean_email,
                 primary_phone=member.primary_phone,
             )
-            _copy_personal_fields(entity_member, member)
+            # Pessoa nova nesta entidade: copia os campos de Meus dados so se ela nao tem outra entidade
+            # (dados legados sao dela aqui); senao a linha global traria dados de outra entidade.
+            has_other_entity_row = session.scalar(
+                select(EntityMember.entity_id).where(
+                    EntityMember.legacy_member_id == int(member.id),
+                    EntityMember.entity_id != entity_id,
+                ).limit(1)
+            ) is not None
+            _copy_personal_fields(entity_member, member, copy_custom_fields=not has_other_entity_row)
             session.add(entity_member)
             session.flush()
         else:
             entity_member.legacy_member_id = int(member.id)
             entity_member.full_name = str(member.full_name or entity_member.full_name or "")
             entity_member.primary_phone = member.primary_phone
-            _copy_personal_fields(entity_member, member)
+            # Conta atualizada: os campos de Meus dados desta entidade ficam como estao.
+            _copy_personal_fields(entity_member, member, copy_custom_fields=False)
 
         entity_user = session.scalar(
             select(EntityUser).where(

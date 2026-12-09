@@ -34,3 +34,12 @@ def test_readonly_multiply_empty_shows_dash_row_like_simple_field() -> None:
 
     assert "const values = storedValues.length ? storedValues : [{}];" in runtime_text
     assert 's registados."' not in runtime_text
+
+
+def test_new_multiply_hosts_apply_subsequent_rules_immediately() -> None:
+    runtime_text = (JS_DIR / "13_meu_perfil_runtime.js").read_text(encoding="utf-8")
+    sections_text = (JS_DIR / "15_meu_perfil_sections.js").read_text(encoding="utf-8")
+
+    # Sem frame com o bloco visivel: leitura e edicao aplicam a regra logo apos criar o bloco.
+    assert "window.applyMeuPerfilSubsequentVisibilityV1 = applyMeuPerfilSubsequentVisibilityV1;" in sections_text
+    assert runtime_text.count("applySubsequentToNewMultiplyHostsV1();") == 2

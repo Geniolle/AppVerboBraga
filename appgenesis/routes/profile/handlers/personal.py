@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from typing import Any
 from fastapi import (
     Request,
@@ -29,6 +31,7 @@ from appgenesis.services.profile_photo import (
     save_profile_photo_upload,
 )
 from appgenesis.services.entity_scoped_sync import mirror_member_to_entity, resolve_profile_entity_id
+from appgenesis.repositories.entity_scoped_reads import get_entity_member_for_legacy
 from appgenesis.services.session import get_session_entity_id
 from appgenesis.services.profile import (
     mirror_meu_perfil_custom_fields_to_member_columns,
@@ -435,7 +438,19 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
         )
         active_custom_keys_set = set(active_custom_keys)
 
-        existing_profile_fields = parse_member_profile_fields(member.profile_custom_fields)
+        # Base da gravacao = dados da pessoa NA entidade da sessao (entity_members), nunca a linha
+        # global members: essa pode trazer campos (ex.: agregado) gravados noutra entidade.
+        write_entity_id = resolve_profile_entity_id(session, int(member.id), get_session_entity_id(request))
+        write_entity_member = (
+            get_entity_member_for_legacy(session, int(write_entity_id), int(member.id))
+            if write_entity_id is not None
+            else None
+        )
+        existing_profile_fields = (
+            parse_member_profile_fields(json.dumps(write_entity_member.profile_custom_fields or {}))
+            if write_entity_member is not None
+            else parse_member_profile_fields(member.profile_custom_fields)
+        )
         existing_custom_fields = {
             key: value
             for key, value in existing_profile_fields.items()
@@ -648,7 +663,6 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             member.whatsapp_last_message_id = None
 
         # Dupla escrita (transicao): a entidade lida pelo Meus dados recebe os mesmos dados.
-        write_entity_id = resolve_profile_entity_id(session, int(member.id), get_session_entity_id(request))
         if write_entity_id is not None:
             mirror_member_to_entity(session, member, write_entity_id, previous_login_email, clean_login_email)
 
