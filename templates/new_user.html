@@ -223,7 +223,7 @@
           </div>
         </section>
 
-        <section id="suporte-card" class="support-casos-wrap support-scope" data-menu-scope="administrativo,servicos_e_suporte" {% if initial_menu not in ['administrativo', 'servicos_e_suporte'] or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
+        <section id="suporte-card" class="support-casos-wrap support-scope" data-menu-scope="servicos_e_suporte" {% if initial_menu != 'servicos_e_suporte' or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
           {% macro support_casos_table(rows) %}
           <div class="admin-subprocess-table-wrap-v1">
             <table class="admin-subprocess-table-v1">
@@ -262,7 +262,6 @@
               <label for="support-new-toggle" class="admin-subprocess-inline-create-btn-v1 support-new-btn" title="Nova solicitação" aria-label="Nova solicitação"><span class="admin-subprocess-inline-create-icon-v1" aria-hidden="true">+</span><span>Nova solicitação</span></label>
             </div>
             <form method="post" action="/users/support/tickets" class="profile-edit-form support-new-form">
-              <input type="hidden" name="return_menu" value="{{ initial_menu }}">
               <label>Assunto <input type="text" name="subject" maxlength="200" required></label>
               <label>Categoria
                 <select name="category" required>
@@ -381,7 +380,7 @@
           {% endif %}
         </section>
 
-        <section id="suporte-discussao-card" class="card entity-panel-card support-scope" data-menu-scope="administrativo,servicos_e_suporte" {% if not ((initial_menu == 'servicos_e_suporte' and initial_menu_target == '#suporte-discussao-card') or (initial_menu == 'administrativo' and initial_menu_target == '#suporte-card' and support_selected_ticket)) %}style="display: none;"{% endif %}>
+        <section id="suporte-discussao-card" class="card entity-panel-card support-scope" data-menu-scope="servicos_e_suporte" {% if not (initial_menu == 'servicos_e_suporte' and initial_menu_target == '#suporte-discussao-card') %}style="display: none;"{% endif %}>
           {% if initial_menu_target == '#suporte-discussao-card' %}
           {% if support_success %}<p class="profile-success">{{ support_success }}</p>{% endif %}
           {% if support_error %}<p class="profile-error">{{ support_error }}</p>{% endif %}
@@ -415,14 +414,12 @@
             <p>Solicitação resolvida. Confirme até {{ support_selected_ticket.deadline_label }} ou responda para continuar.</p>
             <div class="support-resolved-actions">
               <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/confirm" class="profile-edit-form">
-                <input type="hidden" name="return_menu" value="{{ initial_menu }}">
                 <button type="submit" class="action-btn">Confirmar</button>
               </form>
               <label for="support-reply-toggle" class="action-btn-cancel support-reply-btn">Responder</label>
             </div>
           </div>
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/messages" class="profile-edit-form support-reply-form support-reply-collapsed">
-            <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Responder <textarea name="body" rows="3" maxlength="5000" required></textarea></label>
             <div class="form-action-row">
               <button type="submit" class="action-btn">Enviar</button>
@@ -431,7 +428,6 @@
           </form>
           {% else %}
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/messages" class="profile-edit-form">
-            <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Responder <textarea name="body" rows="3" maxlength="5000" required></textarea></label>
             <div class="form-action-row">
               <button type="submit" class="action-btn">Enviar</button>
@@ -441,7 +437,6 @@
           {% endif %}
           {% if support_is_owner %}
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/status" class="profile-edit-form">
-            <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Estado
               <select name="status">
                 {% for value, label in support_status_options %}<option value="{{ value }}"{% if value == support_selected_ticket.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
