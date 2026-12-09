@@ -1429,7 +1429,9 @@ def new_user_page(
             and clean_menu_key in {"administrativo", ESTRUTURAS_MENU_KEY_V1}
             and _normalize_card_target_v1(initial_menu_target) == "#settings-menu-edit-card"
         )
-        if not preserve_explicit_editor_target_v1 and not (
+        # Meus dados usa sempre #perfil-pessoal-card: as abas apontam para o card generico de processo,
+        # que pintaria "Processo" no first paint e esconderia o cartao de Meus dados.
+        if not preserve_explicit_editor_target_v1 and clean_menu_key != MENU_MEU_PERFIL_KEY and not (
             clean_menu_key == "perfil_de_autorizacao"
             and _normalize_authorization_profile_target_v1(initial_menu_target)
         ):
