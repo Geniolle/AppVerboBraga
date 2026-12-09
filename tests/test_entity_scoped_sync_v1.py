@@ -133,10 +133,10 @@ def test_personal_fields_are_copied_per_entity(db):
         assert row.training_ebvv is True
 
 
-def test_profile_custom_fields_are_copied_as_dict_when_entity_row_is_created(db):
+def test_new_entity_row_starts_with_empty_meus_dados_fields(db):
     import json
 
-    # Pessoa legada so com esta entidade: os campos de Meus dados sao dela aqui e sao copiados.
+    # Fonte unica entity_members: a linha nova nunca traz campos da linha global members.
     member = Member(full_name="campos", primary_phone="+351900000000", email="campos@x.pt")
     member.profile_custom_fields = json.dumps({"custom_turma": "Infantil"})
     db.add(member)
@@ -147,7 +147,7 @@ def test_profile_custom_fields_are_copied_as_dict_when_entity_row_is_created(db)
     db.flush()
 
     row = db.get(EntityMember, (1, 1))
-    assert row.profile_custom_fields == {"custom_turma": "Infantil"}
+    assert row.profile_custom_fields == {}
 
 
 def test_account_sync_keeps_meus_dados_fields_of_each_entity(db):

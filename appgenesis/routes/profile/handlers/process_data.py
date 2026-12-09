@@ -27,6 +27,7 @@ from appgenesis.services.process_records_service import (
     update_process_record,
 )
 from appgenesis.services.access_filter import object_field_levels_v1
+from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
 from appgenesis.menu_settings import (
     get_sidebar_menu_settings,
     resolve_menu_key_alias,
@@ -41,9 +42,9 @@ from appgenesis.services.profile import (
     build_menu_process_quantity_storage_key,
     filter_process_fields_by_hidden_targets,
     get_hidden_process_targets_from_rules,
-    parse_member_profile_fields,
+    read_entity_profile_fields,
     parse_menu_process_records,
-    serialize_member_profile_fields,
+    write_entity_profile_fields,
     serialize_menu_process_records,
     parse_menu_process_quantity_values,
     serialize_menu_process_quantity_values,
@@ -637,7 +638,18 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 "auto_fill": str(raw_option.get("auto_fill") or "").strip().lower(),
             }
 
-        existing_profile_fields = parse_member_profile_fields(member.profile_custom_fields)
+        # Fonte unica: dados do utilizador NA entidade da sessao (entity_members), nunca a linha global.
+        profile_entity_member = get_or_create_profile_entity_member(
+            session, member, get_session_entity_id(request)
+        )
+        if profile_entity_member is None:
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(submitted_form, menu=clean_menu_key,
+                    profile_error="Sem entidade associada ao utilizador.",
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+        existing_profile_fields = read_entity_profile_fields(profile_entity_member)
         records_storage_key = build_menu_process_records_storage_key(clean_menu_key)
         existing_records = (
             parse_menu_process_records(existing_profile_fields.get(records_storage_key))
@@ -789,7 +801,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 if quantity_storage_key:
                     existing_profile_fields.pop(quantity_storage_key, None)
 
-            member.profile_custom_fields = serialize_member_profile_fields(existing_profile_fields)
+            write_entity_profile_fields(profile_entity_member, existing_profile_fields)
             try:
                 session.commit()
             except IntegrityError:
@@ -851,7 +863,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 else:
                     existing_profile_fields.pop(records_storage_key, None)
 
-            member.profile_custom_fields = serialize_member_profile_fields(existing_profile_fields)
+            write_entity_profile_fields(profile_entity_member, existing_profile_fields)
             try:
                 session.commit()
             except IntegrityError:
@@ -1068,7 +1080,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 else:
                     existing_profile_fields.pop(records_storage_key, None)
 
-        member.profile_custom_fields = serialize_member_profile_fields(existing_profile_fields)
+        write_entity_profile_fields(profile_entity_member, existing_profile_fields)
         try:
             session.commit()
         except IntegrityError:

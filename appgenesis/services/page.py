@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-
 from datetime import date
 from typing import Any
 from urllib.parse import urlencode
@@ -53,6 +51,7 @@ from appgenesis.services.user_system import (
     normalize_user_system_type_v1,
 )
 from appgenesis.services.profile import (
+    read_entity_profile_fields,
     build_menu_process_records_storage_key,
     build_menu_process_field_storage_key,
     build_menu_process_quantity_storage_key,
@@ -62,7 +61,6 @@ from appgenesis.services.profile import (
     resolve_field_list_options_v1,
     parse_menu_process_records,
     parse_menu_process_quantity_values,
-    parse_member_profile_fields,
 )
 from appgenesis.domains.meu_perfil.visibility import apply_meu_perfil_subsequent_visibility_v2
 
@@ -355,7 +353,7 @@ def _resolve_actor_menu_process_maps(
 ) -> dict[str, Any]:
     actor_profile_fields: dict[str, str] = {}
     if actor_user_id is not None:
-        # Dados da pessoa na entidade selecionada (entity_members), com fallback legado.
+        # Dados da pessoa na entidade selecionada (entity_members).
         actor_legacy_member_id = session.scalar(
             select(User.member_id).where(User.id == actor_user_id).limit(1)
         )
@@ -374,18 +372,8 @@ def _resolve_actor_menu_process_maps(
             if actor_entity_id is not None
             else None
         )
-        if actor_entity_member is not None:
-            actor_profile_fields = parse_member_profile_fields(
-                json.dumps(actor_entity_member.profile_custom_fields or {})
-            )
-        else:
-            raw_profile_fields = session.execute(
-                select(Member.profile_custom_fields)
-               .join(User, User.member_id == Member.id)
-               .where(User.id == actor_user_id)
-               .limit(1)
-            ).scalar_one_or_none()
-            actor_profile_fields = parse_member_profile_fields(raw_profile_fields)
+        # Fonte unica: so a pessoa nesta entidade; sem linha, nada (nunca a linha global members).
+        actor_profile_fields = read_entity_profile_fields(actor_entity_member)
     menu_process_values_map: dict[str, dict[str, str]] = {}
     menu_process_history_map: dict[str, list[dict[str, Any]]] = {}
     menu_process_quantity_values_map: dict[str, dict[str, list[dict[str, str]]]] = {}

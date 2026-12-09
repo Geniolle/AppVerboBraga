@@ -10,8 +10,6 @@ Chamado por ensure_user_for_member (ponto unico de criacao/atualizacao de conta 
 
 from __future__ import annotations
 
-import json
-
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -32,25 +30,16 @@ PERSONAL_FIELDS = (
 )
 
 
-def _copy_personal_fields(entity_member: EntityMember, member: Member, *, copy_custom_fields: bool = True) -> None:
-    """Copia os dados pessoais de members para a pessoa desta entidade (fatia D).
+def _copy_personal_fields(entity_member: EntityMember, member: Member) -> None:
+    """Copia as colunas pessoais basicas de members para a pessoa desta entidade (fatia D).
 
-    profile_custom_fields: members guarda texto JSON; entity_members guarda JSONB (dict).
-    copy_custom_fields=False: os campos de Meus dados (ex.: conjuge, agregado) sao da pessoa NESTA
-    entidade; a linha global members pode ter dados de outra entidade e nao os pode trazer.
+    profile_custom_fields (Meus dados, processos do utilizador) NAO e copiado: vive so em
+    entity_members, por entidade. A linha global members pode ter dados de outra entidade.
     """
     for field_name in PERSONAL_FIELDS:
         setattr(entity_member, field_name, getattr(member, field_name))
-    if not copy_custom_fields:
-        if entity_member.profile_custom_fields is None:
-            entity_member.profile_custom_fields = {}
-        return
-    raw_custom = member.profile_custom_fields
-    try:
-        parsed_custom = json.loads(raw_custom) if isinstance(raw_custom, str) and raw_custom.strip() else {}
-    except json.JSONDecodeError:
-        parsed_custom = {}
-    entity_member.profile_custom_fields = parsed_custom if isinstance(parsed_custom, dict) else {}
+    if entity_member.profile_custom_fields is None:
+        entity_member.profile_custom_fields = {}
 
 
 def next_entity_id(session: Session, entity_id: int, table_name: str) -> int:
@@ -114,23 +103,14 @@ def sync_entity_scoped_account(
                 email=clean_email,
                 primary_phone=member.primary_phone,
             )
-            # Pessoa nova nesta entidade: copia os campos de Meus dados so se ela nao tem outra entidade
-            # (dados legados sao dela aqui); senao a linha global traria dados de outra entidade.
-            has_other_entity_row = session.scalar(
-                select(EntityMember.entity_id).where(
-                    EntityMember.legacy_member_id == int(member.id),
-                    EntityMember.entity_id != entity_id,
-                ).limit(1)
-            ) is not None
-            _copy_personal_fields(entity_member, member, copy_custom_fields=not has_other_entity_row)
+            _copy_personal_fields(entity_member, member)
             session.add(entity_member)
             session.flush()
         else:
             entity_member.legacy_member_id = int(member.id)
             entity_member.full_name = str(member.full_name or entity_member.full_name or "")
             entity_member.primary_phone = member.primary_phone
-            # Conta atualizada: os campos de Meus dados desta entidade ficam como estao.
-            _copy_personal_fields(entity_member, member, copy_custom_fields=False)
+            _copy_personal_fields(entity_member, member)
 
         entity_user = session.scalar(
             select(EntityUser).where(
@@ -182,7 +162,7 @@ def mirror_member_to_entity(
     entity_id: int,
     old_login_email: str,
     new_login_email: str,
-) -> None:
+) -> EntityMember:
     """Dupla escrita de "Meus dados" (transicao): grava SO na pessoa desta entidade.
 
     Outras entidades do mesmo utilizador mantem os seus proprios dados (regra 5).
@@ -198,6 +178,7 @@ def mirror_member_to_entity(
             entity_id=int(entity_id),
             id=next_entity_id(session, int(entity_id), "entity_members"),
             legacy_member_id=int(member.id),
+            profile_custom_fields={},
         )
         session.add(entity_member)
 
@@ -218,3 +199,39 @@ def mirror_member_to_entity(
     if entity_user is not None and clean_new:
         entity_user.login_email = clean_new
     session.flush()
+    return entity_member
+
+
+def get_or_create_profile_entity_member(
+    session: Session,
+    member: Member,
+    selected_entity_id: int | None,
+) -> EntityMember | None:
+    """Pessoa na entidade da sessao: fonte unica dos dados de Meus dados e dos processos do utilizador.
+
+    Sem linha na entidade, cria-a com os campos vazios (nunca traz dados da linha global members).
+    Sem entidade (pessoa sem vinculo), devolve None.
+    """
+    entity_id = resolve_profile_entity_id(session, int(member.id), selected_entity_id)
+    if entity_id is None:
+        return None
+    entity_member = session.scalar(
+        select(EntityMember).where(
+            EntityMember.entity_id == int(entity_id),
+            EntityMember.legacy_member_id == int(member.id),
+        )
+    )
+    if entity_member is None:
+        entity_member = EntityMember(
+            entity_id=int(entity_id),
+            id=next_entity_id(session, int(entity_id), "entity_members"),
+            legacy_member_id=int(member.id),
+            full_name=str(member.full_name or ""),
+            email=str(member.email or "").strip().lower() or None,
+            primary_phone=member.primary_phone,
+            profile_custom_fields={},
+        )
+        _copy_personal_fields(entity_member, member)
+        session.add(entity_member)
+        session.flush()
+    return entity_member

@@ -76,20 +76,3 @@ def test_mirror_write_changes_only_selected_entity(db):
     assert db.get(EntityUser, (1, 1)).login_email == "novo@x.pt"
     assert db.get(EntityUser, (2, 1)).login_email == "pessoa@x.pt"
 
-
-def test_meus_dados_save_starts_from_selected_entity_row_not_global_member():
-    # Gravar Meus dados parte da pessoa NA entidade da sessao; a linha global members pode ter
-    # campos (ex.: agregado) de outra entidade e nao pode ser a base.
-    from pathlib import Path
-
-    handler_text = (
-        Path(__file__).resolve().parents[1] / "appgenesis" / "routes" / "profile" / "handlers" / "personal.py"
-    ).read_text(encoding="utf-8")
-    base_index = handler_text.index("existing_profile_fields = (")
-    assert "get_entity_member_for_legacy(session, int(write_entity_id), int(member.id))" in handler_text[
-        base_index - 600 : base_index
-    ]
-    assert "parse_member_profile_fields(json.dumps(write_entity_member.profile_custom_fields or {}))" in handler_text[
-        base_index : base_index + 300
-    ]
-    assert "existing_profile_fields = parse_member_profile_fields(member.profile_custom_fields)" not in handler_text

@@ -1542,19 +1542,37 @@ PERSONAL_OVERLAY_FIELDS = (
 )
 
 
+def read_entity_profile_fields(entity_member: EntityMember | None) -> dict[str, str]:
+    """Campos de Meus dados/processos da pessoa nesta entidade (fonte unica: entity_members)."""
+    if entity_member is None:
+        return {}
+    return parse_member_profile_fields(json.dumps(entity_member.profile_custom_fields or {}))
+
+
+def write_entity_profile_fields(entity_member: EntityMember, values: dict[str, str]) -> None:
+    serialized = serialize_member_profile_fields(values)
+    entity_member.profile_custom_fields = json.loads(serialized) if serialized else {}
+
+
 def _overlay_entity_personal_row(session: Session, row: Any, selected_entity_id: int | None) -> Any:
-    """Dados pessoais da entidade selecionada (entity_members). Sem vinculo, mantem os dados legados."""
+    """Dados pessoais da entidade selecionada (entity_members).
+
+    Sem linha na entidade, as colunas basicas vem da linha legada, mas os campos de Meus dados
+    ficam vazios: nunca se mostram dados da linha global members (podem ser de outra entidade).
+    """
     entity_id = resolve_profile_entity_id(session, int(row.id), selected_entity_id)
-    if entity_id is None:
-        return row
-    entity_member = session.scalar(
-        select(EntityMember).where(
-            EntityMember.entity_id == int(entity_id),
-            EntityMember.legacy_member_id == int(row.id),
+    entity_member = (
+        session.scalar(
+            select(EntityMember).where(
+                EntityMember.entity_id == int(entity_id),
+                EntityMember.legacy_member_id == int(row.id),
+            )
         )
+        if entity_id is not None
+        else None
     )
     if entity_member is None:
-        return row
+        return SimpleNamespace(**{**row._asdict(), "profile_custom_fields": "{}"})
     values = row._asdict()
     for field_name in PERSONAL_OVERLAY_FIELDS:
         values[field_name] = getattr(entity_member, field_name)
@@ -1776,18 +1794,7 @@ __all__ = [
     "format_optional_date_pt",
     "parse_optional_date_pt",
     "get_user_personal_data",
+    "read_entity_profile_fields",
+    "write_entity_profile_fields",
 ]
 
-
-def migrate_meu_perfil_gender_to_custom_field(session: Session) -> int:
-    """Copia members.gender para custom_genero (só quando o campo adicional está vazio)."""
-    changed = 0
-    for member in session.execute(select(Member)).scalars():
-        values = parse_member_profile_fields(member.profile_custom_fields)
-        gender_value = str(member.gender or "").strip()
-        if gender_value and not values.get(MEU_PERFIL_CUSTOM_GENDER_KEY):
-            values[MEU_PERFIL_CUSTOM_GENDER_KEY] = gender_value
-            member.profile_custom_fields = serialize_member_profile_fields(values)
-            changed += 1
-    session.commit()
-    return changed
