@@ -199,6 +199,12 @@ if (document.readyState === "loading") {
         revealAfterRestore();
       } else {
         document.addEventListener("appgenesis:profile-section-restored", revealAfterRestore, { once: true });
+        // O restauro pode correr noutro ouvinte do mesmo DOMContentLoaded, depois deste.
+        window.setTimeout(() => {
+          if (document.documentElement.dataset.profileSectionRestoredV1 === "1") {
+            revealAfterRestore();
+          }
+        }, 0);
       }
     };
     if (document.readyState === "loading") {
