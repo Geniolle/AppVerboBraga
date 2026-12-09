@@ -15,6 +15,9 @@ from pathlib import Path
 
 COL_TIPO = "TIPO DE AGENDAMENTO"
 COL_DATA = "DATA DO AGENDAMENTO"
+COL_ORGANIZADOR = "ORGANIZADOR"
+# Organizadores (sem espaços, maiúsculas) cuja próxima data sai no JSON público, qualquer tipo de agendamento.
+ORGANIZADORES_DESTAQUE = ("D.CENTRODECURA",)
 TIPO_EVENTO = "EVENTO"
 # Só estes campos vão para o JSON público (sem IDUSER, morada, detalhes).
 CAMPOS_PUBLICOS = ("TÍTULO DA AGENDA", "DATA DO AGENDAMENTO", "HORA DE INÍCIO", "HORA DE FIM", "LOCALIZAÇÃO", "ID_DA_IMAGEM")
@@ -53,6 +56,50 @@ def filtrar_eventos_do_mes(linhas: list[list[str]], hoje: date) -> list[dict]:
         linha_dict = dict(zip(cabecalho, linha))
         resultado.append({c: linha_dict.get(c, "") for c in CAMPOS_PUBLICOS} | {"data": data.isoformat()})
     return sorted(resultado, key=lambda r: r["data"])
+
+
+def normalizar_organizador(valor: str) -> str:
+    """'D. CENTRO DE CURA' e 'D. CENTRODECURA' dão o mesmo valor."""
+    return "".join((valor or "").split()).upper()
+
+
+def proximas_por_organizador(linhas: list[list[str]], hoje: date) -> dict[str, dict]:
+    """Para cada organizador em ORGANIZADORES_DESTAQUE, a linha mais próxima com data >= `hoje`.
+
+    Só datas e horas: o título e os detalhes podem ser internos (reuniões, testes).
+    """
+    if not linhas:
+        return {}
+    cabecalho = [c.strip() for c in linhas[0]]
+    indice = {nome: i for i, nome in enumerate(cabecalho)}
+    i_org = cabecalho.index(COL_ORGANIZADOR)
+    i_data = cabecalho.index(COL_DATA)
+
+    def campo(linha: list[str], nome: str) -> str:
+        i = indice.get(nome)
+        return linha[i].strip() if i is not None and i < len(linha) else ""
+
+    resultado: dict[str, dict] = {}
+    for linha in linhas[1:]:
+        if len(linha) <= max(i_org, i_data):
+            continue
+        organizador = normalizar_organizador(linha[i_org])
+        if organizador not in ORGANIZADORES_DESTAQUE:
+            continue
+        data = parse_data(linha[i_data])
+        if data is None or data < hoje:
+            continue
+        atual = resultado.get(organizador)
+        if atual is not None and atual["data"] <= data.isoformat():
+            continue
+        fim = parse_data(campo(linha, "DATA FIM"))
+        resultado[organizador] = {
+            "data": data.isoformat(),
+            "data_fim": fim.isoformat() if fim and fim >= data else data.isoformat(),
+            "hora_inicio": campo(linha, "HORA DE INÍCIO")[:5],
+            "hora_fim": campo(linha, "HORA DE FIM")[:5],
+        }
+    return resultado
 
 
 def ler_linhas_da_folha() -> list[list[str]]:
@@ -109,11 +156,11 @@ def anexar_imagens(eventos: list[dict], mapa: dict[str, str]) -> None:
         evento["imagem_url"] = mapa.get(nome, "")
 
 
-def escrever_json_atomico(destino: Path, eventos: list[dict]) -> None:
+def escrever_json_atomico(destino: Path, eventos: list[dict], proximas: dict[str, dict] | None = None) -> None:
     """Escreve num temporário e substitui; nunca deixa ficheiro meio escrito."""
     destino.parent.mkdir(parents=True, exist_ok=True)
     temporario = destino.with_suffix(destino.suffix + ".tmp")
-    payload = {"atualizado_em": date.today().isoformat(), "eventos": eventos}
+    payload = {"atualizado_em": date.today().isoformat(), "eventos": eventos, "proximas_por_organizador": proximas or {}}
     temporario.write_text(json.dumps(payload, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     os.replace(temporario, destino)
 
@@ -121,7 +168,9 @@ def escrever_json_atomico(destino: Path, eventos: list[dict]) -> None:
 if __name__ == "__main__":
     destino = Path(os.environ.get("AGENDA_OUTPUT_FILE", "eventos.json"))
     try:
-        eventos = filtrar_eventos_do_mes(ler_linhas_da_folha(), date.today())
+        linhas = ler_linhas_da_folha()
+        eventos = filtrar_eventos_do_mes(linhas, date.today())
+        proximas = proximas_por_organizador(linhas, date.today())
     except Exception as erro:  # mantém o último ficheiro bom
         print(f"erro: {type(erro).__name__}; ficheiro anterior mantido", flush=True)
         raise SystemExit(1)
@@ -131,5 +180,5 @@ if __name__ == "__main__":
         print(f"aviso: imagens não lidas ({type(erro).__name__})", flush=True)
         mapa = {}
     anexar_imagens(eventos, mapa)
-    escrever_json_atomico(destino, eventos)
+    escrever_json_atomico(destino, eventos, proximas)
     print(f"ok: {len(eventos)} eventos -> {destino}", flush=True)
