@@ -1,6 +1,14 @@
 // new_user/13_meu_perfil_runtime.js: Meu Perfil: renderizadores de quantidade, filtro de secoes e processo atual apos guardar.
 // Scripts classicos com escopo global partilhado; carregar pela ordem de templates/new_user.html.
 
+// Blocos Multiplicar acabados de criar: aplica ja os campos subsequentes (15_meu_perfil_sections.js),
+// para nao haver um frame com o bloco visivel antes de a regra o esconder.
+function applySubsequentToNewMultiplyHostsV1() {
+  if (typeof window.applyMeuPerfilSubsequentVisibilityV1 === "function") {
+    window.applyMeuPerfilSubsequentVisibilityV1();
+  }
+}
+
 // APPGENESIS_MEU_PERFIL_QUANTITY_RENDERER_V1_START
 //###################################################################################
 // (MEU_PERFIL_QUANTITY_RENDERER_V1) CAMPOS QUANTIDADE NO FORMULARIO MEU PERFIL
@@ -501,6 +509,7 @@
     rules.forEach((rule) => {
       setupMeuPerfilQuantityRuleV1(form, setting, rule, fieldMetaMap);
     });
+    applySubsequentToNewMultiplyHostsV1();
 
     form.addEventListener("submit", function () {
       Array.from(form.querySelectorAll("[data-profile-quantity-rule-key]")).forEach((host) => {
@@ -754,6 +763,7 @@
     rules.forEach((rule) => {
       renderReadonlyRuleQuantityReadonlyV1(grid, setting, rule, fieldMetaMap, subsequentHiddenRuleKeys);
     });
+    applySubsequentToNewMultiplyHostsV1();
   }
 
   //###################################################################################

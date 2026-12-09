@@ -133,14 +133,53 @@ def test_personal_fields_are_copied_per_entity(db):
         assert row.training_ebvv is True
 
 
-def test_profile_custom_fields_are_copied_as_dict(db):
+def test_profile_custom_fields_are_copied_as_dict_when_entity_row_is_created(db):
     import json
 
-    member, _ = _person(db, "campos@x.pt", [1])
+    # Pessoa legada so com esta entidade: os campos de Meus dados sao dela aqui e sao copiados.
+    member = Member(full_name="campos", primary_phone="+351900000000", email="campos@x.pt")
     member.profile_custom_fields = json.dumps({"custom_turma": "Infantil"})
+    db.add(member)
+    db.flush()
+    db.add(MemberEntity(member_id=member.id, entity_id=1, status="active"))
     db.flush()
     ensure_user_for_member(db, member, status="active")
     db.flush()
 
     row = db.get(EntityMember, (1, 1))
     assert row.profile_custom_fields == {"custom_turma": "Infantil"}
+
+
+def test_account_sync_keeps_meus_dados_fields_of_each_entity(db):
+    import json
+
+    # Agregado/conjuge sao da pessoa em cada entidade: a sincronizacao da conta nao os mistura.
+    member, _ = _person(db, "familia@x.pt", [1, 2])
+    db.get(EntityMember, (1, 1)).profile_custom_fields = {"custom_nome_do_conjuge": "Ana"}
+    db.get(EntityMember, (2, 1)).profile_custom_fields = {}
+    member.profile_custom_fields = json.dumps({"custom_nome_do_conjuge": "Ana"})
+    db.flush()
+
+    ensure_user_for_member(db, member, status="active")
+    db.flush()
+
+    assert db.get(EntityMember, (1, 1)).profile_custom_fields == {"custom_nome_do_conjuge": "Ana"}
+    assert db.get(EntityMember, (2, 1)).profile_custom_fields == {}
+
+
+def test_new_entity_row_does_not_receive_fields_from_other_entity(db):
+    import json
+
+    member, _ = _person(db, "nova@x.pt", [1])
+    db.get(EntityMember, (1, 1)).profile_custom_fields = {"quantity__meu_perfil__mult_custom_nome_do_agregado": "[]"}
+    member.profile_custom_fields = json.dumps({"custom_nome_do_conjuge": "Ana"})
+    db.add(MemberEntity(member_id=member.id, entity_id=2, status="active"))
+    db.flush()
+
+    ensure_user_for_member(db, member, status="active")
+    db.flush()
+
+    row_two = db.scalar(
+        select(EntityMember).where(EntityMember.entity_id == 2, EntityMember.legacy_member_id == member.id)
+    )
+    assert row_two.profile_custom_fields == {}

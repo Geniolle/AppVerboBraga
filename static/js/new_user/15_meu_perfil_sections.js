@@ -666,6 +666,9 @@
     });
   }
 
+  // 13_meu_perfil_runtime.js chama ao criar os blocos Multiplicar: nascem ja com a regra aplicada (sem frame visivel).
+  window.applyMeuPerfilSubsequentVisibilityV1 = applyMeuPerfilSubsequentVisibilityV1;
+
   function scheduleMeuPerfilSubsequentVisibilityV1() {
     window.setTimeout(applyMeuPerfilSubsequentVisibilityV1, 0);
     window.setTimeout(applyMeuPerfilSubsequentVisibilityV1, 80);
