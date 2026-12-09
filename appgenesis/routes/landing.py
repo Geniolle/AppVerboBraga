@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -22,6 +22,8 @@ DEPARTAMENTOS = [
     {
         "slug": "centro-de-cura",
         "nome": "Centro de Cura",
+        # Próxima data vem da agenda (coluna ORGANIZADOR, sem espaços); ver scripts/agenda.
+        "organizador_agenda": "D.CENTRODECURA",
         "imagem": "/static/img/icon-centro-de-cura.png",
         "resumo": "Ensinar · Acreditar · Orar · Curar.",
         "descricao": [
@@ -191,7 +193,9 @@ async def departamento_page(request: Request, slug: str):
     if departamento is None:
         raise HTTPException(status_code=404)
     return templates.TemplateResponse(
-        request, "departamento.html", {"request": request, "d": departamento}
+        request,
+        "departamento.html",
+        {"request": request, "d": departamento, "proxima": _proxima_data(departamento.get("organizador_agenda"))},
     )
 
 
@@ -218,21 +222,64 @@ async def sitemap_xml():
     return Response(body, media_type="application/xml; charset=utf-8")
 
 
-@router.get("/api/eventos-agenda")
-async def eventos_agenda():
-    """Eventos do mês gerados por scripts/agenda; cache por mtime, sem tocar na Google."""
+def _ler_agenda() -> dict | None:
+    """eventos.json gerado por scripts/agenda, com cache por mtime; None se faltar ou for inválido."""
     caminho = Path(os.environ.get("AGENDA_OUTPUT_FILE", "eventos.json"))
     try:
         mtime = caminho.stat().st_mtime
     except OSError:
-        return JSONResponse(_VAZIO, headers={"Cache-Control": "public, max-age=300"})
+        return None
     if _cache["mtime"] != mtime:
         try:
             _cache["dados"] = json.loads(caminho.read_text(encoding="utf-8"))
             _cache["mtime"] = mtime
         except (OSError, ValueError):
-            return JSONResponse(_VAZIO, headers={"Cache-Control": "no-store"})
+            return None
+    return _cache["dados"]
+
+
+def _hoje_lisboa() -> str:
+    return datetime.now(ZoneInfo("Europe/Lisbon")).date().isoformat()
+
+
+_MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
+          "agosto", "setembro", "outubro", "novembro", "dezembro")
+
+
+def _proxima_data(organizador: str | None) -> dict | None:
+    """Próxima data do organizador no JSON da agenda, pronta para o template; None se não houver."""
+    if not organizador:
+        return None
+    p = ((_ler_agenda() or {}).get("proximas_por_organizador") or {}).get(organizador)
+    try:
+        inicio = date.fromisoformat(p["data"])
+        fim = date.fromisoformat(p.get("data_fim") or p["data"])
+    except (TypeError, KeyError, ValueError):
+        return None
+    if inicio.isoformat() < _hoje_lisboa():
+        return None
+    if fim <= inicio:
+        texto = f"{inicio.day} de {_MESES[inicio.month - 1]}"
+    elif fim.month == inicio.month:
+        texto = f"{inicio.day} a {fim.day} de {_MESES[inicio.month - 1]}"
+    else:
+        texto = f"{inicio.day} de {_MESES[inicio.month - 1]} a {fim.day} de {_MESES[fim.month - 1]}"
+    horas = "–".join(h for h in (p.get("hora_inicio", ""), p.get("hora_fim", "")) if h)
+    return {
+        "iso": inicio.isoformat(),
+        "dia": inicio.day,
+        "mes": _MESES[inicio.month - 1][:3].upper(),
+        "texto": f"{texto} · {horas}" if horas else texto,
+    }
+
+
+@router.get("/api/eventos-agenda")
+async def eventos_agenda():
+    """Eventos do mês gerados por scripts/agenda, sem tocar na Google."""
+    dados = _ler_agenda()
+    if dados is None:
+        return JSONResponse(_VAZIO, headers={"Cache-Control": "no-store"})
     # Filtra no serviço: o ficheiro só é regenerado pelo timer diário e pode ficar desatualizado.
-    hoje = datetime.now(ZoneInfo("Europe/Lisbon")).date().isoformat()
-    futuros = [e for e in _cache["dados"].get("eventos", []) if e.get("data", "") >= hoje]
-    return JSONResponse({**_cache["dados"], "eventos": futuros}, headers={"Cache-Control": "public, max-age=300"})
+    hoje = _hoje_lisboa()
+    futuros = [e for e in dados.get("eventos", []) if e.get("data", "") >= hoje]
+    return JSONResponse({**dados, "eventos": futuros}, headers={"Cache-Control": "public, max-age=300"})

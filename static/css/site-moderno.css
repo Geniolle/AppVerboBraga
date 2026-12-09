@@ -547,6 +547,56 @@ body {
   margin-top: 28px;
 }
 
+/* Próxima data do departamento (vem da agenda), logo acima dos botões. */
+.vb-proxima {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 28px;
+  padding: 12px 18px 12px 12px;
+  border: 1px solid #e8dfcf;
+  border-radius: 14px;
+  background: var(--vb-white);
+}
+
+.vb-proxima + .vb-depto-pagina__acoes {
+  margin-top: 16px;
+}
+
+.vb-proxima__calendario {
+  display: grid;
+  place-items: center;
+  min-width: 54px;
+  padding: 6px 0;
+  border-radius: 10px;
+  background: var(--vb-ink);
+  color: var(--vb-paper);
+  line-height: 1.1;
+}
+
+.vb-proxima__calendario span {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+}
+
+.vb-proxima__calendario strong {
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.vb-proxima__rotulo {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #8a6d3b;
+}
+
+.vb-proxima__texto {
+  margin: 2px 0 0;
+  color: var(--vb-ink);
+}
+
 .vb-depto-pagina__fotos {
   display: grid;
   gap: 16px;

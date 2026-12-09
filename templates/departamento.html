@@ -93,6 +93,19 @@
       </div>
       {% endif %}
 
+      {% if proxima %}
+      <div class="vb-proxima">
+        <div class="vb-proxima__calendario" aria-hidden="true">
+          <span>{{ proxima.mes }}</span>
+          <strong>{{ proxima.dia }}</strong>
+        </div>
+        <div>
+          <span class="vb-proxima__rotulo">Próxima edição</span>
+          <p class="vb-proxima__texto"><time datetime="{{ proxima.iso }}">{{ proxima.texto }}</time></p>
+        </div>
+      </div>
+      {% endif %}
+
       {% if d.acoes and not d.hero %}
       <div class="vb-depto__acoes vb-depto-pagina__acoes">
         {% for acao in d.acoes %}
