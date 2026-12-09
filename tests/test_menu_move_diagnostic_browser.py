@@ -99,6 +99,8 @@ def _install_submit_probe_v1(driver: webdriver.Chrome) -> None:
     driver.execute_script(
         """
         window.__menuMoveDiagV1 = { clicks: [], submits: [] };
+        // O submit pode navegar (recarregar a pagina) antes de o teste ler window: guarda tambem em sessionStorage.
+        sessionStorage.removeItem('__menuMoveDiagV1');
         document.addEventListener('click', function (event) {
           const actionEl = event.target && event.target.closest(
             '.appgenesis-row-actions-popup-v1 a, .appgenesis-row-actions-popup-v1 button'
@@ -130,6 +132,7 @@ def _install_submit_probe_v1(driver: webdriver.Chrome) -> None:
             payload: payload,
             defaultPrevented: Boolean(event.defaultPrevented)
           });
+          sessionStorage.setItem('__menuMoveDiagV1', JSON.stringify(window.__menuMoveDiagV1));
         }, true);
         """
     )
@@ -137,7 +140,9 @@ def _install_submit_probe_v1(driver: webdriver.Chrome) -> None:
 
 def _get_submit_probe_v1(driver: webdriver.Chrome) -> dict[str, object]:
     return driver.execute_script(
-        "return window.__menuMoveDiagV1 || { clicks: [], submits: [] };"
+        "return window.__menuMoveDiagV1"
+        " || JSON.parse(sessionStorage.getItem('__menuMoveDiagV1') || 'null')"
+        " || { clicks: [], submits: [] };"
     )
 
 
