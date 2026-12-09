@@ -91,25 +91,6 @@ def test_update_process_lists_isolated_by_active_entity_id():
     assert config_entity_2["process_lists"][0]["key"] == "list_x"
 
 
-def test_process_lists_css_is_scoped_to_the_reusable_editor():
-    css_text = Path("static/css/modules/configurable_items_manager_v1.css").read_text(
-        encoding="utf-8"
-    )
-
-    assert "[data-process-list-reusable-manager]" in css_text
-    assert "[data-process-list-reusable-editor-block]" in css_text
-    assert ".process-lists-editor-grid-v1" in css_text
-    assert (
-        "grid-template-columns: repeat(3, minmax(0, 1fr));"
-        in css_text
-    )
-    assert "grid-column: 1 / -1;" in css_text
-    assert "@media (max-width: 1100px)" in css_text
-    assert "@media (max-width: 768px)" in css_text
-
-
-
-
 def _extract_lista_tab_html() -> str:
     template_text = Path("templates/new_user.html").read_text(encoding="utf-8")
     start = template_text.index('id="settings-tab-lista"')

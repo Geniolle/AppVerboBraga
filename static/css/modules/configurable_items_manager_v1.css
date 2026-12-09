@@ -7,22 +7,6 @@
   gap: 14px;
 }
 
-.process-list-columns-manager-v1 {
-  margin-top: 24px;
-}
-
-.process-list-column-checkbox-v1 {
-  align-self: end;
-  min-height: 38px;
-}
-
-.process-list-column-checkbox-v1 label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 38px;
-}
-
 .configurable-items-editor-v1 {
   border: 1px solid #d6dce8;
   background: #ffffff;
@@ -539,7 +523,6 @@ button.action-btn.configurable-items-create-trigger-v1 {
 #settings-menu-edit-card .process-edit-pane .grid,
 #settings-menu-edit-card .process-edit-pane .process-visible-fields,
 #settings-menu-edit-card .process-edit-pane .process-subsequent-fields-grid,
-#settings-menu-edit-card .process-edit-pane .process-lists-grid,
 #settings-menu-edit-card .process-edit-pane .process-fields-builder {
   border: 1px solid #cbd5e1;
   border-radius: 8px;
@@ -609,75 +592,6 @@ button.action-btn.configurable-items-create-trigger-v1 {
 }
 
 /* APPGENESIS_PROCESS_TABS_GLOBAL_LAYOUT_V1_END */
-
-/* APPGENESIS_PROCESS_LISTS_MANAGER_V1_START */
-
-/* ###################################################################################
-   ABA LISTAS - EDITOR SUPERIOR E LISTA PAGINADA
-   ################################################################################### */
-
-.process-lists-manager-v1 {
-  display: grid;
-  gap: 12px;
-}
-
-[data-process-list-reusable-manager] [data-process-list-reusable-editor-block].process-lists-editor-grid-v1 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  align-items: end;
-}
-
-[data-process-list-reusable-manager] [data-process-list-reusable-editor-block].process-lists-editor-grid-v1 > .field {
-  min-width: 0;
-  margin: 0;
-}
-
-[data-process-list-reusable-manager] [data-process-list-reusable-editor-block].process-lists-editor-grid-v1 > .field.full {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-}
-
-[data-process-list-reusable-manager] [data-process-list-reusable-editor-block].process-lists-editor-grid-v1 input,
-[data-process-list-reusable-manager] [data-process-list-reusable-editor-block].process-lists-editor-grid-v1 select {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 38px;
-}
-
-[data-process-list-reusable-manager] [data-process-list-reusable-editor-block] > [hidden] {
-  display: none;
-}
-
-.process-lists-created-v1 {
-  margin-top: 0;
-}
-
-.process-lists-table-v1 td:nth-child(3) {
-  max-width: 720px;
-  white-space: normal;
-  word-break: break-word;
-}
-
-.process-lists-table-v1 td:nth-child(4),
-.process-lists-table-v1 td:nth-child(5) {
-  white-space: nowrap;
-}
-
-@media (max-width: 1100px) {
-  [data-process-list-reusable-manager] [data-process-list-reusable-editor-block].process-lists-editor-grid-v1 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  [data-process-list-reusable-manager] [data-process-list-editor-items-wrapper],
-  [data-process-list-reusable-manager] [data-process-list-editor-menu-wrapper],
-  [data-process-list-reusable-manager] [data-process-list-editor-subprocess-wrapper],
-  [data-process-list-reusable-manager] [data-process-list-reusable-editor-block].process-lists-editor-grid-v1 > .field.full {
-    grid-column: 1 / -1;
-  }
-}
-
-/* APPGENESIS_PROCESS_LISTS_MANAGER_V1_END */
 
 /* APPGENESIS_PROCESS_SUBSEQUENT_FIELDS_MANAGER_V1_START */
 
@@ -1036,14 +950,12 @@ button.action-btn.configurable-items-create-trigger-v1 {
 
   [data-process-additional-fields-manager-v3="1"] [data-additional-field-editor-block],
   .process-fields-config-editor-grid-v1,
-  [data-process-list-reusable-manager] [data-process-list-reusable-editor-block].process-lists-editor-grid-v1,
   .process-subsequent-fields-editor-grid-v1 {
     grid-template-columns: 1fr 1fr;
   }
 
   [data-process-additional-fields-manager-v3="1"] [data-additional-field-editor-block] .field.full,
   .process-fields-config-editor-grid-v1 .field.full,
-  [data-process-list-reusable-manager] [data-process-list-reusable-editor-block].process-lists-editor-grid-v1 .field.full,
   .process-subsequent-fields-editor-grid-v1 .field.full {
     grid-column: 1 / -1;
   }
@@ -1061,7 +973,6 @@ button.action-btn.configurable-items-create-trigger-v1 {
 
   [data-process-additional-fields-manager-v3="1"] [data-additional-field-editor-block],
   .process-fields-config-editor-grid-v1,
-  [data-process-list-reusable-manager] [data-process-list-reusable-editor-block].process-lists-editor-grid-v1,
   .process-subsequent-fields-editor-grid-v1 {
     grid-template-columns: 1fr;
   }
