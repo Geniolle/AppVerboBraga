@@ -31,3 +31,16 @@ def test_profile_card_reveal_does_not_miss_early_restore_event() -> None:
     assert "requestAnimationFrame(markReady), 0)" in feedback_text
     assert "requestAnimationFrame(markReady), 320)" not in feedback_text
     assert "requestAnimationFrame(markReady), 1000)" not in feedback_text
+
+
+def test_template_paints_requested_profile_section_without_waiting_for_js() -> None:
+    # Retorno de Gravar: o HTML ja mostra so a aba pedida (titulo + campos), sem cartao vazio.
+    html_text = (PROJECT_ROOT / "templates" / "new_user.html").read_text(encoding="utf-8")
+
+    assert '{% set _first_paint_section = (profile_personal_sections | selectattr("key", "equalto"' in html_text
+    assert "#perfil-pessoal-card:not(.profile-ready) { visibility: visible; }" in html_text
+    assert (
+        '#perfil-pessoal-card:not(.profile-ready) [data-profile-section-pane]'
+        ':not([data-profile-section-pane="{{ _first_paint_section.key }}"]) { display: none; }'
+    ) in html_text
+    assert '<h2>{{ _first_paint_section.label if _first_paint_section else "Dados pessoais do utilizador" }}</h2>' in html_text
