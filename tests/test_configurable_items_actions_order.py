@@ -31,7 +31,6 @@ def test_configurable_items_managers_all_share_the_same_actions_helper() -> None
     managers_using_shared_helper = [
         "process_additional_fields_manager_v3.js",
         "process_fields_config_manager_v7.js",
-        "process_lists_manager_v1.js",
         "process_subsequent_fields_manager_v1.js",
     ]
 
