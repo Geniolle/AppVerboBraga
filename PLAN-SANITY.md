@@ -1,5 +1,7 @@
 # Missão: Sanear e Corrigir Preparação de Produção + Implementar Landing Page
 
+> **Nota (2026-12-09):** documento histórico. A aba Listas do editor de processo e os ficheiros citados aqui (`process_lists_manager_v1.js`, o seu CSS e os testes `test_process_lists_manager_v1.py`, `test_process_lists_reusable_create.py`, `test_configurable_items_pagination_scenarios_v1.py`) foram removidos (#674, #759, #760, #761).
+
 ## Status: VALIDAÇÃO E CORREÇÃO COMPLETA
 
 **Branch:** fix/production-sanity-and-landing-page (baseada em master atual)
