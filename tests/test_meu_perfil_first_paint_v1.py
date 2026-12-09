@@ -19,8 +19,15 @@ def test_meu_perfil_target_is_not_overridden_by_tab_target() -> None:
     assert override_index - guard_index < 400
 
 
-def test_profile_card_reveal_after_section_restore_is_short() -> None:
-    js_text = (PROJECT_ROOT / "static" / "js" / "new_user" / "16_ui_feedback.js").read_text(encoding="utf-8")
+def test_profile_card_reveal_does_not_miss_early_restore_event() -> None:
+    # O primeiro "profile-section-restored" pode disparar antes de 16_ui_feedback.js registar o
+    # ouvinte; sem a marca no <html> o cartao so aparecia no fallback de 1500 ms (tela vazia).
+    js_dir = PROJECT_ROOT / "static" / "js" / "new_user"
+    sections_text = (js_dir / "15_meu_perfil_sections.js").read_text(encoding="utf-8")
+    feedback_text = (js_dir / "16_ui_feedback.js").read_text(encoding="utf-8")
 
-    assert "window.setTimeout(() => window.requestAnimationFrame(markReady), 320);" in js_text
-    assert "requestAnimationFrame(markReady), 1000)" not in js_text
+    assert 'document.documentElement.dataset.profileSectionRestoredV1 = "1";' in sections_text
+    assert 'document.documentElement.dataset.profileSectionRestoredV1 === "1"' in feedback_text
+    assert "requestAnimationFrame(markReady), 0)" in feedback_text
+    assert "requestAnimationFrame(markReady), 320)" not in feedback_text
+    assert "requestAnimationFrame(markReady), 1000)" not in feedback_text
