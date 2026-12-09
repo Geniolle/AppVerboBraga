@@ -667,10 +667,13 @@ function renderDynamicProcessQuantityGroups(
       readOnlyBlockEl.className = "dynamic-process-quantity-group";
       readOnlyBlockEl.dataset.processQuantityRuleKey = rule.key;
 
-      const readOnlyTitleEl = document.createElement("div");
-      readOnlyTitleEl.className = "dynamic-process-quantity-title";
-      readOnlyTitleEl.textContent = rule.label;
-      readOnlyBlockEl.appendChild(readOnlyTitleEl);
+      // Multiplicar: sem titulo do bloco (o rotulo de cada campo ja mostra o nome), como no modo edicao.
+      if (!isMultiplyRule) {
+        const readOnlyTitleEl = document.createElement("div");
+        readOnlyTitleEl.className = "dynamic-process-quantity-title";
+        readOnlyTitleEl.textContent = rule.label;
+        readOnlyBlockEl.appendChild(readOnlyTitleEl);
+      }
 
       if (!nextItems.length) {
         const emptyEl = document.createElement("p");
