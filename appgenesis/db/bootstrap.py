@@ -89,7 +89,6 @@ def ensure_members_optional_columns() -> None:
         "training_escola_ministerial": "ALTER TABLE members ADD COLUMN training_escola_ministerial BOOLEAN NOT NULL DEFAULT FALSE",
         "training_escola_missoes": "ALTER TABLE members ADD COLUMN training_escola_missoes BOOLEAN NOT NULL DEFAULT FALSE",
         "training_outros": "ALTER TABLE members ADD COLUMN training_outros VARCHAR(255)",
-        "profile_custom_fields": "ALTER TABLE members ADD COLUMN profile_custom_fields TEXT",
     }
 
     with engine.begin() as connection:

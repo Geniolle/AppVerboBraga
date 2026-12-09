@@ -54,7 +54,6 @@ class Member(Base, TimestampMixin):
     training_escola_ministerial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     training_escola_missoes: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     training_outros: Mapped[Optional[str]] = mapped_column(String(255))
-    profile_custom_fields: Mapped[Optional[str]] = mapped_column(Text)
     marital_status: Mapped[Optional[str]] = mapped_column(String(50))
 
     baptism_date: Mapped[Optional[date]] = mapped_column(Date)
