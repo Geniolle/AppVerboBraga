@@ -309,6 +309,8 @@
     }
     // Grupo repetido no fim da aba (depois dos campos fixos, ordem 190/200).
     host.style.order = "300";
+    // Campos subsequentes (15_meu_perfil_sections.js) acham o bloco pelos campos que ele repete.
+    host.dataset.profileMultiplyFieldKeys = rule.repeatedFieldKeys.join(" ");
 
     let payloadInput = host.querySelector("input[name='process_quantity_payload__" + rule.key + "']");
 
@@ -618,6 +620,13 @@
     const currentSection = normalizeMenuKey(sectionInput ? sectionInput.value : "");
     const hostSection = normalizeMenuKey(host.dataset.profileSectionPane);
 
+    // Oculto por campo subsequente: a troca de aba nao o reexibe.
+    if (host.dataset.profileSubsequentHiddenV1 === "1") {
+      host.hidden = true;
+      host.style.display = "none";
+      return;
+    }
+
     if (!currentSection || !hostSection) {
       return;
     }
@@ -643,8 +652,10 @@
   // (2) RENDERIZAR REGRA READONLY
   //###################################################################################
 
-  function renderReadonlyRuleQuantityReadonlyV1(grid, setting, rule, fieldMetaMap) {
-    const values = getQuantityReadonlyValuesV1(rule.key);
+  function renderReadonlyRuleQuantityReadonlyV1(grid, setting, rule, fieldMetaMap, subsequentHiddenRuleKeys) {
+    // Sem itens: uma linha com "-" em cada campo, igual a um campo simples vazio (ex.: Nome do conjuge).
+    const storedValues = getQuantityReadonlyValuesV1(rule.key);
+    const values = storedValues.length ? storedValues : [{}];
 
     // Evita duplicados: cada render substitui o bloco de leitura anterior da regra.
     grid.querySelectorAll("[data-profile-quantity-readonly-rule-key='" + rule.key + "']").forEach((oldEl) => oldEl.remove());
@@ -654,18 +665,16 @@
     host.className = "dynamic-process-quantity-group";
     host.dataset.profileQuantityReadonlyRuleKey = rule.key;
     host.dataset.profileSectionPane = rule.headerKey || "";
+    host.dataset.profileMultiplyFieldKeys = rule.repeatedFieldKeys.join(" ");
+    // O bloco e recriado a cada render: mantem o estado "oculto por campo subsequente".
+    if (subsequentHiddenRuleKeys && subsequentHiddenRuleKeys.has(rule.key)) {
+      host.dataset.profileSubsequentHiddenV1 = "1";
+    }
 
     const titleEl = document.createElement("div");
     titleEl.className = "dynamic-process-quantity-title";
     titleEl.textContent = rule.label || rule.itemLabel || "Itens";
     host.appendChild(titleEl);
-
-    if (!values.length) {
-      const emptyEl = document.createElement("p");
-      emptyEl.className = "empty";
-      emptyEl.textContent = "Sem " + String(rule.itemLabel || "item").toLowerCase() + "s registados.";
-      host.appendChild(emptyEl);
-    }
 
     const rowFieldMetas = rule.repeatedFieldKeys.map((fieldKey) => {
       const cleanFieldKey = normalizeMenuKey(fieldKey);
@@ -726,7 +735,11 @@
       return;
     }
 
+    const subsequentHiddenRuleKeys = new Set();
     Array.from(grid.querySelectorAll("[data-profile-quantity-readonly-rule-key]")).forEach((element) => {
+      if (element.dataset.profileSubsequentHiddenV1 === "1") {
+        subsequentHiddenRuleKeys.add(element.dataset.profileQuantityReadonlyRuleKey);
+      }
       element.remove();
     });
 
@@ -739,7 +752,7 @@
     const fieldMetaMap = buildFieldMetaMapQuantityReadonlyV1(setting);
 
     rules.forEach((rule) => {
-      renderReadonlyRuleQuantityReadonlyV1(grid, setting, rule, fieldMetaMap);
+      renderReadonlyRuleQuantityReadonlyV1(grid, setting, rule, fieldMetaMap, subsequentHiddenRuleKeys);
     });
   }
 

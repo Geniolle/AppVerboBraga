@@ -491,6 +491,15 @@
       }
     });
 
+    // Bloco Multiplicar (leitura e edicao) que repete este campo: segue a mesma regra que um campo simples.
+    document.querySelectorAll(
+      "#perfil-pessoal-card [data-profile-multiply-field-keys~='" + cleanKey + "']"
+    ).forEach((element) => {
+      if (!wrappers.includes(element)) {
+        wrappers.push(element);
+      }
+    });
+
     getWrappersByLabelSubsequentV1(cleanKey, fieldMetaMap).forEach((wrapper) => {
       if (wrapper && !wrappers.includes(wrapper)) {
         wrappers.push(wrapper);
