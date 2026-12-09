@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-
 from typing import Any
 from fastapi import (
     Request,
@@ -30,8 +28,11 @@ from appgenesis.services.profile_photo import (
     delete_profile_photo_file,
     save_profile_photo_upload,
 )
-from appgenesis.services.entity_scoped_sync import mirror_member_to_entity, resolve_profile_entity_id
-from appgenesis.repositories.entity_scoped_reads import get_entity_member_for_legacy
+from appgenesis.services.entity_scoped_sync import (
+    get_or_create_profile_entity_member,
+    mirror_member_to_entity,
+    resolve_profile_entity_id,
+)
 from appgenesis.services.session import get_session_entity_id
 from appgenesis.services.profile import (
     mirror_meu_perfil_custom_fields_to_member_columns,
@@ -40,9 +41,9 @@ from appgenesis.services.profile import (
     get_hidden_process_targets_from_rules,
     get_menu_process_quantity_repeated_field_keys,
     is_meu_perfil_builtin_duplicate_field,
-    parse_member_profile_fields,
     parse_optional_date_pt,
-    serialize_member_profile_fields,
+    read_entity_profile_fields,
+    write_entity_profile_fields,
     parse_menu_process_quantity_values,
     serialize_menu_process_quantity_values,
 )
@@ -438,19 +439,19 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
         )
         active_custom_keys_set = set(active_custom_keys)
 
-        # Base da gravacao = dados da pessoa NA entidade da sessao (entity_members), nunca a linha
-        # global members: essa pode trazer campos (ex.: agregado) gravados noutra entidade.
-        write_entity_id = resolve_profile_entity_id(session, int(member.id), get_session_entity_id(request))
-        write_entity_member = (
-            get_entity_member_for_legacy(session, int(write_entity_id), int(member.id))
-            if write_entity_id is not None
-            else None
+        # Fonte unica: a pessoa NA entidade da sessao (entity_members). A linha global members nao e
+        # lida nem gravada para estes campos: pode ter dados (ex.: agregado) de outra entidade.
+        write_entity_member = get_or_create_profile_entity_member(
+            session, member, get_session_entity_id(request)
         )
-        existing_profile_fields = (
-            parse_member_profile_fields(json.dumps(write_entity_member.profile_custom_fields or {}))
-            if write_entity_member is not None
-            else parse_member_profile_fields(member.profile_custom_fields)
-        )
+        if write_entity_member is None:
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(submitted_form, profile_error="Sem entidade associada ao utilizador.",
+                    profile_tab="pessoal",
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+        existing_profile_fields = read_entity_profile_fields(write_entity_member)
         existing_custom_fields = {
             key: value
             for key, value in existing_profile_fields.items()
@@ -532,7 +533,8 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             serialized_quantity_items = serialize_menu_process_quantity_values(parsed_quantity_items)
             if serialized_quantity_items:
                 updated_quantity_values[storage_key] = serialized_quantity_items
-            else:
+            elif f"process_quantity_payload__{rule_key}" in submitted_form:
+                # Bloco enviado vazio: apaga. Bloco ausente do formulario: mantem os itens.
                 updated_quantity_values.pop(storage_key, None)
 
         if missing_required_custom_labels:
@@ -550,7 +552,7 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
         # O frontend envia:
         #   process_quantity_payload__<rule_key> = JSON array
         #
-        # O valor deve ficar em Member.profile_custom_fields com a chave:
+        # O valor fica em entity_members.profile_custom_fields (entidade da sessao) com a chave:
         #   quantity__meu_perfil__<rule_key>
         #
         # Este bloco e intencionalmente executado imediatamente antes de regravar
@@ -659,7 +661,6 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
                 existing_profile_fields.pop(existing_key, None)
         existing_profile_fields.update(updated_custom_fields)
         existing_profile_fields.update(updated_quantity_values)
-        member.profile_custom_fields = serialize_member_profile_fields(existing_profile_fields)
         mirror_meu_perfil_custom_fields_to_member_columns(member, existing_profile_fields)
         if previous_phone != clean_primary_phone:
             member.whatsapp_verification_status = "unknown"
@@ -668,9 +669,11 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             member.whatsapp_last_wa_id = None
             member.whatsapp_last_message_id = None
 
-        # Dupla escrita (transicao): a entidade lida pelo Meus dados recebe os mesmos dados.
-        if write_entity_id is not None:
-            mirror_member_to_entity(session, member, write_entity_id, previous_login_email, clean_login_email)
+        # Colunas basicas: dupla escrita (transicao). Campos de Meus dados: so na entidade.
+        mirror_member_to_entity(
+            session, member, int(write_entity_member.entity_id), previous_login_email, clean_login_email
+        )
+        write_entity_profile_fields(write_entity_member, existing_profile_fields)
 
         try:
             session.commit()
