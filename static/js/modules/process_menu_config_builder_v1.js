@@ -276,8 +276,7 @@
         { label: "Utilizador", target: "#create-user-card" },
         ...(canManageTenant ? [{ label: "Administradores do sistema", target: "#system-admins-card" }] : []),
         { label: "Funções administrativas", target: "#auth-profile-card" },
-        { label: "Perfil de autorização", target: "#funcoes-administrativas-card" },
-        { label: "Suporte", target: "#suporte-card" }
+        { label: "Perfil de autorização", target: "#funcoes-administrativas-card" }
       ];
     } else if (cleanMenuKey === state.ESTRUTURAS_MENU_KEY_V1) {
       const headerItems = buildSessoesHeaderItemsV1();

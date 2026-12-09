@@ -230,7 +230,6 @@
       "#auth-profile-active-card": "perfil_de_autorizacao",
       "#auth-profile-inactive-card": "perfil_de_autorizacao",
       "#funcoes-administrativas-card": "funcoes_administrativas",
-      "#suporte-card": "suporte",
       "#funcoes-administrativas-form-card": "funcoes_administrativas",
       "#funcoes-administrativas-active-card": "funcoes_administrativas",
       "#funcoes-administrativas-inactive-card": "funcoes_administrativas",

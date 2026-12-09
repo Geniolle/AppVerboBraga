@@ -55,10 +55,11 @@ def _query(response) -> dict[str, list[str]]:
 
 def _open_ticket(env, entity_id=ENTITY_LEGACY, subject="Sem acesso"):
     env.state["entity_id"] = entity_id
-    response = support_router_module.create_support_ticket_handler(
+    support_router_module.create_support_ticket_handler(
         env.request, subject=subject, category="Acesso/login", related_menu_key="", body="Erro ao entrar."
     )
-    return int(_query(response)["support_ticket"][0])
+    with env.factory() as session:
+        return max(row.id for row in session.query(SupportTicket).all())
 
 
 def test_legacy_entity_creates_ticket(env):
@@ -173,14 +174,13 @@ def test_owner_invalid_status_is_refused(env):
         assert session.get(SupportTicket, ticket_id).status == "aberto"
 
 
-def test_redirect_returns_to_servicos_menu_without_admin_tab(env):
+def test_redirect_returns_to_servicos_e_suporte_casos(env):
     response = support_router_module.create_support_ticket_handler(
         env.request,
         subject="Via menu servicos",
         category="Outro",
         related_menu_key="",
         body="Teste.",
-        return_menu="servicos_e_suporte",
     )
     query = _query(response)
     assert query["menu"] == ["servicos_e_suporte"]
@@ -195,7 +195,6 @@ def test_servicos_create_returns_to_inicio_without_ticket_selected(env):
         category="Outro",
         related_menu_key="",
         body="Teste.",
-        return_menu="servicos_e_suporte",
     )
     assert "support_ticket" not in _query(response)
     assert response.headers["location"].endswith("#suporte-card")
@@ -204,24 +203,10 @@ def test_servicos_create_returns_to_inicio_without_ticket_selected(env):
 def test_servicos_reply_returns_to_discussao(env):
     ticket_id = _open_ticket(env)
     response = support_router_module.reply_support_ticket_handler(
-        env.request, ticket_id=str(ticket_id), body="Ainda?", return_menu="servicos_e_suporte"
+        env.request, ticket_id=str(ticket_id), body="Ainda?"
     )
     assert response.headers["location"].endswith("#suporte-discussao-card")
     assert _query(response)["support_ticket"] == [str(ticket_id)]
-
-
-def test_unknown_return_menu_falls_back_to_administrativo(env):
-    response = support_router_module.create_support_ticket_handler(
-        env.request,
-        subject="Menu invalido",
-        category="Outro",
-        related_menu_key="",
-        body="Teste.",
-        return_menu="home",
-    )
-    query = _query(response)
-    assert query["menu"] == ["administrativo"]
-    assert query["admin_tab"] == ["suporte"]
 
 
 def test_legacy_confirms_resolved_ticket_via_route(env):
