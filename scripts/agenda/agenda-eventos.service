@@ -7,7 +7,7 @@ Wants=network-online.target
 Type=oneshot
 User=root
 EnvironmentFile=/etc/appgenesis/agenda.env
-Environment=AGENDA_OUTPUT_FILE=/var/lib/docker/volumes/app_static_prod/_data/agenda/eventos.json
+Environment=AGENDA_OUTPUT_FILE=/var/lib/docker/volumes/app_agenda_prod/_data/eventos.json
 WorkingDirectory=/opt/appgenesis/app/scripts/agenda
 ExecStart=/opt/appgenesis/agenda-venv/bin/python eventos_do_mes.py
 Nice=10

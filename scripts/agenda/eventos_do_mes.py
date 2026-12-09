@@ -16,7 +16,7 @@ from pathlib import Path
 COL_TIPO = "TIPO DE AGENDAMENTO"
 COL_DATA = "DATA DO AGENDAMENTO"
 COL_ORGANIZADOR = "ORGANIZADOR"
-# Organizadores (sem espaços, maiúsculas) cuja próxima data sai no JSON público, qualquer tipo de agendamento.
+# Organizadores (sem espaços, maiúsculas) cuja próxima data de EVENTO sai no JSON público.
 ORGANIZADORES_DESTAQUE = ("D.CENTRODECURA",)
 TIPO_EVENTO = "EVENTO"
 # Só estes campos vão para o JSON público (sem IDUSER, morada, detalhes).
@@ -64,7 +64,7 @@ def normalizar_organizador(valor: str) -> str:
 
 
 def proximas_por_organizador(linhas: list[list[str]], hoje: date) -> dict[str, dict]:
-    """Para cada organizador em ORGANIZADORES_DESTAQUE, a linha mais próxima com data >= `hoje`.
+    """Para cada organizador em ORGANIZADORES_DESTAQUE, o EVENTO mais próximo com data >= `hoje`.
 
     Só datas e horas: o título e os detalhes podem ser internos (reuniões, testes).
     """
@@ -84,7 +84,7 @@ def proximas_por_organizador(linhas: list[list[str]], hoje: date) -> dict[str, d
         if len(linha) <= max(i_org, i_data):
             continue
         organizador = normalizar_organizador(linha[i_org])
-        if organizador not in ORGANIZADORES_DESTAQUE:
+        if organizador not in ORGANIZADORES_DESTAQUE or campo(linha, COL_TIPO).upper() != TIPO_EVENTO:
             continue
         data = parse_data(linha[i_data])
         if data is None or data < hoje:
