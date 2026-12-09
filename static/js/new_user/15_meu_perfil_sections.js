@@ -149,6 +149,8 @@
 
     setProfileSectionInputsV1(sectionKey);
 
+    // Marca persistente: 16_ui_feedback.js pode carregar depois do primeiro evento.
+    document.documentElement.dataset.profileSectionRestoredV1 = "1";
     document.dispatchEvent(
       new CustomEvent("appgenesis:profile-section-restored", {
         detail: {

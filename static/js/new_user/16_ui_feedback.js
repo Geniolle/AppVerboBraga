@@ -191,11 +191,21 @@ if (document.readyState === "loading") {
   // Com profile_section na URL (retorno de Gravar), revela so depois do estado da secao aplicado.
   const hasProfileSectionInUrl = new URL(window.location.href).searchParams.has("profile_section");
   if (hasProfileSectionInUrl) {
-    // Espera o estado inicial assentar (leitura) antes de revelar: o HTML do servidor pode pintar em edicao por instantes.
-    // 320 ms cobre a ultima passagem da visibilidade dos campos (250 ms em 15_meu_perfil_sections.js).
-    document.addEventListener("appgenesis:profile-section-restored", () => {
-      window.setTimeout(() => window.requestAnimationFrame(markReady), 320);
-    }, { once: true });
+    // Revela no frame seguinte a secao restaurada (a visibilidade dos campos corre no mesmo tick, em
+    // 15_meu_perfil_sections.js). O primeiro evento pode disparar antes deste script: usa a marca no <html>.
+    const revealAfterRestore = () => window.setTimeout(() => window.requestAnimationFrame(markReady), 0);
+    const waitRestore = () => {
+      if (document.documentElement.dataset.profileSectionRestoredV1 === "1") {
+        revealAfterRestore();
+      } else {
+        document.addEventListener("appgenesis:profile-section-restored", revealAfterRestore, { once: true });
+      }
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", waitRestore, { once: true });
+    } else {
+      waitRestore();
+    }
   } else {
     window.setTimeout(markReady, 260);
   }
