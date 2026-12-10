@@ -878,6 +878,7 @@ def get_page_data(
     profile_personal_field_types: dict[str, str] = {}
     profile_personal_field_header_map: dict[str, str] = {}
     profile_personal_custom_field_meta: dict[str, dict[str, Any]] = {}
+    profile_personal_group_labels: dict[str, str] = {}
     profile_personal_additional_order: dict[str, int] = {}
     profile_personal_duplicate_custom_keys: set[str] = set()
     profile_personal_effective_visible_rows: list[dict[str, str]] = []
@@ -976,6 +977,10 @@ def get_page_data(
                 profile_personal_duplicate_custom_keys.add(clean_key)
                 continue
             field_type = str(custom_field.get("field_type") or "text").strip().lower()
+            if field_type == "group":
+                # Grupo (dentro da aba): so titulo dos campos agrupados, nao e um campo de dados.
+                profile_personal_group_labels[clean_key] = str(custom_field.get("label") or clean_key).strip() or clean_key
+                continue
             if field_type not in {"text", "nome", "number", "email", "phone", "date", "time", "flag", "header", "list"}:
                 field_type = "text"
             try:
@@ -1008,6 +1013,7 @@ def get_page_data(
                 # Layout do campo (regra de linhas igual a todos os processos: docs/specs/ocupacao-da-linha-v1.md).
                 "occupation": str(custom_field.get("occupation") or "normal").strip().lower(),
                 "row_size": int(custom_field.get("row_size") or 0) if str(custom_field.get("row_size") or "0").strip().isdigit() else 0,
+                "field_group": str(custom_field.get("field_group") or "").strip().lower(),
                 "list_source_type": str(custom_field.get("list_source_type") or "manual").strip().lower() or "manual",
                 "automatic_source_process_key": str(custom_field.get("automatic_source_process_key") or "").strip().lower(),
                 "automatic_source_section_key": str(custom_field.get("automatic_source_section_key") or "").strip().lower(),
@@ -1297,6 +1303,7 @@ def get_page_data(
         "profile_personal_field_section_map": profile_personal_field_section_map,
         "profile_personal_sections": profile_personal_sections,
         "profile_personal_custom_field_meta": profile_personal_custom_field_meta,
+        "profile_personal_group_labels": profile_personal_group_labels,
         "menu_meu_perfil_field_options": [dict(item) for item in MENU_MEU_PERFIL_FIELD_OPTIONS],
         "menu_meu_perfil_field_labels": dict(MENU_MEU_PERFIL_FIELD_LABELS),
         "dashboard_data": get_home_dashboard_data(

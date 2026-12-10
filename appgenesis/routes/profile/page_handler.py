@@ -874,6 +874,7 @@ def new_user_page(
                 "state_after": bool(item.get("state_after")),
                 "keep_order": bool(item.get("keep_order")),
                 "auto_fill": str(item.get("auto_fill") or ""),
+                "field_group": str(item.get("field_group") or ""),
                 "header_key": str(_header_map_v1.get(str(item.get("key") or "")) or ""),
                 "multiply_group_fields": [
                     k for k in _group_by_owner_v1.get("mult_" + str(item.get("key") or "").strip().lower(), [])
@@ -881,8 +882,14 @@ def new_user_page(
                 ],
             }
             for item in (settings_edit_data.get("process_additional_fields") or [])
-            if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") != "header"
+            if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") not in {"header", "group"}
         }
+        # Grupos (dentro da aba) do processo: opcoes do campo Grupo na Configuracao dos campos.
+        settings_edit_data["process_field_group_options"] = [
+            {"key": str(item.get("key") or ""), "label": str(item.get("label") or item.get("key") or "")}
+            for item in (settings_edit_data.get("process_additional_fields") or [])
+            if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") == "group"
+        ]
         # Valor acionador: campo lista mostra as opcoes existentes; Botao (flag) mostra o estado marcado (valor 1).
         from appgenesis.services.profile import resolve_field_list_options_v1 as _resolve_list_options_v1
 

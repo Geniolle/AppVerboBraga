@@ -851,7 +851,7 @@
               {% set custom_list_options = custom_meta.get("list_options", []) %}
               {% if custom_type != "header" %}
               {% set custom_occupation = custom_meta.get("occupation", "normal") %}
-              <div class="field{% if custom_occupation == 'alone' %} full{% elif custom_occupation == 'full' %} process-field-fill-row-v1{% endif %}" data-profile-section-pane="{{ profile_personal_field_section_map.get(field_key, '') }}" data-profile-field-key="{{ field_key }}" data-row-size="{{ custom_meta.get('row_size') or '' }}">
+              <div class="field{% if custom_occupation == 'alone' %} full{% elif custom_occupation == 'full' %} process-field-fill-row-v1{% endif %}" data-profile-section-pane="{{ profile_personal_field_section_map.get(field_key, '') }}" data-profile-field-key="{{ field_key }}" data-row-size="{{ custom_meta.get('row_size') or '' }}"{% if custom_meta.get('field_group') and profile_personal_group_labels.get(custom_meta.get('field_group')) %} data-field-group="{{ custom_meta.get('field_group') }}" data-field-group-label="{{ profile_personal_group_labels.get(custom_meta.get('field_group')) }}"{% endif %}>
                 <label for="edit_{{ field_key }}">{{ profile_personal_field_labels.get(field_key, field_key) }}{% if custom_required and custom_type != "flag" %} *{% endif %}</label>
                 {% if custom_type == "flag" %}
                 <label class="profile-custom-flag-control{% if custom_meta.get('button_style') == 'checkbox' %} profile-custom-flag-control--checkbox{% endif %}">
@@ -1791,6 +1791,18 @@
                         </select>
                       </div>
 
+                      {% if settings_edit_data.process_field_group_options %}
+                      <div class="field process-fields-config-group-field-v1" data-process-field-group-wrap style="display: none;">
+                        <label for="process-fields-config-group-key">Grupo do campo</label>
+                        <select id="process-fields-config-group-key" name="layout_field_group" data-process-field-group-key>
+                          <option value="">Sem grupo</option>
+                          {% for group_option in settings_edit_data.process_field_group_options %}
+                          <option value="{{ group_option.key }}">{{ group_option.label }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                      {% endif %}
+
                       <div class="field full process-field-layout-editor-v1" data-process-field-layout-editor data-process-field-layout-map='{{ settings_edit_data.process_field_layout_map|default({})|tojson }}' style="display: none;">
                         <input type="hidden" name="layout_field_key" value="" data-process-field-layout-field-key>
                         <div class="process-field-layout-head-v1">
@@ -1809,7 +1821,7 @@
                         <div class="field full" data-process-field-layout-multiply-group style="display: none;">
                           <label>Campos do grupo Multiplicar (mesmo cabeçalho)</label>
                           <div class="process-field-layout-flags-v1">
-                          {% for group_field in (settings_edit_data.process_additional_fields or []) if group_field.key and group_field.field_type != 'header' %}
+                          {% for group_field in (settings_edit_data.process_additional_fields or []) if group_field.key and group_field.field_type not in ('header', 'group') %}
                           <label class="profile-custom-flag-control process-field-layout-group-option-v1" data-process-field-layout-group-option data-header-key="{{ (settings_edit_data.process_visible_field_header_map or {}).get(group_field.key, '') }}" data-field-key="{{ group_field.key }}" data-occupation="{{ group_field.occupation or '' }}" style="display: none;">
                             <input type="checkbox" name="layout_multiply_group_fields" value="{{ group_field.key }}">
                             <span>{{ group_field.label }}</span>
@@ -1949,7 +1961,7 @@
                         <label for="process-subsequent-trigger-field">Campo acionador</label>
                         <select id="process-subsequent-trigger-field" data-process-subsequent-trigger-field>
                           <option value="">Selecione</option>
-                          {% for field in settings_edit_data.process_additional_fields|default([]) %}
+                          {% for field in settings_edit_data.process_additional_fields|default([]) if field.field_type != 'group' %}
                           <option value="{{ field.key }}">{{ field.label }}</option>
                           {% endfor %}
                         </select>
@@ -1986,7 +1998,7 @@
                         <label for="process-subsequent-field" data-process-subsequent-field-label>Campo subsequente</label>
                         <select id="process-subsequent-field" data-process-subsequent-field>
                           <option value="">Selecione</option>
-                          {% for field in settings_edit_data.process_additional_fields|default([]) %}
+                          {% for field in settings_edit_data.process_additional_fields|default([]) if field.field_type != 'group' %}
                           <option value="{{ field.key }}">{{ field.label }}</option>
                           {% endfor %}
                         </select>

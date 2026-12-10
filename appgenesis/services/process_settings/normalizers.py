@@ -88,6 +88,7 @@ ADDITIONAL_FIELD_TYPES: tuple[dict[str, str], ...] = (
     {"key": "time", "label": "Horário"},
     {"key": "flag", "label": "Botão"},
     {"key": "header", "label": "Cabeçalho (aba)"},
+    {"key": "group", "label": "Grupo (dentro da aba)"},
     {"key": "list", "label": "Lista"},
 )
 ADDITIONAL_FIELD_TYPE_KEYS = {item["key"] for item in ADDITIONAL_FIELD_TYPES} | {"rows", "longtext"}
@@ -414,11 +415,11 @@ def _build_custom_field_key_from_label(label: str) -> str:
 
 
 def _get_additional_field_group_key(field_type: Any) -> str:
-    return (
-        "header"
-        if _normalize_additional_field_type(field_type) == "header"
-        else "field"
-    )
+    # Nomes unicos por grupo: cabecalhos, grupos (dentro da aba) e campos.
+    clean_type = _normalize_additional_field_type(field_type)
+    if clean_type in {"header", "group"}:
+        return clean_type
+    return "field"
 
 
 def _build_group_scoped_custom_field_key(label: str, field_type: Any) -> str:

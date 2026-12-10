@@ -10,6 +10,10 @@ from appgenesis.dynamic_process_layout import (
     resolve_dynamic_process_layout_config,
 )
 from appgenesis.services.sidebar_icon_catalog import sugerir_icone_por_tema
+from appgenesis.services.process_settings.menu_rename_sync import (
+    sync_menu_config_labels_v1,
+    sync_menu_rename_auth_profiles_v1,
+)
 from appgenesis.services.process_settings.normalizers import (
     ADDITIONAL_FIELD_BUTTON_STYLES,
     ADDITIONAL_FIELD_TYPES,
@@ -674,6 +678,18 @@ def update_sidebar_menu_label(
 
     if entity_number is not None:
         menu_config["entity_number"] = int(entity_number)
+
+    # Nome mudou: textos visiveis iguais ao nome antigo acompanham (lista, cabecalhos, perfis).
+    old_menu_label = str(
+        session.execute(
+            text("SELECT menu_label FROM sidebar_menu_settings WHERE lower(trim(menu_key)) = :menu_key LIMIT 1"),
+            {"menu_key": clean_menu_key},
+        ).scalar_one_or_none()
+        or ""
+    ).strip()
+    if old_menu_label and old_menu_label != clean_menu_label:
+        sync_menu_config_labels_v1(menu_config, old_menu_label, clean_menu_label)
+        sync_menu_rename_auth_profiles_v1(session, clean_menu_key, old_menu_label, clean_menu_label)
 
     if clean_menu_key == "administrativo":
         menu_config[MENU_CONFIG_SIDEBAR_GLOBAL_REFRESH_VERSION_KEY] = (

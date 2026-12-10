@@ -129,6 +129,8 @@
       layoutWrap: form.querySelector("[data-process-field-layout-editor]"),
       layoutFieldKey: form.querySelector("[data-process-field-layout-field-key]"),
       layoutOccupation: form.querySelector("[data-process-field-layout-occupation]"),
+      groupWrap: form.querySelector("[data-process-field-group-wrap]"),
+      groupKey: form.querySelector("[data-process-field-group-key]"),
       layoutRowSize: form.querySelector("[data-process-field-layout-row-size]"),
       layoutAutoFill: form.querySelector("[data-process-field-layout-auto-fill]"),
       layoutAllowNegative: form.querySelector("[data-process-field-layout-allow-negative]"),
@@ -239,6 +241,11 @@
 
     elements.layoutWrap.style.display = entry ? "" : "none";
     elements.layoutFieldKey.value = entry ? key : "";
+    // Grupo (dentro da aba): so para campos de dados.
+    if (elements.groupWrap && elements.groupKey) {
+      elements.groupWrap.style.display = entry ? "" : "none";
+      elements.groupKey.value = entry && entry.field_group ? entry.field_group : "";
+    }
     reconstruirOpcoesAutoFill_v7(elements, tipo);
     mostrarPorTipo_v7(elements, tipo);
     elements.layoutOccupation.value = entry && entry.occupation ? entry.occupation : "normal";
@@ -263,6 +270,7 @@
       autoFill: elements.layoutAutoFill.value,
       allowNegative: elements.layoutAllowNegative.checked,
       keepOrder: elements.layoutKeepOrder.checked,
+      fieldGroup: elements.groupKey ? elements.groupKey.value : "",
       multiplyGroup: lerGrupoMultiplicarV1(elements)
     };
   }
@@ -281,6 +289,9 @@
     elements.layoutAutoFill.value = layout.autoFill;
     elements.layoutAllowNegative.checked = layout.allowNegative;
     elements.layoutKeepOrder.checked = layout.keepOrder;
+    if (elements.groupKey) {
+      elements.groupKey.value = layout.fieldGroup || "";
+    }
     restaurarGrupoMultiplicarV1(elements, layout.multiplyGroup || []);
   }
 

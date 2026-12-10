@@ -80,7 +80,7 @@ def get_menu_process_selectable_field_options(
         if str(types_map.get(str(item.get("key") or "").strip().lower()) or "")
         .strip()
         .lower()
-        != "header"
+        not in {"header", "group"}
     ]
 
 
@@ -255,7 +255,7 @@ def get_menu_process_visible_field_header_map(
         key for key, field_type in types_map.items() if field_type == "header"
     }
     selectable_field_keys = {
-        key for key, field_type in types_map.items() if field_type != "header"
+        key for key, field_type in types_map.items() if field_type not in {"header", "group"}
     }
     if not selectable_field_keys:
         return {}

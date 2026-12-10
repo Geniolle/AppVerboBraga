@@ -1696,3 +1696,14 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - Cada regra de Campos subsequentes tem **Efeito**: `Mostrar campo` (padrão, mostra/oculta) ou `Só leitura` (o campo continua visível e não se edita). Aba só aceita Mostrar campo.
 - Só leitura bloqueia quando a regra se cumpre no valor **gravado** e no valor **atual** do acionador. Para alterar, muda-se o acionador (ex.: Status sai de Concluído) e o campo liberta; voltar ao valor da regra bloqueia de novo e repõe o valor gravado. Registo novo nunca fica bloqueado.
 - O servidor mantém sempre o valor gravado de um campo bloqueado (`get_readonly_process_targets_from_rules`). Regras Só leitura nunca ocultam campos nem apagam dados (Limpeza de dados ocultos ignora-as). Especificação: `docs/specs/regra-so-leitura-v1.md`.
+
+## Regra global: Grupos de campos dentro da aba
+
+- Para dividir uma aba em secções (ex.: Dados pessoais), cria-se em Campos adicionais um item do tipo **Grupo (dentro da aba)** e escolhe-se o **Grupo do campo** na Configuração dos campos (vazio = campo solto). Vale para todos os processos e para Meus dados.
+- O formulário mostra uma barra de título com ícone de olho antes dos campos do grupo, aberta por defeito. Recolher só esconde visualmente: os campos continuam no envio, não contam como ocultos e não são apagados pela Limpeza de dados ocultos.
+- O Grupo nunca é campo de dados (não entra em `process_visible_fields`, listas de campos nem regras). Implementação única: `applyProcessFieldGroupsV1` (`static/js/new_user/06_dynamic_process_card.js`). Especificação: `docs/specs/grupos-de-campos-v1.md`.
+
+## Regra global: mudar o nome de um menu sincroniza os textos
+
+- Ao gravar um novo nome de menu, os textos visíveis iguais ao nome antigo mudam no mesmo momento: rótulos singular/plural da lista, cabeçalhos com esse nome e nomes dos perfis de autorização com esse menu de origem. Chaves internas (`menu_key`, `__key`, campos) nunca mudam.
+- Implementação: `appgenesis/services/process_settings/menu_rename_sync.py`, chamada em `update_sidebar_menu_label`. Especificação: `docs/specs/sincronizar-nome-menu-v1.md`.

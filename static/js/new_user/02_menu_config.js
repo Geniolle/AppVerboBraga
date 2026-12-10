@@ -61,6 +61,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
       keepOrder: Boolean(option.keep_order),
       occupation: (option.occupation || (option.line_alone ? "alone" : (option.full_width ? "full" : "normal"))),
       rowSize: Number(option.row_size) || 0,
+      fieldGroup: normalizeMenuKey(option.field_group),
       allowNegative: Boolean(option.allow_negative),
       openLink: Boolean(option.open_link),
       objectReadonly: Boolean(option.object_readonly),
@@ -89,6 +90,11 @@ function buildProcessSections(setting, processValuesByField = {}) {
       keepOrder: Boolean(fieldMeta.keepOrder),
       occupation: fieldMeta.occupation || "normal",
       rowSize: Number(fieldMeta.rowSize) || 0,
+      // Grupo (dentro da aba): so se o grupo ainda existe no processo.
+      fieldGroup: fieldMeta.fieldGroup && optionMetaByKey.has(fieldMeta.fieldGroup) ? fieldMeta.fieldGroup : "",
+      fieldGroupLabel: fieldMeta.fieldGroup && optionMetaByKey.has(fieldMeta.fieldGroup)
+        ? optionMetaByKey.get(fieldMeta.fieldGroup).label
+        : "",
       allowNegative: Boolean(fieldMeta.allowNegative),
       openLink: Boolean(fieldMeta.openLink),
       objectReadonly: Boolean(fieldMeta.objectReadonly),
