@@ -153,7 +153,7 @@ function applyProcessRowSizesV1(gridEl) {
   numbered.forEach((members, rowNo) => placeRow(members, rowNo));
 }
 
-// Grupo (dentro da aba): barra de titulo com olho antes dos campos do grupo (docs/specs/grupos-de-campos-v1.md).
+// Grupo (dentro da aba): barra de titulo com chevron antes dos campos do grupo (docs/specs/grupos-de-campos-v1.md).
 // Recolher so esconde visualmente: os campos continuam no envio e nao contam como ocultos.
 // Cada elemento com data-field-group / data-field-group-label; os membros ficam juntos logo apos a barra.
 function applyProcessFieldGroupsV1(gridEl) {
@@ -189,10 +189,12 @@ function applyProcessFieldGroupsV1(gridEl) {
     const titleEl = document.createElement("span");
     titleEl.className = "process-field-group-title-v1";
     titleEl.textContent = group.label;
-    const eyeEl = document.createElement("span");
-    eyeEl.className = "process-field-group-eye-v1";
-    eyeEl.setAttribute("aria-hidden", "true");
-    buttonEl.append(titleEl, eyeEl);
+    // Mesmo icone (chevron) dos blocos recolhiveis da configuracao, ex.: Layout do campo.
+    const chevronEl = document.createElement("span");
+    chevronEl.className = "process-field-layout-chevron-v1";
+    chevronEl.setAttribute("aria-hidden", "true");
+    chevronEl.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    buttonEl.append(chevronEl, titleEl);
     buttonEl.setAttribute("aria-label", `Ocultar ${group.label}`);
     barEl.appendChild(buttonEl);
     // Barra antes do primeiro membro; os restantes passam para logo a seguir (com as suas quebras de linha).

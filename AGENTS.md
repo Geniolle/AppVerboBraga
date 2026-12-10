@@ -1700,7 +1700,7 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 ## Regra global: Grupos de campos dentro da aba
 
 - Para dividir uma aba em secções (ex.: Dados pessoais), cria-se em Campos adicionais um item do tipo **Grupo (dentro da aba)** e escolhe-se o **Grupo do campo** na Configuração dos campos (vazio = campo solto). Vale para todos os processos e para Meus dados.
-- O formulário mostra uma barra de título com ícone de olho antes dos campos do grupo, aberta por defeito. Recolher só esconde visualmente: os campos continuam no envio, não contam como ocultos e não são apagados pela Limpeza de dados ocultos.
+- O formulário mostra uma barra de título com o chevron dos blocos recolhíveis da configuração antes dos campos do grupo, aberta por defeito. Recolher só esconde visualmente: os campos continuam no envio, não contam como ocultos e não são apagados pela Limpeza de dados ocultos.
 - O Grupo nunca é campo de dados (não entra em `process_visible_fields`, listas de campos nem regras). Implementação única: `applyProcessFieldGroupsV1` (`static/js/new_user/06_dynamic_process_card.js`). Especificação: `docs/specs/grupos-de-campos-v1.md`.
 
 ## Regra global: mudar o nome de um menu sincroniza os textos
