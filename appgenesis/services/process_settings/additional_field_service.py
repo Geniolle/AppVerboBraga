@@ -155,7 +155,7 @@ def normalize_menu_process_additional_fields_v1(
 
     normalized: list[dict[str, Any]] = []
     seen_keys: set[str] = set()
-    seen_labels_by_group: dict[str, set[str]] = {"header": set(), "field": set()}
+    seen_labels_by_group: dict[str, set[str]] = {"header": set(), "group": set(), "field": set()}
     label_groups: dict[str, set[str]] = {}
 
     for raw_item in raw_fields:
@@ -236,7 +236,7 @@ def normalize_menu_process_additional_fields_v1(
             "key": unique_key,
             "label": item_label,
             "field_type": item_type,
-            "is_required": bool(item_is_required and item_type != "header"),
+            "is_required": bool(item_is_required and item_type not in {"header", "group"}),
             "display_order": row_index,
         }
 
@@ -677,6 +677,7 @@ PROCESS_FIELD_LAYOUT_KEYS_V1 = (
     "row_size",
     "allow_negative",
     "form_width",
+    "field_group",
 )
 
 LAYOUT_AUTO_FILL_BY_TYPE_V1 = {
@@ -766,6 +767,19 @@ def update_sidebar_menu_additional_field_layout_v1(
         target["allow_negative"] = True
     else:
         target.pop("allow_negative", None)
+
+    # Grupo (dentro da aba): so aceita um campo do tipo Grupo deste processo.
+    if "field_group" in layout:
+        group_keys = {
+            str(item.get("key") or "").strip().lower()
+            for item in fields
+            if str(item.get("field_type") or "").strip().lower() == "group"
+        }
+        clean_group = str(layout.get("field_group") or "").strip().lower()
+        if clean_group and clean_group in group_keys and target_type not in {"header", "group"}:
+            target["field_group"] = clean_group
+        else:
+            target.pop("field_group", None)
 
     raw_auto_fill = str(layout.get("auto_fill") or "").strip().lower()
     if raw_auto_fill and raw_auto_fill == LAYOUT_AUTO_FILL_BY_TYPE_V1.get(target_type):
@@ -1060,7 +1074,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         return []
 
     normalized: list[dict[str, Any]] = []
-    seen_labels_by_group: dict[str, set[str]] = {"header": set(), "field": set()}
+    seen_labels_by_group: dict[str, set[str]] = {"header": set(), "group": set(), "field": set()}
     seen_keys: set[str] = set()
     label_groups: dict[str, set[str]] = {}
 
@@ -1219,11 +1233,16 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             "key": unique_key,
             "label": item_label,
             "field_type": item_type,
-            "is_required": bool(item_is_required and item_type != "header"),
+            "is_required": bool(item_is_required and item_type not in {"header", "group"}),
         }
 
         if item_size is not None:
             normalized_item["size"] = item_size
+
+        # Grupo (dentro da aba) a que o campo pertence; so campos de dados.
+        field_group = str(raw_item.get("field_group") or "").strip().lower()
+        if field_group and item_type not in {"header", "group"}:
+            normalized_item["field_group"] = field_group
 
         add_button_label = str(raw_item.get("add_button_label") or "").strip()
         if add_button_label:

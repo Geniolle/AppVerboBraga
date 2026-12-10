@@ -11,6 +11,7 @@ if (
 syncTrainingOutrosState();
 renderHomeCharts();
 setupReadOnlyCards();
+setupMeuPerfilFieldGroupsV1();
 setupProfileProcessTabs();
 setupMeuPerfilRowLayoutV1();
 setupMeuPerfilQuantityRules();

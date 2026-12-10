@@ -150,6 +150,14 @@ function setupAllocationSectionMultiValue(personalCardEl, sectionKey) {
 // Meus dados segue a regra de linhas de todos os processos (Ocupacao da linha; docs/specs/ocupacao-da-linha-v1.md).
 // Cada aba so conta os campos visiveis: recalcula ao trocar de aba, entrar em edicao, mudar valores
 // (campos subsequentes) e redimensionar.
+// Grupos (dentro da aba) do Meus dados: barras criadas antes das abas para entrarem na troca de aba.
+function setupMeuPerfilFieldGroupsV1() {
+  const gridEl = document.querySelector("#perfil-pessoal-card .profile-edit-form .personal-grid");
+  if (gridEl && typeof applyProcessFieldGroupsV1 === "function") {
+    applyProcessFieldGroupsV1(gridEl);
+  }
+}
+
 function setupMeuPerfilRowLayoutV1() {
   const gridEl = document.querySelector("#perfil-pessoal-card .profile-edit-form .personal-grid");
   if (!gridEl || typeof relayoutProcessGridV1 !== "function" || gridEl.dataset.rowLayoutBoundV1 === "1") {

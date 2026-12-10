@@ -13,7 +13,7 @@ from appgenesis.menu_settings import (
     set_sidebar_menu_visibility,
     update_sidebar_menu_label,
 )
-from appgenesis.models import Base, Entity, SidebarMenuSetting
+from appgenesis.models import Base, Entity, EntityMenuData, SidebarMenuSetting
 
 
 def _build_session_factory():
@@ -25,7 +25,7 @@ def _build_session_factory():
     )
     Base.metadata.create_all(
         engine,
-        tables=[Entity.__table__, SidebarMenuSetting.__table__],
+        tables=[Entity.__table__, EntityMenuData.__table__, SidebarMenuSetting.__table__],
     )
     return sessionmaker(bind=engine, future=True)
 

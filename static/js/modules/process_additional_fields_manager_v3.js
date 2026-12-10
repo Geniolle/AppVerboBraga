@@ -10,7 +10,7 @@
   //###################################################################################
 
   const ROOT_SELECTOR = "[data-process-additional-fields-manager-v3]";
-  const SUPPORTED_TYPES = new Set(["text", "nome", "longtext", "number", "email", "phone", "date", "time", "flag", "header", "list"]);
+  const SUPPORTED_TYPES = new Set(["text", "nome", "longtext", "number", "email", "phone", "date", "time", "flag", "header", "group", "list"]);
   const BUTTON_STYLES_V3 = new Set(["checkbox", "radio", "toggle", "segmented", "confirm"]);
   const DEFAULT_BUTTON_STYLE_V3 = "toggle";
   const LIST_BUTTON_STYLES_V3 = new Set(["radio", "segmented", "confirm"]);
@@ -37,6 +37,7 @@
     time: "Horário",
     flag: "Sim/Nao",
     header: "Cabecalho",
+    group: "Grupo",
     list: "Lista"
   };
 
@@ -90,7 +91,8 @@
   }
 
   function getFieldGroup_v3(fieldType) {
-    return normalizeFieldType_v3(fieldType) === "header" ? "header" : "field";
+    const cleanType = normalizeFieldType_v3(fieldType);
+    return cleanType === "header" || cleanType === "group" ? cleanType : "field";
   }
 
   function buildGroupScopedFieldKey_v3(label, fieldType) {
@@ -466,7 +468,7 @@
       );
       let rawFieldOptions = resolver
         .getProcessSourceFieldOptions_v1(selectedProcessKey, selectedSectionKey)
-        .filter((opt) => opt && opt.fieldType !== "header");
+        .filter((opt) => opt && opt.fieldType !== "header" && opt.fieldType !== "group");
       if (currentListSourceType === "field_list") {
         rawFieldOptions = rawFieldOptions.filter((opt) => opt && opt.fieldType === "list");
       }
@@ -609,7 +611,7 @@
         key,
         label: toSafeString_v3(labels[index] || key),
         fieldType,
-        isRequired: fieldType === "header" ? false : normalizeRequired_v3(requiredValues[index]),
+        isRequired: fieldType === "header" || fieldType === "group" ? false : normalizeRequired_v3(requiredValues[index]),
         size: normalizeSize_v3(sizes[index], fieldType),
         listKey: fieldType === "list" && listSourceType === "manual" ? manualListKey : "",
         listSourceType,
@@ -777,7 +779,7 @@
       label,
       fieldType,
       buttonStyle,
-      isRequired: fieldType === "header"
+      isRequired: fieldType === "header" || fieldType === "group"
         ? false
         : normalizeRequired_v3(getInputValue_v3(editor, "[data-additional-field-editor-required]")),
       size: normalizeSize_v3(getInputValue_v3(editor, "[data-additional-field-editor-size]"), fieldType),
@@ -950,7 +952,9 @@
         valid: false,
         message: getFieldGroup_v3(item.fieldType) === "header"
           ? "Já existe um cabeçalho com este nome."
-          : "Já existe um campo com este nome."
+          : (getFieldGroup_v3(item.fieldType) === "group"
+            ? "Já existe um grupo com este nome."
+            : "Já existe um campo com este nome.")
       };
     }
 
@@ -1288,7 +1292,7 @@
     }
 
     if (requiredWrap) {
-      requiredWrap.style.display = fieldType === "header" ? "none" : "";
+      requiredWrap.style.display = fieldType === "header" || fieldType === "group" ? "none" : "";
     }
   }
 

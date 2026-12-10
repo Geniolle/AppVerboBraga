@@ -153,6 +153,74 @@ function applyProcessRowSizesV1(gridEl) {
   numbered.forEach((members, rowNo) => placeRow(members, rowNo));
 }
 
+// Grupo (dentro da aba): barra de titulo com olho antes dos campos do grupo (docs/specs/grupos-de-campos-v1.md).
+// Recolher so esconde visualmente: os campos continuam no envio e nao contam como ocultos.
+// Cada elemento com data-field-group / data-field-group-label; os membros ficam juntos logo apos a barra.
+function applyProcessFieldGroupsV1(gridEl) {
+  if (!gridEl) {
+    return;
+  }
+  gridEl.querySelectorAll(":scope > .process-field-group-bar-v1").forEach((barEl) => barEl.remove());
+  const groups = new Map();
+  Array.from(gridEl.children).forEach((el) => {
+    const groupKey = String(el.dataset.fieldGroup || "").trim();
+    if (!groupKey) {
+      return;
+    }
+    // Meus dados: um titulo por aba onde o grupo tem campos.
+    const paneKey = String(el.getAttribute("data-profile-section-pane") || "");
+    const mapKey = `${paneKey}::${groupKey}`;
+    if (!groups.has(mapKey)) {
+      groups.set(mapKey, { groupKey, paneKey, label: el.dataset.fieldGroupLabel || groupKey, members: [] });
+    }
+    groups.get(mapKey).members.push(el);
+  });
+  groups.forEach((group) => {
+    const barEl = document.createElement("div");
+    barEl.className = "full process-field-group-bar-v1";
+    barEl.dataset.fieldGroupBar = group.groupKey;
+    if (group.paneKey) {
+      barEl.setAttribute("data-profile-section-pane", group.paneKey);
+    }
+    const buttonEl = document.createElement("button");
+    buttonEl.type = "button";
+    buttonEl.className = "process-field-group-toggle-v1";
+    buttonEl.setAttribute("aria-expanded", "true");
+    const titleEl = document.createElement("span");
+    titleEl.className = "process-field-group-title-v1";
+    titleEl.textContent = group.label;
+    const eyeEl = document.createElement("span");
+    eyeEl.className = "process-field-group-eye-v1";
+    eyeEl.setAttribute("aria-hidden", "true");
+    buttonEl.append(titleEl, eyeEl);
+    buttonEl.setAttribute("aria-label", `Ocultar ${group.label}`);
+    barEl.appendChild(buttonEl);
+    // Barra antes do primeiro membro; os restantes passam para logo a seguir (com as suas quebras de linha).
+    let anchorEl = barEl;
+    group.members[0].before(barEl);
+    group.members.forEach((memberEl) => {
+      anchorEl.after(memberEl);
+      anchorEl = memberEl;
+      (memberEl.lineBreaksV1 || []).forEach((breakEl) => {
+        anchorEl.after(breakEl);
+        anchorEl = breakEl;
+      });
+    });
+    buttonEl.addEventListener("click", () => {
+      const collapsed = buttonEl.getAttribute("aria-expanded") === "true";
+      buttonEl.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      buttonEl.setAttribute("aria-label", `${collapsed ? "Mostrar" : "Ocultar"} ${group.label}`);
+      group.members.forEach((memberEl) => {
+        memberEl.classList.toggle("process-field-group-collapsed-v1", collapsed);
+        (memberEl.lineBreaksV1 || []).forEach((breakEl) => {
+          breakEl.classList.toggle("process-field-group-collapsed-v1", collapsed);
+        });
+      });
+      relayoutProcessGridV1(gridEl);
+    });
+  });
+}
+
 function relayoutProcessGridV1(gridEl) {
   applyProcessRowSizesV1(gridEl);
   fitFillRowFieldsV1(gridEl);
@@ -432,6 +500,10 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       const readOnlyItemEl = document.createElement("div");
       readOnlyItemEl.className = "personal-item";
       readOnlyItemEl.dataset.processFieldKey = fieldKey;
+      if (field.fieldGroup) {
+        readOnlyItemEl.dataset.fieldGroup = field.fieldGroup;
+        readOnlyItemEl.dataset.fieldGroupLabel = field.fieldGroupLabel || field.fieldGroup;
+      }
 
       const labelEl = document.createElement("span");
       labelEl.className = "personal-label";
@@ -463,6 +535,10 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         fieldContainerEl.classList.add("process-field-object-readonly-v1");
       }
       fieldContainerEl.dataset.processFieldKey = fieldKey;
+      if (field.fieldGroup) {
+        fieldContainerEl.dataset.fieldGroup = field.fieldGroup;
+        fieldContainerEl.dataset.fieldGroupLabel = field.fieldGroupLabel || field.fieldGroup;
+      }
       fieldContainerEl.dataset.rowSize = field.rowSize ? String(field.rowSize) : "";
       if (field.stateAfter) {
         stateAnchorFieldKey = fieldKey;
@@ -710,7 +786,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     }
   }
 
+  applyProcessFieldGroupsV1(dynamicProcessReadOnlyGridEl);
   if (dynamicProcessEditGridEl) {
+    applyProcessFieldGroupsV1(dynamicProcessEditGridEl);
     relayoutProcessGridV1(dynamicProcessEditGridEl);
     if (!dynamicProcessEditGridEl.fillRowObserverV1 && typeof ResizeObserver === "function") {
       dynamicProcessEditGridEl.fillRowObserverV1 = new ResizeObserver(() => relayoutProcessGridV1(dynamicProcessEditGridEl));

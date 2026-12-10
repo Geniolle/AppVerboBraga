@@ -681,3 +681,40 @@ table tbody tr {
   background: #f3f4f6;
   color: #4b5563;
 }
+
+/* Grupo (dentro da aba): barra de titulo com olho; recolher so esconde visualmente (docs/specs/grupos-de-campos-v1.md). */
+.process-field-group-bar-v1 {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  border-bottom: 1px solid #d1d5db;
+}
+.process-field-group-toggle-v1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: #1f2937;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  text-align: left;
+}
+.process-field-group-eye-v1 {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/20px 20px no-repeat;
+}
+.process-field-group-toggle-v1[aria-expanded="false"] .process-field-group-eye-v1 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94'/%3E%3Cpath d='M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19'/%3E%3Cline x1='1' y1='1' x2='23' y2='23'/%3E%3C/svg%3E");
+}
+.process-field-group-toggle-v1:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.process-field-group-collapsed-v1 {
+  display: none !important;
+}
