@@ -599,9 +599,11 @@
           {% if profile_tab == "pessoal" and profile_error %}
             <div class="alert error">{{ profile_error }}</div>
           {% endif %}
+          {# Foto de perfil so na aba Dados pessoais (a aba do campo Nome; senao a primeira). #}
+          {% set _photo_section_key = profile_personal_field_section_map.get('nome', '') or (profile_personal_sections[0].key if profile_personal_sections else '') %}
           <div class="profile-readonly">
             {% if user_personal_data.photo_url %}
-            <img class="profile-photo-readonly-v1" src="{{ user_personal_data.photo_url }}" alt="Foto de perfil">
+            <img class="profile-photo-readonly-v1" src="{{ user_personal_data.photo_url }}" alt="Foto de perfil" data-profile-section-pane="{{ _photo_section_key }}">
             {% endif %}
             <div class="personal-grid">
               {% if "nome" in profile_personal_visible_fields %}
@@ -701,7 +703,7 @@
             <input type="hidden" name="menu" value="meu_perfil">
             <input type="hidden" name="target" value="#perfil-pessoal-card">
             <input type="hidden" name="profile_section" value="{{ profile_personal_sections[0].key if profile_personal_sections else '' }}" data-meu-perfil-section-input>
-            <div class="profile-photo-field-v1">
+            <div class="profile-photo-field-v1" data-profile-section-pane="{{ _photo_section_key }}">
               <span class="personal-label">Foto de perfil</span>
               <div class="profile-photo-row-v1">
                 <label class="profile-photo-picker-v1" for="edit_profile_photo" title="Escolher foto de perfil">

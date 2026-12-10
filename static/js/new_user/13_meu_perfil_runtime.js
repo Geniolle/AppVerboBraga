@@ -294,6 +294,13 @@ function applySubsequentToNewMultiplyHostsV1() {
     }
     let multiplyItems = null;
     let multiplyPlusEl = null;
+    // Multiplicar alvo de um campo subsequente: quando aparece e para usar, a edicao abre ja com a 1.a linha.
+    const subsequentTargets = new Set(
+      normalizeProcessSubsequentRules(
+        setting.process_subsequent_rules || setting.process_subsequent_fields || setting.process_subsequent || []
+      ).map((subsequentRule) => subsequentRule.targetField)
+    );
+    const requiresFirstRow = isMultiplyRule && rule.repeatedFieldKeys.some((fieldKey) => subsequentTargets.has(fieldKey));
 
     const quantityFieldWrapper = quantityControl ? (quantityControl.closest(".field") || quantityControl.parentElement) : null;
     const personalGrid = (quantityControl && quantityControl.closest(".personal-grid")) || form.querySelector(".personal-grid") || form;
@@ -338,7 +345,10 @@ function applySubsequentToNewMultiplyHostsV1() {
     }
 
     function renderQuantityBlocksV1() {
-      const existingItems = multiplyItems || getMeuPerfilQuantityValuesV1(rule.key);
+      let existingItems = multiplyItems || getMeuPerfilQuantityValuesV1(rule.key);
+      if (requiresFirstRow && !existingItems.length) {
+        existingItems = [{}];
+      }
       let count = 0;
       if (isMultiplyRule) {
         count = Math.min(existingItems.length, rule.maxItems);
@@ -415,6 +425,8 @@ function applySubsequentToNewMultiplyHostsV1() {
           removeItemEl.title = "Remover " + (rule.itemLabel || "item") + " " + (itemIndex + 1);
           removeItemEl.setAttribute("aria-label", removeItemEl.title);
           removeItemEl.addEventListener("click", function () { changeCount(-1, itemIndex); });
+          // A 1.a linha obrigatoria nao se remove.
+          removeItemEl.hidden = requiresFirstRow && count === 1;
           rowEl.appendChild(removeItemEl);
         }
         wrapper.appendChild(rowEl);
