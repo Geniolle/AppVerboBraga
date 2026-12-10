@@ -790,6 +790,12 @@ def update_sidebar_menu_additional_field_layout_v1(
         group_error = validate_multiply_group_v1(group_keys, header_map)
         if group_error:
             return False, group_error
+        # So entram no grupo campos que tambem tem Ocupacao no formulario = Multiplicar.
+        occupation_by_key = {
+            str(f.get("key") or "").strip().lower(): str(f.get("occupation") or "").strip().lower() for f in fields
+        }
+        if any(occupation_by_key.get(key) != "multiply" for key in extra_keys):
+            return False, "Só pode juntar ao grupo campos com Ocupação no formulário = Multiplicar."
         _sync_multiply_group_rule_v1(
             menu_config,
             clean_field_key,

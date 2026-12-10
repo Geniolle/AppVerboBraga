@@ -73,14 +73,16 @@ def _layout_group_menu():
             "additional_fields": [
                 {"key": "custom_h", "label": "H", "field_type": "header", "is_required": False},
                 {"key": "custom_a", "label": "A", "field_type": "text", "is_required": False},
-                {"key": "custom_b", "label": "B", "field_type": "text", "is_required": False},
-                {"key": "custom_c", "label": "C", "field_type": "text", "is_required": False},
+                {"key": "custom_b", "label": "B", "field_type": "text", "is_required": False, "occupation": "multiply"},
+                {"key": "custom_c", "label": "C", "field_type": "text", "is_required": False, "occupation": "multiply"},
+                {"key": "custom_d", "label": "D", "field_type": "text", "is_required": False},
             ],
-            "process_visible_fields": ["custom_h", "custom_a", "custom_b", "custom_c"],
+            "process_visible_fields": ["custom_h", "custom_a", "custom_b", "custom_c", "custom_d"],
             "process_visible_field_rows": [
                 {"field_key": "custom_a", "header_key": "custom_h"},
                 {"field_key": "custom_b", "header_key": "custom_h"},
                 {"field_key": "custom_c", "header_key": ""},
+                {"field_key": "custom_d", "header_key": "custom_h"},
             ],
         },
     )
@@ -140,3 +142,23 @@ def test_layout_multiply_rejects_group_with_other_header():
 
     assert ok is False
     assert "mesmo cabeçalho" in error
+
+
+def test_layout_multiply_rejects_group_field_without_multiply_occupation():
+    from appgenesis.services.process_settings.additional_field_service import (
+        update_sidebar_menu_additional_field_layout_v1,
+    )
+
+    session_factory = _layout_group_menu()
+    session = session_factory()
+    ok, error = update_sidebar_menu_additional_field_layout_v1(
+        session=session,
+        menu_key="sessoes",
+        field_key="custom_a",
+        layout={"occupation": "multiply", "multiply_group_fields": ["custom_d"]},
+    )
+    session.close()
+
+    assert ok is False
+    assert "Multiplicar" in error
+    assert _group_rule(session_factory, "custom_a") == []
