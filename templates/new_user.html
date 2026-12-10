@@ -1805,12 +1805,14 @@
                         </div>
                         <div class="field full" data-process-field-layout-multiply-group style="display: none;">
                           <label>Campos do grupo Multiplicar (mesmo cabeçalho)</label>
+                          <div class="process-field-layout-flags-v1">
                           {% for group_field in (settings_edit_data.process_additional_fields or []) if group_field.key and group_field.field_type != 'header' %}
-                          <label class="process-field-layout-group-option-v1" data-process-field-layout-group-option data-header-key="{{ (settings_edit_data.process_visible_field_header_map or {}).get(group_field.key, '') }}" data-field-key="{{ group_field.key }}" style="display: none;">
+                          <label class="profile-custom-flag-control process-field-layout-group-option-v1" data-process-field-layout-group-option data-header-key="{{ (settings_edit_data.process_visible_field_header_map or {}).get(group_field.key, '') }}" data-field-key="{{ group_field.key }}" style="display: none;">
                             <input type="checkbox" name="layout_multiply_group_fields" value="{{ group_field.key }}">
                             <span>{{ group_field.label }}</span>
                           </label>
                           {% endfor %}
+                          </div>
                         </div>
                         <div class="field">
                           <label for="process-field-layout-row-size">Ocupação da linha</label>
