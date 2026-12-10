@@ -850,7 +850,8 @@
               {% set custom_required = custom_meta.get("is_required", False) %}
               {% set custom_list_options = custom_meta.get("list_options", []) %}
               {% if custom_type != "header" %}
-              <div class="field" data-profile-section-pane="{{ profile_personal_field_section_map.get(field_key, '') }}" data-profile-field-key="{{ field_key }}">
+              {% set custom_occupation = custom_meta.get("occupation", "normal") %}
+              <div class="field{% if custom_occupation == 'alone' %} full{% elif custom_occupation == 'full' %} process-field-fill-row-v1{% endif %}" data-profile-section-pane="{{ profile_personal_field_section_map.get(field_key, '') }}" data-profile-field-key="{{ field_key }}" data-row-size="{{ custom_meta.get('row_size') or '' }}">
                 <label for="edit_{{ field_key }}">{{ profile_personal_field_labels.get(field_key, field_key) }}{% if custom_required and custom_type != "flag" %} *{% endif %}</label>
                 {% if custom_type == "flag" %}
                 <label class="profile-custom-flag-control{% if custom_meta.get('button_style') == 'checkbox' %} profile-custom-flag-control--checkbox{% endif %}">

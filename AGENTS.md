@@ -1679,3 +1679,9 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - Não criar paginação própria (setas, anterior/seguinte, números de página) nem sobrepor o CSS do rodapé por cartão.
 - Nunca apagar o conteúdo do rodapé (`innerHTML = ""`); depois de redesenhar linhas, chamar `enhanceProcessShellTables(cartão)`.
 - Especificação completa: `docs/specs/rodape-paginacao-mais-menos.md`.
+
+## Regra global: Ocupação da linha nos formulários de processo
+
+- Todo formulário de edição de processo (existente ou futuro, Meus dados incluído) distribui os campos pela **Ocupação da linha** da Configuração dos campos: grelha de 12 colunas; Padrão = 3 por linha; Linha N = linha N; cada linha divide a largura pelos campos visíveis dela (2 campos = metade cada).
+- Só contam campos visíveis (aba ativa, sem os ocultos por Campos subsequentes). Não fixar `grid-template-columns` de 3 colunas num formulário de processo.
+- Implementação única: `relayoutProcessGridV1` (`static/js/new_user/06_dynamic_process_card.js`). Especificação: `docs/specs/ocupacao-da-linha-v1.md`.
