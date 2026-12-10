@@ -54,19 +54,25 @@ function applyProcessRowSizesV1(gridEl) {
   if (!gridEl) {
     return;
   }
-  const children = Array.from(gridEl.children);
+  // Ordem visual (CSS order, usada em Meus dados); estavel, processos sem order ficam na ordem do DOM.
+  const children = Array.from(gridEl.children)
+    .map((el, index) => ({ el, index, order: Number(getComputedStyle(el).order) || 0 }))
+    .sort((a, b) => a.order - b.order || a.index - b.index)
+    .map((entry) => entry.el);
   children.forEach((el) => {
     el.style.gridRow = "";
     if (el.classList.contains("field") && !el.classList.contains("process-field-fill-row-v1")) {
       el.style.gridColumn = "";
     }
   });
-  // So formularios de processo (nunca perfil ou outros formularios com grade).
+  // Formularios de edicao de todos os processos, Meus dados incluido (docs/specs/ocupacao-da-linha-v1.md).
+  const isMeuPerfil = Boolean(gridEl.closest("#perfil-pessoal-card .profile-edit-form"));
   const scopeEl = gridEl.closest("#dynamic-process-card, .dynamic-process-inline-editor-row");
   const formEl = gridEl.closest("[data-menu-key]");
   const menuKey = formEl ? String(formEl.dataset.menuKey || "") : "";
-  const narrow = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 720px)").matches;
-  if (!scopeEl || !menuKey || narrow) {
+  // Ate 1100px manda a regra global de colunas responsivas (12_colunas_responsivas_v1.css): sem linhas fixas.
+  const narrow = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1100px)").matches;
+  if (!(isMeuPerfil || (scopeEl && menuKey)) || narrow) {
     return;
   }
   const isFillRow = (el) => el.classList.contains("process-field-fill-row-v1");

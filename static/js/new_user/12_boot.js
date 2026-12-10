@@ -12,6 +12,7 @@ syncTrainingOutrosState();
 renderHomeCharts();
 setupReadOnlyCards();
 setupProfileProcessTabs();
+setupMeuPerfilRowLayoutV1();
 setupMeuPerfilQuantityRules();
 setupConditionalProcessVisibility();
 setupProcessEditTabs();

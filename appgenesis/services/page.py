@@ -986,6 +986,9 @@ def get_page_data(
                 "is_required": is_required,
                 "list_key": list_key,
                 "button_style": str(custom_field.get("button_style") or "").strip().lower(),
+                # Layout do campo (regra de linhas igual a todos os processos: docs/specs/ocupacao-da-linha-v1.md).
+                "occupation": str(custom_field.get("occupation") or "normal").strip().lower(),
+                "row_size": int(custom_field.get("row_size") or 0) if str(custom_field.get("row_size") or "0").strip().isdigit() else 0,
                 "list_source_type": str(custom_field.get("list_source_type") or "manual").strip().lower() or "manual",
                 "automatic_source_process_key": str(custom_field.get("automatic_source_process_key") or "").strip().lower(),
                 "automatic_source_section_key": str(custom_field.get("automatic_source_section_key") or "").strip().lower(),

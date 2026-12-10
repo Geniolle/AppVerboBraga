@@ -147,6 +147,39 @@ function setupAllocationSectionMultiValue(personalCardEl, sectionKey) {
   });
 }
 
+// Meus dados segue a regra de linhas de todos os processos (Ocupacao da linha; docs/specs/ocupacao-da-linha-v1.md).
+// Cada aba so conta os campos visiveis: recalcula ao trocar de aba, entrar em edicao, mudar valores
+// (campos subsequentes) e redimensionar.
+function setupMeuPerfilRowLayoutV1() {
+  const gridEl = document.querySelector("#perfil-pessoal-card .profile-edit-form .personal-grid");
+  if (!gridEl || typeof relayoutProcessGridV1 !== "function" || gridEl.dataset.rowLayoutBoundV1 === "1") {
+    return;
+  }
+  gridEl.dataset.rowLayoutBoundV1 = "1";
+  let pending = false;
+  const schedule = () => {
+    if (pending) {
+      return;
+    }
+    pending = true;
+    window.requestAnimationFrame(() => {
+      pending = false;
+      relayoutProcessGridV1(gridEl);
+    });
+  };
+  const cardEl = gridEl.closest("#perfil-pessoal-card");
+  document.addEventListener("click", schedule);
+  if (cardEl) {
+    cardEl.addEventListener("change", schedule);
+    cardEl.addEventListener("input", schedule);
+  }
+  window.addEventListener("resize", schedule);
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(schedule).observe(gridEl);
+  }
+  schedule();
+}
+
 function setupProfileProcessTabs() {
   const personalCardEl = document.getElementById("perfil-pessoal-card");
   if (!personalCardEl) {
