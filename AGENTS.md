@@ -1690,3 +1690,9 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 
 - O ID do utilizador mostrado no ecrã é sempre o da entidade ativa (`entity_users.id`, sequencial por entidade, repete-se entre entidades). `users.id` é só interno e nunca se mostra.
 - Usar `current_user.entity_user_id` / `get_entity_user_number` e, em listas, a chave `entity_user_id`. Especificação: `docs/specs/id-utilizador-por-entidade-v1.md`.
+
+## Regra global: Campos subsequentes com efeito Só leitura
+
+- Cada regra de Campos subsequentes tem **Efeito**: `Mostrar campo` (padrão, mostra/oculta) ou `Só leitura` (o campo continua visível e não se edita). Aba só aceita Mostrar campo.
+- Só leitura bloqueia quando a regra se cumpre no valor **gravado** e no valor **atual** do acionador. Para alterar, muda-se o acionador (ex.: Status sai de Concluído) e o campo liberta; voltar ao valor da regra bloqueia de novo e repõe o valor gravado. Registo novo nunca fica bloqueado.
+- O servidor mantém sempre o valor gravado de um campo bloqueado (`get_readonly_process_targets_from_rules`). Regras Só leitura nunca ocultam campos nem apagam dados (Limpeza de dados ocultos ignora-as). Especificação: `docs/specs/regra-so-leitura-v1.md`.

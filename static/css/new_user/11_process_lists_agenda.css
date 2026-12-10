@@ -397,6 +397,26 @@
   cursor: not-allowed;
 }
 
+/* Campo so de leitura por regra (Campos subsequentes, efeito "So leitura"): mesmo visual + cadeado. */
+#dynamic-process-edit-form .process-field-rule-locked-v1 input,
+#dynamic-process-edit-form .process-field-rule-locked-v1 select,
+#dynamic-process-edit-form .process-field-rule-locked-v1 textarea {
+  background: #e5e7eb;
+  color: #6b7280;
+  cursor: not-allowed;
+}
+
+#dynamic-process-edit-form .process-field-rule-locked-v1 select,
+#dynamic-process-edit-form .process-field-rule-locked-v1 input[type="checkbox"],
+#dynamic-process-edit-form .process-field-rule-locked-v1 input[type="radio"] {
+  pointer-events: none;
+}
+
+#dynamic-process-edit-form .process-field-rule-locked-v1 > label::after {
+  content: " \1F512";
+  font-size: 0.85em;
+}
+
 .cidade-combo-v1 {
   position: relative;
 }

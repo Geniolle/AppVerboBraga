@@ -1,0 +1,35 @@
+# Campos subsequentes: efeito Só leitura (v1)
+
+## Objetivo
+
+Impedir a edição de um campo quando outro campo tem um valor gravado. Exemplo: **Resolução do incidente** fica só de leitura quando **Status incidente** é **Concluído**.
+
+## Configuração
+
+Configuração do processo → **Campos subsequentes** → nova regra:
+
+| Campo acionador | Condição | Valor acionador | Aplicar a | Campo subsequente | Efeito |
+|---|---|---|---|---|---|
+| Status incidente | Igual a | Concluído | Campo | Resolução do incidente | Só leitura |
+
+- **Efeito** `Mostrar campo` (padrão) mantém o comportamento antigo: o campo só aparece quando a regra se cumpre.
+- **Efeito** `Só leitura`: o campo aparece sempre e fica bloqueado enquanto a regra se cumprir.
+- **Aplicar a = Aba** só aceita `Mostrar campo`.
+- Guardado em `menu_config.subsequent_fields[].effect` (`show` | `readonly`); regras antigas sem `effect` são `show`.
+
+## Comportamento
+
+- O bloqueio só existe na edição de um registo gravado. Um registo novo nunca fica bloqueado.
+- Bloqueia quando a regra se cumpre no valor **gravado** do acionador **e** no valor **atual** do formulário.
+- Para alterar um registo concluído, quem tem acesso muda o Status. O campo liberta na hora e pode ser editado. Volta-se a pôr Concluído para fechar.
+- Se o acionador voltar ao valor da regra na mesma edição, o campo bloqueia de novo e repõe o valor gravado.
+- Visual: o mesmo cinzento dos campos só de leitura do formulário, com um cadeado no rótulo.
+- Regras Só leitura nunca ocultam campos e não entram na Limpeza de dados ocultos.
+
+## Implementação
+
+- Config: `normalize_menu_process_subsequent_fields` (campo `effect`), handler `subsequent_effect`, editor `process_subsequent_fields_manager_v1.js` (campo e coluna Efeito).
+- Regra: `get_readonly_process_targets_from_rules` (`appgenesis/services/profile.py`) e `getReadonlyProcessTargets` (`static/js/new_user/01_state.js`). `normalize_process_subsequent_rules` / `normalizeProcessSubsequentRules` devolvem só as regras `show` por omissão.
+- Servidor: `_save_entity_process_record` (processos de registos da entidade) e a edição de registos por utilizador em `update_dynamic_process_profile` mantêm o valor gravado do campo bloqueado.
+- Formulário: `applyProcessReadonlyRulesV1` (`static/js/new_user/04_dynamic_process_lists.js`).
+- Fora do âmbito: Meus dados e formulários por utilizador sem lista de registos.

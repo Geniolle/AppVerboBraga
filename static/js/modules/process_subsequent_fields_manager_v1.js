@@ -201,6 +201,7 @@
       pageSize: form.querySelector("[data-process-subsequent-fields-page-size]"),
       pagination: form.querySelector("[data-process-subsequent-fields-pagination]"),
       targetType: form.querySelector("[data-process-subsequent-target-type]"),
+      effect: form.querySelector("[data-process-subsequent-effect]"),
       fieldLabel: form.querySelector("[data-process-subsequent-field-label]")
     };
   }
@@ -225,6 +226,29 @@
     if (elements.fieldLabel) {
       elements.fieldLabel.textContent = isSection ? "Aba subsequente" : "Campo subsequente";
     }
+  }
+
+  // Efeito: "show" (mostrar campo) ou "readonly" (so leitura). Aba so aceita mostrar.
+  function getEffect_v1(elements) {
+    if (getTargetType_v1(elements) === "section") {
+      return "show";
+    }
+    return elements.effect && elements.effect.value === "readonly" ? "readonly" : "show";
+  }
+
+  function syncEffectControl_v1(elements) {
+    if (!elements.effect) {
+      return;
+    }
+    const isSection = getTargetType_v1(elements) === "section";
+    if (isSection) {
+      elements.effect.value = "show";
+    }
+    elements.effect.disabled = isSection;
+  }
+
+  function getEffectLabel_v1(value) {
+    return value === "readonly" ? "Só leitura" : "Mostrar campo";
   }
 
   // Valor acionador: campo tipo lista usa select com as opcoes; os demais usam texto livre.
@@ -337,6 +361,7 @@
         const operator = readInput_v1(row, "subsequent_operator") || "equals";
         const triggerValue = readInput_v1(row, "subsequent_trigger_value");
         const targetType = readInput_v1(row, "subsequent_target_type") === "section" ? "section" : "field";
+        const effect = targetType !== "section" && readInput_v1(row, "subsequent_effect") === "readonly" ? "readonly" : "show";
         const key = readInput_v1(row, "subsequent_field_key")
           || "sub_" + normalizeKey_v1(triggerField + "_" + fieldKey + "_" + operator) + "_" + (index + 1);
 
@@ -346,6 +371,7 @@
           triggerField: triggerField,
           fieldKey: fieldKey,
           targetType: targetType,
+          effect: effect,
           operator: operator,
           triggerValue: triggerValue
         };
@@ -376,7 +402,8 @@
         ["subsequent_field", item.fieldKey],
         ["subsequent_target_type", item.targetType === "section" ? "section" : "field"],
         ["subsequent_operator", item.operator],
-        ["subsequent_trigger_value", item.triggerValue]
+        ["subsequent_trigger_value", item.triggerValue],
+        ["subsequent_effect", item.effect === "readonly" ? "readonly" : "show"]
       ];
 
       fields.forEach(function (field) {
@@ -409,6 +436,10 @@
       rebuildSubsequentOptions_v1(elements, context.optionCache, false);
     }
     elements.subsequentField.value = "";
+    if (elements.effect) {
+      elements.effect.value = "show";
+    }
+    syncEffectControl_v1(elements);
     elements.operator.value = "equals";
     syncTriggerValueControl_v1(elements, "");
     elements.triggerValue.value = "";
@@ -430,6 +461,10 @@
       rebuildSubsequentOptions_v1(elements, context.optionCache, false);
     }
     elements.subsequentField.value = item.fieldKey || "";
+    if (elements.effect) {
+      elements.effect.value = item.effect === "readonly" ? "readonly" : "show";
+    }
+    syncEffectControl_v1(elements);
     elements.operator.value = item.operator || "equals";
     syncTriggerValueControl_v1(elements, item.triggerValue || "");
     setTriggerValue_v1(elements, item.triggerValue || "");
@@ -452,6 +487,7 @@
       triggerField: triggerField,
       fieldKey: fieldKey,
       targetType: getTargetType_v1(elements),
+      effect: getEffect_v1(elements),
       operator: operator,
       triggerValue: triggerValue
     };
@@ -481,7 +517,8 @@
         && existing.triggerField === item.triggerField
         && existing.fieldKey === item.fieldKey
         && existing.operator === item.operator
-        && existing.triggerValue === item.triggerValue;
+        && existing.triggerValue === item.triggerValue
+        && (existing.effect || "show") === (item.effect || "show");
     });
 
     if (duplicate) {
@@ -500,7 +537,8 @@
       toSafeString_v1(elements.triggerField.value).trim() ||
       toSafeString_v1(elements.subsequentField.value).trim() ||
       toSafeString_v1(elements.triggerValue.value).trim() ||
-      toSafeString_v1(elements.operator.value).trim() !== "equals"
+      toSafeString_v1(elements.operator.value).trim() !== "equals" ||
+      (elements.effect && elements.effect.value === "readonly")
     );
   }
 
@@ -621,7 +659,8 @@
         const trigger = getOptionLabel_v1(elements.triggerField, item.triggerField) || item.triggerField;
         const condition = getOperatorLabel_v1(item.operator);
         const value = item.triggerValue ? " " + item.triggerValue : "";
-        return target + " (" + trigger + " " + condition + value + ")";
+        const effect = item.effect === "readonly" ? " - Só leitura" : "";
+        return target + effect + " (" + trigger + " " + condition + value + ")";
       },
       pageSizeDefault: Number.parseInt(elements.pageSize.value, 10) || core.DEFAULT_CONFIGURABLE_PAGE_SIZE_V1,
       pageSizeOptions: core.DEFAULT_CONFIGURABLE_PAGE_SIZE_OPTIONS_V1,
@@ -674,6 +713,13 @@
           render: function (item) {
             return item.triggerValue || "-";
           }
+        },
+        {
+          key: "effect",
+          label: "Efeito",
+          render: function (item) {
+            return getEffectLabel_v1(item.effect);
+          }
         }
       ],
       getItemId: function (item, index) {
@@ -705,6 +751,7 @@
     if (elements.targetType) {
       elements.targetType.addEventListener("change", function () {
         rebuildSubsequentOptions_v1(elements, optionCache, false);
+        syncEffectControl_v1(elements);
       });
     }
 

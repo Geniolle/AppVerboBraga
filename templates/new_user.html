@@ -1933,6 +1933,7 @@
                       <input type="hidden" name="subsequent_operator" value="{{ subsequent_operator }}" disabled>
                       <input type="hidden" name="subsequent_trigger_value" value="{{ sub_field.trigger_value|default('') }}" disabled>
                       <input type="hidden" name="subsequent_target_type" value="{{ sub_field.target_type|default('field') }}" disabled>
+                      <input type="hidden" name="subsequent_effect" value="{{ sub_field.effect|default('show') }}" disabled>
                     </div>
                     {% endfor %}
                   </div>
@@ -1988,6 +1989,14 @@
                           {% for field in settings_edit_data.process_additional_fields|default([]) %}
                           <option value="{{ field.key }}">{{ field.label }}</option>
                           {% endfor %}
+                        </select>
+                      </div>
+
+                      <div class="field">
+                        <label for="process-subsequent-effect">Efeito</label>
+                        <select id="process-subsequent-effect" data-process-subsequent-effect>
+                          <option value="show" selected>Mostrar campo</option>
+                          <option value="readonly">Só leitura</option>
                         </select>
                       </div>
 

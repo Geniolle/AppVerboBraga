@@ -55,7 +55,7 @@ def _call(factory, query_string: bytes):
         return handlers_module.edit_sidebar_menu_process_subsequent_fields_handler(
             request=request, menu_key=MENU_KEY, subsequent_field_key=[""], subsequent_trigger_field=["custom_novo"],
             subsequent_field=["custom_outro"], subsequent_operator=["equals"], subsequent_trigger_value=["Sim"],
-            subsequent_target_type=["field"], redirect_menu="administrativo",
+            subsequent_target_type=["field"], subsequent_effect=["show"], redirect_menu="administrativo",
             redirect_target="#settings-menu-edit-card", return_url="",
         )
 

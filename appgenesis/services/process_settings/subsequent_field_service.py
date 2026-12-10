@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from appgenesis.services.profile import normalize_subsequent_rule_effect
 from appgenesis.services.process_settings.normalizers import (
     SIDEBAR_MENU_ADDITIONAL_FIELDS_PROTECTED_KEYS,
     _menu_exists,
@@ -89,7 +90,7 @@ def normalize_menu_process_subsequent_fields(raw_fields: Any) -> list[dict[str, 
     }
 
     normalized_fields: list[dict[str, str]] = []
-    seen_fields: set[tuple[str, str, str, str]] = set()
+    seen_fields: set[tuple[str, str, str, str, str]] = set()
 
     for raw_field in raw_fields:
         if not isinstance(raw_field, dict):
@@ -151,6 +152,11 @@ def normalize_menu_process_subsequent_fields(raw_fields: Any) -> list[dict[str, 
         if not trigger_field_key or not subsequent_field_key:
             continue
 
+        # Efeito: "show" (mostra o campo) ou "readonly" (so leitura); aba so aceita "show".
+        effect = normalize_subsequent_rule_effect(raw_field.get("effect"))
+        if target_type == "section":
+            effect = "show"
+
         clean_key = _normalize_menu_key(
             raw_field.get("key")
             or raw_field.get("subsequent_field_key")
@@ -170,6 +176,7 @@ def normalize_menu_process_subsequent_fields(raw_fields: Any) -> list[dict[str, 
             subsequent_field_key,
             operator,
             trigger_value,
+            effect,
         )
 
         if field_signature in seen_fields:
@@ -189,6 +196,7 @@ def normalize_menu_process_subsequent_fields(raw_fields: Any) -> list[dict[str, 
                 "operator": operator,
                 "condition": operator,
                 "trigger_value": trigger_value,
+                "effect": effect,
             }
         )
 
