@@ -14,7 +14,8 @@
     <div class="user-dropdown-header">
       <img id="dropdown-avatar-image" class="avatar-img dropdown-avatar" alt="Foto do utilizador">
       <p class="dropdown-name">{{ current_user.full_name }}</p>
-      <p class="dropdown-meta">ID {{ current_user.id }}</p>
+      {# ID por entidade (entity_users.id); users.id e so interno. docs/specs/id-utilizador-por-entidade-v1.md #}
+      {% if current_user.entity_user_id %}<p class="dropdown-meta">ID {{ current_user.entity_user_id }}</p>{% endif %}
       <p class="dropdown-email">{{ current_user.login_email }}</p>
       <p class="dropdown-entity">
         {{ user_personal_data.primary_entity_name if user_personal_data.primary_entity_name != '-' else user_personal_data.entities }}

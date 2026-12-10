@@ -2562,7 +2562,7 @@
               <tbody>
                 {% for row in recent_users %}
                   <tr>
-                    <td>{{ row.id }}</td>
+                    <td>{{ row.entity_user_id or '-' }}</td>
                     <td>{{ row.full_name }}</td>
                     <td>{{ row.login_email }}</td>
                     <td>{{ row.account_status_label if row.account_status_label is defined else row.account_status }}</td>

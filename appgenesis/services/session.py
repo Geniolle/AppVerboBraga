@@ -132,6 +132,18 @@ def get_entity_context_for_user(
 
     return None
 
+def get_entity_user_number(session: Session, entity_id: int | None, login_email: str | None) -> int | None:
+    """ID do utilizador dentro da entidade (entity_users.id, sequencial por entidade)."""
+    clean_email = str(login_email or "").strip().lower()
+    if entity_id is None or not clean_email:
+        return None
+    return session.execute(
+        select(EntityUser.id)
+        .where(EntityUser.entity_id == int(entity_id), EntityUser.login_email == clean_email)
+        .limit(1)
+    ).scalar_one_or_none()
+
+
 def _entity_user_matches_session(session: Session, request: Request, user_id: int, login_email: str) -> bool:
     """entity_user_id da sessao so vale se (entity_id, entity_user_id) existe, esta ativo, tem o mesmo e-mail
     e o utilizador legado tem vinculo ativo a essa entidade."""
@@ -210,6 +222,9 @@ def get_current_user(request: Request, session: Session) -> dict[str, Any] | Non
         "id": row.id,
         "full_name": row.full_name,
         "login_email": row.login_email,
+        # ID que o utilizador ve: o da entidade ativa (repete-se entre entidades). users.id e so interno.
+        # Regra: docs/specs/id-utilizador-por-entidade-v1.md
+        "entity_user_id": get_entity_user_number(session, get_session_entity_id(request), row.login_email),
     }
 
 __all__ = [
@@ -218,4 +233,5 @@ __all__ = [
     "set_session_entity_context",
     "get_entity_context_for_user",
     "get_current_user",
+    "get_entity_user_number",
 ]

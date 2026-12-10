@@ -15,7 +15,7 @@ from appgenesis.services.access_filter import (
 )
 from appgenesis.services.profile import PERSONAL_GENDER_OPTIONS
 from appgenesis.config.settings import settings
-from appgenesis.models.entity_scoped import EntityMember
+from appgenesis.models.entity_scoped import EntityMember, EntityUser
 from appgenesis.services.entity_scoped_sync import resolve_profile_entity_id
 from appgenesis.models import Department, Entity, Member, MemberEntity, MemberEntityStatus, User, UserAccountStatus
 from appgenesis.menu_settings import (
@@ -631,9 +631,28 @@ def _resolve_scoped_users(
                 entity_name_by_member_id[member_id_value] = row.name
                 entity_number_by_member_id[member_id_value] = row.entity_number
 
+    # ID que se mostra: o do utilizador na entidade (entity_users.id). docs/specs/id-utilizador-por-entidade-v1.md
+    entity_user_id_by_key: dict[tuple[int, str], int] = {}
+    shown_entity_ids = sorted(set(entity_id_by_member_id.values()))
+    if shown_entity_ids:
+        for entity_user_row in session.execute(
+            select(EntityUser.entity_id, EntityUser.login_email, EntityUser.id).where(
+                EntityUser.entity_id.in_(shown_entity_ids)
+            )
+        ).all():
+            entity_user_id_by_key[
+                (int(entity_user_row.entity_id), str(entity_user_row.login_email or "").strip().lower())
+            ] = int(entity_user_row.id)
+
     all_users = [
         {
             "id": row.id,
+            "entity_user_id": entity_user_id_by_key.get(
+                (
+                    entity_id_by_member_id.get(int(row.member_id), -1),
+                    str(row.login_email or "").strip().lower(),
+                )
+            ),
             "member_id": row.member_id,
             "full_name": row.full_name,
             "primary_phone": row.primary_phone or "-",
@@ -1235,6 +1254,7 @@ def get_page_data(
         "recent_users": [
             {
                 "id": row["id"],
+                "entity_user_id": row.get("entity_user_id"),
                 "full_name": row["full_name"],
                 "login_email": row["login_email"],
                 "account_status": row["account_status"],
