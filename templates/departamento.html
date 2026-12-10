@@ -3,6 +3,7 @@
 {% block title %}{{ d.nome }} | Verbo Braga{% endblock %}
 
 {% block head_extra %}
+{% include "partials/umami_tracker.html" %}
 <meta name="description" content="{{ d.nome }} — {{ d.resumo }} Igreja Verbo da Vida Braga, Braga.">
 <meta name="theme-color" content="#101014">
 <link rel="canonical" href="https://verbodavidabraga.pt/departamentos/{{ d.slug }}">
