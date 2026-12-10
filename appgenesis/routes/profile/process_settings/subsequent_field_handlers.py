@@ -8,17 +8,20 @@ from appgenesis.menu_settings import (
     resolve_menu_key_alias,
     update_sidebar_menu_subsequent_fields,
 )
-from appgenesis.db.session import SessionLocal
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 
+from appgenesis.db.session import SessionLocal
 from appgenesis.routes.profile.process_settings.common import (
+    open_settings_session_v1,
+    purge_hidden_data_after_save_v1,
     _build_settings_redirect_url,
     _build_settings_editor_stay_redirect_url_v1,
 )
 
 
 @router.post("/settings/menu/process-subsequent-fields", response_class=HTMLResponse)
+@purge_hidden_data_after_save_v1
 def edit_sidebar_menu_process_subsequent_fields_handler(
     request: Request,
     menu_key: str = Form(...),
@@ -34,7 +37,7 @@ def edit_sidebar_menu_process_subsequent_fields_handler(
 ) -> RedirectResponse:
     clean_menu_key = resolve_menu_key_alias(menu_key)
 
-    with SessionLocal() as session:
+    with open_settings_session_v1(SessionLocal) as session:
         current_user = get_current_user(request, session)
 
         if current_user is None:

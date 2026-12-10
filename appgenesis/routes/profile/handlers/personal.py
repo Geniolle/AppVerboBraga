@@ -34,6 +34,7 @@ from appgenesis.services.entity_scoped_sync import (
     resolve_profile_entity_id,
 )
 from appgenesis.services.session import get_session_entity_id
+from appgenesis.services.process_settings.hidden_data_purge import purge_hidden_process_data
 from appgenesis.services.profile import (
     mirror_meu_perfil_custom_fields_to_member_columns,
     build_menu_process_quantity_storage_key,
@@ -674,6 +675,10 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             session, member, int(write_entity_member.entity_id), previous_login_email, clean_login_email
         )
         write_entity_profile_fields(write_entity_member, existing_profile_fields)
+        # Dados que a configuracao atual nao mostra (campo removido/oculto) nao ficam gravados.
+        purge_hidden_process_data(
+            session, "meu_perfil", apply=True, member=write_entity_member, setting=meu_perfil_setting
+        )
 
         try:
             session.commit()

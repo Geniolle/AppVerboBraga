@@ -879,6 +879,15 @@
   async function enviarSalvarAjaxV7(form, manager, editorCardEl) {
     const sidebarApi = window.AppGenesisSidebarGlobalRefreshV1;
 
+    // Campos que deixam de estar visiveis perdem os dados: o administrador confirma antes.
+    const purgeApi = window.AppGenesisHiddenDataPurgeConfirmV1;
+    if (purgeApi && typeof purgeApi.confirmPurge === "function" && !(await purgeApi.confirmPurge(form, null))) {
+      if (editorCardEl) {
+        editorCardEl.hidden = false;
+      }
+      return;
+    }
+
     if (sidebarApi && typeof sidebarApi.pauseOnce === "function") {
       sidebarApi.pauseOnce();
     }
