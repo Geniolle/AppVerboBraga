@@ -74,3 +74,17 @@ def test_meus_dados_multiply_uses_row_layout():
     assert "placeMultiplyToolbarV1();" in source
     assert 'multiplyPlusEl.className = "dynamic-process-row-add-v1";' in source
     assert 'toolbarEl.className = "dynamic-process-quantity-multiply-toolbar";' in source
+
+
+def test_meus_dados_multiply_target_of_subsequent_rule_opens_with_first_row():
+    source = (JS_DIR / "13_meu_perfil_runtime.js").read_text(encoding="utf-8")
+    assert "rule.repeatedFieldKeys.some((fieldKey) => subsequentTargets.has(fieldKey))" in source
+    assert "if (requiresFirstRow && !existingItems.length) {" in source
+    assert "removeItemEl.hidden = requiresFirstRow && count === 1;" in source
+
+
+def test_meus_dados_profile_photo_only_in_personal_data_tab():
+    template = _read("templates/new_user.html")
+    assert "profile_personal_field_section_map.get('nome', '')" in template
+    assert 'alt="Foto de perfil" data-profile-section-pane="{{ _photo_section_key }}"' in template
+    assert '<div class="profile-photo-field-v1" data-profile-section-pane="{{ _photo_section_key }}">' in template
