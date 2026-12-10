@@ -214,7 +214,7 @@
       <h1 id="vb-hero-titulo">Há um lugar para ti aqui.</h1>
       <p class="vb-hero__texto">Somos uma família que vive a Palavra, cresce na fé e partilha o amor de Deus. Queremos conhecer-te.</p>
       <div class="vb-hero__acoes">
-        <a href="#visita" class="vb-btn vb-btn--primario">Planeia a tua visita</a>
+        <a href="#visita" class="vb-btn vb-btn--primario" data-umami-event="cta-planeia-visita">Planeia a tua visita</a>
         <a href="#quem-somos" class="vb-btn vb-btn--secundario">Conhece a nossa igreja</a>
       </div>
       <p class="vb-hero__info"><strong>Domingo às 10h00</strong> · <strong>Quarta-feira às 20h30</strong></p>
@@ -237,7 +237,7 @@
           <span class="vb-cartao__acao">Ver horários →</span>
         </a>
 
-        <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-cartao">
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-cartao" data-umami-event="como-chegar-cartao">
           <span class="vb-cartao__icone" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
           </span>
@@ -275,7 +275,7 @@
             <h3>{{ d.nome }}</h3>
           </div>
           <p>{{ d.resumo }}</p>
-          <a href="/departamentos/{{ d.slug }}" class="vb-cartao__acao">Saber mais →</a>
+          <a href="/departamentos/{{ d.slug }}" class="vb-cartao__acao" data-umami-event="depto-saber-mais" data-umami-event-slug="{{ d.slug }}">Saber mais →</a>
         </article>
         {% endfor %}
       </div>
@@ -354,7 +354,7 @@
 
   <section class="vb-sec vb-sec--escuro" aria-labelledby="vb-mensagens">
     <div class="vb-wrap vb-video">
-      <a class="vb-video__capa" href="https://www.youtube.com/@verbobraga" target="_blank" rel="noopener">
+      <a class="vb-video__capa" href="https://www.youtube.com/@verbobraga" target="_blank" rel="noopener" data-umami-event="youtube-video">
         <span class="vb-video__play" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
         </span>
@@ -364,7 +364,7 @@
         <span class="vb-sec__rotulo">YouTube</span>
         <h2 id="vb-mensagens">Uma Palavra para a tua vida.</h2>
         <p class="vb-sec__intro">Assiste às nossas mensagens e continua a crescer na fé, onde quer que estejas.</p>
-        <a href="https://www.youtube.com/@verbobraga" target="_blank" rel="noopener" class="vb-btn vb-btn--primario">Ver canal no YouTube</a>
+        <a href="https://www.youtube.com/@verbobraga" target="_blank" rel="noopener" class="vb-btn vb-btn--primario" data-umami-event="youtube-canal">Ver canal no YouTube</a>
       </div>
     </div>
   </section>
@@ -375,7 +375,7 @@
       <h2 id="vb-instagram">A vida acontece em comunidade.</h2>
       <div class="vb-posts-embed">
         <blockquote class="instagram-media" data-instagram-permalink="https://www.instagram.com/p/DeWdFN8FvXb/" data-instagram-version="14">
-          <a href="https://www.instagram.com/p/DeWdFN8FvXb/" target="_blank" rel="noopener">Ver publicação no Instagram</a>
+          <a href="https://www.instagram.com/p/DeWdFN8FvXb/" target="_blank" rel="noopener" data-umami-event="instagram-post">Ver publicação no Instagram</a>
         </blockquote>
       </div>
     </div>
@@ -396,7 +396,7 @@
             <dd>Domingo às 10h00<br>Quarta-feira às 20h30</dd>
           </div>
         </dl>
-        <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-btn vb-btn--escuro">Como chegar</a>
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-btn vb-btn--escuro" data-umami-event="como-chegar-botao">Como chegar</a>
       </div>
       <div class="vb-visita__video">
         <video src="/static/video/como-chegar.mp4" poster="/static/img/como-chegar-poster.jpg" controls muted loop playsinline preload="none" aria-label="Vídeo: como chegar à Verbo da Vida Braga">
@@ -409,7 +409,7 @@
   <section class="vb-final" aria-label="Convite">
     <div class="vb-wrap">
       <p>Estamos à tua espera.</p>
-      <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-btn vb-btn--primario">Como chegar</a>
+      <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-btn vb-btn--primario" data-umami-event="como-chegar-botao">Como chegar</a>
     </div>
   </section>
 
