@@ -179,7 +179,7 @@
     });
   }
 
-  // Grupo Multiplicar: campos extra com o mesmo cabecalho do campo (so aparece com Ocupacao = Multiplicar).
+  // Grupo Multiplicar: outros campos do mesmo cabecalho com Ocupacao = Multiplicar (nunca o proprio campo).
   function sincronizarGrupoMultiplicarV1(elements, entry) {
     const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
     if (!wrap) {
@@ -195,7 +195,7 @@
     wrap.style.display = elements.layoutOccupation.value === "multiply" ? "" : "none";
     wrap.querySelectorAll("[data-process-field-layout-group-option]").forEach(function (label) {
       const checkbox = label.querySelector("input[type=checkbox]");
-      const mesmoCabecalho = Boolean(header) && label.dataset.headerKey === header && label.dataset.fieldKey !== wrap.dataset.fieldKey;
+      const mesmoCabecalho = Boolean(header) && label.dataset.headerKey === header && label.dataset.fieldKey !== wrap.dataset.fieldKey && label.dataset.occupation === "multiply";
       label.style.display = mesmoCabecalho ? "" : "none";
       if (entry) {
         checkbox.checked = mesmoCabecalho && selected.has(label.dataset.fieldKey);
