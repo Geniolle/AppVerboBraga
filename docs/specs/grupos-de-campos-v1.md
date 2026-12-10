@@ -25,6 +25,7 @@ O grupo é do processo, não da aba: se tiver campos em duas abas, o título apa
 - Item de Campos adicionais com `field_type: "group"`.
 - Cada campo de dados guarda `field_group: <chave do grupo>` (gravado pelo layout da Configuração dos campos, `layout_field_group`). Grupo inexistente ou vazio remove a chave; pedido sem `layout_field_group` preserva o valor gravado.
 - O Grupo nunca entra em `process_visible_fields`, nas opções selecionáveis, nem nas listas de campos das regras subsequentes.
+- O filtro do Objeto de autorização (campos por perfil) mantém sempre os itens Cabeçalho e Grupo: são títulos, não campos de dados.
 
 ## Implementação
 

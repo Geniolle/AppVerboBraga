@@ -111,3 +111,11 @@ def test_frontend_tem_grupo_no_editor_e_barra_com_olho():
     assert "process-field-group-collapsed-v1" in group_fn
     boot = (ROOT / "static" / "js" / "new_user" / "12_boot.js").read_text(encoding="utf-8")
     assert boot.index("setupMeuPerfilFieldGroupsV1();") < boot.index("setupProfileProcessTabs();")
+
+
+def test_objeto_de_autorizacao_nao_remove_o_grupo():
+    # O filtro do Objeto de autorizacao so conhece campos de dados; Cabecalho e Grupo sao titulos e ficam.
+    src = (ROOT / "appgenesis" / "services" / "page.py").read_text(encoding="utf-8")
+    start = src.index("# Objeto de autorizacao: campos fora do objeto")
+    block = src[start:src.index("if allowed_menu_keys is None", start)]
+    assert 'in {"header", "group"}' in block

@@ -772,7 +772,8 @@ def _apply_actor_access_filter_v1(
             _row.setdefault("_objeto_full", {}).setdefault(_list_key, list(_items))
             _kept_items = []
             for _item in _items:
-                if not isinstance(_item, dict) or str(_item.get("field_type") or "").lower() == "header":
+                # Cabecalho e Grupo (dentro da aba) nao sao campos de dados: ficam sempre (titulos).
+                if not isinstance(_item, dict) or str(_item.get("field_type") or "").lower() in {"header", "group"}:
                     _kept_items.append(_item)
                     continue
                 _item_key = str(_item.get("field_key") or _item.get("key") or "").strip().lower()
