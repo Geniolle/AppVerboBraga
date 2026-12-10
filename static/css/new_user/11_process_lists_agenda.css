@@ -701,6 +701,14 @@ table tbody tr {
   font-size: 15px;
   cursor: pointer;
   text-align: left;
+  /* Cliques seguidos no olho nao selecionam o titulo (realce azul do browser). */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.process-field-group-toggle-v1:focus:not(:focus-visible) {
+  background: transparent;
+  outline: none;
 }
 .process-field-group-eye-v1 {
   width: 20px;
