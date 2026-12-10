@@ -202,3 +202,88 @@ def _require_menu_settings_owner_v1(
         )
 
     return None
+
+
+# ###################################################################################
+# LIMPEZA DE DADOS OCULTOS AO GRAVAR A CONFIGURACAO (com simulacao para confirmar antes)
+# ###################################################################################
+
+import functools
+import logging
+from contextvars import ContextVar
+
+from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
+
+from appgenesis.db.session import SessionLocal, engine
+from appgenesis.services.process_settings.hidden_data_purge import purge_hidden_process_data
+
+_logger = logging.getLogger(__name__)
+_PREVIEW_CONNECTION_V1: ContextVar = ContextVar("settings_purge_preview_connection_v1", default=None)
+
+
+def open_settings_session_v1(session_factory=SessionLocal) -> Session:
+    """Sessao dos handlers de configuracao. Em simulacao, tudo corre numa transacao que e desfeita."""
+    connection = _PREVIEW_CONNECTION_V1.get()
+    if connection is not None:
+        return Session(bind=connection, join_transaction_mode="create_savepoint", autoflush=False)
+    return session_factory()
+
+
+def _purge_preview_response_v1(handler, args, kwargs, request: Request, menu_key: str) -> JSONResponse:
+    # Mesmas dependencias que o handler (os testes trocam-nas no modulo do handler).
+    handler_globals = handler.__globals__
+    session_factory = handler_globals.get("SessionLocal", SessionLocal)
+    with session_factory() as auth_session:
+        user = handler_globals.get("get_current_user", get_current_user)(request, auth_session)
+        allowed = user is not None and handler_globals.get("can_act_on_menu_v1", can_act_on_menu_v1)(
+            auth_session,
+            user_id=user["id"],
+            entity_id=handler_globals.get("get_session_entity_id", get_session_entity_id)(request),
+            menu_key=MENU_SESSOES_KEY_V1,
+            action="editar",
+        )
+    if not allowed:
+        return JSONResponse({"affected_people": 0, "affected_records": 0}, status_code=403)
+
+    bind = session_factory.kw.get("bind") if hasattr(session_factory, "kw") else None
+    connection = (bind or engine).connect()
+    transaction = connection.begin()
+    token = _PREVIEW_CONNECTION_V1.set(connection)
+    try:
+        handler(*args, **kwargs)
+        with Session(bind=connection, join_transaction_mode="create_savepoint", autoflush=False) as session:
+            plan = purge_hidden_process_data(session, menu_key, apply=False)
+    except Exception:  # sem simulacao a gravacao segue sem confirmacao; a limpeza corre na mesma
+        _logger.exception("Falha ao simular a limpeza de dados ocultos do menu %s", menu_key)
+        return JSONResponse({"affected_people": 0, "affected_records": 0, "preview_failed": True})
+    finally:
+        _PREVIEW_CONNECTION_V1.reset(token)
+        transaction.rollback()
+        connection.close()
+    return JSONResponse({"affected_people": plan.affected_people, "affected_records": plan.affected_records})
+
+
+def purge_hidden_data_after_save_v1(handler):
+    """Depois de gravar a configuracao de um processo, apaga os dados que deixaram de ser visiveis.
+    Com ?purge_preview=1 so simula (nada fica gravado) e devolve quantas fichas/registos perdem dados."""
+
+    @functools.wraps(handler)
+    def wrapper(*args, **kwargs):
+        request = kwargs.get("request")
+        menu_key = str(kwargs.get("menu_key") or "")
+        if isinstance(request, Request) and b"purge_preview=1" in (request.scope.get("query_string") or b""):
+            return _purge_preview_response_v1(handler, args, kwargs, request, menu_key)
+
+        response = handler(*args, **kwargs)
+        try:
+            # Mesma fabrica de sessoes que o handler (os testes trocam-na no modulo do handler).
+            with handler.__globals__.get("SessionLocal", SessionLocal)() as session:
+                plan = purge_hidden_process_data(session, menu_key, apply=True)
+                if not plan.is_empty():
+                    session.commit()
+        except Exception:  # a configuracao ja foi gravada; a limpeza volta a correr na proxima gravacao
+            _logger.exception("Falha ao limpar dados ocultos do menu %s", menu_key)
+        return response
+
+    return wrapper

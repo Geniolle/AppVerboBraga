@@ -36,6 +36,7 @@ from appgenesis.services.session import (
     get_current_user,
     get_session_entity_id,
 )
+from appgenesis.services.process_settings.hidden_data_purge import purge_hidden_process_data
 from appgenesis.services.profile import (
     build_menu_process_field_storage_key,
     build_menu_process_records_storage_key,
@@ -1081,6 +1082,10 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                     existing_profile_fields.pop(records_storage_key, None)
 
         write_entity_profile_fields(profile_entity_member, existing_profile_fields)
+        # Dados que a configuracao atual nao mostra (campo removido/oculto) nao ficam gravados.
+        purge_hidden_process_data(
+            session, clean_menu_key, apply=True, member=profile_entity_member, setting=process_setting
+        )
         try:
             session.commit()
         except IntegrityError:
