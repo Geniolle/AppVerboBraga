@@ -51,7 +51,7 @@
         <h2>Destaques</h2>
         <div class="vb-depto-destaques__grid">
           {% for acao in d.acoes %}
-          <a href="{{ acao.url }}" target="_blank" rel="noopener" class="vb-cartao vb-depto-destaque">
+          <a href="{{ acao.url }}" target="_blank" rel="noopener" class="vb-cartao vb-depto-destaque" data-umami-event="depto-acao" data-umami-event-slug="{{ d.slug }}" data-umami-event-acao="{{ acao.texto }}">
             <span>{{ acao.texto }}</span>
             <span aria-hidden="true">→</span>
           </a>
@@ -110,7 +110,7 @@
       {% if d.acoes and not d.hero %}
       <div class="vb-depto__acoes vb-depto-pagina__acoes">
         {% for acao in d.acoes %}
-        <a href="{{ acao.url }}" target="_blank" rel="noopener" class="vb-depto__btn{% if acao.principal %} vb-depto__btn--primario{% endif %}">{{ acao.texto }}</a>
+        <a href="{{ acao.url }}" target="_blank" rel="noopener" class="vb-depto__btn{% if acao.principal %} vb-depto__btn--primario{% endif %}" data-umami-event="depto-acao" data-umami-event-slug="{{ d.slug }}" data-umami-event-acao="{{ acao.texto }}">{{ acao.texto }}</a>
         {% endfor %}
       </div>
       {% endif %}
