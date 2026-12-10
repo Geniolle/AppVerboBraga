@@ -75,8 +75,43 @@ services:
       - app_network
 
 
+  umami-db:
+    image: postgres:16-alpine
+    container_name: appverbobraga-umami-db-prod
+    restart: always
+    environment:
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:?defina UMAMI_DB_PASSWORD no .env}
+      POSTGRES_DB: umami
+    volumes:
+      - umami_db_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app_network
+  umami:
+    image: docker.umami.is/umami-software/umami:latest
+    container_name: appverbobraga-umami-prod
+    restart: always
+    depends_on:
+      umami-db:
+        condition: service_healthy
+    ports:
+      # Só loopback; o Nginx do host publica stats.verbodavidabraga.pt.
+      - "127.0.0.1:3001:3000"
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD}@umami-db:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?defina UMAMI_APP_SECRET no .env}
+    networks:
+      - app_network
+
+
 volumes:
   pg_data_prod:
+  umami_db_prod:
   entities_prod:
   profile_photos_prod:
   agenda_prod:
