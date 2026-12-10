@@ -1685,3 +1685,8 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - Todo formulário de edição de processo (existente ou futuro, Meus dados incluído) distribui os campos pela **Ocupação da linha** da Configuração dos campos: grelha de 12 colunas; Padrão = 3 por linha; Linha N = linha N; cada linha divide a largura pelos campos visíveis dela (2 campos = metade cada).
 - Só contam campos visíveis (aba ativa, sem os ocultos por Campos subsequentes). Não fixar `grid-template-columns` de 3 colunas num formulário de processo.
 - Implementação única: `relayoutProcessGridV1` (`static/js/new_user/06_dynamic_process_card.js`). Especificação: `docs/specs/ocupacao-da-linha-v1.md`.
+
+## Regra global: ID do utilizador por entidade
+
+- O ID do utilizador mostrado no ecrã é sempre o da entidade ativa (`entity_users.id`, sequencial por entidade, repete-se entre entidades). `users.id` é só interno e nunca se mostra.
+- Usar `current_user.entity_user_id` / `get_entity_user_number` e, em listas, a chave `entity_user_id`. Especificação: `docs/specs/id-utilizador-por-entidade-v1.md`.
