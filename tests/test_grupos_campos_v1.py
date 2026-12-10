@@ -119,3 +119,8 @@ def test_objeto_de_autorizacao_nao_remove_o_grupo():
     start = src.index("# Objeto de autorizacao: campos fora do objeto")
     block = src[start:src.index("if allowed_menu_keys is None", start)]
     assert 'in {"header", "group"}' in block
+
+
+def test_barra_do_grupo_nao_herda_hover_azul_do_botao_global():
+    css = (ROOT / "static" / "css" / "new_user" / "11_process_lists_agenda.css").read_text(encoding="utf-8")
+    assert ".process-field-group-toggle-v1:hover" in css
