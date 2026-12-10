@@ -682,7 +682,7 @@ table tbody tr {
   color: #4b5563;
 }
 
-/* Grupo (dentro da aba): barra de titulo com olho; recolher so esconde visualmente (docs/specs/grupos-de-campos-v1.md). */
+/* Grupo (dentro da aba): barra de titulo com chevron; recolher so esconde visualmente (docs/specs/grupos-de-campos-v1.md). */
 .process-field-group-bar-v1 {
   grid-column: 1 / -1;
   margin: 8px 0 0;
@@ -691,7 +691,8 @@ table tbody tr {
 .process-field-group-toggle-v1 {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 10px;
   width: 100%;
   padding: 6px 2px;
   border: 0;
@@ -701,7 +702,7 @@ table tbody tr {
   font-size: 15px;
   cursor: pointer;
   text-align: left;
-  /* Cliques seguidos no olho nao selecionam o titulo (realce azul do browser). */
+  /* Cliques seguidos no chevron nao selecionam o titulo (realce azul do browser). */
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -710,14 +711,21 @@ table tbody tr {
   background: transparent;
   outline: none;
 }
-.process-field-group-eye-v1 {
-  width: 20px;
-  height: 20px;
+/* Chevron igual ao do Layout do campo: aponta para baixo fechado e roda quando aberto. */
+.process-field-group-toggle-v1 .process-field-layout-chevron-v1 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/20px 20px no-repeat;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #64748b;
+  transition: transform 0.15s ease;
 }
-.process-field-group-toggle-v1[aria-expanded="false"] .process-field-group-eye-v1 {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94'/%3E%3Cpath d='M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19'/%3E%3Cline x1='1' y1='1' x2='23' y2='23'/%3E%3C/svg%3E");
+.process-field-group-toggle-v1[aria-expanded="true"] .process-field-layout-chevron-v1 {
+  transform: rotate(180deg);
 }
 /* O botao global (button:hover) pinta o fundo de azul: a barra mantem-se transparente. */
 .process-field-group-toggle-v1:hover,

@@ -100,7 +100,7 @@ def test_layout_grava_limpa_e_preserva_grupo():
     assert "field_group" not in _fields(session_factory)["custom_email"]
 
 
-def test_frontend_tem_grupo_no_editor_e_barra_com_olho():
+def test_frontend_tem_grupo_no_editor_e_barra_com_chevron():
     html = (ROOT / "templates" / "new_user.html").read_text(encoding="utf-8")
     assert 'name="layout_field_group"' in html
     card_js = (ROOT / "static" / "js" / "new_user" / "06_dynamic_process_card.js").read_text(encoding="utf-8")
@@ -109,6 +109,9 @@ def test_frontend_tem_grupo_no_editor_e_barra_com_olho():
     group_fn = card_js[card_js.index("function applyProcessFieldGroupsV1"):card_js.index("function relayoutProcessGridV1")]
     assert ".disabled" not in group_fn
     assert "process-field-group-collapsed-v1" in group_fn
+    # Icone igual ao do Layout do campo (chevron), nao o olho.
+    assert "process-field-layout-chevron-v1" in group_fn
+    assert "eye" not in group_fn
     boot = (ROOT / "static" / "js" / "new_user" / "12_boot.js").read_text(encoding="utf-8")
     assert boot.index("setupMeuPerfilFieldGroupsV1();") < boot.index("setupProfileProcessTabs();")
 
@@ -128,5 +131,5 @@ def test_barra_do_grupo_nao_herda_hover_azul_do_botao_global():
 
 def test_barra_do_grupo_nao_seleciona_texto_ao_clicar():
     css = (ROOT / "static" / "css" / "new_user" / "11_process_lists_agenda.css").read_text(encoding="utf-8")
-    block = css[css.index(".process-field-group-toggle-v1 {"):css.index(".process-field-group-eye-v1 {")]
+    block = css[css.index(".process-field-group-toggle-v1 {"):css.index(".process-field-group-toggle-v1 .process-field-layout-chevron-v1 {")]
     assert "user-select: none" in block

@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Dividir uma aba de processo (ex.: Igreja › Colaborador › Contactos) em secções com título, como "Dados pessoais", que o utilizador pode recolher com um ícone de olho.
+Dividir uma aba de processo (ex.: Igreja › Colaborador › Contactos) em secções com título, como "Dados pessoais", que o utilizador pode recolher com o chevron (mesmo ícone do Layout do campo na configuração).
 
 ## Configuração
 
@@ -14,8 +14,8 @@ O grupo é do processo, não da aba: se tiver campos em duas abas, o título apa
 
 ## Formulário
 
-- Barra de título a toda a largura com ícone de olho, **aberta por defeito**.
-- Clicar no título ou no olho recolhe/abre os campos do grupo.
+- Barra de título a toda a largura com o chevron dos blocos recolhíveis da configuração (`process-field-layout-chevron-v1`) à esquerda do título, **aberta por defeito**.
+- Clicar no título ou no chevron recolhe/abre os campos do grupo; o chevron roda quando o grupo está aberto.
 - Recolher **só esconde visualmente**: os campos não ficam desativados, continuam no envio, não contam como ocultos e não são apagados pela Limpeza de dados ocultos.
 - A Ocupação da linha aplica-se aos campos visíveis, logo dentro do grupo aberto.
 - Vale para todos os processos (formulário de edição e vista de leitura) e para Meus dados (um título por aba onde o grupo tem campos).
