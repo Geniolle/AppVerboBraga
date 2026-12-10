@@ -1707,3 +1707,10 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 
 - Ao gravar um novo nome de menu, os textos visíveis iguais ao nome antigo mudam no mesmo momento: rótulos singular/plural da lista, cabeçalhos com esse nome e nomes dos perfis de autorização com esse menu de origem. Chaves internas (`menu_key`, `__key`, campos) nunca mudam.
 - Implementação: `appgenesis/services/process_settings/menu_rename_sync.py`, chamada em `update_sidebar_menu_label`. Especificação: `docs/specs/sincronizar-nome-menu-v1.md`.
+
+## Regra global: ícone para ocultar/exibir (recolher/expandir)
+
+- Qualquer pedido de ocultar/exibir, mostrar/esconder ou recolher/expandir uma secção, grupo ou bloco usa **sempre** o chevron dos blocos recolhíveis da configuração (ex.: "Layout do campo" na Configuração dos campos): seta num quadrado com borda (28×28, `border: 1px solid #cbd5e1`, `border-radius: 6px`, cor `#64748b`), à **esquerda** do título.
+- Fechado: seta para baixo. Aberto: seta rodada 180° (para cima).
+- Reutilizar a classe `process-field-layout-chevron-v1` com o SVG `<path d="M6 9l6 6 6-6">` (como em `templates/new_user.html` e `applyProcessFieldGroupsV1`). **Nunca** usar ícone de olho, setas soltas, +/- ou outro ícone para este fim, nem sugerir alternativas.
+- O botão da barra não pode herdar o azul do `button` global: fundo transparente, hover cinza claro e `user-select: none`.
