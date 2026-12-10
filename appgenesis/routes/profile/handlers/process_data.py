@@ -43,6 +43,7 @@ from appgenesis.services.profile import (
     build_menu_process_quantity_storage_key,
     filter_process_fields_by_hidden_targets,
     get_hidden_process_targets_from_rules,
+    get_readonly_process_targets_from_rules,
     read_entity_profile_fields,
     parse_menu_process_records,
     write_entity_profile_fields,
@@ -305,11 +306,30 @@ def _save_entity_process_record(
     if history_action in {"update", "toggle_status"} and record_id:
         stored_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
         stored_values = (stored_record or {}).get("values") or {}
+    # Regra "so leitura" (Campos subsequentes): cumprida no gravado e no enviado, o campo mantem o valor gravado.
+    submitted_values_for_rules = {
+        key: _submitted_process_field_value_v1(
+            submitted_form,
+            f"process_field__{key}",
+            _normalize_process_field_type(option.get("field_type")),
+        )
+        for key, option in field_meta_by_key.items()
+    }
+    rule_locked_keys = get_readonly_process_targets_from_rules(
+        process_setting.get("process_subsequent_fields"),
+        stored_values,
+        submitted_values_for_rules,
+    )
     blocked_labels: list[str] = []
     negative_labels: list[str] = []
     for field_key in section_field_keys:
         meta = field_meta_by_key.get(field_key) or {}
         field_type = _normalize_process_field_type(meta.get("field_type"))
+        if field_key in rule_locked_keys:
+            stored_locked_value = str(stored_values.get(field_key) or "")
+            if stored_locked_value:
+                values[field_key] = stored_locked_value
+            continue
         raw_value = _submitted_process_field_value_v1(submitted_form, f"process_field__{field_key}", field_type)
         auto_fill_kind = str(meta.get("auto_fill") or "").strip().lower()
         # Preenchido pelo servidor, sempre so leitura (sem opcao de editar).
@@ -1051,7 +1071,19 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                     if str(row.get("record_id") or "").strip() != requested_history_record_id:
                         continue
                     row["section_key"] = str(requested_section_key or "").strip()
-                    row["values"] = dict(submitted_section_values)
+                    # Regra "so leitura": campos bloqueados mantem o valor gravado neste registo.
+                    previous_values = row.get("values") if isinstance(row.get("values"), dict) else {}
+                    next_values = dict(submitted_section_values)
+                    for locked_key in get_readonly_process_targets_from_rules(
+                        process_setting.get("process_subsequent_fields"),
+                        previous_values,
+                        next_values,
+                    ):
+                        if locked_key in previous_values:
+                            next_values[locked_key] = previous_values[locked_key]
+                        else:
+                            next_values.pop(locked_key, None)
+                    row["values"] = next_values
                     updated = True
                     break
                 if not updated:

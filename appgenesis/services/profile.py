@@ -111,13 +111,33 @@ def normalize_process_subsequent_operator(raw_value: Any) -> str:
     return "equals"
 
 
-def normalize_process_subsequent_rules(raw_rules: Any) -> list[dict[str, str]]:
+SUBSEQUENT_EFFECT_SHOW = "show"
+SUBSEQUENT_EFFECT_READONLY = "readonly"
+
+
+def normalize_subsequent_rule_effect(raw_value: Any) -> str:
+    # Efeito da regra: "show" (mostra o campo quando cumprida) ou "readonly" (campo fica so de leitura).
+    clean_value = str(raw_value or "").strip().lower()
+    return SUBSEQUENT_EFFECT_READONLY if clean_value in {"readonly", "so_leitura", "read_only"} else SUBSEQUENT_EFFECT_SHOW
+
+
+def is_readonly_subsequent_rule(raw_rule: Any) -> bool:
+    return isinstance(raw_rule, dict) and normalize_subsequent_rule_effect(raw_rule.get("effect")) == SUBSEQUENT_EFFECT_READONLY
+
+
+def normalize_process_subsequent_rules(
+    raw_rules: Any,
+    effect: str = SUBSEQUENT_EFFECT_SHOW,
+) -> list[dict[str, str]]:
+    """Regras de um efeito (por omissao "show": as de mostrar/ocultar)."""
     if not isinstance(raw_rules, (list, tuple, set)):
         return []
 
     normalized_rules: list[dict[str, str]] = []
     for raw_rule in raw_rules:
         if not isinstance(raw_rule, dict):
+            continue
+        if normalize_subsequent_rule_effect(raw_rule.get("effect")) != effect:
             continue
         rule_key = str(raw_rule.get("key") or "").strip().lower()
         trigger_field = str(
@@ -157,6 +177,7 @@ def normalize_process_subsequent_rules(raw_rules: Any) -> list[dict[str, str]]:
                 "field_key": target_field,
                 "operator": operator,
                 "trigger_value": trigger_value,
+                "effect": effect,
             }
         )
     return normalized_rules
@@ -202,6 +223,26 @@ def get_hidden_process_targets_from_rules(
         if not any(is_process_subsequent_rule_met(rule, values_by_field) for rule in target_rules):
             hidden_targets.add(target_field)
     return hidden_targets
+
+
+def get_readonly_process_targets_from_rules(
+    raw_rules: Any,
+    saved_values: dict[str, Any] | None,
+    current_values: dict[str, Any] | None,
+) -> set[str]:
+    """Campos so de leitura: regra "readonly" cumprida no valor gravado E no valor atual.
+
+    Mudar o campo acionador (ex.: Status deixa de ser Concluido) liberta o campo na mesma edicao;
+    um registo novo (sem valores gravados) nunca fica bloqueado.
+    """
+    if not saved_values:
+        return set()
+    return {
+        str(rule.get("field_key") or "").strip().lower()
+        for rule in normalize_process_subsequent_rules(raw_rules, SUBSEQUENT_EFFECT_READONLY)
+        if is_process_subsequent_rule_met(rule, saved_values)
+        and is_process_subsequent_rule_met(rule, current_values)
+    }
 
 
 def filter_process_fields_by_hidden_targets(
@@ -1771,6 +1812,9 @@ __all__ = [
     "normalize_process_subsequent_rules",
     "is_process_subsequent_rule_met",
     "get_hidden_process_targets_from_rules",
+    "get_readonly_process_targets_from_rules",
+    "is_readonly_subsequent_rule",
+    "normalize_subsequent_rule_effect",
     "filter_process_fields_by_hidden_targets",
     "is_meu_perfil_builtin_duplicate_field",
     "parse_member_profile_fields",

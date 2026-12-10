@@ -325,6 +325,8 @@ function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, opti
 
   dynamicProcessEditFormEl.reset();
   const values = row && row.values && typeof row.values === "object" ? row.values : {};
+  // Valores gravados do registo: base da regra "so leitura" (applyProcessReadonlyRulesV1).
+  dynamicProcessEditFormEl.savedValuesV1 = values;
   if (dynamicProcessHistoryActionInputEl) {
     dynamicProcessHistoryActionInputEl.value = "update";
   }
@@ -696,11 +698,52 @@ function applyAutoFillLoggedUserV1(formEl) {
   });
 }
 
+// Regra "so leitura" dos Campos subsequentes: so na edicao de um registo gravado.
+// Campo bloqueado mostra o valor gravado (repoe-o se o utilizador voltar a bloquear na mesma edicao).
+function applyProcessReadonlyRulesV1(formEl) {
+  const isUpdate = Boolean(dynamicProcessHistoryActionInputEl && dynamicProcessHistoryActionInputEl.value === "update");
+  const savedValues = isUpdate && formEl.savedValuesV1 ? formEl.savedValuesV1 : {};
+  const menuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
+  const processSetting = menuKey ? getSidebarMenuSetting(menuKey) : null;
+  const lockedTargets = getReadonlyProcessTargets(
+    processSetting ? processSetting.process_subsequent_fields : [],
+    savedValues,
+    collectCurrentDynamicProcessValues(menuKey)
+  );
+  formEl.querySelectorAll("[data-process-field-key]").forEach((containerEl) => {
+    const fieldKey = normalizeMenuKey(containerEl.dataset.processFieldKey);
+    const locked = lockedTargets.has(fieldKey);
+    const wasLocked = containerEl.classList.contains("process-field-rule-locked-v1");
+    if (!locked && !wasLocked) {
+      return;
+    }
+    containerEl.classList.toggle("process-field-rule-locked-v1", locked);
+    containerEl.querySelectorAll("input:not([type='hidden']), select, textarea").forEach((controlEl) => {
+      if (locked) {
+        const savedValue = String(savedValues[fieldKey] || "");
+        if (controlEl.type === "checkbox") {
+          controlEl.checked = isTruthyFlagValue(savedValue);
+        } else if (controlEl.type !== "date" && controlEl.value !== savedValue && !controlEl.closest(".dynamic-process-rows-container-v1")) {
+          controlEl.value = savedValue;
+        }
+        controlEl.readOnly = true;
+        controlEl.tabIndex = -1;
+        controlEl.setAttribute("aria-readonly", "true");
+        return;
+      }
+      controlEl.readOnly = false;
+      controlEl.removeAttribute("tabindex");
+      controlEl.removeAttribute("aria-readonly");
+    });
+  });
+}
+
 // Regras por campo: editable_when, required_when e visible_when (equals ou is_not_empty).
 function applyConditionalProcessFieldRulesV1(formEl) {
   if (!formEl) {
     return;
   }
+  applyProcessReadonlyRulesV1(formEl);
   const readTriggerValue = (triggerField) => {
     const triggerEl = formEl.querySelector(`[name="process_field__${triggerField}"]`);
     if (!triggerEl) {

@@ -27,6 +27,7 @@ from appgenesis.services.process_settings.normalizers import resolve_menu_key_al
 from appgenesis.services.profile import (
     filter_process_fields_by_hidden_targets,
     get_hidden_process_targets_from_rules,
+    is_readonly_subsequent_rule,
     parse_menu_process_quantity_values,
     serialize_menu_process_quantity_values,
 )
@@ -74,7 +75,8 @@ def _rules(setting: dict[str, Any]) -> list[dict[str, Any]]:
     for storage_key in ("process_subsequent_fields", "subsequent_fields", "process_subsequent_rules"):
         raw_rules = setting.get(storage_key)
         if isinstance(raw_rules, list):
-            rules.extend(rule for rule in raw_rules if isinstance(rule, dict))
+            # Regras "so leitura" nunca ocultam: o campo continua visivel e os dados ficam.
+            rules.extend(rule for rule in raw_rules if isinstance(rule, dict) and not is_readonly_subsequent_rule(rule))
     return rules
 
 

@@ -377,13 +377,22 @@ function normalizeProcessSubsequentOperator(value) {
   return processSubsequentOperators.has(cleanOperator) ? cleanOperator : "equals";
 }
 
-function normalizeProcessSubsequentRules(rawRules) {
+// Efeito da regra: "show" (mostra o campo quando cumprida) ou "readonly" (campo so de leitura).
+function normalizeProcessSubsequentEffect(value) {
+  return String(value || "").trim().toLowerCase() === "readonly" ? "readonly" : "show";
+}
+
+// Devolve so as regras do efeito pedido (por omissao "show": as de mostrar/ocultar).
+function normalizeProcessSubsequentRules(rawRules, effect = "show") {
   if (!Array.isArray(rawRules)) {
     return [];
   }
   return rawRules
     .map((rawRule) => {
       if (!rawRule || typeof rawRule !== "object") {
+        return null;
+      }
+      if (normalizeProcessSubsequentEffect(rawRule.effect) !== effect) {
         return null;
       }
       const triggerField = normalizeMenuKey(rawRule.trigger_field);
@@ -437,6 +446,24 @@ function getHiddenProcessTargets(rules, valuesByField = {}) {
     }
   });
   return hiddenTargets;
+}
+
+// Campos so de leitura: regra "readonly" cumprida no valor gravado E no valor atual do formulario.
+// Mudar o campo acionador liberta o campo; voltar ao valor da regra bloqueia de novo.
+function getReadonlyProcessTargets(rules, savedValuesByField, currentValuesByField) {
+  const lockedTargets = new Set();
+  if (!savedValuesByField || !Object.keys(savedValuesByField).length) {
+    return lockedTargets;
+  }
+  normalizeProcessSubsequentRules(rules, "readonly").forEach((rule) => {
+    if (
+      isProcessSubsequentRuleSatisfied(rule, savedValuesByField) &&
+      isProcessSubsequentRuleSatisfied(rule, currentValuesByField || {})
+    ) {
+      lockedTargets.add(rule.targetField);
+    }
+  });
+  return lockedTargets;
 }
 
 function getFieldSectionMap(setting) {
