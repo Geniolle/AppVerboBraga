@@ -298,6 +298,12 @@
   grid-column: 1 / -1;
 }
 
+/* Visualizacao: barras de grupo, Multiplicar e avisos ocupam a linha inteira. */
+#perfil-pessoal-card .profile-readonly .personal-grid > :not(.personal-item),
+#dynamic-process-card #dynamic-process-readonly-grid > :not(.personal-item) {
+  grid-column: 1 / -1;
+}
+
 #perfil-pessoal-card .profile-edit-form #edit_login_email,
 #dynamic-process-card .profile-edit-form #edit_login_email {
   background: #ffffff;
