@@ -784,6 +784,10 @@ def _apply_actor_access_filter_v1(
                 # Alterar desligado: campo so para visualizar (formulario bloqueia a edicao).
                 _kept_items.append(_item if _field_levels[_item_key] else {**_item, "object_readonly": True})
             _row[_list_key] = _kept_items
+        # Estado do registo: so aparece no formulario se o objeto dos perfis incluir o campo de estado.
+        _status_key = str(_row.get("process_record_status_field_key") or "").strip().lower()
+        if _status_key and _status_key not in _field_levels:
+            _row["process_record_state_field_hidden"] = True
     # Campos ocultos por funcao: as regras "ocultar" do utilizador entram na configuracao do processo.
     _fn_hide_rules = function_hide_rules_by_menu_v1(
         session, entity_id=selected_entity_id, user_id=actor_user_id

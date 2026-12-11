@@ -728,6 +728,7 @@ function getDynamicProcessLayoutConfig(setting, menuLabel, sectionLabel) {
     emptyActiveMessage,
     emptyInactiveMessage,
     stateEnabled: Boolean(setting && setting.process_record_state_enabled),
+    stateFieldHidden: Boolean(setting && setting.process_record_state_field_hidden),
     showSystemColumn: Boolean(setting && setting.process_record_show_system_column),
     includeRemainingFields: Boolean(setting && setting.process_record_include_remaining_fields),
     inactiveFieldKey: normalizeMenuKey(setting && setting.process_record_inactive_field_key),
