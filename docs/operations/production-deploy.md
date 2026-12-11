@@ -24,6 +24,41 @@ ssh -i <caminho-da-chave> -o BatchMode=yes ubuntu@141.147.76.187
 4. Confirmar `healthy` e `GET /health` = 200.
 5. Estáticos: CSS, JS e imagens do código vêm da imagem, por isso o deploy atualiza-os sem `docker cp`. Só os dados escritos pela app ficam em volumes: `app_entities_prod` (`/app/static/entities`), `app_profile_photos_prod` (`/app/static/profile_photos`) e `app_agenda_prod` (`/app/static/agenda`). O volume antigo `app_static_prod` foi removido em 2026-11-28 (cópia em `~/backups/static-prod-volume-final-*.tgz`).
 
+## Ambiente de testes (staging)
+
+Fluxo obrigatório de qualquer alteração: **testar em staging → merge → deploy em produção → validar em produção**.
+
+- **Endereço**: `https://staging.verbodavidabraga.pt` (registo DNS A `staging` → `141.147.76.187`; nginx `/etc/nginx/sites-enabled/appgenesis-staging`, certificado Certbot próprio, `X-Robots-Tag: noindex`).
+- **Servidor**: o mesmo Genesys, clone próprio em `/opt/appgenesis/staging` com `.env` próprio (sem SMTP, WhatsApp, OAuth nem OpenAI: nada sai para fora; `APP_SECRET_KEY` e `ADMIN_LOGIN_PASSWORD` próprios).
+- **Compose**: `docker-compose.staging.yml`, **sempre** com `-p appgenesis-staging`: contentores `appverbobraga-web-stg` (porta `127.0.0.1:8001`) e `appverbobraga-db-stg`, imagem `appgenesis-web-stg`, volumes `*_stg`, rede própria, sem umami. Nunca correr o `docker-compose.prod.yml` a partir do clone de staging (os nomes dos contentores colidem com a produção).
+- **Dados**: cópia da estrutura da produção (configuração dos menus e campos, sessões, departamentos, perfis de autorização, entidades) sem dados pessoais nem transacionais. Pessoas só de teste (emails `.invalid`); credenciais em `/home/ubuntu/.appgenesis-staging-test-users` (`chmod 600`), nunca no Git nem no chat.
+- O tracker do umami só conta os domínios de produção (`data-domains`), por isso o staging não entra nas estatísticas.
+
+### Deploy de um ramo em staging
+
+```bash
+cd /opt/appgenesis/staging && git fetch origin && git checkout -B stg origin/<ramo>
+sudo docker compose -p appgenesis-staging -f docker-compose.staging.yml build -q web
+sudo docker compose -p appgenesis-staging -f docker-compose.staging.yml up -d web
+curl -s localhost:8001/health
+```
+
+Um ramo com migration Alembic faz upgrade da BD de staging. Para voltar ao `master` depois, fazer downgrade ou refrescar a BD a partir da produção.
+
+### Refrescar a BD de staging a partir da produção
+
+Restaurar o dump da produção na BD de staging e correr de novo a limpeza (apagar pessoas reais, registos transacionais e músicas; manter `sidebar_menu_settings`, entidades, departamentos, `entity_menu_data`, `entity_sequences` e perfis de autorização) e a criação dos utilizadores de teste. Apagar o dump no fim.
+
+### Remover o staging
+
+```bash
+cd /opt/appgenesis/staging && sudo docker compose -p appgenesis-staging -f docker-compose.staging.yml down -v
+sudo docker image rm appgenesis-web-stg:latest
+sudo rm /etc/nginx/sites-enabled/appgenesis-staging && sudo nginx -t && sudo systemctl reload nginx
+sudo certbot delete --cert-name staging.verbodavidabraga.pt
+sudo rm -rf /opt/appgenesis/staging /home/ubuntu/.appgenesis-staging-test-users
+```
+
 ## Backup diário automático
 
 - Timer systemd `appgenesis-backup-diario.timer` corre todos os dias às 03:00 (Europe/Lisbon; o servidor está em UTC). `Persistent=true` corre o backup em falta se o servidor esteve desligado.

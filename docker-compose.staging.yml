@@ -1,0 +1,66 @@
+# ###################################################################################
+# (1) AMBIENTE DE TESTES (STAGING) NO SERVIDOR GENESYS
+# ###################################################################################
+# Correr SEMPRE com: sudo docker compose -p appgenesis-staging -f docker-compose.staging.yml ...
+# a partir de /opt/appgenesis/staging (clone proprio, .env proprio).
+# Isolado da producao: contentores, volumes, rede e porta proprios; sem umami.
+# O .env de staging nao tem SMTP, WhatsApp, OAuth nem OpenAI: nada sai para fora.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: appverbobraga-db-stg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-app_igreja}
+    volumes:
+      - pg_data_stg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-app_igreja}"]
+      interval: 10s
+      timeout: 5s
+      start_period: 5s
+      retries: 5
+    networks:
+      - stg_network
+  web:
+    build: .
+    image: appgenesis-web-stg:latest
+    container_name: appverbobraga-web-stg
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      PRODUCTION: "true"
+      AGENDA_OUTPUT_FILE: /app/static/agenda/eventos.json
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-app_igreja}
+      APP_SECRET_KEY: ${APP_SECRET_KEY}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL}
+      ADMIN_LOGIN_EMAIL: ${ADMIN_LOGIN_EMAIL}
+      ADMIN_LOGIN_PASSWORD: ${ADMIN_LOGIN_PASSWORD}
+      ADMIN_PROFILE_NAMES: ${ADMIN_PROFILE_NAMES:-admin,administrador}
+      ENTITY_SUPERUSER_PROFILE_NAME: ${ENTITY_SUPERUSER_PROFILE_NAME}
+    volumes:
+      - entities_stg:/app/static/entities
+      - profile_photos_stg:/app/static/profile_photos
+      - agenda_stg:/app/static/agenda
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      start_period: 40s
+      retries: 3
+    networks:
+      - stg_network
+volumes:
+  pg_data_stg:
+  entities_stg:
+  profile_photos_stg:
+  agenda_stg:
+networks:
+  stg_network:
+    driver: bridge
