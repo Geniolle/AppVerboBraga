@@ -1276,7 +1276,9 @@ def new_user_page(
                     authorization_profile_options=funcoes_profile_options_v1,
                 )
                 # Editor de Campos ocultos: lista de processos e campos (dados do menu, por entidade).
-                _hidden_rules_source_v1 = build_hidden_rules_source_v1(page_data.get("sidebar_menu_settings") or [])
+                _hidden_rules_source_v1 = build_hidden_rules_source_v1(
+                    get_sidebar_menu_settings(session, active_entity_id=selected_entity_id)
+                )
                 funcoes_config_v1 = _dataclass_replace(
                     funcoes_config_v1,
                     fields=tuple(

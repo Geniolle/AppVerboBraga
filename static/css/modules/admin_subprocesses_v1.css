@@ -928,3 +928,32 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 .admin-object-level-row-v1 > .admin-object-level-name-v1 {
   justify-self: start;
 }
+
+/* Campos ocultos da funcao: ocupa a largura toda da grelha; uma regra por linha. */
+.admin-hidden-rules-field-v1 {
+  grid-column: 1 / -1;
+}
+
+.admin-hidden-rules-field-v1 [data-hidden-rules-rows] {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-hidden-rule-row-v1 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-hidden-rules-help-v1 {
+  margin: 4px 0 8px;
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 720px) {
+  .admin-hidden-rule-row-v1 {
+    grid-template-columns: 1fr;
+  }
+}
