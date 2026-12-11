@@ -623,13 +623,11 @@ function applyProfilePersonalSubsequentRulesV1() {
     visibleByTarget.set(targetKey, Boolean(visibleByTarget.get(targetKey)) || satisfied);
   });
   visibleByTarget.forEach((visible, targetKey) => {
-    const containerEl = cardEl.querySelector(`[data-profile-field-key="${targetKey}"]`);
-    if (!containerEl) {
-      return;
-    }
-    containerEl.style.display = visible ? "" : "none";
-    containerEl.querySelectorAll("input, select, textarea").forEach((inputEl) => {
-      inputEl.disabled = !visible;
+    cardEl.querySelectorAll(`[data-profile-field-key="${targetKey}"]`).forEach((containerEl) => {
+      containerEl.style.display = visible ? "" : "none";
+      containerEl.querySelectorAll("input, select, textarea").forEach((inputEl) => {
+        inputEl.disabled = !visible;
+      });
     });
   });
 }
