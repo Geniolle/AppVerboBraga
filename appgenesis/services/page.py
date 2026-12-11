@@ -783,10 +783,18 @@ def _apply_actor_access_filter_v1(
                 # Alterar desligado: campo so para visualizar (formulario bloqueia a edicao).
                 _kept_items.append(_item if _field_levels[_item_key] else {**_item, "object_readonly": True})
             _row[_list_key] = _kept_items
-    # Contactos e view de Meus dados: so Departamento, Funcao e Estado se alteram.
+    # Contactos e view de Meus dados: so os campos que Meus dados nao tem (e o Estado) se alteram.
+    _meu_perfil_fields = next(
+        (
+            _row.get("process_additional_fields")
+            for _row in sidebar_menu_settings
+            if isinstance(_row, dict) and str(_row.get("key") or "").strip().lower() == "meu_perfil"
+        ),
+        None,
+    )
     for _row in sidebar_menu_settings:
         if isinstance(_row, dict):
-            mark_contactos_readonly_fields(_row)
+            mark_contactos_readonly_fields(_row, _meu_perfil_fields)
     if allowed_menu_keys is None:
         return visible_sidebar_menu_keys
     # Com o filtro, a permissao vem da funcao (nao de requires_admin).

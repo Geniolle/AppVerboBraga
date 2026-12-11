@@ -1712,7 +1712,7 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 
 - A mesma informação não fica em dois lugares. Os dados pessoais de cada pessoa vivem só em Meus dados (`entity_members`: colunas da pessoa + `profile_custom_fields`), editados só pelo próprio utilizador.
 - Contactos (menu `membresia`) é view dessas pessoas para o administrador: lista as pessoas da entidade (sem a conta de suporte) e mostra os grupos de Meus dados só para exibição. Não se criam pessoas em Contactos (entram por conta ou convite).
-- Só o administrador grava em Contactos, e só Departamento, Função e Estado (chaves `contactos__*` na pessoa, que Meus dados não mostra nem apaga).
+- Só o administrador grava em Contactos, e só os campos do administrador e o Estado (chaves `contactos__*` na pessoa, que Meus dados não mostra nem apaga). Campo do administrador = campo da configuração de Contactos que não existe em Meus dados (nunca lista fixa no código); a chave interna nunca deriva da descrição do campo.
 - Implementação: `appgenesis/services/contactos_view.py` (ligado em `process_records_service`). Especificação: `docs/specs/contactos-view-meus-dados-v1.md`.
 
 ## Regra global: mudar o nome de um menu sincroniza os textos

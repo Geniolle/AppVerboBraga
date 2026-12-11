@@ -12,16 +12,21 @@ onde se editam os dados pessoais. Contactos (menu `membresia`, administrador) s�
   `custom_telefone` = `primary_phone`, `custom_data_nascimento` = `birth_date`.
 - Campos adicionais: as mesmas chaves `custom_*` de Meus dados (`profile_custom_fields`).
 - Multiplicar (agregado): `quantity__meu_perfil__<regra>` aparece com a chave da regra.
-- Campos do administrador (só em Contactos): Departamento e Função em `contactos__departamento` /
-  `contactos__funcao`; Estado em `contactos__estado` (`ativo`/`inativo`). O prefixo fora de `custom_`
-  impede a Limpeza de dados ocultos de Meus dados de os apagar.
+- Campos do administrador vêm da configuração, nunca do código: é campo do administrador todo o campo
+  da Configuração dos campos de Contactos que **não existe em Meus dados** (fora as colunas da pessoa e
+  o Estado). Hoje: Departamento (`custom_departamento`) e Cargo (`custom_funcao`). Gravam em
+  `contactos__<chave sem custom_>` (ex.: `contactos__departamento`, `contactos__funcao`); Estado em
+  `contactos__estado` (`ativo`/`inativo`). O prefixo fora de `custom_` impede a Limpeza de dados
+  ocultos de Meus dados de os apagar. Criar um campo novo só em Contactos torna-o editável aqui.
+- A chave interna nunca deriva da descrição: renomear o campo (ex.: Função → Cargo) mantém a chave e os
+  dados gravados. Sem a configuração de Meus dados, nenhum campo fica editável.
 
 ## Comportamento
 
 - Lista e formulário de Contactos usam os grupos de Meus dados (Dados pessoais, agregado familiar,
   morada, treinamento) e por último Dados departamentais.
-- Todos os campos ficam só de exibição, exceto Departamento, Função e Estado. O servidor ignora
-  qualquer outro valor enviado.
+- Todos os campos ficam só de exibição, exceto os campos do administrador e o Estado. O servidor
+  ignora qualquer outro valor enviado.
 - Sem botão Criar; criar registo em `membresia` é recusado.
 - `record_id` do contacto: `p<entity_members.id>`. `created_by_user_id` é o utilizador da pessoa
   (Condição "Registo do utilizador" mostra o próprio contacto).
