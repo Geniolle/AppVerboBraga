@@ -589,7 +589,7 @@
           #perfil-pessoal-card:not(.profile-ready) [data-profile-section-pane]:not([data-profile-section-pane="{{ _first_paint_section.key }}"]) { display: none; }
         </style>
         {% endif %}
-        <section id="perfil-pessoal-card" class="card" data-menu-scope="perfil,meu_perfil" data-subsequent-rules="{{ profile_personal_subsequent_rules|tojson }}" {% if initial_menu not in ['perfil', 'meu_perfil'] or (initial_menu_target and initial_menu_target != '#perfil-pessoal-card') %}style="display: none;"{% endif %}>
+        <section id="perfil-pessoal-card" class="card" data-menu-scope="perfil,meu_perfil" data-subsequent-rules='{{ profile_personal_subsequent_rules|tojson }}' {% if initial_menu not in ['perfil', 'meu_perfil'] or (initial_menu_target and initial_menu_target != '#perfil-pessoal-card') %}style="display: none;"{% endif %}>
           <div class="profile-card-header">
             <h2>{{ _first_paint_section.label if _first_paint_section else "Dados pessoais do utilizador" }}</h2>
             <button type="button" class="profile-edit-toggle profile-edit-icon-v1" data-edit-target="perfil-pessoal-card" aria-label="Editar" title="Editar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
