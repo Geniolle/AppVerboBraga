@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime, timezone
 from typing import Any
@@ -52,6 +53,54 @@ def normalize_profile_keys(raw_value: Any) -> list[str]:
         if clean_key:
             keys.append(clean_key)
     return keys
+
+
+ALLOWED_HIDDEN_RULE_OPERATORS = {"equals", "not_equals", "is_empty", "is_not_empty"}
+
+
+def normalize_hidden_field_rules(raw_value: Any) -> list[dict[str, str]]:
+    """Regras "ocultar campo" da funcao: processo, campo gatilho, operador, valor e campo a ocultar."""
+    if isinstance(raw_value, str):
+        try:
+            raw_value = json.loads(raw_value or "[]")
+        except ValueError:
+            return []
+    rules: list[dict[str, str]] = []
+    for item in raw_value if isinstance(raw_value, list) else []:
+        if not isinstance(item, dict):
+            continue
+        operator = str(item.get("operator") or "equals").strip().lower()
+        if operator not in ALLOWED_HIDDEN_RULE_OPERATORS:
+            operator = "equals"
+        rule = {
+            "menu_key": str(item.get("menu_key") or "").strip().lower(),
+            "trigger_field_key": str(item.get("trigger_field_key") or "").strip().lower(),
+            "operator": operator,
+            "trigger_value": "" if operator in {"is_empty", "is_not_empty"} else str(item.get("trigger_value") or "").strip(),
+            "field_key": str(item.get("field_key") or "").strip().lower(),
+        }
+        if rule["menu_key"] and rule["trigger_field_key"] and rule["field_key"]:
+            rules.append(rule)
+    return rules
+
+
+def build_hidden_rules_source_v1(menu_rows: Any) -> str:
+    """JSON do editor de Campos ocultos: processos e os seus campos (sem cabecalhos nem grupos)."""
+    menus: list[dict[str, Any]] = []
+    for row in menu_rows or []:
+        if not isinstance(row, dict):
+            continue
+        menu_key = str(row.get("key") or "").strip().lower()
+        fields = [
+            {"key": str(field.get("key") or "").strip().lower(), "label": str(field.get("label") or field.get("key") or "")}
+            for field in row.get("additional_fields") or []
+            if isinstance(field, dict)
+            and str(field.get("key") or "").strip()
+            and str(field.get("field_type") or "").strip().lower() not in {"header", "group"}
+        ]
+        if menu_key and fields:
+            menus.append({"key": menu_key, "label": str(row.get("label") or menu_key), "fields": fields})
+    return json.dumps(menus, ensure_ascii=False)
 
 
 def normalize_user_ids(raw_value: Any) -> list[int]:
@@ -162,6 +211,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             "entity_number": str(item.get("entity_number") or ""),
             "created_at": str(item.get("created_at") or ""),
             "authorization_profiles": profile_keys,
+            "hidden_field_rules": normalize_hidden_field_rules(item.get("hidden_field_rules")),
             # Utilizadores a quem a funcao foi atribuida diretamente (ficha do utilizador).
             "user_ids": normalize_user_ids(item.get("user_ids")),
             # Funcao do Owner (herdada, so leitura) e funcao automatica (Dados Basicos).
@@ -177,6 +227,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                 "status": status_value,
                 "entity_number": str(item.get("entity_number") or ""),
                 "authorization_profiles": profile_keys,
+                "hidden_field_rules": normalize_hidden_field_rules(item.get("hidden_field_rules")),
             },
         }
 
@@ -233,6 +284,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         profile_keys = normalize_profile_keys(payload.get("authorization_profiles"))
         if not profile_keys:
             return False, "profile_required", ""
+        hidden_rules = normalize_hidden_field_rules(payload.get("hidden_field_rules")) if "hidden_field_rules" in payload else None
         if ALL_PROFILES_VALUE in profile_keys:
             # "Todos os perfis" e exclusivo: guarda o marcador, que vale para todos os perfis ativos.
             if len(profile_keys) > 1:
@@ -271,6 +323,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                     "visibility_scope_mode": scope_mode,
                     "status": status_value,
                     "authorization_profiles": profile_keys,
+                    **({"hidden_field_rules": hidden_rules} if hidden_rules is not None else {}),
                 }
             )
             saved_key = str(target.get("key") or clean_edit_key)
@@ -291,6 +344,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                     "status": status_value,
                     "entity_number": entity_number,
                     "authorization_profiles": profile_keys,
+                    "hidden_field_rules": hidden_rules or [],
                     "created_at": now,
                 }
             )

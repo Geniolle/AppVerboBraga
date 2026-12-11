@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.services.phone_country import list_phone_country_options
 from appgenesis.services.contactos_view import mark_contactos_readonly_fields
+from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
     apply_access_filter_to_menu_keys_v1,
@@ -783,6 +784,14 @@ def _apply_actor_access_filter_v1(
                 # Alterar desligado: campo so para visualizar (formulario bloqueia a edicao).
                 _kept_items.append(_item if _field_levels[_item_key] else {**_item, "object_readonly": True})
             _row[_list_key] = _kept_items
+    # Campos ocultos por funcao: as regras "ocultar" do utilizador entram na configuracao do processo.
+    _fn_hide_rules = function_hide_rules_by_menu_v1(
+        session, entity_id=selected_entity_id, user_id=actor_user_id
+    )
+    for _row in sidebar_menu_settings:
+        _menu_rules = _fn_hide_rules.get(str(_row.get("key") or "").strip().lower()) if isinstance(_row, dict) else None
+        if _menu_rules:
+            _row["process_subsequent_fields"] = list(_row.get("process_subsequent_fields") or []) + _menu_rules
     # Contactos e view de Meus dados: so os campos que Meus dados nao tem (e o Estado) se alteram.
     _meu_perfil_fields = next(
         (

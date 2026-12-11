@@ -38,6 +38,7 @@ from appgenesis.services.session import (
     get_session_entity_id,
 )
 from appgenesis.services.process_settings.hidden_data_purge import purge_hidden_process_data
+from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1, with_function_hide_rules_v1
 from appgenesis.services.profile import (
     build_menu_process_field_storage_key,
     build_menu_process_records_storage_key,
@@ -570,6 +571,13 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 ),
                 status_code=status.HTTP_303_SEE_OTHER,
             )
+        # Campos ocultos por funcao: regras da funcao do utilizador valem so para ele (e para a limpeza).
+        process_setting = with_function_hide_rules_v1(
+            process_setting,
+            function_hide_rules_by_menu_v1(
+                session, entity_id=get_session_entity_id(request), user_id=current_user["id"]
+            ).get(clean_menu_key, []),
+        )
         quantity_rules = _normalize_process_quantity_rules(
             process_setting.get("process_quantity_fields")
         )

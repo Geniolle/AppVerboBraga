@@ -113,12 +113,18 @@ def normalize_process_subsequent_operator(raw_value: Any) -> str:
 
 SUBSEQUENT_EFFECT_SHOW = "show"
 SUBSEQUENT_EFFECT_READONLY = "readonly"
+# Regra da funcao: campo oculto quando a condicao se cumpre (sem mostrar/ocultar por omissao).
+SUBSEQUENT_EFFECT_HIDE = "hide"
 
 
 def normalize_subsequent_rule_effect(raw_value: Any) -> str:
-    # Efeito da regra: "show" (mostra o campo quando cumprida) ou "readonly" (campo fica so de leitura).
+    # Efeito da regra: "show" (mostra o campo quando cumprida), "readonly" (so leitura) ou "hide" (oculta quando cumprida).
     clean_value = str(raw_value or "").strip().lower()
-    return SUBSEQUENT_EFFECT_READONLY if clean_value in {"readonly", "so_leitura", "read_only"} else SUBSEQUENT_EFFECT_SHOW
+    if clean_value in {"readonly", "so_leitura", "read_only"}:
+        return SUBSEQUENT_EFFECT_READONLY
+    if clean_value in {"hide", "ocultar"}:
+        return SUBSEQUENT_EFFECT_HIDE
+    return SUBSEQUENT_EFFECT_SHOW
 
 
 def is_readonly_subsequent_rule(raw_rule: Any) -> bool:
@@ -222,6 +228,10 @@ def get_hidden_process_targets_from_rules(
         # Regras do mesmo alvo: basta uma cumprida para o alvo ficar visivel (OR).
         if not any(is_process_subsequent_rule_met(rule, values_by_field) for rule in target_rules):
             hidden_targets.add(target_field)
+    # Regras "ocultar" (funcao): cumpridas, ocultam o campo, mesmo que as de mostrar digam o contrario.
+    for rule in normalize_process_subsequent_rules(raw_rules, SUBSEQUENT_EFFECT_HIDE):
+        if is_process_subsequent_rule_met(rule, values_by_field):
+            hidden_targets.add(str(rule.get("field_key") or "").strip().lower())
     return hidden_targets
 
 
