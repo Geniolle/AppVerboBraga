@@ -29,3 +29,14 @@ def test_state_visible_when_objeto_has_status_field(monkeypatch):
 
 def test_no_objeto_means_no_restriction(monkeypatch):
     assert "process_record_state_field_hidden" not in _run(monkeypatch, None)
+
+
+def test_incident_fields_hidden_without_incident():
+    from appgenesis.services.profile import get_hidden_process_targets_from_rules
+
+    rules = [
+        {"key": "inc_custom_status", "trigger_field_key": "custom_houve_algum_problema", "field_key": "custom_status",
+         "operator": "equals", "trigger_value": "1", "effect": "show", "target_type": "field"},
+    ]
+    assert "custom_status" in get_hidden_process_targets_from_rules(rules, {"custom_houve_algum_problema": "0"})
+    assert "custom_status" not in get_hidden_process_targets_from_rules(rules, {"custom_houve_algum_problema": "1"})

@@ -321,6 +321,11 @@ def _save_entity_process_record(
         stored_values,
         submitted_values_for_rules,
     )
+    # Campo oculto por Campos subsequentes nao e obrigatorio (ex.: Resolucao so com incidente ativo).
+    rule_hidden_keys = get_hidden_process_targets_from_rules(
+        process_setting.get("process_subsequent_fields"),
+        submitted_values_for_rules,
+    )
     blocked_labels: list[str] = []
     negative_labels: list[str] = []
     for field_key in section_field_keys:
@@ -372,7 +377,7 @@ def _save_entity_process_record(
             clean_rows, incomplete_rows = _normalize_rows_submission_v1(raw_value, meta.get("row_fields") or [])
             if clean_rows:
                 values[field_key] = json.dumps(clean_rows, ensure_ascii=False)
-            elif is_required_now and not incomplete_rows:
+            elif is_required_now and not incomplete_rows and field_key not in rule_hidden_keys:
                 missing_labels.append(str(meta.get("label") or field_key))
             for row_number in incomplete_rows:
                 missing_labels.append(f"{meta.get('label') or field_key} (linha {row_number})")
@@ -381,7 +386,7 @@ def _save_entity_process_record(
             negative_labels.append(str(meta.get("label") or field_key))
         if raw_value:
             values[field_key] = raw_value
-        elif is_required_now:
+        elif is_required_now and field_key not in rule_hidden_keys:
             missing_labels.append(str(meta.get("label") or field_key))
 
     for field_key in section_field_keys:
