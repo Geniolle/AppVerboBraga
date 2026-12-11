@@ -575,11 +575,11 @@
                 <div class="process-field-layout-body-v1">
                   <div class="field">
                     <label>Dias de culto</label>
-                    <div class="profile-custom-checkbox-group-v1" role="group" aria-label="Dias de culto">
+                    <div class="entity-day-chips-v1" role="group" aria-label="Dias de culto">
                       {% for day in dias_de_culto_options %}
-                      <label class="profile-custom-flag-control profile-custom-flag-control--checkbox">
-                        <input type="checkbox" name="dias_de_culto" value="{{ day }}" {% if day in company_organizational_data.dias_de_culto %}checked{% endif %}>
-                        <span>{{ day }}</span>
+                      <label class="entity-day-chip-v1">
+                        <input class="entity-day-chip-input-v1" type="checkbox" name="dias_de_culto" value="{{ day }}" {% if day in company_organizational_data.dias_de_culto %}checked{% endif %}>
+                        <span class="entity-day-chip-label-v1">{{ day }}</span>
                       </label>
                       {% endfor %}
                     </div>
