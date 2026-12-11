@@ -661,7 +661,7 @@
               </div>
               {% endif %}
               {% if "entidades" in profile_personal_visible_fields %}
-              <div class="personal-item" style="grid-column: 1 / -1;" data-profile-section-pane="{{ profile_personal_field_section_map.get('entidades', '') }}">
+              <div class="personal-item full" data-profile-section-pane="{{ profile_personal_field_section_map.get('entidades', '') }}">
                 <span class="personal-label">Entidades</span>
                 <strong class="personal-value">{{ user_personal_data.entities }}</strong>
               </div>
@@ -673,7 +673,7 @@
               </div>
               {% endif %}
               {% if "detalhe_verificacao" in profile_personal_visible_fields %}
-              <div class="personal-item" style="grid-column: 1 / -1;" data-profile-section-pane="{{ profile_personal_field_section_map.get('detalhe_verificacao', '') }}">
+              <div class="personal-item full" data-profile-section-pane="{{ profile_personal_field_section_map.get('detalhe_verificacao', '') }}">
                 <span class="personal-label">Detalhe da verificação</span>
                 <strong class="personal-value">{{ user_personal_data.whatsapp_last_error }}</strong>
               </div>
@@ -684,14 +684,19 @@
               {% set custom_type = custom_meta.get("field_type", "text") %}
               {% set custom_raw_value = user_personal_data.custom_fields.get(field_key, "") %}
               {% if custom_type != "header" %}
-              <div class="personal-item" data-profile-section-pane="{{ profile_personal_field_section_map.get(field_key, '') }}" data-profile-field-key="{{ field_key }}">
+              {% set custom_occupation = custom_meta.get("occupation", "normal") %}
+              <div class="personal-item{% if custom_occupation == 'alone' %} full{% elif custom_occupation == 'full' %} process-field-fill-row-v1{% endif %}" data-profile-section-pane="{{ profile_personal_field_section_map.get(field_key, '') }}" data-profile-field-key="{{ field_key }}" data-row-size="{{ custom_meta.get('row_size') or '' }}">
                 <span class="personal-label">{{ profile_personal_field_labels.get(field_key, field_key) }}</span>
                 {% if custom_type == "flag" %}
                 <strong class="personal-value">
                   {% if custom_raw_value in ["1", "true", "sim", "yes", "on"] %}Sim{% else %}Não{% endif %}
                 </strong>
                 {% else %}
+                {% if custom_type == "date" and custom_raw_value[4:5] == "-" %}
+                <strong class="personal-value">{{ custom_raw_value[8:10] }}/{{ custom_raw_value[5:7] }}/{{ custom_raw_value[:4] }}</strong>
+                {% else %}
                 <strong class="personal-value">{{ custom_raw_value if custom_raw_value else "-" }}</strong>
+                {% endif %}
                 {% endif %}
               </div>
               {% endif %}
@@ -862,7 +867,7 @@
                     value="1"
                     {% if user_personal_data.custom_fields.get(field_key, "") in ["1", "true", "sim", "yes", "on"] %}checked{% endif %}
                   >
-                  <span>Ativo</span>
+                  <span class="profile-flag-state-v1"></span>
                 </label>
                 {% elif custom_type == "list" and custom_meta.get("button_style") == "checkbox" %}
                 {% set custom_selected_values = (user_personal_data.custom_fields.get(field_key, '') or '').split(', ') %}
@@ -924,7 +929,7 @@
               {% endif %}
               {% endfor %}
               <div class="profile-edit-actions">
-              <button type="submit">Gravar</button>
+              <button type="submit">Guardar</button>
               <button type="button" class="profile-cancel-btn" data-appgenesis-cancel="1" data-appgenesis-cancel-target="perfil-pessoal-card">Cancelar</button>
             </div>
           </form>

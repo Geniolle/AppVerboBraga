@@ -203,7 +203,10 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
     redirect_profile_section = str(submitted_form.get("profile_section") or "").strip().lower()
     # APPGENESIS_KEEP_CURRENT_PROCESS_AFTER_PROFILE_SAVE_V1_END
     clean_full_name = str(submitted_form.get("full_name") or "").strip()
+    # Telefone internacional sem espacos (formato gravado): o componente envia "+351 9..".
     clean_primary_phone = str(submitted_form.get("primary_phone") or "").strip()
+    if clean_primary_phone.startswith("+"):
+        clean_primary_phone = "".join(clean_primary_phone.split())
     clean_login_email = str(submitted_form.get("login_email") or submitted_form.get("email") or "").strip().lower()
     clean_country = str(submitted_form.get("country") or "").strip()
     clean_birth_date = str(submitted_form.get("birth_date") or "").strip()
@@ -695,7 +698,7 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
     request.session["login_email"] = clean_login_email
     request.session["user_email"] = clean_login_email
     return RedirectResponse(
-        url=_build_post_save_redirect_url_v6(submitted_form, profile_success="Dados pessoais atualizados com sucesso.",
+        url=_build_post_save_redirect_url_v6(submitted_form, profile_success="Dados atualizados com sucesso.",
             profile_tab="pessoal",
             menu=redirect_menu,
             target=redirect_target,

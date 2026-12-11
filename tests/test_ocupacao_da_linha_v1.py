@@ -11,14 +11,20 @@ def _read(relative_path: str) -> str:
 
 def test_row_layout_applies_to_meu_perfil_edit_form():
     source = _read("static/js/new_user/06_dynamic_process_card.js")
-    assert 'gridEl.closest("#perfil-pessoal-card .profile-edit-form")' in source
-    assert "if (!(isMeuPerfil || (scopeEl && menuKey)) || narrow) {" in source
+    # Edicao e visualizacao (desvio 7 do plano de teste de 2026-12-11).
+    assert 'gridEl.closest("#perfil-pessoal-card .profile-edit-form, #perfil-pessoal-card .profile-readonly")' in source
+    assert 'if (!(isMeuPerfil || gridEl.id === "dynamic-process-readonly-grid" || (scopeEl && menuKey)) || narrow) {' in source
     assert "sort((a, b) => a.order - b.order || a.index - b.index)" in source
 
 
 def test_meu_perfil_grid_has_12_tracks_and_relayout_is_bound():
     css = _read("static/css/new_user/04_process_settings.css")
-    assert "#perfil-pessoal-card .profile-edit-form .personal-grid {\n  grid-template-columns: repeat(12, minmax(0, 1fr));" in css.replace("\r\n", "\n")
+    assert (
+        "#perfil-pessoal-card .profile-edit-form .personal-grid,\n"
+        "#perfil-pessoal-card .profile-readonly .personal-grid,\n"
+        "#dynamic-process-card #dynamic-process-readonly-grid {\n"
+        "  grid-template-columns: repeat(12, minmax(0, 1fr));"
+    ) in css.replace("\r\n", "\n")
     assert "setupMeuPerfilRowLayoutV1();" in _read("static/js/new_user/12_boot.js")
     assert "relayoutProcessGridV1(gridEl);" in _read("static/js/new_user/08_meu_perfil.js")
 

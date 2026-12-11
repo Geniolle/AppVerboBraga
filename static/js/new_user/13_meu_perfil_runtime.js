@@ -629,7 +629,7 @@ function applySubsequentToNewMultiplyHostsV1() {
         : "Não";
     }
 
-    return cleanValue;
+    return formatIsoDatePtV1(cleanValue);
   }
 
   function applyCurrentProfileSectionToQuantityReadonlyV1(host) {
