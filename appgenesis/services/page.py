@@ -923,6 +923,7 @@ def get_page_data(
     profile_personal_field_types: dict[str, str] = {}
     profile_personal_field_header_map: dict[str, str] = {}
     profile_personal_custom_field_meta: dict[str, dict[str, Any]] = {}
+    profile_personal_subsequent_rules: list[dict[str, Any]] = []
     profile_personal_group_labels: dict[str, str] = {}
     profile_personal_additional_order: dict[str, int] = {}
     profile_personal_duplicate_custom_keys: set[str] = set()
@@ -934,6 +935,12 @@ def get_page_data(
     for sidebar_item in sidebar_menu_settings:
         if resolve_menu_key_alias(sidebar_item.get("key")) != MENU_MEU_PERFIL_KEY:
             continue
+        # Campos subsequentes de Meus dados (ex.: Ligacao de escala so com Relacionamento Casado).
+        profile_personal_subsequent_rules = [
+            dict(rule)
+            for rule in (sidebar_item.get("process_subsequent_fields") or [])
+            if isinstance(rule, dict) and rule.get("field_key") and rule.get("trigger_field")
+        ]
         quantity_repeated_field_keys = get_menu_process_quantity_repeated_field_keys(
             sidebar_item.get("process_quantity_fields")
         )
@@ -1350,6 +1357,7 @@ def get_page_data(
         "profile_personal_field_section_map": profile_personal_field_section_map,
         "profile_personal_sections": profile_personal_sections,
         "profile_personal_custom_field_meta": profile_personal_custom_field_meta,
+        "profile_personal_subsequent_rules": profile_personal_subsequent_rules,
         "profile_personal_group_labels": profile_personal_group_labels,
         "menu_meu_perfil_field_options": [dict(item) for item in MENU_MEU_PERFIL_FIELD_OPTIONS],
         "menu_meu_perfil_field_labels": dict(MENU_MEU_PERFIL_FIELD_LABELS),
