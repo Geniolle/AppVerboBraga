@@ -905,6 +905,7 @@
                   id="edit_{{ field_key }}"
                   name="custom_field__{{ field_key }}"
                   {% if custom_required %}required{% endif %}
+                  {% if custom_meta.get("readonly") %}disabled{% endif %}
                 >
                   <option value="">Selecione</option>
                   {% for option_value in custom_list_options %}
@@ -921,6 +922,7 @@
                   name="custom_field__{{ field_key }}"
                   value="{{ user_personal_data.custom_fields.get(field_key, '') }}"
                   {% if custom_required %}required{% endif %}
+                  {% if custom_meta.get("readonly") %}disabled{% endif %}
                   {% if custom_size and custom_type in ["text", "nome", "email", "phone"] %}maxlength="{{ custom_size }}"{% endif %}
                   {% if custom_type == "number" %}min="0" step="1"{% endif %}
                 >

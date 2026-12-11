@@ -1037,6 +1037,8 @@ def get_page_data(
                 "is_required": is_required,
                 "list_key": list_key,
                 "button_style": str(custom_field.get("button_style") or "").strip().lower(),
+                # Campo do administrador (Contactos) mostrado em Meus dados: so leitura.
+                "readonly": bool(custom_field.get("contactos_admin")),
                 # Layout do campo (regra de linhas igual a todos os processos: docs/specs/ocupacao-da-linha-v1.md).
                 "occupation": str(custom_field.get("occupation") or "normal").strip().lower(),
                 "row_size": int(custom_field.get("row_size") or 0) if str(custom_field.get("row_size") or "0").strip().isdigit() else 0,
