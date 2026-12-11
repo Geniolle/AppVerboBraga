@@ -123,3 +123,13 @@ def test_multiply_block_follows_group_and_owner_readonly():
     assert '.process-field-object-readonly-v1 input:not([type="checkbox"])' in css
     nav_js = Path("static/js/new_user/07_navigation.js").read_text(encoding="utf-8")
     assert 'normalizeMenuKey(activeMenuKey) === "membresia"' in nav_js
+
+
+def test_readonly_fields_locked_for_mouse_and_keyboard():
+    from pathlib import Path
+
+    card_js = Path("static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
+    assert "function lockObjectReadonlyFieldsV1" in card_js
+    assert "lockObjectReadonlyFieldsV1(dynamicProcessEditGridEl);" in card_js
+    css = Path("static/css/new_user/11_process_lists_agenda.css").read_text(encoding="utf-8")
+    assert ".process-field-object-readonly-v1 .profile-custom-flag-control" in css

@@ -680,6 +680,12 @@ table tbody tr {
   pointer-events: none;
 }
 
+/* Interruptor so de exibicao: caixa cinza como os outros campos, sem clique no rotulo. */
+#dynamic-process-edit-form .process-field-object-readonly-v1 .profile-custom-flag-control {
+  pointer-events: none;
+  background: #f3f4f6;
+}
+
 /* Fundo cinza so nos campos de texto/lista: no interruptor (flag) apagaria o estado ligado. */
 #dynamic-process-edit-form .process-field-object-readonly-v1 input:not([type="checkbox"]),
 #dynamic-process-edit-form .process-field-object-readonly-v1 select,
