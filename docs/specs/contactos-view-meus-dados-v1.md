@@ -32,3 +32,10 @@ Os registos antigos de Contactos (`process_records`, `membresia`) foram copiados
 estava vazio, ligados pelo email. Contactos sem pessoa com login ficaram fora (backup).
 
 Implementação: `appgenesis/services/contactos_view.py`.
+
+## Notas
+
+- "Whatsapp" de Contactos passou a `custom_tem_whatsapp` ("Tem WhatsApp") em Meus dados: um campo adicional
+  com rótulo/chave igual a um campo fixo (WhatsApp = estado de verificação) não aparece em Meus dados.
+- Multiplicar (agregado) num Grupo: o bloco fica no fim do grupo do campo dono e recolhe com ele; com o
+  campo dono só de exibição, o bloco não mostra + / remover (`appendQuantityBlockInGroupV1`).

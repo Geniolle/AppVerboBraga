@@ -587,6 +587,30 @@ function buildDynamicProcessMultiplyToolbarV1(menuKey, rule, currentCount) {
   return toolbarEl;
 }
 
+// Multiplicar dentro de um Grupo (dentro da aba): o bloco fica no fim do grupo do campo dono
+// e segue o recolher do grupo. Campo dono so de exibicao: bloco so de exibicao (sem +/-).
+function appendQuantityBlockInGroupV1(gridEl, blockEl, rule, optionMetaByKey) {
+  const ownerMeta = optionMetaByKey.get(rule.repeatedFieldKeys[0]) || {};
+  if (ownerMeta.objectReadonly) {
+    blockEl.classList.add("process-field-object-readonly-v1");
+  }
+  const groupKey = String(ownerMeta.fieldGroup || "");
+  const members = groupKey
+    ? Array.from(gridEl.children).filter((el) => el.dataset.fieldGroup === groupKey)
+    : [];
+  if (!members.length) {
+    gridEl.appendChild(blockEl);
+    return;
+  }
+  blockEl.dataset.fieldGroup = groupKey;
+  const lastEl = members[members.length - 1];
+  const breaks = lastEl.lineBreaksV1 || [];
+  (breaks.length ? breaks[breaks.length - 1] : lastEl).after(blockEl);
+  if (lastEl.classList.contains("process-field-group-collapsed-v1")) {
+    blockEl.classList.add("process-field-group-collapsed-v1");
+  }
+}
+
 function renderDynamicProcessQuantityGroups(
   menuKey,
   setting,
@@ -715,7 +739,7 @@ function renderDynamicProcessQuantityGroups(
         });
       }
 
-      dynamicProcessReadOnlyGridEl.appendChild(readOnlyBlockEl);
+      appendQuantityBlockInGroupV1(dynamicProcessReadOnlyGridEl, readOnlyBlockEl, rule, optionMetaByKey);
     }
 
     if (dynamicProcessEditGridEl) {
@@ -726,6 +750,7 @@ function renderDynamicProcessQuantityGroups(
         // Campo dono da regra: ocultar por regra (applyProcessSubsequentVisibilityToFormV1) sem redesenhar.
         editBlockEl.dataset.processQuantityOwnerKeyV1 = rule.repeatedFieldKeys[0] || "";
       }
+      const ownerReadonlyV1 = Boolean((optionMetaByKey.get(rule.repeatedFieldKeys[0]) || {}).objectReadonly);
 
       // Multiplicar: sem titulo do bloco (o rotulo do campo do item ja mostra o nome), como no Perfil de autorizacao.
       if (!isMultiplyRule) {
@@ -739,7 +764,7 @@ function renderDynamicProcessQuantityGroups(
         const emptyEl = document.createElement("p");
         emptyEl.className = "empty";
         emptyEl.textContent = isMultiplyRule
-          ? "Nenhum item registado. Use + para adicionar."
+          ? (ownerReadonlyV1 ? "Nenhum item registado." : "Nenhum item registado. Use + para adicionar.")
           : `Informe ${rule.quantityFieldKey === rule.itemLabel ? "uma quantidade" : "a quantidade"} para gerar blocos.`;
         editBlockEl.appendChild(emptyEl);
       } else {
@@ -877,7 +902,7 @@ function renderDynamicProcessQuantityGroups(
         editBlockEl.appendChild(buildDynamicProcessMultiplyToolbarV1(cleanMenuKey, rule, nextItems.length));
       }
 
-      dynamicProcessEditGridEl.appendChild(editBlockEl);
+      appendQuantityBlockInGroupV1(dynamicProcessEditGridEl, editBlockEl, rule, optionMetaByKey);
     }
   });
 

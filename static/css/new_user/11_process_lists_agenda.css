@@ -682,6 +682,11 @@ table tbody tr {
   color: #4b5563;
 }
 
+/* Multiplicar so de exibicao: sem botoes de adicionar/remover itens. */
+#dynamic-process-edit-form .dynamic-process-quantity-editor-block.process-field-object-readonly-v1 button {
+  display: none;
+}
+
 /* Grupo (dentro da aba): barra de titulo com chevron; recolher so esconde visualmente (docs/specs/grupos-de-campos-v1.md). */
 .process-field-group-bar-v1 {
   grid-column: 1 / -1;

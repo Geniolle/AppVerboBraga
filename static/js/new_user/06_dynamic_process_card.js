@@ -212,7 +212,10 @@ function applyProcessFieldGroupsV1(gridEl) {
       const collapsed = buttonEl.getAttribute("aria-expanded") === "true";
       buttonEl.setAttribute("aria-expanded", collapsed ? "false" : "true");
       buttonEl.setAttribute("aria-label", `${collapsed ? "Mostrar" : "Ocultar"} ${group.label}`);
-      group.members.forEach((memberEl) => {
+      const quantityBlocks = Array.from(gridEl.children).filter((el) => (
+        el.dataset.fieldGroup === group.groupKey && !group.members.includes(el)
+      ));
+      [...group.members, ...quantityBlocks].forEach((memberEl) => {
         memberEl.classList.toggle("process-field-group-collapsed-v1", collapsed);
         (memberEl.lineBreaksV1 || []).forEach((breakEl) => {
           breakEl.classList.toggle("process-field-group-collapsed-v1", collapsed);
