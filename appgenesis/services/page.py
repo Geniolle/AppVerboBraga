@@ -156,6 +156,7 @@ def _decorate_sidebar_list_field_options_v1(
     selected_entity_id: int | None,
     department_options: list[dict[str, str]] | None = None,
     session: Session | None = None,
+    own_record_values: dict[str, str] | None = None,
 ) -> None:
     for sidebar_item in sidebar_menu_settings:
         if not isinstance(sidebar_item, dict):
@@ -211,6 +212,7 @@ def _decorate_sidebar_list_field_options_v1(
                         visible_sidebar_menu_keys=visible_sidebar_menu_keys,
                         menu_process_history_map=menu_process_history_map,
                         department_options=department_options,
+                        own_record_values=own_record_values,
                     )
                     field_definition["resolved_list_options"] = [
                         dict(option)
@@ -469,6 +471,7 @@ def _resolve_actor_menu_process_maps(
         selected_entity_id=selected_entity_id,
         department_options=_active_department_options_v1(session, selected_entity_id),
         session=session,
+        own_record_values=actor_profile_fields,
     )
     return {
         "actor_profile_fields": actor_profile_fields,

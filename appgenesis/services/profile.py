@@ -522,7 +522,7 @@ def serialize_menu_process_records(values: list[dict[str, Any]] | tuple[dict[str
 
 def normalize_process_list_source_type_v1(raw_value: Any) -> str:
     clean_value = str(raw_value or "").strip().lower()
-    if clean_value in {"automatic", "field_list", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "profile_menu_tabs"}:
+    if clean_value in {"automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "profile_menu_tabs"}:
         return clean_value
     return "manual"
 
@@ -1243,6 +1243,7 @@ def resolve_field_list_options_v1(
     menu_process_history_map: dict[str, list[dict[str, Any]]] | None = None,
     current_field_values: dict[str, Any] | None = None,
     department_options: list[dict[str, str]] | None = None,
+    own_record_values: dict[str, Any] | None = None,
     _visited: frozenset[tuple[str, str]] | None = None,
 ) -> list[dict[str, str]]:
     del active_entity_id
@@ -1388,6 +1389,15 @@ def resolve_field_list_options_v1(
                 if clean_value
             ]
         return []
+
+    if list_source_type == "own_record":
+        # Opcao = valor gravado do proprio utilizador no campo indicado (ex.: nome do conjuge). Nunca os registos de outras pessoas.
+        own_key = _normalize_process_list_source_key_v1(
+            field_definition.get("automatic_source_field_key")
+            or field_definition.get("automaticSourceFieldKey")
+        )
+        own_value = str((own_record_values or {}).get(own_key) or "").strip() if own_key else ""
+        return [{"value": own_value, "label": own_value, "status": "active"}] if own_value else []
 
     if list_source_type == "field_list":
         fl_process_key = _normalize_process_list_source_key_v1(
