@@ -189,7 +189,13 @@
 
 
 /* Dias de culto (Dados da empresa): botões de dia, marcados = dia de culto */
+#empresa-card .entity-organizational-details-v1 .field {
+  width: 100%;
+  max-width: 100%;
+}
+
 #empresa-card .entity-organizational-details-v1 .entity-day-chips-v1 {
+  width: 100%;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
