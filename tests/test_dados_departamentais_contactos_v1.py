@@ -25,3 +25,12 @@ def test_is_contactos_admin_item():
     assert is_contactos_admin_item({"key": "custom_x", "contactos_admin": True})
     assert not is_contactos_admin_item({"key": "custom_x"})
     assert not is_contactos_admin_item("custom_x")
+
+
+def test_normalizer_keeps_contactos_admin_flag():
+    from appgenesis.services.process_settings.additional_field_service import normalize_menu_process_additional_fields
+
+    rows = normalize_menu_process_additional_fields(
+        [{"key": "custom_departamento", "label": "Departamento", "field_type": "list", "contactos_admin": True}]
+    )
+    assert rows[0].get("contactos_admin") is True

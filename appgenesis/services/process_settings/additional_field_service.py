@@ -1360,6 +1360,10 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         if item_button_style:
             normalized_item["button_style"] = item_button_style
 
+        # Campo do administrador (Contactos) mostrado em Meus dados: so leitura nesse ecra.
+        if raw_item.get("contactos_admin") is True:
+            normalized_item["contactos_admin"] = True
+
         for conditional_key in ("editable_when", "required_when", "visible_when"):
             conditional_rule = _normalize_conditional_field_rule_v1(raw_item.get(conditional_key))
             if conditional_rule:
