@@ -93,13 +93,13 @@ def build_hidden_rules_source_v1(menu_rows: Any) -> str:
         menu_key = str(row.get("key") or "").strip().lower()
         fields = [
             {"key": str(field.get("key") or "").strip().lower(), "label": str(field.get("label") or field.get("key") or "")}
-            for field in row.get("additional_fields") or []
+            for field in (row.get("process_additional_fields") or row.get("additional_fields") or [])
             if isinstance(field, dict)
             and str(field.get("key") or "").strip()
             and str(field.get("field_type") or "").strip().lower() not in {"header", "group"}
         ]
         if menu_key and fields:
-            menus.append({"key": menu_key, "label": str(row.get("label") or menu_key), "fields": fields})
+            menus.append({"key": menu_key, "label": str(row.get("label") or row.get("menu_label") or menu_key), "fields": fields})
     return json.dumps(menus, ensure_ascii=False)
 
 
