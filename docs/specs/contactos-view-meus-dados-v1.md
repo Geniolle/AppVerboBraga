@@ -35,7 +35,6 @@ Implementação: `appgenesis/services/contactos_view.py`.
 
 ## Notas
 
-- "Whatsapp" de Contactos passou a `custom_tem_whatsapp` ("Tem WhatsApp") em Meus dados: um campo adicional
-  com rótulo/chave igual a um campo fixo (WhatsApp = estado de verificação) não aparece em Meus dados.
+- Whatsapp / Number whatsapp: removidos de Meus dados, de Contactos e dos dados das pessoas (2026-12-11, a pedido).
 - Multiplicar (agregado) num Grupo: o bloco fica no fim do grupo do campo dono e recolhe com ele; com o
   campo dono só de exibição, o bloco não mostra + / remover (`appendQuantityBlockInGroupV1`).
