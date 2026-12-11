@@ -8,10 +8,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from appgenesis.services.phone_country import list_phone_country_options
-from appgenesis.services.contactos_view import mark_contactos_readonly_fields
+from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, mark_contactos_readonly_fields
 from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
+    object_field_modes_v1,
+    own_readonly_field_keys_v1,
     apply_access_filter_to_menu_keys_v1,
     resolve_allowed_menu_keys_v1,
 )
@@ -435,6 +437,16 @@ def _resolve_actor_menu_process_maps(
                 menu_history_rows = [
                     row for row in menu_history_rows if row.get("created_by_user_id") == actor_user_id
                 ]
+            # Contactos: campos que o perfil so deixa alterar fora do proprio registo (":p").
+            if menu_key == CONTACTOS_VIEW_MENU_KEY:
+                _own_keys = sorted(
+                    own_readonly_field_keys_v1(
+                        session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
+                    )
+                )
+                for row in menu_history_rows:
+                    if _own_keys and actor_user_id is not None and row.get("created_by_user_id") == actor_user_id:
+                        row["own_readonly_keys"] = _own_keys
             sort_field = str(
                 (sidebar_item.get("process_list_config") or {}).get("sort_field") or ""
             ).strip().lower()
@@ -805,9 +817,12 @@ def _apply_actor_access_filter_v1(
         ),
         None,
     )
+    _contactos_modes = object_field_modes_v1(
+        session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=CONTACTOS_VIEW_MENU_KEY
+    )
     for _row in sidebar_menu_settings:
         if isinstance(_row, dict):
-            mark_contactos_readonly_fields(_row, _meu_perfil_fields)
+            mark_contactos_readonly_fields(_row, _meu_perfil_fields, _contactos_modes)
     if allowed_menu_keys is None:
         return visible_sidebar_menu_keys
     # Com o filtro, a permissao vem da funcao (nao de requires_admin).

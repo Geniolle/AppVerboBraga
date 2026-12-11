@@ -222,14 +222,20 @@ def update_contacto(
     return True
 
 
-def mark_contactos_readonly_fields(menu_setting: dict[str, Any], meu_perfil_fields: Any = None) -> None:
-    """Formulario de Contactos: tudo so de exibicao, exceto os campos do administrador e o Estado."""
+def mark_contactos_readonly_fields(
+    menu_setting: dict[str, Any], meu_perfil_fields: Any = None, modes: Any = None
+) -> None:
+    """Formulario de Contactos: so exibicao, exceto os campos que o perfil permite alterar e o Estado.
+
+    modes: campo -> modos do Objeto do perfil (object_field_modes_v1). Sem restricao (None) usa os campos do administrador.
+    """
     if not is_contactos_view(menu_setting.get("key")):
         return
-    editable_keys = {
-        *admin_field_keys(menu_setting.get("process_additional_fields"), meu_perfil_fields),
-        STATUS_FIELD_KEY,
-    }
+    if modes is None:
+        editable_base = admin_field_keys(menu_setting.get("process_additional_fields"), meu_perfil_fields)
+    else:
+        editable_base = [field for field, field_modes in modes.items() if field_modes & {"edit", "own"}]
+    editable_keys = {*editable_base, STATUS_FIELD_KEY}
     for list_key in ("process_visible_field_rows", "process_field_options", "process_additional_fields"):
         items = menu_setting.get(list_key)
         if not isinstance(items, list):

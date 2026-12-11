@@ -26,7 +26,7 @@ from appgenesis.services.process_records_service import (
     get_process_record,
     update_process_record,
 )
-from appgenesis.services.access_filter import object_field_levels_v1
+from appgenesis.services.access_filter import object_field_levels_v1, own_readonly_field_keys_v1
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
 from appgenesis.menu_settings import (
@@ -305,9 +305,13 @@ def _save_entity_process_record(
         if not can_edit
     }
     stored_values: dict[str, Any] = {}
+    stored_record: dict[str, Any] | None = None
     if history_action in {"update", "toggle_status"} and record_id:
         stored_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
         stored_values = (stored_record or {}).get("values") or {}
+    # Perfil ":p": no proprio registo estes campos so se visualizam (o servidor mantem o gravado).
+    if stored_record and stored_record.get("created_by_user_id") == user_id:
+        readonly_object_keys |= set(own_readonly_field_keys_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key))
     # Regra "so leitura" (Campos subsequentes): cumprida no gravado e no enviado, o campo mantem o valor gravado.
     submitted_values_for_rules = {
         key: _submitted_process_field_value_v1(

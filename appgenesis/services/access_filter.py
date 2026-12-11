@@ -280,14 +280,13 @@ def allowed_object_fields_v1(
     return None if levels is None else set(levels)
 
 
-def object_field_levels_v1(
+def object_field_modes_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
-) -> dict[str, bool] | None:
-    """Campo -> pode alterar (True) ou so visualizar (False), a partir do Objeto dos perfis aplicaveis.
+) -> dict[str, frozenset[str]] | None:
+    """Campo -> modos dados pelos perfis aplicaveis: "edit" (alterar), "view" (so visualizar) e "own" (alterar, exceto no proprio registo).
 
-    Token "menu.campo": visualizar e alterar. Token "menu.campo:v": so visualizar.
-    Um campo so pode alterar se algum perfil aplicavel der Editar; campo fora do Objeto fica oculto.
-    None: sem restricao.
+    Token "menu.campo": alterar. "menu.campo:v": so visualizar. "menu.campo:p": alterar, mas so visualizar no proprio registo.
+    None: sem restricao (ver todos os campos, alterar todos).
     """
     if entity_id is None or user_id is None:
         return None
@@ -305,7 +304,7 @@ def object_field_levels_v1(
         context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
     )
     sections: dict[str, str] | None = None
-    fields: dict[str, bool] = {}
+    modes: dict[str, set[str]] = {}
     found = False
     for profile_row in profile_rows:
         if profile_row.get("status") != "ativo":
@@ -333,8 +332,9 @@ def object_field_levels_v1(
             part = part.strip().lower()
             if not part:
                 continue
-            view_only = part.endswith(":v")
-            if view_only:
+            suffix = ""
+            if part.endswith(":v") or part.endswith(":p"):
+                suffix = part[-1]
                 part = part[:-2]
             # Novo formato "processo.campo"; valor antigo (so o campo) vale para o processo do perfil.
             process_part, dot, field_part = part.partition(".")
@@ -346,9 +346,38 @@ def object_field_levels_v1(
                 target_field = part
             else:
                 continue
-            can_edit_here = profile_can_edit and not view_only
-            fields[target_field] = fields.get(target_field, False) or can_edit_here
-    return fields if found else None
+            if not profile_can_edit or suffix == "v":
+                mode = "view"
+            elif suffix == "p":
+                mode = "own"
+            else:
+                mode = "edit"
+            modes.setdefault(target_field, set()).add(mode)
+    if not found:
+        return None
+    return {field: frozenset(field_modes) for field, field_modes in modes.items()}
+
+
+def object_field_levels_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> dict[str, bool] | None:
+    """Campo -> pode alterar (True) ou so visualizar (False), a partir do Objeto dos perfis aplicaveis.
+
+    Um campo so pode alterar se algum perfil aplicavel der Editar (ou Editar fora do proprio registo).
+    Campo fora do Objeto fica oculto. None: sem restricao.
+    """
+    modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    if modes is None:
+        return None
+    return {field: bool(field_modes & {"edit", "own"}) for field, field_modes in modes.items()}
+
+
+def own_readonly_field_keys_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> frozenset[str]:
+    """Campos que o utilizador so visualiza no proprio registo (token ":p" sem alterar livre)."""
+    modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) or {}
+    return frozenset(field for field, field_modes in modes.items() if "own" in field_modes and "edit" not in field_modes)
 
 
 def can_act_on_menu_v1(session: Any, *, user_id: int | None, entity_id: int | None, menu_key: str, action: str) -> bool:

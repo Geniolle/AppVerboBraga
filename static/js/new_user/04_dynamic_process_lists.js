@@ -311,6 +311,41 @@ function applyDynamicProcessViewLockV1(formEl, lock) {
   });
 }
 
+//###################################################################################
+// (N) PERFIL ":p": campos so de visualizar no proprio registo (o restante do formulario segue o objeto)
+//###################################################################################
+function applyOwnReadonlyFieldsV1(formEl, row) {
+  if (!formEl) {
+    return;
+  }
+  formEl.querySelectorAll("[data-own-readonly-v1]").forEach((inputEl) => {
+    inputEl.readOnly = false;
+    inputEl.tabIndex = 0;
+    inputEl.removeAttribute("aria-readonly");
+    inputEl.removeAttribute("data-own-readonly-v1");
+  });
+  formEl.querySelectorAll("[data-own-lock-added-v1]").forEach((containerEl) => {
+    containerEl.classList.remove("process-field-object-readonly-v1");
+    containerEl.removeAttribute("data-own-lock-added-v1");
+  });
+  const ownKeys = row && Array.isArray(row.own_readonly_keys) ? row.own_readonly_keys : [];
+  ownKeys.forEach((key) => {
+    const inputEl = formEl.querySelector(`[name="process_field__${normalizeMenuKey(key)}"]`);
+    const containerEl = inputEl ? inputEl.closest(".field") : null;
+    if (!containerEl) {
+      return;
+    }
+    inputEl.dataset.ownReadonlyV1 = "1";
+    if (!containerEl.classList.contains("process-field-object-readonly-v1")) {
+      containerEl.classList.add("process-field-object-readonly-v1");
+      containerEl.dataset.ownLockAddedV1 = "1";
+    }
+  });
+  if (typeof lockObjectReadonlyFieldsV1 === "function") {
+    lockObjectReadonlyFieldsV1(formEl);
+  }
+}
+
 function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, options) {
   if (!dynamicProcessEditFormEl) {
     return;
@@ -375,6 +410,7 @@ function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, opti
     dynamicProcessPopulatingV1 = false;
   }
   resetProcessRowsFieldsV1(dynamicProcessEditFormEl, values);
+  applyOwnReadonlyFieldsV1(dynamicProcessEditFormEl, row);
   // Regras subsequentes com os valores do registo: o render correu com o formulario vazio
   // e o preenchimento acima nao dispara o recalculo (dynamicProcessPopulatingV1).
   const populatedMenuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
