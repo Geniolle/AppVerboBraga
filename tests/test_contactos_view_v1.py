@@ -120,5 +120,6 @@ def test_multiply_block_follows_group_and_owner_readonly():
     assert "appendQuantityBlockInGroupV1(dynamicProcessEditGridEl, editBlockEl" in quantity_js
     css = Path("static/css/new_user/11_process_lists_agenda.css").read_text(encoding="utf-8")
     assert ".dynamic-process-quantity-editor-block.process-field-object-readonly-v1 button" in css
+    assert '.process-field-object-readonly-v1 input:not([type="checkbox"])' in css
     nav_js = Path("static/js/new_user/07_navigation.js").read_text(encoding="utf-8")
     assert 'normalizeMenuKey(activeMenuKey) === "membresia"' in nav_js
