@@ -133,3 +133,13 @@ def test_barra_do_grupo_nao_seleciona_texto_ao_clicar():
     css = (ROOT / "static" / "css" / "new_user" / "11_process_lists_agenda.css").read_text(encoding="utf-8")
     block = css[css.index(".process-field-group-toggle-v1 {"):css.index(".process-field-group-toggle-v1 .process-field-layout-chevron-v1 {")]
     assert "user-select: none" in block
+
+
+def test_grupo_fechado_por_defeito_e_abre_em_campo_invalido():
+    from pathlib import Path
+
+    js = Path("static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
+    body = js.split("function applyProcessFieldGroupsV1", 1)[1].split("\nfunction ", 1)[0]
+    assert 'buttonEl.setAttribute("aria-expanded", "false");' in body
+    assert "setCollapsed(true);" in body
+    assert 'addEventListener("invalid"' in body
