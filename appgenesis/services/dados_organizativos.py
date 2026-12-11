@@ -1,0 +1,39 @@
+from __future__ import annotations
+
+from typing import Any
+
+from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
+
+# Dados organizativos da entidade: guardados em entity_menu_data (menu administrativo, por entidade).
+DADOS_ORGANIZATIVOS_MENU_KEY = "administrativo"
+DADOS_ORGANIZATIVOS_DATA_KEY = "dados_organizativos"
+DIAS_DE_CULTO_OPTIONS = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
+
+
+def normalize_dias_de_culto_v1(raw_values: Any) -> list[str]:
+    # Só valores da lista permitida; mantém a ordem da semana e remove duplicados.
+    submitted = {str(value or "").strip() for value in (raw_values or [])}
+    return [day for day in DIAS_DE_CULTO_OPTIONS if day in submitted]
+
+
+def get_dados_organizativos_v1(session: Any, entity_id: int) -> dict[str, Any]:
+    stored = get_entity_menu_data(
+        session,
+        entity_id,
+        DADOS_ORGANIZATIVOS_MENU_KEY,
+        DADOS_ORGANIZATIVOS_DATA_KEY,
+        default={},
+    )
+    if not isinstance(stored, dict):
+        stored = {}
+    return {"dias_de_culto": normalize_dias_de_culto_v1(stored.get("dias_de_culto"))}
+
+
+def save_dados_organizativos_v1(session: Any, entity_id: int, dias_de_culto: Any) -> None:
+    set_entity_menu_data(
+        session,
+        entity_id,
+        DADOS_ORGANIZATIVOS_MENU_KEY,
+        DADOS_ORGANIZATIVOS_DATA_KEY,
+        {"dias_de_culto": normalize_dias_de_culto_v1(dias_de_culto)},
+    )

@@ -570,6 +570,22 @@
                 <small class="entity-logo-hint">PNG, JPG ou WEBP, até 5MB.</small>
               </div>
             </div>
+              <details class="process-field-layout-details-v1 entity-organizational-details-v1">
+                <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados organizativos</span></summary>
+                <div class="process-field-layout-body-v1">
+                  <div class="field">
+                    <label>Dias de culto</label>
+                    <div class="profile-custom-checkbox-group-v1" role="group" aria-label="Dias de culto">
+                      {% for day in dias_de_culto_options %}
+                      <label class="profile-custom-flag-control profile-custom-flag-control--checkbox">
+                        <input type="checkbox" name="dias_de_culto" value="{{ day }}" {% if day in company_organizational_data.dias_de_culto %}checked{% endif %}>
+                        <span>{{ day }}</span>
+                      </label>
+                      {% endfor %}
+                    </div>
+                  </div>
+                </div>
+              </details>
             <div class="form-action-row">
               <button type="submit" class="action-btn">Guardar</button>
               <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>

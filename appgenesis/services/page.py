@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.services.phone_country import list_phone_country_options
 from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, mark_contactos_readonly_fields
+from appgenesis.services.dados_organizativos import DIAS_DE_CULTO_OPTIONS, get_dados_organizativos_v1
 from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
@@ -1298,6 +1299,11 @@ def get_page_data(
     company_profile_data = _resolve_company_profile_data(
         session, selected_entity_id, permissions
     )
+    company_organizational_data = (
+        get_dados_organizativos_v1(session, selected_entity_id)
+        if company_profile_data is not None
+        else {"dias_de_culto": []}
+    )
 
     return {
         "entities": [
@@ -1332,6 +1338,8 @@ def get_page_data(
         "pending_users": pending_users,
         "entity_permissions": permissions,
         "company_profile_data": company_profile_data,
+        "company_organizational_data": company_organizational_data,
+        "dias_de_culto_options": DIAS_DE_CULTO_OPTIONS,
         "current_user_can_manage_tenant_structure": bool(permissions.get("can_manage_tenant_structure", permissions.get("can_manage_all_entities", False))),
         "current_user_can_manage_all_entities": bool(permissions.get("can_manage_all_entities", False)),
         "current_entity_scope": current_entity_scope,

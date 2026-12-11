@@ -14,6 +14,7 @@ from appgenesis.services.entities import (
     save_entity_logo_upload,
     validate_entity_required_fields_v1,
 )
+from appgenesis.services.dados_organizativos import save_dados_organizativos_v1
 from appgenesis.services.page import build_users_new_url
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.shared.results import RedirectOutcome
@@ -100,6 +101,8 @@ def execute_update_empresa_profile(
         include_profile_scope=False,
         include_description=isinstance(form.description, str),
     )
+
+    save_dados_organizativos_v1(session, resolved_entity_id, form.dias_de_culto)
 
     try:
         session.commit()
