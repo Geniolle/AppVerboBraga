@@ -678,6 +678,12 @@ table tbody tr {
 #dynamic-process-edit-form .process-field-object-readonly-v1 select,
 #dynamic-process-edit-form .process-field-object-readonly-v1 textarea {
   pointer-events: none;
+}
+
+/* Fundo cinza so nos campos de texto/lista: no interruptor (flag) apagaria o estado ligado. */
+#dynamic-process-edit-form .process-field-object-readonly-v1 input:not([type="checkbox"]),
+#dynamic-process-edit-form .process-field-object-readonly-v1 select,
+#dynamic-process-edit-form .process-field-object-readonly-v1 textarea {
   background: #f3f4f6;
   color: #4b5563;
 }
