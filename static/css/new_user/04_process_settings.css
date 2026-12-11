@@ -285,12 +285,16 @@
 
 /* Meus dados segue a regra de linhas de todos os processos: 12 colunas, largura pela Ocupacao da linha
    (applyProcessRowSizesV1 em 06_dynamic_process_card.js). docs/specs/ocupacao-da-linha-v1.md */
-#perfil-pessoal-card .profile-edit-form .personal-grid {
+#perfil-pessoal-card .profile-edit-form .personal-grid,
+#perfil-pessoal-card .profile-readonly .personal-grid,
+#dynamic-process-card #dynamic-process-readonly-grid {
   grid-template-columns: repeat(12, minmax(0, 1fr));
 }
 
 #perfil-pessoal-card .profile-edit-form .field.full,
-#dynamic-process-card .profile-edit-form .field.full {
+#dynamic-process-card .profile-edit-form .field.full,
+#perfil-pessoal-card .profile-readonly .personal-item.full,
+#dynamic-process-card #dynamic-process-readonly-grid .personal-item.full {
   grid-column: 1 / -1;
 }
 
@@ -300,11 +304,15 @@
 }
 
 @media (max-width: 720px) {
-  #perfil-pessoal-card .profile-edit-form .personal-grid {
+  #perfil-pessoal-card .profile-edit-form .personal-grid,
+  #perfil-pessoal-card .profile-readonly .personal-grid,
+  #dynamic-process-card #dynamic-process-readonly-grid {
     grid-template-columns: 1fr;
   }
 
-  #perfil-pessoal-card .profile-edit-form .personal-grid > * {
+  #perfil-pessoal-card .profile-edit-form .personal-grid > *,
+  #perfil-pessoal-card .profile-readonly .personal-grid > *,
+  #dynamic-process-card #dynamic-process-readonly-grid > * {
     grid-column: auto !important;
     grid-row: auto !important;
   }

@@ -159,8 +159,13 @@ function setupMeuPerfilFieldGroupsV1() {
 }
 
 function setupMeuPerfilRowLayoutV1() {
-  const gridEl = document.querySelector("#perfil-pessoal-card .profile-edit-form .personal-grid");
-  if (!gridEl || typeof relayoutProcessGridV1 !== "function" || gridEl.dataset.rowLayoutBoundV1 === "1") {
+  document
+    .querySelectorAll("#perfil-pessoal-card .profile-edit-form .personal-grid, #perfil-pessoal-card .profile-readonly .personal-grid")
+    .forEach(bindMeuPerfilRowLayoutV1);
+}
+
+function bindMeuPerfilRowLayoutV1(gridEl) {
+  if (typeof relayoutProcessGridV1 !== "function" || gridEl.dataset.rowLayoutBoundV1 === "1") {
     return;
   }
   gridEl.dataset.rowLayoutBoundV1 = "1";

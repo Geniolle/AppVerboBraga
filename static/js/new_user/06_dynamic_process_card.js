@@ -50,6 +50,11 @@ function fitFillRowFieldsV1(gridEl) {
 const PROCESS_ROW_DEFAULT_SIZE_V1 = 3;
 const PROCESS_ROW_TRACKS_V1 = 12;
 
+// Campo de edicao (.field) ou de visualizacao (.personal-item).
+function isProcessRowItemV1(el) {
+  return el.classList.contains("field") || el.classList.contains("personal-item");
+}
+
 function applyProcessRowSizesV1(gridEl) {
   if (!gridEl) {
     return;
@@ -61,28 +66,29 @@ function applyProcessRowSizesV1(gridEl) {
     .map((entry) => entry.el);
   children.forEach((el) => {
     el.style.gridRow = "";
-    if (el.classList.contains("field") && !el.classList.contains("process-field-fill-row-v1")) {
+    if (isProcessRowItemV1(el) && !el.classList.contains("process-field-fill-row-v1")) {
       el.style.gridColumn = "";
     }
   });
-  // Formularios de edicao de todos os processos, Meus dados incluido (docs/specs/ocupacao-da-linha-v1.md).
-  const isMeuPerfil = Boolean(gridEl.closest("#perfil-pessoal-card .profile-edit-form"));
+  // Edicao e visualizacao de todos os processos, Meus dados incluido (docs/specs/ocupacao-da-linha-v1.md).
+  const isMeuPerfil = Boolean(gridEl.closest("#perfil-pessoal-card .profile-edit-form, #perfil-pessoal-card .profile-readonly"));
   const scopeEl = gridEl.closest("#dynamic-process-card, .dynamic-process-inline-editor-row");
   const formEl = gridEl.closest("[data-menu-key]");
   const menuKey = formEl ? String(formEl.dataset.menuKey || "") : "";
   // Ate 1100px manda a regra global de colunas responsivas (12_colunas_responsivas_v1.css): sem linhas fixas.
   const narrow = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1100px)").matches;
-  if (!(isMeuPerfil || (scopeEl && menuKey)) || narrow) {
+  if (!(isMeuPerfil || gridEl.id === "dynamic-process-readonly-grid" || (scopeEl && menuKey)) || narrow) {
     return;
   }
   const isFillRow = (el) => el.classList.contains("process-field-fill-row-v1");
-  const isAlone = (el) => el.classList.contains("full") && !isFillRow(el);
+  // Bloco Multiplicar em visualizacao ocupa uma linha propria.
+  const isAlone = (el) => el.classList.contains("dynamic-process-quantity-group") || (el.classList.contains("full") && !isFillRow(el));
   const isVisible = (el) => el.offsetParent !== null;
 
   // 1) Campos com numero reservam a propria linha.
   const numbered = new Map();
   children.forEach((el) => {
-    if (!el.classList.contains("field") || isFillRow(el) || isAlone(el) || !isVisible(el)) {
+    if (!isProcessRowItemV1(el) || isFillRow(el) || isAlone(el) || !isVisible(el)) {
       return;
     }
     const rowNo = Number(el.dataset.rowSize) || 0;
@@ -139,7 +145,7 @@ function applyProcessRowSizesV1(gridEl) {
       el.style.gridRow = String(takeRow());
       return;
     }
-    if (!el.classList.contains("field") || Number(el.dataset.rowSize) || 0) {
+    if (!isProcessRowItemV1(el) || Number(el.dataset.rowSize) || 0) {
       return;
     }
     chunk.push(el);
@@ -558,6 +564,12 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       const readOnlyItemEl = document.createElement("div");
       readOnlyItemEl.className = "personal-item";
       readOnlyItemEl.dataset.processFieldKey = fieldKey;
+      readOnlyItemEl.dataset.rowSize = field.rowSize ? String(field.rowSize) : "";
+      if (field.occupation === "alone") {
+        readOnlyItemEl.classList.add("full");
+      } else if (field.occupation === "full") {
+        readOnlyItemEl.classList.add("process-field-fill-row-v1");
+      }
       if (field.fieldGroup) {
         readOnlyItemEl.dataset.fieldGroup = field.fieldGroup;
         readOnlyItemEl.dataset.fieldGroupLabel = field.fieldGroupLabel || field.fieldGroup;
@@ -572,7 +584,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       if (fieldType === "flag") {
         valueEl.textContent = isTruthyFlagValue(fieldValue) ? "Sim" : "Não";
       } else {
-        valueEl.textContent = fieldValue || "-";
+        valueEl.textContent = formatIsoDatePtV1(fieldValue) || "-";
       }
 
       readOnlyItemEl.appendChild(labelEl);
@@ -642,7 +654,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         inputEl.defaultChecked = inputEl.checked;
 
         const textEl = document.createElement("span");
-        textEl.textContent = "Ativo";
+        textEl.className = "profile-flag-state-v1";
 
         wrapperEl.appendChild(inputEl);
         wrapperEl.appendChild(textEl);
@@ -849,6 +861,11 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     applyProcessFieldGroupsV1(dynamicProcessEditGridEl);
     lockObjectReadonlyFieldsV1(dynamicProcessEditGridEl);
     relayoutProcessGridV1(dynamicProcessEditGridEl);
+    relayoutProcessGridV1(dynamicProcessReadOnlyGridEl);
+    if (dynamicProcessReadOnlyGridEl && !dynamicProcessReadOnlyGridEl.fillRowObserverV1 && typeof ResizeObserver === "function") {
+      dynamicProcessReadOnlyGridEl.fillRowObserverV1 = new ResizeObserver(() => relayoutProcessGridV1(dynamicProcessReadOnlyGridEl));
+      dynamicProcessReadOnlyGridEl.fillRowObserverV1.observe(dynamicProcessReadOnlyGridEl);
+    }
     if (!dynamicProcessEditGridEl.fillRowObserverV1 && typeof ResizeObserver === "function") {
       dynamicProcessEditGridEl.fillRowObserverV1 = new ResizeObserver(() => relayoutProcessGridV1(dynamicProcessEditGridEl));
       dynamicProcessEditGridEl.fillRowObserverV1.observe(dynamicProcessEditGridEl);

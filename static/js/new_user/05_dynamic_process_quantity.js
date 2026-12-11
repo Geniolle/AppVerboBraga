@@ -311,7 +311,7 @@ function renderMeuPerfilQuantityGroups() {
           valueTextEl.className = "personal-value";
           valueTextEl.textContent = normalizeProcessFieldType(fieldMeta.fieldType) === "flag"
             ? (isTruthyFlagValue(rawValue) ? "Sim" : "Não")
-            : (rawValue || "-");
+            : (formatIsoDatePtV1(rawValue) || "-");
 
           valueRowEl.appendChild(valueLabelEl);
           valueRowEl.appendChild(valueTextEl);
@@ -375,7 +375,7 @@ function renderMeuPerfilQuantityGroups() {
             controlEl.checked = isTruthyFlagValue(currentValue);
             wrapperEl.appendChild(controlEl);
             const spanEl = document.createElement("span");
-            spanEl.textContent = "Ativo";
+            spanEl.className = "profile-flag-state-v1";
             wrapperEl.appendChild(spanEl);
             fieldContainerEl.appendChild(wrapperEl);
           } else if (fieldType === "list") {
@@ -735,7 +735,7 @@ function renderDynamicProcessQuantityGroups(
             valueTextEl.className = "personal-value";
             valueTextEl.textContent = normalizeProcessFieldType(fieldMeta.fieldType) === "flag"
               ? (isTruthyFlagValue(rawValue) ? "Sim" : "Não")
-              : (rawValue || "-");
+              : (formatIsoDatePtV1(rawValue) || "-");
 
             valueRowEl.appendChild(valueLabelEl);
             valueRowEl.appendChild(valueTextEl);
@@ -819,7 +819,7 @@ function renderDynamicProcessQuantityGroups(
               inputEl.setAttribute("data-process-quantity-field-key", fieldKey);
 
               const textEl = document.createElement("span");
-              textEl.textContent = "Ativo";
+              textEl.className = "profile-flag-state-v1";
 
               wrapperEl.appendChild(inputEl);
               wrapperEl.appendChild(textEl);
