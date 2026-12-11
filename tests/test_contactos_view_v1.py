@@ -110,3 +110,15 @@ def test_form_fields_are_readonly_except_admin_fields():
     other = {"key": "agenda", "process_field_options": [{"key": "custom_nome"}]}
     mark_contactos_readonly_fields(other)
     assert "object_readonly" not in other["process_field_options"][0]
+
+
+def test_multiply_block_follows_group_and_owner_readonly():
+    from pathlib import Path
+
+    quantity_js = Path("static/js/new_user/05_dynamic_process_quantity.js").read_text(encoding="utf-8")
+    assert "function appendQuantityBlockInGroupV1" in quantity_js
+    assert "appendQuantityBlockInGroupV1(dynamicProcessEditGridEl, editBlockEl" in quantity_js
+    css = Path("static/css/new_user/11_process_lists_agenda.css").read_text(encoding="utf-8")
+    assert ".dynamic-process-quantity-editor-block.process-field-object-readonly-v1 button" in css
+    nav_js = Path("static/js/new_user/07_navigation.js").read_text(encoding="utf-8")
+    assert 'normalizeMenuKey(activeMenuKey) === "membresia"' in nav_js
