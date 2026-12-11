@@ -54,9 +54,9 @@ def test_entity_record_save_stores_multiply_items_in_record_values():
 def test_record_edit_and_create_render_multiply_blocks_from_record():
     list_source = (JS_DIR / "04_dynamic_process_lists.js").read_text(encoding="utf-8")
     quantity_source = (JS_DIR / "05_dynamic_process_quantity.js").read_text(encoding="utf-8")
-    assert "applyDynamicProcessRecordMultiplyV1(values);" in list_source
+    assert "applyDynamicProcessRecordMultiplyV1(values, recordHiddenTargets);" in list_source
     assert "applyDynamicProcessRecordMultiplyV1({});" in list_source
-    assert "function applyDynamicProcessRecordMultiplyV1(recordValues)" in quantity_source
+    assert "function applyDynamicProcessRecordMultiplyV1(recordValues, hiddenTargets)" in quantity_source
 
 
 def test_meus_dados_multiply_uses_row_layout():

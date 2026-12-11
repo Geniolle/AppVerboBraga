@@ -133,3 +133,15 @@ def test_readonly_fields_locked_for_mouse_and_keyboard():
     assert "lockObjectReadonlyFieldsV1(dynamicProcessEditGridEl);" in card_js
     css = Path("static/css/new_user/11_process_lists_agenda.css").read_text(encoding="utf-8")
     assert ".process-field-object-readonly-v1 .profile-custom-flag-control" in css
+
+
+def test_open_record_reapplies_subsequent_rules_with_record_values():
+    from pathlib import Path
+
+    lists_js = Path("static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
+    body = lists_js.split("function populateDynamicProcessListFormV1", 1)[1].split("\nfunction ", 1)[0]
+    reapply = body.index("applyProcessSubsequentVisibilityToFormV1(dynamicProcessEditGridEl, recordHiddenTargets)")
+    assert body.index("dynamicProcessPopulatingV1 = false") < reapply
+    assert "applyDynamicProcessRecordMultiplyV1(values, recordHiddenTargets)" in body
+    quantity_js = Path("static/js/new_user/05_dynamic_process_quantity.js").read_text(encoding="utf-8")
+    assert "function applyDynamicProcessRecordMultiplyV1(recordValues, hiddenTargets)" in quantity_js
