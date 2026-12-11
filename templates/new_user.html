@@ -1833,6 +1833,15 @@
                             <option value="multiply">Multiplicar</option>
                           </select>
                         </div>
+                        <div class="field" data-process-field-layout-multiply-quantity style="display: none;">
+                          <label for="process-field-layout-multiply-quantity">Campo de quantidade</label>
+                          <select id="process-field-layout-multiply-quantity" name="layout_multiply_quantity_field">
+                            <option value="">Nenhum (usar + e −)</option>
+                          {% for number_field in (settings_edit_data.process_additional_fields or []) if number_field.key and number_field.field_type == 'number' %}
+                            <option value="{{ number_field.key }}">{{ number_field.label }}</option>
+                          {% endfor %}
+                          </select>
+                        </div>
                         <div class="field full" data-process-field-layout-multiply-group style="display: none;">
                           <label>Campos do grupo Multiplicar (mesmo cabeçalho)</label>
                           <div class="process-field-layout-flags-v1">

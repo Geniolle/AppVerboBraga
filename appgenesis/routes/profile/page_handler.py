@@ -883,6 +883,15 @@ def new_user_page(
                 "field_group": str(item.get("field_group") or ""),
                 "list_column": str(item.get("key") or "").strip().lower() in _list_column_keys_v1,
                 "header_key": str(_header_map_v1.get(str(item.get("key") or "")) or ""),
+                "multiply_quantity_field": next(
+                    (
+                        str(rule.get("quantity_field_key") or "")
+                        for rule in (settings_edit_data.get("process_quantity_fields") or [])
+                        if isinstance(rule, dict)
+                        and str(rule.get("key") or "") == "mult_" + str(item.get("key") or "").strip().lower()
+                    ),
+                    "",
+                ),
                 "multiply_group_fields": [
                     k for k in _group_by_owner_v1.get("mult_" + str(item.get("key") or "").strip().lower(), [])
                     if k != str(item.get("key") or "").strip().lower()

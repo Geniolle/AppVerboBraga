@@ -861,6 +861,17 @@ def update_sidebar_menu_additional_field_layout_v1(
         }
         if any(occupation_by_key.get(key) != "multiply" for key in extra_keys):
             return False, "Só pode juntar ao grupo campos com Ocupação no formulário = Multiplicar."
+        # Campo de quantidade (opcional): numero fora do grupo manda no numero de linhas.
+        quantity_key = None
+        if "multiply_quantity_field" in layout:
+            quantity_key = str(layout.get("multiply_quantity_field") or "").strip().lower()
+            number_keys = {
+                str(f.get("key") or "").strip().lower()
+                for f in fields
+                if str(f.get("field_type") or "").strip().lower() == "number"
+            }
+            if quantity_key and (quantity_key not in number_keys or quantity_key in group_keys):
+                return False, "Campo de quantidade inválido: escolha um campo numérico fora do grupo."
         _sync_multiply_group_rule_v1(
             menu_config,
             clean_field_key,
@@ -868,6 +879,7 @@ def update_sidebar_menu_additional_field_layout_v1(
             group_keys,
             True,
             str(header_map.get(clean_field_key) or ""),
+            quantity_key,
         )
     else:
         _sync_multiply_group_rule_v1(menu_config, clean_field_key, field_label, [clean_field_key], False, "")
@@ -985,11 +997,22 @@ def _sync_multiply_group_rule_v1(
     field_keys: list[str],
     enabled: bool,
     header_key: str,
+    quantity_field_key: str | None = None,
 ) -> None:
     """Grupo Multiplicar (modo livre) vira regra interna mult_<group_key>, repete todos os campos do grupo.
     Regra antiga do grupo e sempre removida antes; Campos Quantidade manuais (qty_*) ficam intactos."""
     clean_group_key = str(group_key or "").strip().lower()
     rule_key = MULTIPLY_QUANTITY_RULE_PREFIX_V1 + clean_group_key
+    if quantity_field_key is None:
+        # Quem nao envia o campo de quantidade preserva a ligacao gravada.
+        quantity_field_key = next(
+            (
+                str(rule.get("quantity_field_key") or "")
+                for rule in (menu_config.get("process_quantity_fields") or [])
+                if isinstance(rule, dict) and str(rule.get("key") or "") == rule_key
+            ),
+            "",
+        )
     rules = [
         rule for rule in (menu_config.get("process_quantity_fields") or [])
         if isinstance(rule, dict) and str(rule.get("key") or "") != rule_key
@@ -1002,7 +1025,7 @@ def _sync_multiply_group_rule_v1(
                 "key": rule_key,
                 "label": label,
                 "mode": "multiply",
-                "quantity_field_key": "",
+                "quantity_field_key": quantity_field_key,
                 "repeated_field_keys": clean_fields,
                 "header_key": str(header_key or "").strip().lower(),
                 "max_items": MULTIPLY_FREE_MAX_ITEMS_V1,

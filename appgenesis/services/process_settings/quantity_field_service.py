@@ -119,6 +119,7 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
                 "mode": mode,
                 "repeated_field_keys": repeated_field_keys,
                 "header_key": header_key,
+                "quantity_field_key": _normalize_custom_field_key(raw_item.get("quantity_field_key")),
                 "max_items": max_items,
                 "item_label": item_label,
             }

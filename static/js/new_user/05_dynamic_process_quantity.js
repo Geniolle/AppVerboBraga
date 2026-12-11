@@ -468,6 +468,39 @@ function getUniqueMultiplyAvailableOptionsV1(fieldMeta, items, index, fieldKey) 
   return (fieldMeta.listOptions || []).filter((optionValue) => !usedElsewhere.has(String(optionValue || "")));
 }
 
+// Multiplicar ligado a um campo de quantidade (docs/specs/multiplicar-campo-quantidade-v1.md): o numero
+// indicado manda no numero de linhas. As linhas escondidas ficam em memoria enquanto se reescreve o numero.
+let linkedMultiplyMemoryV1 = {};
+
+function linkedMultiplyCountV1(rawValue, maxItems) {
+  const parsed = Number.parseInt(String(rawValue || "").trim(), 10);
+  return Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), maxItems) : 0;
+}
+
+function mergeLinkedMultiplyItemsV1(currentItems, memoryItems) {
+  return currentItems.concat((memoryItems || []).slice(currentItems.length));
+}
+
+// Ao escrever no campo de quantidade, refaz os blocos ligados a ele.
+function refreshLinkedMultiplyV1(menuKey, fieldKey) {
+  if (!dynamicProcessEditGridEl || !lastDynamicProcessQuantityRenderArgsV1) {
+    return;
+  }
+  const renderArgs = lastDynamicProcessQuantityRenderArgsV1.slice();
+  const isLinked = normalizeProcessQuantityRules(renderArgs[1] && renderArgs[1].process_quantity_fields)
+    .some((rule) => rule.quantityFieldKey === fieldKey);
+  if (!isLinked) {
+    return;
+  }
+  renderArgs[5] = collectCurrentDynamicProcessQuantityValues(normalizeMenuKey(menuKey));
+  dynamicProcessEditGridEl.querySelectorAll(".dynamic-process-quantity-editor-block").forEach((el) => el.remove());
+  if (dynamicProcessReadOnlyGridEl) {
+    dynamicProcessReadOnlyGridEl.querySelectorAll(".dynamic-process-quantity-group").forEach((el) => el.remove());
+  }
+  renderDynamicProcessQuantityGroups(...renderArgs);
+  relayoutProcessGridV1(dynamicProcessEditGridEl);
+}
+
 function changeDynamicProcessMultiplyCountV1(menuKey, rule, delta, removeIndex = -1) {
   const values = collectCurrentDynamicProcessQuantityValues(normalizeMenuKey(menuKey));
   const items = normalizeProcessQuantityItems(values[rule.key]);
@@ -547,6 +580,7 @@ function applyDynamicProcessRecordMultiplyV1(recordValues, hiddenTargets) {
     return;
   }
   const renderArgs = lastDynamicProcessQuantityRenderArgsV1.slice();
+  linkedMultiplyMemoryV1 = {};
   if (hiddenTargets) {
     renderArgs[6] = hiddenTargets;
   }
@@ -673,9 +707,20 @@ function renderDynamicProcessQuantityGroups(
 
   rulesForSection.forEach((rule) => {
     const isMultiplyRule = rule.mode === "multiply";
-    const existingItems = normalizeProcessQuantityItems(nextQuantityValuesByRule[rule.key]);
+    let existingItems = normalizeProcessQuantityItems(nextQuantityValuesByRule[rule.key]);
+    const isLinkedRule = isMultiplyRule && optionMetaByKey.has(rule.quantityFieldKey);
     let desiredCount = 0;
-    if (isMultiplyRule) {
+    if (isLinkedRule) {
+      existingItems = mergeLinkedMultiplyItemsV1(existingItems, linkedMultiplyMemoryV1[rule.key]);
+      linkedMultiplyMemoryV1[rule.key] = existingItems;
+      const quantityControlEl = dynamicProcessEditFormEl
+        ? dynamicProcessEditFormEl.querySelector(`[name="process_field__${rule.quantityFieldKey}"]`)
+        : null;
+      desiredCount = linkedMultiplyCountV1(
+        quantityControlEl ? quantityControlEl.value : processValuesByField[rule.quantityFieldKey],
+        rule.maxItems
+      );
+    } else if (isMultiplyRule) {
       desiredCount = Math.min(existingItems.length, getMultiplyMaxItemsV1(rule, setting));
     } else {
       const sourceValueRaw = Number.parseInt(String(processValuesByField[rule.quantityFieldKey] || "").trim(), 10);
@@ -883,7 +928,7 @@ function renderDynamicProcessQuantityGroups(
             itemGridEl.appendChild(fieldContainerEl);
           });
 
-          if (isMultiplyRule) {
+          if (isMultiplyRule && !isLinkedRule) {
             // Campo a esquerda, botao - a direita do proprio item (alinhado na base do campo).
             const itemRowEl = document.createElement("div");
             itemRowEl.className = "dynamic-process-quantity-item-row-v1";
@@ -905,7 +950,7 @@ function renderDynamicProcessQuantityGroups(
       }
 
       // Opcoes unicas sem opcao restante: o + some (nao fica desabilitado).
-      if (isMultiplyRule && !(rule.unique && nextItems.length >= getMultiplyMaxItemsV1(rule, setting))) {
+      if (isMultiplyRule && !isLinkedRule && !(rule.unique && nextItems.length >= getMultiplyMaxItemsV1(rule, setting))) {
         editBlockEl.appendChild(buildDynamicProcessMultiplyToolbarV1(cleanMenuKey, rule, nextItems.length));
       }
 

@@ -451,10 +451,17 @@ function setupConditionalProcessVisibility() {
   if (dynamicProcessEditFormEl && dynamicProcessEditFormEl.dataset.boundSubsequentVisibility !== "1") {
     dynamicProcessEditFormEl.dataset.boundSubsequentVisibility = "1";
     ["input", "change"].forEach((eventName) => {
-      dynamicProcessEditFormEl.addEventListener(eventName, () => {
+      dynamicProcessEditFormEl.addEventListener(eventName, (event) => {
         applyConditionalProcessFieldRulesV1(dynamicProcessEditFormEl);
         if (dynamicProcessPopulatingV1) {
           return;
+        }
+        const changedName = String((event.target && event.target.name) || "");
+        if (changedName.startsWith("process_field__")) {
+          refreshLinkedMultiplyV1(
+            dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "",
+            normalizeMenuKey(changedName.replace(/^process_field__/, ""))
+          );
         }
         const cleanMenuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
         if (!cleanMenuKey) {

@@ -84,6 +84,7 @@ def _normalize_process_quantity_rules(raw_rules: Any) -> list[dict[str, Any]]:
                 "mode": rule_mode,
                 "repeated_field_keys": repeated_field_keys,
                 "header_key": header_key,
+                "quantity_field_key": str(raw_rule.get("quantity_field_key") or "").strip().lower(),
                 "max_items": max(1, min(max_items, 50)),
                 "item_label": item_label,
             }

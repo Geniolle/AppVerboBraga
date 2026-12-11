@@ -18,6 +18,10 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from appgenesis.services.process_settings.multiply_link import (
+    apply_multiply_quantity_link_v1,
+    multiply_quantity_blocked_message_v1,
+)
 from appgenesis.db.session import SessionLocal
 from appgenesis.models import Entity
 from appgenesis.services.process_records_service import (
@@ -444,6 +448,26 @@ def _save_entity_process_record(
                     continue
                 seen_unique_values.add(unique_value)
             record_items.append(clean_item)
+        # Campo de quantidade: o numero manda no numero de linhas.
+        quantity_key = str(rule.get("quantity_field_key") or "")
+        if quantity_key in field_meta_by_key:
+            old_value = stored_values.get(quantity_key)
+            record_items, blocked = apply_multiply_quantity_link_v1(
+                record_items,
+                parse_menu_process_quantity_values(stored_values.get(rule_key)),
+                values.get(quantity_key, old_value),
+                old_value,
+                int(rule.get("max_items") or 1),
+            )
+            if blocked:
+                quantity_label = str(field_meta_by_key[quantity_key].get("label") or quantity_key)
+                return _redirect(
+                    profile_error=multiply_quantity_blocked_message_v1(
+                        quantity_label,
+                        str(rule.get("label") or rule_key),
+                        len(parse_menu_process_quantity_values(stored_values.get(rule_key))),
+                    )
+                )
         values[rule_key] = json.dumps(record_items, ensure_ascii=False)
 
     if history_action in {"update", "toggle_status"}:
