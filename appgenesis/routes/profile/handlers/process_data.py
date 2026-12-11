@@ -27,6 +27,7 @@ from appgenesis.services.process_records_service import (
     update_process_record,
 )
 from appgenesis.services.access_filter import object_field_levels_v1
+from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
 from appgenesis.menu_settings import (
     get_sidebar_menu_settings,
@@ -479,6 +480,8 @@ def _save_entity_process_record(
         session.commit()
         return _redirect(profile_success="Registo atualizado com sucesso.")
 
+    if is_contactos_view(menu_key):
+        return _redirect(profile_error="Contactos é só de exibição: a pessoa entra por conta ou convite.")
     if missing_labels:
         return _redirect(profile_error=f"Preencha: {', '.join(missing_labels)}.")
     create_process_record(
