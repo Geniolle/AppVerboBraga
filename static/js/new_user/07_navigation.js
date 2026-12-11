@@ -146,7 +146,9 @@ function setActiveSubmenu(targetSelector, selectedLinkEl = null) {
 // prioridade "important" para vencer a regra do stylesheet.
 function setDynamicProcessEditToggleVisible(isVisible) {
   const isProfileMenu = [PERFIL_MENU_KEY_V1, MEU_PERFIL_MENU_KEY].includes(normalizeMenuKey(activeMenuKey));
-  if (isProfileMenu) {
+  // Contactos (membresia) e view de Meus dados: sem "Criar" (a pessoa entra por conta ou convite).
+  const isContactosView = normalizeMenuKey(activeMenuKey) === "membresia";
+  if (isProfileMenu || isContactosView) {
     isVisible = false;
   }
   if (!dynamicProcessEditToggleEl) {

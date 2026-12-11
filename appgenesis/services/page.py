@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from appgenesis.services.phone_country import list_phone_country_options
+from appgenesis.services.contactos_view import mark_contactos_readonly_fields
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
     apply_access_filter_to_menu_keys_v1,
@@ -782,6 +783,10 @@ def _apply_actor_access_filter_v1(
                 # Alterar desligado: campo so para visualizar (formulario bloqueia a edicao).
                 _kept_items.append(_item if _field_levels[_item_key] else {**_item, "object_readonly": True})
             _row[_list_key] = _kept_items
+    # Contactos e view de Meus dados: so Departamento, Funcao e Estado se alteram.
+    for _row in sidebar_menu_settings:
+        if isinstance(_row, dict):
+            mark_contactos_readonly_fields(_row)
     if allowed_menu_keys is None:
         return visible_sidebar_menu_keys
     # Com o filtro, a permissao vem da funcao (nao de requires_admin).

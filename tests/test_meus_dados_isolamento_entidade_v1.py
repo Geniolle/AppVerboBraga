@@ -227,3 +227,18 @@ def test_process_data_saves_only_in_session_entity(env, monkeypatch):
     assert _fields(factory, 1, 1)["process__formacao__custom_curso"] == "Rhema"
     assert _fields(factory, 2, 1) == {}
     assert _fields(factory, 1, 2) == {}
+
+
+def test_meus_dados_save_keeps_contactos_admin_fields(env):
+    # Departamento/Funcao/Estado sao do administrador (Contactos): gravar Meus dados nao os apaga.
+    client, factory, _ = env
+    with factory() as session:
+        row = session.get(EntityMember, (1, 1))
+        row.profile_custom_fields = {"contactos__departamento": "Louvor", "contactos__estado": "inativo"}
+        session.commit()
+    _save(client, conjuge="Joao")
+
+    fields = _fields(factory, 1, 1)
+    assert fields["contactos__departamento"] == "Louvor"
+    assert fields["contactos__estado"] == "inativo"
+    assert fields["custom_nome_do_conjuge"] == "Joao"

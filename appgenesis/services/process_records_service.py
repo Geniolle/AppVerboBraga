@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from appgenesis.models.process_record import ProcessRecord
+from appgenesis.services import contactos_view
 
 # Processos de lista cujos registos ficam na tabela process_records (partilhados por entidade).
 ENTITY_RECORD_MENU_KEYS = frozenset({"agenda", "musicas", "membresia", "app_reporte", "ensaio", "ausencias"})
@@ -87,6 +88,10 @@ def list_process_records(
 ) -> list[dict[str, Any]]:
     clean_entity_id = _require_entity_id(entity_id)
     clean_menu_key = _normalize_menu_key(menu_key)
+    if contactos_view.is_contactos_view(clean_menu_key):
+        return contactos_view.list_contactos(
+            session, entity_id=clean_entity_id, state=_normalize_state(state) if state is not None else None
+        )
     statement = (
         select(ProcessRecord)
         .where(ProcessRecord.entity_id == clean_entity_id)
@@ -105,6 +110,8 @@ def get_process_record(
     menu_key: Any,
     record_id: Any,
 ) -> Optional[dict[str, Any]]:
+    if contactos_view.is_contactos_view(menu_key):
+        return contactos_view.get_contacto(session, entity_id=_require_entity_id(entity_id), record_id=record_id)
     row = _find_row(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
     return _to_dict(row) if row is not None else None
 
@@ -121,6 +128,8 @@ def create_process_record(
 ) -> str:
     clean_entity_id = _require_entity_id(entity_id)
     clean_menu_key = _normalize_menu_key(menu_key)
+    if contactos_view.is_contactos_view(clean_menu_key):
+        raise ValueError("Contactos e so de exibicao: as pessoas entram por conta ou convite")
     clean_values = _normalize_values(values)
     if not clean_values:
         raise ValueError("registo sem valores")
@@ -152,6 +161,11 @@ def update_process_record(
     values: Any = None,
     state: Any = None,
 ) -> bool:
+    if contactos_view.is_contactos_view(menu_key):
+        return contactos_view.update_contacto(
+            session, entity_id=_require_entity_id(entity_id), record_id=record_id, values=values,
+            state=_normalize_state(state) if state is not None else None,
+        )
     row = _find_row(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
     if row is None:
         return False

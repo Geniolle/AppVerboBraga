@@ -1703,6 +1703,13 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - O formulário mostra uma barra de título com o chevron dos blocos recolhíveis da configuração antes dos campos do grupo, aberta por defeito. Recolher só esconde visualmente: os campos continuam no envio, não contam como ocultos e não são apagados pela Limpeza de dados ocultos.
 - O Grupo nunca é campo de dados (não entra em `process_visible_fields`, listas de campos nem regras). Implementação única: `applyProcessFieldGroupsV1` (`static/js/new_user/06_dynamic_process_card.js`). Especificação: `docs/specs/grupos-de-campos-v1.md`.
 
+## Regra global: Contactos é view de Meus dados (uma só fonte)
+
+- A mesma informação não fica em dois lugares. Os dados pessoais de cada pessoa vivem só em Meus dados (`entity_members`: colunas da pessoa + `profile_custom_fields`), editados só pelo próprio utilizador.
+- Contactos (menu `membresia`) é view dessas pessoas para o administrador: lista as pessoas da entidade (sem a conta de suporte) e mostra os grupos de Meus dados só para exibição. Não se criam pessoas em Contactos (entram por conta ou convite).
+- Só o administrador grava em Contactos, e só Departamento, Função e Estado (chaves `contactos__*` na pessoa, que Meus dados não mostra nem apaga).
+- Implementação: `appgenesis/services/contactos_view.py` (ligado em `process_records_service`). Especificação: `docs/specs/contactos-view-meus-dados-v1.md`.
+
 ## Regra global: mudar o nome de um menu sincroniza os textos
 
 - Ao gravar um novo nome de menu, os textos visíveis iguais ao nome antigo mudam no mesmo momento: rótulos singular/plural da lista, cabeçalhos com esse nome e nomes dos perfis de autorização com esse menu de origem. Chaves internas (`menu_key`, `__key`, campos) nunca mudam.
