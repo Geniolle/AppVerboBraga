@@ -479,12 +479,19 @@
               <div class="personal-item"><span class="personal-label">Email</span><strong class="personal-value">{{ company_profile_data.email or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Telefone</span><strong class="personal-value">{{ company_profile_data.phone or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Nome do responsável</span><strong class="personal-value">{{ company_profile_data.responsible_name or '-' }}</strong></div>
+            </div>
+            <details class="process-field-layout-details-v1 entity-morada-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados de morada</span></summary>
+              <div class="personal-grid">
               <div class="personal-item"><span class="personal-label">País</span><strong class="personal-value">{{ company_profile_data.country or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Cidade</span><strong class="personal-value">{{ company_profile_data.city or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Freguesia</span><strong class="personal-value">{{ company_profile_data.freguesia or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Código postal</span><strong class="personal-value">{{ company_profile_data.postal_code or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Morada</span><strong class="personal-value">{{ company_profile_data.address or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Nº da porta</span><strong class="personal-value">{{ company_profile_data.door_number or '-' }}</strong></div>
+              </div>
+            </details>
+            <div class="personal-grid">
             </div>
           </div>
           <form method="post" action="/empresa/update" enctype="multipart/form-data" class="profile-edit-form">
@@ -521,6 +528,9 @@
                 <input id="empresa_responsible_name" name="responsible_name" required value="{{ company_profile_data.responsible_name }}">
               </div>
             </div>
+            <details class="process-field-layout-details-v1 entity-morada-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados de morada</span></summary>
+              <div class="process-field-layout-body-v1">
             <div class="entity-third-row">
               <div class="field entity-fourth-row-country">
                 <label for="empresa_country">País *</label>
@@ -549,6 +559,8 @@
                 <input id="empresa_door_number" name="door_number" maxlength="15" required value="{{ company_profile_data.door_number }}">
               </div>
             </div>
+              </div>
+            </details>
             <div class="entity-fifth-row entity-fifth-row-edit">
               <div class="field profile-photo-field-v1 entity-fifth-row-logo">
                 <span class="personal-label">Imagem/ícone da entidade</span>

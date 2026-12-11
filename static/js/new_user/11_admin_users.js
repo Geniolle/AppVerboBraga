@@ -471,3 +471,23 @@ function setupSidebarSectionsEditor() {
 
   refreshActionStates();
 }
+
+//###################################################################################
+// (1) DADOS DE MORADA DA ENTIDADE: abre o bloco recolhido se um campo obrigatório estiver inválido
+//###################################################################################
+(function () {
+  const empresaForm = document.querySelector("#empresa-card form.profile-edit-form");
+  if (!empresaForm) {
+    return;
+  }
+  empresaForm.addEventListener(
+    "invalid",
+    (event) => {
+      const detailsEl = event.target.closest && event.target.closest("details.entity-morada-details-v1");
+      if (detailsEl) {
+        detailsEl.open = true;
+      }
+    },
+    true
+  );
+})();
