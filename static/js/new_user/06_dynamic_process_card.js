@@ -226,6 +226,39 @@ function applyProcessFieldGroupsV1(gridEl) {
   });
 }
 
+// Campo so de exibicao (Objeto sem Alterar, Contactos): nao muda por rato nem teclado.
+// Os valores continuam no envio (readonly, nao disabled): o servidor compara com o gravado.
+function lockObjectReadonlyFieldsV1(gridEl) {
+  if (!gridEl) {
+    return;
+  }
+  gridEl.querySelectorAll(".process-field-object-readonly-v1").forEach((containerEl) => {
+    containerEl.querySelectorAll("input, select, textarea").forEach((inputEl) => {
+      inputEl.setAttribute("aria-readonly", "true");
+      if (inputEl.tagName === "SELECT" || inputEl.type === "checkbox" || inputEl.type === "radio") {
+        inputEl.tabIndex = -1;
+      } else {
+        inputEl.readOnly = true;
+      }
+    });
+    if (containerEl.dataset.readonlyLockV1) {
+      return;
+    }
+    containerEl.dataset.readonlyLockV1 = "1";
+    // Clique no rotulo ou no interruptor nao altera o valor.
+    containerEl.addEventListener("click", (event) => {
+      if (event.target.closest("label, input, select")) {
+        event.preventDefault();
+      }
+    }, true);
+    containerEl.addEventListener("keydown", (event) => {
+      if (event.target.matches("select, input[type=checkbox], input[type=radio]") && event.key !== "Tab") {
+        event.preventDefault();
+      }
+    }, true);
+  });
+}
+
 function relayoutProcessGridV1(gridEl) {
   applyProcessRowSizesV1(gridEl);
   fitFillRowFieldsV1(gridEl);
@@ -794,6 +827,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   applyProcessFieldGroupsV1(dynamicProcessReadOnlyGridEl);
   if (dynamicProcessEditGridEl) {
     applyProcessFieldGroupsV1(dynamicProcessEditGridEl);
+    lockObjectReadonlyFieldsV1(dynamicProcessEditGridEl);
     relayoutProcessGridV1(dynamicProcessEditGridEl);
     if (!dynamicProcessEditGridEl.fillRowObserverV1 && typeof ResizeObserver === "function") {
       dynamicProcessEditGridEl.fillRowObserverV1 = new ResizeObserver(() => relayoutProcessGridV1(dynamicProcessEditGridEl));
