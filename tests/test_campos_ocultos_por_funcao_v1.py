@@ -85,3 +85,19 @@ def test_source_json_lists_process_fields_without_headers():
     menus = json.loads(fr.build_hidden_rules_source_v1(rows))
     assert menus == [{"key": "app_reporte", "label": "Reporte Infantil",
                       "fields": [{"key": "custom_tipo", "label": "Tipo de registo"}]}]
+
+
+def test_function_hide_rule_uses_trigger_field_key_the_js_reads(monkeypatch):
+    # O JS (normalizeProcessSubsequentRules) le trigger_field; sem ele a regra nunca oculta.
+    functions = [{"key": "justif", "status": "ativo", "user_ids": [195], "hidden_field_rules": [JUST]}]
+
+    class _Repo:
+        def __init__(self, *a, **k):
+            pass
+
+        def list_rows(self, *a, **k):
+            return functions
+
+    monkeypatch.setattr(fhr, "FunctionsAdminRepository", _Repo)
+    rule = fhr.function_hide_rules_by_menu_v1(None, entity_id=1, user_id=195)["app_reporte"][0]
+    assert rule["trigger_field"] == "custom_tipo"

@@ -31,6 +31,7 @@ def function_hide_rules_by_menu_v1(
             by_menu.setdefault(menu_key, []).append(
                 {
                     "key": f"fn_{function_row.get('key')}_{index}",
+                    "trigger_field": raw_rule.get("trigger_field_key"),
                     "trigger_field_key": raw_rule.get("trigger_field_key"),
                     "field_key": raw_rule.get("field_key"),
                     "operator": raw_rule.get("operator") or "equals",
