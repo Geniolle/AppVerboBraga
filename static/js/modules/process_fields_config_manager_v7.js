@@ -131,6 +131,8 @@
       layoutOccupation: form.querySelector("[data-process-field-layout-occupation]"),
       groupWrap: form.querySelector("[data-process-field-group-wrap]"),
       groupKey: form.querySelector("[data-process-field-group-key]"),
+      listColumnWrap: form.querySelector("[data-process-field-list-column-wrap]"),
+      listColumn: form.querySelector("[data-process-field-list-column]"),
       layoutRowSize: form.querySelector("[data-process-field-layout-row-size]"),
       layoutAutoFill: form.querySelector("[data-process-field-layout-auto-fill]"),
       layoutAllowNegative: form.querySelector("[data-process-field-layout-allow-negative]"),
@@ -246,6 +248,11 @@
       elements.groupWrap.style.display = entry ? "" : "none";
       elements.groupKey.value = entry && entry.field_group ? entry.field_group : "";
     }
+    // Exibir na lista (so processos tipo lista): colunas da lista vem da configuracao dos campos.
+    if (elements.listColumnWrap && elements.listColumn) {
+      elements.listColumnWrap.style.display = entry ? "" : "none";
+      elements.listColumn.value = entry && entry.list_column ? "1" : "0";
+    }
     reconstruirOpcoesAutoFill_v7(elements, tipo);
     mostrarPorTipo_v7(elements, tipo);
     elements.layoutOccupation.value = entry && entry.occupation ? entry.occupation : "normal";
@@ -271,6 +278,7 @@
       allowNegative: elements.layoutAllowNegative.checked,
       keepOrder: elements.layoutKeepOrder.checked,
       fieldGroup: elements.groupKey ? elements.groupKey.value : "",
+      listColumn: elements.listColumn ? elements.listColumn.value : "",
       multiplyGroup: lerGrupoMultiplicarV1(elements)
     };
   }
@@ -291,6 +299,9 @@
     elements.layoutKeepOrder.checked = layout.keepOrder;
     if (elements.groupKey) {
       elements.groupKey.value = layout.fieldGroup || "";
+    }
+    if (elements.listColumn) {
+      elements.listColumn.value = layout.listColumn || "0";
     }
     restaurarGrupoMultiplicarV1(elements, layout.multiplyGroup || []);
   }

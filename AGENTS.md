@@ -1703,6 +1703,11 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - O formulário mostra uma barra de título com o chevron dos blocos recolhíveis da configuração antes dos campos do grupo, **fechada por defeito** (o utilizador clica no chevron para ver os dados; um campo obrigatório inválido abre o grupo). Recolher só esconde visualmente: os campos continuam no envio, não contam como ocultos e não são apagados pela Limpeza de dados ocultos.
 - O Grupo nunca é campo de dados (não entra em `process_visible_fields`, listas de campos nem regras). Implementação única: `applyProcessFieldGroupsV1` (`static/js/new_user/06_dynamic_process_card.js`). Especificação: `docs/specs/grupos-de-campos-v1.md`.
 
+## Regra global: Exibir na lista vem da Configuração dos campos
+
+- As colunas da lista de um processo tipo lista escolhem-se em cada campo (Configuração dos campos → **Exibir na lista**). Nunca fixar colunas no código nem por script.
+- Ordem das colunas = ordem dos campos; Estado é automático. Spec: `docs/specs/exibir-na-lista-v1.md`.
+
 ## Regra global: Contactos é view de Meus dados (uma só fonte)
 
 - A mesma informação não fica em dois lugares. Os dados pessoais de cada pessoa vivem só em Meus dados (`entity_members`: colunas da pessoa + `profile_custom_fields`), editados só pelo próprio utilizador.

@@ -1803,6 +1803,16 @@
                       </div>
                       {% endif %}
 
+                      {% if settings_edit_data.is_list_process %}
+                      <div class="field process-fields-config-list-column-field-v1" data-process-field-list-column-wrap style="display: none;">
+                        <label for="process-fields-config-list-column">Exibir na lista</label>
+                        <select id="process-fields-config-list-column" name="layout_list_column" data-process-field-list-column>
+                          <option value="0">Não</option>
+                          <option value="1">Sim</option>
+                        </select>
+                      </div>
+                      {% endif %}
+
                       <div class="field full process-field-layout-editor-v1" data-process-field-layout-editor data-process-field-layout-map='{{ settings_edit_data.process_field_layout_map|default({})|tojson }}' style="display: none;">
                         <input type="hidden" name="layout_field_key" value="" data-process-field-layout-field-key>
                         <div class="process-field-layout-head-v1">

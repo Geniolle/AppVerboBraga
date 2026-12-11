@@ -865,6 +865,12 @@ def new_user_page(
             for rule in (settings_edit_data.get("process_quantity_fields") or [])
             if isinstance(rule, dict) and str(rule.get("mode") or "") == "multiply"
         }
+        # Exibir na lista: campos que hoje sao colunas da lista (configuradas ou as do padrao).
+        _list_column_keys_v1 = {
+            str(column.get("field_key") or "").strip().lower()
+            for column in (settings_edit_data.get("process_list_columns") or [])
+            if isinstance(column, dict) and str(column.get("source_kind") or "") == "field"
+        }
         settings_edit_data["process_field_layout_map"] = {
             str(item.get("key") or ""): {
                 "field_type": str(item.get("field_type") or ""),
@@ -875,6 +881,7 @@ def new_user_page(
                 "keep_order": bool(item.get("keep_order")),
                 "auto_fill": str(item.get("auto_fill") or ""),
                 "field_group": str(item.get("field_group") or ""),
+                "list_column": str(item.get("key") or "").strip().lower() in _list_column_keys_v1,
                 "header_key": str(_header_map_v1.get(str(item.get("key") or "")) or ""),
                 "multiply_group_fields": [
                     k for k in _group_by_owner_v1.get("mult_" + str(item.get("key") or "").strip().lower(), [])

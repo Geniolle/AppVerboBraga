@@ -686,6 +686,54 @@ LAYOUT_AUTO_FILL_BY_TYPE_V1 = {
 }
 
 
+def _sync_list_column_v1(
+    menu_config: dict[str, Any],
+    menu_key: str,
+    fields: list[dict[str, Any]],
+    field_key: str,
+    show: bool,
+) -> None:
+    """Exibir na lista: liga/desliga o campo nas colunas da lista (process_list_config.columns).
+
+    Parte das colunas em vigor (configuradas ou as do padrao) e so grava quando muda; a ordem das
+    colunas segue a ordem dos campos na configuracao. O Estado continua automatico.
+    """
+    from appgenesis.dynamic_process_layout import resolve_dynamic_process_layout_config
+
+    visible_rows = existing_visible_raw_rows(menu_config)
+    layout_config = resolve_dynamic_process_layout_config(
+        menu_key,
+        menu_config=menu_config,
+        visible_field_rows=visible_rows,
+        field_options=fields,
+    )
+    if not layout_config.get("is_list_process"):
+        return
+    current_keys = [
+        str(column.get("field_key") or "").strip().lower()
+        for column in layout_config.get("list_columns") or []
+        if str(column.get("source_kind") or "") == "field" and column.get("field_key")
+    ]
+    if (field_key in current_keys) == show:
+        return
+    wanted = set(current_keys) - {field_key} | ({field_key} if show else set())
+    field_order = [str(row.get("field_key") or "").strip().lower() for row in visible_rows] + [
+        str(item.get("key") or "").strip().lower() for item in fields
+    ]
+    ordered_keys = [key for key in dict.fromkeys(field_order) if key in wanted]
+    list_config = dict(menu_config.get("process_list_config") or {})
+    existing_by_key = {
+        str(column.get("field_key") or "").strip().lower(): column
+        for column in (list_config.get("columns") or [])
+        if isinstance(column, dict)
+    }
+    list_config["columns"] = [
+        existing_by_key.get(key) or {"field_key": key, "source_kind": "field"} for key in ordered_keys
+    ]
+    menu_config["process_list_config"] = list_config
+    menu_config.pop("process_list_columns", None)
+
+
 def update_sidebar_menu_additional_field_layout_v1(
     session: Session,
     menu_key: str,
@@ -780,6 +828,9 @@ def update_sidebar_menu_additional_field_layout_v1(
             target["field_group"] = clean_group
         else:
             target.pop("field_group", None)
+
+    if "list_column" in layout and target_type not in {"header", "group"}:
+        _sync_list_column_v1(menu_config, clean_menu_key, fields, clean_field_key, bool(layout.get("list_column")))
 
     raw_auto_fill = str(layout.get("auto_fill") or "").strip().lower()
     if raw_auto_fill and raw_auto_fill == LAYOUT_AUTO_FILL_BY_TYPE_V1.get(target_type):

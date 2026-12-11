@@ -47,6 +47,7 @@ def edit_sidebar_menu_process_fields_handler(
     layout_keep_order: str = Form(""),
     layout_auto_fill: str = Form(""),
     layout_field_group: str | None = Form(None),
+    layout_list_column: str | None = Form(None),
     layout_multiply_group_fields: list[str] = Form(default=[]),
 ) -> RedirectResponse | JSONResponse:
     clean_menu_key = resolve_menu_key_alias(menu_key)
@@ -195,6 +196,7 @@ def edit_sidebar_menu_process_fields_handler(
                     "multiply_group_fields": layout_multiply_group_fields,
                     # Sem o campo no pedido (editor antigo) preserva o grupo gravado.
                     **({"field_group": layout_field_group} if isinstance(layout_field_group, str) else {}),
+                    **({"list_column": layout_list_column == "1"} if isinstance(layout_list_column, str) else {}),
                 },
             )
 
