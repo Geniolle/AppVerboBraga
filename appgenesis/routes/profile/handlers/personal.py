@@ -22,6 +22,7 @@ from appgenesis.menu_settings import (
     get_sidebar_menu_settings,
     resolve_menu_key_alias,
 )
+from appgenesis.services.contactos_view import is_contactos_admin_item
 from appgenesis.services.page import build_users_new_url
 from appgenesis.services.session import get_current_user
 from appgenesis.services.profile_photo import (
@@ -389,6 +390,12 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             if not field_key:
                 continue
             visible_field_section_map[field_key] = str(raw_row.get("header_key") or "").strip().lower()
+        # Campos do administrador (Contactos) sao so exibicao aqui: nunca gravados por Meus dados.
+        contactos_admin_keys = {
+            str(item.get("key") or "").strip().lower()
+            for item in (meu_perfil_setting or {}).get("process_additional_fields", [])
+            if is_contactos_admin_item(item)
+        }
         visible_custom_keys = [
             clean_key
             for clean_key in (
@@ -398,6 +405,7 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             if clean_key.startswith("custom_")
             and clean_key in option_keys
             and clean_key in custom_field_meta
+            and clean_key not in contactos_admin_keys
             and clean_key not in quantity_repeated_field_keys
             and str((custom_field_meta.get(clean_key) or {}).get("field_type") or "") != "header"
         ]

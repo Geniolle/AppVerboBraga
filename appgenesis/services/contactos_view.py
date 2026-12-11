@@ -49,11 +49,20 @@ def _field_keys(fields: Any) -> list[str]:
     ]
 
 
+def is_contactos_admin_item(item: Any) -> bool:
+    """Campo de Meus dados que o administrador grava em Contactos: so exibicao em Meus dados."""
+    return isinstance(item, dict) and bool(item.get("contactos_admin"))
+
+
 def admin_field_keys(contactos_fields: Any, meu_perfil_fields: Any) -> list[str]:
     """Campos de Contactos que nao existem em Meus dados. Sem Meus dados: nenhum (tudo so exibicao)."""
-    meu_perfil_keys = set(_field_keys(meu_perfil_fields))
-    if not meu_perfil_keys:
+    if not _field_keys(meu_perfil_fields):
         return []
+    own_meu_perfil_fields = [
+        item for item in (meu_perfil_fields if isinstance(meu_perfil_fields, list) else [])
+        if not is_contactos_admin_item(item)
+    ]
+    meu_perfil_keys = set(_field_keys(own_meu_perfil_fields))
     return [
         key
         for key in _field_keys(contactos_fields)
