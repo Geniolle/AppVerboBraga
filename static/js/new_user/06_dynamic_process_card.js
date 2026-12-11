@@ -823,7 +823,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   });
   applyProcessSubsequentVisibilityToFormV1(dynamicProcessEditGridEl, hiddenTargets);
 
-  if (showStateField && dynamicProcessEditGridEl) {
+  if (showStateField && !(layoutConfig && layoutConfig.stateFieldHidden) && dynamicProcessEditGridEl) {
     const stateFieldEl = document.createElement("div");
     stateFieldEl.className = "field";
 

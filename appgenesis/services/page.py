@@ -783,6 +783,10 @@ def _apply_actor_access_filter_v1(
                 # Alterar desligado: campo so para visualizar (formulario bloqueia a edicao).
                 _kept_items.append(_item if _field_levels[_item_key] else {**_item, "object_readonly": True})
             _row[_list_key] = _kept_items
+        # Estado do registo: so aparece no formulario se o objeto dos perfis incluir o campo de estado.
+        _status_key = str(_row.get("process_record_status_field_key") or "").strip().lower()
+        if _status_key and _status_key not in _field_levels:
+            _row["process_record_state_field_hidden"] = True
     # Contactos e view de Meus dados: so os campos que Meus dados nao tem (e o Estado) se alteram.
     _meu_perfil_fields = next(
         (
