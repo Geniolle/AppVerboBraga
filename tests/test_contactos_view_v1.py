@@ -1,19 +1,35 @@
 """Contactos (membresia) e view de Meus dados: uma so fonte (entity_members), so exibicao.
 
-So Departamento, Funcao e Estado se gravam em Contactos (administrador).
+So os campos de Contactos que nao existem em Meus dados (e o Estado) se gravam em Contactos (administrador).
 """
 
 from __future__ import annotations
 
 from datetime import date
 
+import json
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from appgenesis.models import Base, Entity, EntityMember, Member, User
-from appgenesis.services.contactos_view import mark_contactos_readonly_fields
+from appgenesis.models import Base, Entity, EntityMember, Member, SidebarMenuSetting, User
+from appgenesis.services.contactos_view import admin_field_keys, mark_contactos_readonly_fields
+
+MEU_PERFIL_FIELDS = [
+    {"key": "custom_dados_pessoais", "field_type": "header"},
+    {"key": "custom_morada", "field_type": "text"},
+]
+CONTACTOS_FIELDS = [
+    {"key": "custom_membresia_bp", "field_type": "header"},
+    {"key": "custom_grp", "field_type": "group"},
+    {"key": "custom_nome", "field_type": "text"},
+    {"key": "custom_morada", "field_type": "text"},
+    {"key": "custom_departamento", "field_type": "list"},
+    {"key": "custom_funcao", "field_type": "list"},
+    {"key": "custom_estado", "field_type": "list"},
+]
 from appgenesis.services.process_records_service import (
     create_process_record,
     get_process_record,
@@ -28,6 +44,12 @@ def session():
     Base.metadata.create_all(engine)
     with sessionmaker(bind=engine, expire_on_commit=False)() as db:
         db.add_all([Entity(id=1, name="Um"), Entity(id=2, name="Dois")])
+        db.add_all([
+            SidebarMenuSetting(entity_id=2, menu_key="meu_perfil", menu_label="Meus dados",
+                               menu_config=json.dumps({"additional_fields": MEU_PERFIL_FIELDS})),
+            SidebarMenuSetting(entity_id=1, menu_key="membresia", menu_label="Contactos",
+                               menu_config=json.dumps({"additional_fields": CONTACTOS_FIELDS})),
+        ])
         db.add_all([Member(id=1, full_name="Ana", primary_phone="1", email="ana@x.pt"), Member(id=2, full_name="Rui", primary_phone="2", email="rui@x.pt")])
         db.flush()
         db.add_all([
@@ -93,20 +115,43 @@ def test_cannot_touch_other_entity_or_support_or_create(session):
         create_process_record(session, entity_id=1, menu_key="membresia", values={"custom_nome": "X"})
 
 
+def test_admin_fields_come_from_config_not_code():
+    # Campo so em Contactos = do administrador; campo de Meus dados, coluna da pessoa e Estado nao.
+    assert admin_field_keys(CONTACTOS_FIELDS, MEU_PERFIL_FIELDS) == ["custom_departamento", "custom_funcao"]
+    novo = CONTACTOS_FIELDS + [{"key": "custom_cargo_extra", "field_type": "text"}]
+    assert "custom_cargo_extra" in admin_field_keys(novo, MEU_PERFIL_FIELDS)
+    # Sem Meus dados configurado: nada editavel (nunca tudo editavel por engano).
+    assert admin_field_keys(CONTACTOS_FIELDS, []) == []
+
+
+def test_new_admin_field_is_saved_without_code_change(session):
+    row = session.query(SidebarMenuSetting).filter_by(menu_key="membresia").one()
+    row.menu_config = json.dumps({"additional_fields": CONTACTOS_FIELDS + [{"key": "custom_turno", "field_type": "text"}]})
+    session.commit()
+    assert update_process_record(
+        session, entity_id=1, menu_key="membresia", record_id="p1", values={"custom_turno": "Manha"}
+    ) is True
+    assert session.get(EntityMember, (1, 1)).profile_custom_fields["contactos__turno"] == "Manha"
+    record = get_process_record(session, entity_id=1, menu_key="membresia", record_id="p1")
+    assert record["values"]["custom_turno"] == "Manha"
+
+
 def test_form_fields_are_readonly_except_admin_fields():
     setting = {
         "key": "membresia",
+        "process_additional_fields": CONTACTOS_FIELDS,
         "process_field_options": [
             {"key": "custom_grp", "field_type": "group"},
             {"key": "custom_nome", "field_type": "text"},
+            {"key": "custom_morada", "field_type": "text"},
             {"key": "custom_departamento", "field_type": "list"},
             {"key": "custom_funcao", "field_type": "list"},
             {"key": "custom_estado", "field_type": "list"},
         ],
     }
-    mark_contactos_readonly_fields(setting)
+    mark_contactos_readonly_fields(setting, MEU_PERFIL_FIELDS)
     readonly = {item["key"] for item in setting["process_field_options"] if item.get("object_readonly")}
-    assert readonly == {"custom_nome"}
+    assert readonly == {"custom_nome", "custom_morada"}
     other = {"key": "agenda", "process_field_options": [{"key": "custom_nome"}]}
     mark_contactos_readonly_fields(other)
     assert "object_readonly" not in other["process_field_options"][0]

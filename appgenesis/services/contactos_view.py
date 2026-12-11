@@ -1,19 +1,22 @@
 """Contactos (menu membresia): view das pessoas da entidade sobre Meus dados.
 
 Fonte unica: entity_members. Os dados pessoais vem de Meus dados (colunas da pessoa e
-profile_custom_fields com as mesmas chaves custom_*). So o administrador grava aqui, e apenas
-Departamento, Funcao e Estado (chaves contactos__*, que Meus dados nao mostra nem apaga).
+profile_custom_fields com as mesmas chaves custom_*). So o administrador grava aqui, e apenas os
+campos do administrador e o Estado (chaves contactos__*, que Meus dados nao mostra nem apaga).
+Campo do administrador = campo da Configuracao dos campos de Contactos que nao existe em Meus dados
+(nada fixo no codigo: criar um campo so em Contactos torna-o editavel aqui).
 Nao se criam pessoas em Contactos: entram por conta ou convite.
 """
 
 from __future__ import annotations
 
+import json
 from typing import Any, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from appgenesis.models import User
+from appgenesis.models import SidebarMenuSetting, User
 from appgenesis.models.entity_scoped import EntityMember
 from appgenesis.services.support_account import is_support_account_email
 
@@ -27,15 +30,66 @@ COLUMN_FIELDS = {
     "custom_telefone": "primary_phone",
     "custom_data_nascimento": "birth_date",
 }
-# Campos do administrador: so existem em Contactos. Prefixo fora de custom_ para a limpeza de Meus dados nao os apagar.
-ADMIN_FIELDS = {
-    "custom_departamento": "contactos__departamento",
-    "custom_funcao": "contactos__funcao",
-}
+MEU_PERFIL_MENU_KEY = "meu_perfil"
+# Prefixo fora de custom_ para a limpeza de Meus dados nao apagar os campos do administrador.
+ADMIN_STORAGE_PREFIX = "contactos__"
 STATUS_FIELD_KEY = "custom_estado"
 STATE_STORAGE_KEY = "contactos__estado"
 MEU_PERFIL_QUANTITY_PREFIX = "quantity__meu_perfil__"
-EDITABLE_FIELD_KEYS = frozenset({*ADMIN_FIELDS, STATUS_FIELD_KEY})
+_NON_DATA_FIELD_TYPES = {"header", "group"}
+
+
+def _field_keys(fields: Any) -> list[str]:
+    return [
+        str(item.get("key") or "").strip().lower()
+        for item in (fields if isinstance(fields, list) else [])
+        if isinstance(item, dict)
+        and str(item.get("key") or "").strip()
+        and str(item.get("field_type") or "").strip().lower() not in _NON_DATA_FIELD_TYPES
+    ]
+
+
+def admin_field_keys(contactos_fields: Any, meu_perfil_fields: Any) -> list[str]:
+    """Campos de Contactos que nao existem em Meus dados. Sem Meus dados: nenhum (tudo so exibicao)."""
+    meu_perfil_keys = set(_field_keys(meu_perfil_fields))
+    if not meu_perfil_keys:
+        return []
+    return [
+        key
+        for key in _field_keys(contactos_fields)
+        if key not in meu_perfil_keys and key not in COLUMN_FIELDS and key != STATUS_FIELD_KEY
+    ]
+
+
+def admin_storage_key(field_key: str) -> str:
+    clean = str(field_key or "").strip().lower()
+    return ADMIN_STORAGE_PREFIX + (clean[len("custom_"):] if clean.startswith("custom_") else clean)
+
+
+def _menu_fields(session: Session, menu_key: str, entity_id: Optional[int]) -> list[dict[str, Any]]:
+    rows = session.execute(
+        select(SidebarMenuSetting.entity_id, SidebarMenuSetting.menu_config).where(
+            SidebarMenuSetting.menu_key == menu_key, SidebarMenuSetting.is_deleted.is_(False)
+        )
+    ).all()
+    # Linha da propria entidade primeiro; Meus dados e uma configuracao global.
+    rows = sorted(rows, key=lambda row: 0 if entity_id is not None and int(row[0]) == int(entity_id) else 1)
+    for _, raw_config in rows:
+        try:
+            config = json.loads(raw_config or "{}")
+        except (TypeError, ValueError):
+            continue
+        if isinstance(config, dict) and isinstance(config.get("additional_fields"), list):
+            return config["additional_fields"]
+    return []
+
+
+def _admin_fields(session: Session, entity_id: int) -> dict[str, str]:
+    keys = admin_field_keys(
+        _menu_fields(session, CONTACTOS_VIEW_MENU_KEY, entity_id),
+        _menu_fields(session, MEU_PERFIL_MENU_KEY, None),
+    )
+    return {key: admin_storage_key(key) for key in keys}
 
 
 def is_contactos_view(menu_key: Any) -> bool:
@@ -57,7 +111,7 @@ def _people(session: Session, entity_id: int) -> list[EntityMember]:
     return [row for row in rows if not is_support_account_email(row.email)]
 
 
-def _to_record(member: EntityMember, user_id: Optional[int]) -> dict[str, Any]:
+def _to_record(member: EntityMember, user_id: Optional[int], admin_fields: dict[str, str]) -> dict[str, Any]:
     fields = dict(member.profile_custom_fields or {})
     values: dict[str, str] = {
         key: str(value) for key, value in fields.items() if key.startswith("custom_") and str(value or "").strip()
@@ -70,7 +124,7 @@ def _to_record(member: EntityMember, user_id: Optional[int]) -> dict[str, Any]:
         clean = raw.isoformat() if hasattr(raw, "isoformat") else str(raw or "").strip()
         if clean:
             values[field_key] = clean
-    for field_key, storage_key in ADMIN_FIELDS.items():
+    for field_key, storage_key in admin_fields.items():
         if str(fields.get(storage_key) or "").strip():
             values[field_key] = str(fields[storage_key])
     state = _member_state(fields)
@@ -96,7 +150,8 @@ def _user_ids_by_member(session: Session, legacy_ids: list[int]) -> dict[int, in
 def list_contactos(session: Session, *, entity_id: int, state: Optional[str] = None) -> list[dict[str, Any]]:
     people = _people(session, entity_id)
     user_ids = _user_ids_by_member(session, [int(p.legacy_member_id) for p in people if p.legacy_member_id])
-    records = [_to_record(p, user_ids.get(int(p.legacy_member_id or 0))) for p in people]
+    admin_fields = _admin_fields(session, entity_id)
+    records = [_to_record(p, user_ids.get(int(p.legacy_member_id or 0)), admin_fields) for p in people]
     if state is not None:
         records = [r for r in records if r["state"] == state]
     return records
@@ -123,19 +178,19 @@ def get_contacto(session: Session, *, entity_id: int, record_id: Any) -> Optiona
     if member is None:
         return None
     user_ids = _user_ids_by_member(session, [int(member.legacy_member_id)] if member.legacy_member_id else [])
-    return _to_record(member, user_ids.get(int(member.legacy_member_id or 0)))
+    return _to_record(member, user_ids.get(int(member.legacy_member_id or 0)), _admin_fields(session, entity_id))
 
 
 def update_contacto(
     session: Session, *, entity_id: int, record_id: Any, values: Any = None, state: Any = None
 ) -> bool:
-    """Grava so Departamento, Funcao e Estado; os outros campos sao de Meus dados (ignorados)."""
+    """Grava so os campos do administrador e o Estado; os outros campos sao de Meus dados (ignorados)."""
     member = _find_member(session, entity_id, record_id)
     if member is None:
         return False
     fields = dict(member.profile_custom_fields or {})
     if isinstance(values, dict):
-        for field_key, storage_key in ADMIN_FIELDS.items():
+        for field_key, storage_key in _admin_fields(session, entity_id).items():
             clean = str(values.get(field_key) or "").strip()
             if clean:
                 fields[storage_key] = clean
@@ -149,10 +204,14 @@ def update_contacto(
     return True
 
 
-def mark_contactos_readonly_fields(menu_setting: dict[str, Any]) -> None:
-    """Formulario de Contactos: tudo so de exibicao, exceto Departamento, Funcao e Estado."""
+def mark_contactos_readonly_fields(menu_setting: dict[str, Any], meu_perfil_fields: Any = None) -> None:
+    """Formulario de Contactos: tudo so de exibicao, exceto os campos do administrador e o Estado."""
     if not is_contactos_view(menu_setting.get("key")):
         return
+    editable_keys = {
+        *admin_field_keys(menu_setting.get("process_additional_fields"), meu_perfil_fields),
+        STATUS_FIELD_KEY,
+    }
     for list_key in ("process_visible_field_rows", "process_field_options", "process_additional_fields"):
         items = menu_setting.get(list_key)
         if not isinstance(items, list):
@@ -161,17 +220,17 @@ def mark_contactos_readonly_fields(menu_setting: dict[str, Any]) -> None:
             item
             if not isinstance(item, dict)
             or str(item.get("field_type") or "").lower() in {"header", "group"}
-            or str(item.get("field_key") or item.get("key") or "").strip().lower() in EDITABLE_FIELD_KEYS
+            or str(item.get("field_key") or item.get("key") or "").strip().lower() in editable_keys
             else {**item, "object_readonly": True}
             for item in items
         ]
 
 
 __all__ = [
-    "ADMIN_FIELDS",
     "COLUMN_FIELDS",
     "CONTACTOS_VIEW_MENU_KEY",
-    "EDITABLE_FIELD_KEYS",
+    "admin_field_keys",
+    "admin_storage_key",
     "STATE_STORAGE_KEY",
     "get_contacto",
     "is_contactos_view",
