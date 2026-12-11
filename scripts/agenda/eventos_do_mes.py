@@ -19,8 +19,8 @@ COL_ORGANIZADOR = "ORGANIZADOR"
 # Organizadores (sem espaços, maiúsculas) cuja próxima data de EVENTO sai no JSON público.
 ORGANIZADORES_DESTAQUE = ("D.CENTRODECURA",)
 TIPO_EVENTO = "EVENTO"
-# Só estes campos vão para o JSON público (sem IDUSER, morada, detalhes).
-CAMPOS_PUBLICOS = ("TÍTULO DA AGENDA", "DATA DO AGENDAMENTO", "HORA DE INÍCIO", "HORA DE FIM", "LOCALIZAÇÃO", "ID_DA_IMAGEM")
+# Só estes campos vão para o JSON público (sem IDUSER, morada).
+CAMPOS_PUBLICOS = ("TÍTULO DA AGENDA", "DATA DO AGENDAMENTO", "HORA DE INÍCIO", "HORA DE FIM", "LOCALIZAÇÃO", "DETALHES DO AGENDAMENTO", "ID_DA_IMAGEM")
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
 SCOPES_DRIVE = ["https://www.googleapis.com/auth/drive.readonly"]
 
