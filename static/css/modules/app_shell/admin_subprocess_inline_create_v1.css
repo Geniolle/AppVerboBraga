@@ -100,7 +100,7 @@
    inline adicional no cabecalho do card ativo, ao lado do botao "+ Criar",
    via data-admin-subprocess-inline-action (ensureCardHeaderStructure em
    process_shell_runtime_v1.js). Primeiro consumidor: botao "Gerar link de
-   convite" do subprocesso Utilizador (ver AGENTS.md). Altura/padding/borda
+   convite" do subprocesso Utilizador (ver docs/specs/subprocessos-admin.md). Altura/padding/borda
    ja vem de .entity-create-link-shortcut (new_user.css); aqui so' se ajusta
    forma (pill), tipografia e feedback visual, para ficar visualmente
    alinhado ao botao "+ Criar" sem duplicar as suas regras de fundo azul.
