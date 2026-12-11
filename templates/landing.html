@@ -37,6 +37,7 @@
     display: none;
   }
   .vb-evento {
+    cursor: pointer;
     flex: 0 0 240px;
     scroll-snap-align: start;
     border-radius: 20px;
@@ -72,6 +73,25 @@
     line-height: 1.3;
     color: var(--vb-ink);
   }
+  .vb-evento-dialog {
+    width: min(92vw, 460px);
+    border: 0;
+    border-radius: 20px;
+    padding: 0;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25);
+  }
+  .vb-evento-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+  .vb-evento-dialog__corpo { display: grid; gap: 10px; padding: 24px; }
+  .vb-evento-dialog__texto { white-space: pre-line; color: #55534e; margin: 0; }
+  .vb-evento-dialog__fechar {
+    justify-self: end;
+    padding: 8px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--vb-ink);
+    color: #fff;
+    cursor: pointer;
+  }
   @media (min-width: 768px) {
     .vb-evento { flex-basis: 280px; }
   }
@@ -86,6 +106,20 @@
     var vazio = document.getElementById('eventos-vazio');
     var seccao = document.getElementById('eventos');
     if (!lista || !seccao) return;
+    var detalhe = document.getElementById('evento-detalhe');
+    function abrirDetalheEvento(ev) {
+      var partes = String(ev.data || '').split('-');
+      var inicio = ev['HORA DE INÍCIO'] ? String(ev['HORA DE INÍCIO']).slice(0, 5) : '';
+      var fim = ev['HORA DE FIM'] ? String(ev['HORA DE FIM']).slice(0, 5) : '';
+      document.getElementById('evento-detalhe-titulo').textContent = ev['TÍTULO DA AGENDA'] || '';
+      document.getElementById('evento-detalhe-data').textContent = partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : '';
+      document.getElementById('evento-detalhe-hora').textContent = inicio && fim ? inicio + ' – ' + fim : inicio;
+      document.getElementById('evento-detalhe-local').textContent = ev['LOCALIZAÇÃO'] ? 'Local: ' + ev['LOCALIZAÇÃO'] : '';
+      document.getElementById('evento-detalhe-texto').textContent = ev['DETALHES DO AGENDAMENTO'] || '';
+      if (detalhe.showModal) detalhe.showModal(); else detalhe.setAttribute('open', '');
+    }
+    detalhe.addEventListener('click', function (e) { if (e.target === detalhe) detalhe.close(); });
+    document.getElementById('evento-detalhe-fechar').addEventListener('click', function () { detalhe.close(); });
     function iniciarRotacao(lista) {
       if (lista.children.length < 2) return;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -140,6 +174,13 @@
           corpo.appendChild(hora);
           corpo.appendChild(titulo);
           li.appendChild(corpo);
+          li.tabIndex = 0;
+          li.setAttribute('role', 'button');
+          li.setAttribute('aria-haspopup', 'dialog');
+          li.addEventListener('click', function () { abrirDetalheEvento(ev); });
+          li.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirDetalheEvento(ev); }
+          });
           lista.appendChild(li);
         });
         iniciarRotacao(lista);
@@ -349,6 +390,16 @@
       <h2 id="vb-eventos-titulo">Próximos eventos</h2>
       <ul id="eventos-agenda" class="vb-eventos-lista" tabindex="0" aria-label="Lista de eventos, deslize para ver mais"></ul>
       <p id="eventos-vazio" hidden>Novos encontros em breve. Fica atento às nossas novidades e acompanha-nos nas redes sociais.</p>
+      <dialog id="evento-detalhe" class="vb-evento-dialog" aria-labelledby="evento-detalhe-titulo">
+        <div class="vb-evento-dialog__corpo">
+          <h3 id="evento-detalhe-titulo" class="vb-evento-titulo"></h3>
+          <span id="evento-detalhe-data" class="vb-evento-data"></span>
+          <span id="evento-detalhe-hora" class="vb-evento-hora"></span>
+          <p id="evento-detalhe-local" class="vb-evento-hora"></p>
+          <p id="evento-detalhe-texto" class="vb-evento-dialog__texto"></p>
+          <button type="button" id="evento-detalhe-fechar" class="vb-evento-dialog__fechar">Fechar</button>
+        </div>
+      </dialog>
     </div>
   </section>
 
