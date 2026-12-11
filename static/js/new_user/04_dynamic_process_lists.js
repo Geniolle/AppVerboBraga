@@ -375,7 +375,14 @@ function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, opti
     dynamicProcessPopulatingV1 = false;
   }
   resetProcessRowsFieldsV1(dynamicProcessEditFormEl, values);
-  applyDynamicProcessRecordMultiplyV1(values);
+  // Regras subsequentes com os valores do registo: o render correu com o formulario vazio
+  // e o preenchimento acima nao dispara o recalculo (dynamicProcessPopulatingV1).
+  const populatedMenuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
+  const recordHiddenTargets = populatedMenuKey ? getCurrentDynamicProcessHiddenTargetsV1(populatedMenuKey) : null;
+  if (recordHiddenTargets && dynamicProcessEditGridEl) {
+    applyProcessSubsequentVisibilityToFormV1(dynamicProcessEditGridEl, recordHiddenTargets);
+  }
+  applyDynamicProcessRecordMultiplyV1(values, recordHiddenTargets);
   applyConditionalProcessFieldRulesV1(dynamicProcessEditFormEl);
   applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, isViewOnly);
   // Repoe o estado de edicao do registo selecionado.

@@ -541,11 +541,15 @@ function refreshDynamicProcessMultiplyBlocksV1(menuKey, hiddenTargets) {
 }
 
 // Multiplicar em registos (ex.: Agenda): os blocos vem do proprio registo (row.values[rule_key]); sem registo = vazio.
-function applyDynamicProcessRecordMultiplyV1(recordValues) {
+// hiddenTargets: regras subsequentes ja com os valores do registo (o render correu com o formulario vazio).
+function applyDynamicProcessRecordMultiplyV1(recordValues, hiddenTargets) {
   if (!lastDynamicProcessQuantityRenderArgsV1) {
     return;
   }
   const renderArgs = lastDynamicProcessQuantityRenderArgsV1.slice();
+  if (hiddenTargets) {
+    renderArgs[6] = hiddenTargets;
+  }
   const values = {};
   normalizeProcessQuantityRules(renderArgs[1] && renderArgs[1].process_quantity_fields)
     .filter((rule) => rule.mode === "multiply")
