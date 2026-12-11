@@ -471,7 +471,9 @@
             {% if company_profile_data.logo_url %}
             <img class="profile-photo-readonly-v1" src="{{ company_profile_data.logo_url }}" alt="Imagem da entidade">
             {% endif %}
-            <div class="personal-grid">
+            <details class="process-field-layout-details-v1 entity-company-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados da empresa</span></summary>
+              <div class="personal-grid">
               <div class="personal-item"><span class="personal-label">Nº da entidade</span><strong class="personal-value">{{ company_profile_data.entity_number or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Nome da entidade</span><strong class="personal-value">{{ company_profile_data.name or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Acrónimo</span><strong class="personal-value">{{ company_profile_data.acronym or '-' }}</strong></div>
@@ -479,7 +481,8 @@
               <div class="personal-item"><span class="personal-label">Email</span><strong class="personal-value">{{ company_profile_data.email or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Telefone</span><strong class="personal-value">{{ company_profile_data.phone or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Nome do responsável</span><strong class="personal-value">{{ company_profile_data.responsible_name or '-' }}</strong></div>
-            </div>
+              </div>
+            </details>
             <details class="process-field-layout-details-v1 entity-morada-details-v1">
               <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados de morada</span></summary>
               <div class="personal-grid">
@@ -496,6 +499,9 @@
           </div>
           <form method="post" action="/empresa/update" enctype="multipart/form-data" class="profile-edit-form">
             <input type="hidden" name="entity_id" value="{{ company_profile_data.id }}">
+            <details class="process-field-layout-details-v1 entity-company-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados da empresa</span></summary>
+              <div class="process-field-layout-body-v1">
             <div class="entity-first-row">
               <div class="field entity-first-row-client">
                 <label>Nº da entidade</label>
@@ -528,6 +534,8 @@
                 <input id="empresa_responsible_name" name="responsible_name" required value="{{ company_profile_data.responsible_name }}">
               </div>
             </div>
+              </div>
+            </details>
             <details class="process-field-layout-details-v1 entity-morada-details-v1">
               <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados de morada</span></summary>
               <div class="process-field-layout-body-v1">
