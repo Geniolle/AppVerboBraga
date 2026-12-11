@@ -34,3 +34,11 @@ def test_normalizer_keeps_contactos_admin_flag():
         [{"key": "custom_departamento", "label": "Departamento", "field_type": "list", "contactos_admin": True}]
     )
     assert rows[0].get("contactos_admin") is True
+
+
+
+def test_meus_dados_reads_admin_value_written_by_contactos():
+    from appgenesis.services.contactos_view import meus_dados_admin_values
+
+    raw = {"contactos__departamento": "Louvor", "contactos__estado": "ativo", "custom_cidade": "X"}
+    assert meus_dados_admin_values(raw) == {"custom_departamento": "Louvor"}

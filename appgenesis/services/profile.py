@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User
 from appgenesis.models.entity_scoped import EntityMember
+from appgenesis.services.contactos_view import meus_dados_admin_values
 from appgenesis.services.entity_scoped_sync import resolve_profile_entity_id
 
 PROCESS_SUBSEQUENT_ALLOWED_OPERATORS = {
@@ -1773,9 +1774,8 @@ def get_user_personal_data(
         training_selected.append(f"OUTROS: {clean_training_outros}")
     custom_fields = parse_profile_custom_fields(row.profile_custom_fields)
     # Campos gravidos pelo administrador em Contactos (contactos__<chave>) aparecem em Meus dados so de leitura.
-    for storage_key, stored_value in list(custom_fields.items()):
-        if storage_key.startswith("contactos__") and storage_key != "contactos__estado":
-            custom_fields.setdefault("custom_" + storage_key[len("contactos__"):], stored_value)
+    for admin_key, admin_value in meus_dados_admin_values(parse_member_profile_fields(row.profile_custom_fields)).items():
+        custom_fields.setdefault(admin_key, admin_value)
 
     return {
         "full_name": row.full_name or "-",

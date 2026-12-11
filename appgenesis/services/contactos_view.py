@@ -70,6 +70,15 @@ def admin_field_keys(contactos_fields: Any, meu_perfil_fields: Any) -> list[str]
     ]
 
 
+def meus_dados_admin_values(raw_profile_fields: dict[str, Any]) -> dict[str, str]:
+    """Valores do administrador (contactos__<chave>) para Meus dados, com a chave custom_<chave>. Sem o Estado."""
+    values: dict[str, str] = {}
+    for storage_key, stored_value in raw_profile_fields.items():
+        if storage_key.startswith(ADMIN_STORAGE_PREFIX) and storage_key != STATE_STORAGE_KEY:
+            values["custom_" + storage_key[len(ADMIN_STORAGE_PREFIX):]] = str(stored_value)
+    return values
+
+
 def admin_storage_key(field_key: str) -> str:
     clean = str(field_key or "").strip().lower()
     return ADMIN_STORAGE_PREFIX + (clean[len("custom_"):] if clean.startswith("custom_") else clean)
