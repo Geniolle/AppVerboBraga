@@ -14,7 +14,7 @@ O grupo é do processo, não da aba: se tiver campos em duas abas, o título apa
 
 ## Formulário
 
-- Barra de título a toda a largura com o chevron dos blocos recolhíveis da configuração (`process-field-layout-chevron-v1`) à esquerda do título, **aberta por defeito**.
+- Barra de título a toda a largura com o chevron dos blocos recolhíveis da configuração (`process-field-layout-chevron-v1`) à esquerda do título, **fechada por defeito** (clique no chevron para ver os dados; campo obrigatório inválido abre o grupo).
 - Clicar no título ou no chevron recolhe/abre os campos do grupo; o chevron roda quando o grupo está aberto.
 - Recolher **só esconde visualmente**: os campos não ficam desativados, continuam no envio, não contam como ocultos e não são apagados pela Limpeza de dados ocultos.
 - A Ocupação da linha aplica-se aos campos visíveis, logo dentro do grupo aberto.

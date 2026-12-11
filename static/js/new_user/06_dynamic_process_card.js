@@ -175,6 +175,21 @@ function applyProcessFieldGroupsV1(gridEl) {
     }
     groups.get(mapKey).members.push(el);
   });
+  if (!gridEl.groupInvalidOpenerV1) {
+    // Campo invalido num grupo fechado: abre o grupo para o navegador mostrar o aviso.
+    gridEl.groupInvalidOpenerV1 = true;
+    gridEl.addEventListener("invalid", (event) => {
+      const memberEl = Array.from(gridEl.children).find((el) => el.contains(event.target));
+      const groupKey = memberEl ? String(memberEl.dataset.fieldGroup || "") : "";
+      const barEl = groupKey
+        ? Array.from(gridEl.children).find((el) => el.dataset.fieldGroupBar === groupKey)
+        : null;
+      if (barEl && typeof barEl.setCollapsedV1 === "function" && memberEl.classList.contains("process-field-group-collapsed-v1")) {
+        barEl.setCollapsedV1(false);
+        relayoutProcessGridV1(gridEl);
+      }
+    }, true);
+  }
   groups.forEach((group) => {
     const barEl = document.createElement("div");
     barEl.className = "full process-field-group-bar-v1";
@@ -185,7 +200,7 @@ function applyProcessFieldGroupsV1(gridEl) {
     const buttonEl = document.createElement("button");
     buttonEl.type = "button";
     buttonEl.className = "process-field-group-toggle-v1";
-    buttonEl.setAttribute("aria-expanded", "true");
+    buttonEl.setAttribute("aria-expanded", "false");
     const titleEl = document.createElement("span");
     titleEl.className = "process-field-group-title-v1";
     titleEl.textContent = group.label;
@@ -195,7 +210,7 @@ function applyProcessFieldGroupsV1(gridEl) {
     chevronEl.setAttribute("aria-hidden", "true");
     chevronEl.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     buttonEl.append(chevronEl, titleEl);
-    buttonEl.setAttribute("aria-label", `Ocultar ${group.label}`);
+    buttonEl.setAttribute("aria-label", `Mostrar ${group.label}`);
     barEl.appendChild(buttonEl);
     // Barra antes do primeiro membro; os restantes passam para logo a seguir (com as suas quebras de linha).
     let anchorEl = barEl;
@@ -208,8 +223,7 @@ function applyProcessFieldGroupsV1(gridEl) {
         anchorEl = breakEl;
       });
     });
-    buttonEl.addEventListener("click", () => {
-      const collapsed = buttonEl.getAttribute("aria-expanded") === "true";
+    const setCollapsed = (collapsed) => {
       buttonEl.setAttribute("aria-expanded", collapsed ? "false" : "true");
       buttonEl.setAttribute("aria-label", `${collapsed ? "Mostrar" : "Ocultar"} ${group.label}`);
       const quantityBlocks = Array.from(gridEl.children).filter((el) => (
@@ -221,6 +235,12 @@ function applyProcessFieldGroupsV1(gridEl) {
           breakEl.classList.toggle("process-field-group-collapsed-v1", collapsed);
         });
       });
+    };
+    barEl.setCollapsedV1 = setCollapsed;
+    // Fechado por defeito: o utilizador abre no chevron para ver os dados.
+    setCollapsed(true);
+    buttonEl.addEventListener("click", () => {
+      setCollapsed(buttonEl.getAttribute("aria-expanded") === "true");
       relayoutProcessGridV1(gridEl);
     });
   });
