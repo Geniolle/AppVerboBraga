@@ -44,7 +44,10 @@ function buildProcessOptionMetaMap(setting) {
       listOptions: resolvedListOptions.length
         ? resolvedListOptions
         : processListsByKey.get(listKey) || [],
-      isRequired: normalizeProcessFieldRequired(optionRequiredRaw)
+      isRequired: normalizeProcessFieldRequired(optionRequiredRaw),
+      // Grupo e so de exibicao do campo dono: o bloco Multiplicar segue-os (appendQuantityBlockInGroupV1).
+      fieldGroup: normalizeMenuKey(option.field_group),
+      objectReadonly: Boolean(option.object_readonly)
     });
   });
 
