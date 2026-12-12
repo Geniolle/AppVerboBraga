@@ -24,7 +24,7 @@ from appgenesis.services.phone_country import (
     get_supported_phone_country_option,
     normalize_country_code,
 )
-from appgenesis.services.session import get_entity_context_for_user, set_session_entity_context
+from appgenesis.services.session import get_entity_context_for_user, set_authenticated_session, set_session_entity_context
 from appgenesis.web.templates import templates
 
 from appgenesis.routes.auth.router import router
@@ -208,9 +208,7 @@ def invite_accept_submit(
             )
 
         assert isinstance(result, InviteAcceptSuccess)
-        request.session["user_id"] = result.user.id
-        request.session["user_name"] = result.member.full_name
-        request.session["user_email"] = result.user.login_email
+        set_authenticated_session(request, result.user, result.member.full_name)
         set_session_entity_context(
             request,
             get_entity_context_for_user(

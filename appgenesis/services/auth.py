@@ -261,12 +261,12 @@ def build_password_reset_token(
     return _sign_token_payload(payload)
 
 
-def build_entity_login_choice_token(login_email: str, options: list[tuple[int, int]]) -> str:
-    """Token curto que lista (entity_id, entity_user_id) confirmados pela senha, para escolha de entidade."""
+def build_entity_login_choice_token(login_email: str, options: list[tuple[int, int, str]]) -> str:
+    """Token curto com as contas e versões de credenciais validadas no login."""
     payload = {
         "purpose": "entity_login_choice",
         "email": (login_email or "").strip().lower(),
-        "opts": [[int(eid), int(eu)] for eid, eu in options],
+        "opts": options,
         "iat": int(time.time()),
     }
     return _sign_token_payload(payload)
@@ -284,11 +284,17 @@ def parse_entity_login_choice_token(token: str) -> dict[str, Any] | None:
     options_raw = payload.get("opts")
     if not isinstance(options_raw, list) or not options_raw:
         return None
-    options: list[tuple[int, int]] = []
+    options: dict[tuple[int, int], str] = {}
     for item in options_raw:
-        if not (isinstance(item, list) and len(item) == 2 and all(isinstance(v, int) for v in item)):
+        if not (
+            isinstance(item, list)
+            and len(item) == 3
+            and isinstance(item[0], int)
+            and isinstance(item[1], int)
+            and isinstance(item[2], str)
+        ):
             return None
-        options.append((item[0], item[1]))
+        options[(item[0], item[1])] = item[2]
     return {"email": str(payload.get("email") or ""), "opts": options}
 
 
