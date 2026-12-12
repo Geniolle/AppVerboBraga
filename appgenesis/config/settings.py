@@ -69,6 +69,9 @@ class Settings:
     ALLOWED_ENTITY_LOGO_EXTENSIONS: set[str]
     LOGO_CONTENT_TYPE_EXTENSION: dict[str, str]
 
+    # Nº da entidade modelo: copia menus administrativo/sessoes para entidades novas.
+    MODEL_ENTITY_NUMBER: int
+
     DATABASE_URL: str
     DB_POOL_SIZE: int
     DB_MAX_OVERFLOW: int
@@ -123,6 +126,7 @@ def _build_settings() -> Settings:
     profile_photos_dir.mkdir(parents=True, exist_ok=True)
 
     return Settings(
+        MODEL_ENTITY_NUMBER=_env_int("MODEL_ENTITY_NUMBER", 1000),
         BASE_DIR=base_dir,
         STATIC_DIR=static_dir,
         ENTITY_LOGOS_DIR=entity_logos_dir,
