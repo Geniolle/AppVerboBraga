@@ -550,3 +550,11 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Etapas num só PR: abas (Suporte, Perfis, Administrativo, Definições) só da configuração; menus de sistema por entidade (`menusconfig01`); campos e título do cartão da entidade; rótulos dos subprocessos administrativos.
 - Testes: suíte sem browser. Falha pré-existente, ignorada no CI: `tests/test_menu_move_diagnostic_browser.py` (`no such table: entities`).
 - Por fazer: validação no staging e deploy. Fora do âmbito até decisão: Sim/Não, mensagens de erro, "Resumo Geral", "Dados pessoais".
+
+### 2026-12-12 — Deploy em produção de `169df00d` (PR #813 e #815)
+- Staging: `b95ef78a` validado (abas, rótulos, editor de Dados da empresa); mesmo conteúdo do `master` publicado.
+- Backup antes: `appgenesis-prod-pre-169df00d-20261212-154409.sql.gz` (35 tabelas).
+- Migrações: `auth_attempt_buckets01` → `menusconfig01`. Só atualizam configuração; linhas de menu por entidade antes e depois: 1001 = 10, 1000 = 8.
+- Validação: `/health` e `/login` 200, contentor `healthy`, 0 tracebacks; abas e editor conferidos no ecrã.
+- Reverter: repor o backup (as migrações de dados não têm downgrade).
+- Por testar: criação de uma entidade nova no staging.
