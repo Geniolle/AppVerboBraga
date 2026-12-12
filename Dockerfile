@@ -13,4 +13,4 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["python", "-m", "scripts.start_web"]
+CMD ["python", "-m", "appgenesis.start_web"]

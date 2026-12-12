@@ -2,9 +2,6 @@ import os
 from ipaddress import IPv4Address
 from pathlib import Path
 
-from scripts.init_db import main as initialize_database
-
-
 def docker_gateway(routes: str) -> str:
     gateways = set()
     for line in routes.splitlines()[1:]:
@@ -19,6 +16,8 @@ def docker_gateway(routes: str) -> str:
 
 
 def main() -> None:
+    from scripts.init_db import main as initialize_database
+
     if os.getenv("TRUST_DOCKER_HOST_PROXY") == "1" and "FORWARDED_ALLOW_IPS" not in os.environ:
         gateway = docker_gateway(Path("/proc/net/route").read_text(encoding="ascii"))
         # Both published deployments bind to host loopback where the host Nginx runs.

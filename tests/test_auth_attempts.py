@@ -13,7 +13,7 @@ from appgenesis.domains.auth.use_cases import LoginFailure, PasswordResetMessage
 from appgenesis.models import AuthAttemptBucket
 from appgenesis.routes.auth import password_reset_handlers, session_handlers
 from appgenesis.services import auth_attempts
-from scripts.start_web import docker_gateway
+from appgenesis.start_web import docker_gateway
 
 
 @pytest.fixture()
