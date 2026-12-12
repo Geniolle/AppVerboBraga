@@ -5,9 +5,13 @@ from typing import Any
 from sqlalchemy import text
 
 from appgenesis.config.settings import settings
+from appgenesis.services.process_settings.normalizers import SIDEBAR_MENU_DEFAULTS
 
 # Menus de sistema que uma entidade nova herda da entidade modelo (configuracao, nao dados).
-TEMPLATE_MENU_KEYS_V1: tuple[str, ...] = ("administrativo", "sessoes")
+TEMPLATE_MENU_KEYS_V1: tuple[str, ...] = (
+    *(str(item["key"]) for item in SIDEBAR_MENU_DEFAULTS),
+    "servicos_e_suporte",
+)
 
 
 def copy_menu_template_to_entity_v1(session: Any, new_entity_id: int) -> int:
