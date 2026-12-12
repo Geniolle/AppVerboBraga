@@ -161,3 +161,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Editor de Dados da empresa: a caixa "Visivel" nao estica com o input generico. */
+.dados-empresa-config-form-v1 input[type="checkbox"] {
+  width: auto;
+}

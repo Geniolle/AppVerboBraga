@@ -19,5 +19,12 @@ def test_rotulos_gravados_substituem_o_padrao():
 
 def test_sem_rotulos_gravados_fica_o_padrao():
     assert r.apply_rotulos_v1(ENTIDADE_CONFIG, {}) is ENTIDADE_CONFIG
-    settings = [{"key": "administrativo", "menu_config": {"rotulos_subprocessos": {"menu": {"label": "X"}}}}]
-    assert r.rotulos_from_settings_v1(settings) == {"menu": {"label": "X"}}
+
+
+def test_estado_do_subprocesso_usa_os_rotulos_recebidos():
+    from appgenesis.admin_subprocesses.service import build_admin_subprocess_state
+
+    state = build_admin_subprocess_state(
+        config=ENTIDADE_CONFIG, rows=[], rotulos={"entidade": {"active_title": "Abertas"}}
+    )
+    assert state.config.active_title == "Abertas"

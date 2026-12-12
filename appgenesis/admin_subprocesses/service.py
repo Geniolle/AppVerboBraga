@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any, Iterable
 
-from .rotulos import apply_rotulos_v1, rotulos_from_settings_v1
+from .rotulos import apply_rotulos_v1
 from .models import AdminSubprocessConfig, AdminSubprocessState
 
 # Coluna (chave) -> campo adicional cujo rotulo vira o cabecalho da coluna.
@@ -102,8 +102,9 @@ def build_admin_subprocess_state(
     visible_sidebar_menu_keys: set[str] | list[str] | tuple[str, ...] | None = None,
     menu_process_history_map: dict[str, list[dict[str, Any]]] | None = None,
     active_entity_id: int | None = None,
+    rotulos: dict[str, Any] | None = None,
 ) -> AdminSubprocessState:
-    config = apply_rotulos_v1(config, rotulos_from_settings_v1(sidebar_menu_settings))
+    config = apply_rotulos_v1(config, rotulos)
     row_list = [dict(row) for row in rows]
     active_rows, inactive_rows = split_admin_subprocess_rows(row_list, config)
     edit_data = find_admin_subprocess_row(row_list, config, edit_key)

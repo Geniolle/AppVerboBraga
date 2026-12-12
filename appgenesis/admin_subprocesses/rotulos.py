@@ -74,14 +74,6 @@ def apply_rotulos_v1(config: AdminSubprocessConfig, rotulos: dict[str, Any] | No
     )
 
 
-def rotulos_from_settings_v1(sidebar_menu_settings: list[dict[str, Any]] | None) -> dict[str, Any]:
-    for setting in sidebar_menu_settings or []:
-        if isinstance(setting, dict) and str(setting.get("key") or "").strip().lower() == ROTULOS_MENU_KEY:
-            stored = (setting.get("menu_config") or {}).get(ROTULOS_KEY)
-            return stored if isinstance(stored, dict) else {}
-    return {}
-
-
 def rotulos_editor_v1(configs: Any, rotulos: dict[str, Any]) -> list[dict[str, Any]]:
     catalogo = []
     for config in configs:

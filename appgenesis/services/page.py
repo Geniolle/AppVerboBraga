@@ -1308,6 +1308,8 @@ def get_page_data(
         session, selected_entity_id, permissions
     )
     dados_empresa_config = load_dados_empresa_config_v1(session, selected_entity_id)
+    # Rotulos da propria entidade (o menu "Default" do owner nao os substitui).
+    rotulos_subprocessos = load_rotulos_v1(session, selected_entity_id)
     company_organizational_data = (
         get_dados_organizativos_v1(session, selected_entity_id)
         if company_profile_data is not None
@@ -1352,9 +1354,8 @@ def get_page_data(
         "dados_empresa_config": dados_empresa_config,
         "dados_empresa_grupos_visiveis": grupos_visiveis_ordenados_v1(dados_empresa_config),
         "dados_empresa_grupos_todos": grupos_ordenados_v1(dados_empresa_config),
-        "rotulos_subprocessos_editor": rotulos_editor_v1(
-            list_admin_subprocess_configs(), load_rotulos_v1(session, selected_entity_id)
-        ),
+        "rotulos_subprocessos": rotulos_subprocessos,
+        "rotulos_subprocessos_editor": rotulos_editor_v1(list_admin_subprocess_configs(), rotulos_subprocessos),
         "current_user_can_manage_tenant_structure": bool(permissions.get("can_manage_tenant_structure", permissions.get("can_manage_all_entities", False))),
         "current_user_can_manage_all_entities": bool(permissions.get("can_manage_all_entities", False)),
         "current_entity_scope": current_entity_scope,
