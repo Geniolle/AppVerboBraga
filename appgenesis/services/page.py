@@ -8,9 +8,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from appgenesis.services.phone_country import list_phone_country_options
-from appgenesis.services.contactos_view import mark_contactos_readonly_fields
+from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, mark_contactos_readonly_fields
+from appgenesis.services.dados_organizativos import DIAS_DE_CULTO_OPTIONS, get_dados_organizativos_v1
+from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
+    object_field_modes_v1,
+    own_readonly_field_keys_v1,
     apply_access_filter_to_menu_keys_v1,
     resolve_allowed_menu_keys_v1,
 )
@@ -153,6 +157,7 @@ def _decorate_sidebar_list_field_options_v1(
     selected_entity_id: int | None,
     department_options: list[dict[str, str]] | None = None,
     session: Session | None = None,
+    own_record_values: dict[str, str] | None = None,
 ) -> None:
     for sidebar_item in sidebar_menu_settings:
         if not isinstance(sidebar_item, dict):
@@ -208,6 +213,7 @@ def _decorate_sidebar_list_field_options_v1(
                         visible_sidebar_menu_keys=visible_sidebar_menu_keys,
                         menu_process_history_map=menu_process_history_map,
                         department_options=department_options,
+                        own_record_values=own_record_values,
                     )
                     field_definition["resolved_list_options"] = [
                         dict(option)
@@ -434,6 +440,16 @@ def _resolve_actor_menu_process_maps(
                 menu_history_rows = [
                     row for row in menu_history_rows if row.get("created_by_user_id") == actor_user_id
                 ]
+            # Contactos: campos que o perfil so deixa alterar fora do proprio registo (":p").
+            if menu_key == CONTACTOS_VIEW_MENU_KEY:
+                _own_keys = sorted(
+                    own_readonly_field_keys_v1(
+                        session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
+                    )
+                )
+                for row in menu_history_rows:
+                    if _own_keys and actor_user_id is not None and row.get("created_by_user_id") == actor_user_id:
+                        row["own_readonly_keys"] = _own_keys
             sort_field = str(
                 (sidebar_item.get("process_list_config") or {}).get("sort_field") or ""
             ).strip().lower()
@@ -456,6 +472,7 @@ def _resolve_actor_menu_process_maps(
         selected_entity_id=selected_entity_id,
         department_options=_active_department_options_v1(session, selected_entity_id),
         session=session,
+        own_record_values=actor_profile_fields,
     )
     return {
         "actor_profile_fields": actor_profile_fields,
@@ -783,6 +800,18 @@ def _apply_actor_access_filter_v1(
                 # Alterar desligado: campo so para visualizar (formulario bloqueia a edicao).
                 _kept_items.append(_item if _field_levels[_item_key] else {**_item, "object_readonly": True})
             _row[_list_key] = _kept_items
+        # Estado do registo: so aparece no formulario se o objeto dos perfis incluir o campo de estado.
+        _status_key = str(_row.get("process_record_status_field_key") or "").strip().lower()
+        if _status_key and _status_key not in _field_levels:
+            _row["process_record_state_field_hidden"] = True
+    # Campos ocultos por funcao: as regras "ocultar" do utilizador entram na configuracao do processo.
+    _fn_hide_rules = function_hide_rules_by_menu_v1(
+        session, entity_id=selected_entity_id, user_id=actor_user_id
+    )
+    for _row in sidebar_menu_settings:
+        _menu_rules = _fn_hide_rules.get(str(_row.get("key") or "").strip().lower()) if isinstance(_row, dict) else None
+        if _menu_rules:
+            _row["process_subsequent_fields"] = list(_row.get("process_subsequent_fields") or []) + _menu_rules
     # Contactos e view de Meus dados: so os campos que Meus dados nao tem (e o Estado) se alteram.
     _meu_perfil_fields = next(
         (
@@ -792,9 +821,12 @@ def _apply_actor_access_filter_v1(
         ),
         None,
     )
+    _contactos_modes = object_field_modes_v1(
+        session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=CONTACTOS_VIEW_MENU_KEY
+    )
     for _row in sidebar_menu_settings:
         if isinstance(_row, dict):
-            mark_contactos_readonly_fields(_row, _meu_perfil_fields)
+            mark_contactos_readonly_fields(_row, _meu_perfil_fields, _contactos_modes)
     if allowed_menu_keys is None:
         return visible_sidebar_menu_keys
     # Com o filtro, a permissao vem da funcao (nao de requires_admin).
@@ -892,6 +924,7 @@ def get_page_data(
     profile_personal_field_types: dict[str, str] = {}
     profile_personal_field_header_map: dict[str, str] = {}
     profile_personal_custom_field_meta: dict[str, dict[str, Any]] = {}
+    profile_personal_subsequent_rules: list[dict[str, Any]] = []
     profile_personal_group_labels: dict[str, str] = {}
     profile_personal_additional_order: dict[str, int] = {}
     profile_personal_duplicate_custom_keys: set[str] = set()
@@ -903,6 +936,12 @@ def get_page_data(
     for sidebar_item in sidebar_menu_settings:
         if resolve_menu_key_alias(sidebar_item.get("key")) != MENU_MEU_PERFIL_KEY:
             continue
+        # Campos subsequentes de Meus dados (ex.: Ligacao de escala so com Relacionamento Casado).
+        profile_personal_subsequent_rules = [
+            dict(rule)
+            for rule in (sidebar_item.get("process_subsequent_fields") or [])
+            if isinstance(rule, dict) and rule.get("field_key") and rule.get("trigger_field")
+        ]
         quantity_repeated_field_keys = get_menu_process_quantity_repeated_field_keys(
             sidebar_item.get("process_quantity_fields")
         )
@@ -1024,6 +1063,8 @@ def get_page_data(
                 "is_required": is_required,
                 "list_key": list_key,
                 "button_style": str(custom_field.get("button_style") or "").strip().lower(),
+                # Campo do administrador (Contactos) mostrado em Meus dados: so leitura.
+                "readonly": bool(custom_field.get("contactos_admin")),
                 # Layout do campo (regra de linhas igual a todos os processos: docs/specs/ocupacao-da-linha-v1.md).
                 "occupation": str(custom_field.get("occupation") or "normal").strip().lower(),
                 "row_size": int(custom_field.get("row_size") or 0) if str(custom_field.get("row_size") or "0").strip().isdigit() else 0,
@@ -1258,6 +1299,11 @@ def get_page_data(
     company_profile_data = _resolve_company_profile_data(
         session, selected_entity_id, permissions
     )
+    company_organizational_data = (
+        get_dados_organizativos_v1(session, selected_entity_id)
+        if company_profile_data is not None
+        else {"dias_de_culto": []}
+    )
 
     return {
         "entities": [
@@ -1292,6 +1338,8 @@ def get_page_data(
         "pending_users": pending_users,
         "entity_permissions": permissions,
         "company_profile_data": company_profile_data,
+        "company_organizational_data": company_organizational_data,
+        "dias_de_culto_options": DIAS_DE_CULTO_OPTIONS,
         "current_user_can_manage_tenant_structure": bool(permissions.get("can_manage_tenant_structure", permissions.get("can_manage_all_entities", False))),
         "current_user_can_manage_all_entities": bool(permissions.get("can_manage_all_entities", False)),
         "current_entity_scope": current_entity_scope,
@@ -1317,6 +1365,7 @@ def get_page_data(
         "profile_personal_field_section_map": profile_personal_field_section_map,
         "profile_personal_sections": profile_personal_sections,
         "profile_personal_custom_field_meta": profile_personal_custom_field_meta,
+        "profile_personal_subsequent_rules": profile_personal_subsequent_rules,
         "profile_personal_group_labels": profile_personal_group_labels,
         "menu_meu_perfil_field_options": [dict(item) for item in MENU_MEU_PERFIL_FIELD_OPTIONS],
         "menu_meu_perfil_field_labels": dict(MENU_MEU_PERFIL_FIELD_LABELS),

@@ -378,8 +378,13 @@ function normalizeProcessSubsequentOperator(value) {
 }
 
 // Efeito da regra: "show" (mostra o campo quando cumprida) ou "readonly" (campo so de leitura).
+// "hide": campo oculto quando a regra se cumpre (regras de funcao).
 function normalizeProcessSubsequentEffect(value) {
-  return String(value || "").trim().toLowerCase() === "readonly" ? "readonly" : "show";
+  const cleanEffect = String(value || "").trim().toLowerCase();
+  if (cleanEffect === "readonly") {
+    return "readonly";
+  }
+  return cleanEffect === "hide" ? "hide" : "show";
 }
 
 // Devolve so as regras do efeito pedido (por omissao "show": as de mostrar/ocultar).
@@ -443,6 +448,12 @@ function getHiddenProcessTargets(rules, valuesByField = {}) {
     // Regras do mesmo alvo: basta uma cumprida para o alvo ficar visivel (OR).
     if (!targetRules.some((rule) => isProcessSubsequentRuleSatisfied(rule, valuesByField))) {
       hiddenTargets.add(targetField);
+    }
+  });
+  // Regras "ocultar" (funcao): cumpridas, ocultam o campo.
+  normalizeProcessSubsequentRules(rules, "hide").forEach((rule) => {
+    if (isProcessSubsequentRuleSatisfied(rule, valuesByField)) {
+      hiddenTargets.add(rule.targetField);
     }
   });
   return hiddenTargets;
@@ -717,6 +728,7 @@ function getDynamicProcessLayoutConfig(setting, menuLabel, sectionLabel) {
     emptyActiveMessage,
     emptyInactiveMessage,
     stateEnabled: Boolean(setting && setting.process_record_state_enabled),
+    stateFieldHidden: Boolean(setting && setting.process_record_state_field_hidden),
     showSystemColumn: Boolean(setting && setting.process_record_show_system_column),
     includeRemainingFields: Boolean(setting && setting.process_record_include_remaining_fields),
     inactiveFieldKey: normalizeMenuKey(setting && setting.process_record_inactive_field_key),

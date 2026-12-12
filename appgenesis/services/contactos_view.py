@@ -49,16 +49,34 @@ def _field_keys(fields: Any) -> list[str]:
     ]
 
 
+def is_contactos_admin_item(item: Any) -> bool:
+    """Campo de Meus dados que o administrador grava em Contactos: so exibicao em Meus dados."""
+    return isinstance(item, dict) and bool(item.get("contactos_admin"))
+
+
 def admin_field_keys(contactos_fields: Any, meu_perfil_fields: Any) -> list[str]:
     """Campos de Contactos que nao existem em Meus dados. Sem Meus dados: nenhum (tudo so exibicao)."""
-    meu_perfil_keys = set(_field_keys(meu_perfil_fields))
-    if not meu_perfil_keys:
+    if not _field_keys(meu_perfil_fields):
         return []
+    own_meu_perfil_fields = [
+        item for item in (meu_perfil_fields if isinstance(meu_perfil_fields, list) else [])
+        if not is_contactos_admin_item(item)
+    ]
+    meu_perfil_keys = set(_field_keys(own_meu_perfil_fields))
     return [
         key
         for key in _field_keys(contactos_fields)
         if key not in meu_perfil_keys and key not in COLUMN_FIELDS and key != STATUS_FIELD_KEY
     ]
+
+
+def meus_dados_admin_values(raw_profile_fields: dict[str, Any]) -> dict[str, str]:
+    """Valores do administrador (contactos__<chave>) para Meus dados, com a chave custom_<chave>. Sem o Estado."""
+    values: dict[str, str] = {}
+    for storage_key, stored_value in raw_profile_fields.items():
+        if storage_key.startswith(ADMIN_STORAGE_PREFIX) and storage_key != STATE_STORAGE_KEY:
+            values["custom_" + storage_key[len(ADMIN_STORAGE_PREFIX):]] = str(stored_value)
+    return values
 
 
 def admin_storage_key(field_key: str) -> str:
@@ -204,14 +222,20 @@ def update_contacto(
     return True
 
 
-def mark_contactos_readonly_fields(menu_setting: dict[str, Any], meu_perfil_fields: Any = None) -> None:
-    """Formulario de Contactos: tudo so de exibicao, exceto os campos do administrador e o Estado."""
+def mark_contactos_readonly_fields(
+    menu_setting: dict[str, Any], meu_perfil_fields: Any = None, modes: Any = None
+) -> None:
+    """Formulario de Contactos: so exibicao, exceto os campos que o perfil permite alterar e o Estado.
+
+    modes: campo -> modos do Objeto do perfil (object_field_modes_v1). Sem restricao (None) usa os campos do administrador.
+    """
     if not is_contactos_view(menu_setting.get("key")):
         return
-    editable_keys = {
-        *admin_field_keys(menu_setting.get("process_additional_fields"), meu_perfil_fields),
-        STATUS_FIELD_KEY,
-    }
+    if modes is None:
+        editable_base = admin_field_keys(menu_setting.get("process_additional_fields"), meu_perfil_fields)
+    else:
+        editable_base = [field for field, field_modes in modes.items() if field_modes & {"edit", "own"}]
+    editable_keys = {*editable_base, STATUS_FIELD_KEY}
     for list_key in ("process_visible_field_rows", "process_field_options", "process_additional_fields"):
         items = menu_setting.get(list_key)
         if not isinstance(items, list):

@@ -859,6 +859,12 @@ FUNCTIONS_ADMIN_TECHNICAL_FIELDS = (
         field_type="profile_multi",
         required=True,
     ),
+    AdminFieldConfig(
+        key="hidden_field_rules",
+        label="Campos ocultos",
+        input_name="functions_hidden_field_rules",
+        field_type="hidden_rules",
+    ),
 )
 
 

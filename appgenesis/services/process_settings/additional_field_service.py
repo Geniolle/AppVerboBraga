@@ -1073,7 +1073,7 @@ def _normalize_process_list_key_v8_cached(raw_key: str) -> str:
 
 def _normalize_additional_field_list_source_type_v1(raw_value: Any) -> str:
     clean_value = str(raw_value or "").strip().lower()
-    if clean_value in {"automatic", "field_list", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "profile_menu_tabs"}:
+    if clean_value in {"automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "profile_menu_tabs"}:
         return clean_value
     return "manual"
 
@@ -1383,6 +1383,10 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         if item_button_style:
             normalized_item["button_style"] = item_button_style
 
+        # Campo do administrador (Contactos) mostrado em Meus dados: so leitura nesse ecra.
+        if raw_item.get("contactos_admin") is True:
+            normalized_item["contactos_admin"] = True
+
         for conditional_key in ("editable_when", "required_when", "visible_when"):
             conditional_rule = _normalize_conditional_field_rule_v1(raw_item.get(conditional_key))
             if conditional_rule:
@@ -1409,6 +1413,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             if item_list_source_type in {
                 "automatic",
                 "field_list",
+                "own_record",
                 "profile_menu_tabs",
                 "active_sessions",
                 "automatic_sessions",

@@ -27,6 +27,7 @@
 <script src="/static/js/modules/admin_tabs_equal_width_v1.js?v={{ asset_version }}"></script>
   <link rel="stylesheet" href="/static/css/modules/admin_subprocesses_v1.css?v={{ asset_version }}">
   <script src="/static/js/modules/admin_subprocesses_v1.js?v={{ asset_version }}" defer></script>
+  <script src="/static/js/modules/function_hidden_rules_editor_v1.js?v={{ asset_version }}" defer></script>
   <script src="/static/js/modules/app_shell/admin_subprocess_inline_create_v1.js?v={{ asset_version }}" defer></script>
   <link rel="stylesheet" href="/static/css/modules/tabs_overflow_v1.css?v={{ asset_version }}">
   <script src="/static/js/modules/tabs_overflow_v1.js?v={{ asset_version }}" defer></script>
@@ -470,7 +471,9 @@
             {% if company_profile_data.logo_url %}
             <img class="profile-photo-readonly-v1" src="{{ company_profile_data.logo_url }}" alt="Imagem da entidade">
             {% endif %}
-            <div class="personal-grid">
+            <details class="process-field-layout-details-v1 entity-company-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados da empresa</span></summary>
+              <div class="personal-grid">
               <div class="personal-item"><span class="personal-label">Nº da entidade</span><strong class="personal-value">{{ company_profile_data.entity_number or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Nome da entidade</span><strong class="personal-value">{{ company_profile_data.name or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Acrónimo</span><strong class="personal-value">{{ company_profile_data.acronym or '-' }}</strong></div>
@@ -478,16 +481,48 @@
               <div class="personal-item"><span class="personal-label">Email</span><strong class="personal-value">{{ company_profile_data.email or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Telefone</span><strong class="personal-value">{{ company_profile_data.phone or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Nome do responsável</span><strong class="personal-value">{{ company_profile_data.responsible_name or '-' }}</strong></div>
+              </div>
+            </details>
+            <details class="process-field-layout-details-v1 entity-morada-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados de morada</span></summary>
+              <div class="personal-grid">
               <div class="personal-item"><span class="personal-label">País</span><strong class="personal-value">{{ company_profile_data.country or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Cidade</span><strong class="personal-value">{{ company_profile_data.city or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Freguesia</span><strong class="personal-value">{{ company_profile_data.freguesia or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Código postal</span><strong class="personal-value">{{ company_profile_data.postal_code or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Morada</span><strong class="personal-value">{{ company_profile_data.address or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Nº da porta</span><strong class="personal-value">{{ company_profile_data.door_number or '-' }}</strong></div>
+              </div>
+            </details>
+            <div class="personal-grid">
             </div>
           </div>
           <form method="post" action="/empresa/update" enctype="multipart/form-data" class="profile-edit-form">
             <input type="hidden" name="entity_id" value="{{ company_profile_data.id }}">
+            <div class="entity-fifth-row entity-fifth-row-edit">
+              <div class="field profile-photo-field-v1 entity-fifth-row-logo">
+                <span class="personal-label">Imagem/ícone da entidade</span>
+                <div class="profile-photo-row-v1">
+                  <div class="entity-logo-picker-wrap">
+                    <button type="button" class="profile-photo-picker-v1" id="empresa_logo_picker" aria-haspopup="menu" aria-expanded="false" aria-controls="empresa_logo_menu" title="Alterar imagem da entidade">
+                      <img id="empresa_logo_preview" class="profile-photo-preview-v1" alt="" src="{{ company_profile_data.logo_url or '' }}" {% if not company_profile_data.logo_url %}hidden{% endif %}>
+                      <span class="profile-photo-placeholder-v1" {% if company_profile_data.logo_url %}hidden{% endif %} aria-hidden="true">{{ (company_profile_data.name or '?')[:1] }}</span>
+                      <span class="profile-photo-camera-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" focusable="false"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 14.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg></span>
+                    </button>
+                    <div id="empresa_logo_menu" class="entity-logo-menu" role="menu" hidden>
+                      <button type="button" class="entity-logo-menu-item" role="menuitem" data-logo-action="select">Selecionar imagem</button>
+                      <button type="button" class="entity-logo-menu-item" role="menuitem" data-logo-action="remove" {% if not company_profile_data.logo_url %}disabled{% endif %}>Remover imagem</button>
+                    </div>
+                  </div>
+                  <input id="empresa_logo_file" class="visually-hidden-v1" type="file" name="entity_logo_file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml">
+                  <input id="empresa_remove_logo" type="hidden" name="remove_logo" value="">
+                </div>
+                <small class="entity-logo-hint">PNG, JPG ou WEBP, até 5MB.</small>
+              </div>
+            </div>
+              <details class="process-field-layout-details-v1 entity-company-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados da empresa</span></summary>
+              <div class="process-field-layout-body-v1">
             <div class="entity-first-row">
               <div class="field entity-first-row-client">
                 <label>Nº da entidade</label>
@@ -520,6 +555,11 @@
                 <input id="empresa_responsible_name" name="responsible_name" required value="{{ company_profile_data.responsible_name }}">
               </div>
             </div>
+              </div>
+            </details>
+            <details class="process-field-layout-details-v1 entity-morada-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados de morada</span></summary>
+              <div class="process-field-layout-body-v1">
             <div class="entity-third-row">
               <div class="field entity-fourth-row-country">
                 <label for="empresa_country">País *</label>
@@ -548,27 +588,24 @@
                 <input id="empresa_door_number" name="door_number" maxlength="15" required value="{{ company_profile_data.door_number }}">
               </div>
             </div>
-            <div class="entity-fifth-row entity-fifth-row-edit">
-              <div class="field profile-photo-field-v1 entity-fifth-row-logo">
-                <span class="personal-label">Imagem/ícone da entidade</span>
-                <div class="profile-photo-row-v1">
-                  <div class="entity-logo-picker-wrap">
-                    <button type="button" class="profile-photo-picker-v1" id="empresa_logo_picker" aria-haspopup="menu" aria-expanded="false" aria-controls="empresa_logo_menu" title="Alterar imagem da entidade">
-                      <img id="empresa_logo_preview" class="profile-photo-preview-v1" alt="" src="{{ company_profile_data.logo_url or '' }}" {% if not company_profile_data.logo_url %}hidden{% endif %}>
-                      <span class="profile-photo-placeholder-v1" {% if company_profile_data.logo_url %}hidden{% endif %} aria-hidden="true">{{ (company_profile_data.name or '?')[:1] }}</span>
-                      <span class="profile-photo-camera-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" focusable="false"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 14.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg></span>
-                    </button>
-                    <div id="empresa_logo_menu" class="entity-logo-menu" role="menu" hidden>
-                      <button type="button" class="entity-logo-menu-item" role="menuitem" data-logo-action="select">Selecionar imagem</button>
-                      <button type="button" class="entity-logo-menu-item" role="menuitem" data-logo-action="remove" {% if not company_profile_data.logo_url %}disabled{% endif %}>Remover imagem</button>
+              </div>
+            </details>
+            <details class="process-field-layout-details-v1 entity-organizational-details-v1">
+                <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados organizativos</span></summary>
+                <div class="process-field-layout-body-v1">
+                  <div class="field">
+                    <label>Calendário de trabalho</label>
+                    <div class="entity-day-chips-v1" role="group" aria-label="Calendário de trabalho">
+                      {% for day in dias_de_culto_options %}
+                      <label class="entity-day-chip-v1">
+                        <input class="entity-day-chip-input-v1" type="checkbox" name="dias_de_culto" value="{{ day }}" {% if day in company_organizational_data.dias_de_culto %}checked{% endif %}>
+                        <span class="entity-day-chip-label-v1">{{ day }}</span>
+                      </label>
+                      {% endfor %}
                     </div>
                   </div>
-                  <input id="empresa_logo_file" class="visually-hidden-v1" type="file" name="entity_logo_file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml">
-                  <input id="empresa_remove_logo" type="hidden" name="remove_logo" value="">
                 </div>
-                <small class="entity-logo-hint">PNG, JPG ou WEBP, até 5MB.</small>
-              </div>
-            </div>
+              </details>
             <div class="form-action-row">
               <button type="submit" class="action-btn">Guardar</button>
               <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
@@ -588,7 +625,7 @@
           #perfil-pessoal-card:not(.profile-ready) [data-profile-section-pane]:not([data-profile-section-pane="{{ _first_paint_section.key }}"]) { display: none; }
         </style>
         {% endif %}
-        <section id="perfil-pessoal-card" class="card" data-menu-scope="perfil,meu_perfil" {% if initial_menu not in ['perfil', 'meu_perfil'] or (initial_menu_target and initial_menu_target != '#perfil-pessoal-card') %}style="display: none;"{% endif %}>
+        <section id="perfil-pessoal-card" class="card" data-menu-scope="perfil,meu_perfil" data-subsequent-rules='{{ profile_personal_subsequent_rules|tojson }}' {% if initial_menu not in ['perfil', 'meu_perfil'] or (initial_menu_target and initial_menu_target != '#perfil-pessoal-card') %}style="display: none;"{% endif %}>
           <div class="profile-card-header">
             <h2>{{ _first_paint_section.label if _first_paint_section else "Dados pessoais do utilizador" }}</h2>
             <button type="button" class="profile-edit-toggle profile-edit-icon-v1" data-edit-target="perfil-pessoal-card" aria-label="Editar" title="Editar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
@@ -904,6 +941,7 @@
                   id="edit_{{ field_key }}"
                   name="custom_field__{{ field_key }}"
                   {% if custom_required %}required{% endif %}
+                  {% if custom_meta.get("readonly") %}disabled{% endif %}
                 >
                   <option value="">Selecione</option>
                   {% for option_value in custom_list_options %}
@@ -920,6 +958,7 @@
                   name="custom_field__{{ field_key }}"
                   value="{{ user_personal_data.custom_fields.get(field_key, '') }}"
                   {% if custom_required %}required{% endif %}
+                  {% if custom_meta.get("readonly") %}disabled{% endif %}
                   {% if custom_size and custom_type in ["text", "nome", "email", "phone"] %}maxlength="{{ custom_size }}"{% endif %}
                   {% if custom_type == "number" %}min="0" step="1"{% endif %}
                 >

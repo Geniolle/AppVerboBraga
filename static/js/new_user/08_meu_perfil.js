@@ -577,3 +577,74 @@ function setupReadOnlyCards() {
     }
   });
 }
+
+//###################################################################################
+// (N) CAMPOS SUBSEQUENTES DE MEUS DADOS: campo so aparece se alguma regra "mostrar" se cumprir (OU entre regras)
+//###################################################################################
+function applyProfilePersonalSubsequentRulesV1() {
+  const cardEl = document.getElementById("perfil-pessoal-card");
+  if (!cardEl) {
+    return;
+  }
+  let rules = [];
+  try {
+    rules = JSON.parse(cardEl.dataset.subsequentRules || "[]");
+  } catch (error) {
+    rules = [];
+  }
+  if (!Array.isArray(rules) || !rules.length) {
+    return;
+  }
+  const valueOfField = (fieldKey) => {
+    const inputEl = cardEl.querySelector(`[name="custom_field__${fieldKey}"]`);
+    if (!inputEl) {
+      return "";
+    }
+    if (inputEl.type === "checkbox") {
+      return inputEl.checked ? "1" : "0";
+    }
+    return String(inputEl.value || "").trim();
+  };
+  const ruleMatches = (rule) => {
+    const current = valueOfField(String(rule.trigger_field || "").trim().toLowerCase());
+    const expected = String(rule.trigger_value || "").trim();
+    const operator = String(rule.operator || "").trim().toLowerCase();
+    if (operator === "is_empty") {
+      return current === "";
+    }
+    if (operator === "is_not_empty") {
+      return current !== "";
+    }
+    if (operator === "not_equals") {
+      return current !== expected;
+    }
+    return current === expected;
+  };
+  const visibleByTarget = new Map();
+  rules.forEach((rule) => {
+    const targetKey = String(rule.field_key || "").trim().toLowerCase();
+    if (!targetKey) {
+      return;
+    }
+    const satisfied = ruleMatches(rule);
+    visibleByTarget.set(targetKey, Boolean(visibleByTarget.get(targetKey)) || satisfied);
+  });
+  visibleByTarget.forEach((visible, targetKey) => {
+    cardEl.querySelectorAll(`[data-profile-field-key="${targetKey}"]`).forEach((containerEl) => {
+      containerEl.style.display = visible ? "" : "none";
+      containerEl.querySelectorAll("input, select, textarea").forEach((inputEl) => {
+        inputEl.disabled = !visible;
+      });
+    });
+  });
+}
+
+(function bindProfilePersonalSubsequentRulesV1() {
+  const cardEl = document.getElementById("perfil-pessoal-card");
+  if (!cardEl) {
+    return;
+  }
+  cardEl.addEventListener("input", applyProfilePersonalSubsequentRulesV1);
+  cardEl.addEventListener("change", applyProfilePersonalSubsequentRulesV1);
+  applyProfilePersonalSubsequentRulesV1();
+})();

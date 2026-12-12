@@ -30,7 +30,7 @@ from appgenesis.services.process_records_service import (
     get_process_record,
     update_process_record,
 )
-from appgenesis.services.access_filter import object_field_levels_v1
+from appgenesis.services.access_filter import object_field_levels_v1, own_readonly_field_keys_v1
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
 from appgenesis.menu_settings import (
@@ -42,6 +42,7 @@ from appgenesis.services.session import (
     get_session_entity_id,
 )
 from appgenesis.services.process_settings.hidden_data_purge import purge_hidden_process_data
+from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1, with_function_hide_rules_v1
 from appgenesis.services.profile import (
     build_menu_process_field_storage_key,
     build_menu_process_records_storage_key,
@@ -308,9 +309,13 @@ def _save_entity_process_record(
         if not can_edit
     }
     stored_values: dict[str, Any] = {}
+    stored_record: dict[str, Any] | None = None
     if history_action in {"update", "toggle_status"} and record_id:
         stored_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
         stored_values = (stored_record or {}).get("values") or {}
+    # Perfil ":p": no proprio registo estes campos so se visualizam (o servidor mantem o gravado).
+    if stored_record and stored_record.get("created_by_user_id") == user_id:
+        readonly_object_keys |= set(own_readonly_field_keys_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key))
     # Regra "so leitura" (Campos subsequentes): cumprida no gravado e no enviado, o campo mantem o valor gravado.
     submitted_values_for_rules = {
         key: _submitted_process_field_value_v1(
@@ -323,6 +328,11 @@ def _save_entity_process_record(
     rule_locked_keys = get_readonly_process_targets_from_rules(
         process_setting.get("process_subsequent_fields"),
         stored_values,
+        submitted_values_for_rules,
+    )
+    # Campo oculto por Campos subsequentes nao e obrigatorio (ex.: Resolucao so com incidente ativo).
+    rule_hidden_keys = get_hidden_process_targets_from_rules(
+        process_setting.get("process_subsequent_fields"),
         submitted_values_for_rules,
     )
     blocked_labels: list[str] = []
@@ -376,7 +386,7 @@ def _save_entity_process_record(
             clean_rows, incomplete_rows = _normalize_rows_submission_v1(raw_value, meta.get("row_fields") or [])
             if clean_rows:
                 values[field_key] = json.dumps(clean_rows, ensure_ascii=False)
-            elif is_required_now and not incomplete_rows:
+            elif is_required_now and not incomplete_rows and field_key not in rule_hidden_keys:
                 missing_labels.append(str(meta.get("label") or field_key))
             for row_number in incomplete_rows:
                 missing_labels.append(f"{meta.get('label') or field_key} (linha {row_number})")
@@ -385,7 +395,7 @@ def _save_entity_process_record(
             negative_labels.append(str(meta.get("label") or field_key))
         if raw_value:
             values[field_key] = raw_value
-        elif is_required_now:
+        elif is_required_now and field_key not in rule_hidden_keys:
             missing_labels.append(str(meta.get("label") or field_key))
 
     for field_key in section_field_keys:
@@ -594,6 +604,13 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 ),
                 status_code=status.HTTP_303_SEE_OTHER,
             )
+        # Campos ocultos por funcao: regras da funcao do utilizador valem so para ele (e para a limpeza).
+        process_setting = with_function_hide_rules_v1(
+            process_setting,
+            function_hide_rules_by_menu_v1(
+                session, entity_id=get_session_entity_id(request), user_id=current_user["id"]
+            ).get(clean_menu_key, []),
+        )
         quantity_rules = _normalize_process_quantity_rules(
             process_setting.get("process_quantity_fields")
         )

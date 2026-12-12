@@ -50,8 +50,22 @@
 {% endmacro %}
 
 
+{% macro render_admin_subprocess_hidden_rules(field, value) %}
+  {# Campos ocultos da funcao: regras montadas por static/js/modules/function_hidden_rules_editor_v1.js #}
+  <div class="field admin-subprocess-field-v1 admin-hidden-rules-field-v1 {{ field.css_class }}" data-admin-subprocess-field-key="{{ field.key }}" data-hidden-rules-editor data-hidden-rules-source='{{ field.source_json }}'>
+    <label>{{ field.label }}</label>
+    <p class="admin-hidden-rules-help-v1">Quando o campo gatilho tiver o valor indicado, o campo fica oculto para quem tem esta função. Os dados desse campo não são gravados.</p>
+    <div data-hidden-rules-rows></div>
+    <button type="button" class="admin-subprocess-action-btn-v1" data-hidden-rules-add title="Adicionar regra" aria-label="Adicionar regra">+</button>
+    <input type="hidden" name="{{ field.input_name }}" data-hidden-rules-json value='{{ (value or [])|tojson }}'>
+  </div>
+{% endmacro %}
+
+
 {% macro render_admin_subprocess_field(field, value="") %}
-{% if field.field_type == "profile_multi" %}
+{% if field.field_type == "hidden_rules" %}
+  {{ render_admin_subprocess_hidden_rules(field, value) }}
+{% elif field.field_type == "profile_multi" %}
   {{ render_admin_subprocess_profile_multi(field, value) }}
 {% else %}
   <div class="field admin-subprocess-field-v1 {{ field.css_class }}" data-admin-subprocess-field-key="{{ field.key }}">
