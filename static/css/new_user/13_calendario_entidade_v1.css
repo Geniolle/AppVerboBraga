@@ -168,7 +168,6 @@
   grid-template-columns: minmax(0, 1fr) 150px 110px;
   gap: 12px;
   align-items: end;
-  margin-bottom: 10px;
 }
 
 @media (max-width: 720px) {
@@ -180,4 +179,18 @@
 /* O min-height dos inputs do editor de menu nao pode esticar o interruptor. */
 #settings-menu-edit-card .config-item-row-v1 .profile-custom-flag-control input[type="checkbox"] {
   min-height: 22px;
+}
+
+/* Interruptor com a altura do input: os tres rotulos ficam na mesma linha. */
+#settings-menu-edit-card .config-item-row-v1 .profile-custom-flag-control {
+  height: 38px;
+  min-height: 38px;
+}
+
+/* Campos sem Visivel/Ordem acabam onde acaba a coluna do rotulo (150 + 110 + 2 x 12). */
+@media (min-width: 721px) {
+  .dados-empresa-config-form-v1 > .field,
+  .dados-empresa-config-form-v1 .field-grid-v1 > .field {
+    margin-right: 284px;
+  }
 }
