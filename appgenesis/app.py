@@ -33,6 +33,7 @@ def create_app() -> FastAPI:
     from starlette.middleware.base import BaseHTTPMiddleware
 
     from appgenesis.services.access_write_guard import access_write_guard_middleware
+    from appgenesis.services.csrf import csrf_middleware
 
     app.add_middleware(BaseHTTPMiddleware, dispatch=access_write_guard_middleware)
 
@@ -42,6 +43,7 @@ def create_app() -> FastAPI:
         same_site="lax",
         https_only=production,
     )
+    app.add_middleware(BaseHTTPMiddleware, dispatch=csrf_middleware)
 
     @app.get("/health")
     async def health_check():
