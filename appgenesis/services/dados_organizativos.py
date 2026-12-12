@@ -65,6 +65,7 @@ def save_dados_organizativos_v1(
         DADOS_ORGANIZATIVOS_DATA_KEY,
         {
             "calendario_ativo": bool(calendario_ativo),
-            "dias_de_culto": normalize_dias_de_culto_v1(dias_de_culto),
+            # Calendario desativado: os dias escolhidos sao limpos.
+            "dias_de_culto": normalize_dias_de_culto_v1(dias_de_culto) if calendario_ativo else [],
         },
     )

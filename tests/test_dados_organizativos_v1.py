@@ -39,14 +39,23 @@ def test_normalize_handles_empty_and_none():
 
 def test_save_then_get_round_trip():
     session = _FakeSession()
-    do.save_dados_organizativos_v1(session, 1000, ["Domingo", "Quarta"])
+    do.save_dados_organizativos_v1(session, 1000, ["Domingo", "Quarta"], calendario_ativo=True)
     assert json.loads(session.writes[0]["data"]) == {
-        "calendario_ativo": False,
+        "calendario_ativo": True,
         "dias_de_culto": ["Quarta", "Domingo"],
     }
     assert do.get_dados_organizativos_v1(session, 1000) == {
-        "calendario_ativo": False,
+        "calendario_ativo": True,
         "dias_de_culto": ["Quarta", "Domingo"],
+    }
+
+
+def test_save_with_calendar_off_clears_days():
+    session = _FakeSession()
+    do.save_dados_organizativos_v1(session, 1000, ["Domingo", "Quarta"], calendario_ativo=False)
+    assert do.get_dados_organizativos_v1(session, 1000) == {
+        "calendario_ativo": False,
+        "dias_de_culto": [],
     }
 
 

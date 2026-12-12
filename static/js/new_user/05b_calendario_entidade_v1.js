@@ -165,4 +165,10 @@ document.addEventListener("change", (event) => {
   if (daysWrap) {
     daysWrap.hidden = !input.checked;
   }
+  if (!input.checked && daysWrap) {
+    // Desativado: limpa os dias escolhidos (ao voltar a Sim comeca vazio).
+    daysWrap.querySelectorAll('input[name="dias_de_culto"]').forEach((el) => {
+      el.checked = false;
+    });
+  }
 });
