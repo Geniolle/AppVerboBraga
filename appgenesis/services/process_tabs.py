@@ -554,14 +554,7 @@ def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str,
     if clean_menu == "administrativo":
         return _resolve_administrativo_tabs_v1(sidebar_menu_settings)
     elif clean_menu == "sessoes":
-        header_tabs = _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings)
-        if header_tabs:
-            return header_tabs
-        return [
-            ProcessTabConfig("sessoes", "Sessões", "#admin-sidebar-sections-card", "custom"),
-            ProcessTabConfig("contas", "Menu", "#menu-subprocess-card-active", "custom"),
-            ProcessTabConfig("departamentos", "Departamentos", "#departamentos-card", "custom"),
-        ]
+        return _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings)
     elif clean_menu == "perfil_de_autorizacao":
         return [
             ProcessTabConfig("perfis", "Perfis", "#auth-profile-card", "list"),

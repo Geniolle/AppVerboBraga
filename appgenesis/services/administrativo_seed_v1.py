@@ -56,3 +56,26 @@ def apply_administrativo_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(result.get("dados_empresa_config"), dict):
         result["dados_empresa_config"] = administrativo_seed_dados_empresa_config_v1()
     return result
+
+
+# Definicoes (menu sessoes): cabecalhos das abas. Usado so pela migracao dadosempresa01 (dados gravados).
+SESSOES_SEED_HEADERS_V1: tuple[tuple[str, str], ...] = (
+    ("custom_sessao", "Sessões"),
+    ("custom_menu", "Menu"),
+    ("custom_departamentos", "Departamentos"),
+)
+SESSOES_SEED_MENU_LABEL_V1 = "Definições"
+
+
+def apply_sessoes_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
+    result = dict(menu_config)
+    result.setdefault("requires_admin", True)
+    result.setdefault("sidebar_section", "sistema")
+    fields = result.get("additional_fields")
+    fields = list(fields) if isinstance(fields, list) else []
+    existing_keys = {str(item.get("key") or "") for item in fields if isinstance(item, dict)}
+    for key, label in SESSOES_SEED_HEADERS_V1:
+        if key not in existing_keys:
+            fields.append({"key": key, "label": label, "field_type": "header"})
+    result["additional_fields"] = fields
+    return result

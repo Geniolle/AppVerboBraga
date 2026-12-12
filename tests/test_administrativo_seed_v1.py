@@ -50,3 +50,18 @@ def seeded_admin_setting():
             {"key": key, "label": label, "field_type": "header"} for key, label in ADMINISTRATIVO_SEED_HEADERS_V1
         ],
     }
+
+
+def test_sessoes_seed_headers_and_section_idempotent():
+    from appgenesis.services.administrativo_seed_v1 import apply_sessoes_seed_v1
+
+    once = apply_sessoes_seed_v1({})
+    assert [f["key"] for f in once["additional_fields"]] == ["custom_sessao", "custom_menu", "custom_departamentos"]
+    assert once["sidebar_section"] == "sistema" and once["requires_admin"] is True
+    assert apply_sessoes_seed_v1(once) == once
+
+
+def test_sessoes_tabs_come_only_from_config():
+    from appgenesis.services.process_tabs import resolve_process_tabs_v1
+
+    assert resolve_process_tabs_v1("sessoes", []) == []
