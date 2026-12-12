@@ -128,9 +128,11 @@ function attachEntityCalendarPickerV1(inputEl, workDays) {
     document.addEventListener("mousedown", onOutside, true);
   };
 
-  // Sem o picker nativo: a data so se escolhe no calendario da entidade.
-  inputEl.addEventListener("mousedown", (event) => event.preventDefault());
-  inputEl.addEventListener("click", open);
+  // Sem o picker nativo: o input nao recebe o clique (CSS pointer-events), o clique vai ao contentor.
+  inputEl.classList.add("entity-calendar-input-v1");
+  inputEl.tabIndex = -1;
+  const host = inputEl.parentElement || inputEl;
+  host.addEventListener("click", open);
   inputEl.addEventListener("focus", open);
   inputEl.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {

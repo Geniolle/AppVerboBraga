@@ -1,4 +1,8 @@
 /* Calendario da entidade (campo Data com dias de trabalho). Spec: docs/specs/data-calendario-entidade-v1.md */
+.entity-calendar-input-v1 {
+  pointer-events: none;
+}
+
 .entity-calendar-popup-v1 {
   position: absolute;
   z-index: 1000;
