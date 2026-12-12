@@ -35,7 +35,8 @@ def login_v1(
     form = LoginFormInput(email=email, password=password, entity_id=entity_id, login_mode=login_mode)
 
     with SessionLocal() as session:
-        retry_after = reserve_auth_attempt(session, request, "login", email)
+        reservation = reserve_auth_attempt(session, request, "login", email)
+        retry_after = reservation.retry_after
         if retry_after is not None:
             response = render_login(
                 request,
@@ -51,6 +52,7 @@ def login_v1(
         result = execute_login(session, request, form)
 
         if isinstance(result, RedirectOutcome):
+            reservation.release_account(session)
             return RedirectResponse(url=result.url, status_code=result.status_code)
 
         if isinstance(result, LoginFailure):
@@ -64,6 +66,7 @@ def login_v1(
             )
 
         if isinstance(result, LoginChoiceRequired):
+            reservation.release_account(session)
             return templates.TemplateResponse(
                 request,
                 "login_entity_choice.html",
@@ -71,7 +74,9 @@ def login_v1(
             )
 
         assert isinstance(result, LoginSuccess)
-        return _finish_login(request, session, result)
+        response = _finish_login(request, session, result)
+        reservation.release_account(session)
+        return response
 
 
 @router.post("/login/choose-entity", response_class=HTMLResponse)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hmac
+from dataclasses import dataclass
 from ipaddress import ip_address, ip_network
 from secrets import randbelow
 from time import time
@@ -30,6 +31,10 @@ _RESERVE = text("""
 """)
 
 _EXPIRY = text("SELECT expires_at FROM auth_attempt_buckets WHERE bucket_key = :key")
+_RELEASE = text("""
+    UPDATE auth_attempt_buckets SET attempts = attempts - 1
+    WHERE bucket_key = :key AND expires_at = :expires_at AND attempts > 0
+""")
 _CLEANUP = text("""
     DELETE FROM auth_attempt_buckets
     WHERE expires_at <= :now AND bucket_key IN (
@@ -52,8 +57,20 @@ def _client_bucket(request: Request) -> str:
     return str(address)
 
 
-def reserve_auth_attempt(session: Session, request: Request, action: str, email: str) -> int | None:
-    """Reserve capacity before auth work. Return Retry-After seconds when blocked."""
+@dataclass(frozen=True)
+class AttemptReservation:
+    retry_after: int | None = None
+    account_bucket: str | None = None
+    expires_at: int | None = None
+
+    def release_account(self, session: Session) -> None:
+        if self.account_bucket is not None:
+            session.execute(_RELEASE, {"key": self.account_bucket, "expires_at": self.expires_at})
+            session.commit()
+
+
+def reserve_auth_attempt(session: Session, request: Request, action: str, email: str) -> AttemptReservation:
+    """Reserve capacity before auth work. Keep the account reservation for successful logins."""
     now = int(time())
     if randbelow(128) == 0:
         # Release cleanup locks before reserving quota rows.
@@ -61,7 +78,7 @@ def reserve_auth_attempt(session: Session, request: Request, action: str, email:
         session.commit()
 
     identifiers = (("ip", _client_bucket(request)), ("account", email.strip().lower()))
-    retry_after = None
+    reservation = AttemptReservation()
     for (kind, identifier), (limit, seconds) in zip(identifiers, _LIMITS[action], strict=True):
         key = hmac.digest(
             settings.APP_SECRET_KEY.encode(), f"auth-attempt-v1:{action}:{kind}:{identifier}".encode(), "sha256"
@@ -71,8 +88,10 @@ def reserve_auth_attempt(session: Session, request: Request, action: str, email:
         ).scalar_one_or_none()
         if expiry is None:
             expires_at = session.execute(_EXPIRY, {"key": key}).scalar_one()
-            retry_after = max(1, expires_at - now)
+            reservation = AttemptReservation(retry_after=max(1, expires_at - now))
             break
+        if kind == "account" and action == "login":
+            reservation = AttemptReservation(account_bucket=key, expires_at=expiry)
 
     session.commit()
-    return retry_after
+    return reservation

@@ -105,7 +105,7 @@ def password_reset_request_submit_v1(
         )
 
     with SessionLocal() as session:
-        retry_after = reserve_auth_attempt(session, request, "password_reset", clean_email)
+        retry_after = reserve_auth_attempt(session, request, "password_reset", clean_email).retry_after
     if retry_after is not None:
         response = render_password_reset_request_v1(
             request,

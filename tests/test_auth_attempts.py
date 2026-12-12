@@ -9,7 +9,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from appgenesis.domains.auth.use_cases import LoginFailure, PasswordResetMessage
+from appgenesis.domains.auth.use_cases import LoginFailure, LoginSuccess, PasswordResetMessage
 from appgenesis.models import AuthAttemptBucket
 from appgenesis.routes.auth import password_reset_handlers, session_handlers
 from appgenesis.services import auth_attempts
@@ -30,7 +30,7 @@ def store(tmp_path, monkeypatch):
 def _reserve(factory, action, email, host):
     with factory() as session:
         request = SimpleNamespace(client=SimpleNamespace(host=host))
-        return auth_attempts.reserve_auth_attempt(session, request, action, email)
+        return auth_attempts.reserve_auth_attempt(session, request, action, email).retry_after
 
 
 def test_login_account_limit_is_shared_across_ips_and_normalized(store):
@@ -54,6 +54,23 @@ def test_login_ip_limit_covers_multiple_accounts_and_ipv6_addresses(store):
     assert _reserve(factory, "login", "extra@example.test", "2001:db8:20:31::100") is None
     clock[0] += 300
     assert _reserve(factory, "login", "extra@example.test", "2001:db8:20:30::100") is None
+
+
+def test_successful_login_releases_only_the_original_account_reservation(store):
+    factory, clock = store
+    request = SimpleNamespace(client=SimpleNamespace(host="192.0.2.1"))
+    email = "pessoa@example.test"
+    with factory() as session:
+        for _ in range(12):
+            reservation = auth_attempts.reserve_auth_attempt(session, request, "login", email)
+            assert reservation.retry_after is None
+            reservation.release_account(session)
+        old = auth_attempts.reserve_auth_attempt(session, request, "login", email)
+        clock[0] += 900
+        for _ in range(10):
+            assert auth_attempts.reserve_auth_attempt(session, request, "login", email).retry_after is None
+        old.release_account(session)
+        assert auth_attempts.reserve_auth_attempt(session, request, "login", email).retry_after == 900
 
 
 def test_concurrent_reset_reservations_cannot_exceed_account_limit(store):
@@ -117,6 +134,20 @@ def test_login_returns_retry_after_without_authenticating_over_limit(store, monk
     assert blocked.status_code == 429
     assert blocked.headers["retry-after"] == "900"
     assert len(calls) == 10
+
+
+def test_successful_logins_do_not_spend_the_account_failure_budget(store, monkeypatch):
+    factory, _ = store
+    result = LoginSuccess(SimpleNamespace(id=1), "Pessoa", {"id": 1}, (1, 1, "version"))
+    monkeypatch.setattr(session_handlers, "SessionLocal", factory)
+    monkeypatch.setattr(session_handlers, "execute_login", lambda *_: result)
+    monkeypatch.setattr(session_handlers, "_finish_login", lambda *_: HTMLResponse(status_code=200))
+    app = FastAPI()
+    app.include_router(session_handlers.router)
+
+    with TestClient(app) as client:
+        for _ in range(12):
+            assert client.post("/login", data={"email": "pessoa@example.test", "password": "valid"}).status_code == 200
 
 
 def test_reset_response_uniform_when_delivery_fails_and_throttled_after_three(store, monkeypatch):
