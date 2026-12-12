@@ -1,0 +1,150 @@
+/* Calendario da entidade (campo Data com dias de trabalho). Spec: docs/specs/data-calendario-entidade-v1.md */
+.entity-calendar-input-v1 {
+  pointer-events: none;
+}
+
+.entity-calendar-popup-v1 {
+  position: absolute;
+  z-index: 1000;
+  width: 280px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+.entity-calendar-head-v1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.entity-calendar-nav-v1 {
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+}
+.entity-calendar-popup-v1 * {
+  box-sizing: border-box;
+  font-family: inherit;
+}
+.entity-calendar-grid-v1 {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.entity-calendar-weekday-v1 {
+  font-size: 11px;
+  color: #64748b;
+  text-align: center;
+}
+.entity-calendar-day-v1 {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #0f172a;
+  cursor: pointer;
+}
+.entity-calendar-day-v1:hover:not(:disabled) {
+  border-color: #6366f1;
+}
+.entity-calendar-day-v1:disabled {
+  background: #f1f5f9;
+  color: #cbd5e1;
+  cursor: not-allowed;
+}
+.entity-calendar-day-v1.is-selected {
+  background: #4f46e5;
+  color: #fff;
+}
+.entity-calendar-day-v1.is-empty {
+  visibility: hidden;
+}
+
+/* Pergunta para ativar o calendario de trabalho: interruptor (mesmo visual do switch de Meus dados). */
+.entity-calendar-toggle-field-v1 .profile-custom-flag-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0;
+  cursor: pointer;
+  user-select: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: #313845;
+  border: 0;
+  background: none;
+}
+.entity-calendar-toggle-field-v1 .profile-custom-flag-control span {
+  flex: 1 1 auto;
+  text-align: left;
+}
+.entity-calendar-toggle-field-v1 .profile-custom-flag-control input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  height: 22px;
+  min-height: 22px;
+  max-height: 22px;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  border-radius: 999px;
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.entity-calendar-toggle-field-v1 .profile-custom-flag-control input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+}
+.entity-calendar-toggle-field-v1 .profile-custom-flag-control input[type="checkbox"]:checked {
+  background: #16a34a;
+}
+.entity-calendar-toggle-field-v1 .profile-custom-flag-control input[type="checkbox"]:checked::before {
+  transform: translateX(18px);
+}
+.entity-calendar-toggle-field-v1 .profile-custom-flag-control input[type="checkbox"]:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.entity-calendar-toggle-field-v1 .profile-flag-state-v1::after {
+  content: "Não";
+}
+.entity-calendar-toggle-field-v1 input:checked + .profile-flag-state-v1::after {
+  content: "Sim";
+}
+
+.entity-calendar-days-field-v1[hidden] {
+  display: none;
+}

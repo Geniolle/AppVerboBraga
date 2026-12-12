@@ -767,7 +767,10 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         inputEl.value = inputValue;
         inputEl.defaultValue = inputValue;
         inputEl.required = fieldRequired;
-        if (fieldType === "date" && typeof inputEl.showPicker === "function") {
+        // Data com "Seguir calendario da entidade": so dias de trabalho (ver 05b_calendario_entidade_v1.js).
+        const usesEntityCalendar = fieldType === "date" && Boolean(field.useEntityCalendar)
+          && attachEntityCalendarPickerV1(inputEl, getEntityWorkDaysV1());
+        if (fieldType === "date" && !usesEntityCalendar && typeof inputEl.showPicker === "function") {
           const openDatePicker = () => {
             try {
               inputEl.showPicker();

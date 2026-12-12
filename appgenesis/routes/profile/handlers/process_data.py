@@ -31,6 +31,7 @@ from appgenesis.services.process_records_service import (
     update_process_record,
 )
 from appgenesis.services.access_filter import object_field_levels_v1, own_readonly_field_keys_v1
+from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
 from appgenesis.menu_settings import (
@@ -337,6 +338,7 @@ def _save_entity_process_record(
     )
     blocked_labels: list[str] = []
     negative_labels: list[str] = []
+    calendar_labels: list[str] = []
     for field_key in section_field_keys:
         meta = field_meta_by_key.get(field_key) or {}
         field_type = _normalize_process_field_type(meta.get("field_type"))
@@ -393,6 +395,12 @@ def _save_entity_process_record(
             continue
         if field_type == "number" and not meta.get("allow_negative") and _is_negative_number_v1(raw_value):
             negative_labels.append(str(meta.get("label") or field_key))
+        if field_type == "date" and meta.get("use_entity_calendar") and raw_value:
+            # Calendario da entidade: so dias de trabalho configurados. Sem dias configurados nao limita.
+            entity_work_days = entity_work_days_v1(session, entity_id)
+            parsed_calendar_date = _parse_process_date_value(raw_value)
+            if parsed_calendar_date is not None and not date_allowed_by_entity_calendar_v1(entity_work_days, parsed_calendar_date):
+                calendar_labels.append(str(meta.get("label") or field_key))
         if raw_value:
             values[field_key] = raw_value
         elif is_required_now and field_key not in rule_hidden_keys:
@@ -411,6 +419,8 @@ def _save_entity_process_record(
         return _redirect(profile_error=f"Sem permissão para alterar: {', '.join(blocked_labels)}.")
     if negative_labels:
         return _redirect(profile_error=f"Valor negativo não permitido: {', '.join(negative_labels)}.")
+    if calendar_labels:
+        return _redirect(profile_error=f"Data fora dos dias de trabalho da entidade: {', '.join(calendar_labels)}.")
 
     # Multiplicar: os itens ficam no proprio registo (values_json), com chave = rule_key.
     for rule in _normalize_process_quantity_rules(process_setting.get("process_quantity_fields")):

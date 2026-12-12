@@ -39,14 +39,47 @@ def test_normalize_handles_empty_and_none():
 
 def test_save_then_get_round_trip():
     session = _FakeSession()
-    do.save_dados_organizativos_v1(session, 1000, ["Domingo", "Quarta"])
-    assert json.loads(session.writes[0]["data"]) == {"dias_de_culto": ["Quarta", "Domingo"]}
-    assert do.get_dados_organizativos_v1(session, 1000) == {"dias_de_culto": ["Quarta", "Domingo"]}
+    do.save_dados_organizativos_v1(session, 1000, ["Domingo", "Quarta"], calendario_ativo=True)
+    assert json.loads(session.writes[0]["data"]) == {
+        "calendario_ativo": True,
+        "dias_de_culto": ["Quarta", "Domingo"],
+    }
+    assert do.get_dados_organizativos_v1(session, 1000) == {
+        "calendario_ativo": True,
+        "dias_de_culto": ["Quarta", "Domingo"],
+    }
+
+
+def test_save_with_calendar_off_clears_days():
+    session = _FakeSession()
+    do.save_dados_organizativos_v1(session, 1000, ["Domingo", "Quarta"], calendario_ativo=False)
+    assert do.get_dados_organizativos_v1(session, 1000) == {
+        "calendario_ativo": False,
+        "dias_de_culto": [],
+    }
+
+
+def test_entity_work_days_empty_when_calendar_inactive():
+    session = _FakeSession()
+    do.save_dados_organizativos_v1(session, 1000, ["Segunda"], calendario_ativo=False)
+    assert do.entity_work_days_v1(session, 1000) == []
+
+
+def test_entity_work_days_returned_when_calendar_active():
+    session = _FakeSession()
+    do.save_dados_organizativos_v1(session, 1000, ["Segunda", "Quinta"], calendario_ativo=True)
+    assert do.entity_work_days_v1(session, 1000) == ["Segunda", "Quinta"]
 
 
 def test_get_without_stored_value_returns_empty_list():
-    assert do.get_dados_organizativos_v1(_FakeSession(), 1000) == {"dias_de_culto": []}
+    assert do.get_dados_organizativos_v1(_FakeSession(), 1000) == {
+        "calendario_ativo": False,
+        "dias_de_culto": [],
+    }
 
 
 def test_get_ignores_corrupted_stored_value():
-    assert do.get_dados_organizativos_v1(_FakeSession("[1, 2]"), 1000) == {"dias_de_culto": []}
+    assert do.get_dados_organizativos_v1(_FakeSession("[1, 2]"), 1000) == {
+        "calendario_ativo": False,
+        "dias_de_culto": [],
+    }

@@ -31,6 +31,7 @@ def update_empresa_profile(
     remove_logo: str | None = Form(default=None),
     entity_logo_file: UploadFile | None = File(default=None),
     dias_de_culto: list[str] | None = Form(default=None),
+    calendario_ativo: str | None = Form(default=None),
 ) -> HTMLResponse:
     form = EmpresaProfileFormInput(
         entity_id=entity_id,
@@ -50,6 +51,7 @@ def update_empresa_profile(
         remove_logo=remove_logo,
         entity_logo_file=entity_logo_file,
         dias_de_culto=dias_de_culto,
+        calendario_ativo=calendario_ativo == "1",
     )
 
     with SessionLocal() as session:

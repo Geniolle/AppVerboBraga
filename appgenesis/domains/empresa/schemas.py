@@ -24,3 +24,4 @@ class EmpresaProfileFormInput:
     remove_logo: str | None
     entity_logo_file: UploadFile | None
     dias_de_culto: list[str] | None = None
+    calendario_ativo: bool = False

@@ -102,7 +102,9 @@ def execute_update_empresa_profile(
         include_description=isinstance(form.description, str),
     )
 
-    save_dados_organizativos_v1(session, resolved_entity_id, form.dias_de_culto)
+    save_dados_organizativos_v1(
+        session, resolved_entity_id, form.dias_de_culto, calendario_ativo=form.calendario_ativo
+    )
 
     try:
         session.commit()

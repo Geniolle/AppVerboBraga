@@ -676,6 +676,7 @@ PROCESS_FIELD_LAYOUT_KEYS_V1 = (
     "occupation",
     "row_size",
     "allow_negative",
+    "use_entity_calendar",
     "form_width",
     "field_group",
 )
@@ -815,6 +816,12 @@ def update_sidebar_menu_additional_field_layout_v1(
         target["allow_negative"] = True
     else:
         target.pop("allow_negative", None)
+
+    # Data: segue o calendario de dias de trabalho da entidade (Dados da empresa).
+    if target_type == "date" and layout.get("use_entity_calendar"):
+        target["use_entity_calendar"] = True
+    else:
+        target.pop("use_entity_calendar", None)
 
     # Grupo (dentro da aba): so aceita um campo do tipo Grupo deste processo.
     if "field_group" in layout:
@@ -1352,6 +1359,9 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         # Numero: aceita valores negativos (padrao: nao aceita).
         if item_type == "number" and raw_item.get("allow_negative") is True:
             normalized_item["allow_negative"] = True
+        # Data: so aceita datas nos dias de trabalho da entidade (padrao: sem limite).
+        if item_type == "date" and raw_item.get("use_entity_calendar") is True:
+            normalized_item["use_entity_calendar"] = True
         # Flag com keep_order: fica na posicao configurada (nao vai para o fim do formulario).
         if raw_item.get("keep_order") is True and item_type == "flag":
             normalized_item["keep_order"] = True
