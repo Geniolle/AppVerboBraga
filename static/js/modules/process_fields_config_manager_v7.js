@@ -136,6 +136,7 @@
       layoutRowSize: form.querySelector("[data-process-field-layout-row-size]"),
       layoutAutoFill: form.querySelector("[data-process-field-layout-auto-fill]"),
       layoutAllowNegative: form.querySelector("[data-process-field-layout-allow-negative]"),
+      layoutUseEntityCalendar: form.querySelector("[data-process-field-layout-use-entity-calendar]"),
       layoutKeepOrder: form.querySelector("[data-process-field-layout-keep-order]")
     };
   }
@@ -276,6 +277,9 @@
     elements.layoutRowSize.value = entry && entry.row_size ? String(entry.row_size) : "";
     elements.layoutAutoFill.value = entry ? entry.auto_fill || "" : "";
     elements.layoutAllowNegative.checked = Boolean(entry && entry.allow_negative);
+    if (elements.layoutUseEntityCalendar) {
+      elements.layoutUseEntityCalendar.checked = Boolean(entry && entry.use_entity_calendar);
+    }
     elements.layoutKeepOrder.checked = Boolean(entry && entry.keep_order);
     if (!elements.layoutOccupation.dataset.grupoMultiplicarV1) {
       elements.layoutOccupation.dataset.grupoMultiplicarV1 = "1";
@@ -295,6 +299,7 @@
       rowSize: elements.layoutRowSize.value,
       autoFill: elements.layoutAutoFill.value,
       allowNegative: elements.layoutAllowNegative.checked,
+      useEntityCalendar: elements.layoutUseEntityCalendar ? elements.layoutUseEntityCalendar.checked : false,
       keepOrder: elements.layoutKeepOrder.checked,
       fieldGroup: elements.groupKey ? elements.groupKey.value : "",
       listColumn: elements.listColumn ? elements.listColumn.value : "",
@@ -316,6 +321,9 @@
     elements.layoutRowSize.value = layout.rowSize || "";
     elements.layoutAutoFill.value = layout.autoFill;
     elements.layoutAllowNegative.checked = layout.allowNegative;
+    if (elements.layoutUseEntityCalendar) {
+      elements.layoutUseEntityCalendar.checked = Boolean(layout.useEntityCalendar);
+    }
     elements.layoutKeepOrder.checked = layout.keepOrder;
     if (elements.groupKey) {
       elements.groupKey.value = layout.fieldGroup || "";

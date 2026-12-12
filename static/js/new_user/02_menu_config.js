@@ -63,6 +63,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
       rowSize: Number(option.row_size) || 0,
       fieldGroup: normalizeMenuKey(option.field_group),
       allowNegative: Boolean(option.allow_negative),
+      useEntityCalendar: Boolean(option.use_entity_calendar),
       openLink: Boolean(option.open_link),
       objectReadonly: Boolean(option.object_readonly),
       addButtonLabel: option.add_button_label || null,
@@ -96,6 +97,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
         ? optionMetaByKey.get(fieldMeta.fieldGroup).label
         : "",
       allowNegative: Boolean(fieldMeta.allowNegative),
+      useEntityCalendar: Boolean(fieldMeta.useEntityCalendar),
       openLink: Boolean(fieldMeta.openLink),
       objectReadonly: Boolean(fieldMeta.objectReadonly),
       addButtonLabel: fieldMeta.addButtonLabel || null,

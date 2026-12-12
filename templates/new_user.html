@@ -7,6 +7,7 @@
 {% block title %}{% if settings_edit_data %}Processo - {{ settings_edit_data.label }}{% else %}Painel do Utilizador{% endif %}{% endblock %}
 
 {% block head_extra %}
+<script>window.AppGenesisEntityWorkDays = {{ entity_work_days|default([])|tojson }};</script>
 <script src="/static/js/modules/navigation_reload_guard_v1.js?v={{ asset_version }}"></script>
 <link rel="stylesheet" href="/static/css/modules/admin_status_tables_v1.css?v={{ asset_version }}">
   {# new_user.css dividido por componente (Etapa 5c); a ordem e a cascata original. #}
@@ -20,6 +21,7 @@
   <link rel="stylesheet" href="/static/css/new_user/08_admin_forms_buttons.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/css/new_user/09_meu_perfil_extras.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/css/new_user/10_empresa_entity_layout.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/new_user/13_calendario_entidade_v1.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/css/new_user/11_process_lists_agenda.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/css/modules/process_shell_runtime_v1.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/css/modules/configurable_items_manager_v1.css?v={{ asset_version }}">
@@ -1916,6 +1918,7 @@
                         </div>
                         <div class="process-field-layout-flags-v1">
                           <label class="profile-custom-flag-control" data-layout-for="number"><input type="checkbox" name="layout_allow_negative" value="1" data-process-field-layout-allow-negative><span>Aceita valores negativos</span></label>
+                          <label class="profile-custom-flag-control" data-layout-for="date"><input type="checkbox" name="layout_use_entity_calendar" value="1" data-process-field-layout-use-entity-calendar><span>Seguir calendário da entidade (só dias de trabalho)</span></label>
                           <label class="profile-custom-flag-control" data-layout-for="flag"><input type="checkbox" name="layout_keep_order" value="1" data-process-field-layout-keep-order><span>Manter posição (não ir para o fim)</span></label>
                         </div>
                           </div>
@@ -2732,6 +2735,7 @@
   <script src="/static/js/new_user/03_home_user_menu.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/04_dynamic_process_lists.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/05_dynamic_process_quantity.js?v={{ asset_version }}"></script>
+  <script src="/static/js/new_user/05b_calendario_entidade_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/06_dynamic_process_card.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/07_navigation.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/08_meu_perfil.js?v={{ asset_version }}"></script>

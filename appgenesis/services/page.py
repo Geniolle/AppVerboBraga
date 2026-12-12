@@ -1339,6 +1339,7 @@ def get_page_data(
         "entity_permissions": permissions,
         "company_profile_data": company_profile_data,
         "company_organizational_data": company_organizational_data,
+        "entity_work_days": get_dados_organizativos_v1(session, selected_entity_id)["dias_de_culto"],
         "dias_de_culto_options": DIAS_DE_CULTO_OPTIONS,
         "current_user_can_manage_tenant_structure": bool(permissions.get("can_manage_tenant_structure", permissions.get("can_manage_all_entities", False))),
         "current_user_can_manage_all_entities": bool(permissions.get("can_manage_all_entities", False)),

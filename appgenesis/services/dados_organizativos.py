@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
@@ -14,6 +15,22 @@ def normalize_dias_de_culto_v1(raw_values: Any) -> list[str]:
     # Só valores da lista permitida; mantém a ordem da semana e remove duplicados.
     submitted = {str(value or "").strip() for value in (raw_values or [])}
     return [day for day in DIAS_DE_CULTO_OPTIONS if day in submitted]
+
+
+def date_allowed_by_entity_calendar_v1(work_days: Any, value: Any) -> bool:
+    # Sem dias de trabalho configurados nao ha limite. Data invalida nao passa.
+    days = normalize_dias_de_culto_v1(work_days)
+    if not days:
+        return True
+    if value is None:
+        return False
+    parsed = value if isinstance(value, date) else None
+    if parsed is None:
+        try:
+            parsed = date.fromisoformat(str(value).strip())
+        except ValueError:
+            return False
+    return DIAS_DE_CULTO_OPTIONS[parsed.weekday()] in days
 
 
 def get_dados_organizativos_v1(session: Any, entity_id: int) -> dict[str, Any]:

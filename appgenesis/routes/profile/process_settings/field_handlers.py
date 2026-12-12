@@ -43,6 +43,7 @@ def edit_sidebar_menu_process_fields_handler(
     layout_occupation: str = Form(""),
     layout_row_size: str = Form(""),
     layout_allow_negative: str = Form(""),
+    layout_use_entity_calendar: str = Form(""),
     layout_state_after: str = Form(""),
     layout_keep_order: str = Form(""),
     layout_auto_fill: str = Form(""),
@@ -193,6 +194,7 @@ def edit_sidebar_menu_process_fields_handler(
                     "row_size": layout_row_size,
                     "keep_order": layout_keep_order == "1",
                     "allow_negative": layout_allow_negative == "1",
+                    "use_entity_calendar": layout_use_entity_calendar == "1",
                     "auto_fill": layout_auto_fill,
                     "multiply_group_fields": layout_multiply_group_fields,
                     **(
