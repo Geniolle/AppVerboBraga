@@ -497,32 +497,32 @@ class ProcessTabConfig:
 
 
 # Cabecalho de Sessoes -> aba (tab key, card alvo). Nome e ordem da aba vem do cabecalho configurado.
-_SESSOES_HEADER_TAB_TARGETS_V1 = {
+_SESSOES_HEADER_TABS_V1_TARGETS = {
     "custom_sessao": ("sessoes", "#admin-sidebar-sections-card"),
     "custom_menu": ("contas", "#menu-subprocess-card-active"),
     "custom_departamentos": ("departamentos", "#departamentos-card"),
 }
 
-# Abas do Administrativo: cabecalho (chave) -> (tab key, card alvo, rotulo seed).
-# Seed = abas atuais; usado quando o menu administrativo nao tem cabecalhos configurados.
+# Abas do Administrativo: cabecalho configurado (chave interna) -> (tab key, card alvo).
+# Rotulo vem sempre da configuracao (cabecalho do menu administrativo); seed em administrativo_seed_v1.
 ADMINISTRATIVO_HEADER_TABS_V1 = {
-    "entidade": ("entidade", "#create-entity-card", "Entidade"),
-    "dados_empresa": ("dados_empresa", "#empresa-card", "Dados da empresa"),
-    "utilizador": ("utilizador", "#create-user-card", "Utilizador"),
-    "admin_sistema": ("admin_sistema", "#system-admins-card", "Administradores do sistema"),
-    "perfil_de_autorizacao": ("perfil_de_autorizacao", "#auth-profile-card", "Funções administrativas"),
-    "funcoes_administrativas": ("funcoes_administrativas", "#funcoes-administrativas-card", "Perfil de autorização"),
+    "custom_entidade": ("entidade", "#create-entity-card"),
+    "custom_dados_empresa": ("dados_empresa", "#empresa-card"),
+    "custom_utilizador": ("utilizador", "#create-user-card"),
+    "custom_admin_sistema": ("admin_sistema", "#system-admins-card"),
+    "custom_funcoes_administrativas": ("perfil_de_autorizacao", "#auth-profile-card"),
+    "custom_perfil_de_autorizacao": ("funcoes_administrativas", "#funcoes-administrativas-card"),
 }
+ADMINISTRATIVO_TAB_TARGETS_V1 = {tab: target for tab, target in ADMINISTRATIVO_HEADER_TABS_V1.values()}
 
 
 def administrativo_tab_target_v1(tab_key: str) -> str:
-    # Card alvo de uma aba do Administrativo (vazio se a aba nao existe na tabela).
-    entry = ADMINISTRATIVO_HEADER_TABS_V1.get(str(tab_key or "").strip().lower())
-    return entry[1] if entry else ""
+    # Card alvo de uma aba do Administrativo (vazio se a aba nao existe).
+    return ADMINISTRATIVO_TAB_TARGETS_V1.get(str(tab_key or "").strip().lower(), "")
 
 
 def _resolve_headers_tabs_v1(
-    menu_key: str, sidebar_menu_settings: list[dict[str, Any]], targets: dict[str, tuple[str, str, str]]
+    menu_key: str, sidebar_menu_settings: list[dict[str, Any]], targets: dict[str, tuple[str, str]]
 ) -> list[ProcessTabConfig]:
     for setting in sidebar_menu_settings:
         if not isinstance(setting, dict) or str(setting.get("key") or "").strip().lower() != menu_key:
@@ -532,30 +532,19 @@ def _resolve_headers_tabs_v1(
             if not isinstance(field, dict) or str(field.get("field_type") or "").strip().lower() != "header":
                 continue
             target = targets.get(str(field.get("key") or "").strip().lower())
-            if target:
-                label = str(field.get("label") or "").strip() or target[2]
+            label = str(field.get("label") or "").strip()
+            if target and label:
                 tabs.append(ProcessTabConfig(target[0], label, target[1], "custom"))
         return tabs
     return []
 
 
 def _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
-    tabs = _resolve_headers_tabs_v1(
-        "sessoes",
-        sidebar_menu_settings,
-        {key: (tab, target, "") for key, (tab, target) in _SESSOES_HEADER_TAB_TARGETS_V1.items()},
-    )
-    return tabs
+    return _resolve_headers_tabs_v1("sessoes", sidebar_menu_settings, _SESSOES_HEADER_TABS_V1_TARGETS)
 
 
 def _resolve_administrativo_tabs_v1(sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
-    header_tabs = _resolve_headers_tabs_v1("administrativo", sidebar_menu_settings, ADMINISTRATIVO_HEADER_TABS_V1)
-    if header_tabs:
-        return header_tabs
-    return [
-        ProcessTabConfig(tab, label, target, "custom")
-        for tab, target, label in ADMINISTRATIVO_HEADER_TABS_V1.values()
-    ]
+    return _resolve_headers_tabs_v1("administrativo", sidebar_menu_settings, ADMINISTRATIVO_HEADER_TABS_V1)
 
 
 def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:

@@ -42,7 +42,7 @@ from appgenesis.services.auth_profile_entity_scope import (
     lock_visibility_scope_field_v1,
 )
 from appgenesis.services.process_tabs import (
-    ADMINISTRATIVO_HEADER_TABS_V1,
+    ADMINISTRATIVO_TAB_TARGETS_V1,
     administrativo_tab_target_v1,
     resolve_process_tabs_v1,
 )
@@ -613,7 +613,7 @@ def new_user_page(
         if resolved_admin_tab not in {"contas", "sessoes", "departamentos"}:
             resolved_admin_tab = "contas"
     else:
-        if resolved_admin_tab not in {"contas", "definicoes", "sessoes"} | set(ADMINISTRATIVO_HEADER_TABS_V1):
+        if resolved_admin_tab not in {"contas", "definicoes", "sessoes"} | set(ADMINISTRATIVO_TAB_TARGETS_V1):
             resolved_admin_tab = "entidade"
         if resolved_admin_tab == "definicoes":
             resolved_admin_tab = "contas"

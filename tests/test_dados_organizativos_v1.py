@@ -65,8 +65,9 @@ def test_normalize_handles_empty_and_none():
 
 def test_normalize_ignores_unknown_keys_and_bad_types():
     config = do.normalize_dados_empresa_config_v1({"dias": "lixo", "calendario": 3, "dados_organizativos": None})
-    assert config["calendario"]["pergunta"] == "Quer ativar o calendário de trabalho?"
-    assert config["dados_organizativos"]["rotulo"] == "Dados organizativos"
+    # Rotulos nao tem valor no codigo: vem sempre da configuracao gravada (seed na migracao).
+    assert config["calendario"]["pergunta"] == ""
+    assert config["dados_organizativos"]["rotulo"] == ""
     assert len(config["dias"]) == 7
 
 
@@ -183,9 +184,9 @@ def test_hidden_and_reordered_groups_follow_config():
     assert [(g["chave"], g["rotulo"]) for g in grupos] == [("dados_morada", "Morada"), ("dados_organizativos", "Org")]
 
 
-def test_empty_group_label_falls_back_to_seed_label():
+def test_empty_group_label_has_no_code_fallback():
     config = do.normalize_dados_empresa_config_v1({"dados_morada": {"rotulo": "  "}})
-    assert config["dados_morada"]["rotulo"] == "Dados de morada"
+    assert config["dados_morada"]["rotulo"] == ""
 
 
 def test_hidden_organizativos_block_disables_calendar_limit():
@@ -219,7 +220,7 @@ def test_parse_form_hides_day_and_keeps_fixed_keys():
     )
     config = do.parse_dados_empresa_config_form_v1(form)
     assert config["dados_empresa"]["rotulo"] == "Empresa"
-    assert config["dados_morada"]["rotulo"] == "Dados de morada"  # vazio -> rotulo inicial
+    assert config["dados_morada"]["rotulo"] == ""  # vazio nao tem fallback no codigo
     assert config["dados_morada"]["visivel"] is False
     assert config["dados_morada"]["ordem"] == 2  # ordem invalida -> padrao
     dias = {dia["chave"]: dia for dia in config["dias"]}

@@ -38,20 +38,16 @@ DADOS_EMPRESA_GRUPOS_CHAVES_V1 = tuple(chave for chave, _rotulo in DADOS_EMPRESA
 
 
 def default_dados_empresa_config_v1() -> dict[str, Any]:
-    # Valores iniciais: so usados quando a entidade ainda nao tem configuracao gravada.
+    # Estrutura fixa (chaves, ordem inicial). Rotulos vem sempre da configuracao gravada
+    # (seed em administrativo_seed_v1 na migracao dadosempresa01 e na criacao do menu).
     return {
-        "dados_empresa": {"rotulo": "Dados da empresa", "visivel": True, "ordem": 1},
-        "dados_morada": {"rotulo": "Dados de morada", "visivel": True, "ordem": 2},
-        "dados_organizativos": {"rotulo": "Dados organizativos", "visivel": True, "ordem": 3},
-        "calendario": {
-            "pergunta": "Quer ativar o calendário de trabalho?",
-            "dias_titulo": "Dias de trabalho",
-            "visivel": True,
-            "ordem": 1,
-        },
+        "dados_empresa": {"rotulo": "", "visivel": True, "ordem": 1},
+        "dados_morada": {"rotulo": "", "visivel": True, "ordem": 2},
+        "dados_organizativos": {"rotulo": "", "visivel": True, "ordem": 3},
+        "calendario": {"pergunta": "", "dias_titulo": "", "visivel": True, "ordem": 1},
         "dias": [
-            {"chave": chave, "rotulo": rotulo, "visivel": True, "ordem": indice + 1}
-            for indice, (chave, _weekday, rotulo) in enumerate(DIAS_DE_CULTO_ESTRUTURA)
+            {"chave": chave, "rotulo": "", "visivel": True, "ordem": indice + 1}
+            for indice, (chave, _weekday, _rotulo) in enumerate(DIAS_DE_CULTO_ESTRUTURA)
         ],
     }
 
@@ -72,15 +68,15 @@ def normalize_dados_empresa_config_v1(raw: Any) -> dict[str, Any]:
     for chave in DADOS_EMPRESA_GRUPOS_CHAVES_V1:
         bloco = source.get(chave) if isinstance(source.get(chave), dict) else {}
         base[chave] = {
-            "rotulo": str(bloco.get("rotulo", base[chave]["rotulo"])).strip() or base[chave]["rotulo"],
+            "rotulo": str(bloco.get("rotulo", "")).strip(),
             "visivel": _as_bool(bloco.get("visivel"), True),
             "ordem": _as_int(bloco.get("ordem"), base[chave]["ordem"]),
         }
 
     calendario = source.get("calendario") if isinstance(source.get("calendario"), dict) else {}
     base["calendario"] = {
-        "pergunta": str(calendario.get("pergunta", base["calendario"]["pergunta"])).strip(),
-        "dias_titulo": str(calendario.get("dias_titulo", base["calendario"]["dias_titulo"])).strip(),
+        "pergunta": str(calendario.get("pergunta", "")).strip(),
+        "dias_titulo": str(calendario.get("dias_titulo", "")).strip(),
         "visivel": _as_bool(calendario.get("visivel"), True),
         "ordem": _as_int(calendario.get("ordem"), base["calendario"]["ordem"]),
     }
@@ -91,12 +87,12 @@ def normalize_dados_empresa_config_v1(raw: Any) -> dict[str, Any]:
         if isinstance(item, dict) and str(item.get("chave")) in DIAS_CHAVES_V1
     }
     dias: list[dict[str, Any]] = []
-    for indice, (chave, _weekday, rotulo_inicial) in enumerate(DIAS_DE_CULTO_ESTRUTURA):
+    for indice, (chave, _weekday, _rotulo) in enumerate(DIAS_DE_CULTO_ESTRUTURA):
         item = dias_raw.get(chave, {})
         dias.append(
             {
                 "chave": chave,
-                "rotulo": str(item.get("rotulo", rotulo_inicial)).strip() or rotulo_inicial,
+                "rotulo": str(item.get("rotulo", "")).strip(),
                 "visivel": _as_bool(item.get("visivel"), True),
                 "ordem": _as_int(item.get("ordem"), indice + 1),
             }
@@ -230,24 +226,24 @@ def parse_dados_empresa_config_form_v1(form: Any) -> dict[str, Any]:
     raw: dict[str, Any] = {}
     for chave in DADOS_EMPRESA_GRUPOS_CHAVES_V1:
         raw[chave] = {
-            "rotulo": _text(f"grupo_{chave}_rotulo", base[chave]["rotulo"]),
+            "rotulo": _text(f"grupo_{chave}_rotulo", ""),
             "visivel": form.get(f"grupo_{chave}_visivel") == "1",
             "ordem": _int_from_form(form.get(f"grupo_{chave}_ordem"), base[chave]["ordem"]),
         }
     raw["calendario"] = {
-        "pergunta": _text("calendario_pergunta", base["calendario"]["pergunta"]),
-        "dias_titulo": _text("calendario_dias_titulo", base["calendario"]["dias_titulo"]),
+        "pergunta": _text("calendario_pergunta", ""),
+        "dias_titulo": _text("calendario_dias_titulo", ""),
         "visivel": True,
         "ordem": base["calendario"]["ordem"],
     }
     raw["dias"] = [
         {
             "chave": chave,
-            "rotulo": _text(f"dia_{chave}_rotulo", rotulo_inicial),
+            "rotulo": _text(f"dia_{chave}_rotulo", ""),
             "visivel": form.get(f"dia_{chave}_visivel") == "1",
             "ordem": _int_from_form(form.get(f"dia_{chave}_ordem"), indice + 1),
         }
-        for indice, (chave, _weekday, rotulo_inicial) in enumerate(DIAS_DE_CULTO_ESTRUTURA)
+        for indice, (chave, _weekday, _rotulo) in enumerate(DIAS_DE_CULTO_ESTRUTURA)
     ]
     return normalize_dados_empresa_config_v1(raw)
 
