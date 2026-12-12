@@ -85,19 +85,14 @@
   align-items: center;
   justify-content: space-between;
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0;
   cursor: pointer;
   user-select: none;
   font-size: 14px;
   font-weight: 600;
   color: #313845;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #fff;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-.entity-calendar-toggle-field-v1 .profile-custom-flag-control:hover {
-  background: #f3f6fb;
+  border: 0;
+  background: none;
 }
 .entity-calendar-toggle-field-v1 .profile-custom-flag-control span {
   flex: 1 1 auto;
