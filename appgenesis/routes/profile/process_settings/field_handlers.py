@@ -49,6 +49,7 @@ def edit_sidebar_menu_process_fields_handler(
     layout_field_group: str | None = Form(None),
     layout_list_column: str | None = Form(None),
     layout_multiply_group_fields: list[str] = Form(default=[]),
+    layout_multiply_quantity_field: str | None = Form(None),
 ) -> RedirectResponse | JSONResponse:
     clean_menu_key = resolve_menu_key_alias(menu_key)
     # Gravacao AJAX (JS): responde JSON, sem redirect nem recarregamento da pagina.
@@ -194,6 +195,11 @@ def edit_sidebar_menu_process_fields_handler(
                     "allow_negative": layout_allow_negative == "1",
                     "auto_fill": layout_auto_fill,
                     "multiply_group_fields": layout_multiply_group_fields,
+                    **(
+                        {"multiply_quantity_field": layout_multiply_quantity_field}
+                        if isinstance(layout_multiply_quantity_field, str)
+                        else {}
+                    ),
                     # Sem o campo no pedido (editor antigo) preserva o grupo gravado.
                     **({"field_group": layout_field_group} if isinstance(layout_field_group, str) else {}),
                     **({"list_column": layout_list_column == "1"} if isinstance(layout_list_column, str) else {}),

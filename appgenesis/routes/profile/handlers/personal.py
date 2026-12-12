@@ -11,6 +11,10 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.exc import IntegrityError
+from appgenesis.services.process_settings.multiply_link import (
+    apply_multiply_quantity_link_v1,
+    multiply_quantity_blocked_message_v1,
+)
 from appgenesis.db.session import SessionLocal
 from appgenesis.domains.meu_perfil.use_cases import (
     UpdateWhatsappVerificationFailure,
@@ -623,6 +627,33 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
 
                 if clean_item:
                     cleaned_quantity_items.append(clean_item)
+
+            # Campo de quantidade: o numero manda no numero de linhas (oculto por regra = sem ligacao).
+            quantity_key = str(quantity_rule.get("quantity_field_key") or "")
+            if quantity_key in custom_field_meta and quantity_key in active_custom_keys_set:
+                stored_items = parse_menu_process_quantity_values(existing_quantity_values.get(storage_key))
+                field_name = f"custom_field__{quantity_key}"
+                old_value = existing_profile_fields.get(quantity_key)
+                cleaned_quantity_items, blocked = apply_multiply_quantity_link_v1(
+                    cleaned_quantity_items,
+                    stored_items,
+                    submitted_form.get(field_name) if field_name in submitted_form else old_value,
+                    old_value,
+                    max_quantity_items,
+                )
+                if blocked:
+                    return RedirectResponse(
+                        url=_build_post_save_redirect_url_v6(
+                            submitted_form,
+                            profile_error=multiply_quantity_blocked_message_v1(
+                                option_labels_by_key.get(quantity_key) or quantity_key,
+                                str(quantity_rule.get("label") or rule_key),
+                                len(stored_items),
+                            ),
+                            profile_tab="pessoal",
+                        ),
+                        status_code=status.HTTP_303_SEE_OTHER,
+                    )
 
             serialized_quantity_items = serialize_menu_process_quantity_values(
                 cleaned_quantity_items

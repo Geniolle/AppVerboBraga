@@ -207,6 +207,23 @@
     });
   }
 
+  // Campo de quantidade do Multiplicar: o numero indicado nele manda no numero de linhas.
+  function campoQuantidadeMultiplicarV1(elements) {
+    return elements.layoutWrap.querySelector("[name='layout_multiply_quantity_field']");
+  }
+
+  function sincronizarQuantidadeMultiplicarV1(elements, entry) {
+    const selectEl = campoQuantidadeMultiplicarV1(elements);
+    if (!selectEl) {
+      return;
+    }
+    selectEl.closest("[data-process-field-layout-multiply-quantity]").style.display =
+      elements.layoutOccupation.value === "multiply" ? "" : "none";
+    if (entry) {
+      selectEl.value = String(entry.multiply_quantity_field || "");
+    }
+  }
+
   // Restaura os campos marcados do grupo (sem filtrar por cabecalho: o campo ainda nao foi reselecionado).
   function restaurarGrupoMultiplicarV1(elements, selectedKeys) {
     const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
@@ -264,9 +281,11 @@
       elements.layoutOccupation.dataset.grupoMultiplicarV1 = "1";
       elements.layoutOccupation.addEventListener("change", function () {
         sincronizarGrupoMultiplicarV1(elements, null);
+        sincronizarQuantidadeMultiplicarV1(elements, null);
       });
     }
     sincronizarGrupoMultiplicarV1(elements, entry);
+    sincronizarQuantidadeMultiplicarV1(elements, entry);
   }
 
   function capturarLayoutV7(elements) {
@@ -279,7 +298,8 @@
       keepOrder: elements.layoutKeepOrder.checked,
       fieldGroup: elements.groupKey ? elements.groupKey.value : "",
       listColumn: elements.listColumn ? elements.listColumn.value : "",
-      multiplyGroup: lerGrupoMultiplicarV1(elements)
+      multiplyGroup: lerGrupoMultiplicarV1(elements),
+      multiplyQuantity: campoQuantidadeMultiplicarV1(elements) ? campoQuantidadeMultiplicarV1(elements).value : ""
     };
   }
 
@@ -304,6 +324,9 @@
       elements.listColumn.value = layout.listColumn || "0";
     }
     restaurarGrupoMultiplicarV1(elements, layout.multiplyGroup || []);
+    if (campoQuantidadeMultiplicarV1(elements)) {
+      campoQuantidadeMultiplicarV1(elements).value = layout.multiplyQuantity || "";
+    }
   }
 
   function elementosMinimosValidos_v7(elements) {

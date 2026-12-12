@@ -300,7 +300,14 @@ function applySubsequentToNewMultiplyHostsV1() {
         setting.process_subsequent_rules || setting.process_subsequent_fields || setting.process_subsequent || []
       ).map((subsequentRule) => subsequentRule.targetField)
     );
-    const requiresFirstRow = isMultiplyRule && rule.repeatedFieldKeys.some((fieldKey) => subsequentTargets.has(fieldKey));
+    // Campo de quantidade ligado: o numero indicado manda no numero de linhas (sem + nem -).
+    const linkedControl = isMultiplyRule && rule.quantityFieldKey
+      ? getFormControlByNameQuantityV1(form, resolveQuantityControlNameV1(rule.quantityFieldKey))
+      : null;
+    // Linhas ja escritas: ficam em memoria enquanto se reescreve o numero.
+    let linkedItems = null;
+    const requiresFirstRow = !linkedControl && isMultiplyRule
+      && rule.repeatedFieldKeys.some((fieldKey) => subsequentTargets.has(fieldKey));
 
     const quantityFieldWrapper = quantityControl ? (quantityControl.closest(".field") || quantityControl.parentElement) : null;
     const personalGrid = (quantityControl && quantityControl.closest(".personal-grid")) || form.querySelector(".personal-grid") || form;
@@ -350,7 +357,12 @@ function applySubsequentToNewMultiplyHostsV1() {
         existingItems = [{}];
       }
       let count = 0;
-      if (isMultiplyRule) {
+      if (linkedControl) {
+        const typedItems = linkedItems ? JSON.parse(payloadInput.value || "[]") : existingItems;
+        linkedItems = mergeLinkedMultiplyItemsV1(typedItems, linkedItems);
+        existingItems = linkedItems;
+        count = linkedMultiplyCountV1(linkedControl.value, rule.maxItems);
+      } else if (isMultiplyRule) {
         count = Math.min(existingItems.length, rule.maxItems);
       } else {
         const requestedCount = parseQuantityCountV1(quantityControl.value, rule.maxItems);
@@ -370,7 +382,10 @@ function applySubsequentToNewMultiplyHostsV1() {
         if (isMultiplyRule) {
           const emptyEl = document.createElement("p");
           emptyEl.className = "empty profile-quantity-items-wrap-v1";
-          emptyEl.textContent = "Nenhum item registado. Use + para adicionar.";
+          const quantityMeta = fieldMetaMap.get(rule.quantityFieldKey);
+          emptyEl.textContent = linkedControl
+            ? "Preencha \"" + ((quantityMeta && quantityMeta.label) || "quantidade") + "\" para criar as linhas."
+            : "Nenhum item registado. Use + para adicionar.";
           host.appendChild(emptyEl);
         }
         payloadInput.value = "[]";
@@ -395,6 +410,10 @@ function applySubsequentToNewMultiplyHostsV1() {
         if (isMultiplyRule) {
           rowEl.className = "dynamic-process-row-v1 dynamic-process-quantity-item-edit";
           rowEl.style.gridTemplateColumns = "repeat(" + Math.max(rowFieldMetas.length, 1) + ", minmax(0, 1fr)) 36px";
+          if (linkedControl) {
+            // Sem botao "-": nao reservar a coluna dele.
+            rowEl.style.gridTemplateColumns = "repeat(" + Math.max(rowFieldMetas.length, 1) + ", minmax(0, 1fr))";
+          }
 
           rowFieldMetas.forEach((entry) => {
             const fieldMeta = entry.fieldMeta;
@@ -427,7 +446,9 @@ function applySubsequentToNewMultiplyHostsV1() {
           removeItemEl.addEventListener("click", function () { changeCount(-1, itemIndex); });
           // A 1.a linha obrigatoria nao se remove.
           removeItemEl.hidden = requiresFirstRow && count === 1;
-          rowEl.appendChild(removeItemEl);
+          if (!linkedControl) {
+            rowEl.appendChild(removeItemEl);
+          }
         }
         wrapper.appendChild(rowEl);
       }
@@ -462,7 +483,14 @@ function applySubsequentToNewMultiplyHostsV1() {
       renderQuantityBlocksV1();
     };
 
-    if (isMultiplyRule) {
+    if (linkedControl) {
+      linkedControl.addEventListener("input", renderQuantityBlocksV1);
+      linkedControl.addEventListener("change", renderQuantityBlocksV1);
+      form.addEventListener("reset", function () {
+        linkedItems = null;
+        window.setTimeout(renderQuantityBlocksV1, 0);
+      });
+    } else if (isMultiplyRule) {
       const toolbarEl = document.createElement("div");
       toolbarEl.className = "dynamic-process-quantity-multiply-toolbar";
       multiplyPlusEl = document.createElement("button");
