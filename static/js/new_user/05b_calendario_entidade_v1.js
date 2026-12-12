@@ -131,8 +131,18 @@ function attachEntityCalendarPickerV1(inputEl, workDays) {
   // Sem o picker nativo: o input nao recebe o clique (CSS pointer-events), o clique vai ao contentor.
   inputEl.classList.add("entity-calendar-input-v1");
   inputEl.tabIndex = -1;
-  const host = inputEl.parentElement || inputEl;
-  host.addEventListener("click", open);
+  // O contentor ainda nao existe quando o input e criado: o clique e lido no documento, ja com o contentor montado.
+  const onDocumentClick = (event) => {
+    if (!inputEl.isConnected) {
+      document.removeEventListener("click", onDocumentClick, true);
+      return;
+    }
+    const host = inputEl.parentElement;
+    if (host && host.contains(event.target)) {
+      open();
+    }
+  };
+  document.addEventListener("click", onDocumentClick, true);
   inputEl.addEventListener("focus", open);
   inputEl.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
