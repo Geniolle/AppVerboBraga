@@ -23,7 +23,11 @@ from appgenesis.routes.webhooks import router as webhook_router
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="AppGenesis User Admin")
+    production = is_production()
+    app = FastAPI(
+        title="AppGenesis User Admin",
+        openapi_url=None if production else "/openapi.json",
+    )
     app.mount("/static", StaticFiles(directory=str(settings.STATIC_DIR)), name="static")
 
     from starlette.middleware.base import BaseHTTPMiddleware
@@ -36,7 +40,7 @@ def create_app() -> FastAPI:
         SessionMiddleware,
         secret_key=settings.APP_SECRET_KEY,
         same_site="lax",
-        https_only=is_production(),
+        https_only=production,
     )
 
     @app.get("/health")
