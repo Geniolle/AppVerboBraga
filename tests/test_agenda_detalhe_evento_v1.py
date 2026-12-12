@@ -39,3 +39,9 @@ def test_landing_tem_dialogo_de_detalhe_do_evento():
     html = TestClient(create_app()).get("/").text
     assert 'id="evento-detalhe"' in html
     assert 'id="evento-detalhe-fechar"' in html
+
+
+def test_cartao_tem_botao_saiba_mais():
+    html = (RAIZ / "templates" / "landing.html").read_text(encoding="utf-8")
+    assert "vb-evento-saiba-mais" in html
+    assert "'Saiba mais'" in html
