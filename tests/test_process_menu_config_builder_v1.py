@@ -48,7 +48,7 @@ def test_process_menu_config_builder_module_exposes_expected_symbols() -> None:
     assert "buildStructuredProcessMenuItemsV1" in module_text
     assert "mergeDynamicProcessMenus" in module_text
     assert "ensureAuthorizationProfileMenuConfig" in module_text
-    assert 'title: "Perfil de autorização"' in module_text
+    assert 'title: "Perfil de autorização"' not in module_text
     assert 'target: "#dynamic-process-card"' in module_text
 
 

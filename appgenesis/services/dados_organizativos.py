@@ -91,6 +91,7 @@ def default_dados_empresa_config_v1() -> dict[str, Any]:
             for indice, (chave, _weekday, _rotulo) in enumerate(DIAS_DE_CULTO_ESTRUTURA)
         ],
         "campos": _normalize_campos_v1(None),
+        "titulo": "",
     }
 
 
@@ -141,6 +142,7 @@ def normalize_dados_empresa_config_v1(raw: Any) -> dict[str, Any]:
         )
     base["dias"] = sorted(dias, key=lambda dia: dia["ordem"])
     base["campos"] = _normalize_campos_v1(source.get("campos"))
+    base["titulo"] = str(source.get("titulo", "")).strip()
     return base
 
 
@@ -297,6 +299,7 @@ def parse_dados_empresa_config_form_v1(form: Any) -> dict[str, Any]:
         }
         for indice, (chave, _grupo, _atributos) in enumerate(ENTIDADE_CAMPOS_V1)
     ]
+    raw["titulo"] = _text("titulo", "")
     return normalize_dados_empresa_config_v1(raw)
 
 

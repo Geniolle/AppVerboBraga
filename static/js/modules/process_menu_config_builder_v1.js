@@ -489,7 +489,7 @@
     }
 
     menuConfig.perfil_de_autorizacao = {
-      title: "Perfil de autorização",
+      title: (buildAuthorizationProfileItemsV1()[0] || {}).label || "",
       singleView: true,
       items: [
         ...buildAuthorizationProfileItemsV1()

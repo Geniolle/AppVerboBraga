@@ -456,11 +456,11 @@
         <section id="empresa-card" class="card entity-panel-card" data-menu-scope="administrativo,empresa"{% if initial_menu != 'empresa' and (initial_menu != 'administrativo' or initial_menu_target != '#empresa-card') %}style="display: none;"{% endif %}>
           {% if company_profile_data %}
           <div class="profile-card-header">
-            <h2>Perfil institucional da entidade</h2>
+            <h2>{{ dados_empresa_config.titulo }}</h2>
             <button type="button" class="profile-edit-toggle profile-edit-icon-v1" data-edit-target="empresa-card" aria-label="Editar" title="Editar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
           </div>
           {% else %}
-          <h2>Perfil institucional da entidade</h2>
+          <h2>{{ dados_empresa_config.titulo }}</h2>
           {% endif %}
           {% if entity_error and initial_menu == "administrativo" and initial_menu_target == "#empresa-card" %}
             <div class="alert error">{{ entity_error }}</div>
@@ -1744,6 +1744,10 @@
                     <label>Ordem <input type="number" name="dia_{{ dia.chave }}_ordem" min="1" value="{{ dia.ordem }}"></label>
                   </div>
                   {% endfor %}
+                </div>
+                <div class="field">
+                  <label>Título do cartão</label>
+                  <input name="titulo" maxlength="80" required value="{{ dados_empresa_config.titulo }}">
                 </div>
                 <h3>Campos da entidade</h3>
                 <div class="field-grid-v1">
