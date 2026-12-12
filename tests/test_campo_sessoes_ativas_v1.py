@@ -86,11 +86,12 @@ def test_menu_origin_filter_script_is_wired_into_page():
 
 
 def test_tab_options_include_all_headers_option_per_menu_with_tabs():
+    from tests.test_administrativo_seed_v1 import seeded_admin_setting
     from appgenesis.services.profile import resolve_active_tab_options_v1
 
     options = resolve_active_tab_options_v1(
         [
-            {"key": "administrativo", "label": "Administrativo", "is_active": True, "is_deleted": False, "sidebar_section_key": "sistema"},
+            {"key": "administrativo", "label": "Administrativo", "is_active": True, "is_deleted": False, "sidebar_section_key": "sistema", "process_additional_fields": seeded_admin_setting()["process_additional_fields"]},
         ]
     )
     values = [option["value"] for option in options]

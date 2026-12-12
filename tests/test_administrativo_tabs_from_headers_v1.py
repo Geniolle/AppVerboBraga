@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from appgenesis.services.process_tabs import administrativo_tab_target_v1, resolve_process_tabs_v1
+from tests.test_administrativo_seed_v1 import seeded_admin_setting
 
 
 def _admin_setting(headers):
@@ -13,8 +14,8 @@ def _admin_setting(headers):
     }
 
 
-def test_administrativo_seed_tabs_without_configuration():
-    tabs = resolve_process_tabs_v1("administrativo", [])
+def test_administrativo_seeded_tabs_match_seed_labels():
+    tabs = resolve_process_tabs_v1("administrativo", [seeded_admin_setting()])
     assert [(t.key, t.label, t.target) for t in tabs] == [
         ("entidade", "Entidade", "#create-entity-card"),
         ("dados_empresa", "Dados da empresa", "#empresa-card"),
@@ -28,7 +29,7 @@ def test_administrativo_seed_tabs_without_configuration():
 def test_administrativo_tabs_follow_configured_headers_order_and_label():
     tabs = resolve_process_tabs_v1(
         "administrativo",
-        [_admin_setting([("dados_empresa", "Empresa"), ("entidade", "Entidade"), ("chave_desconhecida", "X")])],
+        [_admin_setting([("custom_dados_empresa", "Empresa"), ("custom_entidade", "Entidade"), ("chave_desconhecida", "X")])],
     )
     assert [(t.key, t.label, t.target) for t in tabs] == [
         ("dados_empresa", "Empresa", "#empresa-card"),
@@ -36,9 +37,9 @@ def test_administrativo_tabs_follow_configured_headers_order_and_label():
     ]
 
 
-def test_administrativo_header_without_label_uses_seed_label():
-    tabs = resolve_process_tabs_v1("administrativo", [_admin_setting([("utilizador", "")])])
-    assert [(t.key, t.label) for t in tabs] == [("utilizador", "Utilizador")]
+def test_administrativo_header_without_label_is_not_shown():
+    tabs = resolve_process_tabs_v1("administrativo", [_admin_setting([("custom_utilizador", "")])])
+    assert tabs == []
 
 
 def test_administrativo_tab_target_lookup():

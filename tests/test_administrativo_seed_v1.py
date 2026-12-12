@@ -37,3 +37,16 @@ def test_admin_tabs_come_from_configured_headers_with_configured_labels():
 
 def test_admin_tabs_without_config_have_no_code_labels():
     assert resolve_process_tabs_v1("administrativo", []) == []
+
+
+def seeded_admin_setting():
+    # Configuracao do menu administrativo como o builder entrega (seed aplicado).
+    from appgenesis.services.administrativo_seed_v1 import ADMINISTRATIVO_SEED_HEADERS_V1
+
+    return {
+        "key": "administrativo",
+        "label": "Administrativo",
+        "process_additional_fields": [
+            {"key": key, "label": label, "field_type": "header"} for key, label in ADMINISTRATIVO_SEED_HEADERS_V1
+        ],
+    }

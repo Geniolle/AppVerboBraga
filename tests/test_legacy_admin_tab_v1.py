@@ -6,6 +6,7 @@ from appgenesis.admin_subprocesses.registry import (
     UTILIZADOR_CONFIG,
 )
 from appgenesis.services.process_tabs import resolve_process_tabs_v1
+from tests.test_administrativo_seed_v1 import seeded_admin_setting
 from appgenesis.use_cases.users.create_user import normalize_create_user_input_v1
 
 
@@ -35,7 +36,7 @@ def test_legacy_admin_form_forces_legado_profile():
 
 
 def test_owner_tab_listed_for_administrativo():
-    keys = [t.key for t in resolve_process_tabs_v1("administrativo", [])]
+    keys = [t.key for t in resolve_process_tabs_v1("administrativo", [seeded_admin_setting()])]
     assert LEGACY_ADMIN_TAB_KEY in keys
     assert keys.index(LEGACY_ADMIN_TAB_KEY) == keys.index("utilizador") + 1
 

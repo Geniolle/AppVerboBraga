@@ -1,7 +1,7 @@
 """seed editavel do menu administrativo: cabecalhos de aba e configuracao de Dados da empresa
 
 Revision ID: dadosempresa01
-Revises: mtfase0_12
+Revises: auth_attempt_buckets01
 
 Dados (nao estrutura): para cada linha do menu administrativo, acrescenta os cabecalhos
 de aba que faltam e a configuracao dados_empresa_config quando ainda nao existe.
@@ -18,7 +18,7 @@ from sqlalchemy import text
 from appgenesis.services.administrativo_seed_v1 import apply_administrativo_seed_v1
 
 revision: str = "dadosempresa01"
-down_revision: Union[str, Sequence[str], None] = "mtfase0_12"
+down_revision: Union[str, Sequence[str], None] = "auth_attempt_buckets01"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
