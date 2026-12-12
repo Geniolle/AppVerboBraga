@@ -6,20 +6,17 @@ import json
 from dataclasses import replace
 from unittest.mock import patch
 
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import appgenesis.domains.webhooks.use_cases as use_cases
 import appgenesis.routes.webhooks.receive_handler as receive_module
-from appgenesis.routes.webhooks.router import router
+from appgenesis.app import create_app
 
 BODY = json.dumps({"entry": []}).encode()
 
 
 def _client():
-    app = FastAPI()
-    app.include_router(router)
-    return TestClient(app)
+    return TestClient(create_app())
 
 
 def _sign(secret: str, body: bytes) -> str:

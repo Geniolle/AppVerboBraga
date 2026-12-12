@@ -16,9 +16,10 @@ from appgenesis.domains.auth.use_cases import (
     execute_signup,
 )
 from appgenesis.services.auth import render_login
+from appgenesis.services.auth_attempts import reserve_auth_attempt
 from appgenesis.web.templates import templates
 from appgenesis.services.i18n import persist_user_language_after_auth, persist_user_language_selection
-from appgenesis.services.session import get_entity_context_for_user, set_session_entity_context
+from appgenesis.services.session import get_entity_context_for_user, set_authenticated_session, set_session_entity_context
 from appgenesis.shared.results import RedirectOutcome
 
 from appgenesis.routes.auth.router import router
@@ -34,9 +35,24 @@ def login_v1(
     form = LoginFormInput(email=email, password=password, entity_id=entity_id, login_mode=login_mode)
 
     with SessionLocal() as session:
+        reservation = reserve_auth_attempt(session, request, "login", email)
+        retry_after = reservation.retry_after
+        if retry_after is not None:
+            response = render_login(
+                request,
+                error="Demasiadas tentativas. Aguarde antes de tentar novamente.",
+                email=email.strip().lower(),
+                mode="admin" if login_mode.strip().lower() == "admin" else "login",
+                login_data={"entity_id": entity_id},
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+            response.headers["Retry-After"] = str(retry_after)
+            response.headers["Cache-Control"] = "no-store"
+            return response
         result = execute_login(session, request, form)
 
         if isinstance(result, RedirectOutcome):
+            reservation.release_account(session)
             return RedirectResponse(url=result.url, status_code=result.status_code)
 
         if isinstance(result, LoginFailure):
@@ -50,6 +66,7 @@ def login_v1(
             )
 
         if isinstance(result, LoginChoiceRequired):
+            reservation.release_account(session)
             return templates.TemplateResponse(
                 request,
                 "login_entity_choice.html",
@@ -57,7 +74,9 @@ def login_v1(
             )
 
         assert isinstance(result, LoginSuccess)
-        return _finish_login(request, session, result)
+        response = _finish_login(request, session, result)
+        reservation.release_account(session)
+        return response
 
 
 @router.post("/login/choose-entity", response_class=HTMLResponse)
@@ -86,6 +105,7 @@ def login_choose_entity_v1(
 
 def _finish_login(request: Request, session, result: LoginSuccess) -> RedirectResponse:
     response = RedirectResponse(url="/users/new", status_code=status.HTTP_303_SEE_OTHER)
+    set_authenticated_session(request, result.user, result.user_full_name, result.entity_credential)
     resolved_language, should_commit_language = persist_user_language_after_auth(
         request,
         response,
@@ -94,13 +114,6 @@ def _finish_login(request: Request, session, result: LoginSuccess) -> RedirectRe
     if should_commit_language:
         session.commit()
 
-    request.session["user_id"] = result.user.id
-    request.session["user_name"] = result.user_full_name
-    request.session["user_email"] = result.user.login_email
-    if result.entity_user_id is not None:
-        request.session["entity_user_id"] = int(result.entity_user_id)
-    else:
-        request.session.pop("entity_user_id", None)
     set_session_entity_context(request, result.selected_entity_context)
     return response
 
@@ -144,9 +157,7 @@ def signup(
         response = RedirectResponse(url="/users/new", status_code=status.HTTP_303_SEE_OTHER)
         persist_user_language_selection(request, response, result.resolved_language)
 
-        request.session["user_id"] = result.user.id
-        request.session["user_name"] = result.clean_full_name
-        request.session["user_email"] = result.clean_email
+        set_authenticated_session(request, result.user, result.clean_full_name)
         set_session_entity_context(
             request,
             get_entity_context_for_user(

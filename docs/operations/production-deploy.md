@@ -78,6 +78,20 @@ sudo systemctl daemon-reload && sudo systemctl enable --now appgenesis-backup-di
 - Correr já: `sudo systemctl start appgenesis-backup-diario.service`.
 - Restaurar (destrutivo): fazer antes um backup do estado atual, parar `web`, recriar `app_igreja` vazia e depois `zcat <ficheiro>.sql.gz | sudo docker exec -i appverbobraga-db-prod psql -U appgenesis -d app_igreja`. O dump é SQL simples, sem `DROP`, por isso não restaura por cima de uma BD com tabelas.
 
+### Backup auxiliar local
+
+O timer `appgenesis-backup-auxiliary.timer` corre às 03:20 (Europe/Lisbon). O script guarda o dump do Umami e os arquivos dos volumes `app_entities_prod`, `app_profile_photos_prod` e `app_agenda_prod` em `/home/ubuntu/backups/auxiliary`, com acesso privado e retenção de 30 dias. A unidade envia os pacotes para o prefixo `auxiliar/` do bucket privado `appgenesis-backups`, pela identidade do Genesys. Verifica o checksum de cada envio e mantém os 30 objetos auxiliares mais recentes. A execução seguinte volta a tentar enviar cópias locais em falta se o envio falhar. Fora da unidade, defina `OCI_AUX_BUCKET` apenas quando quiser enviar os backups. Os volumes são lidos sem parar a aplicação. Se o `tar` detetar alterações durante a leitura, a execução falha e o pacote incompleto é descartado.
+
+```bash
+sudo install -m 0644 /opt/appgenesis/app/scripts/operations/systemd/appgenesis-backup-auxiliary.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start appgenesis-backup-auxiliary.service
+sudo systemctl enable --now appgenesis-backup-auxiliary.timer
+systemctl list-timers appgenesis-backup-auxiliary.timer
+```
+
+Para verificar uma cópia, extraia o pacote num diretório privado e execute `sha256sum -c SHA256SUMS`. Use `pg_restore --exit-on-error --no-owner --no-acl` para restaurar `umami.dump` numa base vazia e isolada. Extraia cada arquivo `.tar` para um diretório de ensaio separado. Confira os volumes restaurados antes de planear qualquer troca em produção.
+
 ## Certificate Management
 
 ### Current Setup

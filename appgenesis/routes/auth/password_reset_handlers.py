@@ -1,7 +1,10 @@
 from __future__ import annotations
 
-from fastapi import Form, Query, Request, status
+import logging
+
+from fastapi import BackgroundTasks, Form, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.domains.auth.use_cases import (
@@ -9,12 +12,29 @@ from appgenesis.domains.auth.use_cases import (
     PasswordResetConfirmSuccess,
     PasswordResetTokenInvalid,
     execute_password_reset_confirm,
-    execute_password_reset_request,
+    prepare_password_reset_messages,
     resolve_password_reset_token,
 )
 from appgenesis.routes.auth.router import router
-from appgenesis.services.auth import parse_password_reset_token
+from appgenesis.services.auth import parse_password_reset_token, send_password_reset_email
+from appgenesis.services.auth_attempts import reserve_auth_attempt
 from appgenesis.web.templates import templates
+
+
+logger = logging.getLogger(__name__)
+
+
+def _send_password_reset(base_url: str, email: str) -> None:
+    try:
+        with SessionLocal() as session:
+            messages = prepare_password_reset_messages(session, base_url, email)
+    except SQLAlchemyError:
+        logger.error("Password reset request failed while accessing the database")
+        return
+    for message in messages:
+        sent, _ = send_password_reset_email(message.recipient_email, message.recipient_name, message.reset_link)
+        if not sent:
+            logger.warning("Password reset email delivery failed")
 
 
 def render_password_reset_request_v1(
@@ -71,6 +91,7 @@ def password_reset_request_page_v1(
 @router.post("/password/forgot", response_class=HTMLResponse)
 def password_reset_request_submit_v1(
     request: Request,
+    background_tasks: BackgroundTasks,
     email: str = Form(...),
 ) -> HTMLResponse:
     clean_email = (email or "").strip().lower()
@@ -84,16 +105,18 @@ def password_reset_request_submit_v1(
         )
 
     with SessionLocal() as session:
-        result = execute_password_reset_request(session, request, clean_email)
-
-    if result.error:
-        return render_password_reset_request_v1(
+        retry_after = reserve_auth_attempt(session, request, "password_reset", clean_email).retry_after
+    if retry_after is not None:
+        response = render_password_reset_request_v1(
             request,
-            email=clean_email,
-            error=result.error,
-            status_code=status.HTTP_400_BAD_REQUEST,
+            error="Demasiados pedidos. Aguarde antes de tentar novamente.",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         )
+        response.headers["Retry-After"] = str(retry_after)
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
+    background_tasks.add_task(_send_password_reset, str(request.base_url), clean_email)
     return render_password_reset_request_v1(
         request,
         email="",

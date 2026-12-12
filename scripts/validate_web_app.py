@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import secrets
-import sys
 from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
@@ -50,7 +49,9 @@ def parse_redirect_query(location: str) -> dict[str, list[str]]:
 
 def run_validation(args: argparse.Namespace) -> list[CheckResult]:
     results: list[CheckResult] = []
-    client = httpx.Client(base_url=args.base_url, timeout=20.0, follow_redirects=False)
+    parsed_base = urlsplit(args.base_url)
+    origin = f"{parsed_base.scheme}://{parsed_base.netloc}"
+    client = httpx.Client(base_url=args.base_url, headers={"Origin": origin}, timeout=20.0, follow_redirects=False)
 
     def add(name: str, ok: bool, detail: str) -> None:
         results.append(CheckResult(name=name, ok=ok, detail=detail))
