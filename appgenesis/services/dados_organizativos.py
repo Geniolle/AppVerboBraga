@@ -43,14 +43,28 @@ def get_dados_organizativos_v1(session: Any, entity_id: int) -> dict[str, Any]:
     )
     if not isinstance(stored, dict):
         stored = {}
-    return {"dias_de_culto": normalize_dias_de_culto_v1(stored.get("dias_de_culto"))}
+    return {
+        "calendario_ativo": stored.get("calendario_ativo") is True,
+        "dias_de_culto": normalize_dias_de_culto_v1(stored.get("dias_de_culto")),
+    }
 
 
-def save_dados_organizativos_v1(session: Any, entity_id: int, dias_de_culto: Any) -> None:
+def entity_work_days_v1(session: Any, entity_id: int) -> list[str]:
+    # Dias que limitam o calendario: vazio quando o calendario esta desativado.
+    dados = get_dados_organizativos_v1(session, entity_id)
+    return dados["dias_de_culto"] if dados["calendario_ativo"] else []
+
+
+def save_dados_organizativos_v1(
+    session: Any, entity_id: int, dias_de_culto: Any, calendario_ativo: bool = False
+) -> None:
     set_entity_menu_data(
         session,
         entity_id,
         DADOS_ORGANIZATIVOS_MENU_KEY,
         DADOS_ORGANIZATIVOS_DATA_KEY,
-        {"dias_de_culto": normalize_dias_de_culto_v1(dias_de_culto)},
+        {
+            "calendario_ativo": bool(calendario_ativo),
+            "dias_de_culto": normalize_dias_de_culto_v1(dias_de_culto),
+        },
     )

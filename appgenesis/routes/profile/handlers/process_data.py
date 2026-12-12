@@ -31,7 +31,7 @@ from appgenesis.services.process_records_service import (
     update_process_record,
 )
 from appgenesis.services.access_filter import object_field_levels_v1, own_readonly_field_keys_v1
-from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, get_dados_organizativos_v1
+from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
 from appgenesis.menu_settings import (
@@ -397,7 +397,7 @@ def _save_entity_process_record(
             negative_labels.append(str(meta.get("label") or field_key))
         if field_type == "date" and meta.get("use_entity_calendar") and raw_value:
             # Calendario da entidade: so dias de trabalho configurados. Sem dias configurados nao limita.
-            entity_work_days = get_dados_organizativos_v1(session, entity_id)["dias_de_culto"]
+            entity_work_days = entity_work_days_v1(session, entity_id)
             parsed_calendar_date = _parse_process_date_value(raw_value)
             if parsed_calendar_date is not None and not date_allowed_by_entity_calendar_v1(entity_work_days, parsed_calendar_date):
                 calendar_labels.append(str(meta.get("label") or field_key))

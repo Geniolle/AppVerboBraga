@@ -151,3 +151,29 @@ function attachEntityCalendarPickerV1(inputEl, workDays) {
   });
   return true;
 }
+
+//###################################################################################
+// (2) PERGUNTA "ATIVAR CALENDARIO DE TRABALHO" (Dados organizativos, Dados da empresa)
+//###################################################################################
+document.addEventListener("click", (event) => {
+  const btn = event.target.closest && event.target.closest("[data-calendario-ativo-set]");
+  if (!btn) {
+    return;
+  }
+  const field = btn.closest(".entity-calendar-toggle-field-v1");
+  if (!field) {
+    return;
+  }
+  const ativo = btn.getAttribute("data-calendario-ativo-set") === "1";
+  const input = field.querySelector("[data-calendario-ativo-input]");
+  if (input) {
+    input.value = ativo ? "1" : "0";
+  }
+  field.querySelectorAll("[data-calendario-ativo-set]").forEach((el) => {
+    el.setAttribute("aria-pressed", el === btn ? "true" : "false");
+  });
+  const daysWrap = field.parentElement && field.parentElement.querySelector("[data-calendario-days-wrap]");
+  if (daysWrap) {
+    daysWrap.hidden = !ativo;
+  }
+});
