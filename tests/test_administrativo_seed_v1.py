@@ -65,3 +65,13 @@ def test_sessoes_tabs_come_only_from_config():
     from appgenesis.services.process_tabs import resolve_process_tabs_v1
 
     assert resolve_process_tabs_v1("sessoes", []) == []
+
+
+def test_abas_semeadas_so_quando_o_menu_nao_tem_nenhuma():
+    from appgenesis.services.administrativo_seed_v1 import seed_tabs_if_empty_v1
+
+    seeded = seed_tabs_if_empty_v1("sessoes", {})
+    assert [f["key"] for f in seeded["additional_fields"]] == ["custom_sessao", "custom_menu", "custom_departamentos"]
+    so_uma = {"additional_fields": [{"key": "custom_menu", "label": "X", "field_type": "header"}]}
+    assert seed_tabs_if_empty_v1("sessoes", so_uma) is so_uma
+    assert seed_tabs_if_empty_v1("calendario", {}) == {}

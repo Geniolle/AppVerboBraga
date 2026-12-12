@@ -14,6 +14,7 @@ from fastapi.responses import (
 from sqlalchemy import select
 
 # APPGENESIS_ADMIN_SUBPROCESS_PAGE_IMPORTS_V2_START
+from appgenesis.admin_subprocesses.rotulos import apply_rotulos_v1
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
     actor_manages_only_member_functions_v1,
     get_user_function_keys_v1,
@@ -1085,6 +1086,7 @@ def new_user_page(
             clean_sidebar_section_edit_key_v2 = str(sidebar_section_edit_key or "").strip() if resolved_admin_tab == "sessoes" else ""
 
             admin_subprocess_state_v2 = build_admin_subprocess_state(
+                rotulos=page_data.get("rotulos_subprocessos"),
                 config=sessoes_subprocess_config_v2,
                 rows=all_sidebar_sections_for_subprocess_v2,
                 edit_key=clean_sidebar_section_edit_key_v2,
@@ -1221,6 +1223,7 @@ def new_user_page(
                     get_entity_profile_scope_v1(session, get_session_entity_id(request)),
                 )
                 auth_profile_subprocess_state_v1 = build_admin_subprocess_state(
+                    rotulos=page_data.get("rotulos_subprocessos"),
                     config=auth_profile_subprocess_config_v1,
                     rows=auth_profile_rows_v1,
                     edit_key=clean_auth_profile_edit_key_v1,
@@ -1311,6 +1314,7 @@ def new_user_page(
                     get_entity_profile_scope_v1(session, get_session_entity_id(request)),
                 )
                 funcoes_subprocess_state_v1 = build_admin_subprocess_state(
+                    rotulos=page_data.get("rotulos_subprocessos"),
                     config=funcoes_config_v1,
                     rows=funcoes_rows_v1,
                     edit_key=clean_funcoes_edit_key_v1,
@@ -1357,6 +1361,7 @@ def new_user_page(
                     {"entity_id": selected_entity_id},
                 )
                 departamentos_subprocess_state_v1 = build_admin_subprocess_state(
+                    rotulos=page_data.get("rotulos_subprocessos"),
                     config=departamentos_config_v1,
                     rows=departamentos_rows_v1,
                     edit_key=clean_departments_edit_key_v1,
@@ -1392,6 +1397,7 @@ def new_user_page(
                     "&target=menu-subprocess-card-active#menu-subprocess-card-active"
                 )
                 admin_subprocess_menu_state_v1 = build_admin_subprocess_state(
+                    rotulos=page_data.get("rotulos_subprocessos"),
                     config=menu_subprocess_config_v1,
                     rows=_menu_rows_v1,
                     edit_key="",
@@ -1417,10 +1423,11 @@ def new_user_page(
         return result
 
     admin_subprocess_entity_state = None
+    _rotulos_v1 = page_data.get("rotulos_subprocessos") or {}
     # Utilizador = so sistema local; Administradores do sistema = perfil Legado (so owner).
     _is_owner_actor_v1 = bool(page_data.get("current_user_can_manage_all_entities"))
     admin_subprocess_user_state = AdminSubprocessState(
-        config=UTILIZADOR_CONFIG,
+        config=apply_rotulos_v1(UTILIZADOR_CONFIG, _rotulos_v1),
         active_rows=_normalize_user_rows_v1(page_data.get("active_created_users", [])),
         inactive_rows=_normalize_user_rows_v1(page_data.get("inactive_users", [])),
         return_url="/users/new?menu=administrativo&admin_tab=utilizador#create-user-card",
@@ -1428,7 +1435,7 @@ def new_user_page(
     admin_subprocess_system_admin_state = None
     if _is_owner_actor_v1:
         admin_subprocess_system_admin_state = AdminSubprocessState(
-            config=ADMIN_SISTEMA_CONFIG,
+            config=apply_rotulos_v1(ADMIN_SISTEMA_CONFIG, _rotulos_v1),
             active_rows=_normalize_user_rows_v1(page_data.get("system_admin_active_users", [])),
             inactive_rows=_normalize_user_rows_v1(page_data.get("system_admin_inactive_users", [])),
             return_url="/users/new?menu=administrativo&admin_tab=admin_sistema#system-admins-card",
@@ -1436,7 +1443,7 @@ def new_user_page(
 
     if bool(entity_permissions.get("can_manage_tenant_structure", entity_permissions.get("can_manage_all_entities", False))):
         admin_subprocess_entity_state = AdminSubprocessState(
-            config=ENTIDADE_CONFIG,
+            config=apply_rotulos_v1(ENTIDADE_CONFIG, _rotulos_v1),
             active_rows=list(page_data.get("recent_entities", [])),
             inactive_rows=list(page_data.get("inactive_entities", [])),
             return_url="/users/new?menu=administrativo&admin_tab=entidade#recent-entities-card",

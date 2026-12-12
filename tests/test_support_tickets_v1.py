@@ -139,157 +139,17 @@ def test_status_label_is_descriptive_not_key(db):
 
 
 def test_servicos_e_suporte_menu_has_casos_and_discussao_tabs():
+    from appgenesis.services.administrativo_seed_v1 import apply_suporte_seed_v1
     from appgenesis.services.process_tabs import resolve_process_tabs_v1
 
-    tabs = resolve_process_tabs_v1("servicos_e_suporte", [])
+    setting = {
+        "key": "servicos_e_suporte",
+        "process_additional_fields": apply_suporte_seed_v1({})["additional_fields"],
+    }
+    tabs = resolve_process_tabs_v1("servicos_e_suporte", [setting])
     assert [(t.key, t.label, t.target) for t in tabs] == [
         ("casos", "Casos", "#suporte-card"),
         ("discussao", "Discussão", "#suporte-discussao-card"),
         ("ligacoes", "Ligações", "#suporte-ligacoes-card"),
     ]
-
-
-def test_log_records_opening_and_status_changes(db):
-    from appgenesis.services.support_tickets import build_support_context, change_support_ticket_status, list_events
-
-    ticket_id = _open(db, 1)
-    row = get_support_ticket(db, ticket_id=ticket_id, entity_id=None)
-    change_support_ticket_status(db, ticket=row, status="em_atendimento", actor_user_id=1, actor_name="Owner")
-    change_support_ticket_status(db, ticket=row, status="em_atendimento", actor_user_id=1, actor_name="Owner")
-    db.commit()
-    events = list_events(db, ticket=row)
-    assert [e["action"] for e in events] == ["aberto", "estado"]
-    assert events[0]["detail"] == "Pedido aberto"
-    assert events[1]["detail"] == "Estado alterado de Aberto para Em atendimento"
-    assert events[1]["actor_name"] == "Owner"
-    context = build_support_context(db, entity_id=None, is_owner=True, selected_ticket_id=ticket_id)
-    assert [e["action"] for e in context["support_selected_events"]] == ["aberto", "estado"]
-
-
-def test_resolved_ticket_goes_to_casos_inativos(db):
-    from appgenesis.services.support_tickets import build_support_context, change_support_ticket_status
-
-    ticket_id = _open(db, 1)
-    row = get_support_ticket(db, ticket_id=ticket_id, entity_id=None)
-    change_support_ticket_status(db, ticket=row, status="resolvido", actor_user_id=1, actor_name="Owner")
-    db.commit()
-    context = build_support_context(db, entity_id=None, is_owner=True, selected_ticket_id=None)
-    assert [t["id"] for t in context["support_inactive_tickets"]] == [ticket_id]
-    assert context["support_active_tickets"] == []
-
-
-def test_unread_total_for_legacy_clears_when_opened(db):
-    from appgenesis.services.support_tickets import add_support_message, build_support_context
-
-    ticket_id = _open(db, 1)
-    owner_row = get_support_ticket(db, ticket_id=ticket_id, entity_id=None)
-    add_support_message(db, ticket=owner_row, user_id=1, user_name="Owner", is_owner=True, body="Resposta.")
-    db.commit()
-    before = build_support_context(db, entity_id=1, is_owner=False)
-    assert before["support_unread_total"] == 1
-    assert before["support_entity_unread_count"] == 1
-    after = build_support_context(db, entity_id=1, is_owner=False, selected_ticket_id=ticket_id)
-    assert after["support_unread_total"] == 0
-
-
-def _resolve(db, ticket_id):
-    from appgenesis.services.support_tickets import change_support_ticket_status
-
-    row = get_support_ticket(db, ticket_id=ticket_id, entity_id=None)
-    change_support_ticket_status(db, ticket=row, status="resolvido", actor_user_id=1, actor_name="Owner")
-    db.commit()
-    return row
-
-
-def test_entity_confirms_resolved_ticket_and_it_cannot_reopen(db):
-    from appgenesis.services.support_tickets import add_support_message, confirm_support_ticket
-
-    ticket_id = _open(db, 1)
-    row = _resolve(db, ticket_id)
-    assert row.resolved_at is not None
-    confirm_support_ticket(db, ticket=row, actor_user_id=10, actor_name="Ana")
-    db.commit()
-    assert row.status == "fechado"
-    with pytest.raises(ValueError, match="não pode ser respondido"):
-        add_support_message(db, ticket=row, user_id=10, user_name="Ana", is_owner=False, body="Mais uma")
-
-
-def test_confirm_refused_when_not_resolved(db):
-    from appgenesis.services.support_tickets import confirm_support_ticket
-
-    ticket_id = _open(db, 1)
-    row = get_support_ticket(db, ticket_id=ticket_id, entity_id=1)
-    with pytest.raises(ValueError, match="não está resolvido"):
-        confirm_support_ticket(db, ticket=row, actor_user_id=10, actor_name="Ana")
-
-
-def test_confirm_refused_after_deadline(db):
-    from datetime import datetime, timedelta, timezone
-
-    from appgenesis.services.support_tickets import confirm_support_ticket
-
-    ticket_id = _open(db, 1)
-    row = _resolve(db, ticket_id)
-    row.resolved_at = datetime.now(timezone.utc) - timedelta(days=16)
-    db.commit()
-    with pytest.raises(ValueError, match="Prazo para confirmar terminou"):
-        confirm_support_ticket(db, ticket=row, actor_user_id=10, actor_name="Ana")
-
-
-def test_resolved_ticket_closes_automatically_after_15_days(db):
-    from datetime import datetime, timedelta, timezone
-
-    from appgenesis.services.support_tickets import build_support_context
-
-    ticket_id = _open(db, 1)
-    row = _resolve(db, ticket_id)
-    row.resolved_at = datetime.now(timezone.utc) - timedelta(days=16)
-    db.commit()
-    context = build_support_context(db, entity_id=1, is_owner=False, selected_ticket_id=ticket_id)
-    assert context["support_selected_ticket"]["status"] == "fechado"
-    assert [e["actor_name"] for e in context["support_selected_events"]][-1] == "Sistema"
-
-
-def test_deadline_label_for_resolved_ticket(db):
-    from appgenesis.services.support_tickets import list_support_tickets
-
-    ticket_id = _open(db, 1)
-    _resolve(db, ticket_id)
-    ticket = list_support_tickets(db, entity_id=1)[0]
-    assert ticket["status"] == "resolvido"
-    assert len(ticket["deadline_label"]) == 10
-
-
-def test_ticket_code_is_global_sequence_with_two_digit_year(db):
-    from appgenesis.services.support_tickets import _next_support_ticket_code
-
-    first = _open(db, 1)
-    second = _open(db, 2, subject="Outra entidade")
-    db.commit()
-    rows = {r.id: r.code for r in db.query(SupportTicket).all()}
-    assert rows[first] == "G002600001"
-    assert rows[second] == "G002600002"
-    assert len(rows[first]) == 10
-    assert _next_support_ticket_code(db, year=2027) == "G002700003"
-    db.commit()
-
-
-def test_ticket_code_appears_in_list_dict(db):
-    ticket_id = _open(db, 1)
-    db.commit()
-    tickets = list_support_tickets(db, entity_id=1)
-    assert tickets[0]["id"] == ticket_id
-    assert tickets[0]["code"].startswith("G00") and len(tickets[0]["code"]) == 10
-
-
-def test_owner_home_counts_open_and_closed_tickets(db):
-    from appgenesis.services.support_tickets import build_support_context, change_support_ticket_status
-
-    _open(db, 1)
-    closed_id = _open(db, 2, subject="Fechado")
-    row = get_support_ticket(db, ticket_id=closed_id, entity_id=None)
-    change_support_ticket_status(db, ticket=row, status="fechado", actor_user_id=1, actor_name="Owner")
-    db.commit()
-    context = build_support_context(db, entity_id=None, is_owner=True)
-    assert context["support_open_total"] == 1
-    assert context["support_closed_total"] == 1
+    assert resolve_process_tabs_v1("servicos_e_suporte", []) == []

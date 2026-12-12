@@ -36,11 +36,40 @@ def administrativo_seed_dados_empresa_config_v1() -> dict[str, Any]:
             "visivel": True,
             "ordem": 1,
         },
+        "campos": _seed_campos_v1(),
+        "titulo": ADMINISTRATIVO_SEED_TITULO_V1,
         "dias": [
             {"chave": chave, "rotulo": rotulo, "visivel": True, "ordem": indice + 1}
             for indice, (chave, rotulo) in enumerate(ADMINISTRATIVO_SEED_DIAS_V1)
         ],
     }
+
+
+ADMINISTRATIVO_SEED_CAMPOS_V1: tuple[tuple[str, str], ...] = (
+    ("entity_number", "Nº da entidade"),
+    ("name", "Nome da entidade"),
+    ("acronym", "Acrónimo"),
+    ("tax_id", "Nº Identificação Fiscal"),
+    ("email", "Email"),
+    ("phone", "Telefone"),
+    ("responsible_name", "Nome do responsável"),
+    ("country", "País"),
+    ("city", "Cidade"),
+    ("freguesia", "Freguesia"),
+    ("postal_code", "Código postal"),
+    ("address", "Morada"),
+    ("door_number", "Nº da porta"),
+)
+
+
+ADMINISTRATIVO_SEED_TITULO_V1 = "Perfil institucional da entidade"
+
+
+def _seed_campos_v1() -> list[dict[str, Any]]:
+    return [
+        {"chave": chave, "rotulo": rotulo, "visivel": True, "ordem": indice + 1}
+        for indice, (chave, rotulo) in enumerate(ADMINISTRATIVO_SEED_CAMPOS_V1)
+    ]
 
 
 def apply_administrativo_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
@@ -55,6 +84,12 @@ def apply_administrativo_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
     result["additional_fields"] = fields
     if not isinstance(result.get("dados_empresa_config"), dict):
         result["dados_empresa_config"] = administrativo_seed_dados_empresa_config_v1()
+    else:
+        result["dados_empresa_config"] = {
+            "campos": _seed_campos_v1(),
+            "titulo": ADMINISTRATIVO_SEED_TITULO_V1,
+            **result["dados_empresa_config"],
+        }
     return result
 
 
@@ -79,3 +114,41 @@ def apply_sessoes_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
             fields.append({"key": key, "label": label, "field_type": "header"})
     result["additional_fields"] = fields
     return result
+
+
+SUPORTE_SEED_HEADERS_V1: tuple[tuple[str, str], ...] = (
+    ("custom_aba_casos", "Casos"),
+    ("custom_aba_discussao", "Discussão"),
+    ("custom_aba_ligacoes", "Ligações"),
+)
+
+
+def apply_suporte_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
+    """Cabecalhos das abas de Suporte; so acrescenta o que falta (rotulos editados ficam)."""
+    config = dict(menu_config or {})
+    fields = list(config.get("additional_fields") or [])
+    existing = {str(field.get("key") or "").strip().lower() for field in fields if isinstance(field, dict)}
+    fields += [
+        {"key": key, "label": label, "field_type": "header"}
+        for key, label in SUPORTE_SEED_HEADERS_V1
+        if key not in existing
+    ]
+    config["additional_fields"] = fields
+    return config
+
+
+def seed_tabs_if_empty_v1(menu_key: str, menu_config: dict[str, Any]) -> dict[str, Any]:
+    """Menu sem nenhum cabecalho de aba (BD nova): aplica o seed. Com algum, respeita o gravado."""
+    seeds = {
+        "sessoes": (SESSOES_SEED_HEADERS_V1, apply_sessoes_seed_v1),
+        "servicos_e_suporte": (SUPORTE_SEED_HEADERS_V1, apply_suporte_seed_v1),
+    }
+    if menu_key not in seeds:
+        return menu_config
+    headers, apply_seed = seeds[menu_key]
+    existing = {
+        str(field.get("key") or "").strip().lower()
+        for field in (menu_config or {}).get("additional_fields") or []
+        if isinstance(field, dict)
+    }
+    return menu_config if any(key in existing for key, _ in headers) else apply_seed(menu_config)

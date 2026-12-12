@@ -148,3 +148,36 @@
 .entity-calendar-days-field-v1[hidden] {
   display: none;
 }
+
+/* Campos da entidade: 3 por linha; 1 no telemovel. */
+.entity-config-fields-grid-v1 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .entity-config-fields-grid-v1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Editor de Dados da empresa: uma linha por item (rotulo, Visivel, Ordem). */
+.config-item-row-v1 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 110px;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 720px) {
+  .config-item-row-v1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* O min-height dos inputs do editor de menu nao pode esticar o interruptor. */
+#settings-menu-edit-card .config-item-row-v1 .profile-custom-flag-control input[type="checkbox"] {
+  min-height: 22px;
+}

@@ -76,6 +76,7 @@ PROCESS_EDITOR_FORM_ACTIONS = [
     "/settings/menu/process-additional-fields",
     "/settings/menu/session",
     "/settings/menu/dados-empresa-config",
+    "/settings/menu/rotulos-subprocessos-config",
 ]
 
 

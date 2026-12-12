@@ -8,11 +8,11 @@ from appgenesis.domains.empresa.permissions import authorize_empresa_edit
 from appgenesis.domains.empresa.schemas import EmpresaProfileFormInput
 from appgenesis.models import Entity
 from appgenesis.services.entities import (
+    ENTITY_REQUIRED_FIELD_LABELS_V1,
     apply_entity_form_data_v1,
     clean_entity_form_data_v1,
     get_duplicate_entity_name_id_v1,
     save_entity_logo_upload,
-    validate_entity_required_fields_v1,
 )
 from appgenesis.services.dados_organizativos import (
     grupo_visivel_v1,
@@ -27,13 +27,6 @@ from appgenesis.shared.results import RedirectOutcome
 def _empresa_error_redirect(msg: str) -> RedirectOutcome:
     url = build_users_new_url(menu="administrativo", admin_tab="dados_empresa", entity_error=msg) + "#empresa-card"
     return RedirectOutcome(url=url, status_code=303)
-
-
-# Campos de cada bloco da aba Dados da empresa. Bloco oculto nao e enviado: mantem o valor guardado.
-CAMPOS_POR_GRUPO_EMPRESA_V1 = {
-    "dados_empresa": ("name", "acronym", "tax_id", "email", "phone", "responsible_name"),
-    "dados_morada": ("country", "city", "freguesia", "postal_code", "address", "door_number"),
-}
 
 
 def execute_update_empresa_profile(
@@ -75,13 +68,23 @@ def execute_update_empresa_profile(
         "country": form.country,
         "phone": form.phone,
     }
-    for grupo_chave, campos in CAMPOS_POR_GRUPO_EMPRESA_V1.items():
-        if not grupo_visivel_v1(dados_config, grupo_chave):
-            for campo in campos:
-                form_values[campo] = getattr(entity, campo) or ""
+    # Campo ou bloco oculto nao e enviado: mantem o valor guardado e nao e exigido.
+    ocultos = {
+        campo["chave"]: campo
+        for campo in dados_config["campos"]
+        if not campo["visivel"] or not grupo_visivel_v1(dados_config, campo["grupo"])
+    }
+    for chave in ocultos:
+        if chave in form_values:
+            form_values[chave] = getattr(entity, chave) or ""
     entity_form_data, _ = clean_entity_form_data_v1(**form_values, description=form.description)
 
-    required_field_labels = validate_entity_required_fields_v1(entity_form_data)
+    rotulos = {campo["chave"]: campo["rotulo"] for campo in dados_config["campos"]}
+    required_field_labels = [
+        rotulos.get(chave) or label
+        for chave, label in ENTITY_REQUIRED_FIELD_LABELS_V1
+        if chave not in ocultos and not str(entity_form_data.get(chave) or "").strip()
+    ]
     if required_field_labels:
         return _empresa_error_redirect(
             "Preencha os campos obrigatórios: " + ", ".join(required_field_labels) + "."

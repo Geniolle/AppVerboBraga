@@ -14,6 +14,8 @@ from appgenesis.menu_settings import (
 from appgenesis.services.process_settings.additional_field_service import (
     update_sidebar_menu_additional_field_layout_v1,
 )
+from appgenesis.admin_subprocesses.registry import list_admin_subprocess_configs
+from appgenesis.admin_subprocesses.rotulos import parse_rotulos_form_v1, save_rotulos_v1
 from appgenesis.services.dados_organizativos import parse_dados_empresa_config_form_v1, save_dados_empresa_config_v1
 from appgenesis.services.process_settings.field_service import (
     update_sidebar_menu_icon_v1,
@@ -367,6 +369,55 @@ async def edit_dados_empresa_config_handler(request: Request) -> RedirectRespons
             return RedirectResponse(
                 url=_build_settings_editor_stay_redirect_url_v1(
                     success_message="Dados da empresa atualizados com sucesso.",
+                    redirect_menu=redirect_menu,
+                    settings_edit_key="administrativo",
+                    settings_tab="campos-config",
+                    return_url=return_url,
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+
+    return await run_in_threadpool(_save)
+
+
+@router.post("/settings/menu/rotulos-subprocessos-config", response_class=HTMLResponse, response_model=None)
+async def edit_rotulos_subprocessos_config_handler(request: Request) -> RedirectResponse:
+    # Rotulos dos subprocessos administrativos da entidade.
+    form = await request.form()
+    redirect_menu = str(form.get("redirect_menu") or "administrativo")
+    redirect_target = str(form.get("redirect_target") or "#settings-menu-edit-card")
+    return_url = str(form.get("return_url") or "")
+
+    def _save() -> RedirectResponse:
+        with open_settings_session_v1(SessionLocal) as session:
+            current_user = get_current_user(request, session)
+            if current_user is None:
+                return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=status.HTTP_302_FOUND)
+            entity_id = get_session_entity_id(request)
+            if not entity_id or not can_act_on_menu_v1(
+                session, user_id=current_user["id"], entity_id=entity_id, menu_key="administrativo", action="editar"
+            ):
+                error_message = "Sem permissão para alterar os rótulos."
+            else:
+                save_rotulos_v1(session, entity_id, parse_rotulos_form_v1(form, list_admin_subprocess_configs()))
+                session.commit()
+                error_message = ""
+            if error_message:
+                return RedirectResponse(
+                    url=_build_settings_redirect_url(
+                        error_message=error_message,
+                        redirect_menu=redirect_menu,
+                        redirect_target=redirect_target,
+                        settings_edit_key="administrativo",
+                        settings_action="edit",
+                        settings_tab="campos-config",
+                        return_url=return_url,
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
+            return RedirectResponse(
+                url=_build_settings_editor_stay_redirect_url_v1(
+                    success_message="Rótulos atualizados com sucesso.",
                     redirect_menu=redirect_menu,
                     settings_edit_key="administrativo",
                     settings_tab="campos-config",
