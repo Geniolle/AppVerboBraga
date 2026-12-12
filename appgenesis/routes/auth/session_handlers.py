@@ -16,6 +16,7 @@ from appgenesis.domains.auth.use_cases import (
     execute_signup,
 )
 from appgenesis.services.auth import render_login
+from appgenesis.services.auth_attempts import reserve_auth_attempt
 from appgenesis.web.templates import templates
 from appgenesis.services.i18n import persist_user_language_after_auth, persist_user_language_selection
 from appgenesis.services.session import get_entity_context_for_user, set_authenticated_session, set_session_entity_context
@@ -34,9 +35,24 @@ def login_v1(
     form = LoginFormInput(email=email, password=password, entity_id=entity_id, login_mode=login_mode)
 
     with SessionLocal() as session:
+        reservation = reserve_auth_attempt(session, request, "login", email)
+        retry_after = reservation.retry_after
+        if retry_after is not None:
+            response = render_login(
+                request,
+                error="Demasiadas tentativas. Aguarde antes de tentar novamente.",
+                email=email.strip().lower(),
+                mode="admin" if login_mode.strip().lower() == "admin" else "login",
+                login_data={"entity_id": entity_id},
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+            response.headers["Retry-After"] = str(retry_after)
+            response.headers["Cache-Control"] = "no-store"
+            return response
         result = execute_login(session, request, form)
 
         if isinstance(result, RedirectOutcome):
+            reservation.release_account(session)
             return RedirectResponse(url=result.url, status_code=result.status_code)
 
         if isinstance(result, LoginFailure):
@@ -50,6 +66,7 @@ def login_v1(
             )
 
         if isinstance(result, LoginChoiceRequired):
+            reservation.release_account(session)
             return templates.TemplateResponse(
                 request,
                 "login_entity_choice.html",
@@ -57,7 +74,9 @@ def login_v1(
             )
 
         assert isinstance(result, LoginSuccess)
-        return _finish_login(request, session, result)
+        response = _finish_login(request, session, result)
+        reservation.release_account(session)
+        return response
 
 
 @router.post("/login/choose-entity", response_class=HTMLResponse)
