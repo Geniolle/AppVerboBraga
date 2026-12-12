@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import os
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
@@ -10,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
-from appgenesis.config.settings import settings
+from appgenesis.config.settings import is_production, settings
 
 logger = logging.getLogger(__name__)
 from appgenesis.routes.auth import router as auth_router
@@ -26,7 +25,6 @@ from appgenesis.routes.webhooks import router as webhook_router
 def create_app() -> FastAPI:
     app = FastAPI(title="AppGenesis User Admin")
     app.mount("/static", StaticFiles(directory=str(settings.STATIC_DIR)), name="static")
-    is_production = os.getenv("PRODUCTION", "").lower() in ("true", "1", "yes")
 
     from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -38,7 +36,7 @@ def create_app() -> FastAPI:
         SessionMiddleware,
         secret_key=settings.APP_SECRET_KEY,
         same_site="lax",
-        https_only=is_production,
+        https_only=is_production(),
     )
 
     @app.get("/health")
