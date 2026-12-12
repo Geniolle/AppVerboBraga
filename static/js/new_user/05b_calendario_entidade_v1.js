@@ -2,7 +2,8 @@
 // (1) CALENDARIO DA ENTIDADE: campo Data so aceita dias de trabalho (Dados da empresa)
 // Spec: docs/specs/data-calendario-entidade-v1.md. Sem dias configurados = sem limite.
 //###################################################################################
-const ENTITY_CALENDAR_DAY_NAMES_V1 = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+// Chaves dos dias (fixas, ordem do Date.getDay()); rotulos vem da configuracao do menu.
+const ENTITY_CALENDAR_DAY_KEYS_V1 = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
 const ENTITY_CALENDAR_WEEKDAY_LABELS_V1 = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
 function getEntityWorkDaysV1() {
@@ -85,14 +86,14 @@ function attachEntityCalendarPickerV1(inputEl, workDays) {
     }
     for (let day = 1; day <= daysInMonth; day += 1) {
       const date = new Date(viewYear, viewMonth, day);
-      const dayName = ENTITY_CALENDAR_DAY_NAMES_V1[date.getDay()];
+      const dayKey = ENTITY_CALENDAR_DAY_KEYS_V1[date.getDay()];
       const iso = isoDateV1(viewYear, viewMonth, day);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "entity-calendar-day-v1";
       btn.textContent = String(day);
       btn.dataset.date = iso;
-      if (!allowed.has(dayName)) {
+      if (!allowed.has(dayKey)) {
         btn.disabled = true;
         btn.title = "Fora dos dias de trabalho da entidade";
       }

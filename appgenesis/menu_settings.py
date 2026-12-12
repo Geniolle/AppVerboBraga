@@ -10,6 +10,7 @@ from appgenesis.dynamic_process_layout import (
     resolve_dynamic_process_layout_config,
 )
 from appgenesis.services.sidebar_icon_catalog import sugerir_icone_por_tema
+from appgenesis.services.administrativo_seed_v1 import apply_administrativo_seed_v1
 from appgenesis.services.process_settings.menu_rename_sync import (
     sync_menu_config_labels_v1,
     sync_menu_rename_auth_profiles_v1,
@@ -178,6 +179,9 @@ def get_sidebar_menu_settings(
             is_deleted = bool(row.is_deleted)
 
         menu_config = _parse_menu_config(None if row is None else row.menu_config)
+        if menu_key == "administrativo":
+            # Entidade sem cabecalhos/configuracao gravados: seed editavel (nao fixo no codigo de renderizacao).
+            menu_config = apply_administrativo_seed_v1(menu_config)
         process_additional_fields = get_menu_process_additional_fields(menu_config)
         process_subsequent_fields = menu_config.get("subsequent_fields", [])
         explicit_display_order = _normalize_menu_display_order(

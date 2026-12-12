@@ -473,8 +473,8 @@
             {% if company_profile_data.logo_url %}
             <img class="profile-photo-readonly-v1" src="{{ company_profile_data.logo_url }}" alt="Imagem da entidade">
             {% endif %}
-            <details class="process-field-layout-details-v1 entity-company-details-v1">
-              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados da empresa</span></summary>
+            {% for grupo in dados_empresa_grupos_visiveis %}{% if grupo.chave == "dados_empresa" %}<details class="process-field-layout-details-v1 entity-company-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ dados_empresa_config.dados_empresa.rotulo }}</span></summary>
               <div class="personal-grid">
               <div class="personal-item"><span class="personal-label">Nº da entidade</span><strong class="personal-value">{{ company_profile_data.entity_number or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Nome da entidade</span><strong class="personal-value">{{ company_profile_data.name or '-' }}</strong></div>
@@ -485,8 +485,8 @@
               <div class="personal-item"><span class="personal-label">Nome do responsável</span><strong class="personal-value">{{ company_profile_data.responsible_name or '-' }}</strong></div>
               </div>
             </details>
-            <details class="process-field-layout-details-v1 entity-morada-details-v1">
-              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados de morada</span></summary>
+            {% elif grupo.chave == "dados_morada" %}<details class="process-field-layout-details-v1 entity-morada-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ dados_empresa_config.dados_morada.rotulo }}</span></summary>
               <div class="personal-grid">
               <div class="personal-item"><span class="personal-label">País</span><strong class="personal-value">{{ company_profile_data.country or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Cidade</span><strong class="personal-value">{{ company_profile_data.city or '-' }}</strong></div>
@@ -496,7 +496,7 @@
               <div class="personal-item"><span class="personal-label">Nº da porta</span><strong class="personal-value">{{ company_profile_data.door_number or '-' }}</strong></div>
               </div>
             </details>
-            <div class="personal-grid">
+            {% endif %}{% endfor %}<div class="personal-grid">
             </div>
           </div>
           <form method="post" action="/empresa/update" enctype="multipart/form-data" class="profile-edit-form">
@@ -522,8 +522,8 @@
                 <small class="entity-logo-hint">PNG, JPG ou WEBP, até 5MB.</small>
               </div>
             </div>
-              <details class="process-field-layout-details-v1 entity-company-details-v1">
-              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados da empresa</span></summary>
+              {% for grupo in dados_empresa_grupos_visiveis %}{% if grupo.chave == "dados_empresa" %}<details class="process-field-layout-details-v1 entity-company-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ dados_empresa_config.dados_empresa.rotulo }}</span></summary>
               <div class="process-field-layout-body-v1">
             <div class="entity-first-row">
               <div class="field entity-first-row-client">
@@ -559,8 +559,8 @@
             </div>
               </div>
             </details>
-            <details class="process-field-layout-details-v1 entity-morada-details-v1">
-              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados de morada</span></summary>
+            {% elif grupo.chave == "dados_morada" %}<details class="process-field-layout-details-v1 entity-morada-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ dados_empresa_config.dados_morada.rotulo }}</span></summary>
               <div class="process-field-layout-body-v1">
             <div class="entity-third-row">
               <div class="field entity-fourth-row-country">
@@ -592,29 +592,32 @@
             </div>
               </div>
             </details>
+            {% elif grupo.chave == "dados_organizativos" %}
             <details class="process-field-layout-details-v1 entity-organizational-details-v1">
-                <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados organizativos</span></summary>
+                <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ dados_empresa_config.dados_organizativos.rotulo }}</span></summary>
                 <div class="process-field-layout-body-v1">
                   <div class="field entity-calendar-toggle-field-v1">
-                    <label for="entity_calendario_ativo">Quer ativar o calendário de trabalho?</label>
+                    <label for="entity_calendario_ativo">{{ dados_empresa_config.calendario.pergunta }}</label>
                     <label class="profile-custom-flag-control">
                       <input id="entity_calendario_ativo" type="checkbox" name="calendario_ativo" value="1" data-calendario-ativo-input{% if company_organizational_data.calendario_ativo %} checked{% endif %}>
                       <span class="profile-flag-state-v1"></span>
                     </label>
                   </div>
                   <div class="field entity-calendar-days-field-v1" data-calendario-days-wrap{% if not company_organizational_data.calendario_ativo %} hidden{% endif %}>
-                    <label>Dias de trabalho</label>
-                    <div class="entity-day-chips-v1" role="group" aria-label="Dias de trabalho">
-                      {% for day in dias_de_culto_options %}
+                    <label>{{ dados_empresa_config.calendario.dias_titulo }}</label>
+                    <div class="entity-day-chips-v1" role="group" aria-label="{{ dados_empresa_config.calendario.dias_titulo }}">
+                      {% for dia in dados_empresa_config.dias if dia.visivel %}
                       <label class="entity-day-chip-v1">
-                        <input class="entity-day-chip-input-v1" type="checkbox" name="dias_de_culto" value="{{ day }}" {% if day in company_organizational_data.dias_de_culto %}checked{% endif %}>
-                        <span class="entity-day-chip-label-v1">{{ day }}</span>
+                        <input class="entity-day-chip-input-v1" type="checkbox" name="dias_de_culto" value="{{ dia.chave }}" {% if dia.chave in company_organizational_data.dias_de_culto %}checked{% endif %}>
+                        <span class="entity-day-chip-label-v1">{{ dia.rotulo }}</span>
                       </label>
                       {% endfor %}
                     </div>
                   </div>
                 </div>
               </details>
+            
+            {% endif %}{% endfor %}
             <div class="form-action-row">
               <button type="submit" class="action-btn">Guardar</button>
               <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
@@ -1776,6 +1779,44 @@
 
           <div id="settings-tab-campos-config" class="process-edit-pane {% if settings_edit_active_tab == 'campos-config' %}active{% endif %}" data-process-edit-pane="campos-config">
             <div class="admin-subsection process-fields-config-panel-v1" id="settings-process-fields-config-card">
+{% if settings_edit_data and settings_edit_data.key == 'administrativo' and dados_empresa_config %}
+              <form method="post" action="/settings/menu/dados-empresa-config" class="dados-empresa-config-form-v1 admin-subsection" data-dados-empresa-config-form-v1="1">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Dados da empresa (aba Administrativo)</h3>
+                <p class="field-hint">Rótulos, visibilidade e ordem dos blocos e dos dias. Dia oculto sai do formulário e do calendário e é limpo ao gravar.</p>
+                <div class="field-grid-v1">
+                  {% for grupo in dados_empresa_grupos_todos %}
+                  <div class="field">
+                    <label>Bloco (chave fixa: {{ grupo.chave }})</label>
+                    <input name="grupo_{{ grupo.chave }}_rotulo" maxlength="80" value="{{ grupo.rotulo }}" aria-label="Rótulo do bloco">
+                    <label class="profile-custom-flag-control"><input type="checkbox" name="grupo_{{ grupo.chave }}_visivel" value="1"{% if grupo.visivel %} checked{% endif %}> Visível</label>
+                    <label>Ordem <input type="number" name="grupo_{{ grupo.chave }}_ordem" min="1" value="{{ grupo.ordem }}"></label>
+                  </div>
+                  {% endfor %}
+                  <div class="field">
+                    <label>Pergunta do calendário</label>
+                    <input name="calendario_pergunta" maxlength="80" value="{{ dados_empresa_config.calendario.pergunta }}">
+                  </div>
+                  <div class="field">
+                    <label>Título dos dias</label>
+                    <input name="calendario_dias_titulo" maxlength="80" value="{{ dados_empresa_config.calendario.dias_titulo }}">
+                  </div>
+                  {% for dia in dados_empresa_config.dias %}
+                  <div class="field">
+                    <label>Dia (chave fixa: {{ dia.chave }})</label>
+                    <input name="dia_{{ dia.chave }}_rotulo" maxlength="80" value="{{ dia.rotulo }}" aria-label="Rótulo do dia">
+                    <label class="profile-custom-flag-control"><input type="checkbox" name="dia_{{ dia.chave }}_visivel" value="1"{% if dia.visivel %} checked{% endif %}> Visível</label>
+                    <label>Ordem <input type="number" name="dia_{{ dia.chave }}_ordem" min="1" value="{{ dia.ordem }}"></label>
+                  </div>
+                  {% endfor %}
+                </div>
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar Dados da empresa</button>
+                </div>
+              </form>
+              {% endif %}
 {% if settings_owner_fields_enabled %}
               {% if settings_process_select_options or settings_process_header_options %}
               <form method="post" action="/settings/menu/process-fields" data-process-fields-config-manager-v1="1">

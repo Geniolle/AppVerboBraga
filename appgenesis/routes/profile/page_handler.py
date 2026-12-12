@@ -41,7 +41,11 @@ from appgenesis.services.auth_profile_entity_scope import (
     get_entity_profile_scope_v1,
     lock_visibility_scope_field_v1,
 )
-from appgenesis.services.process_tabs import resolve_process_tabs_v1
+from appgenesis.services.process_tabs import (
+    ADMINISTRATIVO_TAB_TARGETS_V1,
+    administrativo_tab_target_v1,
+    resolve_process_tabs_v1,
+)
 from appgenesis.services.process_settings.normalizers import (
     MENU_CONFIG_SIDEBAR_SECTION_KEY,
     _load_menu_config,
@@ -301,6 +305,10 @@ def _resolve_initial_menu_target(
             return "#funcoes-administrativas-card", ""
         if resolved_admin_tab == "dados_empresa":
             return "#empresa-card", ""
+        # Entidade abre a lista de entidades recentes (comportamento atual), nao o formulario.
+        configured_admin_target = "" if resolved_admin_tab == "entidade" else administrativo_tab_target_v1(resolved_admin_tab)
+        if configured_admin_target:
+            return configured_admin_target, ""
         return "#recent-entities-card", ""
     if clean_menu_key == ESTRUTURAS_MENU_KEY_V1:
         if settings_edit_key:
@@ -605,7 +613,7 @@ def new_user_page(
         if resolved_admin_tab not in {"contas", "sessoes", "departamentos"}:
             resolved_admin_tab = "contas"
     else:
-        if resolved_admin_tab not in {"utilizador", "entidade", "contas", "definicoes", "sessoes", "perfil_de_autorizacao", "funcoes_administrativas", "dados_empresa", "admin_sistema"}:
+        if resolved_admin_tab not in {"contas", "definicoes", "sessoes"} | set(ADMINISTRATIVO_TAB_TARGETS_V1):
             resolved_admin_tab = "entidade"
         if resolved_admin_tab == "definicoes":
             resolved_admin_tab = "contas"

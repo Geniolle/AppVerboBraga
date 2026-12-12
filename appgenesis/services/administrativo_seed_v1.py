@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+from typing import Any
+
+# Seed do menu administrativo: valores iniciais editaveis (cabecalhos de aba e configuracao de Dados da empresa).
+# Usado pela migracao dadosempresa01 (linhas existentes) e ao criar a linha do menu administrativo.
+# Chaves internas (custom_*, grupos, dias) sao fixas; rotulos, visibilidade e ordem sao configuracao.
+ADMINISTRATIVO_SEED_HEADERS_V1: tuple[tuple[str, str], ...] = (
+    ("custom_entidade", "Entidade"),
+    ("custom_dados_empresa", "Dados da empresa"),
+    ("custom_utilizador", "Utilizador"),
+    ("custom_admin_sistema", "Administradores do sistema"),
+    ("custom_funcoes_administrativas", "Funções administrativas"),
+    ("custom_perfil_de_autorizacao", "Perfil de autorização"),
+)
+
+ADMINISTRATIVO_SEED_DIAS_V1: tuple[tuple[str, str], ...] = (
+    ("segunda", "Segunda"),
+    ("terca", "Terça"),
+    ("quarta", "Quarta"),
+    ("quinta", "Quinta"),
+    ("sexta", "Sexta"),
+    ("sabado", "Sábado"),
+    ("domingo", "Domingo"),
+)
+
+
+def administrativo_seed_dados_empresa_config_v1() -> dict[str, Any]:
+    return {
+        "dados_empresa": {"rotulo": "Dados da empresa", "visivel": True, "ordem": 1},
+        "dados_morada": {"rotulo": "Dados de morada", "visivel": True, "ordem": 2},
+        "dados_organizativos": {"rotulo": "Dados organizativos", "visivel": True, "ordem": 3},
+        "calendario": {
+            "pergunta": "Quer ativar o calendário de trabalho?",
+            "dias_titulo": "Dias de trabalho",
+            "visivel": True,
+            "ordem": 1,
+        },
+        "dias": [
+            {"chave": chave, "rotulo": rotulo, "visivel": True, "ordem": indice + 1}
+            for indice, (chave, rotulo) in enumerate(ADMINISTRATIVO_SEED_DIAS_V1)
+        ],
+    }
+
+
+def apply_administrativo_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
+    # Acrescenta so o que falta: nao altera cabecalhos nem configuracao ja existentes.
+    result = dict(menu_config)
+    fields = result.get("additional_fields")
+    fields = list(fields) if isinstance(fields, list) else []
+    existing_keys = {str(item.get("key") or "") for item in fields if isinstance(item, dict)}
+    for key, label in ADMINISTRATIVO_SEED_HEADERS_V1:
+        if key not in existing_keys:
+            fields.append({"key": key, "label": label, "field_type": "header"})
+    result["additional_fields"] = fields
+    if not isinstance(result.get("dados_empresa_config"), dict):
+        result["dados_empresa_config"] = administrativo_seed_dados_empresa_config_v1()
+    return result
+
+
+# Definicoes (menu sessoes): cabecalhos das abas. Usado so pela migracao dadosempresa01 (dados gravados).
+SESSOES_SEED_HEADERS_V1: tuple[tuple[str, str], ...] = (
+    ("custom_sessao", "Sessões"),
+    ("custom_menu", "Menu"),
+    ("custom_departamentos", "Departamentos"),
+)
+SESSOES_SEED_MENU_LABEL_V1 = "Definições"
+
+
+def apply_sessoes_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
+    result = dict(menu_config)
+    result.setdefault("requires_admin", True)
+    result.setdefault("sidebar_section", "sistema")
+    fields = result.get("additional_fields")
+    fields = list(fields) if isinstance(fields, list) else []
+    existing_keys = {str(item.get("key") or "") for item in fields if isinstance(item, dict)}
+    for key, label in SESSOES_SEED_HEADERS_V1:
+        if key not in existing_keys:
+            fields.append({"key": key, "label": label, "field_type": "header"})
+    result["additional_fields"] = fields
+    return result

@@ -75,6 +75,7 @@ PROCESS_EDITOR_FORM_ACTIONS = [
     "/settings/menu/process-subsequent-fields",
     "/settings/menu/process-additional-fields",
     "/settings/menu/session",
+    "/settings/menu/dados-empresa-config",
 ]
 
 
