@@ -60,7 +60,7 @@ function applyProcessRowSizesV1(gridEl) {
     return;
   }
   // Ordem visual (CSS order, usada em Meus dados); estavel, processos sem order ficam na ordem do DOM.
-  const children = Array.from(gridEl.children)
+  let children = Array.from(gridEl.children)
     .map((el, index) => ({ el, index, order: Number(getComputedStyle(el).order) || 0 }))
     .sort((a, b) => a.order - b.order || a.index - b.index)
     .map((entry) => entry.el);
@@ -79,6 +79,19 @@ function applyProcessRowSizesV1(gridEl) {
   const narrow = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1100px)").matches;
   if (!(isMeuPerfil || gridEl.id === "dynamic-process-readonly-grid" || (scopeEl && menuKey)) || narrow) {
     return;
+  }
+  // Meus dados: so conta os campos da aba ativa. Campos de outra aba (ex.: Dados de agregado familiar)
+  // podem estar visiveis por instantes ao mudar um valor e entrariam na primeira linha.
+  if (isMeuPerfil) {
+    const cardEl = gridEl.closest("#perfil-pessoal-card");
+    const sectionInputEl = cardEl ? cardEl.querySelector("[data-meu-perfil-section-input]") : null;
+    const activeSection = sectionInputEl ? String(sectionInputEl.value || "").trim().toLowerCase() : "";
+    if (activeSection) {
+      children = children.filter((el) => {
+        const pane = String(el.getAttribute("data-profile-section-pane") || "").trim().toLowerCase();
+        return !pane || pane === activeSection;
+      });
+    }
   }
   const isFillRow = (el) => el.classList.contains("process-field-fill-row-v1");
   // Bloco Multiplicar em visualizacao ocupa uma linha propria.
