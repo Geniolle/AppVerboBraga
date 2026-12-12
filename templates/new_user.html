@@ -596,12 +596,11 @@
                 <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados organizativos</span></summary>
                 <div class="process-field-layout-body-v1">
                   <div class="field entity-calendar-toggle-field-v1">
-                    <label>Quer ativar o calendário de trabalho?</label>
-                    <input type="hidden" name="calendario_ativo" value="{% if company_organizational_data.calendario_ativo %}1{% else %}0{% endif %}" data-calendario-ativo-input>
-                    <div class="entity-calendar-toggle-v1" role="group" aria-label="Ativar calendário de trabalho">
-                      <button type="button" class="entity-calendar-toggle-btn-v1" data-calendario-ativo-set="1" aria-pressed="{% if company_organizational_data.calendario_ativo %}true{% else %}false{% endif %}">Sim</button>
-                      <button type="button" class="entity-calendar-toggle-btn-v1" data-calendario-ativo-set="0" aria-pressed="{% if company_organizational_data.calendario_ativo %}false{% else %}true{% endif %}">Não</button>
-                    </div>
+                    <label for="entity_calendario_ativo">Quer ativar o calendário de trabalho?</label>
+                    <label class="profile-custom-flag-control">
+                      <input id="entity_calendario_ativo" type="checkbox" name="calendario_ativo" value="1" data-calendario-ativo-input{% if company_organizational_data.calendario_ativo %} checked{% endif %}>
+                      <span class="profile-flag-state-v1"></span>
+                    </label>
                   </div>
                   <div class="field entity-calendar-days-field-v1" data-calendario-days-wrap{% if not company_organizational_data.calendario_ativo %} hidden{% endif %}>
                     <label>Dias de trabalho</label>
