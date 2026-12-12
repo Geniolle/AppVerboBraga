@@ -4,6 +4,8 @@ set -euo pipefail
 umask 077
 
 backup_dir=${AUX_BACKUP_DIR:-/home/ubuntu/backups/auxiliary}
+oci_bin=${OCI_BIN:-/home/ubuntu/.oci-cli-venv/bin/oci}
+oci_bucket=${OCI_AUX_BUCKET:-}
 volumes=(app_entities_prod app_profile_photos_prod app_agenda_prod)
 umami_db=appverbobraga-umami-db-prod
 
@@ -59,3 +61,33 @@ gzip -t -- "$staging/$name"
 mv -T -- "$staging/$name" "$backup_dir/$name"
 find "$backup_dir" -maxdepth 1 -type f -name 'appgenesis-aux-????????-??????Z.tar.gz' -mtime +29 -delete
 printf 'Backup auxiliar concluído: %s\n' "$name"
+
+if [[ -n "$oci_bucket" ]]; then
+    oci_os() { "$oci_bin" os "$@" --auth instance_principal; }
+    list_aux_objects() {
+        oci_os object list --bucket-name "$oci_bucket" --prefix 'auxiliar/appgenesis-aux-' --all --query 'data[].name' |
+            python3 -c 'import json, re, sys
+pattern = re.compile(r"auxiliar/appgenesis-aux-[0-9]{8}-[0-9]{6}Z\.tar\.gz")
+payload = sys.stdin.read().strip()
+for name in sorted((json.loads(payload) or []) if payload else [], reverse=True):
+    if pattern.fullmatch(name):
+        print(name)'
+    }
+
+    remote_objects=$(list_aux_objects)
+    while IFS= read -r -d '' archive; do
+        object="auxiliar/${archive##*/}"
+        if ! grep -Fxq -- "$object" <<< "$remote_objects"; then
+            oci_os object put --bucket-name "$oci_bucket" --file "$archive" --name "$object" \
+                --no-overwrite --verify-checksum >/dev/null
+            printf 'Cópia externa verificada: %s\n' "$object"
+        fi
+    done < <(find "$backup_dir" -maxdepth 1 -regextype posix-extended -type f \
+        -regex '.*/appgenesis-aux-[0-9]{8}-[0-9]{6}Z\.tar\.gz' -print0)
+
+    remote_objects=$(list_aux_objects)
+    while IFS= read -r object; do
+        [[ -n "$object" ]] || continue
+        oci_os object delete --bucket-name "$oci_bucket" --object-name "$object" --force
+    done < <(tail -n +31 <<< "$remote_objects")
+fi

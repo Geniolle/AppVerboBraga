@@ -80,7 +80,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now appgenesis-backup-di
 
 ### Backup auxiliar local
 
-O timer `appgenesis-backup-auxiliary.timer` corre às 03:20 (Europe/Lisbon). O script guarda o dump do Umami e os arquivos dos volumes `app_entities_prod`, `app_profile_photos_prod` e `app_agenda_prod` em `/home/ubuntu/backups/auxiliary`, com acesso privado e retenção de 30 dias. A cópia auxiliar fica no Genesys. Os volumes são lidos sem parar a aplicação. Se o `tar` detetar alterações durante a leitura, a execução falha e o pacote incompleto é descartado.
+O timer `appgenesis-backup-auxiliary.timer` corre às 03:20 (Europe/Lisbon). O script guarda o dump do Umami e os arquivos dos volumes `app_entities_prod`, `app_profile_photos_prod` e `app_agenda_prod` em `/home/ubuntu/backups/auxiliary`, com acesso privado e retenção de 30 dias. A unidade envia os pacotes para o prefixo `auxiliar/` do bucket privado `appgenesis-backups`, pela identidade do Genesys. Verifica o checksum de cada envio e mantém os 30 objetos auxiliares mais recentes. A execução seguinte volta a tentar enviar cópias locais em falta se o envio falhar. Fora da unidade, defina `OCI_AUX_BUCKET` apenas quando quiser enviar os backups. Os volumes são lidos sem parar a aplicação. Se o `tar` detetar alterações durante a leitura, a execução falha e o pacote incompleto é descartado.
 
 ```bash
 sudo install -m 0644 /opt/appgenesis/app/scripts/operations/systemd/appgenesis-backup-auxiliary.{service,timer} /etc/systemd/system/
