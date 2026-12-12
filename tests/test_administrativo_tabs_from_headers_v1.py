@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from appgenesis.services.process_tabs import administrativo_tab_target_v1, resolve_process_tabs_v1
-from tests.test_administrativo_seed_v1 import seeded_admin_setting
+from test_administrativo_seed_v1 import seeded_admin_setting
 
 
 def _admin_setting(headers):

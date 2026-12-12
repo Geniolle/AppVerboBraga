@@ -6,7 +6,7 @@ from appgenesis.admin_subprocesses.registry import (
     UTILIZADOR_CONFIG,
 )
 from appgenesis.services.process_tabs import resolve_process_tabs_v1
-from tests.test_administrativo_seed_v1 import seeded_admin_setting
+from test_administrativo_seed_v1 import seeded_admin_setting
 from appgenesis.use_cases.users.create_user import normalize_create_user_input_v1
 
 

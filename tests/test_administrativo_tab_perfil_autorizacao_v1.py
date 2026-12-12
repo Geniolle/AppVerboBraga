@@ -1,6 +1,6 @@
 from appgenesis.admin_subprocesses.registry import get_admin_subprocess_config
 from appgenesis.services.process_tabs import resolve_process_tabs_v1
-from tests.test_administrativo_seed_v1 import seeded_admin_setting
+from test_administrativo_seed_v1 import seeded_admin_setting
 
 
 def test_administrativo_has_perfil_de_autorizacao_tab_after_fixed_tabs():
