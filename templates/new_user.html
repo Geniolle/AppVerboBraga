@@ -473,8 +473,8 @@
             {% if company_profile_data.logo_url %}
             <img class="profile-photo-readonly-v1" src="{{ company_profile_data.logo_url }}" alt="Imagem da entidade">
             {% endif %}
-            <details class="process-field-layout-details-v1 entity-company-details-v1">
-              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados da empresa</span></summary>
+            {% for grupo in dados_empresa_grupos_visiveis %}{% if grupo.chave == "dados_empresa" %}<details class="process-field-layout-details-v1 entity-company-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ dados_empresa_config.dados_empresa.rotulo }}</span></summary>
               <div class="personal-grid">
               <div class="personal-item"><span class="personal-label">Nº da entidade</span><strong class="personal-value">{{ company_profile_data.entity_number or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Nome da entidade</span><strong class="personal-value">{{ company_profile_data.name or '-' }}</strong></div>
@@ -485,8 +485,8 @@
               <div class="personal-item"><span class="personal-label">Nome do responsável</span><strong class="personal-value">{{ company_profile_data.responsible_name or '-' }}</strong></div>
               </div>
             </details>
-            <details class="process-field-layout-details-v1 entity-morada-details-v1">
-              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados de morada</span></summary>
+            {% elif grupo.chave == "dados_morada" %}<details class="process-field-layout-details-v1 entity-morada-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ dados_empresa_config.dados_morada.rotulo }}</span></summary>
               <div class="personal-grid">
               <div class="personal-item"><span class="personal-label">País</span><strong class="personal-value">{{ company_profile_data.country or '-' }}</strong></div>
               <div class="personal-item"><span class="personal-label">Cidade</span><strong class="personal-value">{{ company_profile_data.city or '-' }}</strong></div>
@@ -496,7 +496,7 @@
               <div class="personal-item"><span class="personal-label">Nº da porta</span><strong class="personal-value">{{ company_profile_data.door_number or '-' }}</strong></div>
               </div>
             </details>
-            <div class="personal-grid">
+            {% endif %}{% endfor %}<div class="personal-grid">
             </div>
           </div>
           <form method="post" action="/empresa/update" enctype="multipart/form-data" class="profile-edit-form">
@@ -522,8 +522,8 @@
                 <small class="entity-logo-hint">PNG, JPG ou WEBP, até 5MB.</small>
               </div>
             </div>
-              <details class="process-field-layout-details-v1 entity-company-details-v1">
-              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados da empresa</span></summary>
+              {% for grupo in dados_empresa_grupos_visiveis %}{% if grupo.chave == "dados_empresa" %}<details class="process-field-layout-details-v1 entity-company-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ dados_empresa_config.dados_empresa.rotulo }}</span></summary>
               <div class="process-field-layout-body-v1">
             <div class="entity-first-row">
               <div class="field entity-first-row-client">
@@ -559,8 +559,8 @@
             </div>
               </div>
             </details>
-            <details class="process-field-layout-details-v1 entity-morada-details-v1">
-              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados de morada</span></summary>
+            {% elif grupo.chave == "dados_morada" %}<details class="process-field-layout-details-v1 entity-morada-details-v1">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ dados_empresa_config.dados_morada.rotulo }}</span></summary>
               <div class="process-field-layout-body-v1">
             <div class="entity-third-row">
               <div class="field entity-fourth-row-country">
@@ -592,7 +592,7 @@
             </div>
               </div>
             </details>
-            {% if dados_empresa_config.dados_organizativos.visivel %}
+            {% elif grupo.chave == "dados_organizativos" %}
             <details class="process-field-layout-details-v1 entity-organizational-details-v1">
                 <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ dados_empresa_config.dados_organizativos.rotulo }}</span></summary>
                 <div class="process-field-layout-body-v1">
@@ -616,7 +616,8 @@
                   </div>
                 </div>
               </details>
-            {% endif %}
+            
+            {% endif %}{% endfor %}
             <div class="form-action-row">
               <button type="submit" class="action-btn">Guardar</button>
               <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>

@@ -28,10 +28,21 @@ DIAS_DE_CULTO_ESTRUTURA: tuple[tuple[str, int, str], ...] = (
 DIAS_CHAVES_V1 = tuple(item[0] for item in DIAS_DE_CULTO_ESTRUTURA)
 
 
+# Blocos da aba Dados da empresa: chave fixa (estrutura), rotulo/visibilidade/ordem configuraveis.
+DADOS_EMPRESA_GRUPOS_V1: tuple[tuple[str, str], ...] = (
+    ("dados_empresa", "Dados da empresa"),
+    ("dados_morada", "Dados de morada"),
+    ("dados_organizativos", "Dados organizativos"),
+)
+DADOS_EMPRESA_GRUPOS_CHAVES_V1 = tuple(chave for chave, _rotulo in DADOS_EMPRESA_GRUPOS_V1)
+
+
 def default_dados_empresa_config_v1() -> dict[str, Any]:
     # Valores iniciais: so usados quando a entidade ainda nao tem configuracao gravada.
     return {
-        "dados_organizativos": {"rotulo": "Dados organizativos", "visivel": True, "ordem": 1},
+        "dados_empresa": {"rotulo": "Dados da empresa", "visivel": True, "ordem": 1},
+        "dados_morada": {"rotulo": "Dados de morada", "visivel": True, "ordem": 2},
+        "dados_organizativos": {"rotulo": "Dados organizativos", "visivel": True, "ordem": 3},
         "calendario": {
             "pergunta": "Quer ativar o calendário de trabalho?",
             "dias_titulo": "Dias de trabalho",
@@ -58,12 +69,13 @@ def normalize_dados_empresa_config_v1(raw: Any) -> dict[str, Any]:
     base = default_dados_empresa_config_v1()
     source = raw if isinstance(raw, dict) else {}
 
-    bloco = source.get("dados_organizativos") if isinstance(source.get("dados_organizativos"), dict) else {}
-    base["dados_organizativos"] = {
-        "rotulo": str(bloco.get("rotulo", base["dados_organizativos"]["rotulo"])).strip(),
-        "visivel": _as_bool(bloco.get("visivel"), True),
-        "ordem": _as_int(bloco.get("ordem"), base["dados_organizativos"]["ordem"]),
-    }
+    for chave in DADOS_EMPRESA_GRUPOS_CHAVES_V1:
+        bloco = source.get(chave) if isinstance(source.get(chave), dict) else {}
+        base[chave] = {
+            "rotulo": str(bloco.get("rotulo", base[chave]["rotulo"])).strip() or base[chave]["rotulo"],
+            "visivel": _as_bool(bloco.get("visivel"), True),
+            "ordem": _as_int(bloco.get("ordem"), base[chave]["ordem"]),
+        }
 
     calendario = source.get("calendario") if isinstance(source.get("calendario"), dict) else {}
     base["calendario"] = {
@@ -108,6 +120,16 @@ def load_dados_empresa_config_v1(session: Any, entity_id: int) -> dict[str, Any]
     if not isinstance(menu_config, dict):
         menu_config = {}
     return normalize_dados_empresa_config_v1(menu_config.get(DADOS_EMPRESA_CONFIG_KEY))
+
+
+def grupos_visiveis_ordenados_v1(config: dict[str, Any]) -> list[dict[str, Any]]:
+    # Blocos da aba Dados da empresa que aparecem, pela ordem configurada.
+    grupos = [{"chave": chave, **config[chave]} for chave in DADOS_EMPRESA_GRUPOS_CHAVES_V1]
+    return sorted((grupo for grupo in grupos if grupo["visivel"]), key=lambda grupo: grupo["ordem"])
+
+
+def grupo_visivel_v1(config: dict[str, Any], chave: str) -> bool:
+    return bool(config[chave]["visivel"])
 
 
 def dias_visiveis_v1(config: dict[str, Any]) -> list[dict[str, Any]]:
@@ -161,7 +183,9 @@ def get_dados_organizativos_v1(session: Any, entity_id: int) -> dict[str, Any]:
 
 
 def entity_work_days_v1(session: Any, entity_id: int) -> list[str]:
-    # Dias que limitam o calendario: vazio quando o calendario esta desativado.
+    # Dias que limitam o calendario: vazio quando o calendario esta desativado ou o bloco esta oculto.
+    if not grupo_visivel_v1(load_dados_empresa_config_v1(session, entity_id), "dados_organizativos"):
+        return []
     dados = get_dados_organizativos_v1(session, entity_id)
     return dados["dias_de_culto"] if dados["calendario_ativo"] else []
 

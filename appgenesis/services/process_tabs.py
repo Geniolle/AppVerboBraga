@@ -503,20 +503,59 @@ _SESSOES_HEADER_TAB_TARGETS_V1 = {
     "custom_departamentos": ("departamentos", "#departamentos-card"),
 }
 
+# Abas do Administrativo: cabecalho (chave) -> (tab key, card alvo, rotulo seed).
+# Seed = abas atuais; usado quando o menu administrativo nao tem cabecalhos configurados.
+ADMINISTRATIVO_HEADER_TABS_V1 = {
+    "entidade": ("entidade", "#create-entity-card", "Entidade"),
+    "dados_empresa": ("dados_empresa", "#empresa-card", "Dados da empresa"),
+    "utilizador": ("utilizador", "#create-user-card", "Utilizador"),
+    "admin_sistema": ("admin_sistema", "#system-admins-card", "Administradores do sistema"),
+    "perfil_de_autorizacao": ("perfil_de_autorizacao", "#auth-profile-card", "Funções administrativas"),
+    "funcoes_administrativas": ("funcoes_administrativas", "#funcoes-administrativas-card", "Perfil de autorização"),
+}
 
-def _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
+
+def administrativo_tab_target_v1(tab_key: str) -> str:
+    # Card alvo de uma aba do Administrativo (vazio se a aba nao existe na tabela).
+    entry = ADMINISTRATIVO_HEADER_TABS_V1.get(str(tab_key or "").strip().lower())
+    return entry[1] if entry else ""
+
+
+def _resolve_headers_tabs_v1(
+    menu_key: str, sidebar_menu_settings: list[dict[str, Any]], targets: dict[str, tuple[str, str, str]]
+) -> list[ProcessTabConfig]:
     for setting in sidebar_menu_settings:
-        if not isinstance(setting, dict) or str(setting.get("key") or "").strip().lower() != "sessoes":
+        if not isinstance(setting, dict) or str(setting.get("key") or "").strip().lower() != menu_key:
             continue
         tabs = []
         for field in setting.get("process_additional_fields") or []:
             if not isinstance(field, dict) or str(field.get("field_type") or "").strip().lower() != "header":
                 continue
-            target = _SESSOES_HEADER_TAB_TARGETS_V1.get(str(field.get("key") or "").strip().lower())
+            target = targets.get(str(field.get("key") or "").strip().lower())
             if target:
-                tabs.append(ProcessTabConfig(target[0], str(field.get("label") or "").strip(), target[1], "custom"))
+                label = str(field.get("label") or "").strip() or target[2]
+                tabs.append(ProcessTabConfig(target[0], label, target[1], "custom"))
         return tabs
     return []
+
+
+def _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
+    tabs = _resolve_headers_tabs_v1(
+        "sessoes",
+        sidebar_menu_settings,
+        {key: (tab, target, "") for key, (tab, target) in _SESSOES_HEADER_TAB_TARGETS_V1.items()},
+    )
+    return tabs
+
+
+def _resolve_administrativo_tabs_v1(sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
+    header_tabs = _resolve_headers_tabs_v1("administrativo", sidebar_menu_settings, ADMINISTRATIVO_HEADER_TABS_V1)
+    if header_tabs:
+        return header_tabs
+    return [
+        ProcessTabConfig(tab, label, target, "custom")
+        for tab, target, label in ADMINISTRATIVO_HEADER_TABS_V1.values()
+    ]
 
 
 def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
@@ -524,14 +563,7 @@ def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str,
     
     # 1. Base hardcoded configurations for core admin sub-processes
     if clean_menu == "administrativo":
-        return [
-            ProcessTabConfig("entidade", "Entidade", "#create-entity-card", "custom"),
-            ProcessTabConfig("dados_empresa", "Dados da empresa", "#empresa-card", "custom"),
-            ProcessTabConfig("utilizador", "Utilizador", "#create-user-card", "custom"),
-            ProcessTabConfig("admin_sistema", "Administradores do sistema", "#system-admins-card", "custom"),
-            ProcessTabConfig("perfil_de_autorizacao", "Funções administrativas", "#auth-profile-card", "custom"),
-            ProcessTabConfig("funcoes_administrativas", "Perfil de autorização", "#funcoes-administrativas-card", "custom"),
-        ]
+        return _resolve_administrativo_tabs_v1(sidebar_menu_settings)
     elif clean_menu == "sessoes":
         header_tabs = _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings)
         if header_tabs:

@@ -14,7 +14,11 @@ from appgenesis.services.entities import (
     save_entity_logo_upload,
     validate_entity_required_fields_v1,
 )
-from appgenesis.services.dados_organizativos import save_dados_organizativos_v1
+from appgenesis.services.dados_organizativos import (
+    grupo_visivel_v1,
+    load_dados_empresa_config_v1,
+    save_dados_organizativos_v1,
+)
 from appgenesis.services.page import build_users_new_url
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.shared.results import RedirectOutcome
@@ -25,6 +29,13 @@ def _empresa_error_redirect(msg: str) -> RedirectOutcome:
     return RedirectOutcome(url=url, status_code=303)
 
 
+# Campos de cada bloco da aba Dados da empresa. Bloco oculto nao e enviado: mantem o valor guardado.
+CAMPOS_POR_GRUPO_EMPRESA_V1 = {
+    "dados_empresa": ("name", "acronym", "tax_id", "email", "phone", "responsible_name"),
+    "dados_morada": ("country", "city", "freguesia", "postal_code", "address", "door_number"),
+}
+
+
 def execute_update_empresa_profile(
     session: Session, request: Request, form: EmpresaProfileFormInput
 ) -> RedirectOutcome:
@@ -33,22 +44,6 @@ def execute_update_empresa_profile(
         return _empresa_error_redirect("Identificador de entidade inválido.")
 
     parsed_entity_id = int(clean_entity_id)
-
-    entity_form_data, _ = clean_entity_form_data_v1(
-        name=form.name,
-        acronym=form.acronym,
-        tax_id=form.tax_id,
-        email=form.email,
-        responsible_name=form.responsible_name,
-        door_number=form.door_number,
-        address=form.address,
-        city=form.city,
-        freguesia=form.freguesia,
-        postal_code=form.postal_code,
-        country=form.country,
-        phone=form.phone,
-        description=form.description,
-    )
 
     current_user = get_current_user(request, session)
     if current_user is None:
@@ -64,6 +59,27 @@ def execute_update_empresa_profile(
     entity = session.get(Entity, resolved_entity_id)
     if entity is None:
         return _empresa_error_redirect("Entidade não encontrada.")
+
+    dados_config = load_dados_empresa_config_v1(session, resolved_entity_id)
+    form_values = {
+        "name": form.name,
+        "acronym": form.acronym,
+        "tax_id": form.tax_id,
+        "email": form.email,
+        "responsible_name": form.responsible_name,
+        "door_number": form.door_number,
+        "address": form.address,
+        "city": form.city,
+        "freguesia": form.freguesia,
+        "postal_code": form.postal_code,
+        "country": form.country,
+        "phone": form.phone,
+    }
+    for grupo_chave, campos in CAMPOS_POR_GRUPO_EMPRESA_V1.items():
+        if not grupo_visivel_v1(dados_config, grupo_chave):
+            for campo in campos:
+                form_values[campo] = getattr(entity, campo) or ""
+    entity_form_data, _ = clean_entity_form_data_v1(**form_values, description=form.description)
 
     required_field_labels = validate_entity_required_fields_v1(entity_form_data)
     if required_field_labels:
@@ -102,9 +118,11 @@ def execute_update_empresa_profile(
         include_description=isinstance(form.description, str),
     )
 
-    save_dados_organizativos_v1(
-        session, resolved_entity_id, form.dias_de_culto, calendario_ativo=form.calendario_ativo
-    )
+    # Bloco oculto nao e enviado no formulario: nao altera calendario nem dias guardados.
+    if grupo_visivel_v1(dados_config, "dados_organizativos"):
+        save_dados_organizativos_v1(
+            session, resolved_entity_id, form.dias_de_culto, calendario_ativo=form.calendario_ativo
+        )
 
     try:
         session.commit()

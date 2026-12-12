@@ -164,3 +164,33 @@ def test_get_ignores_corrupted_stored_value():
         "calendario_ativo": False,
         "dias_de_culto": [],
     }
+
+
+def test_default_groups_order_is_empresa_morada_organizativos():
+    grupos = do.grupos_visiveis_ordenados_v1(do.default_dados_empresa_config_v1())
+    assert [g["chave"] for g in grupos] == ["dados_empresa", "dados_morada", "dados_organizativos"]
+
+
+def test_hidden_and_reordered_groups_follow_config():
+    config = do.normalize_dados_empresa_config_v1(
+        {
+            "dados_morada": {"rotulo": "Morada", "visivel": True, "ordem": 1},
+            "dados_empresa": {"rotulo": "Empresa", "visivel": False, "ordem": 2},
+            "dados_organizativos": {"rotulo": "Org", "visivel": True, "ordem": 3},
+        }
+    )
+    grupos = do.grupos_visiveis_ordenados_v1(config)
+    assert [(g["chave"], g["rotulo"]) for g in grupos] == [("dados_morada", "Morada"), ("dados_organizativos", "Org")]
+
+
+def test_empty_group_label_falls_back_to_seed_label():
+    config = do.normalize_dados_empresa_config_v1({"dados_morada": {"rotulo": "  "}})
+    assert config["dados_morada"]["rotulo"] == "Dados de morada"
+
+
+def test_hidden_organizativos_block_disables_calendar_limit():
+    session = _FakeSession(
+        stored=json.dumps({"calendario_ativo": True, "dias_de_culto": ["segunda"]}),
+        menu_config={"dados_empresa_config": {"dados_organizativos": {"visivel": False}}},
+    )
+    assert do.entity_work_days_v1(session, 1) == []
