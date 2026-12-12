@@ -135,3 +135,20 @@ def apply_suporte_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
     ]
     config["additional_fields"] = fields
     return config
+
+
+def seed_tabs_if_empty_v1(menu_key: str, menu_config: dict[str, Any]) -> dict[str, Any]:
+    """Menu sem nenhum cabecalho de aba (BD nova): aplica o seed. Com algum, respeita o gravado."""
+    seeds = {
+        "sessoes": (SESSOES_SEED_HEADERS_V1, apply_sessoes_seed_v1),
+        "servicos_e_suporte": (SUPORTE_SEED_HEADERS_V1, apply_suporte_seed_v1),
+    }
+    if menu_key not in seeds:
+        return menu_config
+    headers, apply_seed = seeds[menu_key]
+    existing = {
+        str(field.get("key") or "").strip().lower()
+        for field in (menu_config or {}).get("additional_fields") or []
+        if isinstance(field, dict)
+    }
+    return menu_config if any(key in existing for key, _ in headers) else apply_seed(menu_config)
