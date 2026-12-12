@@ -88,14 +88,6 @@ def set_entity_user_password(session: Session, entity_id: int, entity_user_id: i
         legacy_user.session_version = uuid4().hex
 
 
-def has_entity_credentials(session: Session, raw_email: str) -> bool:
-    """True se o e-mail tem login por entidade (entity_users). Decide o caminho de login."""
-    clean_email = normalize_login_email(raw_email)
-    if not clean_email:
-        return False
-    return session.scalar(select(EntityUser.id).where(EntityUser.login_email == clean_email).limit(1)) is not None
-
-
 def active_entity_users_for_email(session: Session, raw_email: str) -> list[EntityUser]:
     """Logins ativos (utilizador e entidade) do e-mail, para envio de redefinicao por entidade."""
     return _active_candidates_for_reset(session, normalize_login_email(raw_email))

@@ -372,8 +372,8 @@ def is_password_reset_token_valid_for_user(token_payload: dict[str, Any], passwo
     return hmac.compare_digest(expected_fingerprint, received_fingerprint)
 
 
-def build_password_reset_link(request: Request, token: str) -> str:
-    base_url = settings.APP_PUBLIC_URL or str(request.base_url).rstrip("/")
+def build_password_reset_link(base_url: str, token: str) -> str:
+    base_url = (settings.APP_PUBLIC_URL or base_url).rstrip("/")
     return f"{base_url}/password/reset?token={quote(token, safe='')}"
 
 
