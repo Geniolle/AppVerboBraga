@@ -1721,11 +1721,22 @@
                 <p class="field-hint">Rótulos, visibilidade e ordem dos blocos e dos dias. Dia oculto sai do formulário e do calendário e é limpo ao gravar.</p>
                 <div class="field-grid-v1">
                   {% for grupo in dados_empresa_grupos_todos %}
-                  <div class="field">
-                    <label>Bloco (chave fixa: {{ grupo.chave }})</label>
-                    <input name="grupo_{{ grupo.chave }}_rotulo" maxlength="80" value="{{ grupo.rotulo }}" aria-label="Rótulo do bloco">
-                    <label class="profile-custom-flag-control"><input type="checkbox" name="grupo_{{ grupo.chave }}_visivel" value="1"{% if grupo.visivel %} checked{% endif %}> Visível</label>
-                    <label>Ordem <input type="number" name="grupo_{{ grupo.chave }}_ordem" min="1" value="{{ grupo.ordem }}"></label>
+                  <div class="config-item-row-v1">
+                    <div class="field">
+                      <label>Bloco (chave fixa: {{ grupo.chave }})</label>
+                      <input name="grupo_{{ grupo.chave }}_rotulo" maxlength="80" value="{{ grupo.rotulo }}" aria-label="Rótulo do bloco">
+                    </div>
+                    <div class="field entity-calendar-toggle-field-v1">
+                      <label>Visível</label>
+                      <label class="profile-custom-flag-control">
+                        <input type="checkbox" name="grupo_{{ grupo.chave }}_visivel" value="1"{% if grupo.visivel %} checked{% endif %}>
+                        <span class="profile-flag-state-v1"></span>
+                      </label>
+                    </div>
+                    <div class="field">
+                      <label>Ordem</label>
+                      <input type="number" name="grupo_{{ grupo.chave }}_ordem" min="1" value="{{ grupo.ordem }}">
+                    </div>
                   </div>
                   {% endfor %}
                   <div class="field">
@@ -1737,11 +1748,22 @@
                     <input name="calendario_dias_titulo" maxlength="80" value="{{ dados_empresa_config.calendario.dias_titulo }}">
                   </div>
                   {% for dia in dados_empresa_config.dias %}
-                  <div class="field">
-                    <label>Dia (chave fixa: {{ dia.chave }})</label>
-                    <input name="dia_{{ dia.chave }}_rotulo" maxlength="80" value="{{ dia.rotulo }}" aria-label="Rótulo do dia">
-                    <label class="profile-custom-flag-control"><input type="checkbox" name="dia_{{ dia.chave }}_visivel" value="1"{% if dia.visivel %} checked{% endif %}> Visível</label>
-                    <label>Ordem <input type="number" name="dia_{{ dia.chave }}_ordem" min="1" value="{{ dia.ordem }}"></label>
+                  <div class="config-item-row-v1">
+                    <div class="field">
+                      <label>Dia (chave fixa: {{ dia.chave }})</label>
+                      <input name="dia_{{ dia.chave }}_rotulo" maxlength="80" value="{{ dia.rotulo }}" aria-label="Rótulo do dia">
+                    </div>
+                    <div class="field entity-calendar-toggle-field-v1">
+                      <label>Visível</label>
+                      <label class="profile-custom-flag-control">
+                        <input type="checkbox" name="dia_{{ dia.chave }}_visivel" value="1"{% if dia.visivel %} checked{% endif %}>
+                        <span class="profile-flag-state-v1"></span>
+                      </label>
+                    </div>
+                    <div class="field">
+                      <label>Ordem</label>
+                      <input type="number" name="dia_{{ dia.chave }}_ordem" min="1" value="{{ dia.ordem }}">
+                    </div>
                   </div>
                   {% endfor %}
                 </div>
@@ -1752,11 +1774,22 @@
                 <h3>Campos da entidade</h3>
                 <div class="field-grid-v1">
                   {% for campo in dados_empresa_config.campos %}
-                  <div class="field">
-                    <label>Campo (chave fixa: {{ campo.chave }})</label>
-                    <input name="campo_{{ campo.chave }}_rotulo" maxlength="80" required value="{{ campo.rotulo }}" aria-label="Rótulo do campo">
-                    <label class="profile-custom-flag-control"><input type="checkbox" name="campo_{{ campo.chave }}_visivel" value="1"{% if campo.visivel %} checked{% endif %}> Visível</label>
-                    <label>Ordem <input type="number" name="campo_{{ campo.chave }}_ordem" min="1" value="{{ campo.ordem }}"></label>
+                  <div class="config-item-row-v1">
+                    <div class="field">
+                      <label>Campo (chave fixa: {{ campo.chave }})</label>
+                      <input name="campo_{{ campo.chave }}_rotulo" maxlength="80" required value="{{ campo.rotulo }}" aria-label="Rótulo do campo">
+                    </div>
+                    <div class="field entity-calendar-toggle-field-v1">
+                      <label>Visível</label>
+                      <label class="profile-custom-flag-control">
+                        <input type="checkbox" name="campo_{{ campo.chave }}_visivel" value="1"{% if campo.visivel %} checked{% endif %}>
+                        <span class="profile-flag-state-v1"></span>
+                      </label>
+                    </div>
+                    <div class="field">
+                      <label>Ordem</label>
+                      <input type="number" name="campo_{{ campo.chave }}_ordem" min="1" value="{{ campo.ordem }}">
+                    </div>
                   </div>
                   {% endfor %}
                 </div>
@@ -1773,7 +1806,7 @@
                 {% for sub in rotulos_subprocessos_editor %}
                 <details class="process-field-layout-details-v1">
                   <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ sub.label }}</span></summary>
-                  <div class="field-grid-v1">
+                  <div class="entity-config-fields-grid-v1">
                     {% for item in sub["items"] %}
                     <div class="field">
                       <label>{{ item.padrao }}</label>

@@ -162,7 +162,17 @@
   }
 }
 
-/* Editor de Dados da empresa: a caixa "Visivel" nao estica com o input generico. */
-.dados-empresa-config-form-v1 input[type="checkbox"] {
-  width: auto;
+/* Editor de Dados da empresa: uma linha por item (rotulo, Visivel, Ordem). */
+.config-item-row-v1 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 110px;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 720px) {
+  .config-item-row-v1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
