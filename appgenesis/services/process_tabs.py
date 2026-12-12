@@ -505,6 +505,12 @@ _SESSOES_HEADER_TABS_V1_TARGETS = {
 
 # Abas do Administrativo: cabecalho configurado (chave interna) -> (tab key, card alvo).
 # Rotulo vem sempre da configuracao (cabecalho do menu administrativo); seed em administrativo_seed_v1.
+_SUPORTE_HEADER_TABS_V1_TARGETS = {
+    "custom_aba_casos": ("casos", "#suporte-card"),
+    "custom_aba_discussao": ("discussao", "#suporte-discussao-card"),
+    "custom_aba_ligacoes": ("ligacoes", "#suporte-ligacoes-card"),
+}
+
 ADMINISTRATIVO_HEADER_TABS_V1 = {
     "custom_entidade": ("entidade", "#create-entity-card"),
     "custom_dados_empresa": ("dados_empresa", "#empresa-card"),
@@ -556,15 +562,14 @@ def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str,
     elif clean_menu == "sessoes":
         return _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings)
     elif clean_menu == "perfil_de_autorizacao":
+        # Sem menu proprio: usa o rotulo configurado em Administrativo para o mesmo card.
         return [
-            ProcessTabConfig("perfis", "Perfis", "#auth-profile-card", "list"),
+            ProcessTabConfig("perfis", tab.label, tab.target, "list")
+            for tab in _resolve_administrativo_tabs_v1(sidebar_menu_settings)
+            if tab.target == "#auth-profile-card"
         ]
     elif clean_menu == "servicos_e_suporte":
-        return [
-            ProcessTabConfig("casos", "Casos", "#suporte-card", "custom"),
-            ProcessTabConfig("discussao", "Discussão", "#suporte-discussao-card", "custom"),
-            ProcessTabConfig("ligacoes", "Ligações", "#suporte-ligacoes-card", "custom"),
-        ]
+        return _resolve_headers_tabs_v1("servicos_e_suporte", sidebar_menu_settings, _SUPORTE_HEADER_TABS_V1_TARGETS)
 
     # 2. Dynamic processes sections resolution (e.g. from header options)
     for setting in sidebar_menu_settings:

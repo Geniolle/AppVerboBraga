@@ -79,3 +79,24 @@ def apply_sessoes_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
             fields.append({"key": key, "label": label, "field_type": "header"})
     result["additional_fields"] = fields
     return result
+
+
+SUPORTE_SEED_HEADERS_V1: tuple[tuple[str, str], ...] = (
+    ("custom_aba_casos", "Casos"),
+    ("custom_aba_discussao", "Discussão"),
+    ("custom_aba_ligacoes", "Ligações"),
+)
+
+
+def apply_suporte_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
+    """Cabecalhos das abas de Suporte; so acrescenta o que falta (rotulos editados ficam)."""
+    config = dict(menu_config or {})
+    fields = list(config.get("additional_fields") or [])
+    existing = {str(field.get("key") or "").strip().lower() for field in fields if isinstance(field, dict)}
+    fields += [
+        {"key": key, "label": label, "field_type": "header"}
+        for key, label in SUPORTE_SEED_HEADERS_V1
+        if key not in existing
+    ]
+    config["additional_fields"] = fields
+    return config

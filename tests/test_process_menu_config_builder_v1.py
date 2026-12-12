@@ -57,8 +57,6 @@ def test_sessoes_tabs_read_from_header_fields_not_fixed_labels() -> None:
         PROJECT_ROOT / "static" / "js" / "modules" / "process_menu_config_builder_v1.js"
     ).read_text(encoding="utf-8")
 
-    assert "function buildSessoesHeaderItemsV1()" in module_text
-    assert 'field_type || "").trim().toLowerCase() === "header"' in module_text
-    assert "const headerItems = buildSessoesHeaderItemsV1();" in module_text
-    # Rótulos fixos ficam só como fallback quando não há cabeçalhos.
-    assert "headerItems.length ? headerItems : [" in module_text
+    assert "row.process_tabs" in module_text
+    for fixed_label in ("Entidade", "Dados da empresa", "Departamentos", "Casos", "Perfis"):
+        assert f'label: "{fixed_label}", target:' not in module_text

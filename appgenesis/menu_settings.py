@@ -10,7 +10,8 @@ from appgenesis.dynamic_process_layout import (
     resolve_dynamic_process_layout_config,
 )
 from appgenesis.services.sidebar_icon_catalog import sugerir_icone_por_tema
-from appgenesis.services.administrativo_seed_v1 import apply_administrativo_seed_v1
+from appgenesis.services.administrativo_seed_v1 import apply_administrativo_seed_v1, apply_suporte_seed_v1
+from appgenesis.services.process_tabs import resolve_process_tabs_v1
 from appgenesis.services.process_settings.menu_rename_sync import (
     sync_menu_config_labels_v1,
     sync_menu_rename_auth_profiles_v1,
@@ -301,6 +302,8 @@ def get_sidebar_menu_settings(
         is_active = bool(row.is_active)
         is_deleted = bool(row.is_deleted)
         menu_config = _parse_menu_config(row.menu_config)
+        if menu_key == "servicos_e_suporte":
+            menu_config = apply_suporte_seed_v1(menu_config)
         requires_admin = bool(menu_config.get("requires_admin", True))
         process_additional_fields = get_menu_process_additional_fields(menu_config)
         fallback_order = len(SIDEBAR_MENU_DEFAULTS) + extra_index
@@ -481,6 +484,15 @@ def get_sidebar_menu_settings(
         )
         setting_row["menu_section"] = configured_section_key
         setting_row["menu_section_label"] = setting_row["sidebar_section_label"]
+
+    # Abas configuradas de cada menu de sistema (o browser nao tem lista propria).
+    for setting_row in settings:
+        menu_key = str(setting_row.get("key") or "").strip().lower()
+        if menu_key in {"administrativo", "sessoes", "servicos_e_suporte"}:
+            setting_row["process_tabs"] = [
+                {"label": tab.label, "target": tab.target}
+                for tab in resolve_process_tabs_v1(menu_key, settings)
+            ]
 
     return settings
 
