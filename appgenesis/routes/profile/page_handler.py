@@ -14,6 +14,7 @@ from fastapi.responses import (
 from sqlalchemy import select
 
 # APPGENESIS_ADMIN_SUBPROCESS_PAGE_IMPORTS_V2_START
+from appgenesis.admin_subprocesses.rotulos import apply_rotulos_v1, rotulos_from_settings_v1
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
     actor_manages_only_member_functions_v1,
     get_user_function_keys_v1,
@@ -1417,10 +1418,11 @@ def new_user_page(
         return result
 
     admin_subprocess_entity_state = None
+    _rotulos_v1 = rotulos_from_settings_v1(page_data.get("sidebar_menu_settings") or [])
     # Utilizador = so sistema local; Administradores do sistema = perfil Legado (so owner).
     _is_owner_actor_v1 = bool(page_data.get("current_user_can_manage_all_entities"))
     admin_subprocess_user_state = AdminSubprocessState(
-        config=UTILIZADOR_CONFIG,
+        config=apply_rotulos_v1(UTILIZADOR_CONFIG, _rotulos_v1),
         active_rows=_normalize_user_rows_v1(page_data.get("active_created_users", [])),
         inactive_rows=_normalize_user_rows_v1(page_data.get("inactive_users", [])),
         return_url="/users/new?menu=administrativo&admin_tab=utilizador#create-user-card",
@@ -1428,7 +1430,7 @@ def new_user_page(
     admin_subprocess_system_admin_state = None
     if _is_owner_actor_v1:
         admin_subprocess_system_admin_state = AdminSubprocessState(
-            config=ADMIN_SISTEMA_CONFIG,
+            config=apply_rotulos_v1(ADMIN_SISTEMA_CONFIG, _rotulos_v1),
             active_rows=_normalize_user_rows_v1(page_data.get("system_admin_active_users", [])),
             inactive_rows=_normalize_user_rows_v1(page_data.get("system_admin_inactive_users", [])),
             return_url="/users/new?menu=administrativo&admin_tab=admin_sistema#system-admins-card",
@@ -1436,7 +1438,7 @@ def new_user_page(
 
     if bool(entity_permissions.get("can_manage_tenant_structure", entity_permissions.get("can_manage_all_entities", False))):
         admin_subprocess_entity_state = AdminSubprocessState(
-            config=ENTIDADE_CONFIG,
+            config=apply_rotulos_v1(ENTIDADE_CONFIG, _rotulos_v1),
             active_rows=list(page_data.get("recent_entities", [])),
             inactive_rows=list(page_data.get("inactive_entities", [])),
             return_url="/users/new?menu=administrativo&admin_tab=entidade#recent-entities-card",

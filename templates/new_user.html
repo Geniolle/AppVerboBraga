@@ -1760,6 +1760,30 @@
                   <button type="submit" class="action-btn">Guardar Dados da empresa</button>
                 </div>
               </form>
+              <form method="post" action="/settings/menu/rotulos-subprocessos-config" class="admin-subsection">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Rótulos dos subprocessos</h3>
+                <p class="field-hint">Vazio usa o texto padrão, mostrado ao lado.</p>
+                {% for sub in rotulos_subprocessos_editor %}
+                <details class="process-field-layout-details-v1">
+                  <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ sub.label }}</span></summary>
+                  <div class="field-grid-v1">
+                    {% for item in sub["items"] %}
+                    <div class="field">
+                      <label>{{ item.padrao }}</label>
+                      <input name="rotulo::{{ sub.key }}::{{ item.id }}" maxlength="160" value="{{ item.valor }}" aria-label="{{ item.padrao }}">
+                    </div>
+                    {% endfor %}
+                  </div>
+                </details>
+                {% endfor %}
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar rótulos</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
               {% endif %}
 {% if settings_owner_fields_enabled %}
               {% if settings_process_select_options or settings_process_header_options %}
