@@ -13,6 +13,7 @@ Regras:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from uuid import uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -82,6 +83,9 @@ def set_entity_user_password(session: Session, entity_id: int, entity_user_id: i
     if user is None:
         raise LookupError("Utilizador nao existe nesta entidade.")
     user.password_hash = hash_password(raw_password)
+    legacy_user = resolve_legacy_user_for_entity_user(session, user)
+    if legacy_user is not None:
+        legacy_user.session_version = uuid4().hex
 
 
 def has_entity_credentials(session: Session, raw_email: str) -> bool:

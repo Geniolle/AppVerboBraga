@@ -46,7 +46,7 @@ from appgenesis.services.phone_country import (
     normalize_country_code,
     normalize_phone_value,
 )
-from appgenesis.services.session import get_current_user, get_entity_context_for_user
+from appgenesis.services.session import credential_version, get_current_user, get_entity_context_for_user
 from appgenesis.shared.results import RedirectOutcome
 
 
@@ -64,7 +64,11 @@ class LoginSuccess:
     user: User
     user_full_name: str
     selected_entity_context: dict[str, Any]
-    entity_user_id: int | None = None
+    entity_credential: tuple[int, int, str]
+
+    @property
+    def entity_user_id(self) -> int:
+        return self.entity_credential[1]
 
 
 @dataclass(frozen=True)
@@ -158,7 +162,7 @@ def _entity_login_success(session: Session, entity_user: EntityUser) -> LoginRes
         user=legacy_user,
         user_full_name=str(full_name),
         selected_entity_context=entity_context,
-        entity_user_id=int(entity_user.id),
+        entity_credential=(entity_user.entity_id, entity_user.id, credential_version(entity_user.password_hash)),
     )
 
 
@@ -223,7 +227,7 @@ def _execute_entity_login(
             )
         token = build_entity_login_choice_token(
             clean_email,
-            [(c["entity_id"], c["entity_user_id"]) for c in choices],
+            [(user.entity_id, user.id, credential_version(user.password_hash)) for user in result.choices],
         )
         return LoginChoiceRequired(email=clean_email, choices=choices, token=token)
 
@@ -240,7 +244,8 @@ def execute_entity_login_choice(
     session: Session, token: str, entity_id: int, entity_user_id: int
 ) -> LoginResult:
     payload = parse_entity_login_choice_token(token)
-    if payload is None or (int(entity_id), int(entity_user_id)) not in payload["opts"]:
+    option = (int(entity_id), int(entity_user_id))
+    if payload is None or option not in payload["opts"]:
         return LoginFailure(
             error="Seleção de entidade inválida. Entre novamente.",
             email="",
@@ -258,6 +263,7 @@ def execute_entity_login_choice(
         or not entity_user.is_active
         or entity_user.account_status != UserAccountStatus.ACTIVE.value
         or entity_user.login_email != payload["email"]
+        or credential_version(entity_user.password_hash) != payload["opts"][option]
     ):
         return LoginFailure(
             error="Entidade indisponível para este utilizador.",
