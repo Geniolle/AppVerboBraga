@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
 from appgenesis.services import dados_organizativos as do
 
 
 class _FakeSession:
-    def __init__(self, stored: str | None = None) -> None:
+    # Responde a leitura de entity_menu_data (dados) e de sidebar_menu_settings (menu_config).
+    def __init__(self, stored: str | None = None, menu_config: dict | None = None) -> None:
         self.stored = stored
+        self.menu_config = json.dumps(menu_config) if menu_config is not None else None
         self.writes: list[dict] = []
 
     def execute(self, statement, params=None):
@@ -17,19 +20,42 @@ class _FakeSession:
             self.stored = params["data"]
             return None
 
+        value = self.menu_config if "sidebar_menu_settings" in sql else self.stored
+
         class _Result:
-            def __init__(self, value):
-                self._value = value
+            def __init__(self, inner):
+                self._value = inner
 
             def scalar_one_or_none(self):
                 return self._value
 
-        return _Result(self.stored)
+        return _Result(value)
 
 
-def test_normalize_keeps_only_allowed_days_in_week_order():
-    raw = ["Domingo", "Segunda", "Inválido", "Segunda", " Sábado "]
-    assert do.normalize_dias_de_culto_v1(raw) == ["Segunda", "Sábado", "Domingo"]
+def _config_with(**overrides):
+    config = do.default_dados_empresa_config_v1()
+    config.update(overrides)
+    return config
+
+
+def test_default_config_has_seven_visible_days_in_week_order():
+    config = do.default_dados_empresa_config_v1()
+    assert [dia["chave"] for dia in config["dias"]] == list(do.DIAS_CHAVES_V1)
+    assert all(dia["visivel"] for dia in config["dias"])
+
+
+def test_normalize_keeps_only_visible_days_in_configured_order():
+    config = do.normalize_dados_empresa_config_v1(
+        {
+            "dias": [
+                {"chave": "domingo", "rotulo": "Domingo", "visivel": True, "ordem": 1},
+                {"chave": "segunda", "rotulo": "Segunda", "visivel": True, "ordem": 2},
+                {"chave": "sabado", "rotulo": "Sábado", "visivel": False, "ordem": 3},
+            ]
+        }
+    )
+    raw = ["sabado", "segunda", "domingo", "invalido", "segunda"]
+    assert do.normalize_dias_de_culto_v1(raw, config) == ["domingo", "segunda"]
 
 
 def test_normalize_handles_empty_and_none():
@@ -37,23 +63,78 @@ def test_normalize_handles_empty_and_none():
     assert do.normalize_dias_de_culto_v1([]) == []
 
 
-def test_save_then_get_round_trip():
+def test_normalize_ignores_unknown_keys_and_bad_types():
+    config = do.normalize_dados_empresa_config_v1({"dias": "lixo", "calendario": 3, "dados_organizativos": None})
+    assert config["calendario"]["pergunta"] == "Quer ativar o calendário de trabalho?"
+    assert config["dados_organizativos"]["rotulo"] == "Dados organizativos"
+    assert len(config["dias"]) == 7
+
+
+def test_label_override_is_used():
+    config = do.normalize_dados_empresa_config_v1(
+        {"dados_organizativos": {"rotulo": "Organização", "visivel": False, "ordem": 2}}
+    )
+    assert config["dados_organizativos"] == {"rotulo": "Organização", "visivel": False, "ordem": 2}
+
+
+def test_load_config_reads_menu_config_of_entity():
+    session = _FakeSession(
+        menu_config={"dados_empresa_config": {"calendario": {"pergunta": "Ativar?"}}}
+    )
+    config = do.load_dados_empresa_config_v1(session, 1)
+    assert config["calendario"]["pergunta"] == "Ativar?"
+
+
+def test_load_config_without_row_uses_defaults():
+    config = do.load_dados_empresa_config_v1(_FakeSession(), 1)
+    assert config == do.default_dados_empresa_config_v1()
+
+
+def test_no_work_days_means_no_limit():
+    assert do.date_allowed_by_entity_calendar_v1([], "2026-12-15") is True
+    assert do.date_allowed_by_entity_calendar_v1(None, None) is True
+
+
+def test_only_configured_weekdays_pass():
+    # 2026-12-14 e segunda; 2026-12-15 e terca.
+    assert do.date_allowed_by_entity_calendar_v1(["segunda"], "2026-12-14") is True
+    assert do.date_allowed_by_entity_calendar_v1(["segunda"], "2026-12-15") is False
+
+
+def test_hidden_day_is_not_allowed():
+    config = _config_with(
+        dias=[
+            {"chave": "segunda", "rotulo": "Segunda", "visivel": False, "ordem": 1},
+            {"chave": "terca", "rotulo": "Terça", "visivel": True, "ordem": 2},
+        ]
+    )
+    assert do.date_allowed_by_entity_calendar_v1(["segunda", "terca"], "2026-12-14", config) is False
+    assert do.date_allowed_by_entity_calendar_v1(["segunda", "terca"], "2026-12-15", config) is True
+
+
+def test_invalid_or_none_date_is_rejected_when_limited():
+    assert do.date_allowed_by_entity_calendar_v1(["segunda"], "nao-e-data") is False
+    assert do.date_allowed_by_entity_calendar_v1(["segunda"], None) is False
+    assert do.date_allowed_by_entity_calendar_v1(["segunda"], date(2026, 12, 14)) is True
+
+
+def test_save_then_get_round_trip_when_calendar_on():
     session = _FakeSession()
-    do.save_dados_organizativos_v1(session, 1000, ["Domingo", "Quarta"], calendario_ativo=True)
+    do.save_dados_organizativos_v1(session, 1, ["domingo", "quarta"], calendario_ativo=True)
     assert json.loads(session.writes[0]["data"]) == {
         "calendario_ativo": True,
-        "dias_de_culto": ["Quarta", "Domingo"],
+        "dias_de_culto": ["quarta", "domingo"],
     }
-    assert do.get_dados_organizativos_v1(session, 1000) == {
+    assert do.get_dados_organizativos_v1(session, 1) == {
         "calendario_ativo": True,
-        "dias_de_culto": ["Quarta", "Domingo"],
+        "dias_de_culto": ["quarta", "domingo"],
     }
 
 
 def test_save_with_calendar_off_clears_days():
     session = _FakeSession()
-    do.save_dados_organizativos_v1(session, 1000, ["Domingo", "Quarta"], calendario_ativo=False)
-    assert do.get_dados_organizativos_v1(session, 1000) == {
+    do.save_dados_organizativos_v1(session, 1, ["domingo", "quarta"], calendario_ativo=False)
+    assert do.get_dados_organizativos_v1(session, 1) == {
         "calendario_ativo": False,
         "dias_de_culto": [],
     }
@@ -61,25 +142,25 @@ def test_save_with_calendar_off_clears_days():
 
 def test_entity_work_days_empty_when_calendar_inactive():
     session = _FakeSession()
-    do.save_dados_organizativos_v1(session, 1000, ["Segunda"], calendario_ativo=False)
-    assert do.entity_work_days_v1(session, 1000) == []
+    do.save_dados_organizativos_v1(session, 1, ["segunda"], calendario_ativo=False)
+    assert do.entity_work_days_v1(session, 1) == []
 
 
 def test_entity_work_days_returned_when_calendar_active():
     session = _FakeSession()
-    do.save_dados_organizativos_v1(session, 1000, ["Segunda", "Quinta"], calendario_ativo=True)
-    assert do.entity_work_days_v1(session, 1000) == ["Segunda", "Quinta"]
+    do.save_dados_organizativos_v1(session, 1, ["segunda", "quinta"], calendario_ativo=True)
+    assert do.entity_work_days_v1(session, 1) == ["segunda", "quinta"]
 
 
-def test_get_without_stored_value_returns_empty_list():
-    assert do.get_dados_organizativos_v1(_FakeSession(), 1000) == {
+def test_get_without_stored_value_returns_empty():
+    assert do.get_dados_organizativos_v1(_FakeSession(), 1) == {
         "calendario_ativo": False,
         "dias_de_culto": [],
     }
 
 
 def test_get_ignores_corrupted_stored_value():
-    assert do.get_dados_organizativos_v1(_FakeSession("[1, 2]"), 1000) == {
+    assert do.get_dados_organizativos_v1(_FakeSession("[1, 2]"), 1) == {
         "calendario_ativo": False,
         "dias_de_culto": [],
     }

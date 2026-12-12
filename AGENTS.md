@@ -354,6 +354,12 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 6. Não criar documentos novos para o mesmo assunto; atualizar os existentes.
 7. Mudanças de dados em produção (SQL pontual) devem ser registadas no PR e no roadmap, com contagem antes e depois.
 
+### Tudo o que for configuração é configurável (sem hardcode)
+
+- Qualquer texto, opção, lista, rótulo, visibilidade ou ordem que o admin possa querer mudar vem da configuração (Definições > Menu ou Administrativo), nunca de texto ou lista fixa no código, HTML ou JS.
+- Chaves internas (ex.: `segunda`, `calendario_ativo`) são fixas; rótulos são editáveis. Não se criam opções novas no código para contornar a configuração.
+- Se a funcionalidade exigir um valor fixo, parar e perguntar antes de implementar.
+
 ## 18) Regras globais com spec própria
 
 ### Rodapé de paginação "Mais / Menos"

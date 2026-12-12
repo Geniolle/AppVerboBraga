@@ -9,7 +9,11 @@ from sqlalchemy.orm import Session
 
 from appgenesis.services.phone_country import list_phone_country_options
 from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, mark_contactos_readonly_fields
-from appgenesis.services.dados_organizativos import DIAS_DE_CULTO_OPTIONS, entity_work_days_v1, get_dados_organizativos_v1
+from appgenesis.services.dados_organizativos import (
+    entity_work_days_v1,
+    get_dados_organizativos_v1,
+    load_dados_empresa_config_v1,
+)
 from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
@@ -1340,7 +1344,7 @@ def get_page_data(
         "company_profile_data": company_profile_data,
         "company_organizational_data": company_organizational_data,
         "entity_work_days": entity_work_days_v1(session, selected_entity_id),
-        "dias_de_culto_options": DIAS_DE_CULTO_OPTIONS,
+        "dados_empresa_config": load_dados_empresa_config_v1(session, selected_entity_id),
         "current_user_can_manage_tenant_structure": bool(permissions.get("can_manage_tenant_structure", permissions.get("can_manage_all_entities", False))),
         "current_user_can_manage_all_entities": bool(permissions.get("can_manage_all_entities", False)),
         "current_entity_scope": current_entity_scope,

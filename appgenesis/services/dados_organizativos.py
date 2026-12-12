@@ -1,25 +1,135 @@
 from __future__ import annotations
 
+import json
 from datetime import date
 from typing import Any
 
+from sqlalchemy import text
+
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
 
-# Dados organizativos da entidade: guardados em entity_menu_data (menu administrativo, por entidade).
+# Dados organizativos da entidade: valores em entity_menu_data (menu administrativo, por entidade).
+# Configuracao (rotulos, visibilidade, ordem, dias) em sidebar_menu_settings.menu_config["dados_empresa_config"]
+# do menu administrativo da entidade. Chaves dos dias sao fixas; rotulos e visibilidade sao editaveis.
 DADOS_ORGANIZATIVOS_MENU_KEY = "administrativo"
 DADOS_ORGANIZATIVOS_DATA_KEY = "dados_organizativos"
-DIAS_DE_CULTO_OPTIONS = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
+DADOS_EMPRESA_CONFIG_KEY = "dados_empresa_config"
+
+# Estrutura fixa: chave, dia da semana (Python: segunda = 0) e rotulo inicial (seed, editavel).
+DIAS_DE_CULTO_ESTRUTURA: tuple[tuple[str, int, str], ...] = (
+    ("segunda", 0, "Segunda"),
+    ("terca", 1, "Terça"),
+    ("quarta", 2, "Quarta"),
+    ("quinta", 3, "Quinta"),
+    ("sexta", 4, "Sexta"),
+    ("sabado", 5, "Sábado"),
+    ("domingo", 6, "Domingo"),
+)
+DIAS_CHAVES_V1 = tuple(item[0] for item in DIAS_DE_CULTO_ESTRUTURA)
 
 
-def normalize_dias_de_culto_v1(raw_values: Any) -> list[str]:
-    # Só valores da lista permitida; mantém a ordem da semana e remove duplicados.
+def default_dados_empresa_config_v1() -> dict[str, Any]:
+    # Valores iniciais: so usados quando a entidade ainda nao tem configuracao gravada.
+    return {
+        "dados_organizativos": {"rotulo": "Dados organizativos", "visivel": True, "ordem": 1},
+        "calendario": {
+            "pergunta": "Quer ativar o calendário de trabalho?",
+            "dias_titulo": "Dias de trabalho",
+            "visivel": True,
+            "ordem": 1,
+        },
+        "dias": [
+            {"chave": chave, "rotulo": rotulo, "visivel": True, "ordem": indice + 1}
+            for indice, (chave, _weekday, rotulo) in enumerate(DIAS_DE_CULTO_ESTRUTURA)
+        ],
+    }
+
+
+def _as_bool(value: Any, default: bool) -> bool:
+    return value if isinstance(value, bool) else default
+
+
+def _as_int(value: Any, default: int) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else default
+
+
+def normalize_dados_empresa_config_v1(raw: Any) -> dict[str, Any]:
+    # Mescla a configuracao gravada com a estrutura fixa. Chave desconhecida e ignorada.
+    base = default_dados_empresa_config_v1()
+    source = raw if isinstance(raw, dict) else {}
+
+    bloco = source.get("dados_organizativos") if isinstance(source.get("dados_organizativos"), dict) else {}
+    base["dados_organizativos"] = {
+        "rotulo": str(bloco.get("rotulo", base["dados_organizativos"]["rotulo"])).strip(),
+        "visivel": _as_bool(bloco.get("visivel"), True),
+        "ordem": _as_int(bloco.get("ordem"), base["dados_organizativos"]["ordem"]),
+    }
+
+    calendario = source.get("calendario") if isinstance(source.get("calendario"), dict) else {}
+    base["calendario"] = {
+        "pergunta": str(calendario.get("pergunta", base["calendario"]["pergunta"])).strip(),
+        "dias_titulo": str(calendario.get("dias_titulo", base["calendario"]["dias_titulo"])).strip(),
+        "visivel": _as_bool(calendario.get("visivel"), True),
+        "ordem": _as_int(calendario.get("ordem"), base["calendario"]["ordem"]),
+    }
+
+    dias_raw = {
+        str(item.get("chave")): item
+        for item in (source.get("dias") or [])
+        if isinstance(item, dict) and str(item.get("chave")) in DIAS_CHAVES_V1
+    }
+    dias: list[dict[str, Any]] = []
+    for indice, (chave, _weekday, rotulo_inicial) in enumerate(DIAS_DE_CULTO_ESTRUTURA):
+        item = dias_raw.get(chave, {})
+        dias.append(
+            {
+                "chave": chave,
+                "rotulo": str(item.get("rotulo", rotulo_inicial)).strip() or rotulo_inicial,
+                "visivel": _as_bool(item.get("visivel"), True),
+                "ordem": _as_int(item.get("ordem"), indice + 1),
+            }
+        )
+    base["dias"] = sorted(dias, key=lambda dia: dia["ordem"])
+    return base
+
+
+def load_dados_empresa_config_v1(session: Any, entity_id: int) -> dict[str, Any]:
+    row = session.execute(
+        text(
+            """
+            SELECT menu_config
+            FROM sidebar_menu_settings
+            WHERE entity_id = :entity_id AND lower(trim(menu_key)) = :menu_key
+            """
+        ),
+        {"entity_id": entity_id, "menu_key": DADOS_ORGANIZATIVOS_MENU_KEY},
+    ).scalar_one_or_none()
+    menu_config = json.loads(row) if isinstance(row, str) and row.strip() else row
+    if not isinstance(menu_config, dict):
+        menu_config = {}
+    return normalize_dados_empresa_config_v1(menu_config.get(DADOS_EMPRESA_CONFIG_KEY))
+
+
+def dias_visiveis_v1(config: dict[str, Any]) -> list[dict[str, Any]]:
+    # Dias que aparecem no formulario e podem ser escolhidos (ordem configurada).
+    return [dia for dia in config["dias"] if dia["visivel"]]
+
+
+def normalize_dias_de_culto_v1(raw_values: Any, config: dict[str, Any] | None = None) -> list[str]:
+    # So chaves de dias visiveis na configuracao; mantem a ordem configurada e remove duplicados.
+    visiveis = dias_visiveis_v1(config or normalize_dados_empresa_config_v1(None))
     submitted = {str(value or "").strip() for value in (raw_values or [])}
-    return [day for day in DIAS_DE_CULTO_OPTIONS if day in submitted]
+    return [dia["chave"] for dia in visiveis if dia["chave"] in submitted]
 
 
-def date_allowed_by_entity_calendar_v1(work_days: Any, value: Any) -> bool:
+def _chave_by_weekday_v1(config: dict[str, Any]) -> dict[int, str]:
+    weekday_by_chave = {chave: weekday for chave, weekday, _rotulo in DIAS_DE_CULTO_ESTRUTURA}
+    return {weekday_by_chave[dia["chave"]]: dia["chave"] for dia in config["dias"]}
+
+
+def date_allowed_by_entity_calendar_v1(work_days: Any, value: Any, config: dict[str, Any] | None = None) -> bool:
     # Sem dias de trabalho configurados nao ha limite. Data invalida nao passa.
-    days = normalize_dias_de_culto_v1(work_days)
+    days = normalize_dias_de_culto_v1(work_days, config)
     if not days:
         return True
     if value is None:
@@ -30,7 +140,7 @@ def date_allowed_by_entity_calendar_v1(work_days: Any, value: Any) -> bool:
             parsed = date.fromisoformat(str(value).strip())
         except ValueError:
             return False
-    return DIAS_DE_CULTO_OPTIONS[parsed.weekday()] in days
+    return _chave_by_weekday_v1(config or normalize_dados_empresa_config_v1(None)).get(parsed.weekday()) in days
 
 
 def get_dados_organizativos_v1(session: Any, entity_id: int) -> dict[str, Any]:
@@ -43,9 +153,10 @@ def get_dados_organizativos_v1(session: Any, entity_id: int) -> dict[str, Any]:
     )
     if not isinstance(stored, dict):
         stored = {}
+    config = load_dados_empresa_config_v1(session, entity_id)
     return {
         "calendario_ativo": stored.get("calendario_ativo") is True,
-        "dias_de_culto": normalize_dias_de_culto_v1(stored.get("dias_de_culto")),
+        "dias_de_culto": normalize_dias_de_culto_v1(stored.get("dias_de_culto"), config),
     }
 
 
@@ -58,6 +169,7 @@ def entity_work_days_v1(session: Any, entity_id: int) -> list[str]:
 def save_dados_organizativos_v1(
     session: Any, entity_id: int, dias_de_culto: Any, calendario_ativo: bool = False
 ) -> None:
+    config = load_dados_empresa_config_v1(session, entity_id)
     set_entity_menu_data(
         session,
         entity_id,
@@ -66,6 +178,6 @@ def save_dados_organizativos_v1(
         {
             "calendario_ativo": bool(calendario_ativo),
             # Calendario desativado: os dias escolhidos sao limpos.
-            "dias_de_culto": normalize_dias_de_culto_v1(dias_de_culto) if calendario_ativo else [],
+            "dias_de_culto": normalize_dias_de_culto_v1(dias_de_culto, config) if calendario_ativo else [],
         },
     )
