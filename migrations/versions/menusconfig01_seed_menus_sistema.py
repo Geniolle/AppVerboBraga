@@ -5,7 +5,8 @@ Revises: dadosempresa01
 
 Dados (nao estrutura): para cada entidade com menu administrativo, cria as linhas dos menus
 de sistema que faltam (nome editavel em Definicoes > Menu) e acrescenta os cabecalhos das
-abas de Suporte onde a linha existe. Nunca altera nomes ja gravados. Downgrade nao remove dados.
+abas de Suporte e os rotulos
+dos campos da entidade onde a linha existe. Nunca altera nomes ja gravados. Downgrade nao remove dados.
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from typing import Sequence, Union
 from alembic import op
 from sqlalchemy import text
 
-from appgenesis.services.administrativo_seed_v1 import apply_suporte_seed_v1
+from appgenesis.services.administrativo_seed_v1 import apply_administrativo_seed_v1, apply_suporte_seed_v1
 from appgenesis.services.process_settings.normalizers import SIDEBAR_MENU_DEFAULTS
 
 revision: str = "menusconfig01"
@@ -44,8 +45,14 @@ def upgrade() -> None:
                     {"e": entity_id, "k": item["key"], "label": item["label"]},
                 )
 
+    _apply_to_rows(bind, "servicos_e_suporte", apply_suporte_seed_v1)
+    # Acrescenta os rotulos dos campos da entidade a configuracao ja gravada.
+    _apply_to_rows(bind, "administrativo", apply_administrativo_seed_v1)
+
+
+def _apply_to_rows(bind, menu_key: str, apply_seed) -> None:
     rows = bind.execute(
-        text("SELECT id, menu_config FROM sidebar_menu_settings WHERE menu_key = 'servicos_e_suporte'")
+        text("SELECT id, menu_config FROM sidebar_menu_settings WHERE menu_key = :k"), {"k": menu_key}
     ).fetchall()
     for row_id, raw in rows:
         if isinstance(raw, str):
@@ -57,7 +64,7 @@ def upgrade() -> None:
             config = dict(raw or {})
         bind.execute(
             text("UPDATE sidebar_menu_settings SET menu_config = :config WHERE id = :row_id"),
-            {"config": json.dumps(apply_suporte_seed_v1(config), ensure_ascii=False), "row_id": row_id},
+            {"config": json.dumps(apply_seed(config), ensure_ascii=False), "row_id": row_id},
         )
 
 

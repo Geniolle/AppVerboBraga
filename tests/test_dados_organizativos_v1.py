@@ -241,3 +241,12 @@ def test_save_config_clears_hidden_days_from_stored_dates():
     saved = json.loads(session.writes[-1]["data"])
     assert saved["dias_de_culto"] == ["segunda"]
     assert saved["calendario_ativo"] is True
+
+
+def test_campos_da_entidade_usam_configuracao_gravada():
+    config = do.normalize_dados_empresa_config_v1(
+        {"campos": [{"chave": "city", "rotulo": "Localidade", "visivel": False, "ordem": 1}]}
+    )
+    city = next(campo for campo in config["campos"] if campo["chave"] == "city")
+    assert (city["rotulo"], city["visivel"], city["grupo"]) == ("Localidade", False, "dados_morada")
+    assert len(config["campos"]) == len(do.ENTIDADE_CAMPOS_V1)

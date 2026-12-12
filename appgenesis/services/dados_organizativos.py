@@ -37,6 +37,47 @@ DADOS_EMPRESA_GRUPOS_V1: tuple[tuple[str, str], ...] = (
 DADOS_EMPRESA_GRUPOS_CHAVES_V1 = tuple(chave for chave, _rotulo in DADOS_EMPRESA_GRUPOS_V1)
 
 
+# Campos da entidade (colunas fixas de entities). Rotulo, visibilidade e ordem sao configuracao.
+# (chave, bloco, atributos HTML do input)
+ENTIDADE_CAMPOS_V1: tuple[tuple[str, str, dict[str, str]], ...] = (
+    ("entity_number", "dados_empresa", {}),
+    ("name", "dados_empresa", {}),
+    ("acronym", "dados_empresa", {"maxlength": "5"}),
+    ("tax_id", "dados_empresa", {"maxlength": "20"}),
+    ("email", "dados_empresa", {"type": "email"}),
+    ("phone", "dados_empresa", {"maxlength": "15"}),
+    ("responsible_name", "dados_empresa", {}),
+    ("country", "dados_morada", {"maxlength": "50"}),
+    ("city", "dados_morada", {"maxlength": "120"}),
+    ("freguesia", "dados_morada", {}),
+    ("postal_code", "dados_morada", {"maxlength": "30"}),
+    ("address", "dados_morada", {}),
+    ("door_number", "dados_morada", {"maxlength": "15"}),
+)
+
+
+def _normalize_campos_v1(raw: Any) -> list[dict[str, Any]]:
+    stored = {
+        str(item.get("chave")): item
+        for item in (raw if isinstance(raw, list) else [])
+        if isinstance(item, dict)
+    }
+    campos = []
+    for indice, (chave, grupo, atributos) in enumerate(ENTIDADE_CAMPOS_V1):
+        item = stored.get(chave, {})
+        campos.append(
+            {
+                "chave": chave,
+                "grupo": grupo,
+                "atributos": atributos,
+                "rotulo": str(item.get("rotulo", "")).strip(),
+                "visivel": _as_bool(item.get("visivel"), True),
+                "ordem": _as_int(item.get("ordem"), indice + 1),
+            }
+        )
+    return sorted(campos, key=lambda campo: campo["ordem"])
+
+
 def default_dados_empresa_config_v1() -> dict[str, Any]:
     # Estrutura fixa (chaves, ordem inicial). Rotulos vem sempre da configuracao gravada
     # (seed em administrativo_seed_v1 na migracao dadosempresa01 e na criacao do menu).
@@ -49,6 +90,7 @@ def default_dados_empresa_config_v1() -> dict[str, Any]:
             {"chave": chave, "rotulo": "", "visivel": True, "ordem": indice + 1}
             for indice, (chave, _weekday, _rotulo) in enumerate(DIAS_DE_CULTO_ESTRUTURA)
         ],
+        "campos": _normalize_campos_v1(None),
     }
 
 
@@ -98,6 +140,7 @@ def normalize_dados_empresa_config_v1(raw: Any) -> dict[str, Any]:
             }
         )
     base["dias"] = sorted(dias, key=lambda dia: dia["ordem"])
+    base["campos"] = _normalize_campos_v1(source.get("campos"))
     return base
 
 
@@ -244,6 +287,15 @@ def parse_dados_empresa_config_form_v1(form: Any) -> dict[str, Any]:
             "ordem": _int_from_form(form.get(f"dia_{chave}_ordem"), indice + 1),
         }
         for indice, (chave, _weekday, _rotulo) in enumerate(DIAS_DE_CULTO_ESTRUTURA)
+    ]
+    raw["campos"] = [
+        {
+            "chave": chave,
+            "rotulo": _text(f"campo_{chave}_rotulo", ""),
+            "visivel": form.get(f"campo_{chave}_visivel") == "1",
+            "ordem": _int_from_form(form.get(f"campo_{chave}_ordem"), indice + 1),
+        }
+        for indice, (chave, _grupo, _atributos) in enumerate(ENTIDADE_CAMPOS_V1)
     ]
     return normalize_dados_empresa_config_v1(raw)
 

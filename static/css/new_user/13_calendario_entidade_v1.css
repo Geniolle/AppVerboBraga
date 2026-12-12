@@ -148,3 +148,16 @@
 .entity-calendar-days-field-v1[hidden] {
   display: none;
 }
+
+/* Campos da entidade: 3 por linha; 1 no telemovel. */
+.entity-config-fields-grid-v1 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .entity-config-fields-grid-v1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

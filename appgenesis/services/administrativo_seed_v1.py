@@ -36,11 +36,36 @@ def administrativo_seed_dados_empresa_config_v1() -> dict[str, Any]:
             "visivel": True,
             "ordem": 1,
         },
+        "campos": _seed_campos_v1(),
         "dias": [
             {"chave": chave, "rotulo": rotulo, "visivel": True, "ordem": indice + 1}
             for indice, (chave, rotulo) in enumerate(ADMINISTRATIVO_SEED_DIAS_V1)
         ],
     }
+
+
+ADMINISTRATIVO_SEED_CAMPOS_V1: tuple[tuple[str, str], ...] = (
+    ("entity_number", "Nº da entidade"),
+    ("name", "Nome da entidade"),
+    ("acronym", "Acrónimo"),
+    ("tax_id", "Nº Identificação Fiscal"),
+    ("email", "Email"),
+    ("phone", "Telefone"),
+    ("responsible_name", "Nome do responsável"),
+    ("country", "País"),
+    ("city", "Cidade"),
+    ("freguesia", "Freguesia"),
+    ("postal_code", "Código postal"),
+    ("address", "Morada"),
+    ("door_number", "Nº da porta"),
+)
+
+
+def _seed_campos_v1() -> list[dict[str, Any]]:
+    return [
+        {"chave": chave, "rotulo": rotulo, "visivel": True, "ordem": indice + 1}
+        for indice, (chave, rotulo) in enumerate(ADMINISTRATIVO_SEED_CAMPOS_V1)
+    ]
 
 
 def apply_administrativo_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
@@ -55,6 +80,8 @@ def apply_administrativo_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
     result["additional_fields"] = fields
     if not isinstance(result.get("dados_empresa_config"), dict):
         result["dados_empresa_config"] = administrativo_seed_dados_empresa_config_v1()
+    elif "campos" not in result["dados_empresa_config"]:
+        result["dados_empresa_config"] = {**result["dados_empresa_config"], "campos": _seed_campos_v1()}
     return result
 
 
