@@ -122,10 +122,15 @@ def load_dados_empresa_config_v1(session: Any, entity_id: int) -> dict[str, Any]
     return normalize_dados_empresa_config_v1(menu_config.get(DADOS_EMPRESA_CONFIG_KEY))
 
 
+def grupos_ordenados_v1(config: dict[str, Any]) -> list[dict[str, Any]]:
+    # Todos os blocos da aba Dados da empresa, pela ordem configurada (inclui ocultos).
+    grupos = [{"chave": chave, **config[chave]} for chave in DADOS_EMPRESA_GRUPOS_CHAVES_V1]
+    return sorted(grupos, key=lambda grupo: grupo["ordem"])
+
+
 def grupos_visiveis_ordenados_v1(config: dict[str, Any]) -> list[dict[str, Any]]:
     # Blocos da aba Dados da empresa que aparecem, pela ordem configurada.
-    grupos = [{"chave": chave, **config[chave]} for chave in DADOS_EMPRESA_GRUPOS_CHAVES_V1]
-    return sorted((grupo for grupo in grupos if grupo["visivel"]), key=lambda grupo: grupo["ordem"])
+    return [grupo for grupo in grupos_ordenados_v1(config) if grupo["visivel"]]
 
 
 def grupo_visivel_v1(config: dict[str, Any], chave: str) -> bool:
@@ -205,3 +210,88 @@ def save_dados_organizativos_v1(
             "dias_de_culto": normalize_dias_de_culto_v1(dias_de_culto, config) if calendario_ativo else [],
         },
     )
+
+
+def _int_from_form(value: Any, default: int) -> int:
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def parse_dados_empresa_config_form_v1(form: Any) -> dict[str, Any]:
+    # Campos do editor (Administrativo > Configuracao dos campos): grupo_<chave>_*, dia_<chave>_*, calendario_*.
+    # Valores invalidos caem no padrao e nomes sao limitados a 80 caracteres.
+    base = default_dados_empresa_config_v1()
+
+    def _text(name: str, fallback: str) -> str:
+        return str(form.get(name) or "").strip()[:80] or fallback
+
+    raw: dict[str, Any] = {}
+    for chave in DADOS_EMPRESA_GRUPOS_CHAVES_V1:
+        raw[chave] = {
+            "rotulo": _text(f"grupo_{chave}_rotulo", base[chave]["rotulo"]),
+            "visivel": form.get(f"grupo_{chave}_visivel") == "1",
+            "ordem": _int_from_form(form.get(f"grupo_{chave}_ordem"), base[chave]["ordem"]),
+        }
+    raw["calendario"] = {
+        "pergunta": _text("calendario_pergunta", base["calendario"]["pergunta"]),
+        "dias_titulo": _text("calendario_dias_titulo", base["calendario"]["dias_titulo"]),
+        "visivel": True,
+        "ordem": base["calendario"]["ordem"],
+    }
+    raw["dias"] = [
+        {
+            "chave": chave,
+            "rotulo": _text(f"dia_{chave}_rotulo", rotulo_inicial),
+            "visivel": form.get(f"dia_{chave}_visivel") == "1",
+            "ordem": _int_from_form(form.get(f"dia_{chave}_ordem"), indice + 1),
+        }
+        for indice, (chave, _weekday, rotulo_inicial) in enumerate(DIAS_DE_CULTO_ESTRUTURA)
+    ]
+    return normalize_dados_empresa_config_v1(raw)
+
+
+def save_dados_empresa_config_v1(session: Any, entity_id: int, config: dict[str, Any]) -> None:
+    # Grava a configuracao no menu administrativo da entidade e limpa dias ocultos dos dias guardados.
+    row = session.execute(
+        text(
+            """
+            SELECT menu_config
+            FROM sidebar_menu_settings
+            WHERE entity_id = :entity_id AND lower(trim(menu_key)) = :menu_key
+            """
+        ),
+        {"entity_id": entity_id, "menu_key": DADOS_ORGANIZATIVOS_MENU_KEY},
+    ).scalar_one_or_none()
+    menu_config = json.loads(row) if isinstance(row, str) and row.strip() else row
+    if not isinstance(menu_config, dict):
+        menu_config = {}
+    menu_config[DADOS_EMPRESA_CONFIG_KEY] = config
+    session.execute(
+        text(
+            """
+            UPDATE sidebar_menu_settings
+            SET menu_config = :menu_config
+            WHERE entity_id = :entity_id AND lower(trim(menu_key)) = :menu_key
+            """
+        ),
+        {
+            "entity_id": entity_id,
+            "menu_key": DADOS_ORGANIZATIVOS_MENU_KEY,
+            "menu_config": json.dumps(menu_config, ensure_ascii=False),
+        },
+    )
+    stored = get_entity_menu_data(
+        session, entity_id, DADOS_ORGANIZATIVOS_MENU_KEY, DADOS_ORGANIZATIVOS_DATA_KEY, default={}
+    )
+    if isinstance(stored, dict) and stored.get("dias_de_culto"):
+        dias_limpos = normalize_dias_de_culto_v1(stored.get("dias_de_culto"), config)
+        if dias_limpos != stored.get("dias_de_culto"):
+            set_entity_menu_data(
+                session,
+                entity_id,
+                DADOS_ORGANIZATIVOS_MENU_KEY,
+                DADOS_ORGANIZATIVOS_DATA_KEY,
+                {**stored, "dias_de_culto": dias_limpos},
+            )

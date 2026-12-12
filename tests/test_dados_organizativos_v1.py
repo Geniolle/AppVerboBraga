@@ -194,3 +194,49 @@ def test_hidden_organizativos_block_disables_calendar_limit():
         menu_config={"dados_empresa_config": {"dados_organizativos": {"visivel": False}}},
     )
     assert do.entity_work_days_v1(session, 1) == []
+
+
+class _Form(dict):
+    def get(self, key, default=None):
+        return super().get(key, default)
+
+
+def test_parse_form_hides_day_and_keeps_fixed_keys():
+    form = _Form(
+        {
+            "grupo_dados_empresa_rotulo": "Empresa",
+            "grupo_dados_empresa_visivel": "1",
+            "grupo_dados_empresa_ordem": "2",
+            "grupo_dados_morada_rotulo": "",
+            "grupo_dados_morada_ordem": "xx",
+            "grupo_dados_organizativos_visivel": "1",
+            "grupo_dados_organizativos_ordem": "3",
+            "dia_segunda_rotulo": "Dia de semana",
+            "dia_segunda_visivel": "1",
+            "dia_segunda_ordem": "5",
+            "dia_terca_ordem": "1",
+        }
+    )
+    config = do.parse_dados_empresa_config_form_v1(form)
+    assert config["dados_empresa"]["rotulo"] == "Empresa"
+    assert config["dados_morada"]["rotulo"] == "Dados de morada"  # vazio -> rotulo inicial
+    assert config["dados_morada"]["visivel"] is False
+    assert config["dados_morada"]["ordem"] == 2  # ordem invalida -> padrao
+    dias = {dia["chave"]: dia for dia in config["dias"]}
+    assert dias["segunda"]["rotulo"] == "Dia de semana" and dias["segunda"]["visivel"] is True
+    assert dias["terca"]["visivel"] is False
+    assert [dia["chave"] for dia in do.dias_visiveis_v1(config)] == ["segunda"]
+
+
+def test_save_config_clears_hidden_days_from_stored_dates():
+    session = _FakeSession(
+        stored=json.dumps({"calendario_ativo": True, "dias_de_culto": ["segunda", "terca"]}),
+        menu_config={},
+    )
+    config = do.normalize_dados_empresa_config_v1(
+        {"dias": [{"chave": "terca", "visivel": False, "ordem": 2}]}
+    )
+    do.save_dados_empresa_config_v1(session, 1, config)
+    saved = json.loads(session.writes[-1]["data"])
+    assert saved["dias_de_culto"] == ["segunda"]
+    assert saved["calendario_ativo"] is True

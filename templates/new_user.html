@@ -1779,6 +1779,44 @@
 
           <div id="settings-tab-campos-config" class="process-edit-pane {% if settings_edit_active_tab == 'campos-config' %}active{% endif %}" data-process-edit-pane="campos-config">
             <div class="admin-subsection process-fields-config-panel-v1" id="settings-process-fields-config-card">
+{% if settings_edit_data and settings_edit_data.key == 'administrativo' and dados_empresa_config %}
+              <form method="post" action="/settings/menu/dados-empresa-config" class="dados-empresa-config-form-v1 admin-subsection" data-dados-empresa-config-form-v1="1">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Dados da empresa (aba Administrativo)</h3>
+                <p class="field-hint">Rótulos, visibilidade e ordem dos blocos e dos dias. Dia oculto sai do formulário e do calendário e é limpo ao gravar.</p>
+                <div class="field-grid-v1">
+                  {% for grupo in dados_empresa_grupos_todos %}
+                  <div class="field">
+                    <label>Bloco (chave fixa: {{ grupo.chave }})</label>
+                    <input name="grupo_{{ grupo.chave }}_rotulo" maxlength="80" value="{{ grupo.rotulo }}" aria-label="Rótulo do bloco">
+                    <label class="profile-custom-flag-control"><input type="checkbox" name="grupo_{{ grupo.chave }}_visivel" value="1"{% if grupo.visivel %} checked{% endif %}> Visível</label>
+                    <label>Ordem <input type="number" name="grupo_{{ grupo.chave }}_ordem" min="1" value="{{ grupo.ordem }}"></label>
+                  </div>
+                  {% endfor %}
+                  <div class="field">
+                    <label>Pergunta do calendário</label>
+                    <input name="calendario_pergunta" maxlength="80" value="{{ dados_empresa_config.calendario.pergunta }}">
+                  </div>
+                  <div class="field">
+                    <label>Título dos dias</label>
+                    <input name="calendario_dias_titulo" maxlength="80" value="{{ dados_empresa_config.calendario.dias_titulo }}">
+                  </div>
+                  {% for dia in dados_empresa_config.dias %}
+                  <div class="field">
+                    <label>Dia (chave fixa: {{ dia.chave }})</label>
+                    <input name="dia_{{ dia.chave }}_rotulo" maxlength="80" value="{{ dia.rotulo }}" aria-label="Rótulo do dia">
+                    <label class="profile-custom-flag-control"><input type="checkbox" name="dia_{{ dia.chave }}_visivel" value="1"{% if dia.visivel %} checked{% endif %}> Visível</label>
+                    <label>Ordem <input type="number" name="dia_{{ dia.chave }}_ordem" min="1" value="{{ dia.ordem }}"></label>
+                  </div>
+                  {% endfor %}
+                </div>
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar Dados da empresa</button>
+                </div>
+              </form>
+              {% endif %}
 {% if settings_owner_fields_enabled %}
               {% if settings_process_select_options or settings_process_header_options %}
               <form method="post" action="/settings/menu/process-fields" data-process-fields-config-manager-v1="1">

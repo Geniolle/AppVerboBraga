@@ -12,6 +12,7 @@ from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, mark_con
 from appgenesis.services.dados_organizativos import (
     entity_work_days_v1,
     get_dados_organizativos_v1,
+    grupos_ordenados_v1,
     grupos_visiveis_ordenados_v1,
     load_dados_empresa_config_v1,
 )
@@ -1348,6 +1349,7 @@ def get_page_data(
         "entity_work_days": entity_work_days_v1(session, selected_entity_id),
         "dados_empresa_config": dados_empresa_config,
         "dados_empresa_grupos_visiveis": grupos_visiveis_ordenados_v1(dados_empresa_config),
+        "dados_empresa_grupos_todos": grupos_ordenados_v1(dados_empresa_config),
         "current_user_can_manage_tenant_structure": bool(permissions.get("can_manage_tenant_structure", permissions.get("can_manage_all_entities", False))),
         "current_user_can_manage_all_entities": bool(permissions.get("can_manage_all_entities", False)),
         "current_entity_scope": current_entity_scope,
