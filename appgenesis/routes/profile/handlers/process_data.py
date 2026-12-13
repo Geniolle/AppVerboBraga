@@ -28,7 +28,14 @@ from appgenesis.services.process_records_service import (
     ENTITY_RECORD_MENU_KEYS,
     create_process_record,
     get_process_record,
+    list_process_records,
     update_process_record,
+)
+from appgenesis.services.unique_records import (
+    UNIQUE_FIELDS_KEY,
+    has_duplicate_v1,
+    normalize_unique_fields_v1,
+    unique_signature_v1,
 )
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
@@ -509,11 +516,47 @@ def _save_entity_process_record(
                 )
         values[rule_key] = json.dumps(record_items, ensure_ascii=False)
 
+    # Estado do registo: so muda quem ve e altera o campo de estado (a mesma regra que o esconde).
+    can_change_state = object_levels is None or not status_field_key or (
+        status_field_key in object_levels and status_field_key not in readonly_object_keys
+    )
+    # Campo Estado real define o estado; sem ele vale o seletor do formulario. None = nao muda.
+    if status_field_key in field_meta_by_key:
+        new_state = _record_state_from_status_value_v1(values.get(status_field_key))
+    elif can_change_state:
+        new_state = _record_state_from_status_value_v1(submitted_form.get("process_state"))
+    else:
+        new_state = None
+
+    unique_field_keys = normalize_unique_fields_v1((process_setting.get("menu_config") or {}).get(UNIQUE_FIELDS_KEY))
+
+    def _duplicate_redirect(final_values: dict[str, Any], final_state: str) -> RedirectResponse | None:
+        if not unique_field_keys or final_state == "inativo":
+            return None
+        # Sem mexer nos campos da regra, um duplicado antigo continua a poder ser editado.
+        if (
+            stored_record
+            and str(stored_record.get("state") or "").strip().lower() != "inativo"
+            and unique_signature_v1(unique_field_keys, final_values) == unique_signature_v1(unique_field_keys, stored_values)
+        ):
+            return None
+        # shortcut: sem indice unico na BD; dois pedidos no mesmo instante podem passar os dois.
+        records = list_process_records(session, entity_id=entity_id, menu_key=menu_key, state="ativo")
+        if not has_duplicate_v1(unique_field_keys, final_values, records, record_id if stored_record else ""):
+            return None
+        labels = [str((field_meta_by_key.get(key) or {}).get("label") or key) for key in unique_field_keys]
+        return _redirect(profile_error=f"Já existe um registo com os mesmos dados: {', '.join(labels)}.")
+
     if history_action in {"update", "toggle_status"}:
         if not record_id:
             return _redirect(profile_error="Registo não identificado.")
         if history_action == "toggle_status":
+            if not can_change_state:
+                return _redirect(profile_error="Sem permissão para alterar o estado.")
             requested_state = str(submitted_form.get("history_record_state") or "").strip().lower()
+            duplicate = _duplicate_redirect(stored_values, requested_state)
+            if duplicate:
+                return duplicate
             # Campo Estado do formulario acompanha o estado do registo.
             merged_values = dict(stored_values)
             if status_field_key in field_meta_by_key and requested_state in {"ativo", "inativo"}:
@@ -529,14 +572,18 @@ def _save_entity_process_record(
         else:
             if missing_labels:
                 return _redirect(profile_error=f"Preencha: {', '.join(missing_labels)}.")
-            # Campo Estado do formulario define o estado do registo (Inativo -> inativo).
+            duplicate = _duplicate_redirect(
+                values, new_state or str((stored_record or {}).get("state") or "ativo")
+            )
+            if duplicate:
+                return duplicate
             changed = update_process_record(
                 session,
                 entity_id=entity_id,
                 menu_key=menu_key,
                 record_id=record_id,
                 values=values,
-                state=_record_state_from_status_value_v1(values.get(status_field_key)) if status_field_key in field_meta_by_key else None,
+                state=new_state,
             )
         if not changed:
             return _redirect(profile_error="Registo não encontrado.")
@@ -547,17 +594,16 @@ def _save_entity_process_record(
         return _redirect(profile_error="Contactos é só de exibição: a pessoa entra por conta ou convite.")
     if missing_labels:
         return _redirect(profile_error=f"Preencha: {', '.join(missing_labels)}.")
+    duplicate = _duplicate_redirect(values, new_state or "ativo")
+    if duplicate:
+        return duplicate
     create_process_record(
         session,
         entity_id=entity_id,
         menu_key=menu_key,
         values=values,
         section_key=section_key,
-        state=(
-            _record_state_from_status_value_v1(values.get(status_field_key)) or "ativo"
-            if status_field_key in field_meta_by_key
-            else "ativo"
-        ),
+        state=new_state or "ativo",
         created_by_user_id=user_id,
     )
     session.commit()

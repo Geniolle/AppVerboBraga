@@ -10,6 +10,7 @@ from appgenesis.menu_settings import (
 )
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.pending_records import update_sidebar_menu_pending_rule_v1
+from appgenesis.services.unique_records import update_sidebar_menu_unique_fields_v1
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 
 from appgenesis.db.session import SessionLocal
@@ -201,6 +202,53 @@ def edit_sidebar_menu_pending_rule_handler(
         return RedirectResponse(
             url=_build_settings_editor_stay_redirect_url_v1(
                 success_message="Pendências atualizadas com sucesso.",
+                redirect_menu=redirect_menu,
+                settings_edit_key=clean_menu_key,
+                settings_tab="campos-subsequentes",
+                return_url=return_url,
+            ),
+            status_code=HTTP_303_SEE_OTHER,
+        )
+
+
+@router.post("/settings/menu/unique-fields", response_class=HTMLResponse)
+def edit_sidebar_menu_unique_fields_handler(
+    request: Request,
+    menu_key: str = Form(...),
+    unique_field_keys: list[str] = Form(default=[]),
+    redirect_menu: str = Form("administrativo"),
+    redirect_target: str = Form("#settings-menu-edit-card"),
+    return_url: str = Form(""),
+) -> RedirectResponse:
+    clean_menu_key = resolve_menu_key_alias(menu_key)
+
+    with open_settings_session_v1(SessionLocal) as session:
+        current_user = get_current_user(request, session)
+        if current_user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=HTTP_302_FOUND)
+
+        if can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
+            ok, error_message = update_sidebar_menu_unique_fields_v1(session, clean_menu_key, unique_field_keys)
+        else:
+            ok, error_message = False, "Sem permissão para configurar os duplicados."
+
+        if not ok:
+            return RedirectResponse(
+                url=_build_settings_redirect_url(
+                    error_message=error_message,
+                    redirect_menu=redirect_menu,
+                    redirect_target=redirect_target,
+                    settings_edit_key=clean_menu_key,
+                    settings_action="edit",
+                    settings_tab="campos_subsequentes",
+                    return_url=return_url,
+                ),
+                status_code=HTTP_303_SEE_OTHER,
+            )
+
+        return RedirectResponse(
+            url=_build_settings_editor_stay_redirect_url_v1(
+                success_message="Regra de duplicados atualizada com sucesso.",
                 redirect_menu=redirect_menu,
                 settings_edit_key=clean_menu_key,
                 settings_tab="campos-subsequentes",
