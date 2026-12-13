@@ -201,7 +201,7 @@
 
           {% if not support_is_owner %}
           <div class="card support-new-card">
-            <input type="checkbox" id="support-new-toggle" class="support-new-toggle">
+            <input type="checkbox" id="support-new-toggle" class="support-new-toggle" {% if request.query_params.get('support_new') %}checked{% endif %}>
             <div class="support-new-head">
               <h3>Nova solicitação</h3>
               <label for="support-new-toggle" class="admin-subprocess-inline-create-btn-v1 support-new-btn" title="Nova solicitação" aria-label="Nova solicitação"><span class="admin-subprocess-inline-create-icon-v1" aria-hidden="true">+</span><span>Nova solicitação</span></label>

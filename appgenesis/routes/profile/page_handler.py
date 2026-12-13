@@ -1532,8 +1532,19 @@ def new_user_page(
         visible_menu_keys=visible_menu_keys,
         history_map=dict(page_data.get("menu_process_history_map") or {}),
     )
+    # Card de suporte no Home, para quem tem o menu (nome e icone seguem a configuracao).
+    support_home_menu = None
+    if "servicos_e_suporte" in visible_menu_keys:
+        support_row = next(
+            (row for row in page_data.get("sidebar_menu_settings", []) if row.get("key") == "servicos_e_suporte"), {}
+        )
+        support_home_menu = {
+            "label": support_row.get("label") or "Serviços e suporte",
+            "icon_key": (support_row.get("menu_config") or {}).get("sidebar_icon") or "",
+        }
     context = {
         "request": request,
+        "support_home_menu": support_home_menu,
         "pending_blocks": pending_blocks,
         "show_system_summary": "administrativo" in visible_menu_keys,
         "pending_total": sum(len(block["rows"]) for block in pending_blocks),

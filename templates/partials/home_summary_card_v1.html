@@ -12,9 +12,9 @@
   {% endif %}
   {# Um card por processo com pendências; o resumo só para quem vê o Administrativo. #}
   {% from "macros/sidebar_icons.html" import sidebar_icon %}
-  {% if pending_blocks|default([]) %}
+  {% if pending_blocks|default([]) or support_home_menu|default(none) %}
   <div class="home-process-grid-v1">
-    {% for block in pending_blocks %}
+    {% for block in pending_blocks|default([]) %}
     {% set total = block.rows|length %}
     {% set latest = block.rows[0] %}
     <article class="home-process-card-v1">
@@ -51,6 +51,25 @@
       {% endif %}
     </article>
     {% endfor %}
+    {% if support_home_menu|default(none) %}
+    {% set open_tickets = support_open_total|default(0) %}
+    <article class="home-process-card-v1">
+      <header class="home-process-head-v1">
+        <span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(support_home_menu.icon_key) or sidebar_icon("servicos_e_suporte") }}</span>
+        {% if support_is_owner and support_owner_unread_count %}<span class="home-process-pill-v1">Por responder</span>
+        {% elif not support_is_owner and support_entity_unread_count %}<span class="home-process-pill-v1">Resposta nova</span>{% endif %}
+      </header>
+      <p class="home-process-count-v1">{{ open_tickets }}</p>
+      <h2>{{ support_home_menu.label }}</h2>
+      {% if support_is_owner %}
+      <p class="home-process-last-v1">Tickets em aberto</p>
+      <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu=servicos_e_suporte#suporte-card">Ver tickets →</a></div>
+      {% else %}
+      <p class="home-process-last-v1">{% if support_active_tickets %}Última: {{ support_active_tickets[0].subject }} · {{ support_active_tickets[0].status_label }}{% else %}Sem pedidos em aberto{% endif %}</p>
+      <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu=servicos_e_suporte&amp;support_new=1#suporte-card">Abrir ticket +</a></div>
+      {% endif %}
+    </article>
+    {% endif %}
   </div>
   {% elif not show_system_summary %}
   <div class="home-process-card-v1"><p class="home-process-empty-v1">Sem pendências.</p></div>
