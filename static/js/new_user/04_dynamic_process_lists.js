@@ -724,17 +724,21 @@ function applyAutoDocumentNumbersV1(formEl) {
 }
 
 // Campo com auto_fill "utilizador_logado": nome do utilizador logado, so leitura (o servidor grava o mesmo).
-function applyAutoFillLoggedUserV1(formEl) {
+function applyAutoFillLoggedUserV2(formEl) {
   const markerEl = document.getElementById("appgenesis-current-user-v1");
   const fullName = markerEl ? String(markerEl.dataset.fullName || "").trim() : "";
   const entityNumber = markerEl ? String(markerEl.dataset.entityNumber || "").trim() : "";
   const autoValues = { utilizador_logado: fullName, entidade_logada: entityNumber };
+  // Ao editar mostra o valor gravado (quem criou); o logado so entra em registo novo.
+  const isUpdate = Boolean(dynamicProcessHistoryActionInputEl && dynamicProcessHistoryActionInputEl.value === "update");
+  const savedValues = isUpdate && formEl.savedValuesV1 ? formEl.savedValuesV1 : {};
   formEl.querySelectorAll('[data-auto-fill="utilizador_logado"], [data-auto-fill="entidade_logada"]').forEach((containerEl) => {
     const inputEl = containerEl.querySelector("input");
     if (!inputEl) {
       return;
     }
-    inputEl.value = autoValues[containerEl.dataset.autoFill];
+    const savedValue = savedValues[normalizeMenuKey(containerEl.dataset.processFieldKey)];
+    inputEl.value = savedValue || autoValues[containerEl.dataset.autoFill];
     inputEl.readOnly = true;
     inputEl.tabIndex = -1;
     inputEl.classList.add("dynamic-process-auto-readonly-v1");
@@ -874,7 +878,7 @@ function applyConditionalProcessFieldRulesV1(formEl) {
     containerEl._addButtonEl.style.display = !visible && previousShown ? "" : "none";
   });
   applyAutoDocumentNumbersV1(formEl);
-  applyAutoFillLoggedUserV1(formEl);
+  applyAutoFillLoggedUserV2(formEl);
 }
 
 function placeDynamicProcessFormInRowV1(anchorRowEl, bodyEl) {

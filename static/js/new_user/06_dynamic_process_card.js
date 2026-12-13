@@ -952,11 +952,11 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       emptyEl: dynamicProcessActiveEmptyEl,
       limiterEl: dynamicProcessActiveLimiterEl,
       rows: splitRows.active,
-      sectionFields,
+      sectionFields: sectionFieldsWithRules,
       layoutConfig,
       title: layoutConfig.activeTitle,
       emptyMessage: layoutConfig.emptyActiveMessage,
-      onCreate: () => openDynamicProcessCreateInlineV1(sectionFields, layoutConfig, dynamicProcessActiveBodyEl)
+      onCreate: () => openDynamicProcessCreateInlineV1(sectionFieldsWithRules, layoutConfig, dynamicProcessActiveBodyEl)
     });
     renderDynamicProcessListTableCardV1({
       cardEl: dynamicProcessInactiveCardEl,
@@ -967,7 +967,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       emptyEl: dynamicProcessInactiveEmptyEl,
       limiterEl: dynamicProcessInactiveLimiterEl,
       rows: splitRows.inactive,
-      sectionFields,
+      sectionFields: sectionFieldsWithRules,
       layoutConfig,
       title: layoutConfig.inactiveTitle,
       emptyMessage: layoutConfig.emptyInactiveMessage
