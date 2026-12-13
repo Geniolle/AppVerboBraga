@@ -558,3 +558,9 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Validação: `/health` e `/login` 200, contentor `healthy`, 0 tracebacks; abas e editor conferidos no ecrã.
 - Reverter: repor o backup (as migrações de dados não têm downgrade).
 - Por testar: criação de uma entidade nova no staging.
+
+### 2026-12-13 — Reporte Infantil: campos ocultos pelo perfil, auto_fill e edição na lista
+- Encontrado num teste Colaborador → Líder no staging: (1) campo obrigatório fora do Objeto do perfil bloqueava o gravar; (2) editar trocava o "Utilizador logado" gravado pelo de quem editava; (3) campos ocultos por regra abriam vazios na edição, e a regra Só leitura não se aplicava no ecrã.
+- Regra: campo fora do Objeto do perfil mantém o valor gravado, não é obrigatório e não muda por envio direto; o valor de auto_fill gravado mantém-se ao editar.
+- Testes: `tests/test_campos_ocultos_por_perfil_v1.py`. Validado num ambiente local com cópia da base de staging: criar com incidente, analisar, concluir, Resolução em só leitura, Responsável mantido.
+- Staging (13/12, `f5bb6b50`): backup `appgenesis-staging-pre-pr818-20261213-063347.sql.gz`; sem migrações; Colaborador criou aula com incidente e o Líder analisou e concluiu; `/health` 200. Por fazer: merge e produção.

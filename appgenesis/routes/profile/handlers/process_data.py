@@ -304,11 +304,8 @@ def _save_entity_process_record(
     values: dict[str, str] = {}
     missing_labels: list[str] = []
     # Objeto de autorizacao: campos so de visualizar (Alterar desligado) nao podem mudar.
-    readonly_object_keys = {
-        key
-        for key, can_edit in (object_field_levels_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) or {}).items()
-        if not can_edit
-    }
+    object_levels = object_field_levels_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    readonly_object_keys = {key for key, can_edit in (object_levels or {}).items() if not can_edit}
     stored_values: dict[str, Any] = {}
     stored_record: dict[str, Any] | None = None
     if history_action in {"update", "toggle_status"} and record_id:
@@ -347,14 +344,23 @@ def _save_entity_process_record(
             if stored_locked_value:
                 values[field_key] = stored_locked_value
             continue
-        raw_value = _submitted_process_field_value_v1(submitted_form, f"process_field__{field_key}", field_type)
         auto_fill_kind = str(meta.get("auto_fill") or "").strip().lower()
+        # Campo fora do Objeto do perfil nao esta no formulario: mantem o gravado e nunca e obrigatorio.
+        if object_levels is not None and field_key not in object_levels and not auto_fill_kind:
+            stored_hidden_value = str(stored_values.get(field_key) or "")
+            if stored_hidden_value:
+                values[field_key] = stored_hidden_value
+            continue
+        raw_value = _submitted_process_field_value_v1(submitted_form, f"process_field__{field_key}", field_type)
         # Preenchido pelo servidor, sempre so leitura (sem opcao de editar).
         auto_fill_locked = bool(auto_fill_kind)
         if auto_fill_kind == "utilizador_logado" and (auto_fill_locked or not raw_value):
             raw_value = _logged_user_full_name_v1(session, user_id)
         if auto_fill_kind == "entidade_logada" and (auto_fill_locked or not raw_value):
             raw_value = _logged_entity_number_v1(session, entity_id)
+        # Editar nao troca quem criou: o valor automatico gravado mantem-se.
+        if auto_fill_locked and stored_values.get(field_key):
+            raw_value = str(stored_values[field_key])
         if field_key in readonly_object_keys and not str(meta.get("auto_fill") or "").strip():
             stored_value = str(stored_values.get(field_key) or "")
             if field_type == "flag":
