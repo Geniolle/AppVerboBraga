@@ -880,6 +880,14 @@ body {
   color: #0f2647;
 }
 
+   .home-pending-block-v1 {
+      margin-bottom: 24px;
+   }
+
+   .home-pending-scroll-v1 {
+      overflow-x: auto;
+   }
+
    .home-summary-head {
   display: grid;
   gap: 6px;

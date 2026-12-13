@@ -1487,4 +1487,28 @@ function renderDynamicProcessListTableCardV1(options) {
   }
 
   enhanceProcessShellTables(cardEl);
+  openRequestedProcessRecordV1(bodyEl);
+}
+
+
+//###################################################################################
+// (X) ABRIR UM REGISTO PELO ENDERECO (botao "Abrir" das pendencias do Home)
+//###################################################################################
+let pendingOpenRecordIdV1 = new URLSearchParams(window.location.search).get("open_record") || "";
+
+function openRequestedProcessRecordV1(bodyEl) {
+  if (!pendingOpenRecordIdV1 || !bodyEl || !bodyEl.__processListRowMap) {
+    return;
+  }
+  const entry = bodyEl.__processListRowMap.get(pendingOpenRecordIdV1);
+  if (!entry) {
+    return;
+  }
+  pendingOpenRecordIdV1 = "";
+  // Depois de a lista acabar de ser montada (paginacao e menu de acoes).
+  window.setTimeout(() => {
+    populateDynamicProcessListFormV1(entry.sectionFields, entry.row, entry.layoutConfig, {
+      viewOnly: isMenuReadOnlyV1(),
+    });
+  }, 0);
 }
