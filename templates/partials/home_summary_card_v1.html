@@ -55,7 +55,7 @@
     {% set open_tickets = support_open_total|default(0) %}
     <article class="home-process-card-v1">
       <header class="home-process-head-v1">
-        <span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(support_home_menu.icon_key) or sidebar_icon("servicos_e_suporte") }}</span>
+        <span class="home-process-icon-v1" aria-hidden="true">{% if support_home_menu.icon_key %}{{ sidebar_icon_custom_svg(support_home_menu.icon_key) }}{% else %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/></svg>{% endif %}</span>
         {% if support_is_owner and support_owner_unread_count %}<span class="home-process-pill-v1">Por responder</span>
         {% elif not support_is_owner and support_entity_unread_count %}<span class="home-process-pill-v1">Resposta nova</span>{% endif %}
       </header>
