@@ -164,9 +164,10 @@ def test_no_proprio_registo_altera_tudo(monkeypatch):
 
 
 def test_ativar_inativar_registo_de_outro_nao_e_recusado(monkeypatch):
-    _, location = _save(monkeypatch, levels=LEADER, others=["custom_resumo"], action="toggle_status",
-                        stored={"custom_resumo": "Aula"}, submitted={})
+    saved, location = _save(monkeypatch, levels=LEADER, others=["custom_resumo"], action="toggle_status",
+                            stored={"custom_resumo": "Aula"}, submitted={"custom_resumo": "Forjada"})
     assert "profile_error" not in location
+    assert saved["custom_resumo"] == "Aula"
 
 
 def test_registo_concluido_fica_fechado_mesmo_sem_ver_o_status(monkeypatch):
