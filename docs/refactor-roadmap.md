@@ -563,4 +563,4 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Encontrado num teste Colaborador → Líder no staging: (1) campo obrigatório fora do Objeto do perfil bloqueava o gravar; (2) editar trocava o "Utilizador logado" gravado pelo de quem editava; (3) campos ocultos por regra abriam vazios na edição, e a regra Só leitura não se aplicava no ecrã.
 - Regra: campo fora do Objeto do perfil mantém o valor gravado, não é obrigatório e não muda por envio direto; o valor de auto_fill gravado mantém-se ao editar.
 - Testes: `tests/test_campos_ocultos_por_perfil_v1.py`. Validado num ambiente local com cópia da base de staging: criar com incidente, analisar, concluir, Resolução em só leitura, Responsável mantido.
-- Por fazer: deploy e validação no staging.
+- Staging (13/12, `f5bb6b50`): backup `appgenesis-staging-pre-pr818-20261213-063347.sql.gz`; sem migrações; Colaborador criou aula com incidente e o Líder analisou e concluiu; `/health` 200. Por fazer: merge e produção.
