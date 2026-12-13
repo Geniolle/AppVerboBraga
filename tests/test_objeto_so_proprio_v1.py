@@ -179,7 +179,7 @@ def test_registo_concluido_fica_fechado_mesmo_sem_ver_o_status(monkeypatch):
 
 def test_browser_respeita_bloqueios():
     lists = (ROOT / "static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
-    start = lists.index("function applyProcessReadonlyRulesV2(")
+    start = lists.index("function applyProcessReadonlyRulesV3(")
     body = lists[start : lists.index("\n}\n", start)]
     assert "savedValues[fieldKey]" in body and "currentValues[fieldKey]" in body
     assert 'contains("process-field-object-readonly-v1")' in body

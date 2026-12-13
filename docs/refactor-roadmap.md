@@ -601,3 +601,9 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Configuração (entidade 1001), aplicada por script com as funções da aplicação: no perfil `appreporte_lider`, "Só no próprio" em 7 campos; regras de Campos subsequentes do `app_reporte` de 3 para 9 (6 de Só leitura por Status = Concluído); regra de pendência criada. 22 perfis antes e depois, só o do líder mudou.
 - Verificado antes: produção sem regras gravadas pelo bug do editor.
 - Por fazer: atribuir a função "reporte_infantil_lider" (0 utilizadores) e validar no ecrã em produção.
+
+### 2026-12-13 — Cadeado configurável nas regras Só leitura
+
+- Campos subsequentes: novo campo **Mostrar cadeado** (`show_lock`, padrão Não) nas regras Só leitura. Sem ele o campo fica bloqueado e a cinzento, sem cadeado.
+- Atenção no deploy: as regras já gravadas passam a não mostrar cadeado até se ligar a opção.
+- Validado: suíte do CI e `node --check`. Por fazer: validar no ecrã em staging; ligar a opção na regra da Resolução do incidente.

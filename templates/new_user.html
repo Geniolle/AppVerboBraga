@@ -2086,6 +2086,7 @@
                       <input type="hidden" name="subsequent_trigger_value" value="{{ sub_field.trigger_value|default('') }}" disabled>
                       <input type="hidden" name="subsequent_target_type" value="{{ sub_field.target_type|default('field') }}" disabled>
                       <input type="hidden" name="subsequent_effect" value="{{ sub_field.effect|default('show') }}" disabled>
+                      <input type="hidden" name="subsequent_show_lock" value="{{ '1' if sub_field.show_lock else '0' }}" disabled>
                     </div>
                     {% endfor %}
                   </div>
@@ -2149,6 +2150,14 @@
                         <select id="process-subsequent-effect" data-process-subsequent-effect>
                           <option value="show" selected>Mostrar campo</option>
                           <option value="readonly">Só leitura</option>
+                        </select>
+                      </div>
+
+                      <div class="field">
+                        <label for="process-subsequent-show-lock">Mostrar cadeado</label>
+                        <select id="process-subsequent-show-lock" data-process-subsequent-show-lock disabled>
+                          <option value="0" selected>Não</option>
+                          <option value="1">Sim</option>
                         </select>
                       </div>
 

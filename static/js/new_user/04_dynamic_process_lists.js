@@ -358,7 +358,7 @@ function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, opti
 
   dynamicProcessEditFormEl.reset();
   const values = row && row.values && typeof row.values === "object" ? row.values : {};
-  // Valores gravados do registo: base da regra "so leitura" (applyProcessReadonlyRulesV2).
+  // Valores gravados do registo: base da regra "so leitura" (applyProcessReadonlyRulesV3).
   dynamicProcessEditFormEl.savedValuesV1 = values;
   if (dynamicProcessHistoryActionInputEl) {
     dynamicProcessHistoryActionInputEl.value = "update";
@@ -746,7 +746,7 @@ function applyAutoFillLoggedUserV2(formEl) {
 
 // Regra "so leitura" dos Campos subsequentes: so na edicao de um registo gravado.
 // Campo bloqueado mostra o valor gravado (repoe-o se o utilizador voltar a bloquear na mesma edicao).
-function applyProcessReadonlyRulesV2(formEl) {
+function applyProcessReadonlyRulesV3(formEl) {
   const isUpdate = Boolean(dynamicProcessHistoryActionInputEl && dynamicProcessHistoryActionInputEl.value === "update");
   const savedValues = isUpdate && formEl.savedValuesV1 ? formEl.savedValuesV1 : {};
   const menuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
@@ -758,8 +758,10 @@ function applyProcessReadonlyRulesV2(formEl) {
       currentValues[fieldKey] = savedValues[fieldKey];
     }
   });
-  const lockedTargets = getReadonlyProcessTargets(
-    processSetting ? processSetting.process_subsequent_fields : [],
+  const rules = (processSetting && processSetting.process_subsequent_fields) || [];
+  const lockedTargets = getReadonlyProcessTargets(rules, savedValues, currentValues);
+  const lockIconTargets = getReadonlyProcessTargets(
+    rules.filter((rule) => rule && rule.show_lock),
     savedValues,
     currentValues
   );
@@ -771,6 +773,7 @@ function applyProcessReadonlyRulesV2(formEl) {
       return;
     }
     containerEl.classList.toggle("process-field-rule-locked-v1", locked);
+    containerEl.classList.toggle("process-field-rule-lock-icon-v1", lockIconTargets.has(fieldKey));
     containerEl.querySelectorAll("input:not([type='hidden']), select, textarea").forEach((controlEl) => {
       if (locked) {
         const savedValue = String(savedValues[fieldKey] || "");
@@ -800,7 +803,7 @@ function applyConditionalProcessFieldRulesV1(formEl) {
   if (!formEl) {
     return;
   }
-  applyProcessReadonlyRulesV2(formEl);
+  applyProcessReadonlyRulesV3(formEl);
   const readTriggerValue = (triggerField) => {
     const triggerEl = formEl.querySelector(`[name="process_field__${triggerField}"]`);
     if (!triggerEl) {
