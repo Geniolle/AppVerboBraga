@@ -16,6 +16,6 @@ Só pelas permissões, nunca pelo nome da função: menu visível, ação **Edit
 
 ## Onde aparece
 - Home: um bloco por processo, com as colunas de **Exibir na lista** mais o campo que fecha, e o botão **Abrir** (`?open_record=<id>`).
-- Sino: soma as pendências ao número do suporte; havendo pendências, abre o Home.
+- Sino: soma as pendências ao número do suporte; o clique abre um popup (nunca muda de página) com até 5 pendências (título do bloco, as três primeiras colunas e **Abrir**), a linha "Suporte: N novidade(s)", **Ver todas** acima de 5 e "Sem notificações." quando não há nada. Fecha com clique fora ou Esc. Markup: `templates/partials/app_shell/user_avatar_v1.html`.
 
 Sair da pendência é concluir, não é ver. Sem email nem WhatsApp. Código: `appgenesis/services/pending_records.py`.

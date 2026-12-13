@@ -3,6 +3,8 @@
 import json
 from types import SimpleNamespace
 
+from jinja2 import Environment, FileSystemLoader
+
 from appgenesis.services import access_filter as af
 from appgenesis.services import pending_records as pr
 
@@ -90,3 +92,26 @@ def test_gravar_valida_os_campos_e_tudo_vazio_remove():
     assert not ok and error
     assert pr.update_sidebar_menu_pending_rule_v1(session, "app_reporte", {}) == (True, "")
     assert "pending_rule" not in json.loads(session.row.menu_config)
+
+
+def _bell(**context):
+    env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    return env.get_template("partials/app_shell/user_avatar_v1.html").render(
+        current_user={}, user_personal_data={"primary_entity_name": "-"}, **context
+    )
+
+
+def test_sino_abre_popup_com_o_que_ha_por_ver():
+    rows = [{"record_id": str(i), "section_key": "custom_aba", "cells": ["13/12/2026", "Aula", "Sala 1", "Ana", "-"]}
+            for i in range(7)]
+    html = _bell(pending_total=7, support_unread_total=2,
+                 pending_blocks=[{"menu_key": "app_reporte", "title": "Pendências", "rows": rows}])
+    assert 'popovertarget="bell-popup-v1"' in html
+    assert html.count("open_record=") == 5
+    assert "13/12/2026 · Aula · Sala 1" in html and "Ana" not in html
+    assert "2 novidade(s)" in html and "Ver todas" in html
+
+
+def test_sino_sem_nada_diz_que_nao_ha_notificacoes():
+    html = _bell()
+    assert "Sem notificações." in html and "Ver todas" not in html

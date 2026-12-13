@@ -652,3 +652,11 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - O Colaborador já só via os seus (Condição = Registo do utilizador); a mudança faz o servidor recusar também um pedido direto. Staging: recusado com "Sem permissão para alterar: Quantidade, Resumo da aula."
 - Produção: aplicado e relido no ecrã. Ao gravar, a origem do perfil passou de "Igreja" para "Relatórios", como no staging.
 - Roteiro de regressão: `docs/testes/plano-de-teste-staging.md`.
+
+### 2026-12-13 — Calendário: número branco na data sob o ponteiro
+
+- PR 833 em produção (dd62fcf6); backup `appgenesis-prod-pre-calendario-20261213-203420.sql.gz`; `/health` e login 200, 0 Traceback.
+
+### 2026-12-13 — Sino abre um popup com as notificações
+
+- O clique no sino deixa de mudar de página: mostra até 5 pendências com Abrir, o suporte e "Sem notificações.". Spec: `docs/specs/pendencias-home-sino-v1.md`. Produção: por publicar.
