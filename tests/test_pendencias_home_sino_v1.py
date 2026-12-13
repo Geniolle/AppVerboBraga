@@ -132,7 +132,11 @@ def test_home_um_card_por_processo_e_resumo_so_para_o_administrativo():
                                       "cells": ["13/12/2026", "Aula", "Sala 1", "Ana", "-"]}]}
     html = _home(pending_blocks=[block], show_system_summary=False)
     assert html.count("<article") == 1 and "Reporte Infantil" in html
-    assert "13/12/2026 · Aula · Sala 1" in html and "<span>Ana</span>" in html
+    assert "Última: 13/12/2026 · Aula · Sala 1" in html and html.count("open_record=1") == 1
+    assert "<details" not in html
+    two = {**block, "rows": block["rows"] * 2}
+    many = _home(pending_blocks=[two], show_system_summary=False)
+    assert "Ver as 2 pendências" in many and "<span>Ana</span>" in many
     assert "Resumo geral" not in html
     assert "Resumo geral" in _home(show_system_summary=True)
     assert "Sem pendências." in _home(show_system_summary=False)
