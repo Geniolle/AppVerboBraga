@@ -576,4 +576,5 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Bug: o editor mostrava as regras "ocultar" da função de quem editava e, ao gravar, guardava-as como "Mostrar campo".
 - Correção: a lista gravada fica em `_objeto_full` e as telas administrativas usam-na (`services/page.py`).
 - Validado: teste novo; página do editor com e sem a correção em ambiente local (a regra da função só aparece sem ela).
-- Por fazer: staging; verificar em produção se há regras `fn_*` gravadas (só leitura, com autorização).
+- Staging (2026-12-13, ramo `stg` = 821 + 822, com cópia da BD): editor com 9 regras; depois de gravar continuam 9.
+- Por fazer: produção; verificar lá se há regras de função gravadas (só leitura, com autorização).
