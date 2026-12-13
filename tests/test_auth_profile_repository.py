@@ -809,3 +809,42 @@ def test_auth_profile_repository_allows_same_origin_with_different_authorization
     )
 
     assert save_reason != "duplicate_operation"
+
+
+def test_editar_perfil_nao_muda_a_chave_ligada_as_funcoes(monkeypatch) -> None:
+    records_storage_key = build_menu_process_records_storage_key(AUTH_PROFILE_MENU_KEY)
+    stored = serialize_menu_process_records(
+        [
+            {
+                "record_id": "rec-lider",
+                "created_at": "",
+                "section_key": AUTH_PROFILE_SECTION_KEY,
+                "values": {
+                    "__key": "appreporte_lider",
+                    "__numero_entidade": "1001",
+                    "custom_perfil": "Reporte Infantil (Líder)",
+                    "custom_nome_do_perfil": "Reporte Infantil (Líder)",
+                    "__estado": "ativo",
+                },
+            }
+        ]
+    )
+    member = SimpleNamespace(profile_custom_fields=serialize_member_profile_fields({records_storage_key: stored}))
+
+    def fake_load_record_bundle(self, session, context=None, menu_settings=None):
+        fields = parse_member_profile_fields(member.profile_custom_fields)
+        return member, fields, parse_menu_process_records(fields.get(records_storage_key)), "owner", "Owner"
+
+    monkeypatch.setattr(AuthorizationProfileAdminRepository, "_load_record_bundle", fake_load_record_bundle)
+    monkeypatch.setattr(
+        auth_profile_module, "get_sidebar_menu_settings", lambda session: _build_auth_profile_sidebar_settings()
+    )
+
+    save_ok, save_reason, saved_key = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).save_row(
+        object(),
+        {"label": "Reporte Infantil (Líder)", "visibility_scope_mode": "owner", "status": "ativo"},
+        edit_key="appreporte_lider",
+        context={"entity_number": "1001"},
+    )
+
+    assert (save_ok, save_reason, saved_key) == (True, "saved", "appreporte_lider")

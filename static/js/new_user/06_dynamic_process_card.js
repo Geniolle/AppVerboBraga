@@ -267,7 +267,7 @@ function applyProcessFieldGroupsV1(gridEl) {
 
 // Campo so de exibicao (Objeto sem Alterar, Contactos): nao muda por rato nem teclado.
 // Os valores continuam no envio (readonly, nao disabled): o servidor compara com o gravado.
-function lockObjectReadonlyFieldsV1(gridEl) {
+function lockObjectReadonlyFieldsV2(gridEl) {
   if (!gridEl) {
     return;
   }
@@ -286,12 +286,12 @@ function lockObjectReadonlyFieldsV1(gridEl) {
     containerEl.dataset.readonlyLockV1 = "1";
     // Clique no rotulo ou no interruptor nao altera o valor.
     containerEl.addEventListener("click", (event) => {
-      if (event.target.closest("label, input, select")) {
+      if (containerEl.classList.contains("process-field-object-readonly-v1") && event.target.closest("label, input, select")) {
         event.preventDefault();
       }
     }, true);
     containerEl.addEventListener("keydown", (event) => {
-      if (event.target.matches("select, input[type=checkbox], input[type=radio]") && event.key !== "Tab") {
+      if (containerEl.classList.contains("process-field-object-readonly-v1") && event.target.matches("select, input[type=checkbox], input[type=radio]") && event.key !== "Tab") {
         event.preventDefault();
       }
     }, true);
@@ -875,7 +875,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   applyProcessFieldGroupsV1(dynamicProcessReadOnlyGridEl);
   if (dynamicProcessEditGridEl) {
     applyProcessFieldGroupsV1(dynamicProcessEditGridEl);
-    lockObjectReadonlyFieldsV1(dynamicProcessEditGridEl);
+    lockObjectReadonlyFieldsV2(dynamicProcessEditGridEl);
     relayoutProcessGridV1(dynamicProcessEditGridEl);
     relayoutProcessGridV1(dynamicProcessReadOnlyGridEl);
     if (dynamicProcessReadOnlyGridEl && !dynamicProcessReadOnlyGridEl.fillRowObserverV1 && typeof ResizeObserver === "function") {

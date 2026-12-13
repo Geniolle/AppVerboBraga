@@ -570,3 +570,11 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Sem migrações e sem alteração de dados ou configuração. O PR #817 já estava em produção.
 - Validação: contentor `healthy`, `/health`, `/login` e `/` 200, 0 tracebacks, JavaScript novo servido.
 - Por testar: percurso no ecrã em produção (precisa de sessão iniciada pelo utilizador).
+
+### 2026-12-13 — Objeto "Só no próprio" e registo concluído fechado (Reporte Infantil)
+- Pedido: o Líder, em registos de outros, só altera Status do incidente, Resolução e Estado; concluído, o registo fica fechado para quem o criou.
+- Código: token `:c` no Objeto (editor, servidor e ecrã); regra Só leitura com acionador oculto usa o gravado; ativar/inativar não é recusado por campos só de leitura.
+- Defeitos antigos corrigidos no editor do perfil: gravar mudava a chave do perfil (a função perdia o menu); o Estado desaparecia do Objeto; um menu movido de sessão abria com outro menu escolhido.
+- Testes: `tests/test_objeto_so_proprio_v1.py`, `tests/test_auth_profile_repository.py`. Validado num ambiente local com cópia do staging (Admin grava o perfil no ecrã; Colaborador cria; Líder conclui, inativa e reativa; Colaborador vê tudo só de leitura).
+- Configuração a aplicar (staging e depois produção): no perfil do Líder, "Só no próprio" em Data, Tipo, Sala, Quantidade, Responsável, Resumo e Incidente; regras Só leitura (Status = Concluído) nesses campos.
+- Por fazer: staging, produção; pendências no Home e no sino (PR seguinte).

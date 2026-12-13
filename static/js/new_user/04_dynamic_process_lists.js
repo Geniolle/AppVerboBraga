@@ -314,19 +314,18 @@ function applyDynamicProcessViewLockV1(formEl, lock) {
 //###################################################################################
 // (N) PERFIL ":p": campos so de visualizar no proprio registo (o restante do formulario segue o objeto)
 //###################################################################################
-function applyOwnReadonlyFieldsV1(formEl, row) {
+function applyOwnReadonlyFieldsV2(formEl, row) {
   if (!formEl) {
     return;
   }
-  formEl.querySelectorAll("[data-own-readonly-v1]").forEach((inputEl) => {
-    inputEl.readOnly = false;
-    inputEl.tabIndex = 0;
-    inputEl.removeAttribute("aria-readonly");
-    inputEl.removeAttribute("data-own-readonly-v1");
-  });
   formEl.querySelectorAll("[data-own-lock-added-v1]").forEach((containerEl) => {
     containerEl.classList.remove("process-field-object-readonly-v1");
     containerEl.removeAttribute("data-own-lock-added-v1");
+    containerEl.querySelectorAll("input, select, textarea").forEach((inputEl) => {
+      inputEl.readOnly = false;
+      inputEl.removeAttribute("tabindex");
+      inputEl.removeAttribute("aria-readonly");
+    });
   });
   const ownKeys = row && Array.isArray(row.own_readonly_keys) ? row.own_readonly_keys : [];
   ownKeys.forEach((key) => {
@@ -335,14 +334,13 @@ function applyOwnReadonlyFieldsV1(formEl, row) {
     if (!containerEl) {
       return;
     }
-    inputEl.dataset.ownReadonlyV1 = "1";
     if (!containerEl.classList.contains("process-field-object-readonly-v1")) {
       containerEl.classList.add("process-field-object-readonly-v1");
       containerEl.dataset.ownLockAddedV1 = "1";
     }
   });
-  if (typeof lockObjectReadonlyFieldsV1 === "function") {
-    lockObjectReadonlyFieldsV1(formEl);
+  if (typeof lockObjectReadonlyFieldsV2 === "function") {
+    lockObjectReadonlyFieldsV2(formEl);
   }
 }
 
@@ -360,7 +358,7 @@ function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, opti
 
   dynamicProcessEditFormEl.reset();
   const values = row && row.values && typeof row.values === "object" ? row.values : {};
-  // Valores gravados do registo: base da regra "so leitura" (applyProcessReadonlyRulesV1).
+  // Valores gravados do registo: base da regra "so leitura" (applyProcessReadonlyRulesV2).
   dynamicProcessEditFormEl.savedValuesV1 = values;
   if (dynamicProcessHistoryActionInputEl) {
     dynamicProcessHistoryActionInputEl.value = "update";
@@ -410,7 +408,7 @@ function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, opti
     dynamicProcessPopulatingV1 = false;
   }
   resetProcessRowsFieldsV1(dynamicProcessEditFormEl, values);
-  applyOwnReadonlyFieldsV1(dynamicProcessEditFormEl, row);
+  applyOwnReadonlyFieldsV2(dynamicProcessEditFormEl, row);
   // Regras subsequentes com os valores do registo: o render correu com o formulario vazio
   // e o preenchimento acima nao dispara o recalculo (dynamicProcessPopulatingV1).
   const populatedMenuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
@@ -451,6 +449,7 @@ function openDynamicProcessCreateInlineV1(sectionFields, layoutConfig, bodyEl) {
     return;
   }
   dynamicProcessEditFormEl.reset();
+  applyOwnReadonlyFieldsV2(dynamicProcessEditFormEl, null);
   resetProcessRowsFieldsV1(dynamicProcessEditFormEl, {});
   applyDynamicProcessRecordMultiplyV1({});
   if (dynamicProcessHistoryActionInputEl) {
@@ -747,15 +746,22 @@ function applyAutoFillLoggedUserV2(formEl) {
 
 // Regra "so leitura" dos Campos subsequentes: so na edicao de um registo gravado.
 // Campo bloqueado mostra o valor gravado (repoe-o se o utilizador voltar a bloquear na mesma edicao).
-function applyProcessReadonlyRulesV1(formEl) {
+function applyProcessReadonlyRulesV2(formEl) {
   const isUpdate = Boolean(dynamicProcessHistoryActionInputEl && dynamicProcessHistoryActionInputEl.value === "update");
   const savedValues = isUpdate && formEl.savedValuesV1 ? formEl.savedValuesV1 : {};
   const menuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
   const processSetting = menuKey ? getSidebarMenuSetting(menuKey) : null;
+  // Acionador que o perfil nao mostra nao tem controlo no formulario: vale o gravado.
+  const currentValues = collectCurrentDynamicProcessValues(menuKey);
+  Object.keys(savedValues).forEach((fieldKey) => {
+    if (!formEl.querySelector(`[name="process_field__${fieldKey}"]`)) {
+      currentValues[fieldKey] = savedValues[fieldKey];
+    }
+  });
   const lockedTargets = getReadonlyProcessTargets(
     processSetting ? processSetting.process_subsequent_fields : [],
     savedValues,
-    collectCurrentDynamicProcessValues(menuKey)
+    currentValues
   );
   formEl.querySelectorAll("[data-process-field-key]").forEach((containerEl) => {
     const fieldKey = normalizeMenuKey(containerEl.dataset.processFieldKey);
@@ -778,6 +784,10 @@ function applyProcessReadonlyRulesV1(formEl) {
         controlEl.setAttribute("aria-readonly", "true");
         return;
       }
+      // Bloqueio do perfil (Objeto) continua depois de a regra libertar o campo.
+      if (containerEl.classList.contains("process-field-object-readonly-v1")) {
+        return;
+      }
       controlEl.readOnly = false;
       controlEl.removeAttribute("tabindex");
       controlEl.removeAttribute("aria-readonly");
@@ -790,7 +800,7 @@ function applyConditionalProcessFieldRulesV1(formEl) {
   if (!formEl) {
     return;
   }
-  applyProcessReadonlyRulesV1(formEl);
+  applyProcessReadonlyRulesV2(formEl);
   const readTriggerValue = (triggerField) => {
     const triggerEl = formEl.querySelector(`[name="process_field__${triggerField}"]`);
     if (!triggerEl) {
