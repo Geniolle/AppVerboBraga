@@ -118,6 +118,13 @@ def test_quem_nao_ve_o_estado_nao_o_muda(monkeypatch):
     assert saved == {} and "profile_error" in location
 
 
+@pytest.mark.parametrize("deleted, outcome", [(True, "profile_success"), (False, "profile_error")])
+def test_eliminar_nao_cria_registo(monkeypatch, deleted, outcome):
+    monkeypatch.setattr(process_data, "delete_process_record", lambda *a, **k: deleted)
+    saved, location = _save(monkeypatch, records=[], action="delete", record_id="1")
+    assert saved == {} and outcome in location
+
+
 def test_regra_sem_campos_ou_sem_valores_nao_bloqueia():
     assert normalize_unique_fields_v1([" A ", "a", ""]) == ["a"]
     assert not has_duplicate_v1(["custom_data"], {}, [{"record_id": "1", "state": "ativo", "values": {}}])
