@@ -1693,7 +1693,7 @@
   // (9) MENU REUTILIZÁVEL DA COLUNA AÇÕES
   //###################################################################################
 
-  function getRowActionTypeV1(actionEl) {
+  function getRowActionTypeV2(actionEl) {
     if (!actionEl) {
       return "default";
     }
@@ -1716,6 +1716,12 @@
     if (/\bocultar\b/.test(raw)) {
       return "hide_menu";
     }
+    if (/\binativar\b/.test(raw)) {
+      return "deactivate";
+    }
+    if (/\bativar\b/.test(raw)) {
+      return "activate";
+    }
     if (/\bcopiar\b|\bcopy\b|duplicar/.test(raw)) {
       return "copy";
     }
@@ -1731,7 +1737,7 @@
     return "default";
   }
 
-  function getRowActionLabelV1(actionType, fallbackText) {
+  function getRowActionLabelV2(actionType, fallbackText) {
     if (actionType === "move_up") {
       return "Subir";
     }
@@ -1743,6 +1749,12 @@
     }
     if (actionType === "hide_menu") {
       return "Ocultar menu";
+    }
+    if (actionType === "deactivate") {
+      return "Inativar";
+    }
+    if (actionType === "activate") {
+      return "Ativar";
     }
     if (actionType === "view") {
       return "Exibir detalhes";
@@ -1759,14 +1771,17 @@
     return normalizeText(fallbackText, "Abrir");
   }
 
-  function getRowActionIconSvgV1(actionType) {
+  function getRowActionIconSvgV2(actionType) {
     if (actionType === "move_up") {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
     }
     if (actionType === "move_down") {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12l7 7 7-7"/></svg>';
     }
-    if (actionType === "reactivate") {
+    if (actionType === "deactivate") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6"/><path d="M14 9v6"/></svg>';
+    }
+    if (actionType === "reactivate" || actionType === "activate") {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
     }
     if (actionType === "hide_menu") {
@@ -1800,7 +1815,7 @@
     actionEl.removeAttribute("aria-label");
     actionEl.innerHTML =
       '<span class="appgenesis-row-actions-icon-v1" aria-hidden="true">' +
-      getRowActionIconSvgV1(actionType) +
+      getRowActionIconSvgV2(actionType) +
       "</span>" +
       '<span class="appgenesis-row-actions-text-v1">' +
       label +
@@ -1878,9 +1893,9 @@
           return;
         }
 
-        const actionType = getRowActionTypeV1(submitEl);
+        const actionType = getRowActionTypeV2(submitEl);
         const fallbackText = submitEl.textContent || submitEl.value || "";
-        const label = getRowActionLabelV1(actionType, fallbackText);
+        const label = getRowActionLabelV2(actionType, fallbackText);
         const normalizedSubmitEl = normalizeActionItemElement(submitEl, label, actionType);
         if (!normalizedSubmitEl) {
           return;
@@ -1891,9 +1906,9 @@
         return;
       }
 
-      const actionType = getRowActionTypeV1(sourceEl);
+      const actionType = getRowActionTypeV2(sourceEl);
       const fallbackText = sourceEl.textContent || sourceEl.value || "";
-      const label = getRowActionLabelV1(actionType, fallbackText);
+      const label = getRowActionLabelV2(actionType, fallbackText);
       const normalizedItemEl = normalizeActionItemElement(sourceEl, label, actionType);
       if (!normalizedItemEl) {
         return;
