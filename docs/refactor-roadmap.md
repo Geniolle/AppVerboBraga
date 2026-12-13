@@ -586,3 +586,11 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Staging (f4b224dd, 2026-12-13): publicado com cópia da BD; configurados "Só no próprio" no perfil do líder, "Só leitura" por Status = Concluído e a regra de pendência. Validado: colaborador cria incidente sem alerta; líder vê sino e bloco, altera só Status, Resolução e Estado, conclui e a pendência sai; colaborador vê o registo fechado.
 - Bug encontrado (já existia no master): o editor de Campos subsequentes mostra as regras "ocultar" da função de quem edita e grava-as como "Mostrar campo". Corrigido à mão no staging; falta corrigir o código antes de configurar a produção.
 - Por fazer: correção do editor, produção.
+
+## Editor de Campos subsequentes sem as regras de função (2026-12-13)
+
+- Bug: o editor mostrava as regras "ocultar" da função de quem editava e, ao gravar, guardava-as como "Mostrar campo".
+- Correção: a lista gravada fica em `_objeto_full` e as telas administrativas usam-na (`services/page.py`).
+- Validado: teste novo; página do editor com e sem a correção em ambiente local (a regra da função só aparece sem ela).
+- Staging (2026-12-13, ramo `stg` = 821 + 822, com cópia da BD): editor com 9 regras; depois de gravar continuam 9.
+- Por fazer: produção; verificar lá se há regras de função gravadas (só leitura, com autorização).

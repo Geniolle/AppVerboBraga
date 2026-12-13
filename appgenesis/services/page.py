@@ -813,6 +813,8 @@ def _apply_actor_access_filter_v1(
     for _row in sidebar_menu_settings:
         _menu_rules = _fn_hide_rules.get(str(_row.get("key") or "").strip().lower()) if isinstance(_row, dict) else None
         if _menu_rules:
+            # So em execucao: o editor de Campos subsequentes recebe a lista gravada (senao grava estas como "show").
+            _row.setdefault("_objeto_full", {})["process_subsequent_fields"] = list(_row.get("process_subsequent_fields") or [])
             _row["process_subsequent_fields"] = list(_row.get("process_subsequent_fields") or []) + _menu_rules
     # Contactos e view de Meus dados: so os campos que Meus dados nao tem (e o Estado) se alteram.
     _meu_perfil_fields = next(
