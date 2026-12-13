@@ -9,6 +9,7 @@ from appgenesis.menu_settings import (
     update_sidebar_menu_subsequent_fields,
 )
 from appgenesis.services.session import get_current_user, get_session_entity_id
+from appgenesis.services.pending_records import update_sidebar_menu_pending_rule_v1
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 
 from appgenesis.db.session import SessionLocal
@@ -141,6 +142,61 @@ def edit_sidebar_menu_process_subsequent_fields_handler(
         return RedirectResponse(
             url=_build_settings_editor_stay_redirect_url_v1(
                 success_message="Campos subsequentes atualizados com sucesso.",
+                redirect_menu=redirect_menu,
+                settings_edit_key=clean_menu_key,
+                settings_tab="campos-subsequentes",
+                return_url=return_url,
+            ),
+            status_code=HTTP_303_SEE_OTHER,
+        )
+
+
+@router.post("/settings/menu/pending-rule", response_class=HTMLResponse)
+def edit_sidebar_menu_pending_rule_handler(
+    request: Request,
+    menu_key: str = Form(...),
+    field_key: str = Form(""),
+    value: str = Form(""),
+    done_field_key: str = Form(""),
+    done_value: str = Form(""),
+    title: str = Form(""),
+    redirect_menu: str = Form("administrativo"),
+    redirect_target: str = Form("#settings-menu-edit-card"),
+    return_url: str = Form(""),
+) -> RedirectResponse:
+    clean_menu_key = resolve_menu_key_alias(menu_key)
+
+    with open_settings_session_v1(SessionLocal) as session:
+        current_user = get_current_user(request, session)
+        if current_user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=HTTP_302_FOUND)
+
+        if can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
+            ok, error_message = update_sidebar_menu_pending_rule_v1(
+                session,
+                clean_menu_key,
+                {"field_key": field_key, "value": value, "done_field_key": done_field_key, "done_value": done_value, "title": title},
+            )
+        else:
+            ok, error_message = False, "Sem permissão para configurar as pendências."
+
+        if not ok:
+            return RedirectResponse(
+                url=_build_settings_redirect_url(
+                    error_message=error_message,
+                    redirect_menu=redirect_menu,
+                    redirect_target=redirect_target,
+                    settings_edit_key=clean_menu_key,
+                    settings_action="edit",
+                    settings_tab="campos_subsequentes",
+                    return_url=return_url,
+                ),
+                status_code=HTTP_303_SEE_OTHER,
+            )
+
+        return RedirectResponse(
+            url=_build_settings_editor_stay_redirect_url_v1(
+                success_message="Pendências atualizadas com sucesso.",
                 redirect_menu=redirect_menu,
                 settings_edit_key=clean_menu_key,
                 settings_tab="campos-subsequentes",

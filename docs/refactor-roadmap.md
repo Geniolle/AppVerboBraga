@@ -578,3 +578,8 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Testes: `tests/test_objeto_so_proprio_v1.py`, `tests/test_auth_profile_repository.py`. Validado num ambiente local com cópia do staging (Admin grava o perfil no ecrã; Colaborador cria; Líder conclui, inativa e reativa; Colaborador vê tudo só de leitura).
 - Configuração a aplicar (staging e depois produção): no perfil do Líder, "Só no próprio" em Data, Tipo, Sala, Quantidade, Responsável, Resumo e Incidente; regras Só leitura (Status = Concluído) nesses campos.
 - Por fazer: staging, produção; pendências no Home e no sino (PR seguinte).
+
+### 2026-12-13 — Pendências no Home e no sino
+- Regra configurável no processo, bloco no Home com "Abrir" e contador no sino; destinatários pelas permissões. Spec: `docs/specs/pendencias-home-sino-v1.md`.
+- Testes: `tests/test_pendencias_home_sino_v1.py`. Sem migration Alembic.
+- Por fazer: validação no browser, staging, configurar a regra no Reporte Infantil, produção.
