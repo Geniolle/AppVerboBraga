@@ -628,3 +628,13 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Menu da coluna Ações: "Inativar" e "Ativar" passam a ter texto e ícone.
 - Staging: "Inativar" visto no ecrã como líder; "Ativar" coberto por teste (sem registos inativos).
 - Produção: backup `appgenesis-prod-pre-cd07b17b-20261213-164322.sql.gz`. Sem migrações. `/health` 200, login 200, contentor `healthy`, logs sem erros. Por validar no ecrã.
+
+### 2026-12-13 — Sem registos duplicados e estado só pelo registo (PR 829)
+
+- Regra configurável por menu: campos que não podem repetir (`unique_fields`). Listas de processo sem botão Inativar/Ativar; o PR 827 foi revertido.
+- Correção: nos registos por entidade o campo Estado do formulário não era gravado.
+- Testes: suíte CI 1165 verdes; CI `test` e `browser` verdes no primeiro commit.
+- Duplicados ativos antes de configurar: staging 0 em 9, produção 0 em 2.
+- Staging: backup `appgenesis-staging-pre-duplicados-20261213-165916.sql.gz`; regra = Data, Tipo de registo, Sala, Responsável. Visto no ecrã: duplicado recusado com mensagem; líder passa registo a Inativo (muda de bloco) e reativa; colaborador sem Inativar no menu e sem campo Estado.
+- Risco: sem índice único na BD; dois pedidos no mesmo instante podem passar.
+- Produção: por publicar e configurar (pede aprovação).
