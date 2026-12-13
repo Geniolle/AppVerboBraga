@@ -126,3 +126,16 @@ def test_ui_tem_efeito_e_runtime_aplica_bloqueio():
     assert 'name="subsequent_effect"' in template
     assert '"subsequent_effect"' in manager
     assert "getReadonlyProcessTargets(" in runtime
+
+
+def test_cadeado_so_nas_regras_que_o_pedem():
+    rules = normalize_menu_process_subsequent_fields(
+        [
+            {**READONLY_RULE, "show_lock": "1"},
+            {**READONLY_RULE, "field_key": "custom_outro"},
+            {**READONLY_RULE, "field_key": "custom_mostrar", "effect": "show", "show_lock": "1"},
+        ]
+    )
+    assert [rule["show_lock"] for rule in rules] == [True, False, False]
+    # A configuracao gravada (booleano) sobrevive a nova normalizacao.
+    assert normalize_menu_process_subsequent_fields(rules) == rules

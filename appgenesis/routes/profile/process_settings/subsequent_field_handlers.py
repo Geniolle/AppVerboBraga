@@ -33,6 +33,7 @@ def edit_sidebar_menu_process_subsequent_fields_handler(
     subsequent_trigger_value: list[str] = Form(default=[]),
     subsequent_target_type: list[str] = Form(default=[]),
     subsequent_effect: list[str] = Form(default=[]),
+    subsequent_show_lock: list[str] = Form(default=[]),
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
@@ -115,6 +116,9 @@ def edit_sidebar_menu_process_subsequent_fields_handler(
                         "effect": subsequent_effect[row_index]
                         if row_index < len(subsequent_effect)
                         else "show",
+                        "show_lock": subsequent_show_lock[row_index]
+                        if row_index < len(subsequent_show_lock)
+                        else "",
                     }
                 )
 

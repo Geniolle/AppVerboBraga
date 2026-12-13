@@ -202,6 +202,7 @@
       pagination: form.querySelector("[data-process-subsequent-fields-pagination]"),
       targetType: form.querySelector("[data-process-subsequent-target-type]"),
       effect: form.querySelector("[data-process-subsequent-effect]"),
+      showLock: form.querySelector("[data-process-subsequent-show-lock]"),
       fieldLabel: form.querySelector("[data-process-subsequent-field-label]")
     };
   }
@@ -245,6 +246,23 @@
       elements.effect.value = "show";
     }
     elements.effect.disabled = isSection;
+    syncShowLockControl_v1(elements);
+  }
+
+  // Cadeado no rotulo: so faz sentido com efeito "So leitura".
+  function syncShowLockControl_v1(elements) {
+    if (!elements.showLock) {
+      return;
+    }
+    const isReadonly = getEffect_v1(elements) === "readonly";
+    if (!isReadonly) {
+      elements.showLock.value = "0";
+    }
+    elements.showLock.disabled = !isReadonly;
+  }
+
+  function getShowLock_v1(elements) {
+    return getEffect_v1(elements) === "readonly" && Boolean(elements.showLock) && elements.showLock.value === "1";
   }
 
   function getEffectLabel_v1(value) {
@@ -372,6 +390,7 @@
           fieldKey: fieldKey,
           targetType: targetType,
           effect: effect,
+          showLock: effect === "readonly" && readInput_v1(row, "subsequent_show_lock") === "1",
           operator: operator,
           triggerValue: triggerValue
         };
@@ -403,7 +422,8 @@
         ["subsequent_target_type", item.targetType === "section" ? "section" : "field"],
         ["subsequent_operator", item.operator],
         ["subsequent_trigger_value", item.triggerValue],
-        ["subsequent_effect", item.effect === "readonly" ? "readonly" : "show"]
+        ["subsequent_effect", item.effect === "readonly" ? "readonly" : "show"],
+        ["subsequent_show_lock", item.showLock ? "1" : "0"]
       ];
 
       fields.forEach(function (field) {
@@ -465,6 +485,9 @@
       elements.effect.value = item.effect === "readonly" ? "readonly" : "show";
     }
     syncEffectControl_v1(elements);
+    if (elements.showLock) {
+      elements.showLock.value = item.showLock ? "1" : "0";
+    }
     elements.operator.value = item.operator || "equals";
     syncTriggerValueControl_v1(elements, item.triggerValue || "");
     setTriggerValue_v1(elements, item.triggerValue || "");
@@ -488,6 +511,7 @@
       fieldKey: fieldKey,
       targetType: getTargetType_v1(elements),
       effect: getEffect_v1(elements),
+      showLock: getShowLock_v1(elements),
       operator: operator,
       triggerValue: triggerValue
     };
@@ -718,7 +742,7 @@
           key: "effect",
           label: "Efeito",
           render: function (item) {
-            return getEffectLabel_v1(item.effect);
+            return getEffectLabel_v1(item.effect) + (item.showLock ? " (com cadeado)" : "");
           }
         }
       ],
@@ -752,6 +776,12 @@
       elements.targetType.addEventListener("change", function () {
         rebuildSubsequentOptions_v1(elements, optionCache, false);
         syncEffectControl_v1(elements);
+      });
+    }
+
+    if (elements.effect) {
+      elements.effect.addEventListener("change", function () {
+        syncShowLockControl_v1(elements);
       });
     }
 

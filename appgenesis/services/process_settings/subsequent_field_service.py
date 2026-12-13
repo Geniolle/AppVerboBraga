@@ -197,6 +197,9 @@ def normalize_menu_process_subsequent_fields(raw_fields: Any) -> list[dict[str, 
                 "condition": operator,
                 "trigger_value": trigger_value,
                 "effect": effect,
+                # Cadeado no rotulo: so nas regras "so leitura" que o pedem.
+                "show_lock": effect == "readonly"
+                and str(raw_field.get("show_lock") or "").strip().lower() in {"1", "true"},
             }
         )
 
