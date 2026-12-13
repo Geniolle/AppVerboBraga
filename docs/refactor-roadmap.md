@@ -594,3 +594,10 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Validado: teste novo; página do editor com e sem a correção em ambiente local (a regra da função só aparece sem ela).
 - Staging (2026-12-13, ramo `stg` = 821 + 822, com cópia da BD): editor com 9 regras; depois de gravar continuam 9.
 - Por fazer: produção; verificar lá se há regras de função gravadas (só leitura, com autorização).
+
+### 2026-12-13 — Deploy de `cbff3edb` em produção (PRs 820, 821, 822)
+
+- Backup: `appgenesis-prod-pre-cbff3edb-20261213-085022.sql.gz`. Sem migrações. `/health` 200, login 200, contentor `healthy`, logs sem erros.
+- Configuração (entidade 1001), aplicada por script com as funções da aplicação: no perfil `appreporte_lider`, "Só no próprio" em 7 campos; regras de Campos subsequentes do `app_reporte` de 3 para 9 (6 de Só leitura por Status = Concluído); regra de pendência criada. 22 perfis antes e depois, só o do líder mudou.
+- Verificado antes: produção sem regras gravadas pelo bug do editor.
+- Por fazer: atribuir a função "reporte_infantil_lider" (0 utilizadores) e validar no ecrã em produção.
