@@ -668,4 +668,8 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 
 ### 2026-12-13 — Cards do Home no estilo painel
 
-- Escolha do utilizador entre três exemplos. Contagem grande e "Abrir"; com várias pendências, chevron com a lista. Produção: por publicar (pede aprovação).
+- Escolha do utilizador entre três exemplos. Contagem grande e "Abrir"; com várias pendências, chevron com a lista. Produção: PR 836 (545a0c8d), backup `appgenesis-prod-pre-painel-20261213-212641.sql.gz`, health e login 200, 0 Traceback. Staging atualizado para o master.
+
+### 2026-12-13 — Card de suporte no Home
+
+- Card para quem tem o menu Serviços e suporte: pedidos em aberto e "Abrir ticket" (ou "Ver tickets" para o Owner). Produção: por publicar (pede aprovação).

@@ -140,3 +140,14 @@ def test_home_um_card_por_processo_e_resumo_so_para_o_administrativo():
     assert "Resumo geral" not in html
     assert "Resumo geral" in _home(show_system_summary=True)
     assert "Sem pendências." in _home(show_system_summary=False)
+
+
+def test_home_card_de_suporte_abre_ticket_ou_ve_tickets():
+    menu = {"label": "Suporte", "icon_key": ""}
+    user = _home(support_home_menu=menu, show_system_summary=False, support_open_total=1,
+                 support_active_tickets=[{"subject": "Erro ao gravar", "status_label": "Em análise"}])
+    assert "Abrir ticket" in user and "support_new=1" in user
+    assert "Última: Erro ao gravar · Em análise" in user and "Sem pendências." not in user
+    owner = _home(support_home_menu=menu, show_system_summary=True, support_is_owner=True,
+                  support_open_total=3, support_owner_unread_count=1)
+    assert "Ver tickets" in owner and "Por responder" in owner and "Abrir ticket" not in owner
