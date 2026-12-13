@@ -637,4 +637,4 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Duplicados ativos antes de configurar: staging 0 em 9, produção 0 em 2.
 - Staging: backup `appgenesis-staging-pre-duplicados-20261213-165916.sql.gz`; regra = Data, Tipo de registo, Sala, Responsável. Visto no ecrã: duplicado recusado com mensagem; líder passa registo a Inativo (muda de bloco) e reativa; colaborador sem Inativar no menu e sem campo Estado. Copiar um registo inativo abre como Ativo; editar um inativo abre como Inativo.
 - Risco: sem índice único na BD; dois pedidos no mesmo instante podem passar.
-- Produção: por publicar e configurar (pede aprovação).
+- Produção (2026-12-13): PR 829 publicado (6e8b9652); backup `appgenesis-prod-pre-duplicados-20261213-192649.sql.gz`; `/health` e login 200, 0 Traceback. Regra gravada no ecrã: Data, Tipo de registo, Sala, Responsável. Não testada a recusa de duplicado em produção.
