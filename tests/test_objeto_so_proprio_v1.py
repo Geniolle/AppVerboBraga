@@ -137,7 +137,7 @@ def _save(monkeypatch, *, levels, others, stored, submitted, action="update", cr
     return captured, response.headers["location"]
 
 
-LEADER = {"custom_resumo": True, "custom_status": True}
+LEADER = {"custom_resumo": True, "custom_status": True, "custom_estado": True}
 
 
 def test_no_registo_de_outro_o_campo_nao_muda(monkeypatch):

@@ -955,22 +955,6 @@ function closeDynamicProcessInlineFormV1() {
   dynamicProcessInlineHolderV1 = null;
 }
 
-function submitDynamicProcessListRecordStateV1(rowRecordId, nextState) {
-  if (!dynamicProcessEditFormEl || !rowRecordId) {
-    return;
-  }
-  if (dynamicProcessHistoryActionInputEl) {
-    dynamicProcessHistoryActionInputEl.value = "toggle_status";
-  }
-  if (dynamicProcessHistoryRecordIdInputEl) {
-    dynamicProcessHistoryRecordIdInputEl.value = rowRecordId;
-  }
-  if (dynamicProcessHistoryRecordStateInputEl) {
-    dynamicProcessHistoryRecordStateInputEl.value = nextState;
-  }
-  dynamicProcessEditFormEl.submit();
-}
-
 function submitDynamicProcessListRecordDeleteV1(rowRecordId, singularLabel) {
   if (!dynamicProcessEditFormEl || !rowRecordId) {
     return;
@@ -1255,7 +1239,7 @@ function appendDynamicProcessListCellV1(trEl, row, column, layoutConfig) {
   trEl.appendChild(tdEl);
 }
 
-function createDynamicProcessListActionsCellV1(row, sectionFields, layoutConfig) {
+function createDynamicProcessListActionsCellV2(row, sectionFields, layoutConfig) {
   const rowRecordId = String(row && row.record_id || "").trim();
   const actionsCellEl = document.createElement("td");
   actionsCellEl.className = "admin-col-actions-v1";
@@ -1308,6 +1292,11 @@ function createDynamicProcessListActionsCellV1(row, sectionFields, layoutConfig)
       return;
     }
     populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, { viewOnly: false });
+    // A copia e um registo novo: nasce Ativo, mesmo que a origem esteja inativa.
+    const copyStateSelectEl = dynamicProcessEditFormEl.querySelector("[name='process_state']");
+    if (copyStateSelectEl) {
+      copyStateSelectEl.value = "ativo";
+    }
     if (dynamicProcessHistoryActionInputEl) {
       dynamicProcessHistoryActionInputEl.value = "create";
     }
@@ -1316,24 +1305,6 @@ function createDynamicProcessListActionsCellV1(row, sectionFields, layoutConfig)
     }
   });
   actionsWrapEl.appendChild(copyBtnEl);
-
-  if (layoutConfig.stateEnabled) {
-    const currentState = getDynamicProcessRecordState(row, layoutConfig);
-    const nextState = currentState === "inativo" ? "ativo" : "inativo";
-    const toggleBtnEl = document.createElement("button");
-    toggleBtnEl.type = "button";
-    toggleBtnEl.className = "admin-subprocess-action-btn-v1";
-    toggleBtnEl.title = nextState === "ativo"
-      ? `Ativar ${layoutConfig.singularLabel}`
-      : `Inativar ${layoutConfig.singularLabel}`;
-    toggleBtnEl.setAttribute("aria-label", toggleBtnEl.title);
-    toggleBtnEl.innerHTML = nextState === "ativo" ? "&#8635;" : "&#9208;";
-    toggleBtnEl.disabled = !rowRecordId;
-    toggleBtnEl.addEventListener("click", () => {
-      submitDynamicProcessListRecordStateV1(rowRecordId, nextState);
-    });
-    actionsWrapEl.appendChild(toggleBtnEl);
-  }
 
   if (getDynamicProcessRecordState(row, layoutConfig) === "inativo") {
     const deleteBtnEl = document.createElement("button");
@@ -1441,7 +1412,7 @@ function renderDynamicProcessListTableCardV1(options) {
     });
 
     trEl.appendChild(
-      createDynamicProcessListActionsCellV1(row, sectionFields, layoutConfig)
+      createDynamicProcessListActionsCellV2(row, sectionFields, layoutConfig)
     );
     // Clicar na linha abre a edicao do registo (botoes e campos dentro da linha mantem a sua acao).
     const rowRecordKey = String(row && row.record_id || "").trim();

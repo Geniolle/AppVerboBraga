@@ -2256,6 +2256,27 @@
                   <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
                 </div>
               </form>
+              {% set unique_fields = (settings_edit_data.menu_config or {}).get("unique_fields") or [] %}
+              <form method="post" action="/settings/menu/unique-fields" class="admin-subsection">
+                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Registos duplicados</h3>
+                <p class="field-hint">Dois registos ativos não podem ter os mesmos valores em todos os campos marcados. Sem campos marcados não há verificação.</p>
+                <div class="entity-config-fields-grid-v1">
+                  {% for field in pending_fields if field.field_type not in ("header", "group") %}
+                  <label class="training-option-row">
+                    <input type="checkbox" name="unique_field_keys" value="{{ field.key }}" {% if field.key in unique_fields %}checked{% endif %}>
+                    <span>{{ field.label }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
               {% endif %}
             </div>
           </div>
