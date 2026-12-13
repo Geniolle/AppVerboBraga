@@ -62,8 +62,11 @@
   color: #0f172a;
   cursor: pointer;
 }
+/* O button:hover global pinta o fundo de azul escuro: o texto tem de passar a branco. */
+.entity-calendar-nav-v1:hover:not(:disabled),
 .entity-calendar-day-v1:hover:not(:disabled) {
   border-color: #6366f1;
+  color: #fff;
 }
 .entity-calendar-day-v1:disabled {
   background: #f1f5f9;
