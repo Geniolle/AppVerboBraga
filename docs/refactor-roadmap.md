@@ -615,3 +615,10 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Configuração (entidade 1001), aplicada por script: perfil `appreporte` de 7 para 9 entradas no Objeto (`custom_status:v`, `custom_resolucao_do_incidente:v`); 22 perfis antes e depois, só este mudou. Regras de Campos subsequentes 9 antes e depois; só a da Resolução passou a "com cadeado".
 - A origem do perfil mantém-se "Igreja" em produção (no staging passou a "Relatórios" ao gravar).
 - Por fazer: validar no ecrã em produção (sem utilizadores de teste lá).
+
+### 2026-12-13 — Status e Resolução do incidente só para o líder
+
+- Pedido: o colaborador não deve ver os dois campos (substitui o "só de leitura" registado acima).
+- Perfil `appreporte` (entidade 1001): Objeto de 9 para 7 entradas, sem `custom_status:v` e `custom_resolucao_do_incidente:v`; 22 perfis antes e depois, só este mudou. Sem deploy de código.
+- Staging: backup `appgenesis-staging-pre-ocultar-20261213-162832.sql.gz`. Visto no ecrã: colaborador não vê os campos (registo aberto e novo com incidente = Sim); líder vê e edita.
+- Produção: backup `appgenesis-prod-pre-ocultar-20261213-163036.sql.gz`; `/health` 200, logs sem erros. Por validar no ecrã.
