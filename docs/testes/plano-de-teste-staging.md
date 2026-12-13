@@ -49,3 +49,49 @@ campos só de leitura em Contactos), com base nas funções atribuídas.
 ## Fase 3 — Administrador
 
 Por fazer.
+
+## Reporte Infantil — roteiro de regressão
+
+Correr quando o utilizador pedir "testa o Reporte Infantil". Só no staging. Os passos seguem a ordem:
+Colaborador, Líder, Colaborador, Admin. Reportar passo a passo o que passou e o que falhou.
+
+### 1. Testes automáticos (correr primeiro)
+
+```bash
+python -m pytest -q tests/test_objeto_so_proprio_v1.py tests/test_campos_ocultos_por_perfil_v1.py \
+  tests/test_regra_so_leitura_v1.py tests/test_pendencias_home_sino_v1.py tests/test_condicao_registos_v1.py \
+  tests/test_registos_sem_duplicados_v1.py tests/test_process_records_service_v1.py
+```
+
+Cobrem o código, não a configuração. A configuração (perfis, regras, pendência, duplicados) só se vê no ecrã.
+
+### 2. Configuração esperada
+
+| Onde | Esperado |
+|---|---|
+| Perfil **AppReporte** (colaborador) | Exibir, Editar, Criar; Condição **Registo do utilizador**; Objeto sem Status incidente nem Resolução; "Só no próprio" em Data, Tipo, Sala, Quantidade, Responsável, Resumo e Incidente |
+| Perfil **Reporte Infantil (Líder)** | "Só no próprio" nos mesmos 7 campos; altera Status, Resolução e Estado |
+| Campos subsequentes | Status e Resolução só com Incidente = Sim; Só leitura com Status = Concluído |
+| Pendências | Abre com Informar incidente = Sim; fecha com Status incidente = Concluído |
+| Registos duplicados | Data, Tipo de registo, Sala, Responsável |
+
+### 3. Passos no ecrã
+
+| # | Quem | Passo | Esperado |
+|---|---|---|---|
+| R1 | Colaborador | Criar aula sem incidente | Grava; Responsável é o próprio e não se edita |
+| R2 | Colaborador | Criar aula com incidente = Sim | Não vê Status, Resolução nem Estado; sem alerta no sino |
+| R3 | Colaborador | Gravar com obrigatórios vazios | Recusado |
+| R4 | Colaborador | Repetir Data, Tipo, Sala e Responsável | "Já existe um registo com os mesmos dados" |
+| R5 | Colaborador | Ver a lista e as ações | Só os seus registos; sem Inativar nem Eliminar |
+| L1 | Líder | Home e sino | Mostra o incidente pendente |
+| L2 | Líder | Editar o registo do colaborador | Só mexe em Status, Resolução e Estado |
+| L3 | Líder | Status = Concluído | A pendência sai do Home e do sino |
+| L4 | Líder | Estado Inativo e depois Ativo | Muda de bloco e volta |
+| L5 | Líder | Ações e registo próprio | Sem Eliminar; cria e edita o seu por inteiro |
+| C1 | Colaborador | Abrir o registo concluído | Só leitura; não vê Status nem Resolução |
+| A1 | Admin | Inativar e eliminar os registos de teste | Só os inativos se eliminam |
+
+### 4. Limpeza
+
+Apagar no fim só os registos criados pelo teste (A1). Não tocar em registos que já existiam.
