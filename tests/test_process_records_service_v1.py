@@ -7,6 +7,7 @@ from sqlalchemy.orm import sessionmaker
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services.process_records_service import (
     create_process_record,
+    delete_process_record,
     get_process_record,
     list_process_records,
     update_process_record,
@@ -61,6 +62,17 @@ def test_get_does_not_cross_entities(session):
     session.commit()
     assert get_process_record(session, entity_id=2, menu_key="agenda", record_id=record_id) is None
     assert get_process_record(session, entity_id=1, menu_key="agenda", record_id=record_id) is not None
+
+
+def test_delete_only_inactive_and_only_in_same_entity(session):
+    record_id = create_process_record(session, entity_id=1, menu_key="agenda", values=AGENDA_VALUES)
+    where = {"menu_key": "agenda", "record_id": record_id}
+
+    assert delete_process_record(session, entity_id=1, **where) is False
+    update_process_record(session, entity_id=1, state="inativo", **where)
+    assert delete_process_record(session, entity_id=2, **where) is False
+    assert delete_process_record(session, entity_id=1, **where) is True
+    assert get_process_record(session, entity_id=1, **where) is None
 
 
 def test_update_changes_values_and_state_only_in_same_entity(session):
