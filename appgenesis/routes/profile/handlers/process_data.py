@@ -27,6 +27,7 @@ from appgenesis.models import Entity
 from appgenesis.services.process_records_service import (
     ENTITY_RECORD_MENU_KEYS,
     create_process_record,
+    delete_process_record,
     get_process_record,
     list_process_records,
     update_process_record,
@@ -305,7 +306,20 @@ def _save_entity_process_record(
     entity_id: int,
     user_id: int,
 ) -> RedirectResponse:
-    """Criar, editar ou mudar estado de um registo de processo partilhado por entidade."""
+    """Criar, editar, mudar estado ou eliminar um registo de processo partilhado por entidade."""
+    # Eliminar nao le campos do formulario; a permissao "eliminar" e validada na rota.
+    if history_action == "delete":
+        # Contactos nao tem linhas em process_records: o servico devolve False.
+        deleted = delete_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+        if deleted:
+            session.commit()
+            result = {"profile_success": "Registo eliminado com sucesso."}
+        else:
+            result = {"profile_error": "Só se eliminam registos inativos."}
+        return RedirectResponse(
+            url=_build_post_save_redirect_url_v6(submitted_form, menu=menu_key, **result),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
     field_meta_by_key = {
         str(option.get("key") or "").strip().lower(): option
         for option in (process_setting.get("process_field_options") or [])

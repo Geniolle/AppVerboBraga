@@ -181,6 +181,16 @@ def update_process_record(
     return True
 
 
+def delete_process_record(session: Session, *, entity_id: Any, menu_key: Any, record_id: Any) -> bool:
+    """Eliminar de vez um registo inativo. Ativos nao se eliminam."""
+    row = _find_row(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+    if row is None or row.state != STATE_INACTIVE:
+        return False
+    session.delete(row)
+    session.flush()
+    return True
+
+
 def _find_row(session: Session, *, entity_id: Any, menu_key: Any, record_id: Any) -> Optional[ProcessRecord]:
     clean_entity_id = _require_entity_id(entity_id)
     clean_menu_key = _normalize_menu_key(menu_key)
@@ -200,6 +210,7 @@ __all__ = [
     "STATE_ACTIVE",
     "STATE_INACTIVE",
     "create_process_record",
+    "delete_process_record",
     "get_process_record",
     "list_process_records",
     "update_process_record",
