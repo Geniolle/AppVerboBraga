@@ -664,4 +664,8 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 ### 2026-12-13 — Home com um card por processo
 
 - PR 834 (popup do sino) publicado em produção (99cd3eea), backup `appgenesis-prod-pre-sino-20261213-210359.sql.gz`, health e login 200, 0 Traceback.
-- Home: um card por processo com pendências; o Resumo geral do sistema passa a card à parte, só para quem vê o Administrativo. Produção: por publicar.
+- Home: um card por processo com pendências; o Resumo geral do sistema passa a card à parte, só para quem vê o Administrativo. Produção: PR 835 (aa7ec6f3), backup `appgenesis-prod-pre-cards-20261213-211357.sql.gz`, health e login 200, 0 Traceback.
+
+### 2026-12-13 — Cards do Home no estilo painel
+
+- Escolha do utilizador entre três exemplos. Contagem grande e "Abrir"; com várias pendências, chevron com a lista. Produção: por publicar (pede aprovação).
