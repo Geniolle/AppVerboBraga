@@ -564,3 +564,9 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Regra: campo fora do Objeto do perfil mantém o valor gravado, não é obrigatório e não muda por envio direto; o valor de auto_fill gravado mantém-se ao editar.
 - Testes: `tests/test_campos_ocultos_por_perfil_v1.py`. Validado num ambiente local com cópia da base de staging: criar com incidente, analisar, concluir, Resolução em só leitura, Responsável mantido.
 - Staging (13/12, `f5bb6b50`): backup `appgenesis-staging-pre-pr818-20261213-063347.sql.gz`; sem migrações; Colaborador criou aula com incidente e o Líder analisou e concluiu; `/health` 200. Por fazer: merge e produção.
+
+### 2026-12-13 — Deploy em produção de `2f46d4c8` (PR #818)
+- Backup antes: `appgenesis-prod-pre-2f46d4c8-20261213-064502.sql.gz` (35 tabelas).
+- Sem migrações e sem alteração de dados ou configuração. O PR #817 já estava em produção.
+- Validação: contentor `healthy`, `/health`, `/login` e `/` 200, 0 tracebacks, JavaScript novo servido.
+- Por testar: percurso no ecrã em produção (precisa de sessão iniciada pelo utilizador).
