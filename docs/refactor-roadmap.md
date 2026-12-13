@@ -606,4 +606,12 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 
 - Campos subsequentes: novo campo **Mostrar cadeado** (`show_lock`, padrão Não) nas regras Só leitura. Sem ele o campo fica bloqueado e a cinzento, sem cadeado.
 - Atenção no deploy: as regras já gravadas passam a não mostrar cadeado até se ligar a opção.
-- Validado: suíte do CI e `node --check`. Por fazer: validar no ecrã em staging; ligar a opção na regra da Resolução do incidente.
+- Validado: suíte do CI e `node --check`.
+- Staging (2026-12-13, ramo `stg` = master + 824, com cópia da BD): perfil `appreporte` com Status incidente e Resolução do incidente só de leitura (`:v`); "Mostrar cadeado = Sim" na regra da Resolução. Visto como colaborador: cadeado só na Resolução.
+
+### 2026-12-13 — Deploy de `6a3fefbf` em produção (PR 824)
+
+- Backup: `appgenesis-prod-pre-6a3fefbf-20261213-162526.sql.gz`. Sem migrações. `/health` 200, login 200, contentor `healthy`, logs sem erros.
+- Configuração (entidade 1001), aplicada por script: perfil `appreporte` de 7 para 9 entradas no Objeto (`custom_status:v`, `custom_resolucao_do_incidente:v`); 22 perfis antes e depois, só este mudou. Regras de Campos subsequentes 9 antes e depois; só a da Resolução passou a "com cadeado".
+- A origem do perfil mantém-se "Igreja" em produção (no staging passou a "Relatórios" ao gravar).
+- Por fazer: validar no ecrã em produção (sem utilizadores de teste lá).
