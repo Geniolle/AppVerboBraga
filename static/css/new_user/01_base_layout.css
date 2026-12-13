@@ -880,13 +880,94 @@ body {
   color: #0f2647;
 }
 
-   .home-pending-block-v1 {
-      margin-bottom: 24px;
-   }
-
-   .home-pending-scroll-v1 {
-      overflow-x: auto;
-   }
+/* Home: um card por processo (docs/specs/pendencias-home-sino-v1.md). */
+.home-cards-v1.card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.home-process-grid-v1 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.home-process-card-v1 {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+.home-process-head-v1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.home-process-head-v1 > div {
+  flex: 1;
+  min-width: 0;
+}
+.home-process-head-v1 h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.home-process-head-v1 p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.home-process-icon-v1 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #e8f0fe;
+  color: #1d4ed8;
+}
+.home-process-icon-v1 svg {
+  width: 22px;
+  height: 22px;
+}
+.home-process-count-v1 {
+  font-size: 26px;
+  font-weight: 700;
+  color: #2f3850;
+}
+.home-process-list-v1 {
+  width: 100%;
+}
+.home-process-list-v1 td {
+  padding: 10px 0;
+  border-top: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+.home-process-list-v1 td:last-child {
+  width: 1%;
+  padding-left: 12px;
+  white-space: nowrap;
+  text-align: right;
+}
+.home-process-list-v1 strong,
+.home-process-list-v1 span {
+  display: block;
+}
+.home-process-list-v1 strong {
+  font-weight: 600;
+}
+.home-process-list-v1 span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.home-process-empty-v1 {
+  margin: 0;
+  color: var(--muted);
+}
 
    .home-summary-head {
   display: grid;

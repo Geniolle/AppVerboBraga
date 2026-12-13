@@ -660,3 +660,8 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 ### 2026-12-13 — Sino abre um popup com as notificações
 
 - O clique no sino deixa de mudar de página: mostra até 5 pendências com Abrir, o suporte e "Sem notificações.". Spec: `docs/specs/pendencias-home-sino-v1.md`. Produção: por publicar.
+
+### 2026-12-13 — Home com um card por processo
+
+- PR 834 (popup do sino) publicado em produção (99cd3eea), backup `appgenesis-prod-pre-sino-20261213-210359.sql.gz`, health e login 200, 0 Traceback.
+- Home: um card por processo com pendências; o Resumo geral do sistema passa a card à parte, só para quem vê o Administrativo. Produção: por publicar.

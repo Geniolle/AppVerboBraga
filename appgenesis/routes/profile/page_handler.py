@@ -1535,6 +1535,7 @@ def new_user_page(
     context = {
         "request": request,
         "pending_blocks": pending_blocks,
+        "show_system_summary": "administrativo" in visible_menu_keys,
         "pending_total": sum(len(block["rows"]) for block in pending_blocks),
         "initial_menu_tabs": initial_menu_tabs,
         "active_tab_index": active_tab_index,
