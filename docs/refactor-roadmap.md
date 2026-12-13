@@ -633,8 +633,8 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 
 - Regra configurável por menu: campos que não podem repetir (`unique_fields`). Listas de processo sem botão Inativar/Ativar; o PR 827 foi revertido.
 - Correção: nos registos por entidade o campo Estado do formulário não era gravado.
-- Testes: suíte CI 1165 verdes; CI `test` e `browser` verdes no primeiro commit.
+- Testes: suíte CI 1165 verdes.
 - Duplicados ativos antes de configurar: staging 0 em 9, produção 0 em 2.
-- Staging: backup `appgenesis-staging-pre-duplicados-20261213-165916.sql.gz`; regra = Data, Tipo de registo, Sala, Responsável. Visto no ecrã: duplicado recusado com mensagem; líder passa registo a Inativo (muda de bloco) e reativa; colaborador sem Inativar no menu e sem campo Estado.
+- Staging: backup `appgenesis-staging-pre-duplicados-20261213-165916.sql.gz`; regra = Data, Tipo de registo, Sala, Responsável. Visto no ecrã: duplicado recusado com mensagem; líder passa registo a Inativo (muda de bloco) e reativa; colaborador sem Inativar no menu e sem campo Estado. Copiar um registo inativo abre como Ativo; editar um inativo abre como Inativo.
 - Risco: sem índice único na BD; dois pedidos no mesmo instante podem passar.
 - Produção: por publicar e configurar (pede aprovação).
