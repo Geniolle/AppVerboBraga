@@ -571,6 +571,22 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Validação: contentor `healthy`, `/health`, `/login` e `/` 200, 0 tracebacks, JavaScript novo servido.
 - Por testar: percurso no ecrã em produção (precisa de sessão iniciada pelo utilizador).
 
+### 2026-12-13 — Objeto "Só no próprio" e registo concluído fechado (Reporte Infantil)
+- Pedido: o Líder, em registos de outros, só altera Status do incidente, Resolução e Estado; concluído, o registo fica fechado para quem o criou.
+- Código: token `:c` no Objeto (editor, servidor e ecrã); regra Só leitura com acionador oculto usa o gravado; ativar/inativar não é recusado por campos só de leitura.
+- Defeitos antigos corrigidos no editor do perfil: gravar mudava a chave do perfil (a função perdia o menu); o Estado desaparecia do Objeto; um menu movido de sessão abria com outro menu escolhido.
+- Testes: `tests/test_objeto_so_proprio_v1.py`, `tests/test_auth_profile_repository.py`. Validado num ambiente local com cópia do staging (Admin grava o perfil no ecrã; Colaborador cria; Líder conclui, inativa e reativa; Colaborador vê tudo só de leitura).
+- Configuração a aplicar (staging e depois produção): no perfil do Líder, "Só no próprio" em Data, Tipo, Sala, Quantidade, Responsável, Resumo e Incidente; regras Só leitura (Status = Concluído) nesses campos.
+- Por fazer: staging, produção; pendências no Home e no sino (PR seguinte).
+
+### 2026-12-13 — Pendências no Home e no sino
+- Regra configurável no processo, bloco no Home com "Abrir" e contador no sino; destinatários pelas permissões. Spec: `docs/specs/pendencias-home-sino-v1.md`.
+- Testes: `tests/test_pendencias_home_sino_v1.py`. Sem migration Alembic.
+- Validado no browser em ambiente local com dados de teste (gravar a regra, bloco no Home, "Abrir", concluir baixa o contador, sino, 375px). Destinatários restritos cobertos por testes unitários.
+- Staging (f4b224dd, 2026-12-13): publicado com cópia da BD; configurados "Só no próprio" no perfil do líder, "Só leitura" por Status = Concluído e a regra de pendência. Validado: colaborador cria incidente sem alerta; líder vê sino e bloco, altera só Status, Resolução e Estado, conclui e a pendência sai; colaborador vê o registo fechado.
+- Bug encontrado (já existia no master): o editor de Campos subsequentes mostra as regras "ocultar" da função de quem edita e grava-as como "Mostrar campo". Corrigido à mão no staging; falta corrigir o código antes de configurar a produção.
+- Por fazer: correção do editor, produção.
+
 ## Editor de Campos subsequentes sem as regras de função (2026-12-13)
 
 - Bug: o editor mostrava as regras "ocultar" da função de quem editava e, ao gravar, guardava-as como "Mostrar campo".

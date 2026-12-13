@@ -283,9 +283,11 @@ def allowed_object_fields_v1(
 def object_field_modes_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> dict[str, frozenset[str]] | None:
-    """Campo -> modos dados pelos perfis aplicaveis: "edit" (alterar), "view" (so visualizar) e "own" (alterar, exceto no proprio registo).
+    """Campo -> modos dados pelos perfis aplicaveis: "edit" (alterar), "view" (so visualizar), "own" (alterar,
+    exceto no proprio registo) e "creator" (alterar so no proprio registo).
 
     Token "menu.campo": alterar. "menu.campo:v": so visualizar. "menu.campo:p": alterar, mas so visualizar no proprio registo.
+    "menu.campo:c": alterar no proprio registo, so visualizar nos registos de outros.
     None: sem restricao (ver todos os campos, alterar todos).
     """
     if entity_id is None or user_id is None:
@@ -333,7 +335,7 @@ def object_field_modes_v1(
             if not part:
                 continue
             suffix = ""
-            if part.endswith(":v") or part.endswith(":p"):
+            if part.endswith((":v", ":p", ":c")):
                 suffix = part[-1]
                 part = part[:-2]
             # Novo formato "processo.campo"; valor antigo (so o campo) vale para o processo do perfil.
@@ -350,6 +352,8 @@ def object_field_modes_v1(
                 mode = "view"
             elif suffix == "p":
                 mode = "own"
+            elif suffix == "c":
+                mode = "creator"
             else:
                 mode = "edit"
             modes.setdefault(target_field, set()).add(mode)
@@ -369,7 +373,7 @@ def object_field_levels_v1(
     modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
     if modes is None:
         return None
-    return {field: bool(field_modes & {"edit", "own"}) for field, field_modes in modes.items()}
+    return {field: bool(field_modes & {"edit", "own", "creator"}) for field, field_modes in modes.items()}
 
 
 def own_readonly_field_keys_v1(
@@ -377,7 +381,34 @@ def own_readonly_field_keys_v1(
 ) -> frozenset[str]:
     """Campos que o utilizador so visualiza no proprio registo (token ":p" sem alterar livre)."""
     modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) or {}
-    return frozenset(field for field, field_modes in modes.items() if "own" in field_modes and "edit" not in field_modes)
+    return frozenset(
+        field for field, field_modes in modes.items() if "own" in field_modes and not field_modes & {"edit", "creator"}
+    )
+
+
+def others_readonly_field_keys_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> frozenset[str]:
+    """Campos que o utilizador so visualiza nos registos de outros (token ":c" sem alterar livre)."""
+    modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) or {}
+    return frozenset(
+        field for field, field_modes in modes.items() if "creator" in field_modes and not field_modes & {"edit", "own"}
+    )
+
+
+def apply_record_field_locks_v1(
+    session: Any, rows: list[dict[str, Any]], *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> None:
+    """Marca em cada registo os campos bloqueados para este utilizador (o browser usa own_readonly_keys)."""
+    if not rows or user_id is None:
+        return
+    scope = {"entity_id": entity_id, "user_id": user_id, "menu_key": menu_key}
+    own_keys = sorted(own_readonly_field_keys_v1(session, **scope))
+    other_keys = sorted(others_readonly_field_keys_v1(session, **scope))
+    for row in rows:
+        keys = own_keys if row.get("created_by_user_id") == user_id else other_keys
+        if keys:
+            row["own_readonly_keys"] = keys
 
 
 def can_act_on_menu_v1(session: Any, *, user_id: int | None, entity_id: int | None, menu_key: str, action: str) -> bool:

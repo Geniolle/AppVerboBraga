@@ -600,7 +600,8 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
             if str(row.get("key") or "").strip()
             and _row_matches_entity_context_v1(row, context=entity_scoped_context)
         }
-        generated_key = selected_menu_key or build_auth_profile_key(label, fallback=requested_edit_key)
+        # Editar nao muda a chave: as funcoes apontam para ela.
+        generated_key = selected_menu_key or requested_edit_key or build_auth_profile_key(label)
 
         if requested_edit_key:
             target_index = record_index_by_key.get(requested_edit_key)

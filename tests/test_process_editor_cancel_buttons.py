@@ -77,6 +77,7 @@ PROCESS_EDITOR_FORM_ACTIONS = [
     "/settings/menu/session",
     "/settings/menu/dados-empresa-config",
     "/settings/menu/rotulos-subprocessos-config",
+    "/settings/menu/pending-rule",
 ]
 
 

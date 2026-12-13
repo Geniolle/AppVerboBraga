@@ -1,0 +1,167 @@
+"""Pendências de um processo (bloco no Home e contador no sino).
+
+A regra vive na configuração do menu (menu_config["pending_rule"]): um registo ativo está
+pendente quando o campo que abre tem o valor indicado e o campo que fecha ainda não tem o seu.
+Quem recebe sai das permissões (pode alterar o campo que fecha nos registos de outros), nunca
+de nomes de funções. docs/specs/pendencias-home-sino-v1.md
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from sqlalchemy import func, select
+
+from appgenesis.models import SidebarMenuSetting
+from appgenesis.services import access_filter
+from appgenesis.services.profile import _normalize_process_rule_lookup_text
+
+PENDING_RULE_KEY = "pending_rule"
+_REQUIRED = ("field_key", "value", "done_field_key", "done_value")
+# Um campo do tipo flag grava "1"/"0"; na configuração escreve-se "Sim"/"Não".
+_FLAG_ALIASES = {"1": "sim", "true": "sim", "0": "nao", "false": "nao"}
+
+
+# ###################################################################################
+# (1) REGRA
+# ###################################################################################
+def normalize_pending_rule_v1(raw: Any) -> dict[str, str]:
+    """Regra completa ou {} (regra incompleta não faz nada)."""
+    if not isinstance(raw, dict):
+        return {}
+    rule = {key: str(raw.get(key) or "").strip() for key in (*_REQUIRED, "title")}
+    if not all(rule[key] for key in _REQUIRED):
+        return {}
+    rule["field_key"] = rule["field_key"].lower()
+    rule["done_field_key"] = rule["done_field_key"].lower()
+    return rule
+
+
+def _norm(value: Any) -> str:
+    text = _normalize_process_rule_lookup_text(value)
+    return _FLAG_ALIASES.get(text, text)
+
+
+def is_record_pending_v1(rule: dict[str, str], record: dict[str, Any]) -> bool:
+    if str(record.get("state") or "").strip().lower() == "inativo":
+        return False
+    values = record.get("values") or {}
+    return (
+        _norm(values.get(rule["field_key"])) == _norm(rule["value"])
+        and _norm(values.get(rule["done_field_key"])) != _norm(rule["done_value"])
+    )
+
+
+# ###################################################################################
+# (2) BLOCOS DO HOME
+# ###################################################################################
+def _is_recipient(session: Any, *, entity_id: int, user_id: int, menu_key: str, done_field: str) -> bool:
+    scope = {"entity_id": entity_id, "user_id": user_id, "menu_key": menu_key}
+    if not access_filter.can_act_on_menu_v1(session, action="editar", **scope):
+        return False
+    if access_filter.record_scope_for_menu_v1(session, **scope) != "todos":
+        return False
+    modes = access_filter.object_field_modes_v1(session, **scope)
+    return modes is None or bool(modes.get(done_field, set()) & {"edit", "own"})
+
+
+def _display(value: Any, field_type: str) -> str:
+    text = str(value or "").strip()
+    if field_type == "flag":
+        return "Sim" if _norm(text) == "sim" else "Não"
+    if field_type == "date" and len(text) == 10 and text[4] == "-" and text[7] == "-":
+        return f"{text[8:]}/{text[5:7]}/{text[:4]}"
+    return text or "-"
+
+
+def build_pending_blocks_v1(
+    session: Any,
+    *,
+    entity_id: int | None,
+    user_id: int | None,
+    sidebar_menu_settings: list[dict[str, Any]],
+    visible_menu_keys: Any,
+    history_map: dict[str, list[dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    """Um bloco por processo com pendências que este utilizador pode resolver.
+
+    history_map já vem filtrado pela Condição do perfil.
+    """
+    if entity_id is None or user_id is None:
+        return []
+    visible = set(visible_menu_keys or [])
+    blocks: list[dict[str, Any]] = []
+    for item in sidebar_menu_settings:
+        menu_key = str(item.get("key") or "").strip().lower()
+        rule = normalize_pending_rule_v1((item.get("menu_config") or {}).get(PENDING_RULE_KEY))
+        if not rule or menu_key not in visible:
+            continue
+        records = [row for row in history_map.get(menu_key) or [] if is_record_pending_v1(rule, row)]
+        if not records or not _is_recipient(
+            session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, done_field=rule["done_field_key"]
+        ):
+            continue
+        fields = {str(f.get("key") or "").lower(): f for f in item.get("process_field_options") or []}
+        keys = [
+            str(column.get("field_key") or "").lower()
+            for column in item.get("process_list_columns") or []
+            if column.get("source_kind") == "field" and column.get("field_key")
+        ]
+        keys = list(dict.fromkeys([*keys, rule["done_field_key"]]))
+        keys = [key for key in keys if key in fields]
+        blocks.append(
+            {
+                "menu_key": menu_key,
+                "title": rule["title"] or str(item.get("label") or menu_key),
+                "columns": [fields[key].get("label") or key for key in keys],
+                "rows": [
+                    {
+                        "record_id": row.get("record_id"),
+                        "section_key": row.get("section_key") or "",
+                        "cells": [
+                            _display((row.get("values") or {}).get(key), str(fields[key].get("field_type") or ""))
+                            for key in keys
+                        ],
+                    }
+                    for row in records
+                ],
+            }
+        )
+    return blocks
+
+
+# ###################################################################################
+# (3) GRAVAR A REGRA (Definições)
+# ###################################################################################
+def update_sidebar_menu_pending_rule_v1(session: Any, menu_key: str, raw_rule: dict[str, Any]) -> tuple[bool, str]:
+    """Grava ou remove (tudo vazio) a regra de pendência do menu."""
+    clean_menu_key = str(menu_key or "").strip().lower()
+    row = session.execute(
+        select(SidebarMenuSetting).where(func.lower(func.trim(SidebarMenuSetting.menu_key)) == clean_menu_key)
+    ).scalar_one_or_none()
+    if row is None:
+        return False, "Menu não encontrado."
+    try:
+        menu_config = json.loads(row.menu_config or "{}")
+    except json.JSONDecodeError:
+        return False, "A configuração do menu está inválida."
+
+    if not any(str(raw_rule.get(key) or "").strip() for key in (*_REQUIRED, "title")):
+        menu_config.pop(PENDING_RULE_KEY, None)
+    else:
+        rule = normalize_pending_rule_v1(raw_rule)
+        if not rule:
+            return False, "Preencha os dois campos e os dois valores."
+        field_keys = {
+            str(field.get("key") or "").strip().lower()
+            for field in menu_config.get("additional_fields") or []
+            if isinstance(field, dict)
+        }
+        if rule["field_key"] not in field_keys or rule["done_field_key"] not in field_keys:
+            return False, "Escolha campos deste processo."
+        menu_config[PENDING_RULE_KEY] = rule
+
+    row.menu_config = json.dumps(menu_config, ensure_ascii=False)
+    session.commit()
+    return True, ""

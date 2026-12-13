@@ -25,6 +25,15 @@
       return;
     }
 
+    // Menu que mudou de sessao: na primeira passagem, a sessao segue o menu gravado (nao o troca).
+    if (!originalOptionsBySelect.has(selectEl)) {
+      const savedEl = Array.from(selectEl.options).find((optionEl) => optionEl.defaultSelected && optionEl.value);
+      const savedGroup = savedEl ? savedEl.getAttribute("data-group") || "" : "";
+      if (savedGroup && Array.from(parentEl.options || []).some((optionEl) => optionEl.value === savedGroup)) {
+        parentEl.value = savedGroup;
+      }
+    }
+
     const parentValue = String(parentEl.value || "");
     const previousValue = String(selectEl.value || "");
     const originals = getOriginalOptionsV1(selectEl);
@@ -98,11 +107,18 @@
     }
     const viewEl = rowEl.querySelector("input[data-object-view]");
     const editEl = rowEl.querySelector("input[data-object-edit]");
-    if (target === editEl && editEl.checked && viewEl) {
+    const ownEl = rowEl.querySelector("input[data-object-own]");
+    if (target === ownEl && ownEl.checked && editEl) {
+      editEl.checked = true;
+    }
+    if (editEl && editEl.checked && viewEl && (target === editEl || target === ownEl)) {
       viewEl.checked = true;
     }
     if (target === viewEl && !viewEl.checked && editEl) {
       editEl.checked = false;
+    }
+    if (ownEl && editEl && !editEl.checked) {
+      ownEl.checked = false;
     }
     const wrapEl = rowEl.closest("[data-multi-dropdown]");
     if (wrapEl) {

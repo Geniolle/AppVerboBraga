@@ -178,6 +178,27 @@
             </ul>
           </div>
           {% endif %}
+          {% for block in pending_blocks|default([]) %}
+          <div class="home-pending-block-v1">
+            <h2>{{ block.title }}</h2>
+            <div class="home-pending-scroll-v1">
+            <table id="home-pending-{{ block.menu_key }}-table">
+              <thead>
+                <tr>{% for column in block.columns %}<th>{{ column }}</th>{% endfor %}<th>Ações</th></tr>
+              </thead>
+              <tbody>
+                {% for row in block.rows %}
+                <tr>
+                  {% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}
+                  <td><a class="action-btn" href="/users/new?menu={{ block.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Abrir</a></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            </div>
+            <div id="home-pending-{{ block.menu_key }}-limiter" class="table-limiter"></div>
+          </div>
+          {% endfor %}
           <div class="home-summary-head">
             <h2>Resumo geral do sistema</h2>
             <p>Visao padrao com indicadores de entidades e utilizadores por perfil global.</p>
@@ -2189,6 +2210,44 @@
                   {% endcall %}
                 </div>
               </form>
+              {% if settings_edit_data.is_list_process %}
+              {% set pending_rule = (settings_edit_data.menu_config or {}).get("pending_rule") or {} %}
+              {% set pending_fields = settings_edit_data.process_additional_fields|default([]) %}
+              <form method="post" action="/settings/menu/pending-rule" class="admin-subsection">
+                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Pendências no Home e no sino</h3>
+                <p class="field-hint">O registo ativo fica pendente até o campo que fecha ter o valor indicado. Deixe tudo vazio para não ter pendências.</p>
+                <div class="entity-config-fields-grid-v1">
+                  {% for name, label in [("field_key", "Campo que abre a pendência"), ("done_field_key", "Campo que fecha a pendência")] %}
+                  {% set value_name = "value" if name == "field_key" else "done_value" %}
+                  <div class="field">
+                    <label for="pending-{{ name }}">{{ label }}</label>
+                    <select id="pending-{{ name }}" name="{{ name }}">
+                      <option value="">Selecione</option>
+                      {% for field in pending_fields if field.field_type not in ("header", "group") %}
+                      <option value="{{ field.key }}" {% if pending_rule.get(name) == field.key %}selected{% endif %}>{{ field.label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pending-{{ value_name }}">Valor</label>
+                    <input id="pending-{{ value_name }}" name="{{ value_name }}" maxlength="160" value="{{ pending_rule.get(value_name, '') }}">
+                  </div>
+                  {% endfor %}
+                  <div class="field">
+                    <label for="pending-title">Título do bloco no Home</label>
+                    <input id="pending-title" name="title" maxlength="160" value="{{ pending_rule.get('title', '') }}">
+                  </div>
+                </div>
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
+              {% endif %}
             </div>
           </div>
 <div id="settings-tab-campos-adicionais" class="process-edit-pane {% if settings_edit_active_tab == 'campos-adicionais' %}active{% endif %}" data-process-edit-pane="campos-adicionais">

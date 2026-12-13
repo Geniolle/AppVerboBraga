@@ -419,3 +419,7 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - Fechado: seta para baixo. Aberto: seta rodada 180° (para cima).
 - Reutilizar a classe `process-field-layout-chevron-v1` com o SVG `<path d="M6 9l6 6 6-6">` (como em `templates/new_user.html` e `applyProcessFieldGroupsV1`). **Nunca** usar ícone de olho, setas soltas, +/- ou outro ícone para este fim, nem sugerir alternativas.
 - O botão da barra não pode herdar o azul do `button` global: fundo transparente, hover cinza claro e `user-select: none`.
+
+### Pendências no Home e no sino
+
+- A regra de pendência é configuração do processo (Campos Subsequentes → Pendências no Home e no sino); quem recebe sai das permissões sobre o campo que a fecha. Especificação: `docs/specs/pendencias-home-sino-v1.md`.

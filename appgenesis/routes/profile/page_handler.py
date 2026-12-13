@@ -76,6 +76,7 @@ from appgenesis.services.page import (
 )
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 from appgenesis.services.support_tickets import build_support_context
+from appgenesis.services.pending_records import build_pending_blocks_v1
 from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
@@ -1522,8 +1523,19 @@ def new_user_page(
     support_context_v1["support_link_entity_name"] = (
         request.session.get("entity_name", "") if request.session.get("support_link_entity_id") is not None else ""
     )
+    # Pendencias dos processos (bloco no Home e contador no sino).
+    pending_blocks = build_pending_blocks_v1(
+        session,
+        entity_id=selected_entity_id,
+        user_id=current_user["id"],
+        sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
+        visible_menu_keys=visible_menu_keys,
+        history_map=dict(page_data.get("menu_process_history_map") or {}),
+    )
     context = {
         "request": request,
+        "pending_blocks": pending_blocks,
+        "pending_total": sum(len(block["rows"]) for block in pending_blocks),
         "initial_menu_tabs": initial_menu_tabs,
         "active_tab_index": active_tab_index,
         "initial_menu_label": active_menu_label,

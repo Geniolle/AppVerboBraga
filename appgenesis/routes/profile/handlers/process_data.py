@@ -30,7 +30,11 @@ from appgenesis.services.process_records_service import (
     get_process_record,
     update_process_record,
 )
-from appgenesis.services.access_filter import object_field_levels_v1, own_readonly_field_keys_v1
+from appgenesis.services.access_filter import (
+    object_field_levels_v1,
+    others_readonly_field_keys_v1,
+    own_readonly_field_keys_v1,
+)
 from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
@@ -314,6 +318,9 @@ def _save_entity_process_record(
     # Perfil ":p": no proprio registo estes campos so se visualizam (o servidor mantem o gravado).
     if stored_record and stored_record.get("created_by_user_id") == user_id:
         readonly_object_keys |= set(own_readonly_field_keys_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key))
+    # Perfil ":c": no registo de outra pessoa estes campos so se visualizam.
+    elif stored_record and object_levels:
+        readonly_object_keys |= set(others_readonly_field_keys_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key))
     # Regra "so leitura" (Campos subsequentes): cumprida no gravado e no enviado, o campo mantem o valor gravado.
     submitted_values_for_rules = {
         key: _submitted_process_field_value_v1(
@@ -323,6 +330,11 @@ def _save_entity_process_record(
         )
         for key, option in field_meta_by_key.items()
     }
+    # Campo que o perfil nao mostra nao vem no formulario: as regras usam o valor gravado.
+    if object_levels is not None:
+        for key in submitted_values_for_rules:
+            if key not in object_levels:
+                submitted_values_for_rules[key] = str(stored_values.get(key) or "")
     rule_locked_keys = get_readonly_process_targets_from_rules(
         process_setting.get("process_subsequent_fields"),
         stored_values,
@@ -421,7 +433,8 @@ def _save_entity_process_record(
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
-    if blocked_labels:
+    # Ativar/inativar nao grava campos do formulario: nao ha alteracao a recusar.
+    if blocked_labels and history_action != "toggle_status":
         return _redirect(profile_error=f"Sem permissão para alterar: {', '.join(blocked_labels)}.")
     if negative_labels:
         return _redirect(profile_error=f"Valor negativo não permitido: {', '.join(negative_labels)}.")
