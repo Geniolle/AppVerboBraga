@@ -101,3 +101,20 @@ def test_function_hide_rule_uses_trigger_field_key_the_js_reads(monkeypatch):
     monkeypatch.setattr(fhr, "FunctionsAdminRepository", _Repo)
     rule = fhr.function_hide_rules_by_menu_v1(None, entity_id=1, user_id=195)["app_reporte"][0]
     assert rule["trigger_field"] == "custom_tipo"
+
+
+def test_function_rules_stay_out_of_the_settings_editor(monkeypatch):
+    # O editor de Campos subsequentes le "_objeto_full"; gravar as regras da funcao invertia-as para "show".
+    from appgenesis.services import page
+
+    own = {"key": "s", "field_key": "custom_status", "effect": "show"}
+    monkeypatch.setattr(page, "resolve_allowed_menu_keys_v1", lambda *a, **k: None)
+    monkeypatch.setattr(page, "object_field_levels_v1", lambda *a, **k: None)
+    monkeypatch.setattr(page, "object_field_modes_v1", lambda *a, **k: None)
+    monkeypatch.setattr(page, "function_hide_rules_by_menu_v1", lambda *a, **k: {"app_reporte": [_hide()]})
+    rows = [{"key": "app_reporte", "process_subsequent_fields": [own]}]
+    page._apply_actor_access_filter_v1(
+        None, rows, {"app_reporte"}, actor_user_id=None, selected_entity_id=1, current_entity_scope="legado"
+    )
+    assert rows[0]["process_subsequent_fields"] == [own, _hide()]
+    assert rows[0]["_objeto_full"]["process_subsequent_fields"] == [own]

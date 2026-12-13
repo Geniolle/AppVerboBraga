@@ -570,3 +570,10 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Sem migrações e sem alteração de dados ou configuração. O PR #817 já estava em produção.
 - Validação: contentor `healthy`, `/health`, `/login` e `/` 200, 0 tracebacks, JavaScript novo servido.
 - Por testar: percurso no ecrã em produção (precisa de sessão iniciada pelo utilizador).
+
+## Editor de Campos subsequentes sem as regras de função (2026-12-13)
+
+- Bug: o editor mostrava as regras "ocultar" da função de quem editava e, ao gravar, guardava-as como "Mostrar campo".
+- Correção: a lista gravada fica em `_objeto_full` e as telas administrativas usam-na (`services/page.py`).
+- Validado: teste novo; página do editor com e sem a correção em ambiente local (a regra da função só aparece sem ela).
+- Por fazer: staging; verificar em produção se há regras `fn_*` gravadas (só leitura, com autorização).
