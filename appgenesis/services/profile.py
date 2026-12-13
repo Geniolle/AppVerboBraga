@@ -673,6 +673,14 @@ def resolve_auth_object_options_v1(
             if value not in seen:
                 seen.add(value)
                 options.append((value, labels[field_key]))
+        # Estado do registo (Ativo/Inativo) nao e um campo do menu, mas o Objeto tambem o controla.
+        status_key = str(row.get("process_record_status_field_key") or "").strip().lower()
+        if row.get("process_record_state_enabled") and status_key and status_key not in labels:
+            value = f"{menu_key.strip().lower()}.{status_key}"
+            groups.append((value, tab_value))
+            if value not in seen:
+                seen.add(value)
+                options.append((value, "Estado"))
     return options, groups
 
 

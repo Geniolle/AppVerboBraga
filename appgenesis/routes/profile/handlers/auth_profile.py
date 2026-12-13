@@ -42,6 +42,24 @@ from appgenesis.routes.profile.handlers.profile_common import (
 )
 # APPGENESIS_BACKEND_RETURN_URL_POST_SAVE_V6_END
 
+def compose_objeto_tokens_v1(*, view: list, edit: list, own: list, others: list) -> str:
+    """Objeto do perfil: "menu.campo" altera; ":v" so ve; ":c" so no proprio registo; ":p" so no de outros."""
+
+    def _clean(values: list) -> list[str]:
+        return [str(value or "").strip().lower() for value in values if str(value or "").strip()]
+
+    editable, own_only, others_only = set(_clean(edit)), set(_clean(own)), set(_clean(others))
+
+    def _token(value: str) -> str:
+        if value not in editable:
+            return f"{value}:v"
+        if value in own_only:
+            return f"{value}:c"
+        return f"{value}:p" if value in others_only else value
+
+    return ",".join(dict.fromkeys(_token(value) for value in _clean(view)))
+
+
 
 @router.post("/users/profile/auth-profile-save")
 async def save_authorization_profile_subprocess(request: Request) -> RedirectResponse:
@@ -91,18 +109,11 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
         for value in submitted_form.getlist("auth_profile_objeto")
         if str(value or "").strip()
     ]
-    # Objeto: campo visivel (auth_profile_objeto); com Alterar ligado (auth_profile_objeto_editar) fica
-    # "menu.campo"; so visualizar grava "menu.campo:v".
-    clean_objetos_editar = {
-        str(value or "").strip().lower()
-        for value in submitted_form.getlist("auth_profile_objeto_editar")
-        if str(value or "").strip()
-    }
-    clean_objeto = ",".join(
-        dict.fromkeys(
-            value if value in clean_objetos_editar else f"{value}:v"
-            for value in clean_objetos
-        )
+    clean_objeto = compose_objeto_tokens_v1(
+        view=submitted_form.getlist("auth_profile_objeto"),
+        edit=submitted_form.getlist("auth_profile_objeto_editar"),
+        own=submitted_form.getlist("auth_profile_objeto_proprio"),
+        others=submitted_form.getlist("auth_profile_objeto_outros"),
     )
     raw_return_url = str(
         submitted_form.get("auth_profile_return_url") or ""
