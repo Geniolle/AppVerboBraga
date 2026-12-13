@@ -644,4 +644,11 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Causa: `_save_entity_process_record` não tratava `history_action=delete`; o pedido caía na criação ("Preencha: …"). Afetava Reporte Infantil, Agenda, Músicas, Ensaio e Ausências.
 - Correção: `delete_process_record`; só elimina registos inativos, validado no servidor; permissão `eliminar` já era exigida na rota.
 - Testes: suíte CI 1168 verdes.
-- Staging (928b08ef): visto no ecrã como Admin Teste, registo de teste inativo eliminado com "Registo eliminado com sucesso."; 0 Traceback. Produção: por publicar (pede aprovação).
+- Staging (928b08ef): visto no ecrã como Admin Teste, registo de teste inativo eliminado com "Registo eliminado com sucesso."; 0 Traceback. Produção (2026-12-13): PR 831 publicado (39b32d2f); backup `appgenesis-prod-pre-eliminar-20261213-200908.sql.gz`; `/health` e login 200, 0 Traceback. Eliminar não testado em produção, para não apagar dados.
+
+### 2026-12-13 — Colaborador só altera os próprios registos (Reporte Infantil)
+
+- Perfil **AppReporte**: "Só no próprio" em Data, Tipo, Sala, Quantidade, Responsável, Resumo e Incidente. Só configuração, sem código.
+- O Colaborador já só via os seus (Condição = Registo do utilizador); a mudança faz o servidor recusar também um pedido direto. Staging: recusado com "Sem permissão para alterar: Quantidade, Resumo da aula."
+- Produção: aplicado e relido no ecrã. Ao gravar, a origem do perfil passou de "Igreja" para "Relatórios", como no staging.
+- Roteiro de regressão: `docs/testes/plano-de-teste-staging.md`.
