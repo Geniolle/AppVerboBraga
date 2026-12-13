@@ -1292,6 +1292,11 @@ function createDynamicProcessListActionsCellV2(row, sectionFields, layoutConfig)
       return;
     }
     populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, { viewOnly: false });
+    // A copia e um registo novo: nasce Ativo, mesmo que a origem esteja inativa.
+    const copyStateSelectEl = dynamicProcessEditFormEl.querySelector("[name='process_state']");
+    if (copyStateSelectEl) {
+      copyStateSelectEl.value = "ativo";
+    }
     if (dynamicProcessHistoryActionInputEl) {
       dynamicProcessHistoryActionInputEl.value = "create";
     }

@@ -128,3 +128,5 @@ def test_lista_sem_botao_de_inativar():
     assert "submitDynamicProcessListRecordStateV1" not in lists
     start = lists.index("function createDynamicProcessListActionsCellV2(")
     assert "Inativar" not in lists[start : lists.index("\n}\n", start)]
+    body = lists[start : lists.index("\n}\n", start)]
+    assert 'copyStateSelectEl.value = "ativo"' in body
