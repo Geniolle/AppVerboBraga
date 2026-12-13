@@ -179,8 +179,9 @@
           </div>
           {% endif %}
           {% for block in pending_blocks|default([]) %}
-          <div class="admin-subsection home-pending-block-v1">
+          <div class="home-pending-block-v1">
             <h2>{{ block.title }}</h2>
+            <div class="home-pending-scroll-v1">
             <table id="home-pending-{{ block.menu_key }}-table">
               <thead>
                 <tr>{% for column in block.columns %}<th>{{ column }}</th>{% endfor %}<th>Ações</th></tr>
@@ -194,6 +195,7 @@
                 {% endfor %}
               </tbody>
             </table>
+            </div>
             <div id="home-pending-{{ block.menu_key }}-limiter" class="table-limiter"></div>
           </div>
           {% endfor %}
@@ -2241,7 +2243,7 @@
                   </div>
                 </div>
                 <div class="form-action-row">
-                  <button type="submit" class="action-btn">Guardar pendências</button>
+                  <button type="submit" class="action-btn">Guardar</button>
                   <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
                 </div>
               </form>

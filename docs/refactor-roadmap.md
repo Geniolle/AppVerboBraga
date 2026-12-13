@@ -582,4 +582,5 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 ### 2026-12-13 — Pendências no Home e no sino
 - Regra configurável no processo, bloco no Home com "Abrir" e contador no sino; destinatários pelas permissões. Spec: `docs/specs/pendencias-home-sino-v1.md`.
 - Testes: `tests/test_pendencias_home_sino_v1.py`. Sem migration Alembic.
-- Por fazer: validação no browser, staging, configurar a regra no Reporte Infantil, produção.
+- Validado no browser em ambiente local com dados de teste (gravar a regra, bloco no Home, "Abrir", concluir baixa o contador, sino, 375px). Destinatários restritos cobertos por testes unitários.
+- Por fazer: staging, configurar a regra no Reporte Infantil, produção.
