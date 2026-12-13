@@ -890,11 +890,12 @@ body {
 .home-process-grid-v1 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
-  align-items: start;
   gap: 16px;
   margin-bottom: 16px;
 }
 .home-process-card-v1 {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   padding: 22px;
   border: 1px solid #e2e8f0;
@@ -947,7 +948,8 @@ body {
   font-size: 14px;
 }
 .home-process-foot-v1 {
-  margin-top: 18px;
+  margin-top: auto;
+  padding-top: 18px;
   text-align: right;
 }
 .home-process-open-v1 {
@@ -961,7 +963,8 @@ body {
   text-decoration: none;
 }
 .home-process-more-v1 {
-  margin-top: 16px;
+  margin-top: auto;
+  padding-top: 16px;
 }
 .home-process-more-v1 summary {
   display: flex;

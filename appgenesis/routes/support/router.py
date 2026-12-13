@@ -6,10 +6,12 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy import select
 from starlette import status
 
 from appgenesis.db.session import SessionLocal
-from appgenesis.models import Entity
+from appgenesis.models import Entity, User
+from appgenesis.services.access_filter import resolve_allowed_menu_keys_v1
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1, support_link_entity_ids_for_user
 from appgenesis.services.support_account import get_support_account
 from appgenesis.services.session import get_current_user, get_session_entity_id, set_session_entity_context
@@ -53,6 +55,17 @@ def _redirect(
     )
 
 
+NO_ACCESS_ERROR = "Sem acesso ao suporte."
+
+
+def _has_support_menu(session, user_id: int, entity_id: int | None) -> bool:
+    """Abrir, responder e confirmar pede o menu Serviços e suporte dado por função."""
+    system_type = session.scalar(select(User.system_type).where(User.id == user_id))
+    return SUPPORT_MENU_KEY in resolve_allowed_menu_keys_v1(
+        session, entity_id=entity_id, user_system_type=system_type, user_id=user_id
+    )
+
+
 def _login_redirect() -> RedirectResponse:
     return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=status.HTTP_302_FOUND)
 
@@ -72,6 +85,8 @@ def create_support_ticket_handler(
         entity_id = get_session_entity_id(request)
         if entity_id is None:
             return _redirect(error="Selecione a entidade para enviar a solicitação.")
+        if not _has_support_menu(session, user["id"], entity_id):
+            return _redirect(error=NO_ACCESS_ERROR)
         try:
             create_support_ticket(
                 session,
@@ -108,6 +123,8 @@ def reply_support_ticket_handler(
         scope_entity_id = None if is_owner else entity_id
         if scope_entity_id is None and not is_owner:
             return _redirect(error="Selecione a entidade para responder.")
+        if not is_owner and not _has_support_menu(session, user["id"], entity_id):
+            return _redirect(error=NO_ACCESS_ERROR)
         row = get_support_ticket(session, ticket_id=ticket_id, entity_id=scope_entity_id)
         if row is None:
             return _redirect(error="Solicitação não encontrada.")
@@ -172,6 +189,8 @@ def confirm_support_ticket_handler(
         entity_id = get_session_entity_id(request)
         if entity_id is None:
             return _redirect(error="Selecione a entidade para confirmar.")
+        if not _has_support_menu(session, user["id"], entity_id):
+            return _redirect(error=NO_ACCESS_ERROR)
         row = get_support_ticket(session, ticket_id=ticket_id, entity_id=entity_id)
         if row is None:
             return _redirect(error="Solicitação não encontrada.")

@@ -35,8 +35,9 @@ def env(monkeypatch):
         )
         seed.commit()
 
-    state = {"user": dict(USER), "entity_id": ENTITY_LEGACY, "is_owner": False}
+    state = {"user": dict(USER), "entity_id": ENTITY_LEGACY, "is_owner": False, "menus": {"servicos_e_suporte"}}
     module = support_router_module
+    monkeypatch.setattr(module, "resolve_allowed_menu_keys_v1", lambda session, **kwargs: state["menus"])
     monkeypatch.setattr(module, "SessionLocal", factory)
     monkeypatch.setattr(module, "get_current_user", lambda request, session: state["user"])
     monkeypatch.setattr(module, "get_session_entity_id", lambda request: state["entity_id"])
@@ -229,3 +230,17 @@ def test_confirm_of_other_entity_ticket_is_not_found(env):
     env.state["entity_id"] = ENTITY_LEGACY
     response = support_router_module.confirm_support_ticket_handler(env.request, ticket_id=str(ticket_id))
     assert _query(response)["support_error"] == ["Solicitação não encontrada."]
+
+
+def test_sem_o_menu_nao_abre_nem_responde_nem_confirma(env):
+    ticket_id = _open_ticket(env)
+    env.state["menus"] = {"home"}
+    created = support_router_module.create_support_ticket_handler(
+        env.request, subject="Outro", category="Acesso/login", related_menu_key="", body="Erro."
+    )
+    replied = support_router_module.reply_support_ticket_handler(env.request, str(ticket_id), body="Olá")
+    confirmed = support_router_module.confirm_support_ticket_handler(env.request, str(ticket_id))
+    for response in (created, replied, confirmed):
+        assert _query(response)["support_error"] == ["Sem acesso ao suporte."]
+    with env.factory() as session:
+        assert session.query(SupportTicket).count() == 1
