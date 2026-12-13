@@ -2266,7 +2266,7 @@
                 <p class="field-hint">Dois registos ativos não podem ter os mesmos valores em todos os campos marcados. Sem campos marcados não há verificação.</p>
                 <div class="entity-config-fields-grid-v1">
                   {% for field in pending_fields if field.field_type not in ("header", "group") %}
-                  <label>
+                  <label class="training-option-row">
                     <input type="checkbox" name="unique_field_keys" value="{{ field.key }}" {% if field.key in unique_fields %}checked{% endif %}>
                     <span>{{ field.label }}</span>
                   </label>
