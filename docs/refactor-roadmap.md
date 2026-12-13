@@ -644,4 +644,4 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Causa: `_save_entity_process_record` não tratava `history_action=delete`; o pedido caía na criação ("Preencha: …"). Afetava Reporte Infantil, Agenda, Músicas, Ensaio e Ausências.
 - Correção: `delete_process_record`; só elimina registos inativos, validado no servidor; permissão `eliminar` já era exigida na rota.
 - Testes: suíte CI 1168 verdes.
-- Por fazer: ver no ecrã no staging; publicar em produção (pede aprovação).
+- Staging (928b08ef): visto no ecrã como Admin Teste, registo de teste inativo eliminado com "Registo eliminado com sucesso."; 0 Traceback. Produção: por publicar (pede aprovação).
