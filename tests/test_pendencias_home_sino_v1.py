@@ -115,3 +115,24 @@ def test_sino_abre_popup_com_o_que_ha_por_ver():
 def test_sino_sem_nada_diz_que_nao_ha_notificacoes():
     html = _bell()
     assert "Sem notificações." in html and "Ver todas" not in html
+
+
+def _home(**context):
+    env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    env.globals["sidebar_icon_custom_svg"] = lambda key: ""
+    totals = {"totals": {"entities": 1, "active_entities": 1, "inactive_entities": 0, "users": 4}}
+    return env.get_template("partials/home_summary_card_v1.html").render(
+        initial_menu="home", dashboard_data=totals, **context
+    )
+
+
+def test_home_um_card_por_processo_e_resumo_so_para_o_administrativo():
+    block = {"menu_key": "app_reporte", "label": "Reporte Infantil", "icon_key": "", "title": "Pendências",
+             "columns": [], "rows": [{"record_id": "1", "section_key": "a",
+                                      "cells": ["13/12/2026", "Aula", "Sala 1", "Ana", "-"]}]}
+    html = _home(pending_blocks=[block], show_system_summary=False)
+    assert html.count("<article") == 1 and "Reporte Infantil" in html
+    assert "13/12/2026 · Aula · Sala 1" in html and "<span>Ana</span>" in html
+    assert "Resumo geral" not in html
+    assert "Resumo geral" in _home(show_system_summary=True)
+    assert "Sem pendências." in _home(show_system_summary=False)

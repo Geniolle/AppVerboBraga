@@ -113,6 +113,8 @@ def build_pending_blocks_v1(
         blocks.append(
             {
                 "menu_key": menu_key,
+                "label": str(item.get("label") or menu_key),
+                "icon_key": (item.get("menu_config") or {}).get("sidebar_icon") or "",
                 "title": rule["title"] or str(item.get("label") or menu_key),
                 "columns": [fields[key].get("label") or key for key in keys],
                 "rows": [
