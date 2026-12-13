@@ -622,3 +622,9 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Perfil `appreporte` (entidade 1001): Objeto de 9 para 7 entradas, sem `custom_status:v` e `custom_resolucao_do_incidente:v`; 22 perfis antes e depois, só este mudou. Sem deploy de código.
 - Staging: backup `appgenesis-staging-pre-ocultar-20261213-162832.sql.gz`. Visto no ecrã: colaborador não vê os campos (registo aberto e novo com incidente = Sim); líder vê e edita.
 - Produção: backup `appgenesis-prod-pre-ocultar-20261213-163036.sql.gz`; `/health` 200, logs sem erros. Por validar no ecrã.
+
+### 2026-12-13 — Deploy de `cd07b17b` em produção (PR 827)
+
+- Menu da coluna Ações: "Inativar" e "Ativar" passam a ter texto e ícone.
+- Staging: "Inativar" visto no ecrã como líder; "Ativar" coberto por teste (sem registos inativos).
+- Produção: backup `appgenesis-prod-pre-cd07b17b-20261213-164322.sql.gz`. Sem migrações. `/health` 200, login 200, contentor `healthy`, logs sem erros. Por validar no ecrã.
