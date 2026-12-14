@@ -43,3 +43,4 @@ Implementação: `appgenesis/services/contactos_view.py`.
 - Whatsapp / Number whatsapp: removidos de Meus dados, de Contactos e dos dados das pessoas (2026-12-11, a pedido).
 - Multiplicar (agregado) num Grupo: o bloco fica no fim do grupo do campo dono e recolhe com ele; com o
   campo dono só de exibição, o bloco não mostra + / remover (`appendQuantityBlockInGroupV1`).
+- O Objeto do perfil só pode reduzir os campos editáveis (campos do administrador ∩ Objeto); nunca torna editável um dado de Meus dados.
