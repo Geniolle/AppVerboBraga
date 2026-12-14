@@ -1,6 +1,7 @@
 # Registo com a data do campo configurado anterior a hoje conta como inativo, sem gravar.
 import json
 from datetime import timedelta
+from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -44,3 +45,10 @@ def test_vencido_passa_a_inativo_e_volta_com_data_futura():
 
         update_process_record(session, **KEY, record_id=record_id, values={"fim": yesterday})
         assert delete_process_record(session, **KEY, record_id=record_id) is True
+
+
+def test_ecra_poe_vencidos_nos_inativos():
+    js = Path(__file__).resolve().parents[1] / "static" / "js" / "new_user"
+    lists = (js / "04_dynamic_process_lists.js").read_text(encoding="utf-8")
+    assert "if (row.expired)" in lists.split("function splitDynamicProcessListRowsV2")[1].split("\nfunction ")[0]
+    assert "splitDynamicProcessListRowsV2(visibleRows" in (js / "06_dynamic_process_card.js").read_text(encoding="utf-8")
