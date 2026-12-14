@@ -30,6 +30,7 @@ def _save(monkeypatch, *, action, levels, submitted, stored=None):
         captured.update(kwargs["values"])
         return True
 
+    monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
     monkeypatch.setattr(process_data, "others_readonly_field_keys_v1", lambda *a, **k: set())
     monkeypatch.setattr(process_data, "_logged_user_full_name_v1", lambda *a, **k: "Utilizador Atual")

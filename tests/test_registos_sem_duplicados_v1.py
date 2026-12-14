@@ -31,6 +31,7 @@ def _record(record_id, state="ativo", **values):
 
 def _save(monkeypatch, *, records, submitted=None, action="create", record_id="", levels=ALL, extra=(), setting=SETTING):
     saved = {}
+    monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
     monkeypatch.setattr(process_data, "own_readonly_field_keys_v1", lambda *a, **k: set())
     monkeypatch.setattr(process_data, "others_readonly_field_keys_v1", lambda *a, **k: set())

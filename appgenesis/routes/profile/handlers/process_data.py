@@ -41,6 +41,7 @@ from appgenesis.services.unique_records import (
     unique_signature_v1,
 )
 from appgenesis.services.access_filter import (
+    record_scope_for_menu_v1,
     hidden_tab_keys_v1,
     object_field_levels_v1,
     others_readonly_field_keys_v1,
@@ -318,6 +319,20 @@ def _save_entity_process_record(
             return RedirectResponse(
                 url=_build_post_save_redirect_url_v6(
                     submitted_form, menu=menu_key, profile_error="Ação desligada neste processo."
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+    # Condicao "Registo do utilizador": so se mexe no que o proprio criou.
+    if history_action in {"delete", "update", "toggle_status"} and record_id:
+        record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+        if (
+            record
+            and record.get("created_by_user_id") != user_id
+            and record_scope_for_menu_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) == "proprio"
+        ):
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(
+                    submitted_form, menu=menu_key, profile_error="Registo não encontrado."
                 ),
                 status_code=status.HTTP_303_SEE_OTHER,
             )

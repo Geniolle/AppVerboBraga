@@ -716,3 +716,8 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 
 - Regra global: login, login social e ativação de convite abrem em Home. Só a ativação de convite abria Meus dados; passa a Home, com a mesma mensagem de sucesso. Produção: por publicar.
 - Produção (2026-12-14): PR 846 publicado (48d78ad9, backup `appgenesis-prod-pre-home-20261214-101534.sql.gz`, health e login 200, 0 Traceback). Ecrã de produção não validado.
+
+### 2026-12-14 — Ausências só do próprio
+
+- Servidor: com a Condição "Registo do utilizador", editar, mudar o estado ou eliminar o registo de outra pessoa é recusado (antes só a lista filtrava). Vale para todos os processos.
+- Staging: Condição "Registo do utilizador" nos perfis de Ausências (`ausensias` 1000 e 1001, `ausencias` 1001). Produção: por aplicar e publicar.
