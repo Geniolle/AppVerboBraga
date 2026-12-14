@@ -36,6 +36,8 @@ ADMIN_STORAGE_PREFIX = "contactos__"
 STATUS_FIELD_KEY = "custom_estado"
 STATE_STORAGE_KEY = "contactos__estado"
 MEU_PERFIL_QUANTITY_PREFIX = "quantity__meu_perfil__"
+# Multiplicar de Contactos: os blocos (JSON) ficam em quantity__membresia__<regra>, como em Meus dados.
+MEMBRESIA_QUANTITY_PREFIX = "quantity__membresia__"
 _NON_DATA_FIELD_TYPES = {"header", "group"}
 
 
@@ -85,6 +87,10 @@ def admin_storage_key(field_key: str) -> str:
 
 
 def _menu_fields(session: Session, menu_key: str, entity_id: Optional[int]) -> list[dict[str, Any]]:
+    return _menu_config_list(session, menu_key, entity_id, "additional_fields")
+
+
+def _menu_config_list(session: Session, menu_key: str, entity_id: Optional[int], list_key: str) -> list[Any]:
     rows = session.execute(
         select(SidebarMenuSetting.entity_id, SidebarMenuSetting.menu_config).where(
             SidebarMenuSetting.menu_key == menu_key, SidebarMenuSetting.is_deleted.is_(False)
@@ -97,8 +103,8 @@ def _menu_fields(session: Session, menu_key: str, entity_id: Optional[int]) -> l
             config = json.loads(raw_config or "{}")
         except (TypeError, ValueError):
             continue
-        if isinstance(config, dict) and isinstance(config.get("additional_fields"), list):
-            return config["additional_fields"]
+        if isinstance(config, dict) and isinstance(config.get(list_key), list):
+            return config[list_key]
     return []
 
 
@@ -108,6 +114,35 @@ def _admin_fields(session: Session, entity_id: int) -> dict[str, str]:
         _menu_fields(session, MEU_PERFIL_MENU_KEY, None),
     )
     return {key: admin_storage_key(key) for key in keys}
+
+
+def _quantity_rules(session: Session, entity_id: Optional[int]) -> list[dict[str, Any]]:
+    rules: list[dict[str, Any]] = []
+    for raw in _menu_config_list(session, CONTACTOS_VIEW_MENU_KEY, entity_id, "process_quantity_fields"):
+        if not isinstance(raw, dict):
+            continue
+        key = str(raw.get("key") or "").strip().lower()
+        repeated = [
+            str(item or "").strip().lower()
+            for item in (raw.get("repeated_field_keys") or [])
+            if str(item or "").strip()
+        ]
+        if key and repeated:
+            rules.append({"key": key, "repeated": repeated})
+    return rules
+
+
+def multiply_pairs_text(items: list[Any], repeated: list[str]) -> str:
+    """Uma linha por bloco, campos unidos por ' — ' (ex.: 'Criancas — Colaborador, Diaconato — Lider')."""
+    parts: list[str] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        pair = [str(item.get(key) or "").strip() for key in repeated]
+        pair = [value for value in pair if value]
+        if pair:
+            parts.append(" — ".join(pair))
+    return ", ".join(parts)
 
 
 def is_contactos_view(menu_key: Any) -> bool:
@@ -129,7 +164,12 @@ def _people(session: Session, entity_id: int) -> list[EntityMember]:
     return [row for row in rows if not is_support_account_email(row.email)]
 
 
-def _to_record(member: EntityMember, user_id: Optional[int], admin_fields: dict[str, str]) -> dict[str, Any]:
+def _to_record(
+    member: EntityMember,
+    user_id: Optional[int],
+    admin_fields: dict[str, str],
+    quantity_rules: Optional[list[dict[str, Any]]] = None,
+) -> dict[str, Any]:
     fields = dict(member.profile_custom_fields or {})
     values: dict[str, str] = {
         key: str(value) for key, value in fields.items() if key.startswith("custom_") and str(value or "").strip()
@@ -145,6 +185,18 @@ def _to_record(member: EntityMember, user_id: Optional[int], admin_fields: dict[
     for field_key, storage_key in admin_fields.items():
         if str(fields.get(storage_key) or "").strip():
             values[field_key] = str(fields[storage_key])
+    for storage_key, value in fields.items():
+        if storage_key.startswith(MEMBRESIA_QUANTITY_PREFIX) and str(value or "").strip():
+            values[storage_key[len(MEMBRESIA_QUANTITY_PREFIX):]] = str(value)
+    # Lista: cada bloco numa linha; a coluna do primeiro campo repetido mostra os pares.
+    for rule in quantity_rules or []:
+        try:
+            items = json.loads(values.get(rule["key"]) or "[]")
+        except (TypeError, ValueError):
+            items = []
+        text = multiply_pairs_text(items if isinstance(items, list) else [], rule["repeated"])
+        if text:
+            values[rule["repeated"][0]] = text
     state = _member_state(fields)
     values[STATUS_FIELD_KEY] = "Inativo" if state == "inativo" else "Ativo"
     return {
@@ -169,7 +221,8 @@ def list_contactos(session: Session, *, entity_id: int, state: Optional[str] = N
     people = _people(session, entity_id)
     user_ids = _user_ids_by_member(session, [int(p.legacy_member_id) for p in people if p.legacy_member_id])
     admin_fields = _admin_fields(session, entity_id)
-    records = [_to_record(p, user_ids.get(int(p.legacy_member_id or 0)), admin_fields) for p in people]
+    rules = _quantity_rules(session, entity_id)
+    records = [_to_record(p, user_ids.get(int(p.legacy_member_id or 0)), admin_fields, rules) for p in people]
     if state is not None:
         records = [r for r in records if r["state"] == state]
     return records
@@ -196,7 +249,12 @@ def get_contacto(session: Session, *, entity_id: int, record_id: Any) -> Optiona
     if member is None:
         return None
     user_ids = _user_ids_by_member(session, [int(member.legacy_member_id)] if member.legacy_member_id else [])
-    return _to_record(member, user_ids.get(int(member.legacy_member_id or 0)), _admin_fields(session, entity_id))
+    return _to_record(
+        member,
+        user_ids.get(int(member.legacy_member_id or 0)),
+        _admin_fields(session, entity_id),
+        _quantity_rules(session, entity_id),
+    )
 
 
 def update_contacto(
@@ -208,6 +266,15 @@ def update_contacto(
         return False
     fields = dict(member.profile_custom_fields or {})
     if isinstance(values, dict):
+        for rule in _quantity_rules(session, entity_id):
+            if rule["key"] not in values:
+                continue
+            storage_key = MEMBRESIA_QUANTITY_PREFIX + rule["key"]
+            clean_items = str(values.get(rule["key"]) or "").strip()
+            if clean_items:
+                fields[storage_key] = clean_items
+            else:
+                fields.pop(storage_key, None)
         for field_key, storage_key in _admin_fields(session, entity_id).items():
             clean = str(values.get(field_key) or "").strip()
             if clean:
