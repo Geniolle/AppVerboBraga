@@ -116,7 +116,12 @@ def _sanitize_users_new_return_url_post_save_v6(
     if path != "/users/new":
         return ""
 
-    query_params = dict(parse_qsl(parsed_url.query, keep_blank_values=True))
+    # Mensagens de um pedido anterior nao passam para o seguinte (so valem as deste).
+    query_params = {
+        key: value
+        for key, value in parse_qsl(parsed_url.query, keep_blank_values=True)
+        if not (key in ("success", "error") or key.endswith(("_success", "_error")))
+    }
 
     for raw_key, raw_value in (extra_params or {}).items():
         clean_key = str(raw_key or "").strip()
