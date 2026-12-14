@@ -13,6 +13,7 @@ def _values(own, sees_all=False):
 
 def test_so_os_departamentos_do_utilizador():
     assert _values({"custom_departamento": "crianças"}) == ["Crianças"]
+    assert _values({"contactos__departamento": "Louvor"}) == ["Louvor"]
     assert _values({}) == []
     assert _values({}, sees_all=True) == ["Crianças", "Louvor"]
 

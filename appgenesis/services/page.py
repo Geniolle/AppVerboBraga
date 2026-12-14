@@ -19,6 +19,7 @@ from appgenesis.services.dados_organizativos import (
     load_dados_empresa_config_v1,
 )
 from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
+from appgenesis.services.contactos_view import admin_storage_key
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
     hidden_tab_keys_v1,
@@ -130,7 +131,10 @@ def _user_department_options_v1(
     """Fonte "Departamentos do utilizador": os de Meus dados; quem ve todos os menus ve todos."""
     if sees_all:
         return options
-    own = {name.strip().casefold() for name in str((own_values or {}).get("custom_departamento") or "").split(",")}
+    # O administrador atribui o departamento em Contactos (chave propria); senao vale o de Meus dados.
+    values = own_values or {}
+    stored = values.get(admin_storage_key("custom_departamento")) or values.get("custom_departamento")
+    own = {name.strip().casefold() for name in str(stored or "").split(",")}
     return [option for option in options if option["value"].casefold() in own]
 
 
