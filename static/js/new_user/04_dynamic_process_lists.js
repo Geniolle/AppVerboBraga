@@ -498,6 +498,12 @@ function openDynamicProcessCreateInlineV1(sectionFields, layoutConfig, bodyEl) {
     return;
   }
   dynamicProcessEditFormEl.reset();
+  // Uma consulta anterior deixa o formulario bloqueado: criar comeca editavel.
+  applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, false);
+  dynamicProcessEditFormEl.classList.remove("dynamic-process-view-only-v1");
+  if (dynamicProcessCardEl) {
+    dynamicProcessCardEl.classList.remove("dynamic-process-view-only-v1");
+  }
   if (dynamicProcessSubmitBtnEl) {
     dynamicProcessSubmitBtnEl.hidden = false;
   }
