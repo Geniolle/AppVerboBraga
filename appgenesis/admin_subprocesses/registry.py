@@ -971,6 +971,8 @@ DEPARTAMENTOS_ADMIN_CONFIG = AdminSubprocessConfig(
     plural_label="Departamentos",
     edit_param="departments_edit_key",
     row_click_edit=True,
+    # Sem o target o servidor abre a aba Sessoes (menu=sessoes).
+    edit_url_extra_params="admin_tab=departamentos&target=departamentos-form-card",
     default_target="departamentos-card",
     edit_target="departamentos-form-card",
     create_title="Criar departamento",
