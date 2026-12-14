@@ -90,6 +90,8 @@ ADDITIONAL_FIELD_TYPES: tuple[dict[str, str], ...] = (
     {"key": "header", "label": "Cabeçalho (aba)"},
     {"key": "group", "label": "Grupo (dentro da aba)"},
     {"key": "list", "label": "Lista"},
+    {"key": "createdby", "label": "Criado por (automático)"},
+    {"key": "createdat", "label": "Criado em (automático)"},
 )
 ADDITIONAL_FIELD_TYPE_KEYS = {item["key"] for item in ADDITIONAL_FIELD_TYPES} | {"rows", "longtext"}
 ADDITIONAL_FIELD_BUTTON_STYLES: tuple[dict[str, str], ...] = (

@@ -26,6 +26,7 @@ from appgenesis.services.process_settings.multiply_link import (
 from appgenesis.db.session import SessionLocal
 from appgenesis.models import Entity
 from appgenesis.services.pending_records import apply_initial_value_v1
+from appgenesis.services.system_fields import SYSTEM_FIELD_TYPES_V1
 from appgenesis.services.process_records_service import (
     ENTITY_RECORD_MENU_KEYS,
     create_process_record,
@@ -400,6 +401,9 @@ def _save_entity_process_record(
     calendar_labels: list[str] = []
     for field_key in section_field_keys:
         meta = field_meta_by_key.get(field_key) or {}
+        # Criado por / Criado em vem das colunas do registo: nunca se grava nem e obrigatorio.
+        if str(meta.get("field_type") or "").strip().lower() in SYSTEM_FIELD_TYPES_V1:
+            continue
         field_type = _normalize_process_field_type(meta.get("field_type"))
         if field_key in rule_locked_keys:
             stored_locked_value = str(stored_values.get(field_key) or "")

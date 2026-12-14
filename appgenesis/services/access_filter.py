@@ -445,6 +445,44 @@ def object_field_modes_v1(
     return {field: frozenset(field_modes) for field, field_modes in modes.items()}
 
 
+def granted_object_fields_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> set[str]:
+    """Campos escritos no Objeto de um perfil aplicavel com exibir.
+
+    Ao contrario de allowed_object_fields_v1, "sem restricao" nao conta (nem para quem ve todos os menus):
+    serve campos que so se veem quando atribuidos.
+    """
+    if entity_id is None or user_id is None:
+        return set()
+    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    _, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
+    )
+    clean_menu_key = str(menu_key or "").strip().lower()
+    entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
+    profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
+        session,
+        context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
+    )
+    granted: set[str] = set()
+    for profile_row in profile_rows:
+        if profile_row.get("status") != "ativo":
+            continue
+        if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
+            continue
+        if "exibir" not in normalize_actions(profile_row.get("authorization_level")):
+            continue
+        for part in str(profile_row.get("objeto") or "").lower().split(","):
+            part = part.strip()
+            if part.endswith((":v", ":p", ":c")):
+                part = part[:-2]
+            process_part, dot, field_part = part.partition(".")
+            if dot and process_part == clean_menu_key:
+                granted.add(field_part)
+    return granted
+
+
 def object_field_levels_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> dict[str, bool] | None:

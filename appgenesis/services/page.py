@@ -19,6 +19,7 @@ from appgenesis.services.dados_organizativos import (
     load_dados_empresa_config_v1,
 )
 from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
+from appgenesis.services.system_fields import apply_system_fields_v1
 from appgenesis.services.contactos_view import admin_storage_key
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
@@ -970,6 +971,11 @@ def get_page_data(
     menu_process_values_map = process_maps["menu_process_values_map"]
     menu_process_history_map = process_maps["menu_process_history_map"]
     menu_process_quantity_values_map = process_maps["menu_process_quantity_values_map"]
+    # Criado por / Criado em: calculados na hora, so para quem os tem no Objeto.
+    apply_system_fields_v1(
+        session, sidebar_menu_settings, menu_process_history_map,
+        entity_id=selected_entity_id, user_id=actor_user_id,
+    )
 
     profile_personal_visible_fields = list(MENU_MEU_PERFIL_FIELDS_DEFAULT)
     profile_personal_field_labels = dict(MENU_MEU_PERFIL_FIELD_LABELS)
