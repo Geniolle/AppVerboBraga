@@ -640,6 +640,11 @@ function appendQuantityBlockInGroupV1(gridEl, blockEl, rule, optionMetaByKey) {
     ? Array.from(gridEl.children).filter((el) => el.dataset.fieldGroup === groupKey)
     : [];
   if (!members.length) {
+    // Os campos do dono estao todos no bloco (repetidos): o bloco leva o grupo para o titulo aparecer.
+    if (groupKey) {
+      blockEl.dataset.fieldGroup = groupKey;
+      blockEl.dataset.fieldGroupLabel = (optionMetaByKey.get(groupKey) || {}).label || groupKey;
+    }
     gridEl.appendChild(blockEl);
     return;
   }
@@ -958,6 +963,20 @@ function renderDynamicProcessQuantityGroups(
     }
   });
 
+  // Bloco sem campos do dono no grid: o titulo do grupo so existe depois de applyProcessFieldGroupsV1.
+  [dynamicProcessEditGridEl, dynamicProcessReadOnlyGridEl].forEach((gridEl) => {
+    if (!gridEl || typeof applyProcessFieldGroupsV1 !== "function") {
+      return;
+    }
+    const children = Array.from(gridEl.children);
+    const hasOrphanGroup = children.some(
+      (el) => el.dataset.fieldGroup && !children.some((bar) => bar.dataset.fieldGroupBar === el.dataset.fieldGroup)
+    );
+    if (hasOrphanGroup) {
+      applyProcessFieldGroupsV1(gridEl);
+      relayoutProcessGridV1(gridEl);
+    }
+  });
   syncDynamicProcessQuantityHiddenInputs(cleanMenuKey, nextQuantityValuesByRule);
 }
 
