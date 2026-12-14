@@ -745,3 +745,9 @@ Só configuração, sem código.
 - Novos tipos de campo, calculados do registo, só para quem os tem no Objeto do perfil. Spec `docs/specs/campos-criado-por-em-v1.md`.
 - Staging (2026-12-14): campos criados na Agenda (15 → 17), perfil `agenda_auditoria` nas entidades 1000 e 1001, atribuído à função Administração (o Owner tem todos os perfis). Backup `appgenesis-stg-pre-criado-por-20261214-131022.sql.gz`. Validado: Admin vê (só leitura), Copiar não leva, Líder não recebe os valores. Ecrã do Owner não validado.
 - Produção: por aplicar.
+
+## 2026-12-14 — Registos de outros só para consulta (Agenda)
+
+- Objeto `:c` em todos os campos passa a fechar o registo de outra pessoa: sem Editar/Eliminar/Guardar e o servidor recusa. Spec: `docs/specs/registos-de-outros-so-leitura-v1.md`.
+- Staging: backup `appgenesis-stg-pre-agenda-outros-20261214-142719.sql.gz`; perfil `agenda_user` (1000, herdado pela 1001) com 15 campos `:v`; `agenda_liderenca` (1001) com 15 campos `:c`. Validado como Líder no browser; suíte CI 1210 testes.
+- Produção: por aplicar.

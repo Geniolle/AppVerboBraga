@@ -184,7 +184,7 @@ def test_open_record_reapplies_subsequent_rules_with_record_values():
     from pathlib import Path
 
     lists_js = Path("static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
-    body = lists_js.split("function populateDynamicProcessListFormV2", 1)[1].split("\nfunction ", 1)[0]
+    body = lists_js.split("function populateDynamicProcessListFormV3", 1)[1].split("\nfunction ", 1)[0]
     reapply = body.index("applyProcessSubsequentVisibilityToFormV1(dynamicProcessEditGridEl, recordHiddenTargets)")
     assert body.index("dynamicProcessPopulatingV1 = false") < reapply
     assert "applyDynamicProcessRecordMultiplyV1(values, recordHiddenTargets)" in body

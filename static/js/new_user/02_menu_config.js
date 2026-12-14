@@ -418,7 +418,7 @@ const dynamicProcessSectionLabelEl = document.getElementById("dynamic-process-se
 const dynamicProcessReadOnlyGridEl = document.getElementById("dynamic-process-readonly-grid");
 const dynamicProcessEditGridEl = document.getElementById("dynamic-process-edit-grid");
 const dynamicProcessEditFormEl = document.getElementById("dynamic-process-edit-form");
-// Verdadeiro enquanto populateDynamicProcessListFormV2 preenche o formulario (evita redesenhos durante o preenchimento).
+// Verdadeiro enquanto populateDynamicProcessListFormV3 preenche o formulario (evita redesenhos durante o preenchimento).
 let dynamicProcessPopulatingV1 = false;
 // Formulario de processo de lista: posicao original e linha onde esta aberto (edicao/criacao inline).
 let dynamicProcessInlineOriginV1 = null;

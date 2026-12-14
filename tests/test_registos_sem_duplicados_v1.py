@@ -32,6 +32,7 @@ def _record(record_id, state="ativo", **values):
 def _save(monkeypatch, *, records, submitted=None, action="create", record_id="", levels=ALL, extra=(), setting=SETTING):
     saved = {}
     monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    monkeypatch.setattr(process_data, "others_record_locked_v1", lambda *a, **k: False)
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
     monkeypatch.setattr(process_data, "own_readonly_field_keys_v1", lambda *a, **k: set())
     monkeypatch.setattr(process_data, "others_readonly_field_keys_v1", lambda *a, **k: set())
@@ -145,7 +146,7 @@ def test_regra_sem_campos_ou_sem_valores_nao_bloqueia():
 def test_lista_sem_botao_de_inativar():
     lists = (ROOT / "static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
     assert "submitDynamicProcessListRecordStateV1" not in lists
-    start = lists.index("function createDynamicProcessListActionsCellV4(")
+    start = lists.index("function createDynamicProcessListActionsCellV5(")
     assert "Inativar" not in lists[start : lists.index("\n}\n", start)]
     body = lists[start : lists.index("\n}\n", start)]
     assert 'copyStateSelectEl.value = "ativo"' in body

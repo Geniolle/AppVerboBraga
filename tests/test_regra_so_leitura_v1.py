@@ -61,6 +61,7 @@ class _FakeSession:
 def _save(monkeypatch, stored_values, submitted):
     captured = {}
     monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    monkeypatch.setattr(process_data, "others_record_locked_v1", lambda *a, **k: False)
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: None)
     monkeypatch.setattr(
         process_data, "get_process_record", lambda *a, **k: {"values": dict(stored_values)}
