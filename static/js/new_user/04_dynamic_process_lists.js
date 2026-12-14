@@ -1,7 +1,7 @@
 // new_user/04_dynamic_process_lists.js: Processo dinamico: historico, listas, editor de linhas.
 // Scripts classicos com escopo global partilhado; carregar pela ordem de templates/new_user.html.
 
-function renderDynamicProcessHistoryV2(menuKey, sectionKey, sectionLabel, sectionFields, recordLabels) {
+function renderDynamicProcessHistoryV3(menuKey, sectionKey, sectionLabel, sectionFields, recordLabels) {
   if (
     !dynamicProcessHistoryBlockEl ||
     !dynamicProcessHistoryTableEl ||
@@ -375,6 +375,13 @@ function applyOwnReadonlyFieldsV2(formEl, row) {
   if (typeof lockObjectReadonlyFieldsV2 === "function") {
     lockObjectReadonlyFieldsV2(formEl);
   }
+}
+
+// Criado por / Criado em sao do registo original: a copia comeca sem eles.
+function copyRowWithoutSystemValuesV1(row) {
+  const values = { ...(row && row.values) };
+  ((row && row.system_keys) || []).forEach((key) => delete values[key]);
+  return { ...row, values };
 }
 
 function populateDynamicProcessListFormV2(sectionFields, row, layoutConfig, options) {
@@ -1336,7 +1343,7 @@ function createDynamicProcessListActionsCellV4(row, sectionFields, layoutConfig)
       if (!rowRecordId) {
         return;
       }
-      populateDynamicProcessListFormV2(sectionFields, row, layoutConfig, { viewOnly: false, asCopy: true });
+      populateDynamicProcessListFormV2(sectionFields, copyRowWithoutSystemValuesV1(row), layoutConfig, { viewOnly: false, asCopy: true });
       // A copia e um registo novo: nasce Ativo, mesmo que a origem esteja inativa.
       const copyStateSelectEl = dynamicProcessEditFormEl.querySelector("[name='process_state']");
       if (copyStateSelectEl) {

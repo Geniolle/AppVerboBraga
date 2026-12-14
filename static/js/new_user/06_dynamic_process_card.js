@@ -1032,7 +1032,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   }
 
   if (historyProcessMode) {
-    renderDynamicProcessHistoryV2(
+    renderDynamicProcessHistoryV3(
       cleanMenuKey,
       selectedSection ? (selectedSection.key || "") : "",
       sectionLabel,

@@ -739,3 +739,9 @@ Só configuração, sem código.
 - Condição dos perfis `agenda_user` e `agenda_liderenca`: "Registo do utilizador" → "Todos os registos" (2 perfis alterados em cada ambiente). A Agenda é comum a todos; só quem tem `agenda_liderenca` cria e edita. Backups `appgenesis-stg-pre-agenda-todos-20261214-122345.sql.gz` e `appgenesis-prod-pre-agenda-todos-20261214-122353.sql.gz`.
 - Registos duplicados: antes sem regra; depois Data do agendamento + Hora de início + Localização. Ativos: staging 1, produção 3; grupos repetidos: 0. Backups `appgenesis-stg-pre-agenda-unica-20261214-122806.sql.gz` e `appgenesis-prod-pre-agenda-unica-20261214-123329.sql.gz`.
 - Validado no staging como Líder: vê o agendamento existente e uma cópia igual é recusada. Ecrã de produção não validado.
+
+## 2026-12-14 — Campos "Criado por" e "Criado em"
+
+- Novos tipos de campo, calculados do registo, só para quem os tem no Objeto do perfil. Spec `docs/specs/campos-criado-por-em-v1.md`.
+- Staging (2026-12-14): campos criados na Agenda (15 → 17), perfil `agenda_auditoria` nas entidades 1000 e 1001, atribuído à função Administração (o Owner tem todos os perfis). Backup `appgenesis-stg-pre-criado-por-20261214-131022.sql.gz`. Validado: Admin vê (só leitura), Copiar não leva, Líder não recebe os valores. Ecrã do Owner não validado.
+- Produção: por aplicar.
