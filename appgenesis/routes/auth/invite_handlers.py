@@ -219,8 +219,7 @@ def invite_accept_submit(
     return RedirectResponse(
         url=build_users_new_url(
             profile_success="Conta ativada com sucesso. Complete e mantenha os dados atualizados.",
-            profile_tab="pessoal",
-            menu="perfil",
+            menu="home",
         ),
         status_code=status.HTTP_303_SEE_OTHER,
     )
