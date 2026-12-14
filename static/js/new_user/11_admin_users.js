@@ -149,6 +149,7 @@ if (dynamicProcessEditToggleEl) {
     }
     if (dynamicProcessSubmitBtnEl) {
       dynamicProcessSubmitBtnEl.textContent = "Guardar";
+      dynamicProcessSubmitBtnEl.hidden = false;
     }
     if (dynamicProcessEditFormEl) {
       dynamicProcessEditFormEl.reset();

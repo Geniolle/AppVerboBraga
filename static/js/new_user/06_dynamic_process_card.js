@@ -430,6 +430,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     }
     if (dynamicProcessSubmitBtnEl) {
       dynamicProcessSubmitBtnEl.textContent = "Guardar";
+      dynamicProcessSubmitBtnEl.hidden = false;
     }
     if (dynamicProcessEmptyEl) {
       dynamicProcessEmptyEl.style.display = "";
@@ -541,6 +542,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   }
   if (dynamicProcessSubmitBtnEl) {
     dynamicProcessSubmitBtnEl.textContent = "Guardar";
+    dynamicProcessSubmitBtnEl.hidden = false;
   }
 
   const selectedSectionKey = normalizeMenuKey(dataSectionKey);

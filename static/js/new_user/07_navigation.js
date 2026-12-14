@@ -211,6 +211,7 @@ function resetDynamicProcessCancelStateV1() {
   }
   if (dynamicProcessSubmitBtnEl) {
     dynamicProcessSubmitBtnEl.textContent = "Guardar";
+    dynamicProcessSubmitBtnEl.hidden = false;
   }
 
   const currentMenuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl && dynamicProcessMenuKeyInputEl.value);

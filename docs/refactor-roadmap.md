@@ -751,3 +751,10 @@ Só configuração, sem código.
 - Objeto `:c` em todos os campos passa a fechar o registo de outra pessoa: sem Editar/Eliminar/Guardar e o servidor recusa. Spec: `docs/specs/registos-de-outros-so-leitura-v1.md`.
 - Staging: backup `appgenesis-stg-pre-agenda-outros-20261214-142719.sql.gz`; perfil `agenda_user` (1000, herdado pela 1001) com 15 campos `:v`; `agenda_liderenca` (1001) com 15 campos `:c`. Validado como Líder no browser; suíte CI 1210 testes.
 - Produção (2026-12-14, PR 856): backup `appgenesis-prod-pre-agenda-outros-20261214-144543.sql.gz`, `healthy`, health/login 200, 0 Traceback; `agenda_user` (1000) com 15 campos `:v`; `agenda_liderenca` (1001) com 15 campos `:c`; user 4 recebeu a função Administração (1001). Reporte Infantil: colaboradores deixam de ver Editar/Inativar em reportes de outros. Ecrã de produção não validado.
+
+## 2026-12-14 — Agenda: Colaborador só consulta
+
+- `agenda_user` sem os campos "Inserir data na escala", "Atribuir aos recados" e "Precisa de apoio dos departamentos?" (15 → 12 no Objeto).
+- "Guardar" deixa de aparecer em formulários só de consulta. O CSS anulava o atributo `hidden`, por isso em produção (PR 856) o botão ainda aparece nos registos de outros (o servidor recusa a gravação).
+- Staging: backup `appgenesis-stg-pre-colaborador-20261214-151519.sql.gz`; utilizador de teste colaborador sem a função Agenda Liderança; validado no browser como Colaborador e Líder; suíte CI 1212 testes.
+- Produção: por aplicar.
