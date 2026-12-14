@@ -1,6 +1,18 @@
 // new_user/06_dynamic_process_card.js: Processo dinamico: card principal.
 // Scripts classicos com escopo global partilhado; carregar pela ordem de templates/new_user.html.
 
+//###################################################################################
+// DEPARTAMENTOS DO UTILIZADOR: valor gravado nunca se perde; um so vem escolhido
+//###################################################################################
+function applyUserDepartmentValueV1(selectEl, savedValue) {
+  const value = String(savedValue || "");
+  if (value && !Array.from(selectEl.options).some((option) => option.value === value)) {
+    selectEl.add(new Option(value, value, true, true));
+  } else if (!value && selectEl.options.length === 2) {
+    selectEl.options[1].selected = true;
+  }
+}
+
 // Esconde/mostra os campos de um formulario conforme as regras subsequent_fields (desativa os ocultos
 // para nao irem no envio). So mexe quando o estado muda.
 // Linha inteira: o campo ocupa do seu lugar ate o fim da linha (campos a esquerda ficam). CSS grid nao
@@ -743,6 +755,10 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
           }
           selectEl.appendChild(optionEl);
         });
+
+        if (field.listSourceType === "user_departments") {
+          applyUserDepartmentValueV1(selectEl, editDefaultValue);
+        }
 
         renderedInputsByFieldKey.set(fieldKey, selectEl);
         fieldContainerEl.appendChild(labelEl);

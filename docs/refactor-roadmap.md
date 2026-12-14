@@ -727,3 +727,7 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 ### 2026-12-14 — Registos vencidos passam a inativos
 
 - Opção por processo (Campos Subsequentes › Registos vencidos): data anterior a hoje (Lisboa) conta como inativo, calculado na leitura, sem gravar. Sem data fica ativo; mudar a data para o futuro devolve aos ativos; não se reativa à mão. Spec `docs/specs/registos-vencidos-v1.md`. Ligada nas Ausências com "Data fim", que passa a obrigatória, em staging e em produção (PR 849, 2026-12-14). Produção: backup `appgenesis-prod-pre-vencidos-20261214-113028.sql.gz`, `healthy`, health/login 200, 0 Traceback; ausências: 1 registo, 1 vencido (passa a inativos), 0 sem data fim.
+
+### 2026-12-14 — Fonte de lista "Departamentos do utilizador"
+
+- Nova fonte configurável para campos Lista: só os departamentos de Meus dados do utilizador (acesso a todos os menus vê todos). Spec `docs/specs/departamentos-do-utilizador-v1.md`. Staging: ligada no Organizador da Agenda. Produção: por aplicar e publicar.
