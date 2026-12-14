@@ -771,3 +771,10 @@ Só configuração, sem código.
 - Não há opção em Definições para ligar o Estado; foi por script.
 - Staging: backup `appgenesis-stg-pre-agenda-estado-20261214-154646.sql.gz`; validado como Admin.
 - Produção: backup `appgenesis-prod-pre-agenda-estado-20261214-154809.sql.gz`, health 200, 0 Traceback. Ecrã de produção não validado.
+
+## 2026-12-14 — Estado segue o Objeto também na lista
+
+- A coluna Estado esconde-se quando o Objeto dos perfis não inclui o campo de estado (antes só o formulário). Vale para todos os processos.
+- Agenda: `agenda.__estado:v` sai do Objeto de `agenda_user` (Colaborador deixa de ver o Estado; Líder mantém por `agenda_liderenca`).
+- Agenda: `agenda_user` passa a ocultar "Registos inativos" (Ocultar abas), a pedido: o Colaborador só vê os ativos.
+- Staging: backup `appgenesis-stg-pre-agenda-colab-inativos-20261214-160400.sql.gz`, healthy, 0 Traceback, validado no ecrã como Colaborador. Produção por fazer.

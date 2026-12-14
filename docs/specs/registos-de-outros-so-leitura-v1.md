@@ -5,3 +5,4 @@
 - Atenção: um perfil só de visualização **sem Objeto** dá acesso sem restrição de campos e anula o `:c`. Esse perfil tem de ter o Objeto com os campos em "visualizar" (`:v`).
 - Um campo novo no processo tem de ser acrescentado ao Objeto desses perfis.
 - Funções com "todos os menus" (Owner, Administração) editam tudo.
+- Estado do registo: quem tem Objeto sem o campo Estado não o vê no formulário nem como coluna na lista.

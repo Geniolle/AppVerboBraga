@@ -1,5 +1,7 @@
 """Estado do registo some do formulario quando o objeto do perfil nao inclui o campo de estado."""
 
+from pathlib import Path
+
 from appgenesis.services import page
 
 
@@ -40,3 +42,10 @@ def test_incident_fields_hidden_without_incident():
     ]
     assert "custom_status" in get_hidden_process_targets_from_rules(rules, {"custom_houve_algum_problema": "0"})
     assert "custom_status" not in get_hidden_process_targets_from_rules(rules, {"custom_houve_algum_problema": "1"})
+
+
+def test_coluna_estado_segue_o_objeto_na_lista():
+    js = Path("static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
+    assert "layoutConfig.stateEnabled && !layoutConfig.stateFieldHidden" in js
+    assert 'sourceKind === "status" && showStateColumn' in js
+    assert "!hasStatusColumn && showStateColumn" in js

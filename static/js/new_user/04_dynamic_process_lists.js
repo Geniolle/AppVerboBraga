@@ -1057,7 +1057,9 @@ function normalizeDynamicProcessListColumnSourceV1(rawValue) {
   return "";
 }
 
-function resolveDynamicProcessListColumnsV1(sectionFields, layoutConfig) {
+function resolveDynamicProcessListColumnsV2(sectionFields, layoutConfig) {
+  // Objeto dos perfis sem o campo de estado: a coluna esconde-se, como o campo no formulario.
+  const showStateColumn = Boolean(layoutConfig && layoutConfig.stateEnabled && !layoutConfig.stateFieldHidden);
   const availableFields = Array.isArray(sectionFields)
     ? sectionFields.filter((field) => field && normalizeMenuKey(field.key))
     : [];
@@ -1156,7 +1158,7 @@ function resolveDynamicProcessListColumnsV1(sectionFields, layoutConfig) {
       });
       return;
     }
-    if (sourceKind === "status" && layoutConfig && layoutConfig.stateEnabled) {
+    if (sourceKind === "status" && showStateColumn) {
       const columnKey = normalizeMenuKey(column.key) || "status";
       if (emittedColumnKeys.has(columnKey)) {
         return;
@@ -1202,7 +1204,7 @@ function resolveDynamicProcessListColumnsV1(sectionFields, layoutConfig) {
     hasSystemColumn = true;
   }
 
-  if (!hasStatusColumn && layoutConfig && layoutConfig.stateEnabled) {
+  if (!hasStatusColumn && showStateColumn) {
     resolvedColumns.push({
       key: "status",
       label: "Estado",
@@ -1406,7 +1408,7 @@ function renderDynamicProcessListTableCardV1(options) {
   const layoutConfig = safeOptions.layoutConfig || {};
   const title = String(safeOptions.title || "").trim();
   const emptyMessage = String(safeOptions.emptyMessage || "").trim();
-  const resolvedColumns = resolveDynamicProcessListColumnsV1(sectionFields, layoutConfig);
+  const resolvedColumns = resolveDynamicProcessListColumnsV2(sectionFields, layoutConfig);
 
   if (!cardEl || !tableEl || !headEl || !bodyEl || !emptyEl) {
     return;
