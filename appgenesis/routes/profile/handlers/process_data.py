@@ -46,6 +46,7 @@ from appgenesis.services.access_filter import (
     hidden_tab_keys_v1,
     object_field_levels_v1,
     others_readonly_field_keys_v1,
+    others_record_locked_v1,
     own_readonly_field_keys_v1,
 )
 from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
@@ -334,6 +335,18 @@ def _save_entity_process_record(
             return RedirectResponse(
                 url=_build_post_save_redirect_url_v6(
                     submitted_form, menu=menu_key, profile_error="Registo não encontrado."
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+        # Objeto ":c" em todos os campos: o registo de outra pessoa nao se altera, inativa nem elimina.
+        if (
+            record
+            and record.get("created_by_user_id") != user_id
+            and others_record_locked_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+        ):
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(
+                    submitted_form, menu=menu_key, profile_error="Só quem criou o registo o pode alterar."
                 ),
                 status_code=status.HTTP_303_SEE_OTHER,
             )

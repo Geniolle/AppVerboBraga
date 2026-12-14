@@ -104,12 +104,13 @@ class _Session:
         pass
 
 
-def _save(monkeypatch, *, levels, others, stored, submitted, action="update", creator=9):
+def _save(monkeypatch, *, levels, others, stored, submitted, action="update", creator=9, locked=False):
     captured = {}
     monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
     monkeypatch.setattr(process_data, "own_readonly_field_keys_v1", lambda *a, **k: set())
     monkeypatch.setattr(process_data, "others_readonly_field_keys_v1", lambda *a, **k: set(others))
+    monkeypatch.setattr(process_data, "others_record_locked_v1", lambda *a, **k: locked)
     monkeypatch.setattr(
         process_data, "get_process_record",
         lambda *a, **k: {"values": dict(stored), "created_by_user_id": creator},
@@ -206,3 +207,23 @@ def test_editor_oferece_o_estado_do_registo():
 def test_editor_abre_na_sessao_atual_do_menu_gravado():
     js = (ROOT / "static/js/modules/auth_profile_menu_origin_filter_v1.js").read_text(encoding="utf-8")
     assert "defaultSelected" in js
+
+
+def test_registo_de_outro_so_consulta_quando_todos_os_campos_sao_c(monkeypatch):
+    session = _with_objeto(monkeypatch, "app_reporte.custom_resumo:c,app_reporte.custom_status:c")
+    rows = [{"created_by_user_id": 4}, {"created_by_user_id": 9}]
+    af.apply_record_field_locks_v1(session, rows, entity_id=1, user_id=4, menu_key="app_reporte")
+    assert "row_read_only" not in rows[0]
+    assert rows[1]["row_read_only"] is True
+
+
+def test_campo_alteravel_em_registos_de_outros_mantem_o_editar(monkeypatch):
+    session = _with_objeto(monkeypatch, "app_reporte.custom_resumo:c,app_reporte.custom_status")
+    assert not af.others_record_locked_v1(session, entity_id=1, user_id=4, menu_key="app_reporte")
+
+
+def test_servidor_recusa_alterar_inativar_e_eliminar_registo_de_outro(monkeypatch):
+    for action in ("update", "toggle_status", "delete"):
+        saved, location = _save(monkeypatch, levels=LEADER, others=[], action=action, locked=True,
+                                stored={"custom_resumo": "Aula"}, submitted={"custom_resumo": "Outra"})
+        assert "profile_error" in location and saved == {}

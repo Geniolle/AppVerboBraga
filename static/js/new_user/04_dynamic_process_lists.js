@@ -378,13 +378,14 @@ function applyOwnReadonlyFieldsV2(formEl, row) {
 }
 
 // Criado por / Criado em sao do registo original: a copia comeca sem eles.
-function copyRowWithoutSystemValuesV1(row) {
+function copyRowWithoutSystemValuesV2(row) {
   const values = { ...(row && row.values) };
   ((row && row.system_keys) || []).forEach((key) => delete values[key]);
-  return { ...row, values };
+  // A copia e de quem a cria: os bloqueios do registo de outra pessoa nao passam.
+  return { ...row, values, row_read_only: false, own_readonly_keys: [] };
 }
 
-function populateDynamicProcessListFormV2(sectionFields, row, layoutConfig, options) {
+function populateDynamicProcessListFormV3(sectionFields, row, layoutConfig, options) {
   if (!dynamicProcessEditFormEl) {
     return;
   }
@@ -392,7 +393,8 @@ function populateDynamicProcessListFormV2(sectionFields, row, layoutConfig, opti
   applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, false);
   // Sem "Editar" nas acoes da aba, o registo abre so em visualizacao (a copia e um registo novo).
   const isViewOnly = Boolean(options && options.viewOnly)
-    || (!(options && options.asCopy) && isListActionOffV1(layoutConfig, "editar"));
+    || (!(options && options.asCopy)
+      && (Boolean(row && row.row_read_only) || isListActionOffV1(layoutConfig, "editar")));
   dynamicProcessEditFormEl.classList.toggle("dynamic-process-view-only-v1", isViewOnly);
   if (dynamicProcessCardEl) {
     dynamicProcessCardEl.classList.toggle("dynamic-process-view-only-v1", isViewOnly);
@@ -1288,7 +1290,7 @@ function isListActionOffV1(layoutConfig, action) {
   return off.includes(action);
 }
 
-function createDynamicProcessListActionsCellV4(row, sectionFields, layoutConfig) {
+function createDynamicProcessListActionsCellV5(row, sectionFields, layoutConfig) {
   const rowRecordId = String(row && row.record_id || "").trim();
   const actionsCellEl = document.createElement("td");
   actionsCellEl.className = "admin-col-actions-v1";
@@ -1309,7 +1311,7 @@ function createDynamicProcessListActionsCellV4(row, sectionFields, layoutConfig)
     if (!rowRecordId) {
       return;
     }
-    populateDynamicProcessListFormV2(sectionFields, row, layoutConfig, { viewOnly: true });
+    populateDynamicProcessListFormV3(sectionFields, row, layoutConfig, { viewOnly: true });
   });
   actionsWrapEl.appendChild(viewBtnEl);
 
@@ -1324,9 +1326,9 @@ function createDynamicProcessListActionsCellV4(row, sectionFields, layoutConfig)
     if (!rowRecordId) {
       return;
     }
-    populateDynamicProcessListFormV2(sectionFields, row, layoutConfig, { viewOnly: false });
+    populateDynamicProcessListFormV3(sectionFields, row, layoutConfig, { viewOnly: false });
   });
-  if (!isListActionOffV1(layoutConfig, "editar")) {
+  if (!row.row_read_only && !isListActionOffV1(layoutConfig, "editar")) {
     actionsWrapEl.appendChild(editBtnEl);
   }
 
@@ -1343,7 +1345,7 @@ function createDynamicProcessListActionsCellV4(row, sectionFields, layoutConfig)
       if (!rowRecordId) {
         return;
       }
-      populateDynamicProcessListFormV2(sectionFields, copyRowWithoutSystemValuesV1(row), layoutConfig, { viewOnly: false, asCopy: true });
+      populateDynamicProcessListFormV3(sectionFields, copyRowWithoutSystemValuesV2(row), layoutConfig, { viewOnly: false, asCopy: true });
       // A copia e um registo novo: nasce Ativo, mesmo que a origem esteja inativa.
       const copyStateSelectEl = dynamicProcessEditFormEl.querySelector("[name='process_state']");
       if (copyStateSelectEl) {
@@ -1359,7 +1361,7 @@ function createDynamicProcessListActionsCellV4(row, sectionFields, layoutConfig)
     actionsWrapEl.appendChild(copyBtnEl);
   }
 
-  if (getDynamicProcessRecordState(row, layoutConfig) === "inativo" && !isListActionOffV1(layoutConfig, "eliminar")) {
+  if (getDynamicProcessRecordState(row, layoutConfig) === "inativo" && !row.row_read_only && !isListActionOffV1(layoutConfig, "eliminar")) {
     const deleteBtnEl = document.createElement("button");
     deleteBtnEl.type = "button";
     deleteBtnEl.className = "admin-subprocess-action-btn-v1 admin-subprocess-action-btn-danger-v1";
@@ -1465,7 +1467,7 @@ function renderDynamicProcessListTableCardV1(options) {
     });
 
     trEl.appendChild(
-      createDynamicProcessListActionsCellV4(row, sectionFields, layoutConfig)
+      createDynamicProcessListActionsCellV5(row, sectionFields, layoutConfig)
     );
     // Clicar na linha abre a edicao do registo (botoes e campos dentro da linha mantem a sua acao).
     const rowRecordKey = String(row && row.record_id || "").trim();
@@ -1501,7 +1503,7 @@ function renderDynamicProcessListTableCardV1(options) {
         return;
       }
       // Nivel exibir (marcador da pagina): clicar na linha abre em modo visualizar.
-      populateDynamicProcessListFormV2(entry.sectionFields, entry.row, entry.layoutConfig, {
+      populateDynamicProcessListFormV3(entry.sectionFields, entry.row, entry.layoutConfig, {
         viewOnly: isMenuReadOnlyV1(),
       });
     });
@@ -1545,7 +1547,7 @@ function openRequestedProcessRecordV1(bodyEl) {
   pendingOpenRecordIdV1 = "";
   // Depois de a lista acabar de ser montada (paginacao e menu de acoes).
   window.setTimeout(() => {
-    populateDynamicProcessListFormV2(entry.sectionFields, entry.row, entry.layoutConfig, {
+    populateDynamicProcessListFormV3(entry.sectionFields, entry.row, entry.layoutConfig, {
       viewOnly: isMenuReadOnlyV1(),
     });
   }, 0);
