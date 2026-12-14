@@ -788,3 +788,5 @@ Só configuração, sem código.
 ## 2026-12-14 — Contactos: o perfil não abre os dados pessoais
 
 - O Líder via os dados pessoais editáveis em Contactos (o servidor ignorava-os). Os editáveis passam a ser campos do administrador ∩ Objeto do perfil.
+- PR 864 em produção: backup `appgenesis-prod-pre-contactos-20261214-175641.sql.gz`, healthy, health/login 200, 0 Traceback. Ecrã de produção não validado.
+- Contactos inativos: ocultos ao Líder por configuração (`membresia.__inativos` nos perfis `contactos_lider` e `colaborador`). Staging validado no ecrã (Líder não vê, Admin vê). Produção: aplicado, backup `appgenesis-prod-pre-inativos-contactos-20261214-180004.sql.gz`; validado por permissão, não no ecrã.
