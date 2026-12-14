@@ -973,6 +973,19 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       });
     }
     const splitRows = splitDynamicProcessListRowsV2(visibleRows, layoutConfig);
+    // Campos repetidos por Multiplicar saem do formulario (ficam no bloco), mas podem ser colunas da lista.
+    const listRuleFieldKeys = new Set(
+      normalizeProcessQuantityRules(processSetting && processSetting.process_quantity_fields)
+        .flatMap((rule) => rule.repeatedFieldKeys || [])
+        .map((key) => normalizeMenuKey(key))
+    );
+    const listSectionFields = [
+      ...sectionFieldsWithRules,
+      ...((selectedSection && Array.isArray(selectedSection.fields) ? selectedSection.fields : []).filter((field) => {
+        const fieldKey = normalizeMenuKey(field && field.key);
+        return listRuleFieldKeys.has(fieldKey) && !sectionFieldsWithRules.some((item) => normalizeMenuKey(item && item.key) === fieldKey);
+      })),
+    ];
 
     if (dynamicProcessTitleEl) {
       dynamicProcessTitleEl.textContent = layoutConfig.createTitle;
@@ -1000,7 +1013,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       emptyEl: dynamicProcessActiveEmptyEl,
       limiterEl: dynamicProcessActiveLimiterEl,
       rows: splitRows.active,
-      sectionFields: sectionFieldsWithRules,
+      sectionFields: listSectionFields,
       layoutConfig,
       title: layoutConfig.activeTitle,
       emptyMessage: layoutConfig.emptyActiveMessage,
@@ -1025,7 +1038,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       emptyEl: dynamicProcessInactiveEmptyEl,
       limiterEl: dynamicProcessInactiveLimiterEl,
       rows: splitRows.inactive,
-      sectionFields: sectionFieldsWithRules,
+      sectionFields: listSectionFields,
       layoutConfig,
       title: layoutConfig.inactiveTitle,
       emptyMessage: layoutConfig.emptyInactiveMessage
