@@ -779,3 +779,7 @@ Só configuração, sem código.
 - Agenda: `agenda_user` passa a ocultar "Registos inativos" (Ocultar abas), a pedido: o Colaborador só vê os ativos.
 - Staging: backup `appgenesis-stg-pre-agenda-colab-inativos-20261214-160400.sql.gz`, healthy, 0 Traceback, validado no ecrã como Colaborador. Produção por fazer.
 - Produção (PR 860): backup `appgenesis-prod-pre-agenda-colab-20261214-162611.sql.gz`, healthy, health/login 200, 0 Traceback; `agenda_user` aplicado. Na entidade 1001 só 2 utilizadores veem Estado e inativos; 97 não (inclui Owners só com consulta). Ecrã de produção não validado.
+
+## 2026-12-14 — Sem Guardar num registo todo bloqueado
+
+- Reporte Infantil: o Colaborador via "Guardar" num registo concluído, sem nada para alterar. O botão passa a depender de haver algum campo alterável (vale para todos os processos).

@@ -385,7 +385,13 @@ function copyRowWithoutSystemValuesV2(row) {
   return { ...row, values, row_read_only: false, own_readonly_keys: [] };
 }
 
-function populateDynamicProcessListFormV4(sectionFields, row, layoutConfig, options) {
+function hasEditableProcessFieldV1(formEl) {
+  // Nao usar offsetParent: grupos fechados escondem campos que continuam editaveis.
+  return Array.from(formEl.querySelectorAll("input:not([type='hidden']), select, textarea"))
+    .some((fieldEl) => !fieldEl.disabled && !fieldEl.readOnly && window.getComputedStyle(fieldEl).pointerEvents !== "none");
+}
+
+function populateDynamicProcessListFormV5(sectionFields, row, layoutConfig, options) {
   if (!dynamicProcessEditFormEl) {
     return;
   }
@@ -489,6 +495,10 @@ function populateDynamicProcessListFormV4(sectionFields, row, layoutConfig, opti
     .map((bodyEl) => bodyEl.querySelector(`tr[data-record-id="${populatedRecordId}"]`))
     .find(Boolean) || null;
   placeDynamicProcessFormInRowV1(anchorRowEl, anchorRowEl ? anchorRowEl.parentElement : dynamicProcessActiveBodyEl);
+  // Registo todo bloqueado (ex.: concluido, por regra so leitura): tambem sem Guardar.
+  if (dynamicProcessSubmitBtnEl && !isViewOnly) {
+    dynamicProcessSubmitBtnEl.hidden = !hasEditableProcessFieldV1(dynamicProcessEditFormEl);
+  }
   dynamicProcessEditFormEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -1326,7 +1336,7 @@ function createDynamicProcessListActionsCellV5(row, sectionFields, layoutConfig)
     if (!rowRecordId) {
       return;
     }
-    populateDynamicProcessListFormV4(sectionFields, row, layoutConfig, { viewOnly: true });
+    populateDynamicProcessListFormV5(sectionFields, row, layoutConfig, { viewOnly: true });
   });
   actionsWrapEl.appendChild(viewBtnEl);
 
@@ -1341,7 +1351,7 @@ function createDynamicProcessListActionsCellV5(row, sectionFields, layoutConfig)
     if (!rowRecordId) {
       return;
     }
-    populateDynamicProcessListFormV4(sectionFields, row, layoutConfig, { viewOnly: false });
+    populateDynamicProcessListFormV5(sectionFields, row, layoutConfig, { viewOnly: false });
   });
   if (!row.row_read_only && !isListActionOffV1(layoutConfig, "editar")) {
     actionsWrapEl.appendChild(editBtnEl);
@@ -1360,7 +1370,7 @@ function createDynamicProcessListActionsCellV5(row, sectionFields, layoutConfig)
       if (!rowRecordId) {
         return;
       }
-      populateDynamicProcessListFormV4(sectionFields, copyRowWithoutSystemValuesV2(row), layoutConfig, { viewOnly: false, asCopy: true });
+      populateDynamicProcessListFormV5(sectionFields, copyRowWithoutSystemValuesV2(row), layoutConfig, { viewOnly: false, asCopy: true });
       // A copia e um registo novo: nasce Ativo, mesmo que a origem esteja inativa.
       const copyStateSelectEl = dynamicProcessEditFormEl.querySelector("[name='process_state']");
       if (copyStateSelectEl) {
@@ -1518,7 +1528,7 @@ function renderDynamicProcessListTableCardV1(options) {
         return;
       }
       // Nivel exibir (marcador da pagina): clicar na linha abre em modo visualizar.
-      populateDynamicProcessListFormV4(entry.sectionFields, entry.row, entry.layoutConfig, {
+      populateDynamicProcessListFormV5(entry.sectionFields, entry.row, entry.layoutConfig, {
         viewOnly: isMenuReadOnlyV1(),
       });
     });
@@ -1562,7 +1572,7 @@ function openRequestedProcessRecordV1(bodyEl) {
   pendingOpenRecordIdV1 = "";
   // Depois de a lista acabar de ser montada (paginacao e menu de acoes).
   window.setTimeout(() => {
-    populateDynamicProcessListFormV4(entry.sectionFields, entry.row, entry.layoutConfig, {
+    populateDynamicProcessListFormV5(entry.sectionFields, entry.row, entry.layoutConfig, {
       viewOnly: isMenuReadOnlyV1(),
     });
   }, 0);
