@@ -446,7 +446,12 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   const queryTab = selectedSection && selectedSection.queryTab ? selectedSection.queryTab : null;
   const dataSectionKey = queryTab ? queryTab.sourceKey : String(selectedSection ? (selectedSection.key || "") : "");
   const baseLayoutConfig = getDynamicProcessLayoutConfig(processSetting, menuLabel, sectionLabel);
-  const layoutConfig = queryTab ? applyQueryTabLayoutV1(baseLayoutConfig, queryTab, sectionLabel) : baseLayoutConfig;
+  const viewLayoutConfig = queryTab ? applyQueryTabLayoutV1(baseLayoutConfig, queryTab, sectionLabel) : baseLayoutConfig;
+  const listActionsOff = (processSetting && processSetting.menu_config && processSetting.menu_config.list_actions_off) || {};
+  const layoutConfig = {
+    ...viewLayoutConfig,
+    actionsOff: listActionsOff[String(selectedSection ? (selectedSection.key || "") : "") || "__geral__"] || []
+  };
   const listProcessLayoutMode = Boolean(layoutConfig.isListProcess);
   // Processos normais: devolve os cards que a lista escondeu.
   if (!listProcessLayoutMode) {

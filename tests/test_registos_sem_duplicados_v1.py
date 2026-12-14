@@ -133,7 +133,7 @@ def test_regra_sem_campos_ou_sem_valores_nao_bloqueia():
 def test_lista_sem_botao_de_inativar():
     lists = (ROOT / "static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
     assert "submitDynamicProcessListRecordStateV1" not in lists
-    start = lists.index("function createDynamicProcessListActionsCellV3(")
+    start = lists.index("function createDynamicProcessListActionsCellV4(")
     assert "Inativar" not in lists[start : lists.index("\n}\n", start)]
     body = lists[start : lists.index("\n}\n", start)]
     assert 'copyStateSelectEl.value = "ativo"' in body

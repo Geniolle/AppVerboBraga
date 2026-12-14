@@ -18,6 +18,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from appgenesis.services.list_actions import disabled_list_actions_v1
 from appgenesis.services.process_settings.multiply_link import (
     apply_multiply_quantity_link_v1,
     multiply_quantity_blocked_message_v1,
@@ -338,6 +339,13 @@ def _save_entity_process_record(
     if history_action in {"update", "toggle_status"} and record_id:
         stored_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
         stored_values = (stored_record or {}).get("values") or {}
+    # A aba do registo manda, mesmo que o pedido indique outra.
+    if (
+        history_action == "update"
+        and stored_record
+        and "editar" in disabled_list_actions_v1(process_setting.get("menu_config"), stored_record.get("section_key"))
+    ):
+        return _redirect(profile_error="Ação desligada neste processo.")
     # Perfil ":p": no proprio registo estes campos so se visualizam (o servidor mantem o gravado).
     if stored_record and stored_record.get("created_by_user_id") == user_id:
         readonly_object_keys |= set(own_readonly_field_keys_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key))
@@ -738,6 +746,18 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
             return RedirectResponse(
                 url=_build_post_save_redirect_url_v6(submitted_form, menu=clean_menu_key,
                     profile_error="Sem acesso a esta aba.",
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+        # Acoes desligadas no processo (por aba): "copiar" e um novo registo, so se esconde no ecra.
+        list_action = {"delete": "eliminar", "update": "editar"}.get(requested_history_action)
+        view_section_key = str(submitted_form.get("view_section_key") or "").strip()
+        if list_action and list_action in disabled_list_actions_v1(
+            process_setting.get("menu_config"), requested_section_key, view_section_key or requested_section_key
+        ):
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(submitted_form, menu=clean_menu_key,
+                    profile_error="Ação desligada neste processo.",
                 ),
                 status_code=status.HTTP_303_SEE_OTHER,
             )
