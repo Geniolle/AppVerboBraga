@@ -710,3 +710,8 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 ### 2026-12-14 — Mensagens antigas depois de Guardar
 
 - O endereço de regresso mantinha o erro ou sucesso do pedido anterior e a página mostrava os dois. Passa a levar só a mensagem deste pedido (todos os processos). Produção: por publicar.
+- Produção (2026-12-14): PR 845 publicado (7e5905af, backup `appgenesis-prod-pre-mensagens-20261214-095615.sql.gz`, health e login 200, 0 Traceback). Ecrã de produção não validado.
+
+### 2026-12-14 — Entrar no sistema abre sempre em Home
+
+- Regra global: login, login social e ativação de convite abrem em Home. Só a ativação de convite abria Meus dados; passa a Home, com a mesma mensagem de sucesso. Produção: por publicar.
