@@ -616,6 +616,11 @@ def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str,
                     for s_key in section_order:
                         layout = "list" if setting.get("is_list_process") else "form"
                         tabs.append(ProcessTabConfig(s_key, section_labels[s_key], "#dynamic-process-card", layout, s_key))
+                    # Abas de consulta: sem isto o servidor nao reabre a aba pelo endereco (ex.: apos Guardar).
+                    for query_tab in (setting.get("menu_config") or {}).get("query_tabs") or []:
+                        if str(query_tab.get("source_section") or "") in seen_sections:
+                            key = str(query_tab.get("key") or "")
+                            tabs.append(ProcessTabConfig(key, str(query_tab.get("label") or ""), "#dynamic-process-card", "list", key))
                     return tabs
             break
 

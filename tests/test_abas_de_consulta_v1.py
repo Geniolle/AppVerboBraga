@@ -15,6 +15,7 @@ from sqlalchemy.pool import StaticPool
 
 from appgenesis.models import Base, SidebarMenuSetting
 from appgenesis.services import query_tabs as qt
+from appgenesis.services.process_tabs import resolve_process_tabs_v1
 
 TAB = {
     "label": "Reporte Ocorrência",
@@ -75,3 +76,14 @@ console.log([["1","Sim"],["0","Sim"],["","Sim"],["Concluído","concluido"]].map(
 """ % function
     result = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
     assert result.stdout.strip() == "true,false,false,true"
+
+
+def test_servidor_reconhece_a_aba_de_consulta_pelo_endereco():
+    setting = {
+        "key": "app_reporte",
+        "is_list_process": True,
+        "process_visible_field_rows": [{"field_key": "custom_data", "header_key": "custom_reporte_sala"}],
+        "menu_config": {"query_tabs": [{"key": "consulta_1", "label": "Ocorrências", "source_section": "custom_reporte_sala"}]},
+    }
+    tabs = resolve_process_tabs_v1("app_reporte", [setting])
+    assert [tab.to_dict()["dynamic_process_section"] for tab in tabs] == ["custom_reporte_sala", "consulta_1"]
