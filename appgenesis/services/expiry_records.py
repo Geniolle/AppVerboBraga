@@ -36,49 +36,57 @@ def is_expired_v1(values: dict[str, Any], field_key: str) -> bool:
         return False
 
 
-def _menu_row_v1(session: Any, menu_key: str) -> SidebarMenuSetting | None:
+def _menu_configs_v1(session: Any, menu_key: str) -> list[tuple[SidebarMenuSetting, dict[str, Any]]]:
+    """Todas as linhas do menu (pode haver mais de uma por chave) com a configuração válida."""
     clean_menu_key = str(menu_key or "").strip().lower()
-    return session.execute(
-        select(SidebarMenuSetting).where(func.lower(func.trim(SidebarMenuSetting.menu_key)) == clean_menu_key)
-    ).scalar_one_or_none()
+    rows = session.scalars(
+        select(SidebarMenuSetting)
+        .where(func.lower(func.trim(SidebarMenuSetting.menu_key)) == clean_menu_key)
+        .order_by(SidebarMenuSetting.id)
+    ).all()
+    result = []
+    for row in rows:
+        try:
+            config = json.loads(row.menu_config or "{}")
+        except json.JSONDecodeError:
+            continue
+        if isinstance(config, dict):
+            result.append((row, config))
+    return result
 
 
 def expiry_field_for_menu_v1(session: Any, menu_key: str) -> str:
-    row = _menu_row_v1(session, menu_key)
-    if row is None:
-        return ""
-    try:
-        return str(json.loads(row.menu_config or "{}").get(EXPIRY_FIELD_KEY) or "").strip().lower()
-    except (json.JSONDecodeError, AttributeError):
-        return ""
+    for _row, config in _menu_configs_v1(session, menu_key):
+        field_key = str(config.get(EXPIRY_FIELD_KEY) or "").strip().lower()
+        if field_key:
+            return field_key
+    return ""
 
 
 # ###################################################################################
 # (2) GRAVAR A REGRA (Definições)
 # ###################################################################################
-def update_sidebar_menu_expiry_field_v1(session: Any, menu_key: str, raw_field: Any) -> tuple[bool, str]:
-    """Grava ou remove (campo vazio) a regra de registos vencidos do menu."""
-    row = _menu_row_v1(session, menu_key)
-    if row is None:
-        return False, "Menu não encontrado."
-    try:
-        menu_config = json.loads(row.menu_config or "{}")
-    except json.JSONDecodeError:
-        return False, "A configuração do menu está inválida."
-
-    field_key = str(raw_field or "").strip().lower()
-    date_fields = {
+def _date_field_keys_v1(config: dict[str, Any]) -> set[str]:
+    return {
         str(field.get("key") or "").strip().lower()
-        for field in menu_config.get("additional_fields") or []
+        for field in config.get("additional_fields") or []
         if isinstance(field, dict) and str(field.get("field_type") or "").strip().lower() == "date"
     }
-    if field_key and field_key not in date_fields:
-        return False, "Escolha um campo de data deste processo."
-    if field_key:
-        menu_config[EXPIRY_FIELD_KEY] = field_key
-    else:
-        menu_config.pop(EXPIRY_FIELD_KEY, None)
 
-    row.menu_config = json.dumps(menu_config, ensure_ascii=False)
+
+def update_sidebar_menu_expiry_field_v1(session: Any, menu_key: str, raw_field: Any) -> tuple[bool, str]:
+    """Grava ou remove (campo vazio) a regra de registos vencidos em todas as linhas do menu."""
+    rows = _menu_configs_v1(session, menu_key)
+    if not rows:
+        return False, "Menu não encontrado."
+    field_key = str(raw_field or "").strip().lower()
+    if field_key and not any(field_key in _date_field_keys_v1(config) for _row, config in rows):
+        return False, "Escolha um campo de data deste processo."
+    for row, config in rows:
+        if field_key and field_key in _date_field_keys_v1(config):
+            config[EXPIRY_FIELD_KEY] = field_key
+        else:
+            config.pop(EXPIRY_FIELD_KEY, None)
+        row.menu_config = json.dumps(config, ensure_ascii=False)
     session.commit()
     return True, ""

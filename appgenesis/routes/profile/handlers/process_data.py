@@ -631,7 +631,7 @@ def _save_entity_process_record(
                 record_id=record_id,
                 values=values,
                 # Vencido: o "inativo" vem da data, não se grava.
-                state=None if (stored_record or {}).get("expired") else new_state,
+                state=None if (stored_record or {}).get("expired") and new_state == "inativo" else new_state,
             )
         if not changed:
             return _redirect(profile_error="Registo não encontrado.")
