@@ -1266,7 +1266,7 @@ function appendDynamicProcessListCellV1(trEl, row, column, layoutConfig) {
   trEl.appendChild(tdEl);
 }
 
-function createDynamicProcessListActionsCellV2(row, sectionFields, layoutConfig) {
+function createDynamicProcessListActionsCellV3(row, sectionFields, layoutConfig) {
   const rowRecordId = String(row && row.record_id || "").trim();
   const actionsCellEl = document.createElement("td");
   actionsCellEl.className = "admin-col-actions-v1";
@@ -1441,7 +1441,7 @@ function renderDynamicProcessListTableCardV1(options) {
     });
 
     trEl.appendChild(
-      createDynamicProcessListActionsCellV2(row, sectionFields, layoutConfig)
+      createDynamicProcessListActionsCellV3(row, sectionFields, layoutConfig)
     );
     // Clicar na linha abre a edicao do registo (botoes e campos dentro da linha mantem a sua acao).
     const rowRecordKey = String(row && row.record_id || "").trim();
