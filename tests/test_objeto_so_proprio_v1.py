@@ -185,7 +185,7 @@ def test_browser_respeita_bloqueios():
     body = lists[start : lists.index("\n}\n", start)]
     assert "savedValues[fieldKey]" in body and "currentValues[fieldKey]" in body
     assert 'contains("process-field-object-readonly-v1")' in body
-    start = lists.index("function openDynamicProcessCreateInlineV1(")
+    start = lists.index("function openDynamicProcessCreateInlineV2(")
     assert "applyOwnReadonlyFieldsV2(dynamicProcessEditFormEl, null)" in lists[start : lists.index("\n}\n", start)]
 
 
@@ -227,3 +227,13 @@ def test_servidor_recusa_alterar_inativar_e_eliminar_registo_de_outro(monkeypatc
         saved, location = _save(monkeypatch, levels=LEADER, others=[], action=action, locked=True,
                                 stored={"custom_resumo": "Aula"}, submitted={"custom_resumo": "Outra"})
         assert "profile_error" in location and saved == {}
+
+
+def test_browser_fecha_o_registo_de_outro():
+    lists = (ROOT / "static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
+    cell = lists.split("function createDynamicProcessListActionsCellV5(", 1)[1].split("\nfunction ", 1)[0]
+    assert cell.count("!row.row_read_only") == 2
+    form = lists.split("function populateDynamicProcessListFormV3(", 1)[1].split("\nfunction ", 1)[0]
+    assert "dynamicProcessSubmitBtnEl.hidden = Boolean(row && row.row_read_only" in form
+    create = lists.split("function openDynamicProcessCreateInlineV2(", 1)[1].split("\nfunction ", 1)[0]
+    assert "applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, false)" in create

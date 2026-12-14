@@ -493,7 +493,7 @@ function populateDynamicProcessListFormV3(sectionFields, row, layoutConfig, opti
 }
 
 // Abre o formulario de criacao logo abaixo do cabecalho da lista (topo do corpo da tabela).
-function openDynamicProcessCreateInlineV1(sectionFields, layoutConfig, bodyEl) {
+function openDynamicProcessCreateInlineV2(sectionFields, layoutConfig, bodyEl) {
   if (!dynamicProcessEditFormEl || !bodyEl) {
     return;
   }
