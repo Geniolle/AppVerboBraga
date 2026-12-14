@@ -838,6 +838,10 @@ function renderDynamicProcessQuantityGroups(
 
           const itemGridEl = document.createElement("div");
           itemGridEl.className = "grid settings-general-grid";
+          // Campos do mesmo item lado a lado (ex.: Departamento e Cargo).
+          if (rule.repeatedFieldKeys.length > 1) {
+            itemGridEl.style.gridTemplateColumns = `repeat(${rule.repeatedFieldKeys.length}, minmax(0, 1fr))`;
+          }
 
           rule.repeatedFieldKeys.forEach((fieldKey) => {
             const fieldMeta = optionMetaByKey.get(fieldKey) || {};
