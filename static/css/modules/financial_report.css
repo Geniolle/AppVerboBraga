@@ -1,0 +1,19 @@
+.financial {max-width:1080px;margin:auto;padding:clamp(16px,4vw,48px);font:16px/1.5 system-ui;color:#172f46;background:#fff}
+.financial header,.financial form {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.financial a {color:#11685e;font-weight:650}
+.financial h1 {font-size:clamp(28px,5vw,42px);letter-spacing:-.04em;margin:28px 0 8px}
+.financial h2 {font-size:21px;margin:32px 0 10px}
+.financial button,.financial select {border:1px solid #87a5a9;border-radius:8px;padding:9px;font:inherit}
+.financial button {background:#075e56;color:white;cursor:pointer}
+.financial .summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:20px 0}
+.financial article {background:#edf5f5;border-radius:14px;padding:20px;font-size:14px}
+.financial article:last-child {background:#153953;color:white}
+.financial strong {display:block;font-size:26px;margin:6px 0;overflow-wrap:anywhere}
+.financial .notice {background:#fff3dc;padding:14px;border-left:4px solid #bc6e0d}
+.financial>div {overflow:auto}
+.financial table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.financial th,.financial td {text-align:right;padding:12px;border-bottom:1px solid #dfe8eb;white-space:nowrap}
+.financial tr>:first-child {text-align:left}
+.financial thead {background:#f3f6fa}
+@media print {.financial form,.financial header a {display:none}.financial>div {overflow:visible}.financial table {font-size:10pt}.financial th,.financial td {white-space:normal;padding:4px}}
+@media screen and (max-width:640px){.financial{box-sizing:border-box;width:100%;padding:14px}.financial table{font-size:14px}.financial th,.financial td{padding:9px}.financial h2{font-size:19px}.financial header{align-items:flex-start;flex-direction:column}}
