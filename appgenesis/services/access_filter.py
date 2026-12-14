@@ -268,6 +268,73 @@ def record_scope_for_menu_v1(
     return ""
 
 
+def hidden_tab_keys_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> frozenset[str]:
+    """Abas do processo ocultas ao utilizador.
+
+    Uma aba so desaparece se todos os perfis aplicaveis com exibir a ocultarem (os perfis somam).
+    """
+    if entity_id is None or user_id is None:
+        return frozenset()
+    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    all_menus, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
+    )
+    if all_menus or (not all_profiles and not profile_keys):
+        return frozenset()
+    clean_menu_key = str(menu_key or "").strip().lower()
+    entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
+    profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
+        session,
+        context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
+    )
+    sections: dict[str, str] | None = None
+    hidden: set[str] | None = None
+    for profile_row in profile_rows:
+        if profile_row.get("status") != "ativo":
+            continue
+        if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
+            continue
+        if "exibir" not in normalize_actions(profile_row.get("authorization_level")):
+            continue
+        menu_origin = str(profile_row.get("menu_origin") or "").strip().lower()
+        all_menus_section = parse_all_menus_origin_v1(menu_origin)
+        if all_menus_section:
+            if sections is None:
+                sections = _menu_section_by_key_v1(session, entity_id)
+            if all_menus_section != sections.get(clean_menu_key, ""):
+                continue
+        elif menu_origin != clean_menu_key:
+            continue
+        tokens = str(profile_row.get("abas_ocultas") or "").lower().split(",")
+        profile_hidden = {
+            tab for menu, _, tab in (token.strip().partition(".") for token in tokens)
+            if menu == clean_menu_key and tab
+        }
+        hidden = profile_hidden if hidden is None else hidden & profile_hidden
+    return frozenset(hidden or ())
+
+
+def hide_process_tabs_v1(setting: dict[str, Any], hidden: frozenset[str]) -> None:
+    """Retira do processo as abas ocultas; a lista completa fica em _objeto_full (telas administrativas)."""
+    if not hidden:
+        return
+    full = setting.setdefault("_objeto_full", {})
+    rows = list(setting.get("process_visible_field_rows") or [])
+    full.setdefault("process_visible_field_rows", rows)
+    setting["process_visible_field_rows"] = [
+        row for row in rows if str(row.get("header_key") or "").strip().lower() not in hidden
+    ]
+    menu_config = setting.get("menu_config")
+    if isinstance(menu_config, dict) and menu_config.get("query_tabs"):
+        full.setdefault("menu_config", menu_config)
+        setting["menu_config"] = {
+            **menu_config,
+            "query_tabs": [tab for tab in menu_config["query_tabs"] if str(tab.get("key") or "") not in hidden],
+        }
+
+
 def allowed_object_fields_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> set[str] | None:

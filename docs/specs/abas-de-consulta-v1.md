@@ -13,6 +13,9 @@ Definições > configurar o menu > Campos Subsequentes > **Nova aba de consulta*
 | Colunas | nenhuma marcada = as da aba de origem |
 
 ## Comportamento
-Cartões ativos e inativos como na origem. Abrir uma linha abre o mesmo registo, com as mesmas permissões; Guardar volta à aba de consulta. Não há criar nem copiar. Quem vê o menu vê a aba; a Condição do perfil continua a limitar os registos de cada pessoa.
+Cartões ativos e inativos como na origem. Abrir uma linha abre o mesmo registo, com as mesmas permissões; Guardar volta à aba de consulta. Não há criar nem copiar. A Condição do perfil continua a limitar os registos de cada pessoa.
+
+## Ocultar abas
+Perfil de autorização > **Ocultar abas** (abas de consulta ou de dados do processo; nenhuma marcada por defeito). Uma aba só desaparece se todos os perfis do utilizador com Exibir nesse menu a ocultarem; o Owner vê tudo. Numa aba de dados oculta o servidor também recusa gravar e não envia os registos dela. Código: `hidden_tab_keys_v1` e `hide_process_tabs_v1` (`access_filter.py`).
 
 Código: `appgenesis/services/query_tabs.py`, `appendQueryTabSectionsV1` e `applyQueryTabLayoutV1`.

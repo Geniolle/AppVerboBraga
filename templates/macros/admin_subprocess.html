@@ -123,7 +123,7 @@
           {% set _selected_labels.items = _selected_labels.items + [option_label] %}
         {% endif %}
       {% endfor %}
-      <div class="admin-subprocess-multi-dropdown-v1" id="admin_subprocess_{{ field.key }}" data-multi-dropdown {% if field.depends_on_input %}data-depends-on="{{ field.depends_on_input }}" data-multi-depends{% endif %}>
+      <div class="admin-subprocess-multi-dropdown-v1" id="admin_subprocess_{{ field.key }}" data-multi-dropdown {% if field.depends_on_input %}data-depends-on="{{ field.depends_on_input }}" data-multi-depends{% endif %}{% if not field.default_all %} data-default-off{% endif %}>
         <button type="button" class="admin-subprocess-multi-trigger-v1" aria-haspopup="true" aria-expanded="false" data-multi-trigger>
           <span class="admin-subprocess-multi-summary-v1" data-multi-summary>{% if _selected_labels.items %}{{ _selected_labels.items|join(', ') }}{% else %}Selecione{% endif %}</span>
           <span class="admin-subprocess-multi-chevron-v1" aria-hidden="true">&#9662;</span>

@@ -115,6 +115,11 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
         own=submitted_form.getlist("auth_profile_objeto_proprio"),
         others=submitted_form.getlist("auth_profile_objeto_outros"),
     )
+    clean_hidden_tabs = list(dict.fromkeys(
+        str(value or "").strip().lower()
+        for value in submitted_form.getlist("auth_profile_abas_ocultas")
+        if str(value or "").strip()
+    ))
     raw_return_url = str(
         submitted_form.get("auth_profile_return_url") or ""
     ).strip()
@@ -321,6 +326,17 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
                     "Objeto de autorização inválido para o cabeçalho escolhido.",
                     is_error=True,
                 )
+        if clean_hidden_tabs and not keep_stored_origin:
+            from appgenesis.services.profile import resolve_auth_hidden_tab_options_v1
+            _tabs_allowed = {
+                key
+                for key, _label in resolve_auth_hidden_tab_options_v1(sidebar_settings_for_origin, [clean_tab_origin])[0]
+            }
+            if any(value not in _tabs_allowed for value in clean_hidden_tabs):
+                return _redirect_with_profile_feedback(
+                    "Aba a ocultar inválida para o menu escolhido.",
+                    is_error=True,
+                )
         if clean_condicao not in {"todos_registos", "registo_utilizador"}:
             return _redirect_with_profile_feedback(
                 "Condição inválida.",
@@ -343,6 +359,7 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
                 "authorization_level": clean_authorization_level,
                 "condicao": clean_condicao,
                 "objeto": clean_objeto,
+                "abas_ocultas": ",".join(clean_hidden_tabs),
                 "dynamic_values": dynamic_field_values,
             },
             context={

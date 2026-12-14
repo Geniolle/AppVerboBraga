@@ -622,7 +622,16 @@ def resolve_active_tab_options_v1(
         if parse_all_menus_origin_v1(menu_key):
             continue
         tabs = resolve_process_tabs_v1(menu_key, sidebar_menu_settings or [])
+        # Aba de consulta nao e um Cabecalho: nao tem campos e deixaria o Objeto vazio (acesso total).
+        query_keys = {
+            str(tab.get("key") or "")
+            for row in (sidebar_menu_settings or [])
+            if str(row.get("key") or "").strip().lower() == menu_key
+            for tab in (row.get("menu_config") or {}).get("query_tabs") or []
+        }
         for tab in tabs:
+            if tab.key in query_keys:
+                continue
             options.append(
                 {
                     "value": f"{menu_key}:{tab.key}",
@@ -682,6 +691,27 @@ def resolve_auth_object_options_v1(
                 seen.add(value)
                 options.append((value, "Estado"))
     return options, groups
+
+
+def resolve_auth_hidden_tab_options_v1(
+    sidebar_menu_settings: list[dict[str, Any]] | None,
+    tab_values: list[str],
+) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Abas que um perfil pode ocultar: todas as do processo, seja qual for o Cabecalho escolhido."""
+    from appgenesis.services.process_tabs import resolve_process_tabs_v1
+
+    options: dict[str, str] = {}
+    groups: list[tuple[str, str]] = []
+    for tab_value in tab_values:
+        menu_key = str(tab_value or "").partition(":")[0].strip().lower()
+        for tab in resolve_process_tabs_v1(menu_key, sidebar_menu_settings or []):
+            section = str(tab.to_dict().get("dynamic_process_section") or "").strip().lower()
+            if not section or section == "__geral__":
+                continue
+            value = f"{menu_key}.{section}"
+            options[value] = tab.label
+            groups.append((value, tab_value))
+    return list(options.items()), groups
 
 
 def resolve_active_session_options_v1(

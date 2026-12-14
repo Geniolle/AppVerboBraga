@@ -370,6 +370,16 @@ AUTHORIZATION_PROFILE_TECHNICAL_FIELDS = (
         object_levels=True,
     ),
     AdminFieldConfig(
+        key="abas_ocultas",
+        label="Ocultar abas",
+        input_name="auth_profile_abas_ocultas",
+        field_type="select",
+        required=False,
+        options=(),
+        depends_on_input="auth_profile_tab_origin",
+        multiple=True,
+    ),
+    AdminFieldConfig(
         key="visibility_scope_mode",
         label="Sistema",
         input_name="auth_profile_visibility_scope_mode",
