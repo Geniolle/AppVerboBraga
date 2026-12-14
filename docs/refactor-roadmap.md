@@ -744,10 +744,10 @@ Só configuração, sem código.
 
 - Novos tipos de campo, calculados do registo, só para quem os tem no Objeto do perfil. Spec `docs/specs/campos-criado-por-em-v1.md`.
 - Staging (2026-12-14): campos criados na Agenda (15 → 17), perfil `agenda_auditoria` nas entidades 1000 e 1001, atribuído à função Administração (o Owner tem todos os perfis). Backup `appgenesis-stg-pre-criado-por-20261214-131022.sql.gz`. Validado: Admin vê (só leitura), Copiar não leva, Líder não recebe os valores. Ecrã do Owner não validado.
-- Produção: por aplicar.
+- Produção (2026-12-14, PR 854): backup `appgenesis-prod-pre-criado-por-20261214-140454.sql.gz`, `healthy`, health/login 200, 0 Traceback; campos 15 → 17, perfil `agenda_auditoria` em 1000 e 1001, atribuído à função Administração (sem utilizadores hoje). Veem os campos os 2 Owner na entidade 1000. Função Administradores do sistema (1001): por decidir. Ecrã de produção não validado.
 
 ## 2026-12-14 — Registos de outros só para consulta (Agenda)
 
 - Objeto `:c` em todos os campos passa a fechar o registo de outra pessoa: sem Editar/Eliminar/Guardar e o servidor recusa. Spec: `docs/specs/registos-de-outros-so-leitura-v1.md`.
 - Staging: backup `appgenesis-stg-pre-agenda-outros-20261214-142719.sql.gz`; perfil `agenda_user` (1000, herdado pela 1001) com 15 campos `:v`; `agenda_liderenca` (1001) com 15 campos `:c`. Validado como Líder no browser; suíte CI 1210 testes.
-- Produção: por aplicar.
+- Produção (2026-12-14, PR 856): backup `appgenesis-prod-pre-agenda-outros-20261214-144543.sql.gz`, `healthy`, health/login 200, 0 Traceback; `agenda_user` (1000) com 15 campos `:v`; `agenda_liderenca` (1001) com 15 campos `:c`; user 4 recebeu a função Administração (1001). Reporte Infantil: colaboradores deixam de ver Editar/Inativar em reportes de outros. Ecrã de produção não validado.
