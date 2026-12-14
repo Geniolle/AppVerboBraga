@@ -81,6 +81,7 @@ PROCESS_EDITOR_FORM_ACTIONS = [
     "/settings/menu/query-tab",
     "/settings/menu/list-actions",
     "/settings/menu/unique-fields",
+    "/settings/menu/expiry-field",
 ]
 
 

@@ -2256,6 +2256,27 @@
                   <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
                 </div>
               </form>
+              {% set expiry_field = (settings_edit_data.menu_config or {}).get("expiry_date_field") or "" %}
+              <form method="post" action="/settings/menu/expiry-field" class="admin-subsection">
+                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Registos vencidos</h3>
+                <p class="field-hint">Quando a data do campo escolhido for anterior a hoje, o registo passa a inativos. Sem campo escolhido não há regra.</p>
+                <label>Passar a inativos quando a data passar
+                  <select name="expiry_field_key">
+                    <option value="">Não passar</option>
+                    {% for field in pending_fields if field.field_type == "date" %}
+                    <option value="{{ field.key }}" {% if field.key == expiry_field %}selected{% endif %}>{{ field.label }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
               <form method="post" action="/settings/menu/list-actions" class="admin-subsection">
                 <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
                 <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
