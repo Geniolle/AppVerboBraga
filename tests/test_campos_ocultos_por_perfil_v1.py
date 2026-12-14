@@ -101,7 +101,7 @@ def test_lista_edita_com_todos_os_campos_incluindo_os_ocultos_por_regra():
     list_block = card[start : card.index("if (historyProcessMode) {", start)]
     # A lista junta os campos da secao (incluindo os ocultos por regra) aos campos repetidos por Multiplicar.
     assert "sectionFields: listSectionFields" in list_block
-    assert "...sectionFieldsWithRules" in list_block
+    assert "const listSectionFields = [\n      ...sectionFieldsWithRules," in card
     assert "openDynamicProcessCreateInlineV2(sectionFieldsWithRules" in list_block
     assert "      sectionFields,\n" not in list_block
 
