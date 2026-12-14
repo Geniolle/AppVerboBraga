@@ -672,4 +672,8 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 
 ### 2026-12-13 — Card de suporte no Home
 
-- Card para quem tem o menu Serviços e suporte: pedidos em aberto e "Abrir ticket" (ou "Ver tickets" para o Owner). Produção: por publicar (pede aprovação).
+- Card para quem tem o menu Serviços e suporte: pedidos em aberto e "Abrir ticket" (ou "Ver tickets" para o Owner). Produção: PR 837 (830a94d9), backup `appgenesis-prod-pre-suporte-20261213-214249.sql.gz`, health e login 200, 0 Traceback.
+
+### 2026-12-13 — Suporte: o servidor exige o menu
+
+- Abrir, responder e confirmar tickets passam a exigir o menu Serviços e suporte (dado por função); antes bastava ter sessão. Owner continua a responder e é o único a mudar o estado. Produção: por publicar.
