@@ -695,3 +695,4 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 ### 2026-12-14 — Ocultar abas no perfil de autorização
 
 - O perfil ganha **Ocultar abas** (primeiro uso: Colaborador sem "Reporte Ocorrência"). Validado no staging por HTTP (perfil do Colaborador grava a opção, lista de abas vem vazia, gravar na aba oculta é recusado, Cabeçalho sem a aba de consulta); sem validação visual. Produção desta etapa: por publicar (PR 842).
+- Produção (2026-12-14): PR 842 publicado (9a97b06d, backup `appgenesis-prod-pre-ocultar-abas-20261214-064856.sql.gz`, health e login 200, 0 Traceback). Perfil `appreporte` passa a ocultar "Reporte Ocorrência" (antes: nenhuma aba oculta; 22 perfis, só este mudou).
