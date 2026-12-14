@@ -967,11 +967,12 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         ? null
         : () => openDynamicProcessCreateInlineV1(sectionFieldsWithRules, layoutConfig, dynamicProcessActiveBodyEl)
     });
-    // Perfil "Ocultar > Registos inativos": o cartao nao aparece.
-    if (processSetting && processSetting.hide_inactive_records) {
-      if (dynamicProcessInactiveCardEl) {
-        dynamicProcessInactiveCardEl.style.display = "none";
-      }
+    // Perfil "Ocultar > Registos inativos": escondido por atributo (CSS !important), porque outros redesenhos voltam a mostrar o cartao.
+    const hideInactiveRecords = Boolean(processSetting && processSetting.hide_inactive_records);
+    if (dynamicProcessInactiveCardEl) {
+      dynamicProcessInactiveCardEl.toggleAttribute("data-hidden-by-profile-v1", hideInactiveRecords);
+    }
+    if (hideInactiveRecords) {
       return;
     }
     renderDynamicProcessListTableCardV1({

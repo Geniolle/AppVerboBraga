@@ -757,3 +757,8 @@ table tbody tr {
 .process-field-group-collapsed-v1 {
   display: none !important;
 }
+
+/* Perfil "Ocultar > Registos inativos". */
+#dynamic-process-inactive-card[data-hidden-by-profile-v1] {
+  display: none !important;
+}
