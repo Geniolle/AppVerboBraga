@@ -76,6 +76,11 @@ input.action-btn-cancel,
   font-weight: 700 !important;
 }
 
+/* O display:inline-flex acima anulava o atributo hidden (Guardar em formulario so de consulta). */
+.profile-edit-actions > button[type="submit"][hidden] {
+  display: none !important;
+}
+
 .profile-edit-actions,
 .form-action-row,
 .entity-form-actions,

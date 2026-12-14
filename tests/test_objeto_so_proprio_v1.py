@@ -237,3 +237,8 @@ def test_browser_fecha_o_registo_de_outro():
     assert "dynamicProcessSubmitBtnEl.hidden = isViewOnly" in form
     create = lists.split("function openDynamicProcessCreateInlineV2(", 1)[1].split("\nfunction ", 1)[0]
     assert "applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, false)" in create
+
+
+def test_botao_oculto_nao_e_reposto_pelo_css():
+    css = (ROOT / "static/css/new_user/08_admin_forms_buttons.css").read_text(encoding="utf-8")
+    assert '.profile-edit-actions > button[type="submit"][hidden]' in css
