@@ -65,7 +65,7 @@
       .replace(/[\u0300-\u036f]/g, "");
   }
 
-  function normalizeFieldType_v3(value) {
+  function normalizeFieldType_v4(value) {
     const cleanType = normalizeLookup_v3(value).replace(/_/g, "-");
 
     if (SUPPORTED_TYPES.has(cleanType)) {
@@ -93,7 +93,7 @@
   }
 
   function getFieldGroup_v3(fieldType) {
-    const cleanType = normalizeFieldType_v3(fieldType);
+    const cleanType = normalizeFieldType_v4(fieldType);
     return cleanType === "header" || cleanType === "group" ? cleanType : "field";
   }
 
@@ -345,7 +345,7 @@
   }
 
   function getListSourceSummary_v3(root, item) {
-    if (normalizeFieldType_v3(item.fieldType) !== "list") {
+    if (normalizeFieldType_v4(item.fieldType) !== "list") {
       return "-";
     }
 
@@ -584,7 +584,7 @@
     const items = [];
 
     for (let index = 0; index < rowsCount; index += 1) {
-      const fieldType = normalizeFieldType_v3(types[index] || "text");
+      const fieldType = normalizeFieldType_v4(types[index] || "text");
       const key = normalizeFieldKey_v3(keys[index] || labels[index] || "");
 
       if (!key && !labels[index]) {
@@ -743,7 +743,7 @@
     const explicitRawKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-key]")).trim()
       || toSafeString_v3(editingItem && editingItem.key).trim();
     const rawKey = explicitRawKey || label;
-    const selectedType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const selectedType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     const selectedStyle = selectedType === "flag" || selectedType === "list"
       ? normalizeButtonStyle_v3(getInputValue_v3(editor, "[data-additional-field-editor-button-style]"))
       : "";
@@ -973,7 +973,7 @@
 
   function applyDefaultSizeForType_v3(root) {
     const editor = getEditorRoot_v3(root);
-    const fieldType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const fieldType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     if (DEFAULT_SIZE_BY_TYPE_V3[fieldType]) {
       setInputValue_v3(editor, "[data-additional-field-editor-size]", DEFAULT_SIZE_BY_TYPE_V3[fieldType]);
     }
@@ -1190,7 +1190,7 @@
 
   function updateEditorVisibility_v3(root) {
     const editor = getEditorRoot_v3(root);
-    const selectedType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const selectedType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     const selectedStyle = normalizeButtonStyle_v3(getInputValue_v3(editor, "[data-additional-field-editor-button-style]"));
     const fieldType = effectiveFieldType_v3(selectedType, selectedStyle);
     const listSourceType = normalizeListSourceType_v4(
@@ -1464,7 +1464,7 @@
     hiddenContainer.innerHTML = "";
 
     context.items.forEach((item) => {
-      const fieldType = normalizeFieldType_v3(item.fieldType);
+      const fieldType = normalizeFieldType_v4(item.fieldType);
       const listSourceType = normalizeListSourceType_v4(item.listSourceType);
       const manualListKey = normalizeListKey_v3(item.manualListKey || item.listKey);
       const manualItemsCsv = fieldType === "list" && listSourceType === "manual"
@@ -1524,7 +1524,7 @@
   function hasEditorDraft_v4(root, manager) {
     const editor = getEditorRoot_v3(root);
     const label = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-label]")).trim();
-    const fieldType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const fieldType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     const size = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-size]")).trim();
     const listSourceType = normalizeListSourceType_v4(
       getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")

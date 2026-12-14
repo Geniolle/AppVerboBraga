@@ -1,7 +1,7 @@
 // new_user/04_dynamic_process_lists.js: Processo dinamico: historico, listas, editor de linhas.
 // Scripts classicos com escopo global partilhado; carregar pela ordem de templates/new_user.html.
 
-function renderDynamicProcessHistoryV2(menuKey, sectionKey, sectionLabel, sectionFields, recordLabels) {
+function renderDynamicProcessHistoryV3(menuKey, sectionKey, sectionLabel, sectionFields, recordLabels) {
   if (
     !dynamicProcessHistoryBlockEl ||
     !dynamicProcessHistoryTableEl ||
