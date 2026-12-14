@@ -517,6 +517,13 @@ def others_readonly_field_keys_v1(
     )
 
 
+def others_record_locked_v1(session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str) -> bool:
+    """Registos criados por outros ficam so para consulta: ha campos ":c" e nenhum alteravel nesses registos."""
+    modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) or {}
+    values = modes.values()
+    return any("creator" in item for item in values) and not any(item & {"edit", "own"} for item in values)
+
+
 def apply_record_field_locks_v1(
     session: Any, rows: list[dict[str, Any]], *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> None:
@@ -526,7 +533,10 @@ def apply_record_field_locks_v1(
     scope = {"entity_id": entity_id, "user_id": user_id, "menu_key": menu_key}
     own_keys = sorted(own_readonly_field_keys_v1(session, **scope))
     other_keys = sorted(others_readonly_field_keys_v1(session, **scope))
+    others_locked = others_record_locked_v1(session, **scope)
     for row in rows:
+        if others_locked and row.get("created_by_user_id") != user_id:
+            row["row_read_only"] = True
         keys = own_keys if row.get("created_by_user_id") == user_id else other_keys
         if keys:
             row["own_readonly_keys"] = keys

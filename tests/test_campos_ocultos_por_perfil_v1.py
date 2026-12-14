@@ -31,6 +31,7 @@ def _save(monkeypatch, *, action, levels, submitted, stored=None):
         return True
 
     monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    monkeypatch.setattr(process_data, "others_record_locked_v1", lambda *a, **k: False)
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
     monkeypatch.setattr(process_data, "others_readonly_field_keys_v1", lambda *a, **k: set())
     monkeypatch.setattr(process_data, "_logged_user_full_name_v1", lambda *a, **k: "Utilizador Atual")
@@ -99,7 +100,7 @@ def test_lista_edita_com_todos_os_campos_incluindo_os_ocultos_por_regra():
     start = card.index("closeDynamicProcessInlineFormV1();\n    // Escondido por atributo")
     list_block = card[start : card.index("if (historyProcessMode) {", start)]
     assert "sectionFields: sectionFieldsWithRules" in list_block
-    assert "openDynamicProcessCreateInlineV1(sectionFieldsWithRules" in list_block
+    assert "openDynamicProcessCreateInlineV2(sectionFieldsWithRules" in list_block
     assert "      sectionFields,\n" not in list_block
 
 

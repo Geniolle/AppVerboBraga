@@ -1004,7 +1004,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       emptyMessage: layoutConfig.emptyActiveMessage,
       onCreate: queryTab
         ? null
-        : () => openDynamicProcessCreateInlineV1(sectionFieldsWithRules, layoutConfig, dynamicProcessActiveBodyEl)
+        : () => openDynamicProcessCreateInlineV2(sectionFieldsWithRules, layoutConfig, dynamicProcessActiveBodyEl)
     });
     // Perfil "Ocultar > Registos inativos": escondido por atributo (CSS !important), porque outros redesenhos voltam a mostrar o cartao.
     const hideInactiveRecords = Boolean(processSetting && processSetting.hide_inactive_records);
