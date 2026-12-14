@@ -2168,6 +2168,10 @@
                   </div>
                   {% endfor %}
                   <div class="field">
+                    <label for="pending-initial">Valor inicial do campo que fecha</label>
+                    <input id="pending-initial" name="initial_value" maxlength="160" value="{{ pending_rule.get('initial_value', '') }}">
+                  </div>
+                  <div class="field">
                     <label for="pending-title">Título do bloco no Home</label>
                     <input id="pending-title" name="title" maxlength="160" value="{{ pending_rule.get('title', '') }}">
                   </div>

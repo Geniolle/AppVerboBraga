@@ -676,4 +676,8 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 
 ### 2026-12-13 — Suporte: o servidor exige o menu
 
-- Abrir, responder e confirmar tickets passam a exigir o menu Serviços e suporte (dado por função); antes bastava ter sessão. Owner continua a responder e é o único a mudar o estado. Produção: por publicar.
+- Abrir, responder e confirmar tickets passam a exigir o menu Serviços e suporte (dado por função); antes bastava ter sessão. Owner continua a responder e é o único a mudar o estado. Produção: PR 838 (b3fdbc95), backup `appgenesis-prod-pre-suporte-acesso-20261214-052535.sql.gz`, health e login 200, 0 Traceback.
+
+### 2026-12-14 — Pendências: valor inicial do campo que fecha
+
+- Definições > Pendências ganha "Valor inicial do campo que fecha": ao gravar um registo que abre a pendência sem esse campo, o servidor grava o valor. Configurar "Em espera" no Reporte Infantil (staging e produção) depois do deploy. Registos antigos não mudam. Produção: por publicar.

@@ -151,3 +151,20 @@ def test_home_card_de_suporte_abre_ticket_ou_ve_tickets():
     owner = _home(support_home_menu=menu, show_system_summary=True, support_is_owner=True,
                   support_open_total=3, support_owner_unread_count=1)
     assert "Ver tickets" in owner and "Por responder" in owner and "Abrir ticket" not in owner
+
+
+def test_valor_inicial_so_quando_abre_pendencia_e_sem_valor():
+    config = {"pending_rule": {**RULE, "initial_value": "Em espera"}}
+    opens, done = RULE["field_key"].lower(), RULE["done_field_key"].lower()
+
+    values = {opens: "1"}
+    pr.apply_initial_value_v1(config, values, {})
+    assert values[done] == "Em espera"
+
+    for values, stored in (({opens: "0"}, {}), ({opens: "1"}, {done: "Concluído"})):
+        pr.apply_initial_value_v1(config, values, stored)
+        assert done not in values
+
+    values = {opens: "1", done: "Em análise"}
+    pr.apply_initial_value_v1(config, values, {})
+    assert values[done] == "Em análise"

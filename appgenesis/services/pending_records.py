@@ -30,9 +30,11 @@ def normalize_pending_rule_v1(raw: Any) -> dict[str, str]:
     """Regra completa ou {} (regra incompleta não faz nada)."""
     if not isinstance(raw, dict):
         return {}
-    rule = {key: str(raw.get(key) or "").strip() for key in (*_REQUIRED, "title")}
+    rule = {key: str(raw.get(key) or "").strip() for key in (*_REQUIRED, "initial_value", "title")}
     if not all(rule[key] for key in _REQUIRED):
         return {}
+    if not rule["initial_value"]:
+        del rule["initial_value"]
     rule["field_key"] = rule["field_key"].lower()
     rule["done_field_key"] = rule["done_field_key"].lower()
     return rule
@@ -51,6 +53,18 @@ def is_record_pending_v1(rule: dict[str, str], record: dict[str, Any]) -> bool:
         _norm(values.get(rule["field_key"])) == _norm(rule["value"])
         and _norm(values.get(rule["done_field_key"])) != _norm(rule["done_value"])
     )
+
+
+def apply_initial_value_v1(
+    menu_config: Any, values: dict[str, str], stored_values: dict[str, Any]
+) -> None:
+    """Registo que abre pendência sem o campo que fecha recebe o valor inicial configurado."""
+    rule = normalize_pending_rule_v1((menu_config or {}).get(PENDING_RULE_KEY))
+    if not rule.get("initial_value") or _norm(values.get(rule["field_key"])) != _norm(rule["value"]):
+        return
+    done = rule["done_field_key"]
+    if not str(values.get(done) or stored_values.get(done) or "").strip():
+        values[done] = rule["initial_value"]
 
 
 # ###################################################################################
@@ -149,7 +163,7 @@ def update_sidebar_menu_pending_rule_v1(session: Any, menu_key: str, raw_rule: d
     except json.JSONDecodeError:
         return False, "A configuração do menu está inválida."
 
-    if not any(str(raw_rule.get(key) or "").strip() for key in (*_REQUIRED, "title")):
+    if not any(str(raw_rule.get(key) or "").strip() for key in (*_REQUIRED, "initial_value", "title")):
         menu_config.pop(PENDING_RULE_KEY, None)
     else:
         rule = normalize_pending_rule_v1(raw_rule)

@@ -24,6 +24,7 @@ from appgenesis.services.process_settings.multiply_link import (
 )
 from appgenesis.db.session import SessionLocal
 from appgenesis.models import Entity
+from appgenesis.services.pending_records import apply_initial_value_v1
 from appgenesis.services.process_records_service import (
     ENTITY_RECORD_MENU_KEYS,
     create_process_record,
@@ -541,6 +542,8 @@ def _save_entity_process_record(
         new_state = _record_state_from_status_value_v1(submitted_form.get("process_state"))
     else:
         new_state = None
+
+    apply_initial_value_v1(process_setting.get("menu_config"), values, stored_values)
 
     unique_field_keys = normalize_unique_fields_v1((process_setting.get("menu_config") or {}).get(UNIQUE_FIELDS_KEY))
 
