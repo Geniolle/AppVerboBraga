@@ -13,3 +13,9 @@ def test_entrada_no_sistema_abre_sempre_em_home():
     ]
     menus = [menu for source in sources for menu in re.findall(r"menu=[\"']?(\w+)", source)]
     assert menus and set(menus) == {"home"}
+
+
+def test_login_limpa_o_contexto_guardado_no_separador():
+    root = AUTH.parent
+    assert "sessionStorage.clear()" in (root / "static/js/login.js").read_text(encoding="utf-8")
+    assert "/static/js/login.js" in (root / "templates/login.html").read_text(encoding="utf-8")

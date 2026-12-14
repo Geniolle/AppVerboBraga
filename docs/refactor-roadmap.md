@@ -722,4 +722,4 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Servidor: com a Condição "Registo do utilizador", editar, mudar o estado ou eliminar o registo de outra pessoa é recusado (antes só a lista filtrava). Vale para todos os processos.
 - Staging: Condição "Registo do utilizador" nos perfis de Ausências (`ausensias` 1000 e 1001, `ausencias` 1001). Produção: por aplicar e publicar.
 - Produção (2026-12-14): PR 847 publicado (a67ee42d, backup `appgenesis-prod-pre-ausencias-proprio-20261214-105509.sql.gz`, health e login 200, 0 Traceback). Condição aplicada a `ausensias` (1000) e `ausencias` (1001), antes vazia; âmbito depois: 1001 com 95 utilizadores só no próprio; 1000 com 2 em todos e 2 no próprio. Ecrã de produção não validado.
-- Por corrigir: o contexto pós-gravação (sessionStorage, 120 s) também é guardado no logoff; entrar de novo logo a seguir volta à página anterior em vez do Home.
+- Corrigido (por publicar): o contexto pós-gravação (sessionStorage, 120 s) também era guardado no logoff e entrar de novo voltava à página anterior; o ecrã de login passa a limpar o `sessionStorage`.
