@@ -96,3 +96,4 @@ def apply_system_fields_v1(
                         labels[creator] = _creator_label(session, entity_id, creator)
                     values[key] = labels[creator]
             row["values"] = values
+            row["system_keys"] = list(system_types)  # a copia nao leva estes valores

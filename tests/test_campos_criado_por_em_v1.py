@@ -1,4 +1,6 @@
 # Campos "Criado por" / "Criado em": calculados do registo, so para quem os tem no Objeto.
+from pathlib import Path
+
 from appgenesis.services import access_filter as af
 from appgenesis.services import system_fields as sf
 from appgenesis.services.process_settings.normalizers import _normalize_additional_field_type
@@ -31,6 +33,8 @@ def test_com_o_campo_no_objeto_ve_o_valor_so_de_leitura(monkeypatch):
     item = setting["process_field_options"][1]
     assert item["field_type"] == "text" and item["object_readonly"] and not item["is_required"]
     assert setting["_objeto_full"]["process_field_options"] == FIELDS  # configuracao intacta
+    js = (Path(__file__).resolve().parents[1] / "static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
+    assert "copyRowWithoutSystemValuesV1(row), layoutConfig" in js  # a copia nao leva o criador
 
 
 def test_sem_atribuicao_o_campo_e_o_valor_nao_vao_para_o_browser(monkeypatch):

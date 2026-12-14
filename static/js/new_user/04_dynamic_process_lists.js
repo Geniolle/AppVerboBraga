@@ -377,6 +377,13 @@ function applyOwnReadonlyFieldsV2(formEl, row) {
   }
 }
 
+// Criado por / Criado em sao do registo original: a copia comeca sem eles.
+function copyRowWithoutSystemValuesV1(row) {
+  const values = { ...(row && row.values) };
+  ((row && row.system_keys) || []).forEach((key) => delete values[key]);
+  return { ...row, values };
+}
+
 function populateDynamicProcessListFormV2(sectionFields, row, layoutConfig, options) {
   if (!dynamicProcessEditFormEl) {
     return;
@@ -1336,7 +1343,7 @@ function createDynamicProcessListActionsCellV4(row, sectionFields, layoutConfig)
       if (!rowRecordId) {
         return;
       }
-      populateDynamicProcessListFormV2(sectionFields, row, layoutConfig, { viewOnly: false, asCopy: true });
+      populateDynamicProcessListFormV2(sectionFields, copyRowWithoutSystemValuesV1(row), layoutConfig, { viewOnly: false, asCopy: true });
       // A copia e um registo novo: nasce Ativo, mesmo que a origem esteja inativa.
       const copyStateSelectEl = dynamicProcessEditFormEl.querySelector("[name='process_state']");
       if (copyStateSelectEl) {
