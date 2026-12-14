@@ -794,3 +794,4 @@ Só configuração, sem código.
 ## 2026-12-14 — Departamentos: clicar na linha abria as Sessões
 
 - O link de edição não levava `target`, e o servidor mostrava a aba Sessões. Acrescentado na configuração do subprocesso, mais o alias da aba no JS.
+- Causa principal no servidor: para o menu `sessoes` o contexto devolvia só contas ou sessões. Corrigido; staging validado no ecrã (linha Crianças, Cancelar, aba Sessões). Produção por fazer.
