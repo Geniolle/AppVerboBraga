@@ -730,4 +730,4 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 
 ### 2026-12-14 — Fonte de lista "Departamentos do utilizador"
 
-- Nova fonte configurável para campos Lista: só os departamentos de Meus dados do utilizador (acesso a todos os menus vê todos). Spec `docs/specs/departamentos-do-utilizador-v1.md`. Staging: ligada no Organizador da Agenda. Produção: por aplicar e publicar.
+- Nova fonte configurável para campos Lista: só os departamentos de Meus dados do utilizador (acesso a todos os menus vê todos). Spec `docs/specs/departamentos-do-utilizador-v1.md`. Ligada no Organizador da Agenda em staging e em produção (PR 851, 2026-12-14). Produção: backup `appgenesis-prod-pre-organizador-20261214-121722.sql.gz`, `healthy`, health/login 200, 0 Traceback.
