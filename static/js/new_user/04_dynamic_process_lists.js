@@ -464,6 +464,10 @@ function populateDynamicProcessListFormV3(sectionFields, row, layoutConfig, opti
   applyDynamicProcessRecordMultiplyV1(values, recordHiddenTargets);
   applyConditionalProcessFieldRulesV1(dynamicProcessEditFormEl);
   applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, isViewOnly);
+  // Registo de outra pessoa (so consulta): sem Guardar.
+  if (dynamicProcessSubmitBtnEl) {
+    dynamicProcessSubmitBtnEl.hidden = Boolean(row && row.row_read_only && !(options && options.asCopy));
+  }
   // Repoe o estado de edicao do registo selecionado.
   if (dynamicProcessHistoryActionInputEl) {
     dynamicProcessHistoryActionInputEl.value = "update";
@@ -494,6 +498,9 @@ function openDynamicProcessCreateInlineV1(sectionFields, layoutConfig, bodyEl) {
     return;
   }
   dynamicProcessEditFormEl.reset();
+  if (dynamicProcessSubmitBtnEl) {
+    dynamicProcessSubmitBtnEl.hidden = false;
+  }
   applyOwnReadonlyFieldsV2(dynamicProcessEditFormEl, null);
   resetProcessRowsFieldsV1(dynamicProcessEditFormEl, {});
   applyDynamicProcessRecordMultiplyV1({});
