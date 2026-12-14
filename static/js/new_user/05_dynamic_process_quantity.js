@@ -646,6 +646,11 @@ function appendQuantityBlockInGroupV1(gridEl, blockEl, rule, optionMetaByKey) {
       blockEl.dataset.fieldGroupLabel = (optionMetaByKey.get(groupKey) || {}).label || groupKey;
     }
     gridEl.appendChild(blockEl);
+    // Estado sempre no fim: o bloco novo vai antes dele.
+    const stateFieldEl = gridEl.querySelector(":scope > [data-state-field-v1]");
+    if (stateFieldEl) {
+      gridEl.appendChild(stateFieldEl);
+    }
     return;
   }
   blockEl.dataset.fieldGroup = groupKey;
