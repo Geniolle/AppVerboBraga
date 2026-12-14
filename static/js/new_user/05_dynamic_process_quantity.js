@@ -978,6 +978,11 @@ function renderDynamicProcessQuantityGroups(
     );
     if (hasOrphanGroup) {
       applyProcessFieldGroupsV1(gridEl);
+      // Estado fica sempre no fim do formulario (o bloco acabado de criar nao o pode empurrar).
+      const stateFieldEl = gridEl.querySelector(":scope > [data-state-field-v1]");
+      if (stateFieldEl) {
+        gridEl.appendChild(stateFieldEl);
+      }
       relayoutProcessGridV1(gridEl);
     }
   });
