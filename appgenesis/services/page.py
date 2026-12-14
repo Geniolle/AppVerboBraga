@@ -19,11 +19,13 @@ from appgenesis.services.dados_organizativos import (
     load_dados_empresa_config_v1,
 )
 from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
+from appgenesis.services.contactos_view import admin_storage_key
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
     hidden_tab_keys_v1,
     hide_process_tabs_v1,
     HIDDEN_INACTIVE_RECORDS_KEY_V1,
+    sees_all_menus_v1,
     object_field_modes_v1,
     apply_record_field_locks_v1,
     apply_access_filter_to_menu_keys_v1,
@@ -123,6 +125,19 @@ def _active_department_options_v1(session: Session, entity_id: int | None) -> li
     ]
 
 
+def _user_department_options_v1(
+    options: list[dict[str, str]], own_values: dict[str, str], *, sees_all: bool
+) -> list[dict[str, str]]:
+    """Fonte "Departamentos do utilizador": os de Meus dados; quem ve todos os menus ve todos."""
+    if sees_all:
+        return options
+    # O administrador atribui o departamento em Contactos (chave propria); senao vale o de Meus dados.
+    values = own_values or {}
+    stored = values.get(admin_storage_key("custom_departamento")) or values.get("custom_departamento")
+    own = {name.strip().casefold() for name in str(stored or "").split(",")}
+    return [option for option in options if option["value"].casefold() in own]
+
+
 def _record_value_options_v1(
     session: Session,
     entity_id: int,
@@ -169,6 +184,7 @@ def _decorate_sidebar_list_field_options_v1(
     department_options: list[dict[str, str]] | None = None,
     session: Session | None = None,
     own_record_values: dict[str, str] | None = None,
+    user_department_options: list[dict[str, str]] | None = None,
 ) -> None:
     for sidebar_item in sidebar_menu_settings:
         if not isinstance(sidebar_item, dict):
@@ -225,6 +241,7 @@ def _decorate_sidebar_list_field_options_v1(
                         menu_process_history_map=menu_process_history_map,
                         department_options=department_options,
                         own_record_values=own_record_values,
+                        user_department_options=user_department_options,
                     )
                     field_definition["resolved_list_options"] = [
                         dict(option)
@@ -483,12 +500,18 @@ def _resolve_actor_menu_process_maps(
             menu_history_rows = parse_menu_process_records(actor_profile_fields.get(history_storage_key))
             if menu_history_rows:
                 menu_process_history_map[menu_key] = menu_history_rows
+    department_options = _active_department_options_v1(session, selected_entity_id)
     _decorate_sidebar_list_field_options_v1(
         sidebar_menu_settings=sidebar_menu_settings,
         visible_sidebar_menu_keys=set(visible_sidebar_menu_keys),
         menu_process_history_map=menu_process_history_map,
         selected_entity_id=selected_entity_id,
-        department_options=_active_department_options_v1(session, selected_entity_id),
+        department_options=department_options,
+        user_department_options=_user_department_options_v1(
+            department_options,
+            actor_profile_fields,
+            sees_all=sees_all_menus_v1(session, entity_id=selected_entity_id, user_id=actor_user_id),
+        ),
         session=session,
         own_record_values=actor_profile_fields,
     )

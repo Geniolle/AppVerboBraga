@@ -116,9 +116,9 @@
     return clean === "active_sessions" || clean === "automatic_sessions";
   }
 
-  function normalizeListSourceType_v3(value) {
+  function normalizeListSourceType_v4(value) {
     const clean = normalizeLookup_v3(value);
-    if (clean === "automatic" || clean === "field_list" || clean === "active_menus" || clean === "active_sessions" || clean === "automatic_sessions" || clean === "active_departments" || clean === "profile_menu_tabs") return clean;
+    if (clean === "automatic" || clean === "field_list" || clean === "active_menus" || clean === "active_sessions" || clean === "automatic_sessions" || clean === "active_departments" || clean === "user_departments" || clean === "profile_menu_tabs") return clean;
     return "manual";
   }
 
@@ -347,7 +347,7 @@
       return "-";
     }
 
-    const listSourceType = normalizeListSourceType_v3(item.listSourceType);
+    const listSourceType = normalizeListSourceType_v4(item.listSourceType);
 
     if (listSourceType === "active_menus") {
       return "Menus ativos";
@@ -363,6 +363,10 @@
 
     if (listSourceType === "active_departments") {
       return "Departamentos ativos";
+    }
+
+    if (listSourceType === "user_departments") {
+      return "Departamentos do utilizador";
     }
 
     if (listSourceType === "profile_menu_tabs") {
@@ -404,7 +408,7 @@
     const editor = getEditorRoot_v3(root);
 
     // Fonte "Sessoes ativas" usa Sessao/Menu proprios (refreshSessionSource_v3), com os valores gravados.
-    if (isSessionListSource_v3(normalizeListSourceType_v3(getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")))) {
+    if (isSessionListSource_v3(normalizeListSourceType_v4(getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")))) {
       refreshSessionSource_v3(root, selectedValues || {
         processKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-process-key]"),
         sectionKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-section-key]")
@@ -463,7 +467,7 @@
     }
 
     if (fieldSelect && typeof resolver.getProcessSourceFieldOptions_v1 === "function") {
-      const currentListSourceType = normalizeListSourceType_v3(
+      const currentListSourceType = normalizeListSourceType_v4(
         getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
       );
       let rawFieldOptions = resolver
@@ -589,7 +593,7 @@
       const automaticSourceSectionKey = normalizeLookup_v3(automaticSourceSectionKeys[index]);
       const automaticSourceFieldKey = normalizeLookup_v3(automaticSourceFieldKeys[index]);
       const listSourceType = fieldType === "list"
-        ? normalizeListSourceType_v3(
+        ? normalizeListSourceType_v4(
             listSourceTypes[index] ||
             (automaticSourceProcessKey || automaticSourceSectionKey || automaticSourceFieldKey
               ? "automatic"
@@ -746,7 +750,7 @@
       ? selectedStyle
       : (selectedType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(selectedStyle) ? selectedStyle : "");
     const key = normalizeFieldKey_v3(rawKey);
-    const listSourceType = normalizeListSourceType_v3(
+    const listSourceType = normalizeListSourceType_v4(
       getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
     );
     const manualItemsRaw = toSafeString_v3(
@@ -920,11 +924,11 @@
       return { valid: false, message: "Informe a chave do campo." };
     }
 
-    if (item.fieldType === "list" && normalizeListSourceType_v3(item.listSourceType) === "manual" && !item.manualListItemsCsv && !item.manualListKey) {
+    if (item.fieldType === "list" && normalizeListSourceType_v4(item.listSourceType) === "manual" && !item.manualListItemsCsv && !item.manualListKey) {
       return { valid: false, message: "Selecione o Nome da Lista ou informe pelo menos uma opção da lista manual." };
     }
 
-    if (item.fieldType === "list" && normalizeListSourceType_v3(item.listSourceType) === "automatic") {
+    if (item.fieldType === "list" && normalizeListSourceType_v4(item.listSourceType) === "automatic") {
       if (!item.automaticSourceProcessKey) {
         return { valid: false, message: "Selecione o processo de origem da lista." };
       }
@@ -936,7 +940,7 @@
       }
     }
 
-    if (item.fieldType === "list" && normalizeListSourceType_v3(item.listSourceType) === "field_list") {
+    if (item.fieldType === "list" && normalizeListSourceType_v4(item.listSourceType) === "field_list") {
       if (!item.automaticSourceProcessKey) {
         return { valid: false, message: "Selecione o processo de origem do campo de lista." };
       }
@@ -1147,7 +1151,7 @@
       }
 
       const editor = getSourceScope_v3(root);
-      const sourceType = normalizeListSourceType_v3(
+      const sourceType = normalizeListSourceType_v4(
         getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
       );
       if (!isSessionListSource_v3(sourceType)) {
@@ -1187,7 +1191,7 @@
     const selectedType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     const selectedStyle = normalizeButtonStyle_v3(getInputValue_v3(editor, "[data-additional-field-editor-button-style]"));
     const fieldType = effectiveFieldType_v3(selectedType, selectedStyle);
-    const listSourceType = normalizeListSourceType_v3(
+    const listSourceType = normalizeListSourceType_v4(
       getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
     );
     const sizeWrap = editor.querySelector("[data-additional-field-size-wrap]");
@@ -1224,7 +1228,7 @@
         resetManual: true,
         resetAutomatic: false
       });
-    } else if (listSourceType === "active_menus" || listSourceType === "active_departments" || listSourceType === "profile_menu_tabs") {
+    } else if (listSourceType === "active_menus" || listSourceType === "active_departments" || listSourceType === "user_departments" || listSourceType === "profile_menu_tabs") {
       resetListSourceFields_v3(root, {
         resetSourceType: false,
         resetManual: true,
@@ -1459,7 +1463,7 @@
 
     context.items.forEach((item) => {
       const fieldType = normalizeFieldType_v3(item.fieldType);
-      const listSourceType = normalizeListSourceType_v3(item.listSourceType);
+      const listSourceType = normalizeListSourceType_v4(item.listSourceType);
       const manualListKey = normalizeListKey_v3(item.manualListKey || item.listKey);
       const manualItemsCsv = fieldType === "list" && listSourceType === "manual"
         ? toSafeString_v3(item.manualListItemsCsv || (item.manualListItems && item.manualListItems.length ? item.manualListItems.join(", ") : "")).trim()
@@ -1520,7 +1524,7 @@
     const label = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-label]")).trim();
     const fieldType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     const size = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-size]")).trim();
-    const listSourceType = normalizeListSourceType_v3(
+    const listSourceType = normalizeListSourceType_v4(
       getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
     );
     const listKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-manual-items]")).trim();

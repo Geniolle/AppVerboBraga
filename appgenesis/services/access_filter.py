@@ -94,6 +94,16 @@ def _user_functions_v1(
     return all_menus, all_profiles, profile_keys
 
 
+def sees_all_menus_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> bool:
+    """True se alguma funcao do utilizador na entidade da acesso a todos os menus."""
+    if entity_id is None or user_id is None:
+        return False
+    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    return _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
+    )[0]
+
+
 def access_filter_enabled() -> bool:
     """O filtro esta sempre ligado (mantem-se so para os pontos de chamada existentes)."""
     return True

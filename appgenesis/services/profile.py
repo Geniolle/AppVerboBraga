@@ -522,7 +522,7 @@ def serialize_menu_process_records(values: list[dict[str, Any]] | tuple[dict[str
 
 def normalize_process_list_source_type_v1(raw_value: Any) -> str:
     clean_value = str(raw_value or "").strip().lower()
-    if clean_value in {"automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "profile_menu_tabs"}:
+    if clean_value in {"automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "user_departments", "profile_menu_tabs"}:
         return clean_value
     return "manual"
 
@@ -1290,6 +1290,7 @@ def resolve_field_list_options_v1(
     current_field_values: dict[str, Any] | None = None,
     department_options: list[dict[str, str]] | None = None,
     own_record_values: dict[str, Any] | None = None,
+    user_department_options: list[dict[str, str]] | None = None,
     _visited: frozenset[tuple[str, str]] | None = None,
 ) -> list[dict[str, str]]:
     del active_entity_id
@@ -1370,6 +1371,9 @@ def resolve_field_list_options_v1(
         return _resolve_active_sidebar_sections_list_options_v1(
             sidebar_menu_settings=settings,
         )
+
+    if list_source_type == "user_departments":
+        return [dict(option) for option in (user_department_options or [])]
 
     if list_source_type == "active_departments":
         return [dict(option) for option in (department_options or [])]
