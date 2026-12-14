@@ -795,3 +795,4 @@ Só configuração, sem código.
 
 - O link de edição não levava `target`, e o servidor mostrava a aba Sessões. Acrescentado na configuração do subprocesso, mais o alias da aba no JS.
 - Causa principal no servidor: para o menu `sessoes` o contexto devolvia só contas ou sessões. Corrigido; staging validado no ecrã (linha Crianças, Cancelar, aba Sessões). Produção por fazer.
+- PR 866 em produção: backup `appgenesis-prod-pre-departamentos-20261214-195217.sql.gz`, healthy, health/login 200, 0 Traceback. Ecrã de produção não validado.
