@@ -39,3 +39,4 @@ Se o utilizador não vê o campo acionador (Objeto do perfil), vale o valor grav
 
 ## Objeto do perfil: "Só no próprio"
 No editor do perfil, cada campo tem Visualizar, Alterar e **Só no próprio** (token `menu.campo:c`): altera nos registos que o próprio criou e só visualiza nos registos de outras pessoas. Ativar/inativar um registo não depende destes campos. O Estado do registo aparece na lista do Objeto quando o processo tem estado ativo.
+- Se o registo ficar sem nenhum campo alterável, o formulário não mostra Guardar (só Cancelar).

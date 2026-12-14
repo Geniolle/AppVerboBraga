@@ -95,3 +95,5 @@ Cobrem o código, não a configuração. A configuração (perfis, regras, pend�
 ### 4. Limpeza
 
 Apagar no fim só os registos criados pelo teste (A1). Não tocar em registos que já existiam.
+
+C1 inclui: registo todo bloqueado não mostra Guardar.
