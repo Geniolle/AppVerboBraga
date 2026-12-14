@@ -55,7 +55,7 @@ def test_opcoes_do_perfil_incluem_as_abas_de_consulta():
         "menu_config": {"query_tabs": [{"key": "consulta_1", "label": "Ocorrências", "source_section": "sala"}]},
     }
     options, groups = resolve_auth_hidden_tab_options_v1([setting], ["app_reporte:sala"])
-    assert [value for value, _ in options] == ["app_reporte.sala", "app_reporte.consulta_1"]
+    assert [value for value, _ in options] == ["app_reporte.sala", "app_reporte.consulta_1", "app_reporte.__inativos"]
     assert ("app_reporte.consulta_1", "app_reporte:sala") in groups
 
 
@@ -70,3 +70,9 @@ def test_aba_de_consulta_nao_e_um_cabecalho_do_perfil():
     }
     values = [option["value"] for option in resolve_active_tab_options_v1([setting])]
     assert values == ["app_reporte:todos", "app_reporte:sala"]
+
+
+def test_registos_inativos_marca_o_processo():
+    setting = {"key": "app_reporte"}
+    af.hide_process_tabs_v1(setting, frozenset({"__inativos"}))
+    assert setting["hide_inactive_records"] is True

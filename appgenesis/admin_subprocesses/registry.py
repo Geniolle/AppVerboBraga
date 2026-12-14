@@ -371,7 +371,7 @@ AUTHORIZATION_PROFILE_TECHNICAL_FIELDS = (
     ),
     AdminFieldConfig(
         key="abas_ocultas",
-        label="Ocultar abas",
+        label="Ocultar",
         input_name="auth_profile_abas_ocultas",
         field_type="select",
         required=False,

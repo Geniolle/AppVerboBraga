@@ -268,6 +268,10 @@ def record_scope_for_menu_v1(
     return ""
 
 
+# Opcao do perfil "Ocultar" que nao e uma aba: o cartao (e os registos) inativos da lista.
+HIDDEN_INACTIVE_RECORDS_KEY_V1 = "__inativos"
+
+
 def hidden_tab_keys_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> frozenset[str]:
@@ -320,6 +324,8 @@ def hide_process_tabs_v1(setting: dict[str, Any], hidden: frozenset[str]) -> Non
     """Retira do processo as abas ocultas; a lista completa fica em _objeto_full (telas administrativas)."""
     if not hidden:
         return
+    if HIDDEN_INACTIVE_RECORDS_KEY_V1 in hidden:
+        setting["hide_inactive_records"] = True
     full = setting.setdefault("_objeto_full", {})
     rows = list(setting.get("process_visible_field_rows") or [])
     full.setdefault("process_visible_field_rows", rows)
