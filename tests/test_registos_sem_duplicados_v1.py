@@ -29,7 +29,7 @@ def _record(record_id, state="ativo", **values):
     return {"record_id": record_id, "state": state, "values": {**BASE, **values}, "created_by_user_id": 9}
 
 
-def _save(monkeypatch, *, records, submitted=None, action="create", record_id="", levels=ALL, extra=()):
+def _save(monkeypatch, *, records, submitted=None, action="create", record_id="", levels=ALL, extra=(), setting=SETTING):
     saved = {}
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
     monkeypatch.setattr(process_data, "own_readonly_field_keys_v1", lambda *a, **k: set())
@@ -51,7 +51,7 @@ def _save(monkeypatch, *, records, submitted=None, action="create", record_id=""
         submitted_form=FormData(
             [(f"process_field__{k}", v) for k, v in {**BASE, **(submitted or {})}.items()] + list(extra)
         ),
-        process_setting=SETTING,
+        process_setting=setting,
         menu_key="app_reporte",
         section_key="",
         section_field_keys=[*KEYS, "custom_status"],
@@ -125,6 +125,17 @@ def test_eliminar_nao_cria_registo(monkeypatch, deleted, outcome):
     assert saved == {} and outcome in location
 
 
+@pytest.mark.parametrize("action, off", [("update", "editar"), ("delete", "eliminar")])
+def test_acao_desligada_na_aba_do_registo_e_recusada(monkeypatch, action, off):
+    deleted = []
+    monkeypatch.setattr(process_data, "delete_process_record", lambda *a, **k: deleted.append(1) or True)
+    setting = {**SETTING, "menu_config": {**SETTING.get("menu_config", {}), "list_actions_off": {"sala": [off]}}}
+    saved, location = _save(
+        monkeypatch, records=[{**_record("1"), "section_key": "sala"}], action=action, record_id="1", setting=setting
+    )
+    assert saved == {} and deleted == [] and "profile_error" in location
+
+
 def test_regra_sem_campos_ou_sem_valores_nao_bloqueia():
     assert normalize_unique_fields_v1([" A ", "a", ""]) == ["a"]
     assert not has_duplicate_v1(["custom_data"], {}, [{"record_id": "1", "state": "ativo", "values": {}}])
@@ -133,7 +144,7 @@ def test_regra_sem_campos_ou_sem_valores_nao_bloqueia():
 def test_lista_sem_botao_de_inativar():
     lists = (ROOT / "static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
     assert "submitDynamicProcessListRecordStateV1" not in lists
-    start = lists.index("function createDynamicProcessListActionsCellV3(")
+    start = lists.index("function createDynamicProcessListActionsCellV4(")
     assert "Inativar" not in lists[start : lists.index("\n}\n", start)]
     body = lists[start : lists.index("\n}\n", start)]
     assert 'copyStateSelectEl.value = "ativo"' in body

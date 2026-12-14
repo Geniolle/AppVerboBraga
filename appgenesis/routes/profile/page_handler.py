@@ -35,6 +35,7 @@ from dataclasses import replace as _dataclass_replace
 
 from appgenesis.admin_subprocesses.service import build_admin_subprocess_state, find_admin_subprocess_row
 from appgenesis.admin_subprocesses.models import AdminSubprocessState
+from appgenesis.services.list_actions import LIST_ACTIONS, list_action_tabs_v1
 from appgenesis.services.access_actions import actions_label
 from appgenesis.services.auth_profile_entity_scope import (
     build_auth_profile_config_for_context_v1,
@@ -1584,6 +1585,12 @@ def new_user_page(
         "settings_success": settings_success or "",
         "settings_error": settings_error or "",
         "settings_edit_data": settings_edit_data,
+        "settings_list_action_tabs": (
+            list_action_tabs_v1(settings_edit_data)
+            if settings_edit_data and settings_edit_data.get("is_list_process")
+            else []
+        ),
+        "settings_list_actions": LIST_ACTIONS,
         "process_list_source_menus": process_list_source_menus_v1,
         "process_list_source_subprocess_map": process_list_source_subprocess_map_v1,
         "selected_entity_number": str(selected_entity_number) if selected_entity_number is not None else "",

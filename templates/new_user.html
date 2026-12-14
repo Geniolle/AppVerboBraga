@@ -2256,6 +2256,30 @@
                   <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
                 </div>
               </form>
+              <form method="post" action="/settings/menu/list-actions" class="admin-subsection">
+                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Ações da lista</h3>
+                <p class="field-hint">Desmarque o que não deve existir na coluna Ações de cada aba. Exibir detalhes fica sempre; o perfil continua a decidir quem usa as restantes.</p>
+                {% for tab in settings_list_action_tabs %}
+                <input type="hidden" name="tab_keys" value="{{ tab.key }}">
+                <p><strong>{{ tab.label }}</strong></p>
+                <div class="entity-config-fields-grid-v1">
+                  {% for action_key, action_label in settings_list_actions %}
+                  <label class="training-option-row">
+                    <input type="checkbox" name="actions" value="{{ tab.key }}:{{ action_key }}" {% if action_key not in tab.off %}checked{% endif %}>
+                    <span>{{ action_label }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
+                {% endfor %}
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
               {% endif %}
             </div>
           </div>
