@@ -66,14 +66,14 @@ def test_sem_restricao_devolve_none(profiles):
 def test_contactos_com_modos_so_deixa_editar_o_permitido():
     setting = {
         "key": "membresia",
-        "process_additional_fields": [],
+        "process_additional_fields": [{"key": "custom_departamento", "field_type": "list"}],
         "process_visible_field_rows": [
             {"field_key": "custom_departamento"},
             {"field_key": "custom_nome"},
         ],
     }
     modes = {"custom_departamento": frozenset({"own"})}
-    mark_contactos_readonly_fields(setting, None, modes)
+    mark_contactos_readonly_fields(setting, [{"key": "custom_morada", "field_type": "text"}], modes)
     by_key = {item["field_key"]: item for item in setting["process_visible_field_rows"]}
     assert "object_readonly" not in by_key["custom_departamento"]
     assert by_key["custom_nome"]["object_readonly"] is True

@@ -190,3 +190,16 @@ def test_open_record_reapplies_subsequent_rules_with_record_values():
     assert "applyDynamicProcessRecordMultiplyV1(values, recordHiddenTargets)" in body
     quantity_js = Path("static/js/new_user/05_dynamic_process_quantity.js").read_text(encoding="utf-8")
     assert "function applyDynamicProcessRecordMultiplyV1(recordValues, hiddenTargets)" in quantity_js
+
+
+def test_perfil_nao_torna_editaveis_os_dados_de_meus_dados():
+    fields = [*MEU_PERFIL_FIELDS[1:], {"key": "custom_departamento", "field_type": "list"}]
+    setting = {
+        "key": "membresia",
+        "process_additional_fields": fields,
+        "process_field_options": [dict(item) for item in fields],
+    }
+    modes = {"custom_morada": {"edit"}, "custom_departamento": {"own"}}
+    mark_contactos_readonly_fields(setting, MEU_PERFIL_FIELDS, modes)
+    readonly = {item["key"] for item in setting["process_field_options"] if item.get("object_readonly")}
+    assert readonly == {"custom_morada"}
