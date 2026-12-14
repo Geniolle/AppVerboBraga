@@ -783,3 +783,4 @@ Só configuração, sem código.
 ## 2026-12-14 — Sem Guardar num registo todo bloqueado
 
 - Reporte Infantil: o Colaborador via "Guardar" num registo concluído, sem nada para alterar. O botão passa a depender de haver algum campo alterável (vale para todos os processos).
+- Staging: validado no ecrã como Líder e Colaborador. Produção (PR 862): backup `appgenesis-prod-pre-guardar-20261214-172405.sql.gz`, healthy, health/login 200, 0 Traceback. Ecrã de produção não validado.
