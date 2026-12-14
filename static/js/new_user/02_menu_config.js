@@ -262,6 +262,38 @@ function buildProcessSections(setting, processValuesByField = {}) {
   return groupedSections;
 }
 
+//###################################################################################
+// ABAS DE CONSULTA (menu_config.query_tabs): mesmos registos da aba de origem, filtrados
+//###################################################################################
+function appendQueryTabSectionsV1(setting, sections) {
+  const tabs = setting && setting.menu_config && Array.isArray(setting.menu_config.query_tabs)
+    ? setting.menu_config.query_tabs
+    : [];
+  const views = [];
+  tabs.forEach((tab) => {
+    const source = sections.find((section) => String(section.key) === normalizeMenuKey(tab.source_section));
+    if (!source) {
+      return;
+    }
+    views.push({
+      ...source,
+      key: String(tab.key),
+      label: String(tab.label),
+      queryTab: {
+        sourceKey: String(source.key),
+        fieldKey: normalizeMenuKey(tab.field_key),
+        value: String(tab.value || ""),
+        columns: Array.isArray(tab.columns) ? tab.columns.map(normalizeMenuKey) : []
+      }
+    });
+  });
+  return sections.concat(views);
+}
+
+function buildProcessSectionsV2(setting, processValuesByField) {
+  return appendQueryTabSectionsV1(setting, buildProcessSections(setting, processValuesByField));
+}
+
 const menuConfig = appGenesisProcessMenuConfigBuilderV1
   ? appGenesisProcessMenuConfigBuilderV1.menuConfig
   : {};
@@ -330,7 +362,7 @@ if (
     normalizeMenuKey,
     normalizeMenuLabelPreserveCase,
     toSentenceCaseText,
-    buildProcessSections,
+    buildProcessSections: buildProcessSectionsV2,
     getDynamicProcessLayoutConfig,
     getSidebarAdminSubprocessSetting: getSidebarAdminSubprocessSettingV1,
     filterProcessExtraMenuItems: filterProcessExtraMenuItemsV1,
@@ -395,6 +427,7 @@ let dynamicProcessInlineHolderV1 = null;
 let dynamicProcessInlineSnapshotV1 = "";
 const dynamicProcessMenuKeyInputEl = document.getElementById("dynamic-process-menu-key");
 const dynamicProcessSectionKeyInputEl = document.getElementById("dynamic-process-section-key");
+const dynamicProcessViewSectionKeyInputEl = document.getElementById("dynamic-process-view-section-key");
 const dynamicProcessHistoryActionInputEl = document.getElementById("dynamic-process-history-action");
 const dynamicProcessHistoryRecordIdInputEl = document.getElementById("dynamic-process-history-record-id");
 const dynamicProcessHistoryRecordStateInputEl = document.getElementById("dynamic-process-history-record-state");

@@ -443,7 +443,10 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   const sectionLabel = selectedSection
     ? toSentenceCaseText(selectedSection.label || "Campos")
     : "Campos";
-  const layoutConfig = getDynamicProcessLayoutConfig(processSetting, menuLabel, sectionLabel);
+  const queryTab = selectedSection && selectedSection.queryTab ? selectedSection.queryTab : null;
+  const dataSectionKey = queryTab ? queryTab.sourceKey : String(selectedSection ? (selectedSection.key || "") : "");
+  const baseLayoutConfig = getDynamicProcessLayoutConfig(processSetting, menuLabel, sectionLabel);
+  const layoutConfig = queryTab ? applyQueryTabLayoutV1(baseLayoutConfig, queryTab, sectionLabel) : baseLayoutConfig;
   const listProcessLayoutMode = Boolean(layoutConfig.isListProcess);
   // Processos normais: devolve os cards que a lista escondeu.
   if (!listProcessLayoutMode) {
@@ -484,9 +487,13 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     dynamicProcessEditFormEl.dataset.menuKey = cleanMenuKey;
   }
   if (dynamicProcessSectionKeyInputEl) {
-    const resolvedSectionKey = String(selectedSection ? (selectedSection.key || "") : "");
-    dynamicProcessSectionKeyInputEl.value = resolvedSectionKey;
-    dynamicProcessSectionKeyInputEl.defaultValue = resolvedSectionKey;
+    dynamicProcessSectionKeyInputEl.value = dataSectionKey;
+    dynamicProcessSectionKeyInputEl.defaultValue = dataSectionKey;
+  }
+  if (dynamicProcessViewSectionKeyInputEl) {
+    const viewSectionKey = queryTab ? String(selectedSection.key || "") : "";
+    dynamicProcessViewSectionKeyInputEl.value = viewSectionKey;
+    dynamicProcessViewSectionKeyInputEl.defaultValue = viewSectionKey;
   }
   if (dynamicProcessHistoryActionInputEl) {
     dynamicProcessHistoryActionInputEl.value = "create";
@@ -501,7 +508,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
     dynamicProcessSubmitBtnEl.textContent = "Guardar";
   }
 
-  const selectedSectionKey = normalizeMenuKey(selectedSection ? selectedSection.key : "");
+  const selectedSectionKey = normalizeMenuKey(dataSectionKey);
   // Campos ocultos por regra ficam no formulario escondidos (ver applyProcessSubsequentVisibilityToFormV1),
   // assim o editor inline mostra-os ao mudar o gatilho sem redesenhar a lista.
   const sectionFieldsWithRules = selectedSection && Array.isArray(selectedSection.fields)
@@ -914,8 +921,8 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       if (!rowSectionKey) {
         return true;
       }
-      return rowSectionKey === String(selectedSection.key || "");
-    });
+      return rowSectionKey === dataSectionKey;
+    }).filter((item) => !queryTab || matchesQueryTabValueV1(item.values && item.values[queryTab.fieldKey], queryTab.value));
     const sortFieldKey = normalizeMenuKey(processSetting && processSetting.process_record_sort_field);
     if (sortFieldKey) {
       visibleRows.sort((left, right) => {
@@ -956,7 +963,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       layoutConfig,
       title: layoutConfig.activeTitle,
       emptyMessage: layoutConfig.emptyActiveMessage,
-      onCreate: () => openDynamicProcessCreateInlineV1(sectionFieldsWithRules, layoutConfig, dynamicProcessActiveBodyEl)
+      onCreate: queryTab
+        ? null
+        : () => openDynamicProcessCreateInlineV1(sectionFieldsWithRules, layoutConfig, dynamicProcessActiveBodyEl)
     });
     renderDynamicProcessListTableCardV1({
       cardEl: dynamicProcessInactiveCardEl,

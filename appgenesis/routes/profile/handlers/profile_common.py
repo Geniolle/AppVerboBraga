@@ -180,7 +180,10 @@ def _build_post_save_redirect_url_v6(
 
     normalized_params = dict(params)
     if hasattr(submitted_form, "get"):
-        submitted_section = str(submitted_form.get("section_key") or "").strip()
+        # Gravar numa aba de consulta volta a essa aba; o registo continua na aba de origem.
+        submitted_section = str(
+            submitted_form.get("view_section_key") or submitted_form.get("section_key") or ""
+        ).strip()
         if submitted_section:
             normalized_params.setdefault("dynamic_process_section", submitted_section)
             normalized_params.setdefault("target", "#dynamic-process-card")

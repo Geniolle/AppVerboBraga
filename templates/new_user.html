@@ -114,6 +114,7 @@
           <form id="dynamic-process-edit-form" class="profile-edit-form" method="post" action="/users/profile/process-data">
             <input id="dynamic-process-menu-key" type="hidden" name="menu_key" value="">
             <input id="dynamic-process-section-key" type="hidden" name="section_key" value="">
+            <input id="dynamic-process-view-section-key" type="hidden" name="view_section_key" value="">
             <input id="dynamic-process-history-action" type="hidden" name="history_action" value="create">
             <input id="dynamic-process-history-record-id" type="hidden" name="history_record_id" value="">
             <input id="dynamic-process-history-record-state" type="hidden" name="history_record_state" value="">
@@ -2181,6 +2182,59 @@
                   <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
                 </div>
               </form>
+              {% for tab in ((settings_edit_data.menu_config or {}).get("query_tabs") or []) + [{}] %}
+              {% set tab_id = tab.get("key") or "nova" %}
+              <form method="post" action="/settings/menu/query-tab" class="admin-subsection">
+                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+                <input type="hidden" name="tab_key" value="{{ tab.get('key', '') }}">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>{% if tab %}Aba de consulta: {{ tab.label }}{% else %}Nova aba de consulta{% endif %}</h3>
+                <p class="field-hint">Mostra os registos da aba de origem que cumprem a condição, sem os duplicar.{% if tab %} Deixe o nome vazio para remover a aba.{% endif %}</p>
+                <div class="entity-config-fields-grid-v1">
+                  <div class="field">
+                    <label for="query-label-{{ tab_id }}">Nome da aba</label>
+                    <input id="query-label-{{ tab_id }}" name="label" maxlength="80" value="{{ tab.get('label', '') }}">
+                  </div>
+                  <div class="field">
+                    <label for="query-source-{{ tab_id }}">Aba de origem</label>
+                    <select id="query-source-{{ tab_id }}" name="source_section">
+                      <option value="">Selecione</option>
+                      {% for field in pending_fields if field.field_type == "header" %}
+                      <option value="{{ field.key }}" {% if tab.get("source_section") == field.key %}selected{% endif %}>{{ field.label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="query-field-{{ tab_id }}">Campo da condição</label>
+                    <select id="query-field-{{ tab_id }}" name="field_key">
+                      <option value="">Selecione</option>
+                      {% for field in pending_fields if field.field_type not in ("header", "group") %}
+                      <option value="{{ field.key }}" {% if tab.get("field_key") == field.key %}selected{% endif %}>{{ field.label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="query-value-{{ tab_id }}">Valor</label>
+                    <input id="query-value-{{ tab_id }}" name="value" maxlength="160" value="{{ tab.get('value', '') }}">
+                  </div>
+                </div>
+                <p class="field-hint">Colunas da lista (nenhuma marcada = as da aba de origem).</p>
+                <div class="entity-config-fields-grid-v1">
+                  {% for field in pending_fields if field.field_type not in ("header", "group") %}
+                  <label class="training-option-row">
+                    <input type="checkbox" name="columns" value="{{ field.key }}" {% if field.key in (tab.get("columns") or []) %}checked{% endif %}>
+                    <span>{{ field.label }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
+              {% endfor %}
               {% set unique_fields = (settings_edit_data.menu_config or {}).get("unique_fields") or [] %}
               <form method="post" action="/settings/menu/unique-fields" class="admin-subsection">
                 <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">

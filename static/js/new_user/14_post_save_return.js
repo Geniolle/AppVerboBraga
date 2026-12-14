@@ -1368,6 +1368,8 @@
 
     const sectionKey = normalizeReturnUrlKeyV6(
       getFormValueReturnUrlV6(form, [
+        // Aba de consulta: voltar a ela e nao a aba de origem do registo.
+        "view_section_key",
         "section_key",
         "dynamic_process_section",
         "process_section",
