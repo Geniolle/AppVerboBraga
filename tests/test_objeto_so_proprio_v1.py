@@ -106,6 +106,7 @@ class _Session:
 
 def _save(monkeypatch, *, levels, others, stored, submitted, action="update", creator=9):
     captured = {}
+    monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
     monkeypatch.setattr(process_data, "own_readonly_field_keys_v1", lambda *a, **k: set())
     monkeypatch.setattr(process_data, "others_readonly_field_keys_v1", lambda *a, **k: set(others))
