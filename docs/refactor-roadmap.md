@@ -680,4 +680,8 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 
 ### 2026-12-14 — Pendências: valor inicial do campo que fecha
 
-- Definições > Pendências ganha "Valor inicial do campo que fecha": ao gravar um registo que abre a pendência sem esse campo, o servidor grava o valor. Configurar "Em espera" no Reporte Infantil (staging e produção) depois do deploy. Registos antigos não mudam. Produção: por publicar.
+- Definições > Pendências ganha "Valor inicial do campo que fecha": ao gravar um registo que abre a pendência sem esse campo, o servidor grava o valor. Configurar "Em espera" no Reporte Infantil (staging e produção) depois do deploy. Registos antigos não mudam. Staging: verificado (Colaborador grava com incidente, Status "Em espera"). Produção: PR 839 (816997f3), backup `appgenesis-prod-pre-valor-inicial-20261214-053052.sql.gz`, health e login 200, 0 Traceback; `pending_rule` do `app_reporte` ganhou `initial_value` = Em espera (1 regra antes e depois).
+
+### 2026-12-14 — Guardar fecha o registo aberto pelo sino ou pelo Home
+
+- `open_record` sai do endereço quando é lido; antes, a página voltava ao mesmo endereço depois de Guardar e reabria o detalhe. Produção: por publicar.

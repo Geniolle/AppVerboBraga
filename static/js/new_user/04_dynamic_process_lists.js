@@ -1468,7 +1468,18 @@ function renderDynamicProcessListTableCardV1(options) {
 //###################################################################################
 // (X) ABRIR UM REGISTO PELO ENDERECO (botao "Abrir" das pendencias do Home)
 //###################################################################################
-let pendingOpenRecordIdV1 = new URLSearchParams(window.location.search).get("open_record") || "";
+// O pedido vale uma vez: sai do endereco para que Guardar nao volte a abrir o registo.
+function takeOpenRecordParamV1() {
+  const url = new URL(window.location.href);
+  const recordId = url.searchParams.get("open_record") || "";
+  if (recordId) {
+    url.searchParams.delete("open_record");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }
+  return recordId;
+}
+
+let pendingOpenRecordIdV1 = takeOpenRecordParamV1();
 
 function openRequestedProcessRecordV1(bodyEl) {
   if (!pendingOpenRecordIdV1 || !bodyEl || !bodyEl.__processListRowMap) {
