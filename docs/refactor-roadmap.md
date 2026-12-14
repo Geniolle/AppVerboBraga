@@ -764,3 +764,10 @@ Só configuração, sem código.
 - Regra "Registos vencidos" ligada na Agenda com "Data do agendamento" (configuração, sem código). Eventos de vários dias passam a inativos no dia seguinte ao início.
 - Staging: backup `appgenesis-stg-pre-agenda-vencidos-20261214-152851.sql.gz`; validado no ecrã.
 - Produção: backup `appgenesis-prod-pre-agenda-vencidos-20261214-153721.sql.gz`, health 200, 0 Traceback; 3 agendamentos, 3 passaram a inativos. Ecrã de produção não validado.
+
+## 2026-12-14 — Agenda: campo Estado ativo
+
+- `process_list_config.state_enabled` e `process_record_state_enabled` ligados na Agenda (configuração, sem código). Lista e formulário mostram Estado.
+- Não há opção em Definições para ligar o Estado; foi por script.
+- Staging: backup `appgenesis-stg-pre-agenda-estado-20261214-154646.sql.gz`; validado como Admin.
+- Produção: backup `appgenesis-prod-pre-agenda-estado-20261214-154809.sql.gz`, health 200, 0 Traceback. Ecrã de produção não validado.
