@@ -31,3 +31,4 @@ def test_ecra_guarda_o_valor_gravado():
     js = (Path(__file__).resolve().parents[1] / "static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
     assert "applyUserDepartmentValueV1(selectEl, editDefaultValue)" in js
     assert "selectEl.add(new Option(value, value, true, true))" in js
+    assert "options[1].defaultSelected = true" in js  # sobrevive ao reset() do formulario

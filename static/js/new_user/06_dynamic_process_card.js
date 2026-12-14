@@ -9,7 +9,7 @@ function applyUserDepartmentValueV1(selectEl, savedValue) {
   if (value && !Array.from(selectEl.options).some((option) => option.value === value)) {
     selectEl.add(new Option(value, value, true, true));
   } else if (!value && selectEl.options.length === 2) {
-    selectEl.options[1].selected = true;
+    selectEl.options[1].defaultSelected = true;
   }
 }
 
