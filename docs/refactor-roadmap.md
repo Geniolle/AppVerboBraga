@@ -801,3 +801,11 @@ Só configuração, sem código.
 
 - Grilling: bloco único, manual, lista em pares. Servidor: `contactos_view.py` (`quantity__membresia__`). Testes: `tests/test_contactos_multiplicar_v1.py`.
 - Configuração no staging por validar no ecrã; produção por fazer.
+
+## 2026-12-14 — Contactos: Departamento + Cargo em Multiplicar (produção)
+
+- Código: PR 868 (merge `3f2db41e`), deploy prod com backup `appgenesis-prod-pre-multiplicar-20261214-212926.sql.gz`; health 200, login 200, 0 Traceback.
+- Config prod (entidade 1): `membresia` com regra `departamento_cargo` (Multiplicar), Ocupação = Multiplicar em `custom_departamento` e `custom_funcao`.
+- Dados prod: 1 membro com `contactos__departamento`/`contactos__funcao` antes; migrado para `quantity__membresia__departamento_cargo` (1 item). Valores antigos mantidos.
+- Pendente: coluna Departamento na lista (não aparece; ver depuração em `resolveDynamicProcessListColumnsV2`).
+
