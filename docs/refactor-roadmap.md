@@ -694,4 +694,4 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 
 ### 2026-12-14 — Ocultar abas no perfil de autorização
 
-- O perfil ganha **Ocultar abas** (primeiro uso: Colaborador sem "Reporte Ocorrência"). Produção desta etapa: por publicar.
+- O perfil ganha **Ocultar abas** (primeiro uso: Colaborador sem "Reporte Ocorrência"). Validado no staging por HTTP (perfil do Colaborador grava a opção, lista de abas vem vazia, gravar na aba oculta é recusado, Cabeçalho sem a aba de consulta); sem validação visual. Produção desta etapa: por publicar (PR 842).
