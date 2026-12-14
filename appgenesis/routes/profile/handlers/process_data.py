@@ -310,6 +310,17 @@ def _save_entity_process_record(
     user_id: int,
 ) -> RedirectResponse:
     """Criar, editar, mudar estado ou eliminar um registo de processo partilhado por entidade."""
+    # Acao desligada no processo: a aba do registo manda, mesmo que o pedido indique outra.
+    list_action = {"delete": "eliminar", "update": "editar"}.get(history_action)
+    if list_action and record_id:
+        record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+        if record and list_action in disabled_list_actions_v1(process_setting.get("menu_config"), record.get("section_key")):
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(
+                    submitted_form, menu=menu_key, profile_error="Ação desligada neste processo."
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
     # Eliminar nao le campos do formulario; a permissao "eliminar" e validada na rota.
     if history_action == "delete":
         # Contactos nao tem linhas em process_records: o servico devolve False.
@@ -339,13 +350,6 @@ def _save_entity_process_record(
     if history_action in {"update", "toggle_status"} and record_id:
         stored_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
         stored_values = (stored_record or {}).get("values") or {}
-    # A aba do registo manda, mesmo que o pedido indique outra.
-    if (
-        history_action == "update"
-        and stored_record
-        and "editar" in disabled_list_actions_v1(process_setting.get("menu_config"), stored_record.get("section_key"))
-    ):
-        return _redirect(profile_error="Ação desligada neste processo.")
     # Perfil ":p": no proprio registo estes campos so se visualizam (o servidor mantem o gravado).
     if stored_record and stored_record.get("created_by_user_id") == user_id:
         readonly_object_keys |= set(own_readonly_field_keys_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key))

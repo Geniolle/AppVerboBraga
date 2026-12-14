@@ -29,7 +29,7 @@ def _record(record_id, state="ativo", **values):
     return {"record_id": record_id, "state": state, "values": {**BASE, **values}, "created_by_user_id": 9}
 
 
-def _save(monkeypatch, *, records, submitted=None, action="create", record_id="", levels=ALL, extra=()):
+def _save(monkeypatch, *, records, submitted=None, action="create", record_id="", levels=ALL, extra=(), setting=SETTING):
     saved = {}
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
     monkeypatch.setattr(process_data, "own_readonly_field_keys_v1", lambda *a, **k: set())
@@ -51,7 +51,7 @@ def _save(monkeypatch, *, records, submitted=None, action="create", record_id=""
         submitted_form=FormData(
             [(f"process_field__{k}", v) for k, v in {**BASE, **(submitted or {})}.items()] + list(extra)
         ),
-        process_setting=SETTING,
+        process_setting=setting,
         menu_key="app_reporte",
         section_key="",
         section_field_keys=[*KEYS, "custom_status"],
@@ -123,6 +123,17 @@ def test_eliminar_nao_cria_registo(monkeypatch, deleted, outcome):
     monkeypatch.setattr(process_data, "delete_process_record", lambda *a, **k: deleted)
     saved, location = _save(monkeypatch, records=[], action="delete", record_id="1")
     assert saved == {} and outcome in location
+
+
+@pytest.mark.parametrize("action, off", [("update", "editar"), ("delete", "eliminar")])
+def test_acao_desligada_na_aba_do_registo_e_recusada(monkeypatch, action, off):
+    deleted = []
+    monkeypatch.setattr(process_data, "delete_process_record", lambda *a, **k: deleted.append(1) or True)
+    setting = {**SETTING, "menu_config": {**SETTING.get("menu_config", {}), "list_actions_off": {"sala": [off]}}}
+    saved, location = _save(
+        monkeypatch, records=[{**_record("1"), "section_key": "sala"}], action=action, record_id="1", setting=setting
+    )
+    assert saved == {} and deleted == [] and "profile_error" in location
 
 
 def test_regra_sem_campos_ou_sem_valores_nao_bloqueia():

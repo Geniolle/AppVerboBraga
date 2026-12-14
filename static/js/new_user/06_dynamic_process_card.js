@@ -450,7 +450,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   const listActionsOff = (processSetting && processSetting.menu_config && processSetting.menu_config.list_actions_off) || {};
   const layoutConfig = {
     ...viewLayoutConfig,
-    actionsOff: listActionsOff[String(selectedSection ? (selectedSection.key || "") : "") || "__geral__"] || []
+    // Aba de consulta herda o que esta desligado na aba de origem (o servidor recusa pelas duas).
+    actionsOff: [dataSectionKey, String(selectedSection ? (selectedSection.key || "") : "")]
+      .flatMap((key) => listActionsOff[key || "__geral__"] || [])
   };
   const listProcessLayoutMode = Boolean(layoutConfig.isListProcess);
   // Processos normais: devolve os cards que a lista escondeu.
