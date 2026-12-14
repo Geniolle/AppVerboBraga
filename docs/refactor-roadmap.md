@@ -543,3 +543,11 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 | 29 | Dados em prd (pedido do utilizador): Ensaio com estado na lista (`process_list_config.state_enabled = true`): aparece a coluna Estado, ativar/inativar, e Eliminar só nos inativos. Ordem dos campos e tamanhos ainda por fazer | (este PR, só registo) | ensaio com `resolve_dynamic_process_layout_config` (state_enabled true) antes de gravar | prd: coluna Estado (Ativo) visível na lista. Backup `appgenesis-prod-pre-ensaio-estado-*.sql.gz` | concluída |
 | 30 | Dados em prd (pedido do utilizador): perfil de autorização `ensaio` (1001) passa de `v2:exibir,editar,criar` a `v2:exibir,editar,criar,eliminar`, para o ícone Eliminar aparecer nos ensaios inativos (usado pela função Louvor Básico e Dados Básicos) | (este PR, só registo) | ensaio em transação no servidor (rollback) antes de gravar | prd: Eliminar (ícone de lixo) visível no menu de ações dos ensaios inativos (verificado no ecrã). Backup `appgenesis-prod-pre-perfil-ensaio-eliminar-*.sql.gz` | concluída |
 | 31 | Dados em prd (pedido do utilizador): Músicas > Url (`custom_url`) recebe `"open_link": true` na `menu_config` de `musicas` (entidade 1): ícone ao lado do campo que abre o link escrito (código no PR #538) | (este PR, só registo) | `musicas` com `custom_url` `open_link` true antes de gravar (backup `appgenesis-prod-pre-open-link-20261202-100103.sql.gz`) | prd: ícone de link ao lado do campo Url no formulário de Música, para utilizadores que veem o campo (Objeto) | Sim | concluída |
+
+## 2026-12-14 — Contactos: Departamento + Cargo em Multiplicar (produção)
+
+- Código: PR 868 (merge `3f2db41e`), deploy prod com backup `appgenesis-prod-pre-multiplicar-20261214-212926.sql.gz`; health 200, login 200, 0 Traceback.
+- Config prod (entidade 1): `membresia` com regra `departamento_cargo` (Multiplicar), Ocupação = Multiplicar em `custom_departamento` e `custom_funcao`.
+- Dados prod: 1 membro com `contactos__departamento`/`contactos__funcao` antes; migrado para `quantity__membresia__departamento_cargo` (1 item). Valores antigos mantidos.
+- Pendente: coluna Departamento na lista (não aparece; ver depuração em `resolveDynamicProcessListColumnsV2`); Estado fica no fim (corrigido).
+
