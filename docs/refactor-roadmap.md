@@ -688,4 +688,4 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 
 ### 2026-12-14 — Abas de consulta
 
-- Processos tipo lista ganham abas de consulta configuráveis (`menu_config.query_tabs`): registos de outra aba filtrados por um campo, sem duplicar. Primeira: "Reporte Ocorrência" no Reporte Infantil. O PR 840 foi publicado (b9457cf8, backup `appgenesis-prod-pre-guardar-fecha-20261214-054310.sql.gz`, health e login 200). Produção desta etapa: por publicar.
+- Processos tipo lista ganham abas de consulta configuráveis (`menu_config.query_tabs`): registos de outra aba filtrados por um campo, sem duplicar. Primeira: "Reporte Ocorrência" no Reporte Infantil. O PR 840 foi publicado (b9457cf8, backup `appgenesis-prod-pre-guardar-fecha-20261214-054310.sql.gz`, health e login 200). Validado no staging (Líder: filtro, abrir, Guardar volta à aba, endereço direto; Admin: formulário nas Definições). Produção desta etapa: por publicar (PR 841).
