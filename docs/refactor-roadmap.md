@@ -744,4 +744,4 @@ Só configuração, sem código.
 
 - Novos tipos de campo, calculados do registo, só para quem os tem no Objeto do perfil. Spec `docs/specs/campos-criado-por-em-v1.md`.
 - Staging (2026-12-14): campos criados na Agenda (15 → 17), perfil `agenda_auditoria` nas entidades 1000 e 1001, atribuído à função Administração (o Owner tem todos os perfis). Backup `appgenesis-stg-pre-criado-por-20261214-131022.sql.gz`. Validado: Admin vê (só leitura), Copiar não leva, Líder não recebe os valores. Ecrã do Owner não validado.
-- Produção: por aplicar.
+- Produção (2026-12-14, PR 854): backup `appgenesis-prod-pre-criado-por-20261214-140454.sql.gz`, `healthy`, health/login 200, 0 Traceback; campos 15 → 17, perfil `agenda_auditoria` em 1000 e 1001, atribuído à função Administração (sem utilizadores hoje). Veem os campos os 2 Owner na entidade 1000. Função Administradores do sistema (1001): por decidir. Ecrã de produção não validado.
