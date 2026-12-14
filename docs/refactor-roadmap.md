@@ -700,3 +700,4 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 ### 2026-12-14 — Ocultar registos inativos no perfil
 
 - A lista **Ocultar** do perfil ganha **Registos inativos** (primeiro uso: Colaborador no Reporte Infantil). Produção desta etapa: por publicar.
+- Produção (2026-12-14): PR 843 publicado (7cea5db7, backup `appgenesis-prod-pre-ocultar-inativos-20261214-070225.sql.gz`, health e login 200, 0 Traceback). Perfil `appreporte` passa a ocultar também os registos inativos (antes: só "Reporte Ocorrência"; 22 perfis, só este mudou). Validado no staging no ecrã do Colaborador; ecrã de produção não validado.
