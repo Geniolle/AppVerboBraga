@@ -715,3 +715,4 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 ### 2026-12-14 — Entrar no sistema abre sempre em Home
 
 - Regra global: login, login social e ativação de convite abrem em Home. Só a ativação de convite abria Meus dados; passa a Home, com a mesma mensagem de sucesso. Produção: por publicar.
+- Produção (2026-12-14): PR 846 publicado (48d78ad9, backup `appgenesis-prod-pre-home-20261214-101534.sql.gz`, health e login 200, 0 Traceback). Ecrã de produção não validado.
