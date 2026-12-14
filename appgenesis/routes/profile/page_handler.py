@@ -232,6 +232,8 @@ def _resolve_estruturas_navigation_context_v1(
     )
 
     if clean_menu == ESTRUTURAS_MENU_KEY_V1:
+        if clean_admin_tab == "departamentos" or clean_target.startswith("#departamentos-"):
+            return clean_menu, "departamentos"
         return clean_menu, "contas" if is_menu_context else "sessoes"
 
     if clean_menu == "administrativo" and (is_sessoes_context or is_menu_context):
