@@ -757,4 +757,10 @@ Só configuração, sem código.
 - `agenda_user` sem os campos "Inserir data na escala", "Atribuir aos recados" e "Precisa de apoio dos departamentos?" (15 → 12 no Objeto).
 - "Guardar" deixa de aparecer em formulários só de consulta. O CSS anulava o atributo `hidden`, por isso em produção (PR 856) o botão ainda aparece nos registos de outros (o servidor recusa a gravação).
 - Staging: backup `appgenesis-stg-pre-colaborador-20261214-151519.sql.gz`; utilizador de teste colaborador sem a função Agenda Liderança; validado no browser como Colaborador e Líder; suíte CI 1212 testes.
-- Produção: por aplicar.
+- Produção (2026-12-14, PR 857): backup `appgenesis-prod-pre-colaborador-20261214-152243.sql.gz`, `healthy`, health/login 200, 0 Traceback; `agenda_user` 15 → 12 campos. Na entidade 1001: 97 utilizadores só consultam e não veem os três campos; users 4 e 163 veem. Ecrã de produção não validado.
+
+## 2026-12-14 — Agenda: agendamentos passados vão para inativos
+
+- Regra "Registos vencidos" ligada na Agenda com "Data do agendamento" (configuração, sem código). Eventos de vários dias passam a inativos no dia seguinte ao início.
+- Staging: backup `appgenesis-stg-pre-agenda-vencidos-20261214-152851.sql.gz`; validado no ecrã.
+- Produção: backup `appgenesis-prod-pre-agenda-vencidos-20261214-153721.sql.gz`, health 200, 0 Traceback; 3 agendamentos, 3 passaram a inativos. Ecrã de produção não validado.
