@@ -622,7 +622,16 @@ def resolve_active_tab_options_v1(
         if parse_all_menus_origin_v1(menu_key):
             continue
         tabs = resolve_process_tabs_v1(menu_key, sidebar_menu_settings or [])
+        # Aba de consulta nao e um Cabecalho: nao tem campos e deixaria o Objeto vazio (acesso total).
+        query_keys = {
+            str(tab.get("key") or "")
+            for row in (sidebar_menu_settings or [])
+            if str(row.get("key") or "").strip().lower() == menu_key
+            for tab in (row.get("menu_config") or {}).get("query_tabs") or []
+        }
         for tab in tabs:
+            if tab.key in query_keys:
+                continue
             options.append(
                 {
                     "value": f"{menu_key}:{tab.key}",

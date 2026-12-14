@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 from appgenesis.services import access_filter as af
-from appgenesis.services.profile import resolve_auth_hidden_tab_options_v1
+from appgenesis.services.profile import resolve_active_tab_options_v1, resolve_auth_hidden_tab_options_v1
 
 
 class _Session:
@@ -57,3 +57,16 @@ def test_opcoes_do_perfil_incluem_as_abas_de_consulta():
     options, groups = resolve_auth_hidden_tab_options_v1([setting], ["app_reporte:sala"])
     assert [value for value, _ in options] == ["app_reporte.sala", "app_reporte.consulta_1"]
     assert ("app_reporte.consulta_1", "app_reporte:sala") in groups
+
+
+def test_aba_de_consulta_nao_e_um_cabecalho_do_perfil():
+    setting = {
+        "key": "app_reporte",
+        "label": "Reporte",
+        "is_active": True,
+        "is_list_process": True,
+        "process_visible_field_rows": [{"field_key": "d", "header_key": "sala"}],
+        "menu_config": {"query_tabs": [{"key": "consulta_1", "label": "Ocorrências", "source_section": "sala"}]},
+    }
+    values = [option["value"] for option in resolve_active_tab_options_v1([setting])]
+    assert values == ["app_reporte:todos", "app_reporte:sala"]
