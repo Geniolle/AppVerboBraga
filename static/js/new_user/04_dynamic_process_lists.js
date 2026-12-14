@@ -249,9 +249,14 @@ function applyQueryTabLayoutV1(layoutConfig, queryTab, label) {
   };
 }
 
-function splitDynamicProcessListRows(rows, layoutConfig) {
+function splitDynamicProcessListRowsV2(rows, layoutConfig) {
   const normalizedRows = Array.isArray(rows) ? rows.filter((row) => row && typeof row === "object") : [];
   return normalizedRows.reduce((accumulator, row) => {
+    // Registo vencido (data passada) vai sempre para os inativos, mesmo sem coluna Estado.
+    if (row.expired) {
+      accumulator.inactive.push(row);
+      return accumulator;
+    }
     // Regra por campo (ex.: Musicas com OBSOLETA = Sim vao para os inativos), mesmo sem estado do registo.
     if (layoutConfig && layoutConfig.inactiveFieldKey) {
       const fieldValue = String((row.values && row.values[layoutConfig.inactiveFieldKey]) || "").trim().toLowerCase();

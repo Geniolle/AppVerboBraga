@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from appgenesis.models import SidebarMenuSetting
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services.process_records_service import (
     create_process_record,
@@ -18,6 +19,7 @@ from appgenesis.services.process_records_service import (
 def session():
     engine = create_engine("sqlite+pysqlite:///:memory:")
     ProcessRecord.__table__.create(engine)
+    SidebarMenuSetting.__table__.create(engine)
     maker = sessionmaker(bind=engine)
     with maker() as db:
         yield db

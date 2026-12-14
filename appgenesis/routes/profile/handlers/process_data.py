@@ -599,6 +599,8 @@ def _save_entity_process_record(
             if not can_change_state:
                 return _redirect(profile_error="Sem permissão para alterar o estado.")
             requested_state = str(submitted_form.get("history_record_state") or "").strip().lower()
+            if requested_state == "ativo" and (stored_record or {}).get("expired"):
+                return _redirect(profile_error="A data já passou: altere a data para reativar.")
             duplicate = _duplicate_redirect(stored_values, requested_state)
             if duplicate:
                 return duplicate
@@ -628,7 +630,8 @@ def _save_entity_process_record(
                 menu_key=menu_key,
                 record_id=record_id,
                 values=values,
-                state=new_state,
+                # Vencido: o "inativo" vem da data, não se grava.
+                state=None if (stored_record or {}).get("expired") and new_state == "inativo" else new_state,
             )
         if not changed:
             return _redirect(profile_error="Registo não encontrado.")

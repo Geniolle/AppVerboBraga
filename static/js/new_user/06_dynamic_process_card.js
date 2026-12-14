@@ -938,7 +938,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         return leftValue.localeCompare(rightValue, "pt", { sensitivity: "base" });
       });
     }
-    const splitRows = splitDynamicProcessListRows(visibleRows, layoutConfig);
+    const splitRows = splitDynamicProcessListRowsV2(visibleRows, layoutConfig);
 
     if (dynamicProcessTitleEl) {
       dynamicProcessTitleEl.textContent = layoutConfig.createTitle;
