@@ -778,3 +778,4 @@ Só configuração, sem código.
 - Agenda: `agenda.__estado:v` sai do Objeto de `agenda_user` (Colaborador deixa de ver o Estado; Líder mantém por `agenda_liderenca`).
 - Agenda: `agenda_user` passa a ocultar "Registos inativos" (Ocultar abas), a pedido: o Colaborador só vê os ativos.
 - Staging: backup `appgenesis-stg-pre-agenda-colab-inativos-20261214-160400.sql.gz`, healthy, 0 Traceback, validado no ecrã como Colaborador. Produção por fazer.
+- Produção (PR 860): backup `appgenesis-prod-pre-agenda-colab-20261214-162611.sql.gz`, healthy, health/login 200, 0 Traceback; `agenda_user` aplicado. Na entidade 1001 só 2 utilizadores veem Estado e inativos; 97 não (inclui Owners só com consulta). Ecrã de produção não validado.
