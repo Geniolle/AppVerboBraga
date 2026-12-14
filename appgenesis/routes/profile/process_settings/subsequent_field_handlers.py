@@ -164,6 +164,7 @@ def edit_sidebar_menu_pending_rule_handler(
     value: str = Form(""),
     done_field_key: str = Form(""),
     done_value: str = Form(""),
+    initial_value: str = Form(""),
     title: str = Form(""),
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
@@ -180,7 +181,7 @@ def edit_sidebar_menu_pending_rule_handler(
             ok, error_message = update_sidebar_menu_pending_rule_v1(
                 session,
                 clean_menu_key,
-                {"field_key": field_key, "value": value, "done_field_key": done_field_key, "done_value": done_value, "title": title},
+                {"field_key": field_key, "value": value, "done_field_key": done_field_key, "done_value": done_value, "initial_value": initial_value, "title": title},
             )
         else:
             ok, error_message = False, "Sem permissão para configurar as pendências."
