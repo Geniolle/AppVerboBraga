@@ -23,6 +23,7 @@ from appgenesis.services.access_filter import (
     object_field_levels_v1,
     hidden_tab_keys_v1,
     hide_process_tabs_v1,
+    HIDDEN_INACTIVE_RECORDS_KEY_V1,
     object_field_modes_v1,
     apply_record_field_locks_v1,
     apply_access_filter_to_menu_keys_v1,
@@ -450,7 +451,7 @@ def _resolve_actor_menu_process_maps(
                 menu_history_rows = [
                     row for row in menu_history_rows if row.get("created_by_user_id") == actor_user_id
                 ]
-            # Registos de uma aba oculta nao vao para o browser.
+            # Registos inativos ou de uma aba oculta nao vao para o browser.
             _hidden_tabs = hidden_tab_keys_v1(
                 session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
             )
@@ -458,6 +459,10 @@ def _resolve_actor_menu_process_maps(
                 menu_history_rows = [
                     row for row in menu_history_rows
                     if str(row.get("section_key") or "").strip().lower() not in _hidden_tabs
+                    and not (
+                        HIDDEN_INACTIVE_RECORDS_KEY_V1 in _hidden_tabs
+                        and str(row.get("state") or "").strip().lower() == "inativo"
+                    )
                 ]
             # Perfil ":p"/":c": campos bloqueados conforme quem criou o registo.
             apply_record_field_locks_v1(

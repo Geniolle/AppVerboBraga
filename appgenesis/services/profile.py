@@ -697,7 +697,8 @@ def resolve_auth_hidden_tab_options_v1(
     sidebar_menu_settings: list[dict[str, Any]] | None,
     tab_values: list[str],
 ) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
-    """Abas que um perfil pode ocultar: todas as do processo, seja qual for o Cabecalho escolhido."""
+    """O que um perfil pode ocultar num processo, seja qual for o Cabecalho: abas e registos inativos."""
+    from appgenesis.services.access_filter import HIDDEN_INACTIVE_RECORDS_KEY_V1
     from appgenesis.services.process_tabs import resolve_process_tabs_v1
 
     options: dict[str, str] = {}
@@ -710,6 +711,13 @@ def resolve_auth_hidden_tab_options_v1(
                 continue
             value = f"{menu_key}.{section}"
             options[value] = tab.label
+            groups.append((value, tab_value))
+        if any(
+            row.get("is_list_process") and str(row.get("key") or "").strip().lower() == menu_key
+            for row in (sidebar_menu_settings or [])
+        ):
+            value = f"{menu_key}.{HIDDEN_INACTIVE_RECORDS_KEY_V1}"
+            options[value] = "Registos inativos"
             groups.append((value, tab_value))
     return list(options.items()), groups
 
