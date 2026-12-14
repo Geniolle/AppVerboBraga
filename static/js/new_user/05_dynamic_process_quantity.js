@@ -640,7 +640,17 @@ function appendQuantityBlockInGroupV1(gridEl, blockEl, rule, optionMetaByKey) {
     ? Array.from(gridEl.children).filter((el) => el.dataset.fieldGroup === groupKey)
     : [];
   if (!members.length) {
+    // Os campos do dono estao todos no bloco (repetidos): o bloco leva o grupo para o titulo aparecer.
+    if (groupKey) {
+      blockEl.dataset.fieldGroup = groupKey;
+      blockEl.dataset.fieldGroupLabel = (optionMetaByKey.get(groupKey) || {}).label || groupKey;
+    }
     gridEl.appendChild(blockEl);
+    // Estado sempre no fim: o bloco novo vai antes dele.
+    const stateFieldEl = gridEl.querySelector(":scope > [data-state-field-v1]");
+    if (stateFieldEl) {
+      gridEl.appendChild(stateFieldEl);
+    }
     return;
   }
   blockEl.dataset.fieldGroup = groupKey;
@@ -833,6 +843,10 @@ function renderDynamicProcessQuantityGroups(
 
           const itemGridEl = document.createElement("div");
           itemGridEl.className = "grid settings-general-grid";
+          // Campos do mesmo item lado a lado (ex.: Departamento e Cargo).
+          if (rule.repeatedFieldKeys.length > 1) {
+            itemGridEl.style.gridTemplateColumns = `repeat(${rule.repeatedFieldKeys.length}, minmax(0, 1fr))`;
+          }
 
           rule.repeatedFieldKeys.forEach((fieldKey) => {
             const fieldMeta = optionMetaByKey.get(fieldKey) || {};
@@ -958,6 +972,25 @@ function renderDynamicProcessQuantityGroups(
     }
   });
 
+  // Bloco sem campos do dono no grid: o titulo do grupo so existe depois de applyProcessFieldGroupsV1.
+  [dynamicProcessEditGridEl, dynamicProcessReadOnlyGridEl].forEach((gridEl) => {
+    if (!gridEl || typeof applyProcessFieldGroupsV1 !== "function") {
+      return;
+    }
+    const children = Array.from(gridEl.children);
+    const hasOrphanGroup = children.some(
+      (el) => el.dataset.fieldGroup && !children.some((bar) => bar.dataset.fieldGroupBar === el.dataset.fieldGroup)
+    );
+    if (hasOrphanGroup) {
+      applyProcessFieldGroupsV1(gridEl);
+      // Estado fica sempre no fim do formulario (o bloco acabado de criar nao o pode empurrar).
+      const stateFieldEl = gridEl.querySelector(":scope > [data-state-field-v1]");
+      if (stateFieldEl) {
+        gridEl.appendChild(stateFieldEl);
+      }
+      relayoutProcessGridV1(gridEl);
+    }
+  });
   syncDynamicProcessQuantityHiddenInputs(cleanMenuKey, nextQuantityValuesByRule);
 }
 

@@ -45,3 +45,10 @@ Implementação: `appgenesis/services/contactos_view.py`.
   campo dono só de exibição, o bloco não mostra + / remover (`appendQuantityBlockInGroupV1`).
 - O Objeto do perfil só pode reduzir os campos editáveis (campos do administrador ∩ Objeto); nunca torna editável um dado de Meus dados.
 - Inativos escondem-se por perfil (Ocultar: `membresia.__inativos`), configuração, não código.
+
+## Multiplicar no administrador (2026-12-14)
+
+- Departamento + Cargo podem repetir-se como um bloco (Multiplicar, regra `departamento_cargo`).
+- Os blocos ficam em `quantity__membresia__<regra>` (JSON), não em `contactos__*`.
+- Lista: cada bloco numa linha, pares "Departamento — Cargo" separados por vírgula, na coluna do primeiro campo repetido.
+- Manual com "+" e "−", até ao máximo do grupo; sem campo de quantidade ligado.

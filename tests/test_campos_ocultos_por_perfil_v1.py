@@ -99,7 +99,9 @@ def test_lista_edita_com_todos_os_campos_incluindo_os_ocultos_por_regra():
     card = _js("06_dynamic_process_card.js")
     start = card.index("closeDynamicProcessInlineFormV1();\n    // Escondido por atributo")
     list_block = card[start : card.index("if (historyProcessMode) {", start)]
-    assert "sectionFields: sectionFieldsWithRules" in list_block
+    # A lista junta os campos da secao (incluindo os ocultos por regra) aos campos repetidos por Multiplicar.
+    assert "sectionFields: listSectionFields" in list_block
+    assert "const listSectionFields = [\n      ...sectionFieldsWithRules," in card
     assert "openDynamicProcessCreateInlineV2(sectionFieldsWithRules" in list_block
     assert "      sectionFields,\n" not in list_block
 
