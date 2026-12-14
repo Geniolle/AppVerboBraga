@@ -706,3 +706,7 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 
 - Copiar, Editar e Eliminar ligam-se por aba em Administrativo > Menu > Ações da lista (spec `docs/specs/acoes-da-lista-v1.md`). Primeiro uso: sem Copiar no Reporte Infantil. Produção: por publicar.
 - Produção (2026-12-14): PR 844 publicado (fbb509fa, backup `appgenesis-prod-pre-acoes-lista-20261214-073840.sql.gz`, health e login 200, 0 Traceback). Reporte Infantil sem Copiar nas abas "Reporte sala" e "Reporte Ocorrência" (antes: `list_actions_off` não existia). Ecrã de produção não validado. Nota: a gravação procura o menu só por `menu_key`, como as abas de consulta.
+
+### 2026-12-14 — Mensagens antigas depois de Guardar
+
+- O endereço de regresso mantinha o erro ou sucesso do pedido anterior e a página mostrava os dois. Passa a levar só a mensagem deste pedido (todos os processos). Produção: por publicar.
