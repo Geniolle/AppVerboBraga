@@ -32,3 +32,5 @@ def test_ecra_guarda_o_valor_gravado():
     assert "applyUserDepartmentValueV1(selectEl, editDefaultValue)" in js
     assert "selectEl.add(new Option(value, value, true, true))" in js
     assert "options[1].defaultSelected = true" in js  # sobrevive ao reset() do formulario
+    lists = (Path(__file__).resolve().parents[1] / "static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
+    assert lists.count("keepSavedDepartmentOptionV1(inputEl, normalizedValue);") == 2  # editar nao apaga o gravado

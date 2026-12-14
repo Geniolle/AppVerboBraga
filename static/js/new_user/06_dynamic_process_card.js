@@ -6,10 +6,26 @@
 //###################################################################################
 function applyUserDepartmentValueV1(selectEl, savedValue) {
   const value = String(savedValue || "");
+  selectEl.dataset.userDepartments = "1";
   if (value && !Array.from(selectEl.options).some((option) => option.value === value)) {
     selectEl.add(new Option(value, value, true, true));
   } else if (!value && selectEl.options.length === 2) {
     selectEl.options[1].defaultSelected = true;
+  }
+}
+
+// Edicao: o valor gravado de outro departamento entra como opcao, so ate ao proximo reset().
+function keepSavedDepartmentOptionV1(selectEl, value) {
+  if (selectEl.dataset.userDepartments !== "1" || !value) {
+    return;
+  }
+  if (Array.from(selectEl.options).some((option) => option.value === value)) {
+    return;
+  }
+  const savedOption = new Option(value, value);
+  selectEl.add(savedOption);
+  if (selectEl.form) {
+    selectEl.form.addEventListener("reset", () => savedOption.remove(), { once: true });
   }
 }
 
@@ -1016,7 +1032,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   }
 
   if (historyProcessMode) {
-    renderDynamicProcessHistory(
+    renderDynamicProcessHistoryV2(
       cleanMenuKey,
       selectedSection ? (selectedSection.key || "") : "",
       sectionLabel,
