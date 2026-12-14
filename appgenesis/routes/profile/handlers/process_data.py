@@ -40,6 +40,7 @@ from appgenesis.services.unique_records import (
     unique_signature_v1,
 )
 from appgenesis.services.access_filter import (
+    hidden_tab_keys_v1,
     object_field_levels_v1,
     others_readonly_field_keys_v1,
     own_readonly_field_keys_v1,
@@ -730,8 +731,21 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
         if not history_process_mode:
             requested_history_action = "create"
 
+        hidden_tabs = hidden_tab_keys_v1(
+            session, entity_id=get_session_entity_id(request), user_id=current_user["id"], menu_key=clean_menu_key
+        )
+        if str(requested_section_key or "").strip().lower() in hidden_tabs:
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(submitted_form, menu=clean_menu_key,
+                    profile_error="Sem acesso a esta aba.",
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
         section_field_keys = _resolve_process_section_fields(
-            process_setting.get("process_visible_field_rows"),
+            [
+                row for row in (process_setting.get("process_visible_field_rows") or [])
+                if str(row.get("header_key") or "").strip().lower() not in hidden_tabs
+            ],
             requested_section_key,
         )
         # Regras Multiplicar sem cabecalho: a secao inclui os campos repetidos (removidos abaixo).

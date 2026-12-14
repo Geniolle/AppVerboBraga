@@ -59,7 +59,7 @@
 
   // Lista de checkboxes (multi) dependente: mostra as opcoes da aba escolhida; ao mudar de aba
   // (resetChecks) marca todas as visiveis por defeito. O utilizador desmarca o que nao quer.
-  function applyDependentMultiV1(wrapEl, resetChecks) {
+  function applyDependentMultiV2(wrapEl, resetChecks) {
     const formEl = wrapEl.closest("form");
     const parentName = wrapEl.getAttribute("data-depends-on") || "";
     const parentEl = formEl && parentName ? formEl.querySelector('[name="' + parentName + '"]') : null;
@@ -77,7 +77,8 @@
         if (!visible) {
           inputEl.checked = false;
         } else if (resetChecks) {
-          inputEl.checked = true;
+          // "Ocultar abas" (data-default-off) nasce desmarcado; o Objeto nasce todo marcado.
+          inputEl.checked = !wrapEl.hasAttribute("data-default-off");
         }
       });
     });
@@ -95,7 +96,7 @@
 
   function applyAllV1(root) {
     (root || global.document).querySelectorAll("select[data-depends-on]").forEach(applyDependentSelectV1);
-    (root || global.document).querySelectorAll("[data-multi-depends]").forEach((wrapEl) => applyDependentMultiV1(wrapEl, false));
+    (root || global.document).querySelectorAll("[data-multi-depends]").forEach((wrapEl) => applyDependentMultiV2(wrapEl, false));
   }
 
   // Objeto de autorizacao: Alterar so com Visualizar; desligar Visualizar tambem desliga Alterar.
@@ -142,7 +143,7 @@
       return;
     }
     formEl.querySelectorAll('select[data-depends-on="' + target.name + '"]').forEach(applyDependentSelectV1);
-    formEl.querySelectorAll('[data-multi-depends][data-depends-on="' + target.name + '"]').forEach((wrapEl) => applyDependentMultiV1(wrapEl, true));
+    formEl.querySelectorAll('[data-multi-depends][data-depends-on="' + target.name + '"]').forEach((wrapEl) => applyDependentMultiV2(wrapEl, true));
   });
 
   if (global.document.readyState === "loading") {

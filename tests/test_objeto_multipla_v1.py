@@ -14,4 +14,4 @@ def test_objeto_is_multi_and_checked_by_default():
 
 def test_js_shows_only_tab_options_and_checks_them():
     js = (ROOT / "static/js/modules/auth_profile_menu_origin_filter_v1.js").read_text(encoding="utf-8")
-    assert "applyDependentMultiV1(wrapEl, true)" in js and 'indexOf(parentValue)' in js
+    assert "applyDependentMultiV2(wrapEl, true)" in js and 'indexOf(parentValue)' in js

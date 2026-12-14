@@ -21,6 +21,8 @@ from appgenesis.services.dados_organizativos import (
 from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
+    hidden_tab_keys_v1,
+    hide_process_tabs_v1,
     object_field_modes_v1,
     apply_record_field_locks_v1,
     apply_access_filter_to_menu_keys_v1,
@@ -448,6 +450,15 @@ def _resolve_actor_menu_process_maps(
                 menu_history_rows = [
                     row for row in menu_history_rows if row.get("created_by_user_id") == actor_user_id
                 ]
+            # Registos de uma aba oculta nao vao para o browser.
+            _hidden_tabs = hidden_tab_keys_v1(
+                session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
+            )
+            if _hidden_tabs:
+                menu_history_rows = [
+                    row for row in menu_history_rows
+                    if str(row.get("section_key") or "").strip().lower() not in _hidden_tabs
+                ]
             # Perfil ":p"/":c": campos bloqueados conforme quem criou o registo.
             apply_record_field_locks_v1(
                 session, menu_history_rows, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
@@ -806,6 +817,15 @@ def _apply_actor_access_filter_v1(
         _status_key = str(_row.get("process_record_status_field_key") or "").strip().lower()
         if _status_key and _status_key not in _field_levels:
             _row["process_record_state_field_hidden"] = True
+    # Abas ocultas pelos perfis ("Ocultar abas").
+    for _row in sidebar_menu_settings:
+        if isinstance(_row, dict):
+            hide_process_tabs_v1(_row, hidden_tab_keys_v1(
+                session,
+                entity_id=selected_entity_id,
+                user_id=actor_user_id,
+                menu_key=str(_row.get("key") or ""),
+            ))
     # Campos ocultos por funcao: as regras "ocultar" do utilizador entram na configuracao do processo.
     _fn_hide_rules = function_hide_rules_by_menu_v1(
         session, entity_id=selected_entity_id, user_id=actor_user_id

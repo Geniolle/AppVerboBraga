@@ -691,3 +691,7 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 - Processos tipo lista ganham abas de consulta configuráveis (`menu_config.query_tabs`): registos de outra aba filtrados por um campo, sem duplicar. Primeira: "Reporte Ocorrência" no Reporte Infantil. O PR 840 foi publicado (b9457cf8, backup `appgenesis-prod-pre-guardar-fecha-20261214-054310.sql.gz`, health e login 200). Validado no staging (Líder: filtro, abrir, Guardar volta à aba, endereço direto; Admin: formulário nas Definições). Produção desta etapa: por publicar (PR 841).
 - Produção (dados, 2026-12-14): campo Data do Reporte Infantil passa a seguir o calendário (antes: desligado); entidade 1001 com calendário de trabalho ativo, quarta e domingo (antes: desativado, 0 dias). Backup `appgenesis-prod-pre-calendario-20261214-061413.sql.gz`; 2 registos existentes, 0 fora desses dias; health e login 200, 0 Traceback.
 - Produção (2026-12-14): PR 841 publicado (cc6319f6, backup `appgenesis-prod-pre-aba-consulta-20261214-061732.sql.gz`, health e login 200, 0 Traceback). Aba "Reporte Ocorrência" criada no Reporte Infantil (antes: 0 abas de consulta; depois: 1). Ecrã de produção não validado no browser.
+
+### 2026-12-14 — Ocultar abas no perfil de autorização
+
+- O perfil ganha **Ocultar abas** (primeiro uso: Colaborador sem "Reporte Ocorrência"). Produção desta etapa: por publicar.
