@@ -222,6 +222,33 @@ function getDynamicProcessRecordState(row, layoutConfig) {
   return normalizeDynamicProcessRecordState(values[statusFieldKey]);
 }
 
+// Condicao de uma aba de consulta: um campo sim/nao grava "1"/"0" e configura-se "Sim"/"Não".
+function matchesQueryTabValueV1(rawValue, expected) {
+  const aliases = { "1": "sim", "true": "sim", "0": "nao", "false": "nao" };
+  const norm = (value) => {
+    const text = normalizeLookupText(value || "");
+    return aliases[text] || text;
+  };
+  return norm(rawValue) === norm(expected);
+}
+
+// Aba de consulta: titulos proprios, colunas escolhidas e sem criar registos.
+function applyQueryTabLayoutV1(layoutConfig, queryTab, label) {
+  const columns = queryTab.columns.map((key) => ({
+    key, fieldKey: key, source: "field", sourceKind: "field", alwaysVisible: true
+  }));
+  return {
+    ...layoutConfig,
+    ...(columns.length ? { columns, includeRemainingFields: false, showSystemColumn: false } : {}),
+    activeTitle: `${label} ativos`,
+    inactiveTitle: `${label} inativos`,
+    emptyActiveMessage: `Sem registos em ${label}.`,
+    emptyInactiveMessage: `Sem registos inativos em ${label}.`,
+    createTitle: label,
+    noCreate: true
+  };
+}
+
 function splitDynamicProcessListRows(rows, layoutConfig) {
   const normalizedRows = Array.isArray(rows) ? rows.filter((row) => row && typeof row === "object") : [];
   return normalizedRows.reduce((accumulator, row) => {
@@ -1280,31 +1307,33 @@ function createDynamicProcessListActionsCellV2(row, sectionFields, layoutConfig)
   actionsWrapEl.appendChild(editBtnEl);
 
   // Criar por copia: abre o formulario de criacao com os valores deste registo (novo registo ao guardar).
-  const copyBtnEl = document.createElement("button");
-  copyBtnEl.type = "button";
-  copyBtnEl.className = "admin-subprocess-action-btn-v1";
-  copyBtnEl.title = `Copiar ${layoutConfig.singularLabel} (criar por cópia)`;
-  copyBtnEl.setAttribute("aria-label", copyBtnEl.title);
-  copyBtnEl.innerHTML = "&#10697;";
-  copyBtnEl.disabled = !rowRecordId;
-  copyBtnEl.addEventListener("click", () => {
-    if (!rowRecordId) {
-      return;
-    }
-    populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, { viewOnly: false });
-    // A copia e um registo novo: nasce Ativo, mesmo que a origem esteja inativa.
-    const copyStateSelectEl = dynamicProcessEditFormEl.querySelector("[name='process_state']");
-    if (copyStateSelectEl) {
-      copyStateSelectEl.value = "ativo";
-    }
-    if (dynamicProcessHistoryActionInputEl) {
-      dynamicProcessHistoryActionInputEl.value = "create";
-    }
-    if (dynamicProcessHistoryRecordIdInputEl) {
-      dynamicProcessHistoryRecordIdInputEl.value = "";
-    }
-  });
-  actionsWrapEl.appendChild(copyBtnEl);
+  if (!layoutConfig.noCreate) {
+    const copyBtnEl = document.createElement("button");
+    copyBtnEl.type = "button";
+    copyBtnEl.className = "admin-subprocess-action-btn-v1";
+    copyBtnEl.title = `Copiar ${layoutConfig.singularLabel} (criar por cópia)`;
+    copyBtnEl.setAttribute("aria-label", copyBtnEl.title);
+    copyBtnEl.innerHTML = "&#10697;";
+    copyBtnEl.disabled = !rowRecordId;
+    copyBtnEl.addEventListener("click", () => {
+      if (!rowRecordId) {
+        return;
+      }
+      populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, { viewOnly: false });
+      // A copia e um registo novo: nasce Ativo, mesmo que a origem esteja inativa.
+      const copyStateSelectEl = dynamicProcessEditFormEl.querySelector("[name='process_state']");
+      if (copyStateSelectEl) {
+        copyStateSelectEl.value = "ativo";
+      }
+      if (dynamicProcessHistoryActionInputEl) {
+        dynamicProcessHistoryActionInputEl.value = "create";
+      }
+      if (dynamicProcessHistoryRecordIdInputEl) {
+        dynamicProcessHistoryRecordIdInputEl.value = "";
+      }
+    });
+    actionsWrapEl.appendChild(copyBtnEl);
+  }
 
   if (getDynamicProcessRecordState(row, layoutConfig) === "inativo") {
     const deleteBtnEl = document.createElement("button");

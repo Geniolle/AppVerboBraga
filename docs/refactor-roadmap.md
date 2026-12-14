@@ -685,3 +685,7 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 ### 2026-12-14 — Guardar fecha o registo aberto pelo sino ou pelo Home
 
 - `open_record` sai do endereço quando é lido; antes, a página voltava ao mesmo endereço depois de Guardar e reabria o detalhe. Produção: por publicar.
+
+### 2026-12-14 — Abas de consulta
+
+- Processos tipo lista ganham abas de consulta configuráveis (`menu_config.query_tabs`): registos de outra aba filtrados por um campo, sem duplicar. Primeira: "Reporte Ocorrência" no Reporte Infantil. O PR 840 foi publicado (b9457cf8, backup `appgenesis-prod-pre-guardar-fecha-20261214-054310.sql.gz`, health e login 200). Produção desta etapa: por publicar.
