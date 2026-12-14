@@ -776,3 +776,5 @@ Só configuração, sem código.
 
 - A coluna Estado esconde-se quando o Objeto dos perfis não inclui o campo de estado (antes só o formulário). Vale para todos os processos.
 - Agenda: `agenda.__estado:v` sai do Objeto de `agenda_user` (Colaborador deixa de ver o Estado; Líder mantém por `agenda_liderenca`).
+- Agenda: `agenda_user` passa a ocultar "Registos inativos" (Ocultar abas), a pedido: o Colaborador só vê os ativos.
+- Staging: backup `appgenesis-stg-pre-agenda-colab-inativos-20261214-160400.sql.gz`, healthy, 0 Traceback, validado no ecrã como Colaborador. Produção por fazer.
