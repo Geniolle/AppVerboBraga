@@ -72,8 +72,8 @@ def test_itens_trazem_disponibilidade_e_nome_da_ligacao(db):
     db.flush()
     items = dm.build_department_rule_items(db, entity_id=1, entity_member_id=98, repeated_field_keys=KEYS)
     assert items[0] == {
-        "membership_id": "1", DEPT: "Crianças", ROLE: "Colaborador",
-        AVAIL: "3 dias por mês", LINK: "Líder Teste",
+        "membership_id": "1", "department_id": "1", "scale_link_id": "97",
+        DEPT: "Crianças", ROLE: "Colaborador", AVAIL: "3 dias por mês", LINK: "Líder Teste",
     }
     assert items[1][AVAIL] == "" and items[1][LINK] == ""
 
@@ -126,3 +126,41 @@ def test_ligacao_nao_pode_ser_a_propria_pessoa(db):
             db, entity_id=1, entity_member_id=98,
             rows=[{"membership_id": 2, "scale_link_entity_member_id": 98}],
         )
+
+
+def test_opcoes_pessoas_do_mesmo_departamento_sem_a_propria_pessoa(db):
+    options = dm.list_department_member_options(db, entity_id=1, exclude_member_id=98)
+    assert options == [
+        {"value": "97", "label": "Líder Teste", "status": "active", "departments": "2"},
+    ]
+
+
+def test_opcoes_pessoas_do_mesmo_departamento_isoladas_por_entidade(db):
+    options = dm.list_department_member_options(db, entity_id=2, exclude_member_id=None)
+    assert [option["value"] for option in options] == ["50"]
+
+
+def test_editor_grava_so_campos_editaveis_com_payload_do_formulario(db):
+    import json
+
+    from appgenesis.routes.profile.handlers.personal import _save_department_source_rule_v1
+
+    rule = {
+        "key": "mult_custom_departamento",
+        "repeated_field_keys": KEYS,
+        "read_only_fields": [DEPT, ROLE],
+        "read_only_source": "contactos_departamentos",
+    }
+    payload = json.dumps([
+        {"membership_id": "2", AVAIL: "3 dias por mês", LINK: "97", DEPT: "Hackeado", ROLE: "Líder"},
+    ])
+    member = db.get(EntityMember, (1, 98))
+    _save_department_source_rule_v1(
+        db, member, rule, {"process_quantity_payload__mult_custom_departamento": payload}
+    )
+    row = db.get(EntityDepartmentMembership, (1, 2))
+    assert row.availability == "3 dias por mês"
+    assert row.scale_link_entity_member_id == 97
+    assert db.get(EntityDepartmentMembership, (1, 3)).scale_link_entity_member_id == 98
+    assert row.role_name == "Colaborador"
+    assert db.get(Department, 2).name == "Louvor"

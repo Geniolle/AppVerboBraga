@@ -32,7 +32,10 @@ from appgenesis.services.access_filter import (
     apply_access_filter_to_menu_keys_v1,
     resolve_allowed_menu_keys_v1,
 )
-from appgenesis.services.department_memberships import build_department_rule_items
+from appgenesis.services.department_memberships import (
+    build_department_rule_items,
+    list_department_member_options,
+)
 from appgenesis.services.profile import PERSONAL_GENDER_OPTIONS
 from appgenesis.config.settings import settings
 from appgenesis.models.entity_scoped import EntityMember, EntityUser
@@ -187,6 +190,7 @@ def _decorate_sidebar_list_field_options_v1(
     session: Session | None = None,
     own_record_values: dict[str, str] | None = None,
     user_department_options: list[dict[str, str]] | None = None,
+    department_member_options: list[dict[str, Any]] | None = None,
 ) -> None:
     for sidebar_item in sidebar_menu_settings:
         if not isinstance(sidebar_item, dict):
@@ -244,6 +248,7 @@ def _decorate_sidebar_list_field_options_v1(
                         department_options=department_options,
                         own_record_values=own_record_values,
                         user_department_options=user_department_options,
+                        department_member_options=department_member_options,
                     )
                     field_definition["resolved_list_options"] = [
                         dict(option)
@@ -252,6 +257,16 @@ def _decorate_sidebar_list_field_options_v1(
                     field_definition["list_options"] = _serialize_resolved_list_option_labels_v1(
                         resolved_options
                     )
+                    if str(field_definition.get("list_source_type") or "").strip().lower() == "department_members":
+                        # Opcoes com id (value) e departamentos (filtro por linha no editor de Meus dados).
+                        field_definition["list_option_items"] = [
+                            {
+                                "value": str(option.get("value") or ""),
+                                "label": str(option.get("label") or option.get("value") or ""),
+                                "departments": str(option.get("departments") or ""),
+                            }
+                            for option in resolved_options
+                        ]
 
                 decorated_fields.append(field_definition)
 
@@ -528,6 +543,15 @@ def _resolve_actor_menu_process_maps(
         ),
         session=session,
         own_record_values=actor_profile_fields,
+        department_member_options=(
+            list_department_member_options(
+                session,
+                entity_id=int(actor_entity_id),
+                exclude_member_id=int(actor_entity_member.id) if actor_entity_member is not None else None,
+            )
+            if actor_entity_id is not None
+            else []
+        ),
     )
     return {
         "actor_profile_fields": actor_profile_fields,

@@ -41,6 +41,41 @@ def list_member_departments(session: Session, *, entity_id: int, entity_member_i
     return [(str(name), str(role)) for name, role in rows]
 
 
+def list_department_member_options(session: Session, *, entity_id: int, exclude_member_id: Optional[int] = None) -> list[dict]:
+    """Opcoes "Pessoas do mesmo departamento": 1 opcao por pessoa com linhas ativas (value = id, label = nome).
+    departments = ids dos departamentos da pessoa, separados por virgula; o cliente filtra por linha."""
+    rows = session.execute(
+        select(
+            EntityDepartmentMembership.entity_member_id,
+            EntityDepartmentMembership.department_id,
+            EntityMember.full_name,
+        )
+        .join(
+            EntityMember,
+            (EntityMember.entity_id == EntityDepartmentMembership.entity_id)
+            & (EntityMember.id == EntityDepartmentMembership.entity_member_id),
+        )
+        .where(
+            EntityDepartmentMembership.entity_id == int(entity_id),
+            EntityDepartmentMembership.is_active.is_(True),
+        )
+        .order_by(EntityMember.full_name, EntityDepartmentMembership.entity_member_id)
+    ).all()
+    grouped: dict[int, dict] = {}
+    for member_id, department_id, full_name in rows:
+        if exclude_member_id is not None and int(member_id) == int(exclude_member_id):
+            continue
+        option = grouped.setdefault(
+            int(member_id),
+            {"value": str(int(member_id)), "label": str(full_name or ""), "status": "active", "departments": []},
+        )
+        option["departments"].append(str(int(department_id)))
+    return [
+        {**option, "departments": ",".join(option["departments"])}
+        for option in grouped.values()
+    ]
+
+
 def list_member_department_rows(session: Session, *, entity_id: int, entity_member_id: int) -> list[dict]:
     """Linhas ativas da pessoa: departamento, cargo, disponibilidade e ligacao de escala (id do membro)."""
     rows = session.execute(
@@ -108,6 +143,9 @@ def build_department_rule_items(
     for row in list_member_department_rows(session, entity_id=entity_id, entity_member_id=int(entity_member_id)):
         item = {
             "membership_id": str(row["membership_id"]),
+            # Ids para o editor (ligacao grava o id do membro; filtro por departamento no cliente).
+            "department_id": str(row["department_id"]),
+            "scale_link_id": str(row["scale_link_entity_member_id"] or ""),
             department_field: row["department_name"],
             role_field: row["role_name"],
         }
