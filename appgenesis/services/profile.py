@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User
 from appgenesis.models.entity_scoped import EntityMember
-from appgenesis.services.contactos_view import meus_dados_admin_values, meus_dados_membresia_values
+from appgenesis.services.contactos_view import meus_dados_admin_values
+from appgenesis.services.department_memberships import list_member_departments
 from appgenesis.services.entity_scoped_sync import resolve_profile_entity_id
 
 PROCESS_SUBSEQUENT_ALLOWED_OPERATORS = {
@@ -1684,10 +1685,12 @@ def _overlay_entity_personal_row(session: Session, row: Any, selected_entity_id:
         else None
     )
     if entity_member is None:
-        return SimpleNamespace(**{**row._asdict(), "profile_custom_fields": "{}"})
+        return SimpleNamespace(**{**row._asdict(), "profile_custom_fields": "{}", "entity_id": None, "entity_member_id": None})
     values = row._asdict()
     for field_name in PERSONAL_OVERLAY_FIELDS:
         values[field_name] = getattr(entity_member, field_name)
+    values["entity_id"] = int(entity_member.entity_id)
+    values["entity_member_id"] = int(entity_member.id)
     values["login_email"] = entity_member.email
     values["profile_custom_fields"] = json.dumps(entity_member.profile_custom_fields or {})
     return SimpleNamespace(**values)
@@ -1836,9 +1839,14 @@ def get_user_personal_data(
     # Campos gravidos pelo administrador em Contactos (contactos__<chave>) aparecem em Meus dados so de leitura.
     for admin_key, admin_value in meus_dados_admin_values(parse_member_profile_fields(row.profile_custom_fields)).items():
         custom_fields.setdefault(admin_key, admin_value)
-    # Departamento e Cargo (blocos Multiplicar de Contactos) aparecem em Meus dados so de leitura.
-    for membresia_key, membresia_value in meus_dados_membresia_values(parse_member_profile_fields(row.profile_custom_fields)).items():
-        custom_fields.setdefault(membresia_key, membresia_value)
+    # Departamentos da pessoa (entity_department_memberships), so de leitura: "Departamento — Cargo" por linha.
+    if getattr(row, "entity_member_id", None) is not None:
+        department_pairs = list_member_departments(
+            session, entity_id=int(row.entity_id), entity_member_id=int(row.entity_member_id)
+        )
+        if department_pairs:
+            custom_fields["custom_departamento"] = " · ".join(f"{dept} — {role}" for dept, role in department_pairs)
+            custom_fields["custom_funcao"] = ""
 
     return {
         "full_name": row.full_name or "-",

@@ -40,19 +40,35 @@ def _patch(monkeypatch, member, rules):
     monkeypatch.setattr(cv, "_quantity_rules", lambda session, entity_id: rules)
 
 
-def test_gravar_blocos_em_quantity_membresia(monkeypatch):
-    member = _member({"contactos__departamento": "Louvor"})
+def _record_departments(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        cv, "replace_member_departments",
+        lambda session, **kwargs: calls.append(kwargs),
+    )
+    return calls
+
+
+def test_gravar_blocos_vai_para_a_tabela_de_departamentos(monkeypatch):
+    member = _member({})
     _patch(monkeypatch, member, [RULE])
+    calls = _record_departments(monkeypatch)
     items = json.dumps([{"custom_departamento": "Crianças", "custom_funcao": "Colaborador"}], ensure_ascii=False)
-    assert cv.update_contacto(_Session(), entity_id=1, record_id="p5", values={"departamento_cargo": items})
-    assert member.profile_custom_fields["quantity__membresia__departamento_cargo"] == items
-
-
-def test_bloco_vazio_apaga_o_gravado(monkeypatch):
-    member = _member({"quantity__membresia__departamento_cargo": "[{}]"})
-    _patch(monkeypatch, member, [RULE])
-    cv.update_contacto(_Session(), entity_id=1, record_id="p5", values={"departamento_cargo": ""})
+    assert cv.update_contacto(
+        _Session(), entity_id=1, record_id="p5", values={"departamento_cargo": items}, actor_entity_member_id=97,
+    )
+    assert calls == [{
+        "entity_id": 1, "entity_member_id": 5, "pairs": [("Crianças", "Colaborador")], "actor_entity_member_id": 97,
+    }]
     assert "quantity__membresia__departamento_cargo" not in member.profile_custom_fields
+
+
+def test_bloco_vazio_remove_todos_os_departamentos(monkeypatch):
+    member = _member({})
+    _patch(monkeypatch, member, [RULE])
+    calls = _record_departments(monkeypatch)
+    cv.update_contacto(_Session(), entity_id=1, record_id="p5", values={"departamento_cargo": ""})
+    assert calls[0]["pairs"] == []
 
 
 def test_sem_chave_do_bloco_nao_mexe(monkeypatch):

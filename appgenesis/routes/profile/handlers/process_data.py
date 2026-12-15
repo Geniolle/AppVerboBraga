@@ -299,6 +299,25 @@ def _record_status_label_v1(state: str) -> str:
     return "Inativo" if state == "inativo" else "Ativo"
 
 
+def _actor_entity_member_id_v1(session: Session, user_id: int, entity_id: int) -> int | None:
+    """Pessoa (entity_members) do utilizador logado na entidade; usada para a regra de lider."""
+    user = session.get(User, user_id)
+    if user is None or user.member_id is None:
+        return None
+    member = session.get(Member, user.member_id)
+    if member is None:
+        return None
+    actor = get_or_create_profile_entity_member(session, member, entity_id)
+    return int(actor.id) if actor is not None else None
+
+
+def _actor_leader_for_values_v1(session: Session, user_id: int, entity_id: int, values: Any) -> int | None:
+    """So pesquisa a pessoa do utilizador quando o pedido traz Departamento + Cargo (regra de lider)."""
+    if not isinstance(values, dict) or "departamento_cargo" not in values:
+        return None
+    return _actor_entity_member_id_v1(session, user_id, entity_id)
+
+
 def _save_entity_process_record(
     *,
     session: Session,
@@ -625,14 +644,20 @@ def _save_entity_process_record(
             merged_values = dict(stored_values)
             if status_field_key in field_meta_by_key and requested_state in {"ativo", "inativo"}:
                 merged_values[status_field_key] = _record_status_label_v1(requested_state)
-            changed = update_process_record(
-                session,
-                entity_id=entity_id,
-                menu_key=menu_key,
-                record_id=record_id,
-                values=merged_values if merged_values else None,
-                state=requested_state or None,
-            )
+            try:
+                changed = update_process_record(
+                    session,
+                    entity_id=entity_id,
+                    menu_key=menu_key,
+                    record_id=record_id,
+                    values=merged_values if merged_values else None,
+                    state=requested_state or None,
+                    actor_entity_member_id=_actor_leader_for_values_v1(session, user_id, entity_id, merged_values),
+                )
+            except PermissionError:
+                return _redirect(profile_error="Só o líder do departamento pode alterar estes departamentos.")
+            except ValueError as exc:
+                return _redirect(profile_error=f"Departamento inválido: {exc}.")
         else:
             if missing_labels:
                 return _redirect(profile_error=f"Preencha: {', '.join(missing_labels)}.")
@@ -641,15 +666,21 @@ def _save_entity_process_record(
             )
             if duplicate:
                 return duplicate
-            changed = update_process_record(
-                session,
-                entity_id=entity_id,
-                menu_key=menu_key,
-                record_id=record_id,
-                values=values,
-                # Vencido: o "inativo" vem da data, não se grava.
-                state=None if (stored_record or {}).get("expired") and new_state == "inativo" else new_state,
-            )
+            try:
+                changed = update_process_record(
+                    session,
+                    entity_id=entity_id,
+                    menu_key=menu_key,
+                    record_id=record_id,
+                    values=values,
+                    # Vencido: o "inativo" vem da data, não se grava.
+                    state=None if (stored_record or {}).get("expired") and new_state == "inativo" else new_state,
+                    actor_entity_member_id=_actor_leader_for_values_v1(session, user_id, entity_id, values),
+                )
+            except PermissionError:
+                return _redirect(profile_error="Só o líder do departamento pode alterar estes departamentos.")
+            except ValueError as exc:
+                return _redirect(profile_error=f"Departamento inválido: {exc}.")
         if not changed:
             return _redirect(profile_error="Registo não encontrado.")
         session.commit()
