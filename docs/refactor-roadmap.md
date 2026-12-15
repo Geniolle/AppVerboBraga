@@ -849,4 +849,6 @@ Só configuração, sem código.
 ### 2026-12-15 — Bloco Multiplicar segue o recolher do grupo (Contactos, Dados departamentais)
 - **Causa:** o dono do Multiplicar (Departamento) podia estar fora do grupo; o bloco era anexado sem `fieldGroup` e ficava aberto com o chevron fechado. Corrigido em `appendQuantityBlockInGroupV1`: o grupo vem do primeiro campo repetido que pertence a um grupo.
 - **Testes:** `tests/test_multiplicar_grupo_v1.py` (+1, regressão); suíte CI sem Selenium: 1272 passed; pyflakes e `git diff --check` limpos; `node --check` ok.
-- **Pendente:** validação em staging (colaborador e líder) e deploy em produção após merge.
+- **Staging (`ee615bfa`):** líder em Contactos vê Dados departamentais fechado; linhas Multiplicar ocultas até abrir o chevron.
+- **Produção (`d869c930`):** backup `~/backups/appgenesis-prod-pre-d869c930-20261215-151246.sql.gz` (36 CREATE TABLE); `/health`, `/login` e site 200; contentor healthy; 0 Tracebacks.
+- **PR:** #879 (fix), merge em master `d869c930`.
