@@ -35,6 +35,24 @@ def create_app() -> FastAPI:
     from appgenesis.services.access_write_guard import access_write_guard_middleware
     from appgenesis.services.csrf import csrf_middleware
 
+    from appgenesis.services.process_settings.normalizers import (
+        _MENU_REQUEST_ENTITY_ID_V1,
+        set_menu_request_entity_id_v1,
+    )
+    from appgenesis.services.session import get_session_entity_id
+
+    # ###################################################################################
+    # (1) ENTIDADE ATIVA PARA LER/GRAVAR A LINHA CERTA DE sidebar_menu_settings
+    # ###################################################################################
+    async def menu_request_entity_middleware(request, call_next):
+        token = set_menu_request_entity_id_v1(get_session_entity_id(request))
+        try:
+            return await call_next(request)
+        finally:
+            _MENU_REQUEST_ENTITY_ID_V1.reset(token)
+
+    # Adicionado primeiro = mais interno: corre dentro do SessionMiddleware (precisa de request.session).
+    app.add_middleware(BaseHTTPMiddleware, dispatch=menu_request_entity_middleware)
     app.add_middleware(BaseHTTPMiddleware, dispatch=access_write_guard_middleware)
 
     app.add_middleware(

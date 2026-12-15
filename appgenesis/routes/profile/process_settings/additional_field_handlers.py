@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import Request, Form, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import text
+from appgenesis.services.process_settings.normalizers import menu_row_entity_id_v1
 from starlette.status import HTTP_302_FOUND, HTTP_303_SEE_OTHER
 
 from appgenesis.routes.profile.router import router
@@ -136,11 +137,11 @@ def _read_sidebar_menu_config_v1(session, menu_key: str) -> dict:
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": clean_menu_key},
+        {"menu_key": clean_menu_key, "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key)},
     ).scalar_one_or_none()
 
     if not raw_config:
@@ -162,11 +163,12 @@ def _write_sidebar_menu_config_v1(session, menu_key: str, menu_config: dict) -> 
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
