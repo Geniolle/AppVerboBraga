@@ -635,7 +635,11 @@ function appendQuantityBlockInGroupV1(gridEl, blockEl, rule, optionMetaByKey) {
   if (ownerMeta.objectReadonly) {
     blockEl.classList.add("process-field-object-readonly-v1");
   }
-  const groupKey = String(ownerMeta.fieldGroup || "");
+  // Grupo vem do primeiro campo repetido que pertence a um grupo (o dono pode estar fora dele).
+  const groupMeta = rule.repeatedFieldKeys
+    .map((key) => optionMetaByKey.get(key) || {})
+    .find((meta) => meta.fieldGroup) || ownerMeta;
+  const groupKey = String(groupMeta.fieldGroup || "");
   const members = groupKey
     ? Array.from(gridEl.children).filter((el) => el.dataset.fieldGroup === groupKey)
     : [];
