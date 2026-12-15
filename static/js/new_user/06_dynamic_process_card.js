@@ -318,6 +318,12 @@ function lockObjectReadonlyFieldsV2(gridEl) {
         event.preventDefault();
       }
     }, true);
+    // Lista (select) abre-se no mousedown: sem este bloqueio o valor muda na tela e o servidor so o descarta.
+    containerEl.addEventListener("mousedown", (event) => {
+      if (containerEl.classList.contains("process-field-object-readonly-v1") && event.target.closest("select")) {
+        event.preventDefault();
+      }
+    }, true);
     containerEl.addEventListener("keydown", (event) => {
       if (containerEl.classList.contains("process-field-object-readonly-v1") && event.target.matches("select, input[type=checkbox], input[type=radio]") && event.key !== "Tab") {
         event.preventDefault();
