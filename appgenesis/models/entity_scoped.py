@@ -264,3 +264,34 @@ class EntityMemberFieldValue(TimestampMixin, Base):
     menu_key: Mapped[str] = mapped_column(String(80), primary_key=True)
     field_key: Mapped[str] = mapped_column(String(80), primary_key=True)
     value: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class EntityDepartmentMembership(TimestampMixin, Base):
+    """Pessoa da entidade num departamento, com o cargo nesse departamento (um ou mais por pessoa)."""
+
+    __tablename__ = "entity_department_memberships"
+
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), primary_key=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    entity_member_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    department_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    role_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["entity_id", "entity_member_id"],
+            ["entity_members.entity_id", "entity_members.id"],
+            name="fk_edm_member",
+        ),
+        ForeignKeyConstraint(
+            ["entity_id", "department_id"],
+            ["departments.entity_id", "departments.id"],
+            name="fk_edm_department",
+        ),
+        UniqueConstraint(
+            "entity_id", "entity_member_id", "department_id", "role_name", name="uq_edm_member_dept_role"
+        ),
+        Index("ix_edm_entity_member", "entity_id", "entity_member_id", "is_active"),
+        Index("ix_edm_entity_department", "entity_id", "department_id", "is_active"),
+    )

@@ -17,7 +17,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from appgenesis.models import SidebarMenuSetting, User
-from appgenesis.models.entity_scoped import EntityMember
+from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember
+from appgenesis.services.department_memberships import replace_member_departments
 from appgenesis.services.support_account import is_support_account_email
 
 CONTACTOS_VIEW_MENU_KEY = "membresia"
@@ -38,6 +39,7 @@ STATE_STORAGE_KEY = "contactos__estado"
 MEU_PERFIL_QUANTITY_PREFIX = "quantity__meu_perfil__"
 # Multiplicar de Contactos: os blocos (JSON) ficam em quantity__membresia__<regra>, como em Meus dados.
 MEMBRESIA_QUANTITY_PREFIX = "quantity__membresia__"
+DEPARTMENT_RULE_KEY = "departamento_cargo"  # Multiplicar de Departamento + Cargo: fonte = entity_department_memberships
 _NON_DATA_FIELD_TYPES = {"header", "group"}
 
 
@@ -169,6 +171,7 @@ def _to_record(
     user_id: Optional[int],
     admin_fields: dict[str, str],
     quantity_rules: Optional[list[dict[str, Any]]] = None,
+    departments: Optional[list[tuple[str, str]]] = None,
 ) -> dict[str, Any]:
     fields = dict(member.profile_custom_fields or {})
     values: dict[str, str] = {
@@ -185,6 +188,11 @@ def _to_record(
     for field_key, storage_key in admin_fields.items():
         if str(fields.get(storage_key) or "").strip():
             values[field_key] = str(fields[storage_key])
+    if departments is not None:
+        values[DEPARTMENT_RULE_KEY] = json.dumps(
+            [{"custom_departamento": dept, "custom_funcao": role} for dept, role in departments],
+            ensure_ascii=False,
+        )
     for storage_key, value in fields.items():
         if storage_key.startswith(MEMBRESIA_QUANTITY_PREFIX) and str(value or "").strip():
             values[storage_key[len(MEMBRESIA_QUANTITY_PREFIX):]] = str(value)
@@ -217,12 +225,38 @@ def _user_ids_by_member(session: Session, legacy_ids: list[int]) -> dict[int, in
     return {int(member_id): int(user_id) for member_id, user_id in rows}
 
 
+def _departments_by_member(session: Session, entity_id: int) -> dict[int, list[tuple[str, str]]]:
+    from appgenesis.models.department import Department
+
+    rows = session.execute(
+        select(EntityDepartmentMembership.entity_member_id, Department.name, EntityDepartmentMembership.role_name)
+        .join(
+            Department,
+            (Department.entity_id == EntityDepartmentMembership.entity_id)
+            & (Department.id == EntityDepartmentMembership.department_id),
+        )
+        .where(
+            EntityDepartmentMembership.entity_id == int(entity_id),
+            EntityDepartmentMembership.is_active.is_(True),
+        )
+        .order_by(Department.name, EntityDepartmentMembership.role_name)
+    ).all()
+    grouped: dict[int, list[tuple[str, str]]] = {}
+    for member_id, dept_name, role in rows:
+        grouped.setdefault(int(member_id), []).append((str(dept_name), str(role)))
+    return grouped
+
+
 def list_contactos(session: Session, *, entity_id: int, state: Optional[str] = None) -> list[dict[str, Any]]:
     people = _people(session, entity_id)
     user_ids = _user_ids_by_member(session, [int(p.legacy_member_id) for p in people if p.legacy_member_id])
     admin_fields = _admin_fields(session, entity_id)
     rules = _quantity_rules(session, entity_id)
-    records = [_to_record(p, user_ids.get(int(p.legacy_member_id or 0)), admin_fields, rules) for p in people]
+    departments = _departments_by_member(session, entity_id)
+    records = [
+        _to_record(p, user_ids.get(int(p.legacy_member_id or 0)), admin_fields, rules, departments.get(int(p.id), []))
+        for p in people
+    ]
     if state is not None:
         records = [r for r in records if r["state"] == state]
     return records
@@ -254,11 +288,30 @@ def get_contacto(session: Session, *, entity_id: int, record_id: Any) -> Optiona
         user_ids.get(int(member.legacy_member_id or 0)),
         _admin_fields(session, entity_id),
         _quantity_rules(session, entity_id),
+        _departments_by_member(session, entity_id).get(int(member.id), []),
     )
 
 
+def _department_pairs_from_json(raw: Any) -> list[tuple[str, str]]:
+    try:
+        items = json.loads(str(raw or "[]"))
+    except (TypeError, ValueError):
+        return []
+    pairs: list[tuple[str, str]] = []
+    for item in items if isinstance(items, list) else []:
+        if isinstance(item, dict):
+            pairs.append((str(item.get("custom_departamento") or ""), str(item.get("custom_funcao") or "")))
+    return pairs
+
+
 def update_contacto(
-    session: Session, *, entity_id: int, record_id: Any, values: Any = None, state: Any = None
+    session: Session,
+    *,
+    entity_id: int,
+    record_id: Any,
+    values: Any = None,
+    state: Any = None,
+    actor_entity_member_id: Optional[int] = None,
 ) -> bool:
     """Grava so os campos do administrador e o Estado; os outros campos sao de Meus dados (ignorados)."""
     member = _find_member(session, entity_id, record_id)
@@ -268,6 +321,16 @@ def update_contacto(
     if isinstance(values, dict):
         for rule in _quantity_rules(session, entity_id):
             if rule["key"] not in values:
+                continue
+            if rule["key"] == DEPARTMENT_RULE_KEY:
+                # Departamentos: tabela propria; so o lider de cada departamento altera (PermissionError).
+                replace_member_departments(
+                    session,
+                    entity_id=entity_id,
+                    entity_member_id=int(member.id),
+                    pairs=_department_pairs_from_json(values.get(rule["key"])),
+                    actor_entity_member_id=actor_entity_member_id,
+                )
                 continue
             storage_key = MEMBRESIA_QUANTITY_PREFIX + rule["key"]
             clean_items = str(values.get(rule["key"]) or "").strip()

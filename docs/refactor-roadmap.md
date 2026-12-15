@@ -809,3 +809,12 @@ Só configuração, sem código.
 - Dados prod: 1 membro com `contactos__departamento`/`contactos__funcao` antes; migrado para `quantity__membresia__departamento_cargo` (1 item). Valores antigos mantidos.
 - Pendente: coluna Departamento na lista (não aparece; ver depuração em `resolveDynamicProcessListColumnsV2`).
 
+
+## 2026-12-15 — Meus dados mostra Departamento e Cargo de Contactos (só leitura)
+
+- Causa: Contactos grava Departamento + Cargo em `quantity__membresia__departamento_cargo` (regra Multiplicar do menu `membresia`). Meus dados só juntava `contactos__*` e não lia esse bloco, por isso o colaborador via vazio.
+- Correção (opção B, sem migração de dados): `meus_dados_membresia_values` em `contactos_view.py` junta os valores dos blocos (ex.: `Crianças, Louvor`) para `custom_departamento` / `custom_funcao` em Meus dados, só de leitura. Gravação continua em Contactos (líder).
+- Testes: `tests/test_dados_departamentais_contactos_v1.py` (2 novos).
+- Modelo: `entity_department_memberships` (entity_id, id; FKs compostas para `entity_members` e `departments`; `role_name`; `is_active`). Um ou mais departamentos por pessoa. Migração `dept_memberships_entity01` copia o bloco `quantity__membresia__departamento_cargo` para linhas; a chave JSON fica (rollback) mas deixa de ser lida/gravada.
+- Regra: só o líder do departamento (vínculo ativo, cargo `Líder`) cria/remove vínculos desse departamento, em Contactos. Meus dados mostra uma linha por departamento, só leitura.
+- Produção: migração a fazer com backup (`appgenesis-prod-pre-*`), contagem antes/depois.
