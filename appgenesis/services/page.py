@@ -548,7 +548,7 @@ def _resolve_actor_menu_process_maps(
             sees_all=sees_all_menus_v1(session, entity_id=selected_entity_id, user_id=actor_user_id),
             member_department_names=(
                 [
-                    str(row[1])
+                    str(row["department_name"])
                     for row in list_member_department_rows(
                         session,
                         entity_id=int(actor_entity_id),
