@@ -895,8 +895,9 @@ def update_sidebar_menu_additional_field_layout_v1(
         if read_only_source:
             if not 2 <= len(group_keys) <= 4:
                 return False, "Fonte Contactos: o grupo Multiplicar tem de ter de 2 a 4 campos (departamento, cargo, disponibilidade, ligação)."
-            if read_only_fields is not None and not {group_keys[0], group_keys[1]} <= set(read_only_fields):
-                return False, "Fonte Contactos: departamento e cargo têm de ser marcados como só leitura."
+            # Departamento (campo dono) e cargo sao sempre so leitura: so o lider edita em Contactos.
+            forced_readonly = [group_keys[0], group_keys[1]]
+            read_only_fields = [k for k in group_keys if k in set(read_only_fields or []) or k in forced_readonly]
         # Campo que passa a fazer parte deste grupo deixa de ter regra propria (evita bloco duplicado).
         for extra_key in extra_keys:
             _sync_multiply_group_rule_v1(menu_config, extra_key, extra_key, [extra_key], False, "")
