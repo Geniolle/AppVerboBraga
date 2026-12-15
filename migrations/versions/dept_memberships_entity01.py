@@ -4,7 +4,7 @@ Copia os blocos quantity__membresia__departamento_cargo de entity_members.profil
 para linhas. Nao apaga a chave JSON (rollback); a aplicacao deixa de a ler/gravar.
 
 Revision ID: dept_memberships_entity01
-Revises: auth_attempt_buckets01, memberuser03
+Revises: menusconfig01, auth_attempt_buckets01, memberuser03
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import context, op
 
 revision = "dept_memberships_entity01"
-down_revision = ("auth_attempt_buckets01", "memberuser03")
+down_revision = ("menusconfig01", "auth_attempt_buckets01", "memberuser03")
 branch_labels = None
 depends_on = None
 
