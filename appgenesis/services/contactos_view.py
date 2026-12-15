@@ -81,6 +81,29 @@ def meus_dados_admin_values(raw_profile_fields: dict[str, Any]) -> dict[str, str
     return values
 
 
+def meus_dados_membresia_values(raw_profile_fields: dict[str, Any]) -> dict[str, str]:
+    """Blocos Multiplicar gravados por Contactos (quantity__membresia__<regra>) para Meus dados, so leitura.
+
+    Cada campo repetido junta os valores de todos os blocos: 'Crianças, Louvor'. Sem campos novos em Meus dados.
+    """
+    collected: dict[str, list[str]] = {}
+    for storage_key, stored_value in raw_profile_fields.items():
+        if not storage_key.startswith(MEMBRESIA_QUANTITY_PREFIX):
+            continue
+        try:
+            items = json.loads(str(stored_value or "[]"))
+        except (TypeError, ValueError):
+            continue
+        for item in items if isinstance(items, list) else []:
+            if not isinstance(item, dict):
+                continue
+            for field_key, field_value in item.items():
+                clean = str(field_value or "").strip()
+                if str(field_key).startswith("custom_") and clean:
+                    collected.setdefault(str(field_key), []).append(clean)
+    return {key: ", ".join(values) for key, values in collected.items()}
+
+
 def admin_storage_key(field_key: str) -> str:
     clean = str(field_key or "").strip().lower()
     return ADMIN_STORAGE_PREFIX + (clean[len("custom_"):] if clean.startswith("custom_") else clean)
@@ -326,6 +349,7 @@ __all__ = [
     "get_contacto",
     "is_contactos_view",
     "list_contactos",
+    "meus_dados_membresia_values",
     "mark_contactos_readonly_fields",
     "update_contacto",
 ]

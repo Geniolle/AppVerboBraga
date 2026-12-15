@@ -42,3 +42,25 @@ def test_meus_dados_reads_admin_value_written_by_contactos():
 
     raw = {"contactos__departamento": "Louvor", "contactos__estado": "ativo", "custom_cidade": "X"}
     assert meus_dados_admin_values(raw) == {"custom_departamento": "Louvor"}
+
+
+def test_meus_dados_mostra_blocos_de_contactos_so_leitura():
+    from appgenesis.services.contactos_view import meus_dados_membresia_values
+
+    raw = {
+        "quantity__membresia__departamento_cargo": '[{"custom_departamento": "Crianças", "custom_funcao": "Colaborador"},'
+        ' {"custom_departamento": "Louvor", "custom_funcao": "Líder"}]',
+        "custom_cidade": "Braga",
+    }
+    assert meus_dados_membresia_values(raw) == {
+        "custom_departamento": "Crianças, Louvor",
+        "custom_funcao": "Colaborador, Líder",
+    }
+
+
+def test_meus_dados_ignora_bloco_invalido_ou_vazio():
+    from appgenesis.services.contactos_view import meus_dados_membresia_values
+
+    assert meus_dados_membresia_values({"quantity__membresia__departamento_cargo": "não é json"}) == {}
+    assert meus_dados_membresia_values({"quantity__membresia__departamento_cargo": "[{}]"}) == {}
+    assert meus_dados_membresia_values({"quantity__meu_perfil__x": '[{"custom_x": "1"}]'}) == {}

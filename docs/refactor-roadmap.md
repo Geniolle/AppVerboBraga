@@ -809,3 +809,10 @@ Só configuração, sem código.
 - Dados prod: 1 membro com `contactos__departamento`/`contactos__funcao` antes; migrado para `quantity__membresia__departamento_cargo` (1 item). Valores antigos mantidos.
 - Pendente: coluna Departamento na lista (não aparece; ver depuração em `resolveDynamicProcessListColumnsV2`).
 
+
+## 2026-12-15 — Meus dados mostra Departamento e Cargo de Contactos (só leitura)
+
+- Causa: Contactos grava Departamento + Cargo em `quantity__membresia__departamento_cargo` (regra Multiplicar do menu `membresia`). Meus dados só juntava `contactos__*` e não lia esse bloco, por isso o colaborador via vazio.
+- Correção (opção B, sem migração de dados): `meus_dados_membresia_values` em `contactos_view.py` junta os valores dos blocos (ex.: `Crianças, Louvor`) para `custom_departamento` / `custom_funcao` em Meus dados, só de leitura. Gravação continua em Contactos (líder).
+- Testes: `tests/test_dados_departamentais_contactos_v1.py` (2 novos).
+- Por fazer: modelo alvo com `department_memberships` + `entity_id` (ver decisão de desenho com o responsável); exige migração de produção com backup.
