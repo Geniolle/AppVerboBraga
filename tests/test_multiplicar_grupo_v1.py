@@ -162,3 +162,13 @@ def test_layout_multiply_rejects_group_field_without_multiply_occupation():
     assert ok is False
     assert "Multiplicar" in error
     assert _group_rule(session_factory, "custom_a") == []
+
+
+def test_bloco_multiplicar_segue_grupo_dos_campos_repetidos():
+    # Dono (1.o campo repetido) fora do grupo nao pode deixar o bloco aberto quando o grupo esta fechado.
+    from pathlib import Path
+
+    js = Path("static/js/new_user/05_dynamic_process_quantity.js").read_text(encoding="utf-8")
+    body = js.split("function appendQuantityBlockInGroupV1", 1)[1].split("\nfunction ", 1)[0]
+    assert "rule.repeatedFieldKeys" in body
+    assert ".find((meta) => meta.fieldGroup)" in body

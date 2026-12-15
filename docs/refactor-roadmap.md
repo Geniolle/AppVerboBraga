@@ -845,3 +845,8 @@ Só configuração, sem código.
 - **Produção (merge `69aea6e0`):** backup `~/backups/appgenesis-prod-pre-69aea6e0-20261215-123728.sql.gz` (36 CREATE TABLE); antes do deploy as linhas 4 e 103 tinham o md5 do restauro; contentor healthy, `/health`, `/login` e público 200, 0 Tracebacks.
 - **Configuração de Meus dados refeita pela UI (Owner na 1000):** Ocupação Multiplicar em Cargo, Disponibilidade mensal e Ligação de escala; Departamento com grupo dos 4 campos, Fonte Contactos, Só leitura em Departamento e Cargo, Chave única em Departamento e Cargo. Regra `mult_custom_departamento` (`read_only_source` = `contactos_departamentos`, cabeçalho `custom_dados_departamentais`), igual ao staging. Linha 4 continua com 31 campos; linhas 100 e 103 sem alteração. Uma tentativa intermédia (grupo antes de Multiplicar nos outros campos) deu 422 de validação, sem efeito noutras linhas.
 - **Perfis `contactos_lider` e `colaborador` (1001):** Visualizar (`:v`) em `membresia.custom_disponibilidade_mensal` e `membresia.custom_ligacao_de_escala`.
+
+### 2026-12-15 — Bloco Multiplicar segue o recolher do grupo (Contactos, Dados departamentais)
+- **Causa:** o dono do Multiplicar (Departamento) podia estar fora do grupo; o bloco era anexado sem `fieldGroup` e ficava aberto com o chevron fechado. Corrigido em `appendQuantityBlockInGroupV1`: o grupo vem do primeiro campo repetido que pertence a um grupo.
+- **Testes:** `tests/test_multiplicar_grupo_v1.py` (+1, regressão); suíte CI sem Selenium: 1272 passed; pyflakes e `git diff --check` limpos; `node --check` ok.
+- **Pendente:** validação em staging (colaborador e líder) e deploy em produção após merge.
