@@ -276,7 +276,7 @@ class EntityDepartmentMembership(TimestampMixin, Base):
     entity_member_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     department_id: Mapped[int] = mapped_column(Integer, nullable=False)
     role_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
 
     __table_args__ = (
         ForeignKeyConstraint(
