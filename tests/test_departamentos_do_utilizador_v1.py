@@ -34,3 +34,9 @@ def test_ecra_guarda_o_valor_gravado():
     assert "options[1].defaultSelected = true" in js  # sobrevive ao reset() do formulario
     lists = (Path(__file__).resolve().parents[1] / "static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
     assert lists.count("keepSavedDepartmentOptionV1(inputEl, normalizedValue);") == 2  # editar nao apaga o gravado
+
+
+def test_departamentos_em_que_serve_entram_na_fonte():
+    # Lider sem "Departamento" em Meus dados: as opcoes vem das linhas de Contactos (membership).
+    assert [o["value"] for o in _user_department_options_v1(OPTIONS, {}, sees_all=False, member_department_names=["Louvor"])] == ["Louvor"]
+    assert _values({}, sees_all=False) == []

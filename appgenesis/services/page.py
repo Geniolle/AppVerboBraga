@@ -35,6 +35,7 @@ from appgenesis.services.access_filter import (
 from appgenesis.services.department_memberships import (
     build_department_rule_items,
     list_department_member_options,
+    list_member_department_rows,
 )
 from appgenesis.services.profile import PERSONAL_GENDER_OPTIONS
 from appgenesis.config.settings import settings
@@ -131,15 +132,20 @@ def _active_department_options_v1(session: Session, entity_id: int | None) -> li
 
 
 def _user_department_options_v1(
-    options: list[dict[str, str]], own_values: dict[str, str], *, sees_all: bool
+    options: list[dict[str, str]],
+    own_values: dict[str, str],
+    *,
+    sees_all: bool,
+    member_department_names: list[str] | None = None,
 ) -> list[dict[str, str]]:
-    """Fonte "Departamentos do utilizador": os de Meus dados; quem ve todos os menus ve todos."""
+    """Fonte "Departamentos do utilizador": os em que serve (Contactos) e os de Meus dados; quem ve todos os menus ve todos."""
     if sees_all:
         return options
     # O administrador atribui o departamento em Contactos (chave propria); senao vale o de Meus dados.
     values = own_values or {}
     stored = values.get(admin_storage_key("custom_departamento")) or values.get("custom_departamento")
     own = {name.strip().casefold() for name in str(stored or "").split(",")}
+    own |= {str(name or "").strip().casefold() for name in (member_department_names or [])}
     return [option for option in options if option["value"].casefold() in own]
 
 
@@ -540,6 +546,18 @@ def _resolve_actor_menu_process_maps(
             department_options,
             actor_profile_fields,
             sees_all=sees_all_menus_v1(session, entity_id=selected_entity_id, user_id=actor_user_id),
+            member_department_names=(
+                [
+                    str(row[1])
+                    for row in list_member_department_rows(
+                        session,
+                        entity_id=int(actor_entity_id),
+                        entity_member_id=int(actor_entity_member.id),
+                    )
+                ]
+                if actor_entity_id is not None and actor_entity_member is not None
+                else []
+            ),
         ),
         session=session,
         own_record_values=actor_profile_fields,
