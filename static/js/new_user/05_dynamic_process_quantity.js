@@ -863,7 +863,11 @@ function renderDynamicProcessQuantityGroups(
             labelEl.textContent = fieldMeta.isRequired ? `${fieldMeta.label || fieldKey} *` : (fieldMeta.label || fieldKey);
             fieldContainerEl.appendChild(labelEl);
 
-            if (fieldType === "flag") {
+            if ((rule.readOnlyFields || []).includes(fieldKey)) {
+              fieldContainerEl.appendChild(
+                buildDynamicProcessQuantityReadonlyControlV2(inputId, rule.key, index, fieldKey, currentValue)
+              );
+            } else if (fieldType === "flag") {
               const wrapperEl = document.createElement("label");
               wrapperEl.className = "profile-custom-flag-control";
 
@@ -1021,4 +1025,23 @@ function collectCurrentDynamicProcessValues(menuKey) {
   });
 
   return baseValues;
+}
+
+//###################################################################################
+// (V2) CAMPO SO LEITURA DO GRUPO MULTIPLICAR (Configuracao dos campos > Só leitura)
+//###################################################################################
+// Mostra o valor (ex.: disponibilidade e ligacao de escala da propria pessoa em Contactos) sem permitir editar.
+function buildDynamicProcessQuantityReadonlyControlV2(inputId, ruleKey, index, fieldKey, currentValue) {
+  const inputEl = document.createElement("input");
+  inputEl.id = inputId;
+  inputEl.type = "text";
+  inputEl.className = "readonly-field";
+  inputEl.readOnly = true;
+  inputEl.tabIndex = -1;
+  inputEl.value = currentValue;
+  inputEl.defaultValue = currentValue;
+  inputEl.setAttribute("data-process-quantity-rule-key", ruleKey);
+  inputEl.setAttribute("data-process-quantity-index", String(index));
+  inputEl.setAttribute("data-process-quantity-field-key", fieldKey);
+  return inputEl;
 }

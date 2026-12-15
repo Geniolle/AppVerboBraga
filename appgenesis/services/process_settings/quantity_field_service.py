@@ -128,10 +128,23 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
                 "max_items": max_items,
                 "item_label": item_label,
                 "read_only_source": read_only_source,
+                "read_only_fields": _normalize_read_only_fields(raw_item.get("read_only_fields"), repeated_field_keys),
+                "unique_fields": _normalize_read_only_fields(raw_item.get("unique_fields"), repeated_field_keys),
             }
         )
 
     return normalized_fields
+
+
+def _normalize_read_only_fields(raw_value: Any, repeated_field_keys: list[str]) -> list[str]:
+    """Campos do grupo marcados como so leitura (subconjunto de repeated_field_keys, sem repetidos)."""
+    allowed = set(repeated_field_keys)
+    result: list[str] = []
+    for raw_key in raw_value or []:
+        key = str(raw_key or "").strip().lower()
+        if key in allowed and key not in result:
+            result.append(key)
+    return result
 
 
 def update_sidebar_menu_process_quantity_fields_v1(

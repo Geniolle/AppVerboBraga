@@ -526,6 +526,8 @@
           {% endif %}
           {# Foto de perfil so na aba Dados pessoais (a aba do campo Nome; senao a primeira). #}
           {% set _photo_section_key = profile_personal_field_section_map.get('nome', '') or (profile_personal_sections[0].key if profile_personal_sections else '') %}
+          {# Marcador por aba: uma aba so com blocos Multiplicar (criados depois por JS) ja existe no arranque. #}
+          {% for _section in profile_personal_sections %}<span hidden data-profile-section-pane="{{ _section.key }}"></span>{% endfor %}
           <div class="profile-readonly">
             {% if user_personal_data.photo_url %}
             <img class="profile-photo-readonly-v1" src="{{ user_personal_data.photo_url }}" alt="Foto de perfil" data-profile-section-pane="{{ _photo_section_key }}">
@@ -1884,14 +1886,24 @@
                           <label class="profile-custom-flag-control" data-process-field-layout-multiply-readonly>
                             <input type="hidden" name="layout_multiply_read_only" value="0">
                             <input type="checkbox" name="layout_multiply_read_only" value="1">
-                            <span>Só leitura: departamentos e cargos vindos de Contactos (1.º campo = departamento, 2.º = cargo)</span>
+                            <span>Fonte Contactos (departamentos por linha: 1.º campo = departamento, 2.º = cargo, 3.º = disponibilidade, 4.º = ligação)</span>
                           </label>
                           <div class="process-field-layout-flags-v1">
                           {% for group_field in (settings_edit_data.process_additional_fields or []) if group_field.key and group_field.field_type not in ('header', 'group') %}
-                          <label class="profile-custom-flag-control process-field-layout-group-option-v1" data-process-field-layout-group-option data-header-key="{{ (settings_edit_data.process_visible_field_header_map or {}).get(group_field.key, '') }}" data-field-key="{{ group_field.key }}" data-occupation="{{ group_field.occupation or '' }}" style="display: none;">
-                            <input type="checkbox" name="layout_multiply_group_fields" value="{{ group_field.key }}">
-                            <span>{{ group_field.label }}</span>
-                          </label>
+                          <div class="process-field-layout-group-option-v1" data-process-field-layout-group-option data-header-key="{{ (settings_edit_data.process_visible_field_header_map or {}).get(group_field.key, '') }}" data-field-key="{{ group_field.key }}" data-occupation="{{ group_field.occupation or '' }}" style="display: none;">
+                            <label class="profile-custom-flag-control">
+                              <input type="checkbox" name="layout_multiply_group_fields" value="{{ group_field.key }}">
+                              <span>{{ group_field.label }}</span>
+                            </label>
+                            <label class="profile-custom-flag-control" data-process-field-layout-group-readonly>
+                              <input type="checkbox" name="layout_multiply_readonly_fields" value="{{ group_field.key }}">
+                              <span>Só leitura</span>
+                            </label>
+                            <label class="profile-custom-flag-control" data-process-field-layout-group-unique>
+                              <input type="checkbox" name="layout_multiply_unique_fields" value="{{ group_field.key }}">
+                              <span>Chave única</span>
+                            </label>
+                          </div>
                           {% endfor %}
                           </div>
                         </div>
@@ -2431,6 +2443,7 @@
                           <option value="manual">Manual</option>
                           <option value="automatic_sessions">Automático</option>
                           <option value="user_departments">Departamentos do utilizador</option>
+                          <option value="department_members">Pessoas do mesmo departamento</option>
                         </select>
                       </div>
 

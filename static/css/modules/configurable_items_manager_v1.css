@@ -822,6 +822,23 @@ button.action-btn.configurable-items-create-trigger-v1 {
   gap: 8px 12px;
 }
 
+/* Campo do grupo Multiplicar: nome em cima; Só leitura e Chave única lado a lado por baixo. */
+.process-field-layout-group-option-v1 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.process-field-layout-group-option-v1 > .profile-custom-flag-control {
+  width: auto;
+  min-width: 0;
+}
+
+.process-field-layout-group-option-v1 > .profile-custom-flag-control:first-child {
+  grid-column: 1 / -1;
+}
+
 .process-field-layout-editor-v1 .profile-custom-flag-control {
   min-height: 38px;
   justify-content: flex-start;

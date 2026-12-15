@@ -37,3 +37,32 @@ def multiply_quantity_blocked_message_v1(quantity_label: str, rule_label: str, s
         f"'{quantity_label}' é menor que o número de linhas gravadas em '{rule_label}' ({stored_count}). "
         f"Indique {stored_count}, limpe as linhas a mais, grave e só depois diminua."
     )
+
+
+# ###################################################################################
+# (2) CHAVE UNICA DO GRUPO MULTIPLICAR
+# ###################################################################################
+def find_duplicate_unique_row_v1(items: list[dict[str, Any]], unique_fields: list[str]) -> int:
+    """Chave unica (Configuracao dos campos): a combinacao dos campos marcados nao se repete entre linhas.
+
+    Devolve o numero (1..n) da primeira linha repetida, ou 0. Linhas com a chave toda vazia nao contam.
+    """
+    keys = [str(key or "").strip().lower() for key in unique_fields or [] if str(key or "").strip()]
+    if not keys:
+        return 0
+    seen: set[tuple[str, ...]] = set()
+    for index, item in enumerate(items or [], start=1):
+        if not isinstance(item, dict):
+            continue
+        combo = tuple(str(item.get(key) or "").strip().casefold() for key in keys)
+        if not any(combo):
+            continue
+        if combo in seen:
+            return index
+        seen.add(combo)
+    return 0
+
+
+def multiply_unique_duplicate_message_v1(rule_label: str, field_labels: list[str], row_number: int) -> str:
+    joined = " + ".join(label for label in field_labels if label)
+    return f"'{rule_label}': a linha {row_number} repete {joined} de outra linha. Cada combinação só pode existir uma vez."

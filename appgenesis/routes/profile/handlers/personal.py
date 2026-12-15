@@ -13,7 +13,9 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 from appgenesis.services.process_settings.multiply_link import (
     apply_multiply_quantity_link_v1,
+    find_duplicate_unique_row_v1,
     multiply_quantity_blocked_message_v1,
+    multiply_unique_duplicate_message_v1,
 )
 from appgenesis.db.session import SessionLocal
 from appgenesis.domains.meu_perfil.use_cases import (
@@ -137,6 +139,42 @@ def _collect_process_quantity_items_from_form(
         for item_index in sorted(indexed_items.keys())
         if indexed_items.get(item_index)
     ]
+
+
+def _save_department_source_rule_v1(session, entity_member, quantity_rule: dict, submitted_form) -> None:
+    """Grupo Multiplicar com fonte Contactos: campos 3.o/4.o (disponibilidade, ligacao) editaveis pela pessoa.
+    Departamento e cargo (1.o/2.o) e os campos marcados so leitura nunca entram no save."""
+    from appgenesis.services.department_memberships import save_department_row_preferences
+
+    repeated = [str(key or "").strip().lower() for key in quantity_rule.get("repeated_field_keys") or []]
+    readonly = set(quantity_rule.get("read_only_fields") or [])
+    editable = [key for key in repeated[2:4] if key and key not in readonly]
+    if not editable or entity_member is None:
+        return
+    rule_key = str(quantity_rule.get("key") or "").strip().lower()
+    availability_key = repeated[2] if len(repeated) > 2 and repeated[2] in editable else ""
+    link_key = repeated[3] if len(repeated) > 3 and repeated[3] in editable else ""
+    rows: list[dict] = []
+    for item in _resolve_submitted_process_quantity_items(submitted_form, rule_key):
+        membership_text = str(item.get("membership_id") or "").strip()
+        if not membership_text.isdigit():
+            continue  # linha sem id de Contactos: nunca cria nem altera outra linha
+        row: dict = {"membership_id": int(membership_text)}
+        if availability_key:
+            row["availability"] = str(item.get(availability_key) or "")
+        if link_key:
+            link_text = str(item.get(link_key) or "").strip()
+            if link_text and not link_text.isdigit():
+                continue  # ligacao tem de ser o id do membro (o nome nao e aceite)
+            row["scale_link_entity_member_id"] = int(link_text) if link_text else None
+        rows.append(row)
+    if rows:
+        save_department_row_preferences(
+            session,
+            entity_id=int(entity_member.entity_id),
+            entity_member_id=int(entity_member.id),
+            rows=rows,
+        )
 
 
 def _resolve_submitted_process_quantity_items(
@@ -586,8 +624,9 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             if not storage_key:
                 continue
 
-            # Somente leitura (ex.: departamentos de Contactos): nunca gravado por Meus dados.
+            # Fonte Contactos: so grava disponibilidade e ligacao das proprias linhas (campos nao so leitura).
             if quantity_rule.get("read_only_source"):
+                _save_department_source_rule_v1(session, write_entity_member, quantity_rule, submitted_form)
                 continue
             payload_field_name = f"process_quantity_payload__{rule_key}"
             payload_was_submitted = payload_field_name in submitted_form
@@ -639,6 +678,20 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
                 if clean_item:
                     cleaned_quantity_items.append(clean_item)
 
+            duplicate_row = find_duplicate_unique_row_v1(cleaned_quantity_items, quantity_rule.get("unique_fields") or [])
+            if duplicate_row:
+                return RedirectResponse(
+                    url=_build_post_save_redirect_url_v6(
+                        submitted_form,
+                        profile_error=multiply_unique_duplicate_message_v1(
+                            str(quantity_rule.get("label") or rule_key),
+                            [option_labels_by_key.get(key) or key for key in quantity_rule.get("unique_fields") or []],
+                            duplicate_row,
+                        ),
+                        profile_tab="pessoal",
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
             # Campo de quantidade: o numero manda no numero de linhas (oculto por regra = sem ligacao).
             quantity_key = str(quantity_rule.get("quantity_field_key") or "")
             if quantity_key in custom_field_meta and quantity_key in active_custom_keys_set:

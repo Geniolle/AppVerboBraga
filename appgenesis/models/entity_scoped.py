@@ -277,12 +277,20 @@ class EntityDepartmentMembership(TimestampMixin, Base):
     department_id: Mapped[int] = mapped_column(Integer, nullable=False)
     role_name: Mapped[str] = mapped_column(String(120), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    # Editado pela propria pessoa, por linha (departamento + cargo): disponibilidade e ligacao de escala.
+    availability: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    scale_link_entity_member_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     __table_args__ = (
         ForeignKeyConstraint(
             ["entity_id", "entity_member_id"],
             ["entity_members.entity_id", "entity_members.id"],
             name="fk_edm_member",
+        ),
+        ForeignKeyConstraint(
+            ["entity_id", "scale_link_entity_member_id"],
+            ["entity_members.entity_id", "entity_members.id"],
+            name="fk_edm_scale_link",
         ),
         ForeignKeyConstraint(
             ["entity_id", "department_id"],

@@ -881,13 +881,28 @@ def update_sidebar_menu_additional_field_layout_v1(
             if quantity_key and (quantity_key not in number_keys or quantity_key in group_keys):
                 return False, "Campo de quantidade inválido: escolha um campo numérico fora do grupo."
         # Somente leitura (ex.: Departamento + Cargo de Contactos): o grupo tem de ter 2 campos (departamento, cargo).
+        # Fonte Contactos (entity_department_memberships): 1.o campo = departamento, 2.o = cargo (so leitura),
+        # 3.o = disponibilidade e 4.o = ligacao de escala (editaveis pela propria pessoa, se nao marcados so leitura).
         read_only_source: str | None = None
+        read_only_fields: list[str] | None = None
         if "multiply_read_only" in layout:
             read_only_source = (
                 READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS if layout.get("multiply_read_only") else ""
             )
-        if read_only_source and len(group_keys) != 2:
-            return False, "Somente leitura de Contactos: o grupo Multiplicar tem de ter 2 campos (departamento e cargo)."
+        if "multiply_readonly_fields" in layout:
+            marked = {str(k or "").strip().lower() for k in (layout.get("multiply_readonly_fields") or [])}
+            read_only_fields = [k for k in group_keys if k in marked]
+        if read_only_source:
+            if not 2 <= len(group_keys) <= 4:
+                return False, "Fonte Contactos: o grupo Multiplicar tem de ter de 2 a 4 campos (departamento, cargo, disponibilidade, ligação)."
+            # Departamento (campo dono) e cargo sao sempre so leitura: so o lider edita em Contactos.
+            forced_readonly = [group_keys[0], group_keys[1]]
+            read_only_fields = [k for k in group_keys if k in set(read_only_fields or []) or k in forced_readonly]
+        # Chave unica: a combinacao dos campos marcados nao se repete entre linhas do grupo.
+        unique_fields: list[str] | None = None
+        if "multiply_unique_fields" in layout:
+            marked_unique = {str(k or "").strip().lower() for k in (layout.get("multiply_unique_fields") or [])}
+            unique_fields = [k for k in group_keys if k in marked_unique]
         # Campo que passa a fazer parte deste grupo deixa de ter regra propria (evita bloco duplicado).
         for extra_key in extra_keys:
             _sync_multiply_group_rule_v1(menu_config, extra_key, extra_key, [extra_key], False, "")
@@ -900,6 +915,8 @@ def update_sidebar_menu_additional_field_layout_v1(
             str(header_map.get(clean_field_key) or ""),
             quantity_key,
             read_only_source,
+            read_only_fields,
+            unique_fields,
         )
     else:
         _sync_multiply_group_rule_v1(menu_config, clean_field_key, field_label, [clean_field_key], False, "")
@@ -1010,6 +1027,24 @@ def validate_multiply_group_v1(
     return ""
 
 
+def resolve_multiply_group_rule_key_v1(rules: Any, owner_key: Any) -> str:
+    """Chave da regra do grupo Multiplicar de um campo: mult_<campo>; sem ela, a regra Multiplicar
+    ja gravada cujo 1.o campo e este (regra antiga com outra chave, ex.: Departamento de Contactos)."""
+    clean_owner = str(owner_key or "").strip().lower()
+    default_key = MULTIPLY_QUANTITY_RULE_PREFIX_V1 + clean_owner
+    multiply_rules = [
+        rule for rule in (rules or [])
+        if isinstance(rule, dict) and str(rule.get("mode") or "") == "multiply"
+    ]
+    if any(str(rule.get("key") or "") == default_key for rule in multiply_rules):
+        return default_key
+    for rule in multiply_rules:
+        repeated = [str(k or "").strip().lower() for k in (rule.get("repeated_field_keys") or [])]
+        if repeated and repeated[0] == clean_owner and str(rule.get("key") or "").strip():
+            return str(rule.get("key") or "").strip()
+    return default_key
+
+
 def _sync_multiply_group_rule_v1(
     menu_config: dict[str, Any],
     group_key: str,
@@ -1019,11 +1054,13 @@ def _sync_multiply_group_rule_v1(
     header_key: str,
     quantity_field_key: str | None = None,
     read_only_source: str | None = None,
+    read_only_fields: list[str] | None = None,
+    unique_fields: list[str] | None = None,
 ) -> None:
     """Grupo Multiplicar (modo livre) vira regra interna mult_<group_key>, repete todos os campos do grupo.
     Regra antiga do grupo e sempre removida antes; Campos Quantidade manuais (qty_*) ficam intactos."""
     clean_group_key = str(group_key or "").strip().lower()
-    rule_key = MULTIPLY_QUANTITY_RULE_PREFIX_V1 + clean_group_key
+    rule_key = resolve_multiply_group_rule_key_v1(menu_config.get("process_quantity_fields"), clean_group_key)
     if quantity_field_key is None:
         # Quem nao envia o campo de quantidade preserva a ligacao gravada.
         quantity_field_key = next(
@@ -1044,6 +1081,16 @@ def _sync_multiply_group_rule_v1(
             ),
             "",
         )
+    if unique_fields is None:
+        # Quem nao envia a Chave unica preserva a gravada.
+        unique_fields = next(
+            (
+                list(rule.get("unique_fields") or [])
+                for rule in (menu_config.get("process_quantity_fields") or [])
+                if isinstance(rule, dict) and str(rule.get("key") or "") == rule_key
+            ),
+            [],
+        )
     rules = [
         rule for rule in (menu_config.get("process_quantity_fields") or [])
         if isinstance(rule, dict) and str(rule.get("key") or "") != rule_key
@@ -1062,6 +1109,13 @@ def _sync_multiply_group_rule_v1(
                 "max_items": MULTIPLY_FREE_MAX_ITEMS_V1,
                 "item_label": label,
                 "read_only_source": str(read_only_source or ""),
+                # Sem campo no pedido (config antiga): todo o grupo Contactos e so leitura.
+                "read_only_fields": (
+                    list(read_only_fields)
+                    if read_only_fields is not None
+                    else (clean_fields if read_only_source else [])
+                ),
+                "unique_fields": [key for key in clean_fields if key in set(unique_fields)],
             }
         )
     menu_config["process_quantity_fields"] = rules
@@ -1105,7 +1159,7 @@ def _normalize_process_list_key_v8_cached(raw_key: str) -> str:
 
 def _normalize_additional_field_list_source_type_v1(raw_value: Any) -> str:
     clean_value = str(raw_value or "").strip().lower()
-    if clean_value in {"automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "user_departments", "profile_menu_tabs"}:
+    if clean_value in {"automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "user_departments", "department_members", "profile_menu_tabs"}:
         return clean_value
     return "manual"
 

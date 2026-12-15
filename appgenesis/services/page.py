@@ -32,7 +32,10 @@ from appgenesis.services.access_filter import (
     apply_access_filter_to_menu_keys_v1,
     resolve_allowed_menu_keys_v1,
 )
-from appgenesis.services.department_memberships import build_department_rule_items
+from appgenesis.services.department_memberships import (
+    build_department_rule_items,
+    list_department_member_options,
+)
 from appgenesis.services.profile import PERSONAL_GENDER_OPTIONS
 from appgenesis.config.settings import settings
 from appgenesis.models.entity_scoped import EntityMember, EntityUser
@@ -187,6 +190,7 @@ def _decorate_sidebar_list_field_options_v1(
     session: Session | None = None,
     own_record_values: dict[str, str] | None = None,
     user_department_options: list[dict[str, str]] | None = None,
+    department_member_options: list[dict[str, Any]] | None = None,
 ) -> None:
     for sidebar_item in sidebar_menu_settings:
         if not isinstance(sidebar_item, dict):
@@ -244,6 +248,7 @@ def _decorate_sidebar_list_field_options_v1(
                         department_options=department_options,
                         own_record_values=own_record_values,
                         user_department_options=user_department_options,
+                        department_member_options=department_member_options,
                     )
                     field_definition["resolved_list_options"] = [
                         dict(option)
@@ -252,6 +257,16 @@ def _decorate_sidebar_list_field_options_v1(
                     field_definition["list_options"] = _serialize_resolved_list_option_labels_v1(
                         resolved_options
                     )
+                    if str(field_definition.get("list_source_type") or "").strip().lower() == "department_members":
+                        # Opcoes com id (value) e departamentos (filtro por linha no editor de Meus dados).
+                        field_definition["list_option_items"] = [
+                            {
+                                "value": str(option.get("value") or ""),
+                                "label": str(option.get("label") or option.get("value") or ""),
+                                "departments": str(option.get("departments") or ""),
+                            }
+                            for option in resolved_options
+                        ]
 
                 decorated_fields.append(field_definition)
 
@@ -528,6 +543,15 @@ def _resolve_actor_menu_process_maps(
         ),
         session=session,
         own_record_values=actor_profile_fields,
+        department_member_options=(
+            list_department_member_options(
+                session,
+                entity_id=int(actor_entity_id),
+                exclude_member_id=int(actor_entity_member.id) if actor_entity_member is not None else None,
+            )
+            if actor_entity_id is not None
+            else []
+        ),
     )
     return {
         "actor_profile_fields": actor_profile_fields,
@@ -1000,6 +1024,8 @@ def get_page_data(
     profile_personal_additional_order: dict[str, int] = {}
     profile_personal_duplicate_custom_keys: set[str] = set()
     profile_personal_effective_visible_rows: list[dict[str, str]] = []
+    # Cabecalhos dos grupos Multiplicar: a aba existe mesmo quando todos os campos dela estao no grupo.
+    profile_quantity_header_keys: list[str] = []
     meu_perfil_builtin_duplicate_labels = {
         **dict(MENU_MEU_PERFIL_FIELD_LABELS),
         "pais": "País",
@@ -1016,6 +1042,11 @@ def get_page_data(
         quantity_repeated_field_keys = get_menu_process_quantity_repeated_field_keys(
             sidebar_item.get("process_quantity_fields")
         )
+        profile_quantity_header_keys = [
+            str(rule.get("header_key") or "").strip().lower()
+            for rule in (sidebar_item.get("process_quantity_fields") or [])
+            if isinstance(rule, dict) and str(rule.get("header_key") or "").strip()
+        ]
         process_lists_by_key = {
             str(item.get("key") or "").strip().lower(): list(item.get("items") or [])
             for item in (sidebar_item.get("process_lists") or [])
@@ -1253,6 +1284,9 @@ def get_page_data(
         append_profile_header_section_v1(clean_field_key)
 
     for header_key in profile_personal_field_header_map.values():
+        append_profile_header_section_v1(header_key)
+
+    for header_key in profile_quantity_header_keys:
         append_profile_header_section_v1(header_key)
 
     profile_personal_sections.sort(

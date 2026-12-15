@@ -52,6 +52,7 @@ from appgenesis.services.process_settings.normalizers import (
     MENU_CONFIG_SIDEBAR_SECTION_KEY,
     _load_menu_config,
 )
+from appgenesis.services.process_settings.additional_field_service import resolve_multiply_group_rule_key_v1
 from appgenesis.services.process_settings.list_service import (
     get_process_list_source_menus_v1,
     get_process_list_source_subprocess_map_v1,
@@ -878,6 +879,14 @@ def new_user_page(
             for rule in (settings_edit_data.get("process_quantity_fields") or [])
             if isinstance(rule, dict) and str(rule.get("mode") or "") == "multiply"
         }
+        # Regra do grupo de cada campo (mult_<campo> ou regra antiga cujo 1.o campo e ele).
+        _rule_key_by_owner_v1 = {
+            str(item.get("key") or "").strip().lower(): resolve_multiply_group_rule_key_v1(
+                settings_edit_data.get("process_quantity_fields"), item.get("key")
+            )
+            for item in (settings_edit_data.get("process_additional_fields") or [])
+            if isinstance(item, dict) and str(item.get("key") or "").strip()
+        }
         # Exibir na lista: campos que hoje sao colunas da lista (configuradas ou as do padrao).
         _list_column_keys_v1 = {
             str(column.get("field_key") or "").strip().lower()
@@ -902,19 +911,37 @@ def new_user_page(
                         str(rule.get("quantity_field_key") or "")
                         for rule in (settings_edit_data.get("process_quantity_fields") or [])
                         if isinstance(rule, dict)
-                        and str(rule.get("key") or "") == "mult_" + str(item.get("key") or "").strip().lower()
+                        and str(rule.get("key") or "") == _rule_key_by_owner_v1.get(str(item.get("key") or "").strip().lower(), "")
                     ),
                     "",
                 ),
                 "multiply_group_fields": [
-                    k for k in _group_by_owner_v1.get("mult_" + str(item.get("key") or "").strip().lower(), [])
+                    k for k in _group_by_owner_v1.get(_rule_key_by_owner_v1.get(str(item.get("key") or "").strip().lower(), ""), [])
                     if k != str(item.get("key") or "").strip().lower()
                 ],
                 "multiply_read_only": any(
                     isinstance(rule, dict)
-                    and str(rule.get("key") or "") == "mult_" + str(item.get("key") or "").strip().lower()
+                    and str(rule.get("key") or "") == _rule_key_by_owner_v1.get(str(item.get("key") or "").strip().lower(), "")
                     and str(rule.get("read_only_source") or "") != ""
                     for rule in (settings_edit_data.get("process_quantity_fields") or [])
+                ),
+                "multiply_readonly_fields": next(
+                    (
+                        list(rule.get("read_only_fields") or [])
+                        for rule in (settings_edit_data.get("process_quantity_fields") or [])
+                        if isinstance(rule, dict)
+                        and str(rule.get("key") or "") == _rule_key_by_owner_v1.get(str(item.get("key") or "").strip().lower(), "")
+                    ),
+                    [],
+                ),
+                "multiply_unique_fields": next(
+                    (
+                        list(rule.get("unique_fields") or [])
+                        for rule in (settings_edit_data.get("process_quantity_fields") or [])
+                        if isinstance(rule, dict)
+                        and str(rule.get("key") or "") == _rule_key_by_owner_v1.get(str(item.get("key") or "").strip().lower(), "")
+                    ),
+                    [],
                 ),
             }
             for item in (settings_edit_data.get("process_additional_fields") or [])

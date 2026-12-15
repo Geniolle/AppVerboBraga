@@ -39,6 +39,17 @@ Substitui Campos Quantidade (`count`). Um só recurso: **Multiplicar**.
 - `max_items` entre 1 e 50; `multiply_unique` usa nº de opções.
 - Campo que já é grupo de outra regra Multiplicar é rejeitado.
 
+## Só leitura e Chave única (por campo do grupo)
+
+Em Configuração dos campos > Campos do grupo Multiplicar, cada campo do grupo (incluindo o próprio campo, que aparece sempre marcado) tem dois vistos:
+
+- **Só leitura** (`read_only_fields`): o campo mostra o valor de cada linha e não se edita.
+- **Chave única** (`unique_fields`): a combinação dos campos marcados não se pode repetir entre linhas. Ex.: Departamento + Cargo (o mesmo departamento com outro cargo é permitido).
+
+Chave única é validada no servidor ao gravar (Meus dados, processos e Contactos). A gravação é recusada com a mensagem "a linha N repete ... de outra linha". Linhas com a chave vazia não contam. A comparação ignora maiúsculas e espaços nas pontas. Pedido sem os vistos preserva o valor gravado.
+
+Fonte Contactos (`read_only_source`): cada linha é um registo de `entity_department_memberships` com os campos pela ordem do grupo: 1.º departamento, 2.º cargo (sempre Só leitura em Meus dados), 3.º disponibilidade, 4.º ligação de escala. Em Contactos, a regra `departamento_cargo` usa a mesma ordem. O líder edita departamento e cargo; disponibilidade e ligação aparecem Só leitura.
+
 ## Migração
 
 - `qty_*` (count) convertidos para `multiply` com o mesmo grupo (Q5-a: nº de itens = valor gravado).

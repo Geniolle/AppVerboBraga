@@ -88,6 +88,16 @@ def _normalize_process_quantity_rules(raw_rules: Any) -> list[dict[str, Any]]:
                 "max_items": max(1, min(max_items, 50)),
                 "item_label": item_label,
                 "read_only_source": str(raw_rule.get("read_only_source") or "").strip().lower(),
+                "read_only_fields": [
+                    str(key or "").strip().lower()
+                    for key in (raw_rule.get("read_only_fields") or [])
+                    if str(key or "").strip().lower() in repeated_field_keys
+                ],
+                "unique_fields": [
+                    str(key or "").strip().lower()
+                    for key in (raw_rule.get("unique_fields") or [])
+                    if str(key or "").strip().lower() in repeated_field_keys
+                ],
             }
         )
     return normalized_rules
