@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User
 from appgenesis.models.entity_scoped import EntityMember
 from appgenesis.services.contactos_view import meus_dados_admin_values
-from appgenesis.services.department_memberships import list_member_departments
 from appgenesis.services.entity_scoped_sync import resolve_profile_entity_id
 
 PROCESS_SUBSEQUENT_ALLOWED_OPERATORS = {
@@ -1839,14 +1838,6 @@ def get_user_personal_data(
     # Campos gravidos pelo administrador em Contactos (contactos__<chave>) aparecem em Meus dados so de leitura.
     for admin_key, admin_value in meus_dados_admin_values(parse_member_profile_fields(row.profile_custom_fields)).items():
         custom_fields.setdefault(admin_key, admin_value)
-    # Departamentos da pessoa (entity_department_memberships), so de leitura: "Departamento — Cargo" por linha.
-    if getattr(row, "entity_member_id", None) is not None:
-        department_pairs = list_member_departments(
-            session, entity_id=int(row.entity_id), entity_member_id=int(row.entity_member_id)
-        )
-        if department_pairs:
-            custom_fields["custom_departamento"] = " · ".join(f"{dept} — {role}" for dept, role in department_pairs)
-            custom_fields["custom_funcao"] = ""
 
     return {
         "full_name": row.full_name or "-",

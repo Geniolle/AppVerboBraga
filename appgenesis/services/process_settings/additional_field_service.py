@@ -10,6 +10,7 @@ from uuid import uuid4
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from appgenesis.services.department_memberships import READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS
 from appgenesis.services.process_settings.normalizers import (
     ADDITIONAL_FIELD_DEFAULT_SIZE,
     ADDITIONAL_FIELD_DEFAULT_TYPE,
@@ -879,6 +880,17 @@ def update_sidebar_menu_additional_field_layout_v1(
             }
             if quantity_key and (quantity_key not in number_keys or quantity_key in group_keys):
                 return False, "Campo de quantidade inválido: escolha um campo numérico fora do grupo."
+        # Somente leitura (ex.: Departamento + Cargo de Contactos): o grupo tem de ter 2 campos (departamento, cargo).
+        read_only_source: str | None = None
+        if "multiply_read_only" in layout:
+            read_only_source = (
+                READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS if layout.get("multiply_read_only") else ""
+            )
+        if read_only_source and len(group_keys) != 2:
+            return False, "Somente leitura de Contactos: o grupo Multiplicar tem de ter 2 campos (departamento e cargo)."
+        # Campo que passa a fazer parte deste grupo deixa de ter regra propria (evita bloco duplicado).
+        for extra_key in extra_keys:
+            _sync_multiply_group_rule_v1(menu_config, extra_key, extra_key, [extra_key], False, "")
         _sync_multiply_group_rule_v1(
             menu_config,
             clean_field_key,
@@ -887,6 +899,7 @@ def update_sidebar_menu_additional_field_layout_v1(
             True,
             str(header_map.get(clean_field_key) or ""),
             quantity_key,
+            read_only_source,
         )
     else:
         _sync_multiply_group_rule_v1(menu_config, clean_field_key, field_label, [clean_field_key], False, "")
@@ -1005,6 +1018,7 @@ def _sync_multiply_group_rule_v1(
     enabled: bool,
     header_key: str,
     quantity_field_key: str | None = None,
+    read_only_source: str | None = None,
 ) -> None:
     """Grupo Multiplicar (modo livre) vira regra interna mult_<group_key>, repete todos os campos do grupo.
     Regra antiga do grupo e sempre removida antes; Campos Quantidade manuais (qty_*) ficam intactos."""
@@ -1015,6 +1029,16 @@ def _sync_multiply_group_rule_v1(
         quantity_field_key = next(
             (
                 str(rule.get("quantity_field_key") or "")
+                for rule in (menu_config.get("process_quantity_fields") or [])
+                if isinstance(rule, dict) and str(rule.get("key") or "") == rule_key
+            ),
+            "",
+        )
+    if read_only_source is None:
+        # Quem nao envia a opcao Somente leitura preserva a gravada.
+        read_only_source = next(
+            (
+                str(rule.get("read_only_source") or "")
                 for rule in (menu_config.get("process_quantity_fields") or [])
                 if isinstance(rule, dict) and str(rule.get("key") or "") == rule_key
             ),
@@ -1037,6 +1061,7 @@ def _sync_multiply_group_rule_v1(
                 "header_key": str(header_key or "").strip().lower(),
                 "max_items": MULTIPLY_FREE_MAX_ITEMS_V1,
                 "item_label": label,
+                "read_only_source": str(read_only_source or ""),
             }
         )
     menu_config["process_quantity_fields"] = rules

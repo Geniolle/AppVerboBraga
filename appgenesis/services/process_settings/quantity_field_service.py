@@ -17,6 +17,7 @@ from appgenesis.services.process_settings.normalizers import (
     _resolve_legacy_menu_alias,
     ensure_sidebar_menu_settings_defaults,
 )
+from appgenesis.services.department_memberships import READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS
 from appgenesis.services.process_settings.additional_field_service import (
     normalize_menu_process_additional_fields,
 )
@@ -112,6 +113,10 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
             continue
 
         seen_rule_keys.add(rule_key)
+        # So leitura: valores vindos de Contactos (entity_department_memberships). Nunca gravados em Meus dados.
+        read_only_source = str(raw_item.get("read_only_source") or "").strip().lower()
+        if read_only_source != READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS:
+            read_only_source = ""
         normalized_fields.append(
             {
                 "key": rule_key,
@@ -122,6 +127,7 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
                 "quantity_field_key": _normalize_custom_field_key(raw_item.get("quantity_field_key")),
                 "max_items": max_items,
                 "item_label": item_label,
+                "read_only_source": read_only_source,
             }
         )
 

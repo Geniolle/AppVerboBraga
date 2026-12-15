@@ -87,6 +87,7 @@ def _normalize_process_quantity_rules(raw_rules: Any) -> list[dict[str, Any]]:
                 "quantity_field_key": str(raw_rule.get("quantity_field_key") or "").strip().lower(),
                 "max_items": max(1, min(max_items, 50)),
                 "item_label": item_label,
+                "read_only_source": str(raw_rule.get("read_only_source") or "").strip().lower(),
             }
         )
     return normalized_rules

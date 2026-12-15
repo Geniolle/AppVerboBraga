@@ -586,6 +586,9 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             if not storage_key:
                 continue
 
+            # Somente leitura (ex.: departamentos de Contactos): nunca gravado por Meus dados.
+            if quantity_rule.get("read_only_source"):
+                continue
             payload_field_name = f"process_quantity_payload__{rule_key}"
             payload_was_submitted = payload_field_name in submitted_form
 

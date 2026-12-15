@@ -371,7 +371,7 @@ function setupMeuPerfilQuantityRules() {
     return;
   }
 
-  const normalizedRules = normalizeProcessQuantityRules(setting.process_quantity_fields);
+  const normalizedRules = normalizeProcessQuantityRules(setting.process_quantity_fields).filter((rule) => !rule.readOnlySource);
   if (!normalizedRules.length) {
     syncMeuPerfilQuantityHiddenInputs({});
     return;
