@@ -104,3 +104,16 @@ def test_grupo_multiplicar_grava_e_preserva_somente_leitura():
     _sync_multiply_group_rule_v1(config, "custom_departamento", "Departamento",
                                  ["custom_departamento", "custom_funcao"], True, "", None, "")
     assert config["process_quantity_fields"][0]["read_only_source"] == ""
+
+
+def test_campo_que_entra_em_grupo_perde_regra_propria():
+    from appgenesis.services.process_settings.additional_field_service import _sync_multiply_group_rule_v1
+
+    config = {"process_quantity_fields": []}
+    _sync_multiply_group_rule_v1(config, "custom_funcao", "Cargo", ["custom_funcao"], True, "")
+    assert [rule["key"] for rule in config["process_quantity_fields"]] == ["mult_custom_funcao"]
+
+    _sync_multiply_group_rule_v1(config, "custom_departamento", "Departamento",
+                                 ["custom_departamento", "custom_funcao"], True, "", None, "contactos_departamentos")
+    _sync_multiply_group_rule_v1(config, "custom_funcao", "Cargo", ["custom_funcao"], False, "")
+    assert [rule["key"] for rule in config["process_quantity_fields"]] == ["mult_custom_departamento"]

@@ -888,6 +888,9 @@ def update_sidebar_menu_additional_field_layout_v1(
             )
         if read_only_source and len(group_keys) != 2:
             return False, "Somente leitura de Contactos: o grupo Multiplicar tem de ter 2 campos (departamento e cargo)."
+        # Campo que passa a fazer parte deste grupo deixa de ter regra propria (evita bloco duplicado).
+        for extra_key in extra_keys:
+            _sync_multiply_group_rule_v1(menu_config, extra_key, extra_key, [extra_key], False, "")
         _sync_multiply_group_rule_v1(
             menu_config,
             clean_field_key,
