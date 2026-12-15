@@ -526,6 +526,8 @@
           {% endif %}
           {# Foto de perfil so na aba Dados pessoais (a aba do campo Nome; senao a primeira). #}
           {% set _photo_section_key = profile_personal_field_section_map.get('nome', '') or (profile_personal_sections[0].key if profile_personal_sections else '') %}
+          {# Marcador por aba: uma aba so com blocos Multiplicar (criados depois por JS) ja existe no arranque. #}
+          {% for _section in profile_personal_sections %}<span hidden data-profile-section-pane="{{ _section.key }}"></span>{% endfor %}
           <div class="profile-readonly">
             {% if user_personal_data.photo_url %}
             <img class="profile-photo-readonly-v1" src="{{ user_personal_data.photo_url }}" alt="Foto de perfil" data-profile-section-pane="{{ _photo_section_key }}">

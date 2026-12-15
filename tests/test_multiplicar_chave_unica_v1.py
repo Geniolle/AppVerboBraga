@@ -145,3 +145,11 @@ def test_meus_dados_section_tab_comes_from_multiply_rule_header() -> None:
     page_source = Path("appgenesis/services/page.py").read_text(encoding="utf-8")
     assert "profile_quantity_header_keys = [" in page_source
     assert "for header_key in profile_quantity_header_keys:\n        append_profile_header_section_v1(header_key)" in page_source
+
+
+def test_meus_dados_template_marks_every_section_pane() -> None:
+    # Restaurar a aba depois de gravar precisa do painel da aba antes de os blocos Multiplicar nascerem.
+    from pathlib import Path
+
+    html_text = Path("templates/new_user.html").read_text(encoding="utf-8")
+    assert '{% for _section in profile_personal_sections %}<span hidden data-profile-section-pane="{{ _section.key }}"></span>{% endfor %}' in html_text
