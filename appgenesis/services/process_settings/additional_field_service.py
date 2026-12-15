@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.services.department_memberships import READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS
 from appgenesis.services.process_settings.normalizers import (
+    menu_row_entity_id_v1,
     ADDITIONAL_FIELD_DEFAULT_SIZE,
     ADDITIONAL_FIELD_DEFAULT_TYPE,
     ADDITIONAL_FIELD_TEXTUAL_TYPES,
@@ -483,11 +484,12 @@ def update_sidebar_menu_additional_fields_v4(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
@@ -539,11 +541,11 @@ def move_sidebar_menu_additional_field(
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": clean_menu_key},
+        {"menu_key": clean_menu_key, "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key)},
     ).scalar_one_or_none()
 
     menu_config: dict[str, Any] = {}
@@ -657,11 +659,12 @@ def move_sidebar_menu_additional_field(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
@@ -754,11 +757,11 @@ def update_sidebar_menu_additional_field_layout_v1(
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": clean_menu_key},
+        {"menu_key": clean_menu_key, "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key)},
     ).scalar_one_or_none()
 
     menu_config: dict[str, Any] = {}
@@ -927,11 +930,12 @@ def update_sidebar_menu_additional_field_layout_v1(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )

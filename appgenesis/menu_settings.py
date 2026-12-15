@@ -17,6 +17,7 @@ from appgenesis.services.process_settings.menu_rename_sync import (
     sync_menu_rename_auth_profiles_v1,
 )
 from appgenesis.services.process_settings.normalizers import (
+    menu_row_entity_id_v1,
     ADDITIONAL_FIELD_BUTTON_STYLES,
     ADDITIONAL_FIELD_TYPES,
     MENU_CONFIG_DISPLAY_ORDER_KEY,
@@ -517,11 +518,12 @@ def _persist_sidebar_menu_display_order(
                 """
                 UPDATE sidebar_menu_settings
                 SET menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = :menu_key
+                WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                 """
             ),
             {
                 "menu_key": clean_menu_key,
+                "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
                 "menu_config": json.dumps(menu_config, ensure_ascii=False),
             },
         )
@@ -617,11 +619,12 @@ def set_sidebar_menu_visibility(
             UPDATE sidebar_menu_settings
             SET is_active = :is_active,
                 is_deleted = :is_deleted
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "is_active": bool(make_visible),
             "is_deleted": False,
         },
@@ -717,11 +720,12 @@ def update_sidebar_menu_label(
             UPDATE sidebar_menu_settings
             SET menu_label = :menu_label,
                 menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_label": clean_menu_label,
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
@@ -736,11 +740,12 @@ def update_sidebar_menu_label(
                 """
                 UPDATE sidebar_menu_settings
                 SET menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = :menu_key
+                WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                 """
             ),
             {
                 "menu_key": "administrativo",
+                "menu_entity_id": menu_row_entity_id_v1(session, "administrativo"),
                 "menu_config": json.dumps(administrative_config, ensure_ascii=False),
             },
         )
@@ -790,10 +795,13 @@ def update_sidebar_menu_sidebar_sections(
                 """
                 UPDATE sidebar_menu_settings
                 SET menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = 'administrativo'
+                WHERE lower(trim(menu_key)) = 'administrativo' AND entity_id = :menu_entity_id
                 """
             ),
-            {"menu_config": json.dumps(administrativo_config, ensure_ascii=False)},
+            {
+                "menu_entity_id": menu_row_entity_id_v1(session, "administrativo"),
+                "menu_config": json.dumps(administrativo_config, ensure_ascii=False),
+            },
         )
         changed = True
 
@@ -831,11 +839,12 @@ def update_sidebar_menu_sidebar_sections(
                     """
                     UPDATE sidebar_menu_settings
                     SET menu_config = :menu_config
-                    WHERE lower(trim(menu_key)) = :menu_key
+                    WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                     """
                 ),
                 {
                     "menu_key": clean_menu_key,
+                    "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
                     "menu_config": json.dumps(menu_config, ensure_ascii=False),
                 },
             )
@@ -1044,10 +1053,10 @@ def delete_sidebar_menu_setting(session: Session, menu_key: str) -> tuple[bool, 
             UPDATE sidebar_menu_settings
             SET is_active = FALSE,
                 is_deleted = TRUE
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
-        {"menu_key": clean_menu_key},
+        {"menu_key": clean_menu_key, "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key)},
     )
     session.commit()
     return True, ""
@@ -1064,11 +1073,11 @@ def delete_sidebar_section(session: Session, section_key: str) -> tuple[bool, st
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": "administrativo"},
+        {"menu_key": "administrativo", "menu_entity_id": menu_row_entity_id_v1(session, "administrativo")},
     ).scalar_one_or_none()
 
     if administrativo_row is None:
@@ -1281,11 +1290,12 @@ def create_sidebar_menu_setting(
                     is_active = :is_active,
                     is_deleted = :is_deleted,
                     menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = :menu_key
+                WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                 """
             ),
             {
                 "menu_key": existing_menu_key,
+                "menu_entity_id": menu_row_entity_id_v1(session, existing_menu_key),
                 "menu_label": clean_menu_label,
                 "is_active": True,
                 "is_deleted": False,
@@ -1302,11 +1312,12 @@ def create_sidebar_menu_setting(
                     """
                     UPDATE sidebar_menu_settings
                     SET menu_config = :menu_config
-                    WHERE lower(trim(menu_key)) = :menu_key
+                    WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                     """
                 ),
                 {
                     "menu_key": "administrativo",
+                    "menu_entity_id": menu_row_entity_id_v1(session, "administrativo"),
                     "menu_config": json.dumps(administrative_config, ensure_ascii=False),
                 },
             )
@@ -1351,11 +1362,12 @@ def create_sidebar_menu_setting(
                 """
                 UPDATE sidebar_menu_settings
                 SET menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = :menu_key
+                WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                 """
             ),
             {
                 "menu_key": "administrativo",
+                "menu_entity_id": menu_row_entity_id_v1(session, "administrativo"),
                 "menu_config": json.dumps(administrative_config, ensure_ascii=False),
             },
         )
@@ -1510,11 +1522,11 @@ def get_sidebar_global_refresh_version_v1(session: Session) -> str:
                 """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
             ),
-            {"menu_key": "administrativo"},
+            {"menu_key": "administrativo", "menu_entity_id": menu_row_entity_id_v1(session, "administrativo")},
         )
         .mappings()
         .one_or_none()

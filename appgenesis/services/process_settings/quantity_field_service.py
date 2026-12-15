@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from appgenesis.services.process_settings.normalizers import (
+    menu_row_entity_id_v1,
     SIDEBAR_MENU_ADDITIONAL_FIELDS_PROTECTED_KEYS,
     _load_menu_config,
     _menu_exists,
@@ -263,11 +264,12 @@ def update_sidebar_menu_process_quantity_fields_v1(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )

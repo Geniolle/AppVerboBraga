@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.services.profile import normalize_subsequent_rule_effect
 from appgenesis.services.process_settings.normalizers import (
+    menu_row_entity_id_v1,
     SIDEBAR_MENU_ADDITIONAL_FIELDS_PROTECTED_KEYS,
     _menu_exists,
     _normalize_menu_key,
@@ -228,11 +229,11 @@ def update_sidebar_menu_subsequent_fields(
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": clean_menu_key},
+        {"menu_key": clean_menu_key, "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key)},
     ).scalar_one_or_none()
 
     menu_config: dict[str, Any] = {}
@@ -253,11 +254,12 @@ def update_sidebar_menu_subsequent_fields(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )

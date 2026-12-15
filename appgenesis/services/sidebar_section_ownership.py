@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from appgenesis.models import Entity
 from appgenesis.services.owner_scope import OWNER_ENTITY_NUMBER_V1
 
-from appgenesis.services.process_settings.normalizers import _normalize_sidebar_section_key
+from appgenesis.services.process_settings.normalizers import _normalize_sidebar_section_key, menu_row_entity_id_v1
 
 MENU_CONFIG_SIDEBAR_SECTION_OWNERS_KEY = "sidebar_section_owners"
 MENU_CONFIG_SIDEBAR_SECTION_CREATORS_KEY = "sidebar_section_creators"
@@ -105,11 +105,11 @@ def load_section_owner_map_v1(session: Session) -> dict[str, int]:
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": ADMIN_MENU_KEY},
+        {"menu_key": ADMIN_MENU_KEY, "menu_entity_id": menu_row_entity_id_v1(session, ADMIN_MENU_KEY)},
     ).scalar_one_or_none()
     try:
         menu_config = json.loads(raw_config or "{}")
@@ -131,11 +131,11 @@ def _set_section_number_map_v1(
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": ADMIN_MENU_KEY},
+        {"menu_key": ADMIN_MENU_KEY, "menu_entity_id": menu_row_entity_id_v1(session, ADMIN_MENU_KEY)},
     ).scalar_one_or_none()
 
     try:
@@ -157,11 +157,12 @@ def _set_section_number_map_v1(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": ADMIN_MENU_KEY,
+            "menu_entity_id": menu_row_entity_id_v1(session, ADMIN_MENU_KEY),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
@@ -192,11 +193,11 @@ def load_section_creator_map_v1(session: Session) -> dict[str, int]:
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": ADMIN_MENU_KEY},
+        {"menu_key": ADMIN_MENU_KEY, "menu_entity_id": menu_row_entity_id_v1(session, ADMIN_MENU_KEY)},
     ).scalar_one_or_none()
     try:
         menu_config = json.loads(raw_config or "{}")

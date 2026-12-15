@@ -23,17 +23,18 @@ class SidebarSectionAdminRepository(BaseAdminSubprocessRepository):
 
     def list_rows(self, session: Any, context: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         from appgenesis.menu_settings import MENU_CONFIG_SIDEBAR_SECTIONS_KEY
+        from appgenesis.services.process_settings.normalizers import menu_row_entity_id_v1
 
         row = session.execute(
             text(
                 """
                 SELECT menu_config
                 FROM sidebar_menu_settings
-                WHERE lower(trim(menu_key)) = :menu_key
+                WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                 LIMIT 1
                 """
             ),
-            {"menu_key": self.menu_key},
+            {"menu_key": self.menu_key, "menu_entity_id": menu_row_entity_id_v1(session, self.menu_key)},
         ).fetchone()
 
         if not row:

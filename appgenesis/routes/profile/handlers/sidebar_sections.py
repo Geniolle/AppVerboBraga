@@ -10,6 +10,7 @@ from fastapi.responses import (
     RedirectResponse,
 )
 from sqlalchemy import text
+from appgenesis.services.process_settings.normalizers import menu_row_entity_id_v1
 from starlette.concurrency import run_in_threadpool
 from appgenesis.routes.profile.router import router
 from appgenesis.menu_settings import (
@@ -90,11 +91,11 @@ def get_sidebar_sections_data_v6(request: Request) -> JSONResponse:
                     """
                     SELECT menu_config
                     FROM sidebar_menu_settings
-                    WHERE lower(trim(menu_key)) = :menu_key
+                    WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                     LIMIT 1
                     """
                 ),
-                {"menu_key": "administrativo"},
+                {"menu_key": "administrativo", "menu_entity_id": menu_row_entity_id_v1(session, "administrativo")},
             ).scalar_one_or_none()
 
             try:
@@ -440,11 +441,11 @@ def _read_sidebar_sections_for_save_one_v19(session) -> list[dict[str, str]]:
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": "administrativo"},
+        {"menu_key": "administrativo", "menu_entity_id": menu_row_entity_id_v1(session, "administrativo")},
     ).scalar_one_or_none()
 
     try:
@@ -475,11 +476,11 @@ def _persist_sidebar_sections_status_v19(
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": "administrativo"},
+        {"menu_key": "administrativo", "menu_entity_id": menu_row_entity_id_v1(session, "administrativo")},
     ).scalar_one_or_none()
 
     try:
@@ -531,11 +532,12 @@ def _persist_sidebar_sections_status_v19(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": "administrativo",
+            "menu_entity_id": menu_row_entity_id_v1(session, "administrativo"),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
