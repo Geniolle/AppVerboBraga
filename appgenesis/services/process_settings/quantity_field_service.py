@@ -129,6 +129,7 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
                 "item_label": item_label,
                 "read_only_source": read_only_source,
                 "read_only_fields": _normalize_read_only_fields(raw_item.get("read_only_fields"), repeated_field_keys),
+                "unique_fields": _normalize_read_only_fields(raw_item.get("unique_fields"), repeated_field_keys),
             }
         )
 

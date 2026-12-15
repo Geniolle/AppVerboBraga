@@ -171,7 +171,7 @@ def _to_record(
     user_id: Optional[int],
     admin_fields: dict[str, str],
     quantity_rules: Optional[list[dict[str, Any]]] = None,
-    departments: Optional[list[tuple[str, str]]] = None,
+    departments: Optional[list[tuple[str, ...]]] = None,
 ) -> dict[str, Any]:
     fields = dict(member.profile_custom_fields or {})
     values: dict[str, str] = {
@@ -189,8 +189,10 @@ def _to_record(
         if str(fields.get(storage_key) or "").strip():
             values[field_key] = str(fields[storage_key])
     if departments is not None:
+        # Campos da linha pela ordem da regra (1.o departamento, 2.o cargo, 3.o disponibilidade, 4.o ligacao).
+        keys = _department_rule_keys(quantity_rules)
         values[DEPARTMENT_RULE_KEY] = json.dumps(
-            [{"custom_departamento": dept, "custom_funcao": role} for dept, role in departments],
+            [{key: value for key, value in zip(keys, row) if value} for row in departments],
             ensure_ascii=False,
         )
     for storage_key, value in fields.items():
@@ -225,15 +227,38 @@ def _user_ids_by_member(session: Session, legacy_ids: list[int]) -> dict[int, in
     return {int(member_id): int(user_id) for member_id, user_id in rows}
 
 
-def _departments_by_member(session: Session, entity_id: int) -> dict[int, list[tuple[str, str]]]:
+def _department_rule_keys(quantity_rules: Optional[list[dict[str, Any]]]) -> list[str]:
+    """Campos da regra de departamentos de Contactos (configuracao); sem regra, departamento + cargo."""
+    for rule in quantity_rules or []:
+        if rule.get("key") == DEPARTMENT_RULE_KEY and len(rule.get("repeated") or []) >= 2:
+            return list(rule["repeated"])[:4]
+    return ["custom_departamento", "custom_funcao"]
+
+
+def _departments_by_member(session: Session, entity_id: int) -> dict[int, list[tuple[str, str, str, str]]]:
+    """(departamento, cargo, disponibilidade, nome da ligacao de escala) por pessoa."""
+    from sqlalchemy.orm import aliased
+
     from appgenesis.models.department import Department
 
+    link_member = aliased(EntityMember)
     rows = session.execute(
-        select(EntityDepartmentMembership.entity_member_id, Department.name, EntityDepartmentMembership.role_name)
+        select(
+            EntityDepartmentMembership.entity_member_id,
+            Department.name,
+            EntityDepartmentMembership.role_name,
+            EntityDepartmentMembership.availability,
+            link_member.full_name,
+        )
         .join(
             Department,
             (Department.entity_id == EntityDepartmentMembership.entity_id)
             & (Department.id == EntityDepartmentMembership.department_id),
+        )
+        .outerjoin(
+            link_member,
+            (link_member.entity_id == EntityDepartmentMembership.entity_id)
+            & (link_member.id == EntityDepartmentMembership.scale_link_entity_member_id),
         )
         .where(
             EntityDepartmentMembership.entity_id == int(entity_id),
@@ -241,9 +266,11 @@ def _departments_by_member(session: Session, entity_id: int) -> dict[int, list[t
         )
         .order_by(Department.name, EntityDepartmentMembership.role_name)
     ).all()
-    grouped: dict[int, list[tuple[str, str]]] = {}
-    for member_id, dept_name, role in rows:
-        grouped.setdefault(int(member_id), []).append((str(dept_name), str(role)))
+    grouped: dict[int, list[tuple[str, str, str, str]]] = {}
+    for member_id, dept_name, role, availability, link_name in rows:
+        grouped.setdefault(int(member_id), []).append(
+            (str(dept_name), str(role), str(availability or ""), str(link_name or ""))
+        )
     return grouped
 
 
@@ -292,7 +319,9 @@ def get_contacto(session: Session, *, entity_id: int, record_id: Any) -> Optiona
     )
 
 
-def _department_pairs_from_json(raw: Any) -> list[tuple[str, str]]:
+def _department_pairs_from_json(raw: Any, keys: Optional[list[str]] = None) -> list[tuple[str, str]]:
+    """Pares (departamento, cargo) = 1.o e 2.o campos da regra; os restantes sao da propria pessoa."""
+    dept_key, role_key = (keys or ["custom_departamento", "custom_funcao"])[:2]
     try:
         items = json.loads(str(raw or "[]"))
     except (TypeError, ValueError):
@@ -300,7 +329,7 @@ def _department_pairs_from_json(raw: Any) -> list[tuple[str, str]]:
     pairs: list[tuple[str, str]] = []
     for item in items if isinstance(items, list) else []:
         if isinstance(item, dict):
-            pairs.append((str(item.get("custom_departamento") or ""), str(item.get("custom_funcao") or "")))
+            pairs.append((str(item.get(dept_key) or ""), str(item.get(role_key) or "")))
     return pairs
 
 
@@ -328,7 +357,7 @@ def update_contacto(
                     session,
                     entity_id=entity_id,
                     entity_member_id=int(member.id),
-                    pairs=_department_pairs_from_json(values.get(rule["key"])),
+                    pairs=_department_pairs_from_json(values.get(rule["key"]), rule["repeated"]),
                     actor_entity_member_id=actor_entity_member_id,
                 )
                 continue

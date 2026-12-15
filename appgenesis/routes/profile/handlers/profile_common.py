@@ -93,6 +93,11 @@ def _normalize_process_quantity_rules(raw_rules: Any) -> list[dict[str, Any]]:
                     for key in (raw_rule.get("read_only_fields") or [])
                     if str(key or "").strip().lower() in repeated_field_keys
                 ],
+                "unique_fields": [
+                    str(key or "").strip().lower()
+                    for key in (raw_rule.get("unique_fields") or [])
+                    if str(key or "").strip().lower() in repeated_field_keys
+                ],
             }
         )
     return normalized_rules

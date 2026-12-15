@@ -21,7 +21,9 @@ from sqlalchemy.orm import Session
 from appgenesis.services.list_actions import disabled_list_actions_v1
 from appgenesis.services.process_settings.multiply_link import (
     apply_multiply_quantity_link_v1,
+    find_duplicate_unique_row_v1,
     multiply_quantity_blocked_message_v1,
+    multiply_unique_duplicate_message_v1,
 )
 from appgenesis.db.session import SessionLocal
 from appgenesis.models import Entity
@@ -573,6 +575,15 @@ def _save_entity_process_record(
                     continue
                 seen_unique_values.add(unique_value)
             record_items.append(clean_item)
+        duplicate_row = find_duplicate_unique_row_v1(record_items, rule.get("unique_fields") or [])
+        if duplicate_row:
+            return _redirect(
+                profile_error=multiply_unique_duplicate_message_v1(
+                    str(rule.get("label") or rule_key),
+                    [str((field_meta_by_key.get(key) or {}).get("label") or key) for key in rule.get("unique_fields") or []],
+                    duplicate_row,
+                )
+            )
         # Campo de quantidade: o numero manda no numero de linhas.
         quantity_key = str(rule.get("quantity_field_key") or "")
         if quantity_key in field_meta_by_key:
@@ -657,7 +668,7 @@ def _save_entity_process_record(
             except PermissionError:
                 return _redirect(profile_error="Só o líder do departamento pode alterar estes departamentos.")
             except ValueError as exc:
-                return _redirect(profile_error=f"Departamento inválido: {exc}.")
+                return _redirect(profile_error=str(exc))
         else:
             if missing_labels:
                 return _redirect(profile_error=f"Preencha: {', '.join(missing_labels)}.")
@@ -680,7 +691,7 @@ def _save_entity_process_record(
             except PermissionError:
                 return _redirect(profile_error="Só o líder do departamento pode alterar estes departamentos.")
             except ValueError as exc:
-                return _redirect(profile_error=f"Departamento inválido: {exc}.")
+                return _redirect(profile_error=str(exc))
         if not changed:
             return _redirect(profile_error="Registo não encontrado.")
         session.commit()
@@ -1015,6 +1026,18 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                     unique_items.append(clean_item)
                 normalized_items = unique_items
 
+            duplicate_row = find_duplicate_unique_row_v1(normalized_items, rule.get("unique_fields") or [])
+            if duplicate_row:
+                return RedirectResponse(
+                    url=_build_post_save_redirect_url_v6(submitted_form, menu=clean_menu_key,
+                        profile_error=multiply_unique_duplicate_message_v1(
+                            str(rule.get("label") or rule_key),
+                            [str((field_meta_by_key.get(key) or {}).get("label") or key) for key in rule.get("unique_fields") or []],
+                            duplicate_row,
+                        ),
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
             submitted_quantity_values_by_rule[rule_key] = normalized_items
         active_section_field_keys = filter_process_fields_by_hidden_targets(
             section_field_keys,

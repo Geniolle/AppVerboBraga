@@ -13,7 +13,9 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 from appgenesis.services.process_settings.multiply_link import (
     apply_multiply_quantity_link_v1,
+    find_duplicate_unique_row_v1,
     multiply_quantity_blocked_message_v1,
+    multiply_unique_duplicate_message_v1,
 )
 from appgenesis.db.session import SessionLocal
 from appgenesis.domains.meu_perfil.use_cases import (
@@ -676,6 +678,20 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
                 if clean_item:
                     cleaned_quantity_items.append(clean_item)
 
+            duplicate_row = find_duplicate_unique_row_v1(cleaned_quantity_items, quantity_rule.get("unique_fields") or [])
+            if duplicate_row:
+                return RedirectResponse(
+                    url=_build_post_save_redirect_url_v6(
+                        submitted_form,
+                        profile_error=multiply_unique_duplicate_message_v1(
+                            str(quantity_rule.get("label") or rule_key),
+                            [option_labels_by_key.get(key) or key for key in quantity_rule.get("unique_fields") or []],
+                            duplicate_row,
+                        ),
+                        profile_tab="pessoal",
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
             # Campo de quantidade: o numero manda no numero de linhas (oculto por regra = sem ligacao).
             quantity_key = str(quantity_rule.get("quantity_field_key") or "")
             if quantity_key in custom_field_meta and quantity_key in active_custom_keys_set:

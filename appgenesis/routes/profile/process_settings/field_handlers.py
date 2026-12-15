@@ -57,6 +57,7 @@ def edit_sidebar_menu_process_fields_handler(
     layout_multiply_quantity_field: str | None = Form(None),
     layout_multiply_read_only: str | None = Form(None),
     layout_multiply_readonly_fields: list[str] = Form(default=[]),
+    layout_multiply_unique_fields: list[str] = Form(default=[]),
 ) -> RedirectResponse | JSONResponse:
     clean_menu_key = resolve_menu_key_alias(menu_key)
     # Gravacao AJAX (JS): responde JSON, sem redirect nem recarregamento da pagina.
@@ -209,6 +210,7 @@ def edit_sidebar_menu_process_fields_handler(
                         else {}
                     ),
                     "multiply_readonly_fields": layout_multiply_readonly_fields,
+                    "multiply_unique_fields": layout_multiply_unique_fields,
                     **(
                         {"multiply_read_only": layout_multiply_read_only == "1"}
                         if isinstance(layout_multiply_read_only, str)

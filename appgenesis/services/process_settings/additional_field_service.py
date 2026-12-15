@@ -898,6 +898,11 @@ def update_sidebar_menu_additional_field_layout_v1(
             # Departamento (campo dono) e cargo sao sempre so leitura: so o lider edita em Contactos.
             forced_readonly = [group_keys[0], group_keys[1]]
             read_only_fields = [k for k in group_keys if k in set(read_only_fields or []) or k in forced_readonly]
+        # Chave unica: a combinacao dos campos marcados nao se repete entre linhas do grupo.
+        unique_fields: list[str] | None = None
+        if "multiply_unique_fields" in layout:
+            marked_unique = {str(k or "").strip().lower() for k in (layout.get("multiply_unique_fields") or [])}
+            unique_fields = [k for k in group_keys if k in marked_unique]
         # Campo que passa a fazer parte deste grupo deixa de ter regra propria (evita bloco duplicado).
         for extra_key in extra_keys:
             _sync_multiply_group_rule_v1(menu_config, extra_key, extra_key, [extra_key], False, "")
@@ -911,6 +916,7 @@ def update_sidebar_menu_additional_field_layout_v1(
             quantity_key,
             read_only_source,
             read_only_fields,
+            unique_fields,
         )
     else:
         _sync_multiply_group_rule_v1(menu_config, clean_field_key, field_label, [clean_field_key], False, "")
@@ -1031,6 +1037,7 @@ def _sync_multiply_group_rule_v1(
     quantity_field_key: str | None = None,
     read_only_source: str | None = None,
     read_only_fields: list[str] | None = None,
+    unique_fields: list[str] | None = None,
 ) -> None:
     """Grupo Multiplicar (modo livre) vira regra interna mult_<group_key>, repete todos os campos do grupo.
     Regra antiga do grupo e sempre removida antes; Campos Quantidade manuais (qty_*) ficam intactos."""
@@ -1056,6 +1063,16 @@ def _sync_multiply_group_rule_v1(
             ),
             "",
         )
+    if unique_fields is None:
+        # Quem nao envia a Chave unica preserva a gravada.
+        unique_fields = next(
+            (
+                list(rule.get("unique_fields") or [])
+                for rule in (menu_config.get("process_quantity_fields") or [])
+                if isinstance(rule, dict) and str(rule.get("key") or "") == rule_key
+            ),
+            [],
+        )
     rules = [
         rule for rule in (menu_config.get("process_quantity_fields") or [])
         if isinstance(rule, dict) and str(rule.get("key") or "") != rule_key
@@ -1080,6 +1097,7 @@ def _sync_multiply_group_rule_v1(
                     if read_only_fields is not None
                     else (clean_fields if read_only_source else [])
                 ),
+                "unique_fields": [key for key in clean_fields if key in set(unique_fields)],
             }
         )
     menu_config["process_quantity_fields"] = rules

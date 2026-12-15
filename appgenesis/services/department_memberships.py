@@ -260,7 +260,11 @@ def replace_member_departments(
             continue
         dept_id = by_name.get(clean_name)
         if dept_id is None:
-            raise ValueError(f"departamento inexistente: {dept_name}")
+            raise ValueError(f"Departamento inexistente: {dept_name}.")
+        if (dept_id, clean_role) in desired:
+            raise ValueError(
+                f"{dept_name} — {clean_role} aparece em mais de uma linha. Cada departamento e cargo só pode existir uma vez."
+            )
         desired.add((dept_id, clean_role))
 
     current_rows = session.scalars(
