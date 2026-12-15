@@ -198,6 +198,10 @@
     const header = wrap.dataset.headerKey || "";
     const selected = new Set(entry && Array.isArray(entry.multiply_group_fields) ? entry.multiply_group_fields : []);
     wrap.style.display = elements.layoutOccupation.value === "multiply" ? "" : "none";
+    const readOnlyEl = wrap.querySelector("input[type=checkbox][name='layout_multiply_read_only']");
+    if (readOnlyEl && entry) {
+      readOnlyEl.checked = Boolean(entry.multiply_read_only);
+    }
     wrap.querySelectorAll("[data-process-field-layout-group-option]").forEach(function (label) {
       const checkbox = label.querySelector("input[type=checkbox]");
       const mesmoCabecalho = Boolean(header) && label.dataset.headerKey === header && label.dataset.fieldKey !== wrap.dataset.fieldKey && label.dataset.occupation === "multiply";

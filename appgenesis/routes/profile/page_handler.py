@@ -910,6 +910,12 @@ def new_user_page(
                     k for k in _group_by_owner_v1.get("mult_" + str(item.get("key") or "").strip().lower(), [])
                     if k != str(item.get("key") or "").strip().lower()
                 ],
+                "multiply_read_only": any(
+                    isinstance(rule, dict)
+                    and str(rule.get("key") or "") == "mult_" + str(item.get("key") or "").strip().lower()
+                    and str(rule.get("read_only_source") or "") != ""
+                    for rule in (settings_edit_data.get("process_quantity_fields") or [])
+                ),
             }
             for item in (settings_edit_data.get("process_additional_fields") or [])
             if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") not in {"header", "group"}

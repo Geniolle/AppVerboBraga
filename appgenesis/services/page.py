@@ -32,6 +32,7 @@ from appgenesis.services.access_filter import (
     apply_access_filter_to_menu_keys_v1,
     resolve_allowed_menu_keys_v1,
 )
+from appgenesis.services.department_memberships import build_department_rule_items
 from appgenesis.services.profile import PERSONAL_GENDER_OPTIONS
 from appgenesis.config.settings import settings
 from appgenesis.models.entity_scoped import EntityMember, EntityUser
@@ -448,9 +449,21 @@ def _resolve_actor_menu_process_maps(
             quantity_storage_key = build_menu_process_quantity_storage_key(menu_key, rule_key)
             if not quantity_storage_key:
                 continue
-            quantity_values = parse_menu_process_quantity_values(
-                actor_profile_fields.get(quantity_storage_key)
-            )
+            if quantity_rule.get("read_only_source") and actor_entity_id is not None:
+                # Somente leitura: itens vindos de entity_department_memberships (1 linha por departamento).
+                quantity_values = build_department_rule_items(
+                    session,
+                    entity_id=int(actor_entity_id),
+                    entity_member_id=int(actor_entity_member.id) if actor_entity_member is not None else None,
+                    repeated_field_keys=[
+                        str(field_key or "").strip().lower()
+                        for field_key in (quantity_rule.get("repeated_field_keys") or [])
+                    ],
+                )
+            else:
+                quantity_values = parse_menu_process_quantity_values(
+                    actor_profile_fields.get(quantity_storage_key)
+                )
             if quantity_values:
                 quantity_values_by_rule[rule_key] = quantity_values
         if quantity_values_by_rule:

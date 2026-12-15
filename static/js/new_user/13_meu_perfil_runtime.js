@@ -534,7 +534,7 @@ function applySubsequentToNewMultiplyHostsV1() {
       return;
     }
 
-    const rules = normalizeProcessQuantityRules(setting.process_quantity_fields);
+    const rules = normalizeProcessQuantityRules(setting.process_quantity_fields).filter((rule) => !rule.readOnlySource);
 
     if (!rules.length) {
       return;
@@ -1055,7 +1055,7 @@ function applySubsequentToNewMultiplyHostsV1() {
       return;
     }
 
-    const rules = normalizeProcessQuantityRules(setting.process_quantity_fields);
+    const rules = normalizeProcessQuantityRules(setting.process_quantity_fields).filter((rule) => !rule.readOnlySource);
 
     if (!rules.length) {
       return;
@@ -1308,7 +1308,7 @@ function applySubsequentToNewMultiplyHostsV1() {
       return;
     }
 
-    const rules = normalizeProcessQuantityRules(setting.process_quantity_fields);
+    const rules = normalizeProcessQuantityRules(setting.process_quantity_fields).filter((rule) => !rule.readOnlySource);
 
     rules.forEach((rule) => {
       const ruleKey = normalizeEditSectionKeyV1(rule.key);

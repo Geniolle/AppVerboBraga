@@ -17,6 +17,10 @@ from appgenesis.services.entity_scoped_sync import next_entity_id
 
 LEADER_ROLE = "Líder"
 
+# Valor de rule["read_only_source"] (Configuração dos campos > Multiplicar > Só leitura):
+# o grupo Multiplicar de Meus dados mostra os departamentos da pessoa, sem edição.
+READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS = "contactos_departamentos"
+
 
 def list_member_departments(session: Session, *, entity_id: int, entity_member_id: int) -> list[tuple[str, str]]:
     """Pares (departamento, cargo) ativos da pessoa, por nome de departamento."""
@@ -35,6 +39,26 @@ def list_member_departments(session: Session, *, entity_id: int, entity_member_i
         .order_by(Department.name, EntityDepartmentMembership.role_name)
     ).all()
     return [(str(name), str(role)) for name, role in rows]
+
+
+def build_department_rule_items(
+    session: Session,
+    *,
+    entity_id: int,
+    entity_member_id: Optional[int],
+    repeated_field_keys: list[str],
+) -> list[dict[str, str]]:
+    """Itens de um grupo Multiplicar de leitura: 1 item por departamento.
+    Contrato: 1.º campo do grupo = departamento, 2.º = cargo. Sem pessoa ou sem grupo de 2 campos: vazio."""
+    if entity_member_id is None or len(repeated_field_keys) != 2:
+        return []
+    department_field, role_field = repeated_field_keys
+    return [
+        {department_field: dept, role_field: role}
+        for dept, role in list_member_departments(
+            session, entity_id=int(entity_id), entity_member_id=int(entity_member_id)
+        )
+    ]
 
 
 def led_department_ids(session: Session, *, entity_id: int, entity_member_id: Optional[int]) -> set[int]:

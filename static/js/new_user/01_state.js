@@ -570,7 +570,9 @@ function normalizeProcessQuantityRules(rawRules) {
         headerKey,
         maxItems,
         itemLabel,
-        unique
+        unique,
+        // Somente leitura (ex.: departamentos de Contactos): so se mostra, nunca se edita nem se grava.
+        readOnlySource: String(rawRule.read_only_source || "").trim().toLowerCase()
       };
     })
     .filter(Boolean);
