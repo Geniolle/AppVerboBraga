@@ -818,3 +818,14 @@ Só configuração, sem código.
 - Modelo: `entity_department_memberships` (entity_id, id; FKs compostas para `entity_members` e `departments`; `role_name`; `is_active`). Um ou mais departamentos por pessoa. Migração `dept_memberships_entity01` copia o bloco `quantity__membresia__departamento_cargo` para linhas; a chave JSON fica (rollback) mas deixa de ser lida/gravada.
 - Regra: só o líder do departamento (vínculo ativo, cargo `Líder`) cria/remove vínculos desse departamento, em Contactos. Meus dados mostra uma linha por departamento, só leitura.
 - Produção: migração a fazer com backup (`appgenesis-prod-pre-*`), contagem antes/depois.
+
+## 2026-12-15 — Disponibilidade mensal e Ligação de escala por departamento (Multiplicar com 4 campos)
+
+- Pedido: cada linha de departamento tem 4 campos (Departamento, Cargo, Disponibilidade mensal, Ligação de escala); Departamento + Cargo não se repetem; tudo por configuração.
+- Configuração (Configuração dos campos, grupo Multiplicar): por campo, **Só leitura** e **Chave única**; **Fonte Contactos** em Meus dados lê as linhas de `entity_department_memberships`. Ordem dos campos = contrato (1.º departamento, 2.º cargo, 3.º disponibilidade, 4.º ligação). Spec: `docs/specs/multiplicar-unificado-v1.md`.
+- Gravação: o colaborador grava Disponibilidade e Ligação em Meus dados (por linha); o líder grava Departamento e Cargo em Contactos (`replace_member_departments` por diferença, mantém os valores das linhas que não mudam). Linha repetida recusada no servidor (`find_duplicate_unique_row_v1`).
+- Correções durante a validação: aba de Meus dados só com campos do grupo (cabeçalho da regra); grupo reaproveita a regra antiga `departamento_cargo` (`resolve_multiply_group_rule_key_v1`); a cópia legada `quantity__membresia__departamento_cargo` deixava de sobrepor a tabela; campos da regra de departamentos que não são Só leitura são editáveis em Contactos (filtrados pelo perfil).
+- Testes: `tests/test_multiplicar_chave_unica_v1.py` (+ os da branch) e CI sem Selenium: 1267 passed; pyflakes `appgenesis/` limpo; `node --check` ok.
+- Staging (utilizadores de teste): colaborador grava por linha; líder vê os 4 campos (2 só leitura), Guardar sem alterações mantém os valores (BD do membro 98 igual), linha repetida recusada com a mensagem; perfil `contactos_lider` passou a ver os 2 campos novos (Objeto, só visualizar).
+- Produção (por fazer, com autorização): deploy; refazer pela UI a configuração de Meus dados e Contactos (criar os 2 campos em Contactos, grupo, Só leitura, Chave única) e o Objeto do perfil do líder. Sem SQL.
+- Risco: mudar o Cargo de uma linha em Contactos desativa a linha e cria outra; Disponibilidade e Ligação dessa linha perdem-se (o colaborador volta a preencher).
