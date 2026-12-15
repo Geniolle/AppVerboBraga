@@ -132,3 +132,16 @@ def test_sem_regra_a_linha_fica_com_departamento_e_cargo():
 def test_gravar_contactos_le_departamento_e_cargo_pela_ordem_da_regra():
     raw = json.dumps([{"dep": "Crianças", "car": "Líder", "disp": "x"}])
     assert cv._department_pairs_from_json(raw, ["dep", "car", "disp"]) == [("Crianças", "Líder")]
+
+
+# ###################################################################################
+# (9) ABA DE MEUS DADOS SO COM CAMPOS DO GRUPO MULTIPLICAR
+# ###################################################################################
+
+def test_meus_dados_section_tab_comes_from_multiply_rule_header() -> None:
+    # Todos os campos da aba no grupo Multiplicar: a aba continua a existir pelo cabecalho da regra.
+    from pathlib import Path
+
+    page_source = Path("appgenesis/services/page.py").read_text(encoding="utf-8")
+    assert "profile_quantity_header_keys = [" in page_source
+    assert "for header_key in profile_quantity_header_keys:\n        append_profile_header_section_v1(header_key)" in page_source

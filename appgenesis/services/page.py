@@ -1024,6 +1024,8 @@ def get_page_data(
     profile_personal_additional_order: dict[str, int] = {}
     profile_personal_duplicate_custom_keys: set[str] = set()
     profile_personal_effective_visible_rows: list[dict[str, str]] = []
+    # Cabecalhos dos grupos Multiplicar: a aba existe mesmo quando todos os campos dela estao no grupo.
+    profile_quantity_header_keys: list[str] = []
     meu_perfil_builtin_duplicate_labels = {
         **dict(MENU_MEU_PERFIL_FIELD_LABELS),
         "pais": "País",
@@ -1040,6 +1042,11 @@ def get_page_data(
         quantity_repeated_field_keys = get_menu_process_quantity_repeated_field_keys(
             sidebar_item.get("process_quantity_fields")
         )
+        profile_quantity_header_keys = [
+            str(rule.get("header_key") or "").strip().lower()
+            for rule in (sidebar_item.get("process_quantity_fields") or [])
+            if isinstance(rule, dict) and str(rule.get("header_key") or "").strip()
+        ]
         process_lists_by_key = {
             str(item.get("key") or "").strip().lower(): list(item.get("items") or [])
             for item in (sidebar_item.get("process_lists") or [])
@@ -1277,6 +1284,9 @@ def get_page_data(
         append_profile_header_section_v1(clean_field_key)
 
     for header_key in profile_personal_field_header_map.values():
+        append_profile_header_section_v1(header_key)
+
+    for header_key in profile_quantity_header_keys:
         append_profile_header_section_v1(header_key)
 
     profile_personal_sections.sort(
