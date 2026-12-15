@@ -188,16 +188,17 @@ def _to_record(
     for field_key, storage_key in admin_fields.items():
         if str(fields.get(storage_key) or "").strip():
             values[field_key] = str(fields[storage_key])
+    for storage_key, value in fields.items():
+        if storage_key.startswith(MEMBRESIA_QUANTITY_PREFIX) and str(value or "").strip():
+            values[storage_key[len(MEMBRESIA_QUANTITY_PREFIX):]] = str(value)
     if departments is not None:
+        # Depois dos blocos gravados: a tabela manda (uma copia antiga de departamento_cargo nao a substitui).
         # Campos da linha pela ordem da regra (1.o departamento, 2.o cargo, 3.o disponibilidade, 4.o ligacao).
         keys = _department_rule_keys(quantity_rules)
         values[DEPARTMENT_RULE_KEY] = json.dumps(
             [{key: value for key, value in zip(keys, row) if value} for row in departments],
             ensure_ascii=False,
         )
-    for storage_key, value in fields.items():
-        if storage_key.startswith(MEMBRESIA_QUANTITY_PREFIX) and str(value or "").strip():
-            values[storage_key[len(MEMBRESIA_QUANTITY_PREFIX):]] = str(value)
     # Lista: cada bloco numa linha; a coluna do primeiro campo repetido mostra os pares.
     for rule in quantity_rules or []:
         try:
@@ -392,6 +393,15 @@ def mark_contactos_readonly_fields(
     if not is_contactos_view(menu_setting.get("key")):
         return
     editable_base = admin_field_keys(menu_setting.get("process_additional_fields"), meu_perfil_fields)
+    # Departamentos (tabela propria, gravada so pelo lider): campos da regra que nao sao Só leitura.
+    for rule in menu_setting.get("process_quantity_fields") or []:
+        if isinstance(rule, dict) and str(rule.get("key") or "").strip().lower() == DEPARTMENT_RULE_KEY:
+            read_only = {str(key or "").strip().lower() for key in (rule.get("read_only_fields") or [])}
+            editable_base += [
+                clean
+                for clean in (str(key or "").strip().lower() for key in (rule.get("repeated_field_keys") or []))
+                if clean and clean not in read_only
+            ]
     if modes is not None:
         editable_base = [field for field in editable_base if modes.get(field, set()) & {"edit", "own"}]
     editable_keys = {*editable_base, STATUS_FIELD_KEY}

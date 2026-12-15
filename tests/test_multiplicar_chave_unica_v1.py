@@ -129,6 +129,28 @@ def test_sem_regra_a_linha_fica_com_departamento_e_cargo():
     ]
 
 
+def test_copia_antiga_gravada_nao_substitui_a_tabela_de_departamentos():
+    member = _member()
+    member.profile_custom_fields = {
+        cv.MEMBRESIA_QUANTITY_PREFIX + cv.DEPARTMENT_RULE_KEY: json.dumps([{"custom_departamento": "Velho"}])
+    }
+    rule = {"key": cv.DEPARTMENT_RULE_KEY, "repeated": KEYS}
+    record = cv._to_record(member, None, {}, [rule], [("Crianças", "Colaborador", "Sempre", "João")])
+    assert json.loads(record["values"][cv.DEPARTMENT_RULE_KEY])[0]["custom_disponibilidade_mensal"] == "Sempre"
+
+
+def test_contactos_departamento_e_cargo_editaveis_e_so_leitura_bloqueados():
+    rule = {"key": cv.DEPARTMENT_RULE_KEY, "repeated_field_keys": KEYS, "read_only_fields": KEYS[2:]}
+    setting = {
+        "key": cv.CONTACTOS_VIEW_MENU_KEY,
+        "process_quantity_fields": [rule],
+        "process_additional_fields": [{"key": key} for key in KEYS],
+    }
+    cv.mark_contactos_readonly_fields(setting, [{"key": key} for key in KEYS])
+    readonly = {item["key"] for item in setting["process_additional_fields"] if item.get("object_readonly")}
+    assert readonly == set(KEYS[2:])
+
+
 def test_gravar_contactos_le_departamento_e_cargo_pela_ordem_da_regra():
     raw = json.dumps([{"dep": "Crianças", "car": "Líder", "disp": "x"}])
     assert cv._department_pairs_from_json(raw, ["dep", "car", "disp"]) == [("Crianças", "Líder")]
