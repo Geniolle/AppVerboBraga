@@ -628,10 +628,15 @@ function applySubsequentToNewMultiplyHostsV1() {
           cellEl.appendChild(labelEl);
 
           if (readOnlyKeys.has(fieldKey)) {
-            // So leitura: nao e controlo de formulario, nao entra no payload.
-            const textEl = document.createElement("span");
-            textEl.textContent = toSafeStringMeuPerfilQuantityV1(itemValues[fieldKey]) || "—";
-            cellEl.appendChild(textEl);
+            // So leitura: caixa cinza como os outros campos (readonly-field); sem name, nao entra no payload.
+            const readOnlyEl = document.createElement("input");
+            readOnlyEl.type = "text";
+            readOnlyEl.className = "readonly-field";
+            readOnlyEl.readOnly = true;
+            readOnlyEl.tabIndex = -1;
+            readOnlyEl.value = toSafeStringMeuPerfilQuantityV1(itemValues[fieldKey]) || "—";
+            readOnlyEl.defaultValue = readOnlyEl.value;
+            cellEl.appendChild(readOnlyEl);
           } else {
             const control = position === 3
               ? departmentSourceLinkSelectV1(rule, itemIndex, fieldMeta, itemValues)
