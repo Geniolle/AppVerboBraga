@@ -204,6 +204,9 @@ function setupProfileProcessTabs() {
   }
 
   function activateSection(sectionKey) {
+    // Le os paineis a cada troca: os blocos Multiplicar sao criados depois do arranque (13_meu_perfil_runtime.js)
+    // e podem ser os unicos paineis de uma aba.
+    const sectionPanes = personalCardEl.querySelectorAll("[data-profile-section-pane]");
     const normalizedSection = String(sectionKey || "").trim().toLowerCase() || "geral";
     const availableSections = new Set(
       Array.from(sectionPanes)
