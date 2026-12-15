@@ -840,3 +840,8 @@ Só configuração, sem código.
 - **Testes:** `tests/test_menu_config_por_entidade_v1.py` (falha no código antigo, passa com a correção); `test_layout_campo_configuracao_v1` passa a ter `entity_id` na tabela falsa.
 - **Pendente:** depois do deploy, voltar a configurar pela UI o grupo Multiplicar de Meus dados (Departamento, Cargo, Disponibilidade, Ligação; Fonte Contactos; Chave única) e confirmar que a linha 103 não muda.
 - **Risco:** `create_sidebar_menu_setting` ainda procura menu existente por chave ou nome sem entidade (reativação); fica para etapa seguinte.
+
+- **Staging (PR #877):** Owner de teste gravou um campo de Meus dados; só a linha servida (id 4, owner) mudou, a linha 103 ficou igual (md5 antes/depois).
+- **Produção (merge `69aea6e0`):** backup `~/backups/appgenesis-prod-pre-69aea6e0-20261215-123728.sql.gz` (36 CREATE TABLE); antes do deploy as linhas 4 e 103 tinham o md5 do restauro; contentor healthy, `/health`, `/login` e público 200, 0 Tracebacks.
+- **Configuração de Meus dados refeita pela UI (Owner na 1000):** Ocupação Multiplicar em Cargo, Disponibilidade mensal e Ligação de escala; Departamento com grupo dos 4 campos, Fonte Contactos, Só leitura em Departamento e Cargo, Chave única em Departamento e Cargo. Regra `mult_custom_departamento` (`read_only_source` = `contactos_departamentos`, cabeçalho `custom_dados_departamentais`), igual ao staging. Linha 4 continua com 31 campos; linhas 100 e 103 sem alteração. Uma tentativa intermédia (grupo antes de Multiplicar nos outros campos) deu 422 de validação, sem efeito noutras linhas.
+- **Perfis `contactos_lider` e `colaborador` (1001):** Visualizar (`:v`) em `membresia.custom_disponibilidade_mensal` e `membresia.custom_ligacao_de_escala`.
