@@ -202,12 +202,15 @@
     if (readOnlyEl && entry) {
       readOnlyEl.checked = Boolean(entry.multiply_read_only);
     }
-    wrap.querySelectorAll("[data-process-field-layout-group-option]").forEach(function (label) {
-      const checkbox = label.querySelector("input[type=checkbox]");
-      const mesmoCabecalho = Boolean(header) && label.dataset.headerKey === header && label.dataset.fieldKey !== wrap.dataset.fieldKey && label.dataset.occupation === "multiply";
-      label.style.display = mesmoCabecalho ? "" : "none";
+    const readOnlyFields = new Set(entry && Array.isArray(entry.multiply_readonly_fields) ? entry.multiply_readonly_fields : []);
+    wrap.querySelectorAll("[data-process-field-layout-group-option]").forEach(function (option) {
+      const checkbox = option.querySelector("input[name='layout_multiply_group_fields']");
+      const readOnlyBox = option.querySelector("input[name='layout_multiply_readonly_fields']");
+      const mesmoCabecalho = Boolean(header) && option.dataset.headerKey === header && option.dataset.fieldKey !== wrap.dataset.fieldKey && option.dataset.occupation === "multiply";
+      option.style.display = mesmoCabecalho ? "" : "none";
       if (entry) {
-        checkbox.checked = mesmoCabecalho && selected.has(label.dataset.fieldKey);
+        checkbox.checked = mesmoCabecalho && selected.has(option.dataset.fieldKey);
+        readOnlyBox.checked = checkbox.checked && readOnlyFields.has(option.dataset.fieldKey);
       }
     });
   }
@@ -236,7 +239,7 @@
       return;
     }
     const selected = new Set(selectedKeys || []);
-    wrap.querySelectorAll("input[type=checkbox]").forEach(function (cb) {
+    wrap.querySelectorAll("input[name='layout_multiply_group_fields']").forEach(function (cb) {
       cb.checked = selected.has(cb.value);
     });
   }
@@ -246,8 +249,30 @@
     if (!wrap) {
       return [];
     }
-    return Array.from(wrap.querySelectorAll("input[type=checkbox]:checked")).map(function (cb) {
+    return Array.from(wrap.querySelectorAll("input[name='layout_multiply_group_fields']:checked")).map(function (cb) {
       return cb.value;
+    });
+  }
+
+  // Campos do grupo marcados "Só leitura" (por campo).
+  function lerSoLeituraGrupoMultiplicarV1(elements) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return [];
+    }
+    return Array.from(wrap.querySelectorAll("input[name='layout_multiply_readonly_fields']:checked")).map(function (cb) {
+      return cb.value;
+    });
+  }
+
+  function restaurarSoLeituraGrupoMultiplicarV1(elements, keys) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return;
+    }
+    const marked = new Set(keys || []);
+    wrap.querySelectorAll("input[name='layout_multiply_readonly_fields']").forEach(function (cb) {
+      cb.checked = marked.has(cb.value);
     });
   }
 
@@ -308,6 +333,7 @@
       fieldGroup: elements.groupKey ? elements.groupKey.value : "",
       listColumn: elements.listColumn ? elements.listColumn.value : "",
       multiplyGroup: lerGrupoMultiplicarV1(elements),
+      multiplyReadonly: lerSoLeituraGrupoMultiplicarV1(elements),
       multiplyQuantity: campoQuantidadeMultiplicarV1(elements) ? campoQuantidadeMultiplicarV1(elements).value : ""
     };
   }
@@ -336,6 +362,7 @@
       elements.listColumn.value = layout.listColumn || "0";
     }
     restaurarGrupoMultiplicarV1(elements, layout.multiplyGroup || []);
+    restaurarSoLeituraGrupoMultiplicarV1(elements, layout.multiplyReadonly || []);
     if (campoQuantidadeMultiplicarV1(elements)) {
       campoQuantidadeMultiplicarV1(elements).value = layout.multiplyQuantity || "";
     }

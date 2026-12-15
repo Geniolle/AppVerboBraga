@@ -916,6 +916,15 @@ def new_user_page(
                     and str(rule.get("read_only_source") or "") != ""
                     for rule in (settings_edit_data.get("process_quantity_fields") or [])
                 ),
+                "multiply_readonly_fields": next(
+                    (
+                        list(rule.get("read_only_fields") or [])
+                        for rule in (settings_edit_data.get("process_quantity_fields") or [])
+                        if isinstance(rule, dict)
+                        and str(rule.get("key") or "") == "mult_" + str(item.get("key") or "").strip().lower()
+                    ),
+                    [],
+                ),
             }
             for item in (settings_edit_data.get("process_additional_fields") or [])
             if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") not in {"header", "group"}

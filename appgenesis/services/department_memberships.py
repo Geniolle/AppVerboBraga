@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from appgenesis.models.department import Department
-from appgenesis.models.entity_scoped import EntityDepartmentMembership
+from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember
 from appgenesis.services.entity_scoped_sync import next_entity_id
 
 LEADER_ROLE = "Líder"
@@ -41,24 +41,142 @@ def list_member_departments(session: Session, *, entity_id: int, entity_member_i
     return [(str(name), str(role)) for name, role in rows]
 
 
+def list_member_department_rows(session: Session, *, entity_id: int, entity_member_id: int) -> list[dict]:
+    """Linhas ativas da pessoa: departamento, cargo, disponibilidade e ligacao de escala (id do membro)."""
+    rows = session.execute(
+        select(
+            EntityDepartmentMembership.id,
+            Department.name,
+            EntityDepartmentMembership.role_name,
+            EntityDepartmentMembership.availability,
+            EntityDepartmentMembership.scale_link_entity_member_id,
+            EntityDepartmentMembership.department_id,
+        )
+        .join(
+            Department,
+            (Department.entity_id == EntityDepartmentMembership.entity_id)
+            & (Department.id == EntityDepartmentMembership.department_id),
+        )
+        .where(
+            EntityDepartmentMembership.entity_id == int(entity_id),
+            EntityDepartmentMembership.entity_member_id == int(entity_member_id),
+            EntityDepartmentMembership.is_active.is_(True),
+        )
+        .order_by(Department.name, EntityDepartmentMembership.role_name, EntityDepartmentMembership.id)
+    ).all()
+    link_ids = {int(row.scale_link_entity_member_id) for row in rows if row.scale_link_entity_member_id}
+    link_names = {}
+    if link_ids:
+        link_names = {
+            int(mid): str(name)
+            for mid, name in session.execute(
+                select(EntityMember.id, EntityMember.full_name).where(
+                    EntityMember.entity_id == int(entity_id), EntityMember.id.in_(link_ids)
+                )
+            ).all()
+        }
+    return [
+        {
+            "membership_id": int(row.id),
+            "department_name": str(row.name),
+            "role_name": str(row.role_name),
+            "department_id": int(row.department_id),
+            "availability": str(row.availability or ""),
+            "scale_link_entity_member_id": int(row.scale_link_entity_member_id or 0),
+            "scale_link_name": link_names.get(int(row.scale_link_entity_member_id or 0), ""),
+        }
+        for row in rows
+    ]
+
+
 def build_department_rule_items(
     session: Session,
     *,
     entity_id: int,
     entity_member_id: Optional[int],
     repeated_field_keys: list[str],
-) -> list[dict[str, str]]:
-    """Itens de um grupo Multiplicar de leitura: 1 item por departamento.
-    Contrato: 1.º campo do grupo = departamento, 2.º = cargo. Sem pessoa ou sem grupo de 2 campos: vazio."""
-    if entity_member_id is None or len(repeated_field_keys) != 2:
+) -> list[dict]:
+    """Itens de um grupo Multiplicar de leitura: 1 item por linha (departamento + cargo).
+    Contrato de campos: 1.o = departamento, 2.o = cargo; 3.o (opcional) = disponibilidade; 4.o (opcional) = ligacao.
+    Sem pessoa ou sem os 2 primeiros campos: vazio. Cada item traz membership_id para gravacao."""
+    if entity_member_id is None or len(repeated_field_keys) < 2:
         return []
-    department_field, role_field = repeated_field_keys
-    return [
-        {department_field: dept, role_field: role}
-        for dept, role in list_member_departments(
-            session, entity_id=int(entity_id), entity_member_id=int(entity_member_id)
-        )
-    ]
+    department_field, role_field = repeated_field_keys[0], repeated_field_keys[1]
+    availability_field = repeated_field_keys[2] if len(repeated_field_keys) > 2 else ""
+    link_field = repeated_field_keys[3] if len(repeated_field_keys) > 3 else ""
+    items: list[dict] = []
+    for row in list_member_department_rows(session, entity_id=entity_id, entity_member_id=int(entity_member_id)):
+        item = {
+            "membership_id": str(row["membership_id"]),
+            department_field: row["department_name"],
+            role_field: row["role_name"],
+        }
+        if availability_field:
+            item[availability_field] = row["availability"]
+        if link_field:
+            item[link_field] = row["scale_link_name"]
+        items.append(item)
+    return items
+
+
+def save_department_row_preferences(
+    session: Session,
+    *,
+    entity_id: int,
+    entity_member_id: int,
+    rows: list[dict],
+) -> None:
+    """Grava disponibilidade e ligacao de escala das linhas da propria pessoa.
+    Ligacao simetrica: A -> B grava tambem B -> A na linha do mesmo departamento (B tem de servir la).
+    rows: [{"membership_id": int, "availability"?: str, "scale_link_entity_member_id"?: int | None}].
+    So as chaves presentes sao gravadas (campos marcados so leitura nao entram)."""
+    own_rows = {
+        row["membership_id"]: row
+        for row in list_member_department_rows(session, entity_id=entity_id, entity_member_id=entity_member_id)
+    }
+    for entry in rows:
+        membership_id = int(entry.get("membership_id") or 0)
+        if membership_id not in own_rows:
+            raise PermissionError("Linha de departamento não pertence a esta pessoa.")
+        membership = session.get(EntityDepartmentMembership, (int(entity_id), membership_id))
+        department_id = own_rows[membership_id]["department_id"]
+        if "availability" in entry:
+            membership.availability = str(entry.get("availability") or "").strip() or None
+        if "scale_link_entity_member_id" not in entry:
+            continue
+        link_id = int(entry.get("scale_link_entity_member_id") or 0) or None
+        if link_id == int(entity_member_id):
+            raise ValueError("Não pode ligar-se a si próprio.")
+        previous_link = membership.scale_link_entity_member_id
+        membership.scale_link_entity_member_id = link_id
+        if previous_link and previous_link != link_id:
+            _clear_reverse_link(session, entity_id, previous_link, department_id, entity_member_id)
+        if link_id:
+            target = session.scalar(
+                select(EntityDepartmentMembership).where(
+                    EntityDepartmentMembership.entity_id == int(entity_id),
+                    EntityDepartmentMembership.entity_member_id == link_id,
+                    EntityDepartmentMembership.department_id == department_id,
+                    EntityDepartmentMembership.is_active.is_(True),
+                ).limit(1)
+            )
+            if target is None:
+                raise ValueError("A pessoa ligada tem de servir neste departamento.")
+            target.scale_link_entity_member_id = int(entity_member_id)
+    session.flush()
+
+
+def _clear_reverse_link(session: Session, entity_id: int, other_member_id: int, department_id: int, me: int) -> None:
+    other = session.scalar(
+        select(EntityDepartmentMembership).where(
+            EntityDepartmentMembership.entity_id == int(entity_id),
+            EntityDepartmentMembership.entity_member_id == int(other_member_id),
+            EntityDepartmentMembership.department_id == int(department_id),
+            EntityDepartmentMembership.is_active.is_(True),
+        ).limit(1)
+    )
+    if other is not None and other.scale_link_entity_member_id == int(me):
+        other.scale_link_entity_member_id = None
 
 
 def led_department_ids(session: Session, *, entity_id: int, entity_member_id: Optional[int]) -> set[int]:

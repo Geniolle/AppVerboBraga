@@ -64,8 +64,8 @@ def test_itens_de_leitura_uma_linha_por_departamento(db):
         repeated_field_keys=["custom_departamento", "custom_funcao"],
     )
     assert items == [
-        {"custom_departamento": "Crianças", "custom_funcao": "Colaborador"},
-        {"custom_departamento": "Louvor", "custom_funcao": "Colaborador"},
+        {"membership_id": "1", "custom_departamento": "Crianças", "custom_funcao": "Colaborador"},
+        {"membership_id": "2", "custom_departamento": "Louvor", "custom_funcao": "Colaborador"},
     ]
 
 
