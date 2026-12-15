@@ -153,3 +153,33 @@ def test_meus_dados_template_marks_every_section_pane() -> None:
 
     html_text = Path("templates/new_user.html").read_text(encoding="utf-8")
     assert '{% for _section in profile_personal_sections %}<span hidden data-profile-section-pane="{{ _section.key }}"></span>{% endfor %}' in html_text
+
+
+# ###################################################################################
+# (10) REGRA ANTIGA COM OUTRA CHAVE (EX.: departamento_cargo DE CONTACTOS)
+# ###################################################################################
+
+def test_resolver_usa_regra_antiga_cujo_primeiro_campo_e_o_dono():
+    from appgenesis.services.process_settings.additional_field_service import resolve_multiply_group_rule_key_v1
+
+    rules = [{"key": "departamento_cargo", "mode": "multiply", "repeated_field_keys": KEYS[:2]}]
+    assert resolve_multiply_group_rule_key_v1(rules, "custom_departamento") == "departamento_cargo"
+    assert resolve_multiply_group_rule_key_v1(rules, "custom_funcao") == "mult_custom_funcao"
+    rules.append({"key": "mult_custom_departamento", "mode": "multiply", "repeated_field_keys": KEYS[:1]})
+    assert resolve_multiply_group_rule_key_v1(rules, "custom_departamento") == "mult_custom_departamento"
+
+
+def test_gravar_grupo_atualiza_regra_antiga_sem_criar_mult():
+    config = {
+        "process_quantity_fields": [
+            {"key": "departamento_cargo", "mode": "multiply", "repeated_field_keys": KEYS[:2]},
+        ]
+    }
+    _sync_multiply_group_rule_v1(
+        config, "custom_departamento", "Departamento", KEYS, True, "h", "", "", KEYS[2:], KEYS[:2]
+    )
+    rules = config["process_quantity_fields"]
+    assert [rule["key"] for rule in rules] == ["departamento_cargo"]
+    assert rules[0]["repeated_field_keys"] == KEYS
+    assert rules[0]["read_only_fields"] == KEYS[2:]
+    assert rules[0]["unique_fields"] == KEYS[:2]

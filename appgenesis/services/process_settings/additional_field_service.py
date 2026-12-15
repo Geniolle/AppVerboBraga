@@ -1027,6 +1027,24 @@ def validate_multiply_group_v1(
     return ""
 
 
+def resolve_multiply_group_rule_key_v1(rules: Any, owner_key: Any) -> str:
+    """Chave da regra do grupo Multiplicar de um campo: mult_<campo>; sem ela, a regra Multiplicar
+    ja gravada cujo 1.o campo e este (regra antiga com outra chave, ex.: Departamento de Contactos)."""
+    clean_owner = str(owner_key or "").strip().lower()
+    default_key = MULTIPLY_QUANTITY_RULE_PREFIX_V1 + clean_owner
+    multiply_rules = [
+        rule for rule in (rules or [])
+        if isinstance(rule, dict) and str(rule.get("mode") or "") == "multiply"
+    ]
+    if any(str(rule.get("key") or "") == default_key for rule in multiply_rules):
+        return default_key
+    for rule in multiply_rules:
+        repeated = [str(k or "").strip().lower() for k in (rule.get("repeated_field_keys") or [])]
+        if repeated and repeated[0] == clean_owner and str(rule.get("key") or "").strip():
+            return str(rule.get("key") or "").strip()
+    return default_key
+
+
 def _sync_multiply_group_rule_v1(
     menu_config: dict[str, Any],
     group_key: str,
@@ -1042,7 +1060,7 @@ def _sync_multiply_group_rule_v1(
     """Grupo Multiplicar (modo livre) vira regra interna mult_<group_key>, repete todos os campos do grupo.
     Regra antiga do grupo e sempre removida antes; Campos Quantidade manuais (qty_*) ficam intactos."""
     clean_group_key = str(group_key or "").strip().lower()
-    rule_key = MULTIPLY_QUANTITY_RULE_PREFIX_V1 + clean_group_key
+    rule_key = resolve_multiply_group_rule_key_v1(menu_config.get("process_quantity_fields"), clean_group_key)
     if quantity_field_key is None:
         # Quem nao envia o campo de quantidade preserva a ligacao gravada.
         quantity_field_key = next(
