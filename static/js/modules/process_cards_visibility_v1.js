@@ -91,7 +91,20 @@
     }
   }
 
+  // Elementos fora dos cards que so aparecem em certos menus (ex.: barra Request atual dos Transportes).
+  function applyMenuOnlyElements(menuKey) {
+    const documentRef = state.documentRef || global.document;
+    if (!documentRef) {
+      return;
+    }
+    Array.from(documentRef.querySelectorAll("[data-menu-only]")).forEach((el) => {
+      const scopes = (el.getAttribute("data-menu-only") || "").split(",").map((value) => state.normalizeMenuKey(value));
+      el.style.display = scopes.includes(menuKey) ? "" : "none";
+    });
+  }
+
   function applyContentForMenu(menuKey) {
+    applyMenuOnlyElements(menuKey);
     Array.from(state.scopedCards || []).forEach((card) => {
       const rawScope = card.getAttribute("data-menu-scope") || "";
       const scopes = rawScope.split(",").map((value) => state.normalizeMenuKey(value)).filter(Boolean);
@@ -203,6 +216,7 @@
 
     const shownCardIds = [];
     const hiddenCardIds = [];
+    applyMenuOnlyElements(menuKey);
 
     Array.from(state.scopedCards || []).forEach((card) => {
       const rawScope = card.getAttribute("data-menu-scope") || "";

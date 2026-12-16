@@ -1,6 +1,7 @@
-{# Barra "Request atual" (Transportes): onde caem as gravacoes de configuracao. So para quem edita configuracao. #}
+{# Barra "Request atual" (Transportes): so nos menus onde se grava configuracao; nos outros o estado esta no card do Home. #}
+{% set transport_bar_menus = ["administrativo", "sessoes", "perfil_de_autorizacao"] %}
 {% if transport_state is defined and transport_state.enabled %}
-<div class="transport-bar-v1{% if not transport_state.current %} transport-bar-v1--missing{% endif %}" role="status">
+<div id="transport-bar" class="transport-bar-v1{% if not transport_state.current %} transport-bar-v1--missing{% endif %}" role="status" data-menu-only="{{ transport_bar_menus|join(',') }}"{% if initial_menu not in transport_bar_menus %} style="display: none;"{% endif %}>
   <span class="transport-bar-v1__env">{{ transport_state.environment_label }}</span>
   {% if transport_state.current %}
     <span>Request atual: <strong>{{ transport_state.current.code }}</strong> – {{ transport_state.current.description }}</span>
