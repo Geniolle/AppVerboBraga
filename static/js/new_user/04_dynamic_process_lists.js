@@ -1,6 +1,54 @@
 // new_user/04_dynamic_process_lists.js: Processo dinamico: historico, listas, editor de linhas.
 // Scripts classicos com escopo global partilhado; carregar pela ordem de templates/new_user.html.
 
+// Confirmacao de eliminar dentro da pagina (o confirm nativo e cancelado no browser integrado).
+function confirmDynamicProcessDeleteV1(message) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "appgenesis-confirm-overlay-v1";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    const dialog = document.createElement("div");
+    dialog.className = "appgenesis-confirm-dialog-v1";
+    const titleEl = document.createElement("h3");
+    titleEl.className = "appgenesis-confirm-title-v1";
+    titleEl.textContent = "Eliminar";
+    const messageEl = document.createElement("p");
+    messageEl.className = "appgenesis-confirm-message-v1";
+    messageEl.textContent = message;
+    const actionsEl = document.createElement("div");
+    actionsEl.className = "appgenesis-confirm-actions-v1";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "appgenesis-confirm-cancel-v1";
+    cancelBtn.textContent = "Cancelar";
+    const confirmBtn = document.createElement("button");
+    confirmBtn.type = "button";
+    confirmBtn.className = "appgenesis-confirm-action-v1 appgenesis-confirm-action-danger-v1";
+    confirmBtn.textContent = "Eliminar";
+    actionsEl.append(cancelBtn, confirmBtn);
+    dialog.append(titleEl, messageEl, actionsEl);
+    overlay.appendChild(dialog);
+
+    function close(result) {
+      document.removeEventListener("keydown", onKeydown);
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      resolve(result);
+    }
+    function onKeydown(event) {
+      if (event.key === "Escape") close(false);
+    }
+    cancelBtn.addEventListener("click", () => close(false));
+    confirmBtn.addEventListener("click", () => close(true));
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) close(false);
+    });
+    document.addEventListener("keydown", onKeydown);
+    document.body.appendChild(overlay);
+    confirmBtn.focus();
+  });
+}
+
 function renderDynamicProcessHistoryV3(menuKey, sectionKey, sectionLabel, sectionFields, recordLabels) {
   if (
     !dynamicProcessHistoryBlockEl ||
@@ -168,11 +216,11 @@ function renderDynamicProcessHistoryV3(menuKey, sectionKey, sectionLabel, sectio
     deleteBtnEl.setAttribute("aria-label", `Eliminar ${recordLabels.singular}`);
     deleteBtnEl.innerHTML = "&#128465;";
     deleteBtnEl.disabled = !rowRecordId;
-    deleteBtnEl.addEventListener("click", () => {
+    deleteBtnEl.addEventListener("click", async () => {
       if (!rowRecordId || !dynamicProcessEditFormEl) {
         return;
       }
-      if (!window.confirm(`Deseja eliminar este ${recordLabels.singular}?`)) {
+      if (!(await confirmDynamicProcessDeleteV1(`Deseja eliminar este ${recordLabels.singular}?`))) {
         return;
       }
       if (dynamicProcessHistoryActionInputEl) {
@@ -1031,11 +1079,11 @@ function closeDynamicProcessInlineFormV1() {
   dynamicProcessInlineHolderV1 = null;
 }
 
-function submitDynamicProcessListRecordDeleteV1(rowRecordId, singularLabel) {
+async function submitDynamicProcessListRecordDeleteV1(rowRecordId, singularLabel) {
   if (!dynamicProcessEditFormEl || !rowRecordId) {
     return;
   }
-  if (!window.confirm(`Deseja eliminar este ${singularLabel}?`)) {
+  if (!(await confirmDynamicProcessDeleteV1(`Deseja eliminar este ${singularLabel}?`))) {
     return;
   }
   if (dynamicProcessHistoryActionInputEl) {
