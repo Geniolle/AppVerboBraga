@@ -18,3 +18,10 @@ As colunas da lista de um processo do tipo lista (ex.: Contactos) vêm da **Conf
 - Editor: `layout_list_column` em `templates/new_user.html`, `process_fields_config_manager_v7.js`.
 - Coluna de campo repetido: `repeatedFields` em `getDynamicProcessLayoutConfig` (`01_state.js`), `formatRepeatedFieldForListV1` (`04_dynamic_process_lists.js`).
 - Estado do editor: `list_column` em `process_field_layout_map` (`appgenesis/routes/profile/page_handler.py`).
+
+## Badge com condição (2026-12-16)
+
+- Cada regra de badge de um campo lista pode ter uma condição opcional: "quando [campo] = [valor]" (campo flag ou lista do mesmo processo). A regra só pinta a célula nos registos em que a condição se cumpre.
+- Campo flag: o valor é Sim ou Não. Sem condição, a regra vale para todos os registos, como antes.
+- Guardado em `list_badge_rules` (`condition_field_key`, `condition_value`, `condition_field_type`, `condition_field_label`). Avaliado em `findDynamicProcessBadgeRuleV1` (`04_dynamic_process_lists.js`).
+- Exemplo de configuração (Reporte Infantil): Status incidente, "Diferente de Concluído" → amarelo, quando Informar incidente = Sim.
