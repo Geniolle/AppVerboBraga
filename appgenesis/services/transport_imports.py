@@ -168,11 +168,11 @@ def _describe_changes(object_type: str, current: list[dict], incoming: list[dict
         if not current:
             return "novo", []
         old, new = current[0], incoming[0]
-        changes = [
+        changes = sorted(
             column
-            for column in ("menu_label", "is_active", "is_deleted")
-            if column in new and old.get(column) != new.get(column)
-        ]
+            for column in new
+            if column not in {"id", "entity_id", "menu_config"} | _TIMESTAMP_COLUMNS and old.get(column) != new.get(column)
+        )
         old_config, new_config = _config_dict(old.get("menu_config")), _config_dict(new.get("menu_config"))
         changes += sorted(
             f"menu_config.{key}"
@@ -397,6 +397,11 @@ def apply_import(
         )
         _apply_object(session, item["object_type"], item["object_key"], item["entity_id"], item["rows"])
     session.flush()
+    # Estado logo apos aplicar: Desfazer so repoe se ninguem mexeu depois.
+    after = take_config_snapshot(session)
+    for objects in snapshot.values():
+        for obj in objects:
+            obj["after"] = _object_rows_for_compare(after, obj)
     purge = _purge_counts(session, items, apply=True)
     record.snapshot = json.dumps(snapshot, ensure_ascii=False, default=str)
     record.result = json.dumps(
@@ -416,6 +421,13 @@ def apply_import(
     return record
 
 
+def _object_rows_for_compare(snapshot: dict, obj: dict) -> list:
+    rows = _current_rows(snapshot, obj["object_type"], obj["object_key"], obj["entity_id"])
+    return sorted(
+        (json.dumps(_comparable({k: v for k, v in row.items() if k != "id"}), sort_keys=True, default=str) for row in rows.values())
+    )
+
+
 def undo_import(session: Session, *, import_id: int, entity_id: int | None, can_import: bool) -> TransportImport:
     """Repoe a configuracao dos objetos como estava antes de aplicar (dados apagados pela limpeza nao voltam)."""
     if not can_import:
@@ -425,6 +437,19 @@ def undo_import(session: Session, *, import_id: int, entity_id: int | None, can_
         raise TransportError(f"A importação de {record.request_code} não está aplicada.")
     saved = json.loads(record.snapshot or "{}")
     current = take_config_snapshot(session)
+    numbers = {entity_id_: number for number, entity_id_ in _entity_ids_by_number(session).items()}
+    for objects in saved.values():
+        for obj in objects:
+            ref = ObjectRef(obj["object_type"], obj["object_key"], numbers.get(obj["entity_id"], 0), obj["object_key"])
+            locked = find_locked_objects(session, [ref], -1)
+            if locked:
+                raise TransportError(
+                    f"Não é possível desfazer: \"{obj['object_key']}\" está na request {locked[0][1].code}, aberta neste ambiente."
+                )
+            if "after" in obj and _object_rows_for_compare(current, obj) != obj["after"]:
+                raise TransportError(
+                    f"Não é possível desfazer: \"{obj['object_key']}\" foi alterado depois da importação."
+                )
     changes: dict[str, dict] = {}
     for table, objects in saved.items():
         pk_columns = CONFIG_TABLES_V1[table][1]

@@ -238,3 +238,76 @@ def test_departments_upsert_by_name_and_undo_removes_new_ones(Session):
         session.expire_all()
         names = {d.name: d.description for d in session.execute(select(Department)).scalars()}
         assert names == {"Louvor": "velho", "Só aqui": None}
+
+
+def test_menu_change_outside_menu_config_is_detected_and_applied(Session):
+    obj = _menu_object(config={"a": 1}, label="Reporte")
+    obj["payload"]["rows"][0]["is_active"] = False
+    with Session() as session:
+        record = _preview(session, _file([obj]))
+        item = json.loads(record.result)["preview"][0]
+        assert item["status"] == "alterado" and item["changes"] == ["is_active"]
+        imports.apply_import(session, import_id=record.id, entity_id=1, **OWNER_RIGHTS)
+        session.commit()
+        assert _menu_row(session, 1, "app_reporte").is_active is False
+
+
+def test_undo_refused_after_later_edit_or_open_request(Session):
+    with Session() as session:
+        record = _preview(session, _file([_menu_object()]))
+        imports.apply_import(session, import_id=record.id, entity_id=1, **OWNER_RIGHTS)
+        session.commit()
+        transport = transports.create_request(session, entity_id=1, user=ADMIN, description="Depois")
+        transports.register_objects(
+            session, transport, [transports.ObjectRef("menu", "app_reporte", 1000, "Reporte")], ADMIN["id"]
+        )
+        session.commit()
+        with pytest.raises(transports.TransportError, match="PRDK000001"):
+            imports.undo_import(session, import_id=record.id, entity_id=1, can_import=True)
+        session.rollback()
+        transports.delete_request(session, request_id=transport.id, user_id=ADMIN["id"], entity_id=1)
+        _menu_row(session, 1, "app_reporte").menu_label = "Editado depois"
+        session.commit()
+        with pytest.raises(transports.TransportError, match="alterado depois da importação"):
+            imports.undo_import(session, import_id=record.id, entity_id=1, can_import=True)
+
+
+def test_real_purge_preview_sees_new_config_and_apply_purges(monkeypatch):
+    """Sem limpeza falsa: a simulacao le a configuracao nova na mesma sessao e o aplicar apaga o campo oculto."""
+    from appgenesis.models import EntityMember
+
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:", future=True, connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, future=True)
+    old_setting = {
+        "process_additional_fields": [{"key": "custom_a", "field_type": "text"}, {"key": "custom_b", "field_type": "text"}],
+        "process_visible_fields": ["custom_a", "custom_b"],
+    }
+    new_setting = {**old_setting, "process_visible_fields": ["custom_a"], "process_additional_fields": old_setting["process_additional_fields"][:1]}
+
+    def menu_setting_from_row(session, menu_key):
+        raw = session.execute(
+            select(SidebarMenuSetting.menu_config).where(SidebarMenuSetting.entity_id == 1, SidebarMenuSetting.menu_key == menu_key)
+        ).scalar_one_or_none()
+        return {**json.loads(raw), "key": menu_key} if raw else None
+
+    monkeypatch.setattr(hidden_data_purge, "_menu_setting", menu_setting_from_row)
+    monkeypatch.setenv("APP_ENVIRONMENT", "production")
+    with factory() as session:
+        session.add(Entity(id=1, entity_number=1000, name="Owner", profile_scope="owner"))
+        session.add(SidebarMenuSetting(entity_id=1, menu_key="meu_perfil", menu_label="Meus dados", menu_config=json.dumps(old_setting)))
+        session.add(
+            EntityMember(entity_id=1, id=1, legacy_member_id=1, full_name="P", profile_custom_fields={"custom_a": "1", "custom_b": "2"})
+        )
+        session.commit()
+        obj = _menu_object("meu_perfil", config=new_setting, label="Meus dados")
+        record = _preview(session, _file([obj]))
+        session.commit()
+        assert json.loads(record.result)["purge"]["people"] == 1
+        assert session.get(EntityMember, (1, 1)).profile_custom_fields == {"custom_a": "1", "custom_b": "2"}
+        imports.apply_import(session, import_id=record.id, entity_id=1, **OWNER_RIGHTS)
+        session.commit()
+        session.expire_all()
+        assert session.get(EntityMember, (1, 1)).profile_custom_fields == {"custom_a": "1"}
