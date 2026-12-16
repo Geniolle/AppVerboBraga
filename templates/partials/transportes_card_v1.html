@@ -96,6 +96,20 @@
   {{ transport_requests_list(transport_state.released_requests, "Sem requests liberadas.") }}
 
   {% if transport_state.can_release %}
+  <h3>Alinhar ambientes</h3>
+  <p class="empty">Para comparar: exporte o estado aqui e carregue-o em "Importar" no outro ambiente (só leitura).
+    Para alinhar: crie a request de alinhamento com todos os objetos, libere-a e importe-a no outro ambiente.</p>
+  <div class="form-action-row transport-request-v1__actions">
+    <a class="action-btn" href="/transportes/state" title="Exportar estado da configuração" download>Exportar</a>
+  </div>
+  <form method="post" action="/transportes/alignment" class="admin-subprocess-form-v1">
+    <label for="transport-alignment-description">Descrição da request de alinhamento</label>
+    <input id="transport-alignment-description" name="description" type="text" maxlength="200" required>
+    <div class="form-action-row">
+      <button type="submit" class="action-btn" title="Criar request de alinhamento">Alinhar</button>
+    </div>
+  </form>
+
   <h3>Importar request do outro ambiente</h3>
   <form method="post" action="/transportes/import" enctype="multipart/form-data" class="admin-subprocess-form-v1">
     <label for="transport-file">Ficheiro da request (.json)</label>
@@ -108,7 +122,7 @@
   <h3>Importações</h3>
   {% if transport_imports %}
     {% for imp in transport_imports %}
-    <details class="transport-request-v1"{% if imp.status == 'pendente' or transport_open_import_id == imp.id|string %} open{% endif %}>
+    <details class="transport-request-v1"{% if imp.status in ['pendente', 'comparacao'] or transport_open_import_id == imp.id|string %} open{% endif %}>
       <summary>
         <strong>{{ imp.request_code }}</strong> – {{ imp.description }}
         <span class="transport-request-v1__meta">
@@ -117,6 +131,12 @@
           {% if imp.undone_at %} · desfeita em {{ imp.undone_at }}{% endif %}
         </span>
       </summary>
+      {% if imp.status == 'comparacao' %}
+        <p class="transport-warning-v1">Comparação com {{ imp.source_environment }}: {{ imp.differences }} objeto(s) diferente(s) ou só lá{% if imp.only_here %}, {{ imp.only_here|length }} só neste ambiente{% endif %}.</p>
+        {% if imp.only_here %}
+        <p class="empty">Só neste ambiente: {% for o in imp.only_here %}{{ o.type_label }} {{ o.label }} (Nº {{ o.owner_entity_number }}){% if not loop.last %}; {% endif %}{% endfor %}</p>
+        {% endif %}
+      {% endif %}
       {% if imp.status == 'pendente' %}
         {% if imp.previous_import_at %}
         <p class="transport-warning-v1">Esta request já foi importada em {{ imp.previous_import_at }}.</p>
@@ -156,6 +176,11 @@
         <form method="post" action="/transportes/import/cancel" class="transport-inline-form-v1">
           <input type="hidden" name="import_id" value="{{ imp.id }}">
           <button type="submit" class="action-btn-cancel">Cancelar</button>
+        </form>
+        {% elif imp.status == 'comparacao' %}
+        <form method="post" action="/transportes/import/cancel" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn-cancel" title="Arquivar comparação">Arquivar</button>
         </form>
         {% elif imp.status == 'aplicada' %}
         <form method="post" action="/transportes/import/undo" class="transport-inline-form-v1">

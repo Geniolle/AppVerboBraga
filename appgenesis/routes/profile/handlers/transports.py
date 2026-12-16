@@ -15,7 +15,9 @@ from appgenesis.services.permissions import is_entity_admin_v1
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.transport_imports import (
     apply_import,
+    build_state_file,
     build_transport_file,
+    create_alignment_request,
     cancel_import,
     preview_import,
     undo_import,
@@ -186,6 +188,8 @@ async def import_transport_request_handler(request: Request) -> RedirectResponse
         record = preview_import(
             session, raw=await upload.read(), entity_id=entity_id, user=user, **_import_rights(session, user, entity_id)
         )
+        if record.status == "comparacao":
+            return f"Comparação com o estado de {record.source_environment} pronta (só leitura).", record.id
         return f"Ficheiro de {record.request_code} verificado: reveja as diferenças e aplique.", record.id
 
     return await _run(request, action, is_async=True, import_scoped=True)
@@ -224,3 +228,41 @@ async def undo_transport_import_handler(request: Request) -> RedirectResponse:
         return f"Importação de {record.request_code} desfeita.", record.id
 
     return await _run(request, action, import_scoped=True)
+
+
+# ---------------------------------------------------------------------------
+# Fase 3: estado completo (comparar ambientes) e request de alinhamento
+# ---------------------------------------------------------------------------
+
+
+@router.get("/transportes/state")
+async def download_transport_state_handler(request: Request) -> Response:
+    with SessionLocal() as session:
+        user = get_current_user(request, session)
+        if user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=status.HTTP_302_FOUND)
+        entity_id = get_session_entity_id(request)
+        rights = _import_rights(session, user, entity_id) if transport_enabled() else {}
+        if not (rights.get("is_owner_admin") or rights.get("is_entity_admin")):
+            return _tab_redirect(error="Só o administrador da entidade pode exportar o estado.")
+        try:
+            filename, content = build_state_file(session)
+        except TransportError as error:
+            return _tab_redirect(error=str(error))
+    return Response(
+        content=content.encode("utf-8"),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/transportes/alignment")
+async def create_alignment_request_handler(request: Request) -> RedirectResponse:
+    def action(session, form, user, entity_id):
+        transport, skipped = create_alignment_request(
+            session, entity_id=entity_id, user=user, description=form.get("description"), **_import_rights(session, user, entity_id)
+        )
+        note = f" {skipped} objeto(s) ficaram de fora por estarem noutra request aberta." if skipped else ""
+        return f"Request de alinhamento {transport.code} criada.{note} Reveja, libere e importe no outro ambiente.", transport.id
+
+    return await _run(request, action)

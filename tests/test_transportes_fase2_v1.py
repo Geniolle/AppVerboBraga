@@ -311,3 +311,54 @@ def test_real_purge_preview_sees_new_config_and_apply_purges(monkeypatch):
         session.commit()
         session.expire_all()
         assert session.get(EntityMember, (1, 1)).profile_custom_fields == {"custom_a": "1"}
+
+
+# --- Fase 3: estado, comparacao e request de alinhamento ---
+
+
+def test_state_file_compares_without_applying(Session, monkeypatch):
+    monkeypatch.setenv("APP_ENVIRONMENT", "staging")
+    with Session() as session:
+        _menu_row(session, 1, "app_reporte").menu_label = "Reporte STG"
+        session.commit()
+        filename, content = imports.build_state_file(session)
+        session.rollback()
+        _menu_row(session, 1, "app_reporte").menu_label = "Reporte"
+        session.add(SidebarMenuSetting(entity_id=1, menu_key="app_so_prd", menu_label="Só PRD", menu_config="{}"))
+        session.commit()
+    assert filename.startswith("estado-staging-")
+    monkeypatch.setenv("APP_ENVIRONMENT", "production")
+    with Session() as session:
+        record = _preview(session, content.encode("utf-8"))
+        session.commit()
+        assert record.status == imports.IMPORT_COMPARISON
+        result = json.loads(record.result)
+        preview = {item["object_key"]: item for item in result["preview"]}
+        assert preview["app_reporte"]["status"] == "alterado" and preview["app_local"]["status"] == "igual"
+        assert [o["object_key"] for o in result["only_here"]] == ["app_so_prd"]
+        with pytest.raises(transports.TransportError, match="comparação não se aplica"):
+            imports.apply_import(session, import_id=record.id, entity_id=1, **OWNER_RIGHTS)
+        imports.cancel_import(session, import_id=record.id, entity_id=1)
+        assert record.status == imports.IMPORT_CANCELLED
+        assert _menu_row(session, 1, "app_reporte").menu_label == "Reporte"
+    assert Session.purged == []
+
+
+def test_alignment_request_takes_free_objects_by_rights(Session):
+    with Session() as session:
+        other = transports.create_request(session, entity_id=1, user=ADMIN, description="Em curso")
+        transports.register_objects(session, other, [transports.ObjectRef("menu", "app_local", 1001, "Local")], ADMIN["id"])
+        session.commit()
+        transport, skipped = imports.create_alignment_request(
+            session, entity_id=1, user=ADMIN, description="Alinhamento", **OWNER_RIGHTS
+        )
+        session.commit()
+        keys = {(o.object_key, o.owner_entity_number) for o in transports.request_objects(session, transport.id)}
+        assert keys == {("app_reporte", 1000)} and skipped == 1
+        with pytest.raises(transports.TransportError, match="Não há objetos livres"):
+            imports.create_alignment_request(session, entity_id=2, user=ADMIN, description="X", **ENTITY_ADMIN_RIGHTS)
+        with pytest.raises(transports.TransportError, match="administrador"):
+            imports.create_alignment_request(
+                session, entity_id=1, user=ADMIN, description="X",
+                user_entity_number=1000, is_owner_admin=False, is_entity_admin=False,
+            )
