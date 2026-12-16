@@ -392,3 +392,16 @@ def test_home_card_and_bar_only_on_configuration_menus():
     off = _render("partials/home_summary_card_v1.html", initial_menu="home", show_system_summary=False,
                   dashboard_data={"totals": {}}, transport_state={"enabled": False})
     assert "home-transport-card" not in off
+
+
+def test_authorization_data_never_travels(Session):
+    with Session() as session:
+        for key in ("authorization_functions", "authorization_profile_fields", "outro_dado"):
+            session.add(EntityMenuData(entity_id=2, menu_key="administrativo", data_key=key, data="[]"))
+        session.commit()
+        keys = {pk[2] for pk in transports.take_config_snapshot(session)["entity_menu_data"]}
+        assert keys == {"outro_dado"}
+        payload = {"object_type": "menu_data", "object_key": "administrativo/authorization_functions",
+                   "owner_entity_number": 1001, "label": "x", "payload": {"rows": [{"data": "[]"}]}}
+        [item] = json.loads(_preview(session, _file([payload])).result)["preview"]
+        assert item["blocked_reason"] == "Autorizações são de cada ambiente: não se importam."

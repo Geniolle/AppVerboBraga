@@ -79,7 +79,6 @@ def _functions_actor_allowed(request: Request, session: Session) -> tuple[dict[s
 
 
 @router.post("/users/functions/save")
-@track_config_transport_v1
 async def save_authorization_function(request: Request) -> RedirectResponse:
     from appgenesis.admin_subprocesses.repositories.functions_repository import (
         FunctionsAdminRepository,
@@ -144,7 +143,6 @@ async def save_authorization_function(request: Request) -> RedirectResponse:
 
 
 @router.post("/users/functions/delete")
-@track_config_transport_v1
 async def delete_authorization_function(request: Request) -> RedirectResponse:
     from appgenesis.admin_subprocesses.repositories.functions_repository import FunctionsAdminRepository
 

@@ -12,7 +12,6 @@ from fastapi import (
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from appgenesis.services.transport_requests import track_config_transport_v1
 from appgenesis.admin_subprocesses.registry import get_admin_subprocess_config
 from appgenesis.admin_subprocesses.repositories.auth_profile_repository import (
     AUTH_PROFILE_MENU_KEY,
@@ -63,7 +62,6 @@ def compose_objeto_tokens_v1(*, view: list, edit: list, own: list, others: list)
 
 
 @router.post("/users/profile/auth-profile-save")
-@track_config_transport_v1
 async def save_authorization_profile_subprocess(request: Request) -> RedirectResponse:
     submitted_form = await request.form()
     requested_mode = str(submitted_form.get("auth_profile_mode") or "").strip().lower()
@@ -418,7 +416,6 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
 
 
 @router.post("/users/profile/auth-profile-delete")
-@track_config_transport_v1
 async def delete_authorization_profile_subprocess(request: Request) -> RedirectResponse:
     submitted_form = await request.form()
     requested_delete_key = str(submitted_form.get("auth_profile_key") or "").strip().lower()

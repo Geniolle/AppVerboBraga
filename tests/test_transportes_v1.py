@@ -234,13 +234,13 @@ def test_rotas_de_configuracao_estao_ligadas_aos_transportes():
         "/settings/menu/edit",
         "/settings/menu/create",
         "/settings/menu/sidebar-section-save",
-        "/users/functions/save",
         "/users/departments/save",
-        "/users/profile/auth-profile-save",
     }
+    # Autorizacoes sao de cada ambiente: gravam sem request.
+    untracked_paths = {"/users/functions/save", "/users/profile/auth-profile-save"}
     tracked = set()
     for route in router.routes:
-        if getattr(route, "path", "") in config_paths:
+        if getattr(route, "path", "") in config_paths | untracked_paths:
             chain, found = route.endpoint, False
             while chain is not None:
                 found = found or bool(getattr(chain, "transport_tracked_v1", False))

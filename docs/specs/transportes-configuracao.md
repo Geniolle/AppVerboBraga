@@ -20,15 +20,18 @@ configuração cai numa **request**; a request é liberada e transportada para o
 
 ## Gravação obrigatória
 
-- Rotas de configuração (menus, campos, listas, regras, sessões, funções, perfis, departamentos) têm
-  `@track_config_transport_v1`.
+- Rotas de configuração (menus, campos, listas, regras, sessões, departamentos) têm
+  `@track_config_transport_v1`. Funções e perfis de autorização não: gravam sem request.
 - Sem request atual: a gravação é recusada ("Escolha ou crie uma request…").
 - O registo é automático: compara as tabelas de configuração antes/depois e regista os objetos alterados.
 
 ## Objeto
 
 - **Menu inteiro** (`sidebar_menu_settings`, por `menu_key` + Nº da entidade dona; menus partilhados pertencem
-  ao owner), **dados da entidade** (`entity_menu_data`: funções, perfis), **departamentos**, **cargos**.
+  ao owner), **dados da entidade** (`entity_menu_data`), **departamentos**, **cargos**.
+- **Não viajam** as autorizações (`authorization_functions`, `authorization_profile_fields`): guardam utilizadores e
+  registos de cada ambiente (ids diferentes). Ficam fora do registo, da comparação e do alinhamento; um ficheiro
+  antigo que as traga mostra-as bloqueadas.
 - Um objeto só pode estar numa request aberta. Se outra request aberta já o tem, a gravação é **desfeita** e o
   utilizador vê qual request o bloqueia. Liberar a request solta o objeto.
 - Fora dos transportes: dados da entidade (nome, logo), criação/eliminação de entidades, utilizadores, membros,
