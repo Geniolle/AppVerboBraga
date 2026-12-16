@@ -120,6 +120,7 @@ async def save_authorization_function(request: Request) -> RedirectResponse:
                 ),
                 "status": str(submitted_form.get("functions_status") or "").strip(),
                 "authorization_profiles": submitted_form.getlist("functions_authorization_profiles"),
+                "hidden_field_rules": submitted_form.get("functions_hidden_field_rules") or "[]",
             },
             context={
                 "entity_id": get_session_entity_id(request),

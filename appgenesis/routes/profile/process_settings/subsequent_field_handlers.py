@@ -9,6 +9,11 @@ from appgenesis.menu_settings import (
     update_sidebar_menu_subsequent_fields,
 )
 from appgenesis.services.session import get_current_user, get_session_entity_id
+from appgenesis.services.pending_records import update_sidebar_menu_pending_rule_v1
+from appgenesis.services.list_actions import update_sidebar_menu_list_actions_v1
+from appgenesis.services.query_tabs import update_sidebar_menu_query_tab_v1
+from appgenesis.services.expiry_records import update_sidebar_menu_expiry_field_v1
+from appgenesis.services.unique_records import update_sidebar_menu_unique_fields_v1
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 
 from appgenesis.db.session import SessionLocal
@@ -32,6 +37,7 @@ def edit_sidebar_menu_process_subsequent_fields_handler(
     subsequent_trigger_value: list[str] = Form(default=[]),
     subsequent_target_type: list[str] = Form(default=[]),
     subsequent_effect: list[str] = Form(default=[]),
+    subsequent_show_lock: list[str] = Form(default=[]),
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
@@ -114,6 +120,9 @@ def edit_sidebar_menu_process_subsequent_fields_handler(
                         "effect": subsequent_effect[row_index]
                         if row_index < len(subsequent_effect)
                         else "show",
+                        "show_lock": subsequent_show_lock[row_index]
+                        if row_index < len(subsequent_show_lock)
+                        else "",
                     }
                 )
 
@@ -141,6 +150,260 @@ def edit_sidebar_menu_process_subsequent_fields_handler(
         return RedirectResponse(
             url=_build_settings_editor_stay_redirect_url_v1(
                 success_message="Campos subsequentes atualizados com sucesso.",
+                redirect_menu=redirect_menu,
+                settings_edit_key=clean_menu_key,
+                settings_tab="campos-subsequentes",
+                return_url=return_url,
+            ),
+            status_code=HTTP_303_SEE_OTHER,
+        )
+
+
+@router.post("/settings/menu/pending-rule", response_class=HTMLResponse)
+def edit_sidebar_menu_pending_rule_handler(
+    request: Request,
+    menu_key: str = Form(...),
+    field_key: str = Form(""),
+    value: str = Form(""),
+    done_field_key: str = Form(""),
+    done_value: str = Form(""),
+    initial_value: str = Form(""),
+    title: str = Form(""),
+    redirect_menu: str = Form("administrativo"),
+    redirect_target: str = Form("#settings-menu-edit-card"),
+    return_url: str = Form(""),
+) -> RedirectResponse:
+    clean_menu_key = resolve_menu_key_alias(menu_key)
+
+    with open_settings_session_v1(SessionLocal) as session:
+        current_user = get_current_user(request, session)
+        if current_user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=HTTP_302_FOUND)
+
+        if can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
+            ok, error_message = update_sidebar_menu_pending_rule_v1(
+                session,
+                clean_menu_key,
+                {"field_key": field_key, "value": value, "done_field_key": done_field_key, "done_value": done_value, "initial_value": initial_value, "title": title},
+            )
+        else:
+            ok, error_message = False, "Sem permissão para configurar as pendências."
+
+        if not ok:
+            return RedirectResponse(
+                url=_build_settings_redirect_url(
+                    error_message=error_message,
+                    redirect_menu=redirect_menu,
+                    redirect_target=redirect_target,
+                    settings_edit_key=clean_menu_key,
+                    settings_action="edit",
+                    settings_tab="campos_subsequentes",
+                    return_url=return_url,
+                ),
+                status_code=HTTP_303_SEE_OTHER,
+            )
+
+        return RedirectResponse(
+            url=_build_settings_editor_stay_redirect_url_v1(
+                success_message="Pendências atualizadas com sucesso.",
+                redirect_menu=redirect_menu,
+                settings_edit_key=clean_menu_key,
+                settings_tab="campos-subsequentes",
+                return_url=return_url,
+            ),
+            status_code=HTTP_303_SEE_OTHER,
+        )
+
+
+@router.post("/settings/menu/expiry-field", response_class=HTMLResponse)
+def edit_sidebar_menu_expiry_field_handler(
+    request: Request,
+    menu_key: str = Form(...),
+    expiry_field_key: str = Form(""),
+    redirect_menu: str = Form("administrativo"),
+    redirect_target: str = Form("#settings-menu-edit-card"),
+    return_url: str = Form(""),
+) -> RedirectResponse:
+    clean_menu_key = resolve_menu_key_alias(menu_key)
+
+    with open_settings_session_v1(SessionLocal) as session:
+        current_user = get_current_user(request, session)
+        if current_user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=HTTP_302_FOUND)
+
+        if can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
+            ok, error_message = update_sidebar_menu_expiry_field_v1(session, clean_menu_key, expiry_field_key)
+        else:
+            ok, error_message = False, "Sem permissão para configurar os registos vencidos."
+
+        if not ok:
+            return RedirectResponse(
+                url=_build_settings_redirect_url(
+                    error_message=error_message,
+                    redirect_menu=redirect_menu,
+                    redirect_target=redirect_target,
+                    settings_edit_key=clean_menu_key,
+                    settings_action="edit",
+                    settings_tab="campos_subsequentes",
+                    return_url=return_url,
+                ),
+                status_code=HTTP_303_SEE_OTHER,
+            )
+
+        return RedirectResponse(
+            url=_build_settings_editor_stay_redirect_url_v1(
+                success_message="Regra de registos vencidos atualizada com sucesso.",
+                redirect_menu=redirect_menu,
+                settings_edit_key=clean_menu_key,
+                settings_tab="campos-subsequentes",
+                return_url=return_url,
+            ),
+            status_code=HTTP_303_SEE_OTHER,
+        )
+
+
+@router.post("/settings/menu/unique-fields", response_class=HTMLResponse)
+def edit_sidebar_menu_unique_fields_handler(
+    request: Request,
+    menu_key: str = Form(...),
+    unique_field_keys: list[str] = Form(default=[]),
+    redirect_menu: str = Form("administrativo"),
+    redirect_target: str = Form("#settings-menu-edit-card"),
+    return_url: str = Form(""),
+) -> RedirectResponse:
+    clean_menu_key = resolve_menu_key_alias(menu_key)
+
+    with open_settings_session_v1(SessionLocal) as session:
+        current_user = get_current_user(request, session)
+        if current_user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=HTTP_302_FOUND)
+
+        if can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
+            ok, error_message = update_sidebar_menu_unique_fields_v1(session, clean_menu_key, unique_field_keys)
+        else:
+            ok, error_message = False, "Sem permissão para configurar os duplicados."
+
+        if not ok:
+            return RedirectResponse(
+                url=_build_settings_redirect_url(
+                    error_message=error_message,
+                    redirect_menu=redirect_menu,
+                    redirect_target=redirect_target,
+                    settings_edit_key=clean_menu_key,
+                    settings_action="edit",
+                    settings_tab="campos_subsequentes",
+                    return_url=return_url,
+                ),
+                status_code=HTTP_303_SEE_OTHER,
+            )
+
+        return RedirectResponse(
+            url=_build_settings_editor_stay_redirect_url_v1(
+                success_message="Regra de duplicados atualizada com sucesso.",
+                redirect_menu=redirect_menu,
+                settings_edit_key=clean_menu_key,
+                settings_tab="campos-subsequentes",
+                return_url=return_url,
+            ),
+            status_code=HTTP_303_SEE_OTHER,
+        )
+
+
+@router.post("/settings/menu/query-tab", response_class=HTMLResponse)
+def edit_sidebar_menu_query_tab_handler(
+    request: Request,
+    menu_key: str = Form(...),
+    tab_key: str = Form(""),
+    label: str = Form(""),
+    source_section: str = Form(""),
+    field_key: str = Form(""),
+    value: str = Form(""),
+    columns: list[str] = Form(default=[]),
+    redirect_menu: str = Form("administrativo"),
+    redirect_target: str = Form("#settings-menu-edit-card"),
+    return_url: str = Form(""),
+) -> RedirectResponse:
+    clean_menu_key = resolve_menu_key_alias(menu_key)
+
+    with open_settings_session_v1(SessionLocal) as session:
+        current_user = get_current_user(request, session)
+        if current_user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=HTTP_302_FOUND)
+
+        if can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
+            ok, error_message = update_sidebar_menu_query_tab_v1(
+                session,
+                clean_menu_key,
+                {"key": tab_key, "label": label, "source_section": source_section, "field_key": field_key, "value": value, "columns": columns},
+            )
+        else:
+            ok, error_message = False, "Sem permissão para configurar as abas de consulta."
+
+        if not ok:
+            return RedirectResponse(
+                url=_build_settings_redirect_url(
+                    error_message=error_message,
+                    redirect_menu=redirect_menu,
+                    redirect_target=redirect_target,
+                    settings_edit_key=clean_menu_key,
+                    settings_action="edit",
+                    settings_tab="campos_subsequentes",
+                    return_url=return_url,
+                ),
+                status_code=HTTP_303_SEE_OTHER,
+            )
+
+        return RedirectResponse(
+            url=_build_settings_editor_stay_redirect_url_v1(
+                success_message="Aba de consulta atualizada com sucesso.",
+                redirect_menu=redirect_menu,
+                settings_edit_key=clean_menu_key,
+                settings_tab="campos-subsequentes",
+                return_url=return_url,
+            ),
+            status_code=HTTP_303_SEE_OTHER,
+        )
+
+
+@router.post("/settings/menu/list-actions", response_class=HTMLResponse)
+def edit_sidebar_menu_list_actions_handler(
+    request: Request,
+    menu_key: str = Form(...),
+    tab_keys: list[str] = Form(default=[]),
+    actions: list[str] = Form(default=[]),
+    redirect_menu: str = Form("administrativo"),
+    redirect_target: str = Form("#settings-menu-edit-card"),
+    return_url: str = Form(""),
+) -> RedirectResponse:
+    clean_menu_key = resolve_menu_key_alias(menu_key)
+
+    with open_settings_session_v1(SessionLocal) as session:
+        current_user = get_current_user(request, session)
+        if current_user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=HTTP_302_FOUND)
+
+        if can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
+            ok, error_message = update_sidebar_menu_list_actions_v1(session, clean_menu_key, tab_keys, actions)
+        else:
+            ok, error_message = False, "Sem permissão para configurar as ações da lista."
+
+        if not ok:
+            return RedirectResponse(
+                url=_build_settings_redirect_url(
+                    error_message=error_message,
+                    redirect_menu=redirect_menu,
+                    redirect_target=redirect_target,
+                    settings_edit_key=clean_menu_key,
+                    settings_action="edit",
+                    settings_tab="campos_subsequentes",
+                    return_url=return_url,
+                ),
+                status_code=HTTP_303_SEE_OTHER,
+            )
+
+        return RedirectResponse(
+            url=_build_settings_editor_stay_redirect_url_v1(
+                success_message="Ações da lista atualizadas com sucesso.",
                 redirect_menu=redirect_menu,
                 settings_edit_key=clean_menu_key,
                 settings_tab="campos-subsequentes",

@@ -242,24 +242,13 @@
     return baseMenuConfig;
   }
 
-  // Abas de Definições (sessoes) vêm dos cabeçalhos configurados; mesmo mapa do servidor (_SESSOES_HEADER_TAB_TARGETS_V1).
-  const SESSOES_HEADER_TAB_TARGETS_V1 = {
-    custom_sessao: "#admin-sidebar-sections-card",
-    custom_menu: "#menu-subprocess-card-active",
-    custom_departamentos: "#departamentos-card"
-  };
-
-  function buildSessoesHeaderItemsV1() {
+  // Abas vem da configuracao gravada (process_tabs do servidor); nada fixo no browser.
+  function configuredTabItemsV1(menuKey) {
     const rows = Array.isArray(state.sidebarMenuSettings) ? state.sidebarMenuSettings : [];
-    const row = rows.find((item) => item && String(item.key || "").trim().toLowerCase() === "sessoes");
-    const fields = row && Array.isArray(row.process_additional_fields) ? row.process_additional_fields : [];
-    return fields
-      .filter((field) => field && String(field.field_type || "").trim().toLowerCase() === "header")
-      .map((field) => ({
-        label: String(field.label || "").trim(),
-        target: SESSOES_HEADER_TAB_TARGETS_V1[String(field.key || "").trim().toLowerCase()]
-      }))
-      .filter((item) => item.label && item.target);
+    const row = rows.find((item) => item && String(item.key || "").trim().toLowerCase() === menuKey);
+    return row && Array.isArray(row.process_tabs)
+      ? row.process_tabs.map((tab) => ({ label: tab.label, target: tab.target }))
+      : [];
   }
 
   function buildStructuredProcessMenuItemsV1(menuKey, dynamicItems) {
@@ -270,31 +259,16 @@
       const canManageTenant = Boolean(
         window.__APPGENESIS_BOOTSTRAP__ && window.__APPGENESIS_BOOTSTRAP__.currentUserCanManageTenantStructure
       );
-      baseItems = [
-        ...(canManageTenant ? [{ label: "Entidade", target: "#recent-entities-card" }] : []),
-        { label: "Dados da empresa", target: "#empresa-card" },
-        { label: "Utilizador", target: "#create-user-card" },
-        ...(canManageTenant ? [{ label: "Administradores do sistema", target: "#system-admins-card" }] : []),
-        { label: "Funções administrativas", target: "#auth-profile-card" },
-        { label: "Perfil de autorização", target: "#funcoes-administrativas-card" }
-      ];
+      const tenantOnlyTargets = ["#create-entity-card", "#system-admins-card"];
+      baseItems = configuredTabItemsV1("administrativo")
+        .filter((item) => canManageTenant || !tenantOnlyTargets.includes(item.target))
+        .map((item) => item.target === "#create-entity-card" ? { ...item, target: "#recent-entities-card" } : item);
     } else if (cleanMenuKey === state.ESTRUTURAS_MENU_KEY_V1) {
-      const headerItems = buildSessoesHeaderItemsV1();
-      baseItems = headerItems.length ? headerItems : [
-        { label: "Sessões", target: "#admin-sidebar-sections-card" },
-        { label: "Menu", target: "#menu-subprocess-card-active" },
-        { label: "Departamentos", target: "#departamentos-card" }
-      ];
+      baseItems = configuredTabItemsV1("sessoes");
     } else if (cleanMenuKey === "perfil_de_autorizacao") {
-      baseItems = [
-        { label: "Perfis", target: "#auth-profile-card" },
-      ];
+      baseItems = buildAuthorizationProfileItemsV1();
     } else if (cleanMenuKey === "servicos_e_suporte") {
-      baseItems = [
-        { label: "Casos", target: "#suporte-card" },
-        { label: "Discussão", target: "#suporte-discussao-card" },
-        { label: "Ligações", target: "#suporte-ligacoes-card" }
-      ];
+      baseItems = configuredTabItemsV1("servicos_e_suporte");
     }
 
     if (!Array.isArray(baseItems)) {
@@ -497,6 +471,10 @@
     return menuConfig;
   }
 
+  function buildAuthorizationProfileItemsV1() {
+    return configuredTabItemsV1("administrativo").filter((item) => item.target === "#auth-profile-card");
+  }
+
   function ensureAuthorizationProfileMenuConfig() {
     const documentRef = state.documentRef;
     if (
@@ -511,10 +489,10 @@
     }
 
     menuConfig.perfil_de_autorizacao = {
-      title: "Perfil de autorização",
+      title: (buildAuthorizationProfileItemsV1()[0] || {}).label || "",
       singleView: true,
       items: [
-        { label: "Perfis", target: "#auth-profile-card" },
+        ...buildAuthorizationProfileItemsV1()
       ]
     };
   }

@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from appgenesis.domains.auth.entity_login import (
     active_entity_users_for_email,
     authenticate_entity_login,
-    has_entity_credentials,
     resolve_legacy_user_for_entity_user,
     set_entity_user_password,
 )
@@ -37,7 +36,6 @@ from appgenesis.services.auth import (
     hash_password,
     is_admin_user,
     is_password_reset_token_valid_for_user,
-    send_password_reset_email,
     upsert_user_by_email,
 )
 from appgenesis.services.i18n import resolve_user_language_after_auth
@@ -46,7 +44,7 @@ from appgenesis.services.phone_country import (
     normalize_country_code,
     normalize_phone_value,
 )
-from appgenesis.services.session import get_current_user, get_entity_context_for_user
+from appgenesis.services.session import credential_version, get_current_user, get_entity_context_for_user
 from appgenesis.shared.results import RedirectOutcome
 
 
@@ -64,7 +62,11 @@ class LoginSuccess:
     user: User
     user_full_name: str
     selected_entity_context: dict[str, Any]
-    entity_user_id: int | None = None
+    entity_credential: tuple[int, int, str]
+
+    @property
+    def entity_user_id(self) -> int:
+        return self.entity_credential[1]
 
 
 @dataclass(frozen=True)
@@ -158,7 +160,7 @@ def _entity_login_success(session: Session, entity_user: EntityUser) -> LoginRes
         user=legacy_user,
         user_full_name=str(full_name),
         selected_entity_context=entity_context,
-        entity_user_id=int(entity_user.id),
+        entity_credential=(entity_user.entity_id, entity_user.id, credential_version(entity_user.password_hash)),
     )
 
 
@@ -223,7 +225,7 @@ def _execute_entity_login(
             )
         token = build_entity_login_choice_token(
             clean_email,
-            [(c["entity_id"], c["entity_user_id"]) for c in choices],
+            [(user.entity_id, user.id, credential_version(user.password_hash)) for user in result.choices],
         )
         return LoginChoiceRequired(email=clean_email, choices=choices, token=token)
 
@@ -240,7 +242,8 @@ def execute_entity_login_choice(
     session: Session, token: str, entity_id: int, entity_user_id: int
 ) -> LoginResult:
     payload = parse_entity_login_choice_token(token)
-    if payload is None or (int(entity_id), int(entity_user_id)) not in payload["opts"]:
+    option = (int(entity_id), int(entity_user_id))
+    if payload is None or option not in payload["opts"]:
         return LoginFailure(
             error="Seleção de entidade inválida. Entre novamente.",
             email="",
@@ -258,6 +261,7 @@ def execute_entity_login_choice(
         or not entity_user.is_active
         or entity_user.account_status != UserAccountStatus.ACTIVE.value
         or entity_user.login_email != payload["email"]
+        or credential_version(entity_user.password_hash) != payload["opts"][option]
     ):
         return LoginFailure(
             error="Entidade indisponível para este utilizador.",
@@ -624,36 +628,33 @@ def execute_invite_accept(
 
 
 @dataclass(frozen=True)
-class PasswordResetRequestResult:
-    error: str = ""
+class PasswordResetMessage:
+    recipient_email: str
+    recipient_name: str
+    reset_link: str
 
 
-def execute_password_reset_request(
-    session: Session, request: Request, clean_email: str
-) -> PasswordResetRequestResult:
-    if has_entity_credentials(session, clean_email):
-        for entity_user in active_entity_users_for_email(session, clean_email):
-            token = build_password_reset_token(
-                int(entity_user.id),
-                str(entity_user.login_email),
-                str(entity_user.password_hash or ""),
-                entity_id=int(entity_user.entity_id),
-                entity_user_id=int(entity_user.id),
-            )
-            reset_link = build_password_reset_link(request, token)
-            recipient_name = session.scalar(
-                select(Member.full_name).where(Member.id == entity_user.member_id)
-            ) or ""
-            email_ok, email_error = send_password_reset_email(
+def prepare_password_reset_messages(
+    session: Session, base_url: str, clean_email: str
+) -> list[PasswordResetMessage]:
+    messages = []
+    for entity_user in active_entity_users_for_email(session, clean_email):
+        token = build_password_reset_token(
+            int(entity_user.id),
+            str(entity_user.login_email),
+            str(entity_user.password_hash or ""),
+            entity_id=int(entity_user.entity_id),
+            entity_user_id=int(entity_user.id),
+        )
+        recipient_name = session.scalar(select(Member.full_name).where(Member.id == entity_user.member_id)) or ""
+        messages.append(
+            PasswordResetMessage(
                 recipient_email=str(entity_user.login_email),
                 recipient_name=str(recipient_name),
-                reset_link=reset_link,
+                reset_link=build_password_reset_link(base_url, token),
             )
-            if not email_ok:
-                return PasswordResetRequestResult(error=email_error)
-        return PasswordResetRequestResult()
-
-    return PasswordResetRequestResult()
+        )
+    return messages
 
 
 @dataclass(frozen=True)

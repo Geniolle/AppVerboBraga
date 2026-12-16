@@ -187,3 +187,78 @@
 /* APPGENESIS_EMPRESA_LAYOUT_3_FIELDS_V1_END */
 
 
+
+/* Dias de culto (Dados da empresa): botões de dia, marcados = dia de culto */
+#empresa-card .entity-organizational-details-v1 .field {
+  width: 100%;
+  max-width: 100%;
+}
+
+#empresa-card .entity-organizational-details-v1 .entity-day-chips-v1 {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(7, max-content);
+  justify-content: start;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+#empresa-card .entity-day-chip-v1 {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+#empresa-card .entity-day-chip-input-v1 {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+#empresa-card .entity-day-chip-label-v1 {
+  display: inline-block;
+  padding: 8px 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#empresa-card .entity-day-chip-v1:hover .entity-day-chip-label-v1 {
+  border-color: #6366f1;
+  background: #eef2ff;
+}
+
+#empresa-card .entity-day-chip-input-v1:focus-visible + .entity-day-chip-label-v1 {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+}
+
+#empresa-card .entity-day-chip-input-v1:checked + .entity-day-chip-label-v1 {
+  border-color: #4f46e5;
+  background: #4f46e5;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+}
+
+/* Blocos recolhíveis de Dados da empresa: espaço entre cabeçalhos fechados */
+#empresa-card details.entity-company-details-v1,
+#empresa-card details.entity-morada-details-v1,
+#empresa-card details.entity-organizational-details-v1 {
+  margin: 0 0 14px;
+}
+
+#empresa-card details.entity-company-details-v1 > summary,
+#empresa-card details.entity-morada-details-v1 > summary,
+#empresa-card details.entity-organizational-details-v1 > summary {
+  padding: 6px 0;
+}

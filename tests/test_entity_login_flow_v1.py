@@ -124,17 +124,31 @@ def test_choice_rejects_entity_not_in_token(db):
 
 
 def test_choice_token_tamper_is_rejected():
-    token = build_entity_login_choice_token(EMAIL, [(1, 1), (2, 1)])
+    token = build_entity_login_choice_token(EMAIL, [(1, 1, "v1"), (2, 1, "v2")])
     payload, signature = token.split(".", 1)
     assert parse_entity_login_choice_token(token) is not None
     assert parse_entity_login_choice_token(payload + "x." + signature) is None
 
 
 def test_choice_token_expires(monkeypatch):
-    token = build_entity_login_choice_token(EMAIL, [(1, 1), (2, 1)])
+    token = build_entity_login_choice_token(EMAIL, [(1, 1, "v1"), (2, 1, "v2")])
     real_time = time.time
     monkeypatch.setattr(time, "time", lambda: real_time() + 11 * 60)
     assert parse_entity_login_choice_token(token) is None
+
+
+def test_password_change_invalidates_pending_entity_choice(db):
+    set_entity_user_password(db, 1, 1, PASSWORD)
+    set_entity_user_password(db, 2, 1, PASSWORD)
+    db.commit()
+    choice = _execute_entity_login(db, EMAIL, PASSWORD, {})
+    assert isinstance(choice, LoginChoiceRequired)
+
+    set_entity_user_password(db, 2, 1, "nova-palavra-passe")
+    db.commit()
+
+    assert isinstance(execute_entity_login_choice(db, choice.token, 2, 1), LoginFailure)
+    assert isinstance(execute_entity_login_choice(db, choice.token, 1, 1), LoginSuccess)
 
 
 def test_entity_password_reset_token_round_trip_and_single_use(db):

@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 
+from appgenesis.models.auth_attempt import AuthAttemptBucket
 from appgenesis.models.base import Base, TimestampMixin
 from appgenesis.models.department import (
     Department,
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
     from appgenesis.models.profile import Profile, UserProfile
 
 __all__ = [
+    "AuthAttemptBucket",
     "Base",
     "SupportEntityLink",
     "SupportEntityLinkEvent",

@@ -63,6 +63,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
       rowSize: Number(option.row_size) || 0,
       fieldGroup: normalizeMenuKey(option.field_group),
       allowNegative: Boolean(option.allow_negative),
+      useEntityCalendar: Boolean(option.use_entity_calendar),
       openLink: Boolean(option.open_link),
       objectReadonly: Boolean(option.object_readonly),
       addButtonLabel: option.add_button_label || null,
@@ -96,6 +97,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
         ? optionMetaByKey.get(fieldMeta.fieldGroup).label
         : "",
       allowNegative: Boolean(fieldMeta.allowNegative),
+      useEntityCalendar: Boolean(fieldMeta.useEntityCalendar),
       openLink: Boolean(fieldMeta.openLink),
       objectReadonly: Boolean(fieldMeta.objectReadonly),
       addButtonLabel: fieldMeta.addButtonLabel || null,
@@ -260,6 +262,38 @@ function buildProcessSections(setting, processValuesByField = {}) {
   return groupedSections;
 }
 
+//###################################################################################
+// ABAS DE CONSULTA (menu_config.query_tabs): mesmos registos da aba de origem, filtrados
+//###################################################################################
+function appendQueryTabSectionsV1(setting, sections) {
+  const tabs = setting && setting.menu_config && Array.isArray(setting.menu_config.query_tabs)
+    ? setting.menu_config.query_tabs
+    : [];
+  const views = [];
+  tabs.forEach((tab) => {
+    const source = sections.find((section) => String(section.key) === normalizeMenuKey(tab.source_section));
+    if (!source) {
+      return;
+    }
+    views.push({
+      ...source,
+      key: String(tab.key),
+      label: String(tab.label),
+      queryTab: {
+        sourceKey: String(source.key),
+        fieldKey: normalizeMenuKey(tab.field_key),
+        value: String(tab.value || ""),
+        columns: Array.isArray(tab.columns) ? tab.columns.map(normalizeMenuKey) : []
+      }
+    });
+  });
+  return sections.concat(views);
+}
+
+function buildProcessSectionsV2(setting, processValuesByField) {
+  return appendQueryTabSectionsV1(setting, buildProcessSections(setting, processValuesByField));
+}
+
 const menuConfig = appGenesisProcessMenuConfigBuilderV1
   ? appGenesisProcessMenuConfigBuilderV1.menuConfig
   : {};
@@ -328,7 +362,7 @@ if (
     normalizeMenuKey,
     normalizeMenuLabelPreserveCase,
     toSentenceCaseText,
-    buildProcessSections,
+    buildProcessSections: buildProcessSectionsV2,
     getDynamicProcessLayoutConfig,
     getSidebarAdminSubprocessSetting: getSidebarAdminSubprocessSettingV1,
     filterProcessExtraMenuItems: filterProcessExtraMenuItemsV1,
@@ -384,7 +418,7 @@ const dynamicProcessSectionLabelEl = document.getElementById("dynamic-process-se
 const dynamicProcessReadOnlyGridEl = document.getElementById("dynamic-process-readonly-grid");
 const dynamicProcessEditGridEl = document.getElementById("dynamic-process-edit-grid");
 const dynamicProcessEditFormEl = document.getElementById("dynamic-process-edit-form");
-// Verdadeiro enquanto populateDynamicProcessListFormV1 preenche o formulario (evita redesenhos durante o preenchimento).
+// Verdadeiro enquanto populateDynamicProcessListFormV5 preenche o formulario (evita redesenhos durante o preenchimento).
 let dynamicProcessPopulatingV1 = false;
 // Formulario de processo de lista: posicao original e linha onde esta aberto (edicao/criacao inline).
 let dynamicProcessInlineOriginV1 = null;
@@ -393,6 +427,7 @@ let dynamicProcessInlineHolderV1 = null;
 let dynamicProcessInlineSnapshotV1 = "";
 const dynamicProcessMenuKeyInputEl = document.getElementById("dynamic-process-menu-key");
 const dynamicProcessSectionKeyInputEl = document.getElementById("dynamic-process-section-key");
+const dynamicProcessViewSectionKeyInputEl = document.getElementById("dynamic-process-view-section-key");
 const dynamicProcessHistoryActionInputEl = document.getElementById("dynamic-process-history-action");
 const dynamicProcessHistoryRecordIdInputEl = document.getElementById("dynamic-process-history-record-id");
 const dynamicProcessHistoryRecordStateInputEl = document.getElementById("dynamic-process-history-record-state");

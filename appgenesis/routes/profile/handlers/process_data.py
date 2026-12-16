@@ -18,15 +18,40 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from appgenesis.services.list_actions import disabled_list_actions_v1
+from appgenesis.services.process_settings.multiply_link import (
+    apply_multiply_quantity_link_v1,
+    find_duplicate_unique_row_v1,
+    multiply_quantity_blocked_message_v1,
+    multiply_unique_duplicate_message_v1,
+)
 from appgenesis.db.session import SessionLocal
 from appgenesis.models import Entity
+from appgenesis.services.pending_records import apply_initial_value_v1
+from appgenesis.services.system_fields import SYSTEM_FIELD_TYPES_V1
 from appgenesis.services.process_records_service import (
     ENTITY_RECORD_MENU_KEYS,
     create_process_record,
+    delete_process_record,
     get_process_record,
+    list_process_records,
     update_process_record,
 )
-from appgenesis.services.access_filter import object_field_levels_v1
+from appgenesis.services.unique_records import (
+    UNIQUE_FIELDS_KEY,
+    has_duplicate_v1,
+    normalize_unique_fields_v1,
+    unique_signature_v1,
+)
+from appgenesis.services.access_filter import (
+    record_scope_for_menu_v1,
+    hidden_tab_keys_v1,
+    object_field_levels_v1,
+    others_readonly_field_keys_v1,
+    others_record_locked_v1,
+    own_readonly_field_keys_v1,
+)
+from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
 from appgenesis.menu_settings import (
@@ -38,6 +63,7 @@ from appgenesis.services.session import (
     get_session_entity_id,
 )
 from appgenesis.services.process_settings.hidden_data_purge import purge_hidden_process_data
+from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1, with_function_hide_rules_v1
 from appgenesis.services.profile import (
     build_menu_process_field_storage_key,
     build_menu_process_records_storage_key,
@@ -275,6 +301,25 @@ def _record_status_label_v1(state: str) -> str:
     return "Inativo" if state == "inativo" else "Ativo"
 
 
+def _actor_entity_member_id_v1(session: Session, user_id: int, entity_id: int) -> int | None:
+    """Pessoa (entity_members) do utilizador logado na entidade; usada para a regra de lider."""
+    user = session.get(User, user_id)
+    if user is None or user.member_id is None:
+        return None
+    member = session.get(Member, user.member_id)
+    if member is None:
+        return None
+    actor = get_or_create_profile_entity_member(session, member, entity_id)
+    return int(actor.id) if actor is not None else None
+
+
+def _actor_leader_for_values_v1(session: Session, user_id: int, entity_id: int, values: Any) -> int | None:
+    """So pesquisa a pessoa do utilizador quando o pedido traz Departamento + Cargo (regra de lider)."""
+    if not isinstance(values, dict) or "departamento_cargo" not in values:
+        return None
+    return _actor_entity_member_id_v1(session, user_id, entity_id)
+
+
 def _save_entity_process_record(
     *,
     session: Session,
@@ -288,7 +333,57 @@ def _save_entity_process_record(
     entity_id: int,
     user_id: int,
 ) -> RedirectResponse:
-    """Criar, editar ou mudar estado de um registo de processo partilhado por entidade."""
+    """Criar, editar, mudar estado ou eliminar um registo de processo partilhado por entidade."""
+    # Acao desligada no processo: a aba do registo manda, mesmo que o pedido indique outra.
+    list_action = {"delete": "eliminar", "update": "editar"}.get(history_action)
+    if list_action and record_id:
+        record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+        if record and list_action in disabled_list_actions_v1(process_setting.get("menu_config"), record.get("section_key")):
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(
+                    submitted_form, menu=menu_key, profile_error="Ação desligada neste processo."
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+    # Condicao "Registo do utilizador": so se mexe no que o proprio criou.
+    if history_action in {"delete", "update", "toggle_status"} and record_id:
+        record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+        if (
+            record
+            and record.get("created_by_user_id") != user_id
+            and record_scope_for_menu_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) == "proprio"
+        ):
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(
+                    submitted_form, menu=menu_key, profile_error="Registo não encontrado."
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+        # Objeto ":c" em todos os campos: o registo de outra pessoa nao se altera, inativa nem elimina.
+        if (
+            record
+            and record.get("created_by_user_id") != user_id
+            and others_record_locked_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+        ):
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(
+                    submitted_form, menu=menu_key, profile_error="Só quem criou o registo o pode alterar."
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+    # Eliminar nao le campos do formulario; a permissao "eliminar" e validada na rota.
+    if history_action == "delete":
+        # Contactos nao tem linhas em process_records: o servico devolve False.
+        deleted = delete_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+        if deleted:
+            session.commit()
+            result = {"profile_success": "Registo eliminado com sucesso."}
+        else:
+            result = {"profile_error": "Só se eliminam registos inativos."}
+        return RedirectResponse(
+            url=_build_post_save_redirect_url_v6(submitted_form, menu=menu_key, **result),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
     field_meta_by_key = {
         str(option.get("key") or "").strip().lower(): option
         for option in (process_setting.get("process_field_options") or [])
@@ -298,15 +393,19 @@ def _save_entity_process_record(
     values: dict[str, str] = {}
     missing_labels: list[str] = []
     # Objeto de autorizacao: campos so de visualizar (Alterar desligado) nao podem mudar.
-    readonly_object_keys = {
-        key
-        for key, can_edit in (object_field_levels_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) or {}).items()
-        if not can_edit
-    }
+    object_levels = object_field_levels_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    readonly_object_keys = {key for key, can_edit in (object_levels or {}).items() if not can_edit}
     stored_values: dict[str, Any] = {}
+    stored_record: dict[str, Any] | None = None
     if history_action in {"update", "toggle_status"} and record_id:
         stored_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
         stored_values = (stored_record or {}).get("values") or {}
+    # Perfil ":p": no proprio registo estes campos so se visualizam (o servidor mantem o gravado).
+    if stored_record and stored_record.get("created_by_user_id") == user_id:
+        readonly_object_keys |= set(own_readonly_field_keys_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key))
+    # Perfil ":c": no registo de outra pessoa estes campos so se visualizam.
+    elif stored_record and object_levels:
+        readonly_object_keys |= set(others_readonly_field_keys_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key))
     # Regra "so leitura" (Campos subsequentes): cumprida no gravado e no enviado, o campo mantem o valor gravado.
     submitted_values_for_rules = {
         key: _submitted_process_field_value_v1(
@@ -316,29 +415,52 @@ def _save_entity_process_record(
         )
         for key, option in field_meta_by_key.items()
     }
+    # Campo que o perfil nao mostra nao vem no formulario: as regras usam o valor gravado.
+    if object_levels is not None:
+        for key in submitted_values_for_rules:
+            if key not in object_levels:
+                submitted_values_for_rules[key] = str(stored_values.get(key) or "")
     rule_locked_keys = get_readonly_process_targets_from_rules(
         process_setting.get("process_subsequent_fields"),
         stored_values,
         submitted_values_for_rules,
     )
+    # Campo oculto por Campos subsequentes nao e obrigatorio (ex.: Resolucao so com incidente ativo).
+    rule_hidden_keys = get_hidden_process_targets_from_rules(
+        process_setting.get("process_subsequent_fields"),
+        submitted_values_for_rules,
+    )
     blocked_labels: list[str] = []
     negative_labels: list[str] = []
+    calendar_labels: list[str] = []
     for field_key in section_field_keys:
         meta = field_meta_by_key.get(field_key) or {}
+        # Criado por / Criado em vem das colunas do registo: nunca se grava nem e obrigatorio.
+        if str(meta.get("field_type") or "").strip().lower() in SYSTEM_FIELD_TYPES_V1:
+            continue
         field_type = _normalize_process_field_type(meta.get("field_type"))
         if field_key in rule_locked_keys:
             stored_locked_value = str(stored_values.get(field_key) or "")
             if stored_locked_value:
                 values[field_key] = stored_locked_value
             continue
-        raw_value = _submitted_process_field_value_v1(submitted_form, f"process_field__{field_key}", field_type)
         auto_fill_kind = str(meta.get("auto_fill") or "").strip().lower()
+        # Campo fora do Objeto do perfil nao esta no formulario: mantem o gravado e nunca e obrigatorio.
+        if object_levels is not None and field_key not in object_levels and not auto_fill_kind:
+            stored_hidden_value = str(stored_values.get(field_key) or "")
+            if stored_hidden_value:
+                values[field_key] = stored_hidden_value
+            continue
+        raw_value = _submitted_process_field_value_v1(submitted_form, f"process_field__{field_key}", field_type)
         # Preenchido pelo servidor, sempre so leitura (sem opcao de editar).
         auto_fill_locked = bool(auto_fill_kind)
         if auto_fill_kind == "utilizador_logado" and (auto_fill_locked or not raw_value):
             raw_value = _logged_user_full_name_v1(session, user_id)
         if auto_fill_kind == "entidade_logada" and (auto_fill_locked or not raw_value):
             raw_value = _logged_entity_number_v1(session, entity_id)
+        # Editar nao troca quem criou: o valor automatico gravado mantem-se.
+        if auto_fill_locked and stored_values.get(field_key):
+            raw_value = str(stored_values[field_key])
         if field_key in readonly_object_keys and not str(meta.get("auto_fill") or "").strip():
             stored_value = str(stored_values.get(field_key) or "")
             if field_type == "flag":
@@ -372,16 +494,22 @@ def _save_entity_process_record(
             clean_rows, incomplete_rows = _normalize_rows_submission_v1(raw_value, meta.get("row_fields") or [])
             if clean_rows:
                 values[field_key] = json.dumps(clean_rows, ensure_ascii=False)
-            elif is_required_now and not incomplete_rows:
+            elif is_required_now and not incomplete_rows and field_key not in rule_hidden_keys:
                 missing_labels.append(str(meta.get("label") or field_key))
             for row_number in incomplete_rows:
                 missing_labels.append(f"{meta.get('label') or field_key} (linha {row_number})")
             continue
         if field_type == "number" and not meta.get("allow_negative") and _is_negative_number_v1(raw_value):
             negative_labels.append(str(meta.get("label") or field_key))
+        if field_type == "date" and meta.get("use_entity_calendar") and raw_value:
+            # Calendario da entidade: so dias de trabalho configurados. Sem dias configurados nao limita.
+            entity_work_days = entity_work_days_v1(session, entity_id)
+            parsed_calendar_date = _parse_process_date_value(raw_value)
+            if parsed_calendar_date is not None and not date_allowed_by_entity_calendar_v1(entity_work_days, parsed_calendar_date):
+                calendar_labels.append(str(meta.get("label") or field_key))
         if raw_value:
             values[field_key] = raw_value
-        elif is_required_now:
+        elif is_required_now and field_key not in rule_hidden_keys:
             missing_labels.append(str(meta.get("label") or field_key))
 
     for field_key in section_field_keys:
@@ -393,10 +521,13 @@ def _save_entity_process_record(
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
-    if blocked_labels:
+    # Ativar/inativar nao grava campos do formulario: nao ha alteracao a recusar.
+    if blocked_labels and history_action != "toggle_status":
         return _redirect(profile_error=f"Sem permissão para alterar: {', '.join(blocked_labels)}.")
     if negative_labels:
         return _redirect(profile_error=f"Valor negativo não permitido: {', '.join(negative_labels)}.")
+    if calendar_labels:
+        return _redirect(profile_error=f"Data fora dos dias de trabalho da entidade: {', '.join(calendar_labels)}.")
 
     # Multiplicar: os itens ficam no proprio registo (values_json), com chave = rule_key.
     for rule in _normalize_process_quantity_rules(process_setting.get("process_quantity_fields")):
@@ -444,37 +575,123 @@ def _save_entity_process_record(
                     continue
                 seen_unique_values.add(unique_value)
             record_items.append(clean_item)
+        duplicate_row = find_duplicate_unique_row_v1(record_items, rule.get("unique_fields") or [])
+        if duplicate_row:
+            return _redirect(
+                profile_error=multiply_unique_duplicate_message_v1(
+                    str(rule.get("label") or rule_key),
+                    [str((field_meta_by_key.get(key) or {}).get("label") or key) for key in rule.get("unique_fields") or []],
+                    duplicate_row,
+                )
+            )
+        # Campo de quantidade: o numero manda no numero de linhas.
+        quantity_key = str(rule.get("quantity_field_key") or "")
+        if quantity_key in field_meta_by_key:
+            old_value = stored_values.get(quantity_key)
+            record_items, blocked = apply_multiply_quantity_link_v1(
+                record_items,
+                parse_menu_process_quantity_values(stored_values.get(rule_key)),
+                values.get(quantity_key, old_value),
+                old_value,
+                int(rule.get("max_items") or 1),
+            )
+            if blocked:
+                quantity_label = str(field_meta_by_key[quantity_key].get("label") or quantity_key)
+                return _redirect(
+                    profile_error=multiply_quantity_blocked_message_v1(
+                        quantity_label,
+                        str(rule.get("label") or rule_key),
+                        len(parse_menu_process_quantity_values(stored_values.get(rule_key))),
+                    )
+                )
         values[rule_key] = json.dumps(record_items, ensure_ascii=False)
+
+    # Estado do registo: so muda quem ve e altera o campo de estado (a mesma regra que o esconde).
+    can_change_state = object_levels is None or not status_field_key or (
+        status_field_key in object_levels and status_field_key not in readonly_object_keys
+    )
+    # Campo Estado real define o estado; sem ele vale o seletor do formulario. None = nao muda.
+    if status_field_key in field_meta_by_key:
+        new_state = _record_state_from_status_value_v1(values.get(status_field_key))
+    elif can_change_state:
+        new_state = _record_state_from_status_value_v1(submitted_form.get("process_state"))
+    else:
+        new_state = None
+
+    apply_initial_value_v1(process_setting.get("menu_config"), values, stored_values)
+
+    unique_field_keys = normalize_unique_fields_v1((process_setting.get("menu_config") or {}).get(UNIQUE_FIELDS_KEY))
+
+    def _duplicate_redirect(final_values: dict[str, Any], final_state: str) -> RedirectResponse | None:
+        if not unique_field_keys or final_state == "inativo":
+            return None
+        # Sem mexer nos campos da regra, um duplicado antigo continua a poder ser editado.
+        if (
+            stored_record
+            and str(stored_record.get("state") or "").strip().lower() != "inativo"
+            and unique_signature_v1(unique_field_keys, final_values) == unique_signature_v1(unique_field_keys, stored_values)
+        ):
+            return None
+        # shortcut: sem indice unico na BD; dois pedidos no mesmo instante podem passar os dois.
+        records = list_process_records(session, entity_id=entity_id, menu_key=menu_key, state="ativo")
+        if not has_duplicate_v1(unique_field_keys, final_values, records, record_id if stored_record else ""):
+            return None
+        labels = [str((field_meta_by_key.get(key) or {}).get("label") or key) for key in unique_field_keys]
+        return _redirect(profile_error=f"Já existe um registo com os mesmos dados: {', '.join(labels)}.")
 
     if history_action in {"update", "toggle_status"}:
         if not record_id:
             return _redirect(profile_error="Registo não identificado.")
         if history_action == "toggle_status":
+            if not can_change_state:
+                return _redirect(profile_error="Sem permissão para alterar o estado.")
             requested_state = str(submitted_form.get("history_record_state") or "").strip().lower()
+            if requested_state == "ativo" and (stored_record or {}).get("expired"):
+                return _redirect(profile_error="A data já passou: altere a data para reativar.")
+            duplicate = _duplicate_redirect(stored_values, requested_state)
+            if duplicate:
+                return duplicate
             # Campo Estado do formulario acompanha o estado do registo.
             merged_values = dict(stored_values)
             if status_field_key in field_meta_by_key and requested_state in {"ativo", "inativo"}:
                 merged_values[status_field_key] = _record_status_label_v1(requested_state)
-            changed = update_process_record(
-                session,
-                entity_id=entity_id,
-                menu_key=menu_key,
-                record_id=record_id,
-                values=merged_values if merged_values else None,
-                state=requested_state or None,
-            )
+            try:
+                changed = update_process_record(
+                    session,
+                    entity_id=entity_id,
+                    menu_key=menu_key,
+                    record_id=record_id,
+                    values=merged_values if merged_values else None,
+                    state=requested_state or None,
+                    actor_entity_member_id=_actor_leader_for_values_v1(session, user_id, entity_id, merged_values),
+                )
+            except PermissionError:
+                return _redirect(profile_error="Só o líder do departamento pode alterar estes departamentos.")
+            except ValueError as exc:
+                return _redirect(profile_error=str(exc))
         else:
             if missing_labels:
                 return _redirect(profile_error=f"Preencha: {', '.join(missing_labels)}.")
-            # Campo Estado do formulario define o estado do registo (Inativo -> inativo).
-            changed = update_process_record(
-                session,
-                entity_id=entity_id,
-                menu_key=menu_key,
-                record_id=record_id,
-                values=values,
-                state=_record_state_from_status_value_v1(values.get(status_field_key)) if status_field_key in field_meta_by_key else None,
+            duplicate = _duplicate_redirect(
+                values, new_state or str((stored_record or {}).get("state") or "ativo")
             )
+            if duplicate:
+                return duplicate
+            try:
+                changed = update_process_record(
+                    session,
+                    entity_id=entity_id,
+                    menu_key=menu_key,
+                    record_id=record_id,
+                    values=values,
+                    # Vencido: o "inativo" vem da data, não se grava.
+                    state=None if (stored_record or {}).get("expired") and new_state == "inativo" else new_state,
+                    actor_entity_member_id=_actor_leader_for_values_v1(session, user_id, entity_id, values),
+                )
+            except PermissionError:
+                return _redirect(profile_error="Só o líder do departamento pode alterar estes departamentos.")
+            except ValueError as exc:
+                return _redirect(profile_error=str(exc))
         if not changed:
             return _redirect(profile_error="Registo não encontrado.")
         session.commit()
@@ -484,17 +701,16 @@ def _save_entity_process_record(
         return _redirect(profile_error="Contactos é só de exibição: a pessoa entra por conta ou convite.")
     if missing_labels:
         return _redirect(profile_error=f"Preencha: {', '.join(missing_labels)}.")
+    duplicate = _duplicate_redirect(values, new_state or "ativo")
+    if duplicate:
+        return duplicate
     create_process_record(
         session,
         entity_id=entity_id,
         menu_key=menu_key,
         values=values,
         section_key=section_key,
-        state=(
-            _record_state_from_status_value_v1(values.get(status_field_key)) or "ativo"
-            if status_field_key in field_meta_by_key
-            else "ativo"
-        ),
+        state=new_state or "ativo",
         created_by_user_id=user_id,
     )
     session.commit()
@@ -570,6 +786,13 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 ),
                 status_code=status.HTTP_303_SEE_OTHER,
             )
+        # Campos ocultos por funcao: regras da funcao do utilizador valem so para ele (e para a limpeza).
+        process_setting = with_function_hide_rules_v1(
+            process_setting,
+            function_hide_rules_by_menu_v1(
+                session, entity_id=get_session_entity_id(request), user_id=current_user["id"]
+            ).get(clean_menu_key, []),
+        )
         quantity_rules = _normalize_process_quantity_rules(
             process_setting.get("process_quantity_fields")
         )
@@ -597,8 +820,33 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
         if not history_process_mode:
             requested_history_action = "create"
 
+        hidden_tabs = hidden_tab_keys_v1(
+            session, entity_id=get_session_entity_id(request), user_id=current_user["id"], menu_key=clean_menu_key
+        )
+        if str(requested_section_key or "").strip().lower() in hidden_tabs:
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(submitted_form, menu=clean_menu_key,
+                    profile_error="Sem acesso a esta aba.",
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+        # Acoes desligadas no processo (por aba): "copiar" e um novo registo, so se esconde no ecra.
+        list_action = {"delete": "eliminar", "update": "editar"}.get(requested_history_action)
+        view_section_key = str(submitted_form.get("view_section_key") or "").strip()
+        if list_action and list_action in disabled_list_actions_v1(
+            process_setting.get("menu_config"), requested_section_key, view_section_key or requested_section_key
+        ):
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(submitted_form, menu=clean_menu_key,
+                    profile_error="Ação desligada neste processo.",
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
         section_field_keys = _resolve_process_section_fields(
-            process_setting.get("process_visible_field_rows"),
+            [
+                row for row in (process_setting.get("process_visible_field_rows") or [])
+                if str(row.get("header_key") or "").strip().lower() not in hidden_tabs
+            ],
             requested_section_key,
         )
         # Regras Multiplicar sem cabecalho: a secao inclui os campos repetidos (removidos abaixo).
@@ -778,6 +1026,18 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                     unique_items.append(clean_item)
                 normalized_items = unique_items
 
+            duplicate_row = find_duplicate_unique_row_v1(normalized_items, rule.get("unique_fields") or [])
+            if duplicate_row:
+                return RedirectResponse(
+                    url=_build_post_save_redirect_url_v6(submitted_form, menu=clean_menu_key,
+                        profile_error=multiply_unique_duplicate_message_v1(
+                            str(rule.get("label") or rule_key),
+                            [str((field_meta_by_key.get(key) or {}).get("label") or key) for key in rule.get("unique_fields") or []],
+                            duplicate_row,
+                        ),
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
             submitted_quantity_values_by_rule[rule_key] = normalized_items
         active_section_field_keys = filter_process_fields_by_hidden_targets(
             section_field_keys,

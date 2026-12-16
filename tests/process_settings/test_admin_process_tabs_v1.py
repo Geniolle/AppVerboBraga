@@ -86,9 +86,16 @@ def test_build_admin_process_settings_context_v1():
 
 
 def test_resolve_process_tab_options_v1_for_authorization_profile():
+    from appgenesis.services.administrativo_seed_v1 import apply_administrativo_seed_v1
+
     options = resolve_process_tab_options_v1(
         "perfil_de_autorizacao",
-        sidebar_menu_settings=[],
+        sidebar_menu_settings=[
+            {
+                "key": "administrativo",
+                "process_additional_fields": apply_administrativo_seed_v1({})["additional_fields"],
+            }
+        ],
     )
 
     assert [option["value"] for option in options] == [

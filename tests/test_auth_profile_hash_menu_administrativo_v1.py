@@ -26,7 +26,8 @@ def test_admin_tab_perfil_de_autorizacao_is_allowed_on_server():
     source = (RUNTIME_JS.parents[3] / "appgenesis" / "routes" / "profile" / "page_handler.py").read_text(encoding="utf-8")
 
     # Sem esta entrada na allowlist, o reload forca admin_tab=entidade e o separador fica vazio.
-    assert '"sessoes", "perfil_de_autorizacao", "funcoes_administrativas", "dados_empresa", "admin_sistema"}' in source
+    # Abas validas: tabela de abas do Administrativo (configuravel via cabecalhos), nao lista fixa.
+    assert 'set(ADMINISTRATIVO_TAB_TARGETS_V1)' in source
     assert 'if resolved_admin_tab == "perfil_de_autorizacao":\n            return "#auth-profile-card", ""' in source
 
 

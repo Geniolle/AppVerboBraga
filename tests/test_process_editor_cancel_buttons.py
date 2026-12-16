@@ -75,6 +75,13 @@ PROCESS_EDITOR_FORM_ACTIONS = [
     "/settings/menu/process-subsequent-fields",
     "/settings/menu/process-additional-fields",
     "/settings/menu/session",
+    "/settings/menu/dados-empresa-config",
+    "/settings/menu/rotulos-subprocessos-config",
+    "/settings/menu/pending-rule",
+    "/settings/menu/query-tab",
+    "/settings/menu/list-actions",
+    "/settings/menu/unique-fields",
+    "/settings/menu/expiry-field",
 ]
 
 

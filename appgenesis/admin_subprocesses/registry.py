@@ -370,6 +370,16 @@ AUTHORIZATION_PROFILE_TECHNICAL_FIELDS = (
         object_levels=True,
     ),
     AdminFieldConfig(
+        key="abas_ocultas",
+        label="Ocultar",
+        input_name="auth_profile_abas_ocultas",
+        field_type="select",
+        required=False,
+        options=(),
+        depends_on_input="auth_profile_tab_origin",
+        multiple=True,
+    ),
+    AdminFieldConfig(
         key="visibility_scope_mode",
         label="Sistema",
         input_name="auth_profile_visibility_scope_mode",
@@ -859,6 +869,12 @@ FUNCTIONS_ADMIN_TECHNICAL_FIELDS = (
         field_type="profile_multi",
         required=True,
     ),
+    AdminFieldConfig(
+        key="hidden_field_rules",
+        label="Campos ocultos",
+        input_name="functions_hidden_field_rules",
+        field_type="hidden_rules",
+    ),
 )
 
 
@@ -955,6 +971,8 @@ DEPARTAMENTOS_ADMIN_CONFIG = AdminSubprocessConfig(
     plural_label="Departamentos",
     edit_param="departments_edit_key",
     row_click_edit=True,
+    # Sem o target o servidor abre a aba Sessoes (menu=sessoes).
+    edit_url_extra_params="admin_tab=departamentos&target=departamentos-form-card",
     default_target="departamentos-card",
     edit_target="departamentos-form-card",
     create_title="Criar departamento",

@@ -15,6 +15,7 @@ from appgenesis.services.i18n import persist_user_language_selection
 from appgenesis.services.session import (
     get_current_user,
     get_entity_context_for_user,
+    set_authenticated_session,
     set_session_entity_context,
 )
 
@@ -73,9 +74,7 @@ async def oauth_callback(request: Request, provider: str) -> RedirectResponse:
         response = RedirectResponse(url="/users/new", status_code=status.HTTP_303_SEE_OTHER)
         persist_user_language_selection(request, response, result.resolved_language)
 
-        request.session["user_id"] = result.user.id
-        request.session["user_name"] = result.full_name
-        request.session["user_email"] = result.clean_email
+        set_authenticated_session(request, result.user, result.full_name)
         set_session_entity_context(
             request,
             get_entity_context_for_user(session, result.user.id, result.user.login_email, None),

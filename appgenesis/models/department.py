@@ -31,6 +31,8 @@ class Department(Base, TimestampMixin):
 
     __table_args__ = (
         UniqueConstraint("entity_id", "name", name="uq_departments_entity_name"),
+        # Alvo de FK composta (entity_id, id) em entity_department_memberships.
+        UniqueConstraint("entity_id", "id", name="uq_departments_entity_id"),
     )
 
 

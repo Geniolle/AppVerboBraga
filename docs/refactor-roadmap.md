@@ -543,3 +543,312 @@ Cada etapa segue a regra 17 do `AGENTS.md`. Estado registado aqui.
 | 29 | Dados em prd (pedido do utilizador): Ensaio com estado na lista (`process_list_config.state_enabled = true`): aparece a coluna Estado, ativar/inativar, e Eliminar só nos inativos. Ordem dos campos e tamanhos ainda por fazer | (este PR, só registo) | ensaio com `resolve_dynamic_process_layout_config` (state_enabled true) antes de gravar | prd: coluna Estado (Ativo) visível na lista. Backup `appgenesis-prod-pre-ensaio-estado-*.sql.gz` | concluída |
 | 30 | Dados em prd (pedido do utilizador): perfil de autorização `ensaio` (1001) passa de `v2:exibir,editar,criar` a `v2:exibir,editar,criar,eliminar`, para o ícone Eliminar aparecer nos ensaios inativos (usado pela função Louvor Básico e Dados Básicos) | (este PR, só registo) | ensaio em transação no servidor (rollback) antes de gravar | prd: Eliminar (ícone de lixo) visível no menu de ações dos ensaios inativos (verificado no ecrã). Backup `appgenesis-prod-pre-perfil-ensaio-eliminar-*.sql.gz` | concluída |
 | 31 | Dados em prd (pedido do utilizador): Músicas > Url (`custom_url`) recebe `"open_link": true` na `menu_config` de `musicas` (entidade 1): ícone ao lado do campo que abre o link escrito (código no PR #538) | (este PR, só registo) | `musicas` com `custom_url` `open_link` true antes de gravar (backup `appgenesis-prod-pre-open-link-20261202-100103.sql.gz`) | prd: ícone de link ao lado do campo Url no formulário de Música, para utilizadores que veem o campo (Objeto) | Sim | concluída |
+| 32 | Desvios da fase 1 do plano de teste em Meus dados: datas dd/mm/aaaa na visualização, mensagem de sucesso genérica, Guardar, interruptores Sim/Não, telefone sem espaços, visualização pela Ocupação da linha. Por decidir: Multiplicar ligado a campo de quantidade | #798 | CI test+browser; `test_meus_dados_desvios_v1.py` | staging como Colaborador | concluída |
+
+### 2026-12-12 — Configuração sem rótulos fixos (PR #815, empilhado no #813)
+
+- Etapas num só PR: abas (Suporte, Perfis, Administrativo, Definições) só da configuração; menus de sistema por entidade (`menusconfig01`); campos e título do cartão da entidade; rótulos dos subprocessos administrativos.
+- Testes: suíte sem browser. Falha pré-existente, ignorada no CI: `tests/test_menu_move_diagnostic_browser.py` (`no such table: entities`).
+- Por fazer: validação no staging e deploy. Fora do âmbito até decisão: Sim/Não, mensagens de erro, "Resumo Geral", "Dados pessoais".
+
+### 2026-12-12 — Deploy em produção de `169df00d` (PR #813 e #815)
+- Staging: `b95ef78a` validado (abas, rótulos, editor de Dados da empresa); mesmo conteúdo do `master` publicado.
+- Backup antes: `appgenesis-prod-pre-169df00d-20261212-154409.sql.gz` (35 tabelas).
+- Migrações: `auth_attempt_buckets01` → `menusconfig01`. Só atualizam configuração; linhas de menu por entidade antes e depois: 1001 = 10, 1000 = 8.
+- Validação: `/health` e `/login` 200, contentor `healthy`, 0 tracebacks; abas e editor conferidos no ecrã.
+- Reverter: repor o backup (as migrações de dados não têm downgrade).
+- Por testar: criação de uma entidade nova no staging.
+
+### 2026-12-13 — Reporte Infantil: campos ocultos pelo perfil, auto_fill e edição na lista
+- Encontrado num teste Colaborador → Líder no staging: (1) campo obrigatório fora do Objeto do perfil bloqueava o gravar; (2) editar trocava o "Utilizador logado" gravado pelo de quem editava; (3) campos ocultos por regra abriam vazios na edição, e a regra Só leitura não se aplicava no ecrã.
+- Regra: campo fora do Objeto do perfil mantém o valor gravado, não é obrigatório e não muda por envio direto; o valor de auto_fill gravado mantém-se ao editar.
+- Testes: `tests/test_campos_ocultos_por_perfil_v1.py`. Validado num ambiente local com cópia da base de staging: criar com incidente, analisar, concluir, Resolução em só leitura, Responsável mantido.
+- Staging (13/12, `f5bb6b50`): backup `appgenesis-staging-pre-pr818-20261213-063347.sql.gz`; sem migrações; Colaborador criou aula com incidente e o Líder analisou e concluiu; `/health` 200. Por fazer: merge e produção.
+
+### 2026-12-13 — Deploy em produção de `2f46d4c8` (PR #818)
+- Backup antes: `appgenesis-prod-pre-2f46d4c8-20261213-064502.sql.gz` (35 tabelas).
+- Sem migrações e sem alteração de dados ou configuração. O PR #817 já estava em produção.
+- Validação: contentor `healthy`, `/health`, `/login` e `/` 200, 0 tracebacks, JavaScript novo servido.
+- Por testar: percurso no ecrã em produção (precisa de sessão iniciada pelo utilizador).
+
+### 2026-12-13 — Objeto "Só no próprio" e registo concluído fechado (Reporte Infantil)
+- Pedido: o Líder, em registos de outros, só altera Status do incidente, Resolução e Estado; concluído, o registo fica fechado para quem o criou.
+- Código: token `:c` no Objeto (editor, servidor e ecrã); regra Só leitura com acionador oculto usa o gravado; ativar/inativar não é recusado por campos só de leitura.
+- Defeitos antigos corrigidos no editor do perfil: gravar mudava a chave do perfil (a função perdia o menu); o Estado desaparecia do Objeto; um menu movido de sessão abria com outro menu escolhido.
+- Testes: `tests/test_objeto_so_proprio_v1.py`, `tests/test_auth_profile_repository.py`. Validado num ambiente local com cópia do staging (Admin grava o perfil no ecrã; Colaborador cria; Líder conclui, inativa e reativa; Colaborador vê tudo só de leitura).
+- Configuração a aplicar (staging e depois produção): no perfil do Líder, "Só no próprio" em Data, Tipo, Sala, Quantidade, Responsável, Resumo e Incidente; regras Só leitura (Status = Concluído) nesses campos.
+- Por fazer: staging, produção; pendências no Home e no sino (PR seguinte).
+
+### 2026-12-13 — Pendências no Home e no sino
+- Regra configurável no processo, bloco no Home com "Abrir" e contador no sino; destinatários pelas permissões. Spec: `docs/specs/pendencias-home-sino-v1.md`.
+- Testes: `tests/test_pendencias_home_sino_v1.py`. Sem migration Alembic.
+- Validado no browser em ambiente local com dados de teste (gravar a regra, bloco no Home, "Abrir", concluir baixa o contador, sino, 375px). Destinatários restritos cobertos por testes unitários.
+- Staging (f4b224dd, 2026-12-13): publicado com cópia da BD; configurados "Só no próprio" no perfil do líder, "Só leitura" por Status = Concluído e a regra de pendência. Validado: colaborador cria incidente sem alerta; líder vê sino e bloco, altera só Status, Resolução e Estado, conclui e a pendência sai; colaborador vê o registo fechado.
+- Bug encontrado (já existia no master): o editor de Campos subsequentes mostra as regras "ocultar" da função de quem edita e grava-as como "Mostrar campo". Corrigido à mão no staging; falta corrigir o código antes de configurar a produção.
+- Por fazer: correção do editor, produção.
+
+## Editor de Campos subsequentes sem as regras de função (2026-12-13)
+
+- Bug: o editor mostrava as regras "ocultar" da função de quem editava e, ao gravar, guardava-as como "Mostrar campo".
+- Correção: a lista gravada fica em `_objeto_full` e as telas administrativas usam-na (`services/page.py`).
+- Validado: teste novo; página do editor com e sem a correção em ambiente local (a regra da função só aparece sem ela).
+- Staging (2026-12-13, ramo `stg` = 821 + 822, com cópia da BD): editor com 9 regras; depois de gravar continuam 9.
+- Por fazer: produção; verificar lá se há regras de função gravadas (só leitura, com autorização).
+
+### 2026-12-13 — Deploy de `cbff3edb` em produção (PRs 820, 821, 822)
+
+- Backup: `appgenesis-prod-pre-cbff3edb-20261213-085022.sql.gz`. Sem migrações. `/health` 200, login 200, contentor `healthy`, logs sem erros.
+- Configuração (entidade 1001), aplicada por script com as funções da aplicação: no perfil `appreporte_lider`, "Só no próprio" em 7 campos; regras de Campos subsequentes do `app_reporte` de 3 para 9 (6 de Só leitura por Status = Concluído); regra de pendência criada. 22 perfis antes e depois, só o do líder mudou.
+- Verificado antes: produção sem regras gravadas pelo bug do editor.
+- Por fazer: atribuir a função "reporte_infantil_lider" (0 utilizadores) e validar no ecrã em produção.
+
+### 2026-12-13 — Cadeado configurável nas regras Só leitura
+
+- Campos subsequentes: novo campo **Mostrar cadeado** (`show_lock`, padrão Não) nas regras Só leitura. Sem ele o campo fica bloqueado e a cinzento, sem cadeado.
+- Atenção no deploy: as regras já gravadas passam a não mostrar cadeado até se ligar a opção.
+- Validado: suíte do CI e `node --check`.
+- Staging (2026-12-13, ramo `stg` = master + 824, com cópia da BD): perfil `appreporte` com Status incidente e Resolução do incidente só de leitura (`:v`); "Mostrar cadeado = Sim" na regra da Resolução. Visto como colaborador: cadeado só na Resolução.
+
+### 2026-12-13 — Deploy de `6a3fefbf` em produção (PR 824)
+
+- Backup: `appgenesis-prod-pre-6a3fefbf-20261213-162526.sql.gz`. Sem migrações. `/health` 200, login 200, contentor `healthy`, logs sem erros.
+- Configuração (entidade 1001), aplicada por script: perfil `appreporte` de 7 para 9 entradas no Objeto (`custom_status:v`, `custom_resolucao_do_incidente:v`); 22 perfis antes e depois, só este mudou. Regras de Campos subsequentes 9 antes e depois; só a da Resolução passou a "com cadeado".
+- A origem do perfil mantém-se "Igreja" em produção (no staging passou a "Relatórios" ao gravar).
+- Por fazer: validar no ecrã em produção (sem utilizadores de teste lá).
+
+### 2026-12-13 — Status e Resolução do incidente só para o líder
+
+- Pedido: o colaborador não deve ver os dois campos (substitui o "só de leitura" registado acima).
+- Perfil `appreporte` (entidade 1001): Objeto de 9 para 7 entradas, sem `custom_status:v` e `custom_resolucao_do_incidente:v`; 22 perfis antes e depois, só este mudou. Sem deploy de código.
+- Staging: backup `appgenesis-staging-pre-ocultar-20261213-162832.sql.gz`. Visto no ecrã: colaborador não vê os campos (registo aberto e novo com incidente = Sim); líder vê e edita.
+- Produção: backup `appgenesis-prod-pre-ocultar-20261213-163036.sql.gz`; `/health` 200, logs sem erros. Por validar no ecrã.
+
+### 2026-12-13 — Deploy de `cd07b17b` em produção (PR 827)
+
+- Menu da coluna Ações: "Inativar" e "Ativar" passam a ter texto e ícone.
+- Staging: "Inativar" visto no ecrã como líder; "Ativar" coberto por teste (sem registos inativos).
+- Produção: backup `appgenesis-prod-pre-cd07b17b-20261213-164322.sql.gz`. Sem migrações. `/health` 200, login 200, contentor `healthy`, logs sem erros. Por validar no ecrã.
+
+### 2026-12-13 — Sem registos duplicados e estado só pelo registo (PR 829)
+
+- Regra configurável por menu: campos que não podem repetir (`unique_fields`). Listas de processo sem botão Inativar/Ativar; o PR 827 foi revertido.
+- Correção: nos registos por entidade o campo Estado do formulário não era gravado.
+- Testes: suíte CI 1165 verdes.
+- Duplicados ativos antes de configurar: staging 0 em 9, produção 0 em 2.
+- Staging: backup `appgenesis-staging-pre-duplicados-20261213-165916.sql.gz`; regra = Data, Tipo de registo, Sala, Responsável. Visto no ecrã: duplicado recusado com mensagem; líder passa registo a Inativo (muda de bloco) e reativa; colaborador sem Inativar no menu e sem campo Estado. Copiar um registo inativo abre como Ativo; editar um inativo abre como Inativo.
+- Risco: sem índice único na BD; dois pedidos no mesmo instante podem passar.
+- Produção (2026-12-13): PR 829 publicado (6e8b9652); backup `appgenesis-prod-pre-duplicados-20261213-192649.sql.gz`; `/health` e login 200, 0 Traceback. Regra gravada no ecrã: Data, Tipo de registo, Sala, Responsável. Não testada a recusa de duplicado em produção.
+
+### 2026-12-13 — Eliminar registo de processo não eliminava
+
+- Causa: `_save_entity_process_record` não tratava `history_action=delete`; o pedido caía na criação ("Preencha: …"). Afetava Reporte Infantil, Agenda, Músicas, Ensaio e Ausências.
+- Correção: `delete_process_record`; só elimina registos inativos, validado no servidor; permissão `eliminar` já era exigida na rota.
+- Testes: suíte CI 1168 verdes.
+- Staging (928b08ef): visto no ecrã como Admin Teste, registo de teste inativo eliminado com "Registo eliminado com sucesso."; 0 Traceback. Produção (2026-12-13): PR 831 publicado (39b32d2f); backup `appgenesis-prod-pre-eliminar-20261213-200908.sql.gz`; `/health` e login 200, 0 Traceback. Eliminar não testado em produção, para não apagar dados.
+
+### 2026-12-13 — Colaborador só altera os próprios registos (Reporte Infantil)
+
+- Perfil **AppReporte**: "Só no próprio" em Data, Tipo, Sala, Quantidade, Responsável, Resumo e Incidente. Só configuração, sem código.
+- O Colaborador já só via os seus (Condição = Registo do utilizador); a mudança faz o servidor recusar também um pedido direto. Staging: recusado com "Sem permissão para alterar: Quantidade, Resumo da aula."
+- Produção: aplicado e relido no ecrã. Ao gravar, a origem do perfil passou de "Igreja" para "Relatórios", como no staging.
+- Roteiro de regressão: `docs/testes/plano-de-teste-staging.md`.
+
+### 2026-12-13 — Calendário: número branco na data sob o ponteiro
+
+- PR 833 em produção (dd62fcf6); backup `appgenesis-prod-pre-calendario-20261213-203420.sql.gz`; `/health` e login 200, 0 Traceback.
+
+### 2026-12-13 — Sino abre um popup com as notificações
+
+- O clique no sino deixa de mudar de página: mostra até 5 pendências com Abrir, o suporte e "Sem notificações.". Spec: `docs/specs/pendencias-home-sino-v1.md`. Produção: por publicar.
+
+### 2026-12-13 — Home com um card por processo
+
+- PR 834 (popup do sino) publicado em produção (99cd3eea), backup `appgenesis-prod-pre-sino-20261213-210359.sql.gz`, health e login 200, 0 Traceback.
+- Home: um card por processo com pendências; o Resumo geral do sistema passa a card à parte, só para quem vê o Administrativo. Produção: PR 835 (aa7ec6f3), backup `appgenesis-prod-pre-cards-20261213-211357.sql.gz`, health e login 200, 0 Traceback.
+
+### 2026-12-13 — Cards do Home no estilo painel
+
+- Escolha do utilizador entre três exemplos. Contagem grande e "Abrir"; com várias pendências, chevron com a lista. Produção: PR 836 (545a0c8d), backup `appgenesis-prod-pre-painel-20261213-212641.sql.gz`, health e login 200, 0 Traceback. Staging atualizado para o master.
+
+### 2026-12-13 — Card de suporte no Home
+
+- Card para quem tem o menu Serviços e suporte: pedidos em aberto e "Abrir ticket" (ou "Ver tickets" para o Owner). Produção: PR 837 (830a94d9), backup `appgenesis-prod-pre-suporte-20261213-214249.sql.gz`, health e login 200, 0 Traceback.
+
+### 2026-12-13 — Suporte: o servidor exige o menu
+
+- Abrir, responder e confirmar tickets passam a exigir o menu Serviços e suporte (dado por função); antes bastava ter sessão. Owner continua a responder e é o único a mudar o estado. Produção: PR 838 (b3fdbc95), backup `appgenesis-prod-pre-suporte-acesso-20261214-052535.sql.gz`, health e login 200, 0 Traceback.
+
+### 2026-12-14 — Pendências: valor inicial do campo que fecha
+
+- Definições > Pendências ganha "Valor inicial do campo que fecha": ao gravar um registo que abre a pendência sem esse campo, o servidor grava o valor. Configurar "Em espera" no Reporte Infantil (staging e produção) depois do deploy. Registos antigos não mudam. Staging: verificado (Colaborador grava com incidente, Status "Em espera"). Produção: PR 839 (816997f3), backup `appgenesis-prod-pre-valor-inicial-20261214-053052.sql.gz`, health e login 200, 0 Traceback; `pending_rule` do `app_reporte` ganhou `initial_value` = Em espera (1 regra antes e depois).
+
+### 2026-12-14 — Guardar fecha o registo aberto pelo sino ou pelo Home
+
+- `open_record` sai do endereço quando é lido; antes, a página voltava ao mesmo endereço depois de Guardar e reabria o detalhe. Produção: por publicar.
+
+### 2026-12-14 — Abas de consulta
+
+- Processos tipo lista ganham abas de consulta configuráveis (`menu_config.query_tabs`): registos de outra aba filtrados por um campo, sem duplicar. Primeira: "Reporte Ocorrência" no Reporte Infantil. O PR 840 foi publicado (b9457cf8, backup `appgenesis-prod-pre-guardar-fecha-20261214-054310.sql.gz`, health e login 200). Validado no staging (Líder: filtro, abrir, Guardar volta à aba, endereço direto; Admin: formulário nas Definições). Produção desta etapa: por publicar (PR 841).
+- Produção (dados, 2026-12-14): campo Data do Reporte Infantil passa a seguir o calendário (antes: desligado); entidade 1001 com calendário de trabalho ativo, quarta e domingo (antes: desativado, 0 dias). Backup `appgenesis-prod-pre-calendario-20261214-061413.sql.gz`; 2 registos existentes, 0 fora desses dias; health e login 200, 0 Traceback.
+- Produção (2026-12-14): PR 841 publicado (cc6319f6, backup `appgenesis-prod-pre-aba-consulta-20261214-061732.sql.gz`, health e login 200, 0 Traceback). Aba "Reporte Ocorrência" criada no Reporte Infantil (antes: 0 abas de consulta; depois: 1). Ecrã de produção não validado no browser.
+
+### 2026-12-14 — Ocultar abas no perfil de autorização
+
+- O perfil ganha **Ocultar abas** (primeiro uso: Colaborador sem "Reporte Ocorrência"). Validado no staging por HTTP (perfil do Colaborador grava a opção, lista de abas vem vazia, gravar na aba oculta é recusado, Cabeçalho sem a aba de consulta); sem validação visual. Produção desta etapa: por publicar (PR 842).
+- Produção (2026-12-14): PR 842 publicado (9a97b06d, backup `appgenesis-prod-pre-ocultar-abas-20261214-064856.sql.gz`, health e login 200, 0 Traceback). Perfil `appreporte` passa a ocultar "Reporte Ocorrência" (antes: nenhuma aba oculta; 22 perfis, só este mudou).
+
+### 2026-12-14 — Ocultar registos inativos no perfil
+
+- A lista **Ocultar** do perfil ganha **Registos inativos** (primeiro uso: Colaborador no Reporte Infantil). Produção desta etapa: por publicar.
+- Produção (2026-12-14): PR 843 publicado (7cea5db7, backup `appgenesis-prod-pre-ocultar-inativos-20261214-070225.sql.gz`, health e login 200, 0 Traceback). Perfil `appreporte` passa a ocultar também os registos inativos (antes: só "Reporte Ocorrência"; 22 perfis, só este mudou). Validado no staging no ecrã do Colaborador; ecrã de produção não validado.
+
+### 2026-12-14 — Ações da lista configuráveis por aba
+
+- Copiar, Editar e Eliminar ligam-se por aba em Administrativo > Menu > Ações da lista (spec `docs/specs/acoes-da-lista-v1.md`). Primeiro uso: sem Copiar no Reporte Infantil. Produção: por publicar.
+- Produção (2026-12-14): PR 844 publicado (fbb509fa, backup `appgenesis-prod-pre-acoes-lista-20261214-073840.sql.gz`, health e login 200, 0 Traceback). Reporte Infantil sem Copiar nas abas "Reporte sala" e "Reporte Ocorrência" (antes: `list_actions_off` não existia). Ecrã de produção não validado. Nota: a gravação procura o menu só por `menu_key`, como as abas de consulta.
+
+### 2026-12-14 — Mensagens antigas depois de Guardar
+
+- O endereço de regresso mantinha o erro ou sucesso do pedido anterior e a página mostrava os dois. Passa a levar só a mensagem deste pedido (todos os processos). Produção: por publicar.
+- Produção (2026-12-14): PR 845 publicado (7e5905af, backup `appgenesis-prod-pre-mensagens-20261214-095615.sql.gz`, health e login 200, 0 Traceback). Ecrã de produção não validado.
+
+### 2026-12-14 — Entrar no sistema abre sempre em Home
+
+- Regra global: login, login social e ativação de convite abrem em Home. Só a ativação de convite abria Meus dados; passa a Home, com a mesma mensagem de sucesso. Produção: por publicar.
+- Produção (2026-12-14): PR 846 publicado (48d78ad9, backup `appgenesis-prod-pre-home-20261214-101534.sql.gz`, health e login 200, 0 Traceback). Ecrã de produção não validado.
+
+### 2026-12-14 — Ausências só do próprio
+
+- Servidor: com a Condição "Registo do utilizador", editar, mudar o estado ou eliminar o registo de outra pessoa é recusado (antes só a lista filtrava). Vale para todos os processos.
+- Staging: Condição "Registo do utilizador" nos perfis de Ausências (`ausensias` 1000 e 1001, `ausencias` 1001). Produção: por aplicar e publicar.
+- Produção (2026-12-14): PR 847 publicado (a67ee42d, backup `appgenesis-prod-pre-ausencias-proprio-20261214-105509.sql.gz`, health e login 200, 0 Traceback). Condição aplicada a `ausensias` (1000) e `ausencias` (1001), antes vazia; âmbito depois: 1001 com 95 utilizadores só no próprio; 1000 com 2 em todos e 2 no próprio. Ecrã de produção não validado.
+- Corrigido (publicado em produção em 2026-12-14, PR 848): o contexto pós-gravação (sessionStorage, 120 s) também era guardado no logoff e entrar de novo voltava à página anterior; o ecrã de login passa a limpar o `sessionStorage`.
+
+### 2026-12-14 — Registos vencidos passam a inativos
+
+- Opção por processo (Campos Subsequentes › Registos vencidos): data anterior a hoje (Lisboa) conta como inativo, calculado na leitura, sem gravar. Sem data fica ativo; mudar a data para o futuro devolve aos ativos; não se reativa à mão. Spec `docs/specs/registos-vencidos-v1.md`. Ligada nas Ausências com "Data fim", que passa a obrigatória, em staging e em produção (PR 849, 2026-12-14). Produção: backup `appgenesis-prod-pre-vencidos-20261214-113028.sql.gz`, `healthy`, health/login 200, 0 Traceback; ausências: 1 registo, 1 vencido (passa a inativos), 0 sem data fim.
+
+### 2026-12-14 — Fonte de lista "Departamentos do utilizador"
+
+- Nova fonte configurável para campos Lista: só os departamentos de Meus dados do utilizador (acesso a todos os menus vê todos). Spec `docs/specs/departamentos-do-utilizador-v1.md`. Ligada no Organizador da Agenda em staging e em produção (PR 851, 2026-12-14). Produção: backup `appgenesis-prod-pre-organizador-20261214-121722.sql.gz`, `healthy`, health/login 200, 0 Traceback.
+
+## 2026-12-14 — Configuração da Agenda (staging e produção)
+
+Só configuração, sem código.
+
+- Condição dos perfis `agenda_user` e `agenda_liderenca`: "Registo do utilizador" → "Todos os registos" (2 perfis alterados em cada ambiente). A Agenda é comum a todos; só quem tem `agenda_liderenca` cria e edita. Backups `appgenesis-stg-pre-agenda-todos-20261214-122345.sql.gz` e `appgenesis-prod-pre-agenda-todos-20261214-122353.sql.gz`.
+- Registos duplicados: antes sem regra; depois Data do agendamento + Hora de início + Localização. Ativos: staging 1, produção 3; grupos repetidos: 0. Backups `appgenesis-stg-pre-agenda-unica-20261214-122806.sql.gz` e `appgenesis-prod-pre-agenda-unica-20261214-123329.sql.gz`.
+- Validado no staging como Líder: vê o agendamento existente e uma cópia igual é recusada. Ecrã de produção não validado.
+
+## 2026-12-14 — Campos "Criado por" e "Criado em"
+
+- Novos tipos de campo, calculados do registo, só para quem os tem no Objeto do perfil. Spec `docs/specs/campos-criado-por-em-v1.md`.
+- Staging (2026-12-14): campos criados na Agenda (15 → 17), perfil `agenda_auditoria` nas entidades 1000 e 1001, atribuído à função Administração (o Owner tem todos os perfis). Backup `appgenesis-stg-pre-criado-por-20261214-131022.sql.gz`. Validado: Admin vê (só leitura), Copiar não leva, Líder não recebe os valores. Ecrã do Owner não validado.
+- Produção (2026-12-14, PR 854): backup `appgenesis-prod-pre-criado-por-20261214-140454.sql.gz`, `healthy`, health/login 200, 0 Traceback; campos 15 → 17, perfil `agenda_auditoria` em 1000 e 1001, atribuído à função Administração (sem utilizadores hoje). Veem os campos os 2 Owner na entidade 1000. Função Administradores do sistema (1001): por decidir. Ecrã de produção não validado.
+
+## 2026-12-14 — Registos de outros só para consulta (Agenda)
+
+- Objeto `:c` em todos os campos passa a fechar o registo de outra pessoa: sem Editar/Eliminar/Guardar e o servidor recusa. Spec: `docs/specs/registos-de-outros-so-leitura-v1.md`.
+- Staging: backup `appgenesis-stg-pre-agenda-outros-20261214-142719.sql.gz`; perfil `agenda_user` (1000, herdado pela 1001) com 15 campos `:v`; `agenda_liderenca` (1001) com 15 campos `:c`. Validado como Líder no browser; suíte CI 1210 testes.
+- Produção (2026-12-14, PR 856): backup `appgenesis-prod-pre-agenda-outros-20261214-144543.sql.gz`, `healthy`, health/login 200, 0 Traceback; `agenda_user` (1000) com 15 campos `:v`; `agenda_liderenca` (1001) com 15 campos `:c`; user 4 recebeu a função Administração (1001). Reporte Infantil: colaboradores deixam de ver Editar/Inativar em reportes de outros. Ecrã de produção não validado.
+
+## 2026-12-14 — Agenda: Colaborador só consulta
+
+- `agenda_user` sem os campos "Inserir data na escala", "Atribuir aos recados" e "Precisa de apoio dos departamentos?" (15 → 12 no Objeto).
+- "Guardar" deixa de aparecer em formulários só de consulta. O CSS anulava o atributo `hidden`, por isso em produção (PR 856) o botão ainda aparece nos registos de outros (o servidor recusa a gravação).
+- Staging: backup `appgenesis-stg-pre-colaborador-20261214-151519.sql.gz`; utilizador de teste colaborador sem a função Agenda Liderança; validado no browser como Colaborador e Líder; suíte CI 1212 testes.
+- Produção (2026-12-14, PR 857): backup `appgenesis-prod-pre-colaborador-20261214-152243.sql.gz`, `healthy`, health/login 200, 0 Traceback; `agenda_user` 15 → 12 campos. Na entidade 1001: 97 utilizadores só consultam e não veem os três campos; users 4 e 163 veem. Ecrã de produção não validado.
+
+## 2026-12-14 — Agenda: agendamentos passados vão para inativos
+
+- Regra "Registos vencidos" ligada na Agenda com "Data do agendamento" (configuração, sem código). Eventos de vários dias passam a inativos no dia seguinte ao início.
+- Staging: backup `appgenesis-stg-pre-agenda-vencidos-20261214-152851.sql.gz`; validado no ecrã.
+- Produção: backup `appgenesis-prod-pre-agenda-vencidos-20261214-153721.sql.gz`, health 200, 0 Traceback; 3 agendamentos, 3 passaram a inativos. Ecrã de produção não validado.
+
+## 2026-12-14 — Agenda: campo Estado ativo
+
+- `process_list_config.state_enabled` e `process_record_state_enabled` ligados na Agenda (configuração, sem código). Lista e formulário mostram Estado.
+- Não há opção em Definições para ligar o Estado; foi por script.
+- Staging: backup `appgenesis-stg-pre-agenda-estado-20261214-154646.sql.gz`; validado como Admin.
+- Produção: backup `appgenesis-prod-pre-agenda-estado-20261214-154809.sql.gz`, health 200, 0 Traceback. Ecrã de produção não validado.
+
+## 2026-12-14 — Estado segue o Objeto também na lista
+
+- A coluna Estado esconde-se quando o Objeto dos perfis não inclui o campo de estado (antes só o formulário). Vale para todos os processos.
+- Agenda: `agenda.__estado:v` sai do Objeto de `agenda_user` (Colaborador deixa de ver o Estado; Líder mantém por `agenda_liderenca`).
+- Agenda: `agenda_user` passa a ocultar "Registos inativos" (Ocultar abas), a pedido: o Colaborador só vê os ativos.
+- Staging: backup `appgenesis-stg-pre-agenda-colab-inativos-20261214-160400.sql.gz`, healthy, 0 Traceback, validado no ecrã como Colaborador. Produção por fazer.
+- Produção (PR 860): backup `appgenesis-prod-pre-agenda-colab-20261214-162611.sql.gz`, healthy, health/login 200, 0 Traceback; `agenda_user` aplicado. Na entidade 1001 só 2 utilizadores veem Estado e inativos; 97 não (inclui Owners só com consulta). Ecrã de produção não validado.
+
+## 2026-12-14 — Sem Guardar num registo todo bloqueado
+
+- Reporte Infantil: o Colaborador via "Guardar" num registo concluído, sem nada para alterar. O botão passa a depender de haver algum campo alterável (vale para todos os processos).
+- Staging: validado no ecrã como Líder e Colaborador. Produção (PR 862): backup `appgenesis-prod-pre-guardar-20261214-172405.sql.gz`, healthy, health/login 200, 0 Traceback. Ecrã de produção não validado.
+
+## 2026-12-14 — Contactos: o perfil não abre os dados pessoais
+
+- O Líder via os dados pessoais editáveis em Contactos (o servidor ignorava-os). Os editáveis passam a ser campos do administrador ∩ Objeto do perfil.
+- PR 864 em produção: backup `appgenesis-prod-pre-contactos-20261214-175641.sql.gz`, healthy, health/login 200, 0 Traceback. Ecrã de produção não validado.
+- Contactos inativos: ocultos ao Líder por configuração (`membresia.__inativos` nos perfis `contactos_lider` e `colaborador`). Staging validado no ecrã (Líder não vê, Admin vê). Produção: aplicado, backup `appgenesis-prod-pre-inativos-contactos-20261214-180004.sql.gz`; validado por permissão, não no ecrã.
+
+## 2026-12-14 — Departamentos: clicar na linha abria as Sessões
+
+- O link de edição não levava `target`, e o servidor mostrava a aba Sessões. Acrescentado na configuração do subprocesso, mais o alias da aba no JS.
+- Causa principal no servidor: para o menu `sessoes` o contexto devolvia só contas ou sessões. Corrigido; staging validado no ecrã (linha Crianças, Cancelar, aba Sessões). Produção por fazer.
+- PR 866 em produção: backup `appgenesis-prod-pre-departamentos-20261214-195217.sql.gz`, healthy, health/login 200, 0 Traceback. Ecrã de produção não validado.
+
+## 2026-12-14 — Contactos: Departamento + Cargo em Multiplicar
+
+- Grilling: bloco único, manual, lista em pares. Servidor: `contactos_view.py` (`quantity__membresia__`). Testes: `tests/test_contactos_multiplicar_v1.py`.
+- Configuração no staging por validar no ecrã; produção por fazer.
+
+## 2026-12-14 — Contactos: Departamento + Cargo em Multiplicar (produção)
+
+- Código: PR 868 (merge `3f2db41e`), deploy prod com backup `appgenesis-prod-pre-multiplicar-20261214-212926.sql.gz`; health 200, login 200, 0 Traceback.
+- Config prod (entidade 1): `membresia` com regra `departamento_cargo` (Multiplicar), Ocupação = Multiplicar em `custom_departamento` e `custom_funcao`.
+- Dados prod: 1 membro com `contactos__departamento`/`contactos__funcao` antes; migrado para `quantity__membresia__departamento_cargo` (1 item). Valores antigos mantidos.
+- Pendente: coluna Departamento na lista (não aparece; ver depuração em `resolveDynamicProcessListColumnsV2`).
+
+
+## 2026-12-15 — Meus dados mostra Departamento e Cargo de Contactos (só leitura)
+
+- Causa: Contactos grava Departamento + Cargo em `quantity__membresia__departamento_cargo` (regra Multiplicar do menu `membresia`). Meus dados só juntava `contactos__*` e não lia esse bloco, por isso o colaborador via vazio.
+- Correção (opção B, sem migração de dados): `meus_dados_membresia_values` em `contactos_view.py` junta os valores dos blocos (ex.: `Crianças, Louvor`) para `custom_departamento` / `custom_funcao` em Meus dados, só de leitura. Gravação continua em Contactos (líder).
+- Testes: `tests/test_dados_departamentais_contactos_v1.py` (2 novos).
+- Modelo: `entity_department_memberships` (entity_id, id; FKs compostas para `entity_members` e `departments`; `role_name`; `is_active`). Um ou mais departamentos por pessoa. Migração `dept_memberships_entity01` copia o bloco `quantity__membresia__departamento_cargo` para linhas; a chave JSON fica (rollback) mas deixa de ser lida/gravada.
+- Regra: só o líder do departamento (vínculo ativo, cargo `Líder`) cria/remove vínculos desse departamento, em Contactos. Meus dados mostra uma linha por departamento, só leitura.
+- Produção: migração a fazer com backup (`appgenesis-prod-pre-*`), contagem antes/depois.
+
+## 2026-12-15 — Disponibilidade mensal e Ligação de escala por departamento (Multiplicar com 4 campos)
+
+- Pedido: cada linha de departamento tem 4 campos (Departamento, Cargo, Disponibilidade mensal, Ligação de escala); Departamento + Cargo não se repetem; tudo por configuração.
+- Configuração (Configuração dos campos, grupo Multiplicar): por campo, **Só leitura** e **Chave única**; **Fonte Contactos** em Meus dados lê as linhas de `entity_department_memberships`. Ordem dos campos = contrato (1.º departamento, 2.º cargo, 3.º disponibilidade, 4.º ligação). Spec: `docs/specs/multiplicar-unificado-v1.md`.
+- Gravação: o colaborador grava Disponibilidade e Ligação em Meus dados (por linha); o líder grava Departamento e Cargo em Contactos (`replace_member_departments` por diferença, mantém os valores das linhas que não mudam). Linha repetida recusada no servidor (`find_duplicate_unique_row_v1`).
+- Correções durante a validação: aba de Meus dados só com campos do grupo (cabeçalho da regra); grupo reaproveita a regra antiga `departamento_cargo` (`resolve_multiply_group_rule_key_v1`); a cópia legada `quantity__membresia__departamento_cargo` deixava de sobrepor a tabela; campos da regra de departamentos que não são Só leitura são editáveis em Contactos (filtrados pelo perfil).
+- Testes: `tests/test_multiplicar_chave_unica_v1.py` (+ os da branch) e CI sem Selenium: 1267 passed; pyflakes `appgenesis/` limpo; `node --check` ok.
+- Staging (utilizadores de teste): colaborador grava por linha; líder vê os 4 campos (2 só leitura), Guardar sem alterações mantém os valores (BD do membro 98 igual), linha repetida recusada com a mensagem; perfil `contactos_lider` passou a ver os 2 campos novos (Objeto, só visualizar).
+- Produção (por fazer, com autorização): deploy; refazer pela UI a configuração de Meus dados e Contactos (criar os 2 campos em Contactos, grupo, Só leitura, Chave única) e o Objeto do perfil do líder. Sem SQL.
+- Risco: mudar o Cargo de uma linha em Contactos desativa a linha e cria outra; Disponibilidade e Ligação dessa linha perdem-se (o colaborador volta a preencher).
+
+## 2026-12-15 — Incidente: gravar a configuração de um menu copiava-a para outra entidade
+
+- **O que aconteceu (produção):** ao gravar a Configuração dos campos de Meus dados (Owner na 1000), a linha `sidebar_menu_settings` id=4 (entidade 2 / Nº 1000, menu Default servido a todas) ficou com a configuração da linha id=103 (entidade 1 / Nº 1001, sombreada). Perderam-se 6 campos servidos à 1001: `custom_dados_departamentais`, `custom_departamento`, `custom_funcao`, `custom_disponibilidade_mensal`, `custom_ligacao_de_escala`, `custom_grupo_dados_de_morada`. O mesmo Guardar terminou com 422 "Campo não encontrado.".
+- **Causa:** leituras de `menu_config` por `menu_key` com `LIMIT 1` (sem entidade nem ordem) e gravações `UPDATE ... WHERE menu_key` (todas as entidades). Com a mesma `menu_key` em duas entidades, a leitura apanhava uma e a gravação escrevia em todas. No staging não aparecia (uma linha por menu).
+- **Dados apagados com autorização:** valor antigo solto `custom_disponibilidade_mensal` do utilizador ID 1 da 1001 (sem departamento). Diff de `entity_members` contra o backup: só essa chave.
+- **Reposição (SQL, autorizada pelo utilizador):** cópia da tabela antes (`~/backups/appgenesis-prod-pre-restauro-meu-perfil-20261215-121025.sql.gz`), `menu_config` das linhas 4 e 103 reposto do backup `appgenesis-prod-pre-c6aac699-20261215-111119.sql.gz` via tabela temporária (byte a byte, md5 igual ao backup, sem mojibake). Antes: linha 4 com 25 campos; depois: 31. Linha 100 (Contactos) não tocada.
+- **Correção (este PR):** `menu_row_entity_id_v1` (normalizers) escolhe a linha servida à entidade ativa (menu Default do owner > linha da entidade > owner > primeira); todas as leituras e gravações de `sidebar_menu_settings` por `menu_key` passam a filtrar `entity_id = :menu_entity_id`. A entidade ativa vem da sessão via middleware (`set_menu_request_entity_id_v1`).
+- **Testes:** `tests/test_menu_config_por_entidade_v1.py` (falha no código antigo, passa com a correção); `test_layout_campo_configuracao_v1` passa a ter `entity_id` na tabela falsa.
+- **Pendente:** depois do deploy, voltar a configurar pela UI o grupo Multiplicar de Meus dados (Departamento, Cargo, Disponibilidade, Ligação; Fonte Contactos; Chave única) e confirmar que a linha 103 não muda.
+- **Risco:** `create_sidebar_menu_setting` ainda procura menu existente por chave ou nome sem entidade (reativação); fica para etapa seguinte.
+
+- **Staging (PR #877):** Owner de teste gravou um campo de Meus dados; só a linha servida (id 4, owner) mudou, a linha 103 ficou igual (md5 antes/depois).
+- **Produção (merge `69aea6e0`):** backup `~/backups/appgenesis-prod-pre-69aea6e0-20261215-123728.sql.gz` (36 CREATE TABLE); antes do deploy as linhas 4 e 103 tinham o md5 do restauro; contentor healthy, `/health`, `/login` e público 200, 0 Tracebacks.
+- **Configuração de Meus dados refeita pela UI (Owner na 1000):** Ocupação Multiplicar em Cargo, Disponibilidade mensal e Ligação de escala; Departamento com grupo dos 4 campos, Fonte Contactos, Só leitura em Departamento e Cargo, Chave única em Departamento e Cargo. Regra `mult_custom_departamento` (`read_only_source` = `contactos_departamentos`, cabeçalho `custom_dados_departamentais`), igual ao staging. Linha 4 continua com 31 campos; linhas 100 e 103 sem alteração. Uma tentativa intermédia (grupo antes de Multiplicar nos outros campos) deu 422 de validação, sem efeito noutras linhas.
+- **Perfis `contactos_lider` e `colaborador` (1001):** Visualizar (`:v`) em `membresia.custom_disponibilidade_mensal` e `membresia.custom_ligacao_de_escala`.
+
+### 2026-12-15 — Bloco Multiplicar segue o recolher do grupo (Contactos, Dados departamentais)
+- **Causa:** o dono do Multiplicar (Departamento) podia estar fora do grupo; o bloco era anexado sem `fieldGroup` e ficava aberto com o chevron fechado. Corrigido em `appendQuantityBlockInGroupV1`: o grupo vem do primeiro campo repetido que pertence a um grupo.
+- **Testes:** `tests/test_multiplicar_grupo_v1.py` (+1, regressão); suíte CI sem Selenium: 1272 passed; pyflakes e `git diff --check` limpos; `node --check` ok.
+- **Staging (`ee615bfa`):** líder em Contactos vê Dados departamentais fechado; linhas Multiplicar ocultas até abrir o chevron.
+- **Produção (`d869c930`):** backup `~/backups/appgenesis-prod-pre-d869c930-20261215-151246.sql.gz` (36 CREATE TABLE); `/health`, `/login` e site 200; contentor healthy; 0 Tracebacks.
+- **PR:** #879 (fix), merge em master `d869c930`.

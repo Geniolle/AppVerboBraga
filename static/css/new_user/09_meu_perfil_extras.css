@@ -161,26 +161,6 @@
   visibility: hidden;
 }
 
-/* Overlay "A gravar..." sobre Dados pessoais durante o POST. */
-#perfil-pessoal-card,
-#dynamic-process-card  {
-  position: relative;
-}
-#perfil-pessoal-card.profile-saving::after {
-  content: "A gravar…";
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: inherit;
-  font-weight: 600;
-  font-size: 1.1rem;
-  color: #3b47a8;
-}
-
 /* Campos repetidos da regra de quantidade: caixas de seleção em grelha (ver process_quantity_fields_manager_v1.js).
    Anula os estilos globais de label/input (uppercase, alinhamento à direita, largura total). */
 .profile-quantity-checklist-v1 {

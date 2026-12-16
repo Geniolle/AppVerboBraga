@@ -37,6 +37,8 @@ class AdminFieldConfig:
     default_all: bool = False
     # Objeto de autorizacao: por campo, dois interruptores (Visualizar e Alterar).
     object_levels: bool = False
+    # Dados do campo montados pelo servidor (ex.: JSON dos processos e campos do editor de regras).
+    source_json: str = ""
 
 
 @dataclass(frozen=True)

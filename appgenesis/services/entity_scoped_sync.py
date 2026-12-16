@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from appgenesis.models import Member, MemberEntity, User
-from appgenesis.models.entity_scoped import EntityMember, EntitySequence, EntityUser
+from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember, EntitySequence, EntityUser
 from appgenesis.models.enums import MemberEntityStatus
 
 
@@ -49,11 +49,15 @@ def next_entity_id(session: Session, entity_id: int, table_name: str) -> int:
         .with_for_update()
     ).scalar_one_or_none()
     if sequence is None:
-        current_max = session.scalar(
-            select(func.max(EntityUser.id)).where(EntityUser.entity_id == entity_id)
-            if table_name == "entity_users"
-            else select(func.max(EntityMember.id)).where(EntityMember.entity_id == entity_id)
-        )
+        if table_name == "entity_users":
+            max_query = select(func.max(EntityUser.id)).where(EntityUser.entity_id == entity_id)
+        elif table_name == "entity_department_memberships":
+            max_query = select(func.max(EntityDepartmentMembership.id)).where(
+                EntityDepartmentMembership.entity_id == entity_id
+            )
+        else:
+            max_query = select(func.max(EntityMember.id)).where(EntityMember.entity_id == entity_id)
+        current_max = session.scalar(max_query)
         sequence = EntitySequence(entity_id=entity_id, table_name=table_name, last_value=int(current_max or 0))
         session.add(sequence)
         session.flush()

@@ -311,7 +311,7 @@ function renderMeuPerfilQuantityGroups() {
           valueTextEl.className = "personal-value";
           valueTextEl.textContent = normalizeProcessFieldType(fieldMeta.fieldType) === "flag"
             ? (isTruthyFlagValue(rawValue) ? "Sim" : "Não")
-            : (rawValue || "-");
+            : (formatIsoDatePtV1(rawValue) || "-");
 
           valueRowEl.appendChild(valueLabelEl);
           valueRowEl.appendChild(valueTextEl);
@@ -375,7 +375,7 @@ function renderMeuPerfilQuantityGroups() {
             controlEl.checked = isTruthyFlagValue(currentValue);
             wrapperEl.appendChild(controlEl);
             const spanEl = document.createElement("span");
-            spanEl.textContent = "Ativo";
+            spanEl.className = "profile-flag-state-v1";
             wrapperEl.appendChild(spanEl);
             fieldContainerEl.appendChild(wrapperEl);
           } else if (fieldType === "list") {
@@ -468,6 +468,39 @@ function getUniqueMultiplyAvailableOptionsV1(fieldMeta, items, index, fieldKey) 
   return (fieldMeta.listOptions || []).filter((optionValue) => !usedElsewhere.has(String(optionValue || "")));
 }
 
+// Multiplicar ligado a um campo de quantidade (docs/specs/multiplicar-campo-quantidade-v1.md): o numero
+// indicado manda no numero de linhas. As linhas escondidas ficam em memoria enquanto se reescreve o numero.
+let linkedMultiplyMemoryV1 = {};
+
+function linkedMultiplyCountV1(rawValue, maxItems) {
+  const parsed = Number.parseInt(String(rawValue || "").trim(), 10);
+  return Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), maxItems) : 0;
+}
+
+function mergeLinkedMultiplyItemsV1(currentItems, memoryItems) {
+  return currentItems.concat((memoryItems || []).slice(currentItems.length));
+}
+
+// Ao escrever no campo de quantidade, refaz os blocos ligados a ele.
+function refreshLinkedMultiplyV1(menuKey, fieldKey) {
+  if (!dynamicProcessEditGridEl || !lastDynamicProcessQuantityRenderArgsV1) {
+    return;
+  }
+  const renderArgs = lastDynamicProcessQuantityRenderArgsV1.slice();
+  const isLinked = normalizeProcessQuantityRules(renderArgs[1] && renderArgs[1].process_quantity_fields)
+    .some((rule) => rule.quantityFieldKey === fieldKey);
+  if (!isLinked) {
+    return;
+  }
+  renderArgs[5] = collectCurrentDynamicProcessQuantityValues(normalizeMenuKey(menuKey));
+  dynamicProcessEditGridEl.querySelectorAll(".dynamic-process-quantity-editor-block").forEach((el) => el.remove());
+  if (dynamicProcessReadOnlyGridEl) {
+    dynamicProcessReadOnlyGridEl.querySelectorAll(".dynamic-process-quantity-group").forEach((el) => el.remove());
+  }
+  renderDynamicProcessQuantityGroups(...renderArgs);
+  relayoutProcessGridV1(dynamicProcessEditGridEl);
+}
+
 function changeDynamicProcessMultiplyCountV1(menuKey, rule, delta, removeIndex = -1) {
   const values = collectCurrentDynamicProcessQuantityValues(normalizeMenuKey(menuKey));
   const items = normalizeProcessQuantityItems(values[rule.key]);
@@ -547,6 +580,7 @@ function applyDynamicProcessRecordMultiplyV1(recordValues, hiddenTargets) {
     return;
   }
   const renderArgs = lastDynamicProcessQuantityRenderArgsV1.slice();
+  linkedMultiplyMemoryV1 = {};
   if (hiddenTargets) {
     renderArgs[6] = hiddenTargets;
   }
@@ -601,12 +635,26 @@ function appendQuantityBlockInGroupV1(gridEl, blockEl, rule, optionMetaByKey) {
   if (ownerMeta.objectReadonly) {
     blockEl.classList.add("process-field-object-readonly-v1");
   }
-  const groupKey = String(ownerMeta.fieldGroup || "");
+  // Grupo vem do primeiro campo repetido que pertence a um grupo (o dono pode estar fora dele).
+  const groupMeta = rule.repeatedFieldKeys
+    .map((key) => optionMetaByKey.get(key) || {})
+    .find((meta) => meta.fieldGroup) || ownerMeta;
+  const groupKey = String(groupMeta.fieldGroup || "");
   const members = groupKey
     ? Array.from(gridEl.children).filter((el) => el.dataset.fieldGroup === groupKey)
     : [];
   if (!members.length) {
+    // Os campos do dono estao todos no bloco (repetidos): o bloco leva o grupo para o titulo aparecer.
+    if (groupKey) {
+      blockEl.dataset.fieldGroup = groupKey;
+      blockEl.dataset.fieldGroupLabel = (optionMetaByKey.get(groupKey) || {}).label || groupKey;
+    }
     gridEl.appendChild(blockEl);
+    // Estado sempre no fim: o bloco novo vai antes dele.
+    const stateFieldEl = gridEl.querySelector(":scope > [data-state-field-v1]");
+    if (stateFieldEl) {
+      gridEl.appendChild(stateFieldEl);
+    }
     return;
   }
   blockEl.dataset.fieldGroup = groupKey;
@@ -673,9 +721,20 @@ function renderDynamicProcessQuantityGroups(
 
   rulesForSection.forEach((rule) => {
     const isMultiplyRule = rule.mode === "multiply";
-    const existingItems = normalizeProcessQuantityItems(nextQuantityValuesByRule[rule.key]);
+    let existingItems = normalizeProcessQuantityItems(nextQuantityValuesByRule[rule.key]);
+    const isLinkedRule = isMultiplyRule && optionMetaByKey.has(rule.quantityFieldKey);
     let desiredCount = 0;
-    if (isMultiplyRule) {
+    if (isLinkedRule) {
+      existingItems = mergeLinkedMultiplyItemsV1(existingItems, linkedMultiplyMemoryV1[rule.key]);
+      linkedMultiplyMemoryV1[rule.key] = existingItems;
+      const quantityControlEl = dynamicProcessEditFormEl
+        ? dynamicProcessEditFormEl.querySelector(`[name="process_field__${rule.quantityFieldKey}"]`)
+        : null;
+      desiredCount = linkedMultiplyCountV1(
+        quantityControlEl ? quantityControlEl.value : processValuesByField[rule.quantityFieldKey],
+        rule.maxItems
+      );
+    } else if (isMultiplyRule) {
       desiredCount = Math.min(existingItems.length, getMultiplyMaxItemsV1(rule, setting));
     } else {
       const sourceValueRaw = Number.parseInt(String(processValuesByField[rule.quantityFieldKey] || "").trim(), 10);
@@ -735,7 +794,7 @@ function renderDynamicProcessQuantityGroups(
             valueTextEl.className = "personal-value";
             valueTextEl.textContent = normalizeProcessFieldType(fieldMeta.fieldType) === "flag"
               ? (isTruthyFlagValue(rawValue) ? "Sim" : "Não")
-              : (rawValue || "-");
+              : (formatIsoDatePtV1(rawValue) || "-");
 
             valueRowEl.appendChild(valueLabelEl);
             valueRowEl.appendChild(valueTextEl);
@@ -788,6 +847,10 @@ function renderDynamicProcessQuantityGroups(
 
           const itemGridEl = document.createElement("div");
           itemGridEl.className = "grid settings-general-grid";
+          // Campos do mesmo item lado a lado (ex.: Departamento e Cargo).
+          if (rule.repeatedFieldKeys.length > 1) {
+            itemGridEl.style.gridTemplateColumns = `repeat(${rule.repeatedFieldKeys.length}, minmax(0, 1fr))`;
+          }
 
           rule.repeatedFieldKeys.forEach((fieldKey) => {
             const fieldMeta = optionMetaByKey.get(fieldKey) || {};
@@ -804,7 +867,11 @@ function renderDynamicProcessQuantityGroups(
             labelEl.textContent = fieldMeta.isRequired ? `${fieldMeta.label || fieldKey} *` : (fieldMeta.label || fieldKey);
             fieldContainerEl.appendChild(labelEl);
 
-            if (fieldType === "flag") {
+            if ((rule.readOnlyFields || []).includes(fieldKey)) {
+              fieldContainerEl.appendChild(
+                buildDynamicProcessQuantityReadonlyControlV2(inputId, rule.key, index, fieldKey, currentValue)
+              );
+            } else if (fieldType === "flag") {
               const wrapperEl = document.createElement("label");
               wrapperEl.className = "profile-custom-flag-control";
 
@@ -819,7 +886,7 @@ function renderDynamicProcessQuantityGroups(
               inputEl.setAttribute("data-process-quantity-field-key", fieldKey);
 
               const textEl = document.createElement("span");
-              textEl.textContent = "Ativo";
+              textEl.className = "profile-flag-state-v1";
 
               wrapperEl.appendChild(inputEl);
               wrapperEl.appendChild(textEl);
@@ -883,7 +950,7 @@ function renderDynamicProcessQuantityGroups(
             itemGridEl.appendChild(fieldContainerEl);
           });
 
-          if (isMultiplyRule) {
+          if (isMultiplyRule && !isLinkedRule) {
             // Campo a esquerda, botao - a direita do proprio item (alinhado na base do campo).
             const itemRowEl = document.createElement("div");
             itemRowEl.className = "dynamic-process-quantity-item-row-v1";
@@ -905,7 +972,7 @@ function renderDynamicProcessQuantityGroups(
       }
 
       // Opcoes unicas sem opcao restante: o + some (nao fica desabilitado).
-      if (isMultiplyRule && !(rule.unique && nextItems.length >= getMultiplyMaxItemsV1(rule, setting))) {
+      if (isMultiplyRule && !isLinkedRule && !(rule.unique && nextItems.length >= getMultiplyMaxItemsV1(rule, setting))) {
         editBlockEl.appendChild(buildDynamicProcessMultiplyToolbarV1(cleanMenuKey, rule, nextItems.length));
       }
 
@@ -913,6 +980,25 @@ function renderDynamicProcessQuantityGroups(
     }
   });
 
+  // Bloco sem campos do dono no grid: o titulo do grupo so existe depois de applyProcessFieldGroupsV1.
+  [dynamicProcessEditGridEl, dynamicProcessReadOnlyGridEl].forEach((gridEl) => {
+    if (!gridEl || typeof applyProcessFieldGroupsV1 !== "function") {
+      return;
+    }
+    const children = Array.from(gridEl.children);
+    const hasOrphanGroup = children.some(
+      (el) => el.dataset.fieldGroup && !children.some((bar) => bar.dataset.fieldGroupBar === el.dataset.fieldGroup)
+    );
+    if (hasOrphanGroup) {
+      applyProcessFieldGroupsV1(gridEl);
+      // Estado fica sempre no fim do formulario (o bloco acabado de criar nao o pode empurrar).
+      const stateFieldEl = gridEl.querySelector(":scope > [data-state-field-v1]");
+      if (stateFieldEl) {
+        gridEl.appendChild(stateFieldEl);
+      }
+      relayoutProcessGridV1(gridEl);
+    }
+  });
   syncDynamicProcessQuantityHiddenInputs(cleanMenuKey, nextQuantityValuesByRule);
 }
 
@@ -943,4 +1029,23 @@ function collectCurrentDynamicProcessValues(menuKey) {
   });
 
   return baseValues;
+}
+
+//###################################################################################
+// (V2) CAMPO SO LEITURA DO GRUPO MULTIPLICAR (Configuracao dos campos > Só leitura)
+//###################################################################################
+// Mostra o valor (ex.: disponibilidade e ligacao de escala da propria pessoa em Contactos) sem permitir editar.
+function buildDynamicProcessQuantityReadonlyControlV2(inputId, ruleKey, index, fieldKey, currentValue) {
+  const inputEl = document.createElement("input");
+  inputEl.id = inputId;
+  inputEl.type = "text";
+  inputEl.className = "readonly-field";
+  inputEl.readOnly = true;
+  inputEl.tabIndex = -1;
+  inputEl.value = currentValue;
+  inputEl.defaultValue = currentValue;
+  inputEl.setAttribute("data-process-quantity-rule-key", ruleKey);
+  inputEl.setAttribute("data-process-quantity-index", String(index));
+  inputEl.setAttribute("data-process-quantity-field-key", fieldKey);
+  return inputEl;
 }

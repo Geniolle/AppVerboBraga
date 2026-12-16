@@ -10,7 +10,7 @@
   //###################################################################################
 
   const ROOT_SELECTOR = "[data-process-additional-fields-manager-v3]";
-  const SUPPORTED_TYPES = new Set(["text", "nome", "longtext", "number", "email", "phone", "date", "time", "flag", "header", "group", "list"]);
+  const SUPPORTED_TYPES = new Set(["text", "nome", "longtext", "number", "email", "phone", "date", "time", "flag", "header", "group", "list", "createdby", "createdat"]);
   const BUTTON_STYLES_V3 = new Set(["checkbox", "radio", "toggle", "segmented", "confirm"]);
   const DEFAULT_BUTTON_STYLE_V3 = "toggle";
   const LIST_BUTTON_STYLES_V3 = new Set(["radio", "segmented", "confirm"]);
@@ -38,7 +38,9 @@
     flag: "Sim/Nao",
     header: "Cabecalho",
     group: "Grupo",
-    list: "Lista"
+    list: "Lista",
+    createdby: "Criado por (automático)",
+    createdat: "Criado em (automático)"
   };
 
   //###################################################################################
@@ -63,7 +65,7 @@
       .replace(/[\u0300-\u036f]/g, "");
   }
 
-  function normalizeFieldType_v3(value) {
+  function normalizeFieldType_v4(value) {
     const cleanType = normalizeLookup_v3(value).replace(/_/g, "-");
 
     if (SUPPORTED_TYPES.has(cleanType)) {
@@ -91,7 +93,7 @@
   }
 
   function getFieldGroup_v3(fieldType) {
-    const cleanType = normalizeFieldType_v3(fieldType);
+    const cleanType = normalizeFieldType_v4(fieldType);
     return cleanType === "header" || cleanType === "group" ? cleanType : "field";
   }
 
@@ -116,9 +118,9 @@
     return clean === "active_sessions" || clean === "automatic_sessions";
   }
 
-  function normalizeListSourceType_v3(value) {
+  function normalizeListSourceType_v4(value) {
     const clean = normalizeLookup_v3(value);
-    if (clean === "automatic" || clean === "field_list" || clean === "active_menus" || clean === "active_sessions" || clean === "automatic_sessions" || clean === "active_departments" || clean === "profile_menu_tabs") return clean;
+    if (clean === "automatic" || clean === "field_list" || clean === "active_menus" || clean === "active_sessions" || clean === "automatic_sessions" || clean === "active_departments" || clean === "user_departments" || clean === "department_members" || clean === "profile_menu_tabs") return clean;
     return "manual";
   }
 
@@ -343,11 +345,11 @@
   }
 
   function getListSourceSummary_v3(root, item) {
-    if (normalizeFieldType_v3(item.fieldType) !== "list") {
+    if (normalizeFieldType_v4(item.fieldType) !== "list") {
       return "-";
     }
 
-    const listSourceType = normalizeListSourceType_v3(item.listSourceType);
+    const listSourceType = normalizeListSourceType_v4(item.listSourceType);
 
     if (listSourceType === "active_menus") {
       return "Menus ativos";
@@ -363,6 +365,14 @@
 
     if (listSourceType === "active_departments") {
       return "Departamentos ativos";
+    }
+
+    if (listSourceType === "user_departments") {
+      return "Departamentos do utilizador";
+    }
+
+    if (listSourceType === "department_members") {
+      return "Pessoas do mesmo departamento";
     }
 
     if (listSourceType === "profile_menu_tabs") {
@@ -404,7 +414,7 @@
     const editor = getEditorRoot_v3(root);
 
     // Fonte "Sessoes ativas" usa Sessao/Menu proprios (refreshSessionSource_v3), com os valores gravados.
-    if (isSessionListSource_v3(normalizeListSourceType_v3(getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")))) {
+    if (isSessionListSource_v3(normalizeListSourceType_v4(getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")))) {
       refreshSessionSource_v3(root, selectedValues || {
         processKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-process-key]"),
         sectionKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-section-key]")
@@ -463,7 +473,7 @@
     }
 
     if (fieldSelect && typeof resolver.getProcessSourceFieldOptions_v1 === "function") {
-      const currentListSourceType = normalizeListSourceType_v3(
+      const currentListSourceType = normalizeListSourceType_v4(
         getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
       );
       let rawFieldOptions = resolver
@@ -578,7 +588,7 @@
     const items = [];
 
     for (let index = 0; index < rowsCount; index += 1) {
-      const fieldType = normalizeFieldType_v3(types[index] || "text");
+      const fieldType = normalizeFieldType_v4(types[index] || "text");
       const key = normalizeFieldKey_v3(keys[index] || labels[index] || "");
 
       if (!key && !labels[index]) {
@@ -589,7 +599,7 @@
       const automaticSourceSectionKey = normalizeLookup_v3(automaticSourceSectionKeys[index]);
       const automaticSourceFieldKey = normalizeLookup_v3(automaticSourceFieldKeys[index]);
       const listSourceType = fieldType === "list"
-        ? normalizeListSourceType_v3(
+        ? normalizeListSourceType_v4(
             listSourceTypes[index] ||
             (automaticSourceProcessKey || automaticSourceSectionKey || automaticSourceFieldKey
               ? "automatic"
@@ -737,7 +747,7 @@
     const explicitRawKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-key]")).trim()
       || toSafeString_v3(editingItem && editingItem.key).trim();
     const rawKey = explicitRawKey || label;
-    const selectedType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const selectedType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     const selectedStyle = selectedType === "flag" || selectedType === "list"
       ? normalizeButtonStyle_v3(getInputValue_v3(editor, "[data-additional-field-editor-button-style]"))
       : "";
@@ -746,7 +756,7 @@
       ? selectedStyle
       : (selectedType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(selectedStyle) ? selectedStyle : "");
     const key = normalizeFieldKey_v3(rawKey);
-    const listSourceType = normalizeListSourceType_v3(
+    const listSourceType = normalizeListSourceType_v4(
       getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
     );
     const manualItemsRaw = toSafeString_v3(
@@ -920,11 +930,11 @@
       return { valid: false, message: "Informe a chave do campo." };
     }
 
-    if (item.fieldType === "list" && normalizeListSourceType_v3(item.listSourceType) === "manual" && !item.manualListItemsCsv && !item.manualListKey) {
+    if (item.fieldType === "list" && normalizeListSourceType_v4(item.listSourceType) === "manual" && !item.manualListItemsCsv && !item.manualListKey) {
       return { valid: false, message: "Selecione o Nome da Lista ou informe pelo menos uma opção da lista manual." };
     }
 
-    if (item.fieldType === "list" && normalizeListSourceType_v3(item.listSourceType) === "automatic") {
+    if (item.fieldType === "list" && normalizeListSourceType_v4(item.listSourceType) === "automatic") {
       if (!item.automaticSourceProcessKey) {
         return { valid: false, message: "Selecione o processo de origem da lista." };
       }
@@ -936,7 +946,7 @@
       }
     }
 
-    if (item.fieldType === "list" && normalizeListSourceType_v3(item.listSourceType) === "field_list") {
+    if (item.fieldType === "list" && normalizeListSourceType_v4(item.listSourceType) === "field_list") {
       if (!item.automaticSourceProcessKey) {
         return { valid: false, message: "Selecione o processo de origem do campo de lista." };
       }
@@ -967,7 +977,7 @@
 
   function applyDefaultSizeForType_v3(root) {
     const editor = getEditorRoot_v3(root);
-    const fieldType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const fieldType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     if (DEFAULT_SIZE_BY_TYPE_V3[fieldType]) {
       setInputValue_v3(editor, "[data-additional-field-editor-size]", DEFAULT_SIZE_BY_TYPE_V3[fieldType]);
     }
@@ -1147,7 +1157,7 @@
       }
 
       const editor = getSourceScope_v3(root);
-      const sourceType = normalizeListSourceType_v3(
+      const sourceType = normalizeListSourceType_v4(
         getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
       );
       if (!isSessionListSource_v3(sourceType)) {
@@ -1184,10 +1194,10 @@
 
   function updateEditorVisibility_v3(root) {
     const editor = getEditorRoot_v3(root);
-    const selectedType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const selectedType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     const selectedStyle = normalizeButtonStyle_v3(getInputValue_v3(editor, "[data-additional-field-editor-button-style]"));
     const fieldType = effectiveFieldType_v3(selectedType, selectedStyle);
-    const listSourceType = normalizeListSourceType_v3(
+    const listSourceType = normalizeListSourceType_v4(
       getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
     );
     const sizeWrap = editor.querySelector("[data-additional-field-size-wrap]");
@@ -1224,7 +1234,7 @@
         resetManual: true,
         resetAutomatic: false
       });
-    } else if (listSourceType === "active_menus" || listSourceType === "active_departments" || listSourceType === "profile_menu_tabs") {
+    } else if (listSourceType === "active_menus" || listSourceType === "active_departments" || listSourceType === "user_departments" || listSourceType === "department_members" || listSourceType === "profile_menu_tabs") {
       resetListSourceFields_v3(root, {
         resetSourceType: false,
         resetManual: true,
@@ -1458,8 +1468,8 @@
     hiddenContainer.innerHTML = "";
 
     context.items.forEach((item) => {
-      const fieldType = normalizeFieldType_v3(item.fieldType);
-      const listSourceType = normalizeListSourceType_v3(item.listSourceType);
+      const fieldType = normalizeFieldType_v4(item.fieldType);
+      const listSourceType = normalizeListSourceType_v4(item.listSourceType);
       const manualListKey = normalizeListKey_v3(item.manualListKey || item.listKey);
       const manualItemsCsv = fieldType === "list" && listSourceType === "manual"
         ? toSafeString_v3(item.manualListItemsCsv || (item.manualListItems && item.manualListItems.length ? item.manualListItems.join(", ") : "")).trim()
@@ -1518,9 +1528,9 @@
   function hasEditorDraft_v4(root, manager) {
     const editor = getEditorRoot_v3(root);
     const label = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-label]")).trim();
-    const fieldType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const fieldType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     const size = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-size]")).trim();
-    const listSourceType = normalizeListSourceType_v3(
+    const listSourceType = normalizeListSourceType_v4(
       getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
     );
     const listKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-manual-items]")).trim();

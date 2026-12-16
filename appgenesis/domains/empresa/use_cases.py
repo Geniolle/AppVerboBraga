@@ -8,11 +8,16 @@ from appgenesis.domains.empresa.permissions import authorize_empresa_edit
 from appgenesis.domains.empresa.schemas import EmpresaProfileFormInput
 from appgenesis.models import Entity
 from appgenesis.services.entities import (
+    ENTITY_REQUIRED_FIELD_LABELS_V1,
     apply_entity_form_data_v1,
     clean_entity_form_data_v1,
     get_duplicate_entity_name_id_v1,
     save_entity_logo_upload,
-    validate_entity_required_fields_v1,
+)
+from appgenesis.services.dados_organizativos import (
+    grupo_visivel_v1,
+    load_dados_empresa_config_v1,
+    save_dados_organizativos_v1,
 )
 from appgenesis.services.page import build_users_new_url
 from appgenesis.services.session import get_current_user, get_session_entity_id
@@ -33,22 +38,6 @@ def execute_update_empresa_profile(
 
     parsed_entity_id = int(clean_entity_id)
 
-    entity_form_data, _ = clean_entity_form_data_v1(
-        name=form.name,
-        acronym=form.acronym,
-        tax_id=form.tax_id,
-        email=form.email,
-        responsible_name=form.responsible_name,
-        door_number=form.door_number,
-        address=form.address,
-        city=form.city,
-        freguesia=form.freguesia,
-        postal_code=form.postal_code,
-        country=form.country,
-        phone=form.phone,
-        description=form.description,
-    )
-
     current_user = get_current_user(request, session)
     if current_user is None:
         return RedirectOutcome(url="/login?error=Efetue login para continuar.", status_code=302)
@@ -64,7 +53,38 @@ def execute_update_empresa_profile(
     if entity is None:
         return _empresa_error_redirect("Entidade não encontrada.")
 
-    required_field_labels = validate_entity_required_fields_v1(entity_form_data)
+    dados_config = load_dados_empresa_config_v1(session, resolved_entity_id)
+    form_values = {
+        "name": form.name,
+        "acronym": form.acronym,
+        "tax_id": form.tax_id,
+        "email": form.email,
+        "responsible_name": form.responsible_name,
+        "door_number": form.door_number,
+        "address": form.address,
+        "city": form.city,
+        "freguesia": form.freguesia,
+        "postal_code": form.postal_code,
+        "country": form.country,
+        "phone": form.phone,
+    }
+    # Campo ou bloco oculto nao e enviado: mantem o valor guardado e nao e exigido.
+    ocultos = {
+        campo["chave"]: campo
+        for campo in dados_config["campos"]
+        if not campo["visivel"] or not grupo_visivel_v1(dados_config, campo["grupo"])
+    }
+    for chave in ocultos:
+        if chave in form_values:
+            form_values[chave] = getattr(entity, chave) or ""
+    entity_form_data, _ = clean_entity_form_data_v1(**form_values, description=form.description)
+
+    rotulos = {campo["chave"]: campo["rotulo"] for campo in dados_config["campos"]}
+    required_field_labels = [
+        rotulos.get(chave) or label
+        for chave, label in ENTITY_REQUIRED_FIELD_LABELS_V1
+        if chave not in ocultos and not str(entity_form_data.get(chave) or "").strip()
+    ]
     if required_field_labels:
         return _empresa_error_redirect(
             "Preencha os campos obrigatórios: " + ", ".join(required_field_labels) + "."
@@ -100,6 +120,12 @@ def execute_update_empresa_profile(
         include_profile_scope=False,
         include_description=isinstance(form.description, str),
     )
+
+    # Bloco oculto nao e enviado no formulario: nao altera calendario nem dias guardados.
+    if grupo_visivel_v1(dados_config, "dados_organizativos"):
+        save_dados_organizativos_v1(
+            session, resolved_entity_id, form.dias_de_culto, calendario_ativo=form.calendario_ativo
+        )
 
     try:
         session.commit()

@@ -103,7 +103,7 @@ def env(monkeypatch):
     monkeypatch.setattr(personal, "get_current_user", lambda request, session: {"id": state["user_id"]})
     monkeypatch.setattr(personal, "get_session_entity_id", lambda request: state["entity_id"])
     monkeypatch.setattr(personal, "get_sidebar_menu_settings", lambda session, *a, **k: [MEU_PERFIL_SETTING])
-    client = TestClient(create_app())
+    client = TestClient(create_app(), headers={"Origin": "http://testserver"})
     yield client, factory, state
     engine.dispose()
 

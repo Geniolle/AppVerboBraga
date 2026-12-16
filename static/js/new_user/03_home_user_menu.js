@@ -221,3 +221,16 @@ function setupAbsenceDateRangeValidation(sectionFields, inputsByFieldKey) {
   endDateInputEl.addEventListener("input", syncDateRangeRule);
   syncDateRangeRule();
 }
+
+//###################################################################################
+// (SINO) o popup abre por baixo do sino; abrir/fechar e do atributo popover
+//###################################################################################
+document.getElementById("bell-popup-v1")?.addEventListener("beforetoggle", (event) => {
+  const bellEl = document.querySelector('[popovertarget="bell-popup-v1"]');
+  if (event.newState !== "open" || !bellEl) {
+    return;
+  }
+  const rect = bellEl.getBoundingClientRect();
+  event.target.style.top = `${rect.bottom + 4}px`;
+  event.target.style.right = `${Math.max(16, window.innerWidth - rect.right - 160)}px`;
+});

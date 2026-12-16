@@ -27,7 +27,10 @@ Resumo do projeto e de onde ele corre. Manter esta secção atualizada sempre qu
 |---|---|---|
 | Local (dev) | PC, `docker compose up -d --build` | `docker compose exec web ...` (secção 2) |
 | CI | GitHub Actions (`.github/workflows/ci.yml`): job `test` (pytest sem Selenium, pyflakes, `node --check`) e job `browser` (Postgres vazio, `scripts/ci_seed_browser.py`, Chrome headless) | automático em cada PR |
+| Staging (testes) | servidor **Genesys**, `https://staging.verbodavidabraga.pt`, clone `/opt/appgenesis/staging`, BD própria sem dados pessoais | `sudo docker compose -p appgenesis-staging -f docker-compose.staging.yml ...` |
 | Produção | servidor **Genesys** (abaixo) | `sudo docker compose -f docker-compose.prod.yml ...` |
+
+Fluxo de qualquer alteração: testar em staging → merge → deploy em produção → validar em produção. Detalhe em `docs/operations/production-deploy.md` (secção "Ambiente de testes").
 
 ### 0.4 Servidores (qual aceder)
 
@@ -351,6 +354,12 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 6. Não criar documentos novos para o mesmo assunto; atualizar os existentes.
 7. Mudanças de dados em produção (SQL pontual) devem ser registadas no PR e no roadmap, com contagem antes e depois.
 
+### Tudo o que for configuração é configurável (sem hardcode)
+
+- Qualquer texto, opção, lista, rótulo, visibilidade ou ordem que o admin possa querer mudar vem da configuração (Definições > Menu ou Administrativo), nunca de texto ou lista fixa no código, HTML ou JS.
+- Chaves internas (ex.: `segunda`, `calendario_ativo`) são fixas; rótulos são editáveis. Não se criam opções novas no código para contornar a configuração.
+- Se a funcionalidade exigir um valor fixo, parar e perguntar antes de implementar.
+
 ## 18) Regras globais com spec própria
 
 ### Rodapé de paginação "Mais / Menos"
@@ -362,7 +371,7 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 
 ### Ocupação da linha nos formulários de processo
 
-- Todo formulário de edição de processo (existente ou futuro, Meus dados incluído) distribui os campos pela **Ocupação da linha** da Configuração dos campos: grelha de 12 colunas; Padrão = 3 por linha; Linha N = linha N; cada linha divide a largura pelos campos visíveis dela (2 campos = metade cada).
+- Todo formulário de edição e a visualização de processo (existentes ou futuros, Meus dados incluído) distribuem os campos pela **Ocupação da linha** da Configuração dos campos: grelha de 12 colunas; Padrão = 3 por linha; Linha N = linha N; cada linha divide a largura pelos campos visíveis dela (2 campos = metade cada).
 - Só contam campos visíveis (aba ativa, sem os ocultos por Campos subsequentes). Não fixar `grid-template-columns` de 3 colunas num formulário de processo.
 - Implementação única: `relayoutProcessGridV1` (`static/js/new_user/06_dynamic_process_card.js`). Especificação: `docs/specs/ocupacao-da-linha-v1.md`.
 
@@ -382,6 +391,10 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - Para dividir uma aba em secções (ex.: Dados pessoais), cria-se em Campos adicionais um item do tipo **Grupo (dentro da aba)** e escolhe-se o **Grupo do campo** na Configuração dos campos (vazio = campo solto). Vale para todos os processos e para Meus dados.
 - O formulário mostra uma barra de título com o chevron dos blocos recolhíveis da configuração antes dos campos do grupo, **fechada por defeito** (o utilizador clica no chevron para ver os dados; um campo obrigatório inválido abre o grupo). Recolher só esconde visualmente: os campos continuam no envio, não contam como ocultos e não são apagados pela Limpeza de dados ocultos.
 - O Grupo nunca é campo de dados (não entra em `process_visible_fields`, listas de campos nem regras). Implementação única: `applyProcessFieldGroupsV1` (`static/js/new_user/06_dynamic_process_card.js`). Especificação: `docs/specs/grupos-de-campos-v1.md`.
+
+### Multiplicar ligado a um campo de quantidade
+
+- Opcional, na Ocupação = Multiplicar: o número indicado no campo escolhido manda no número de linhas (sem "+"/"−"). Baixar o número com dados nas linhas a mais é recusado; nunca se apaga sem o utilizador limpar. Especificação: `docs/specs/multiplicar-campo-quantidade-v1.md`.
 
 ### Exibir na lista vem da Configuração dos campos
 
@@ -406,3 +419,7 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - Fechado: seta para baixo. Aberto: seta rodada 180° (para cima).
 - Reutilizar a classe `process-field-layout-chevron-v1` com o SVG `<path d="M6 9l6 6 6-6">` (como em `templates/new_user.html` e `applyProcessFieldGroupsV1`). **Nunca** usar ícone de olho, setas soltas, +/- ou outro ícone para este fim, nem sugerir alternativas.
 - O botão da barra não pode herdar o azul do `button` global: fundo transparente, hover cinza claro e `user-select: none`.
+
+### Pendências no Home e no sino
+
+- A regra de pendência é configuração do processo (Campos Subsequentes → Pendências no Home e no sino); quem recebe sai das permissões sobre o campo que a fecha. Especificação: `docs/specs/pendencias-home-sino-v1.md`.

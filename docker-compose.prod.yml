@@ -2,7 +2,8 @@ version: "3.9"
 
 services:
   db:
-    image: postgres:16-alpine
+    # PostgreSQL 16.16 Alpine, validated with the AppGenesis database on ARM64.
+    image: postgres@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
     container_name: appverbobraga-db-prod
     restart: always
     environment:
@@ -32,6 +33,7 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       PRODUCTION: "true"
+      TRUST_DOCKER_HOST_PROXY: "1"
       AGENDA_OUTPUT_FILE: /app/static/agenda/eventos.json
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-app_igreja}
       APP_SECRET_KEY: ${APP_SECRET_KEY}

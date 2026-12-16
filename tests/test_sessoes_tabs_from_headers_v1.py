@@ -30,6 +30,7 @@ def test_sessoes_tabs_renamed_header_changes_tab_label():
     assert [(t.key, t.label) for t in tabs] == [("sessoes", "Sessão")]
 
 
-def test_sessoes_tabs_fallback_when_no_setting():
+def test_sessoes_tabs_empty_when_no_setting():
+    # Sem fallback no codigo: abas so da configuracao (migracao dadosempresa01 cria as linhas).
     tabs = resolve_process_tabs_v1("sessoes", [])
-    assert [t.key for t in tabs] == ["sessoes", "contas", "departamentos"]
+    assert tabs == []

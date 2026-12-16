@@ -25,6 +25,15 @@
       return;
     }
 
+    // Menu que mudou de sessao: na primeira passagem, a sessao segue o menu gravado (nao o troca).
+    if (!originalOptionsBySelect.has(selectEl)) {
+      const savedEl = Array.from(selectEl.options).find((optionEl) => optionEl.defaultSelected && optionEl.value);
+      const savedGroup = savedEl ? savedEl.getAttribute("data-group") || "" : "";
+      if (savedGroup && Array.from(parentEl.options || []).some((optionEl) => optionEl.value === savedGroup)) {
+        parentEl.value = savedGroup;
+      }
+    }
+
     const parentValue = String(parentEl.value || "");
     const previousValue = String(selectEl.value || "");
     const originals = getOriginalOptionsV1(selectEl);
@@ -50,7 +59,7 @@
 
   // Lista de checkboxes (multi) dependente: mostra as opcoes da aba escolhida; ao mudar de aba
   // (resetChecks) marca todas as visiveis por defeito. O utilizador desmarca o que nao quer.
-  function applyDependentMultiV1(wrapEl, resetChecks) {
+  function applyDependentMultiV2(wrapEl, resetChecks) {
     const formEl = wrapEl.closest("form");
     const parentName = wrapEl.getAttribute("data-depends-on") || "";
     const parentEl = formEl && parentName ? formEl.querySelector('[name="' + parentName + '"]') : null;
@@ -68,7 +77,8 @@
         if (!visible) {
           inputEl.checked = false;
         } else if (resetChecks) {
-          inputEl.checked = true;
+          // "Ocultar abas" (data-default-off) nasce desmarcado; o Objeto nasce todo marcado.
+          inputEl.checked = !wrapEl.hasAttribute("data-default-off");
         }
       });
     });
@@ -86,7 +96,7 @@
 
   function applyAllV1(root) {
     (root || global.document).querySelectorAll("select[data-depends-on]").forEach(applyDependentSelectV1);
-    (root || global.document).querySelectorAll("[data-multi-depends]").forEach((wrapEl) => applyDependentMultiV1(wrapEl, false));
+    (root || global.document).querySelectorAll("[data-multi-depends]").forEach((wrapEl) => applyDependentMultiV2(wrapEl, false));
   }
 
   // Objeto de autorizacao: Alterar so com Visualizar; desligar Visualizar tambem desliga Alterar.
@@ -98,11 +108,18 @@
     }
     const viewEl = rowEl.querySelector("input[data-object-view]");
     const editEl = rowEl.querySelector("input[data-object-edit]");
-    if (target === editEl && editEl.checked && viewEl) {
+    const ownEl = rowEl.querySelector("input[data-object-own]");
+    if (target === ownEl && ownEl.checked && editEl) {
+      editEl.checked = true;
+    }
+    if (editEl && editEl.checked && viewEl && (target === editEl || target === ownEl)) {
       viewEl.checked = true;
     }
     if (target === viewEl && !viewEl.checked && editEl) {
       editEl.checked = false;
+    }
+    if (ownEl && editEl && !editEl.checked) {
+      ownEl.checked = false;
     }
     const wrapEl = rowEl.closest("[data-multi-dropdown]");
     if (wrapEl) {
@@ -126,7 +143,7 @@
       return;
     }
     formEl.querySelectorAll('select[data-depends-on="' + target.name + '"]').forEach(applyDependentSelectV1);
-    formEl.querySelectorAll('[data-multi-depends][data-depends-on="' + target.name + '"]').forEach((wrapEl) => applyDependentMultiV1(wrapEl, true));
+    formEl.querySelectorAll('[data-multi-depends][data-depends-on="' + target.name + '"]').forEach((wrapEl) => applyDependentMultiV2(wrapEl, true));
   });
 
   if (global.document.readyState === "loading") {

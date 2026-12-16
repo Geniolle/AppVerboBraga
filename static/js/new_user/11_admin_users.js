@@ -149,6 +149,7 @@ if (dynamicProcessEditToggleEl) {
     }
     if (dynamicProcessSubmitBtnEl) {
       dynamicProcessSubmitBtnEl.textContent = "Guardar";
+      dynamicProcessSubmitBtnEl.hidden = false;
     }
     if (dynamicProcessEditFormEl) {
       dynamicProcessEditFormEl.reset();
@@ -240,17 +241,30 @@ function setupGeneratedInviteLinkCopy() {
       showButtonFeedback("Sem link");
       return;
     }
+    const copyWithExecCommand = () => {
+      inputEl.removeAttribute("readonly");
+      inputEl.select();
+      const copied = document.execCommand("copy");
+      inputEl.setAttribute("readonly", "readonly");
+      return copied;
+    };
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
         await navigator.clipboard.writeText(copyValue);
-      } else {
-        inputEl.removeAttribute("readonly");
-        inputEl.select();
-        document.execCommand("copy");
-        inputEl.setAttribute("readonly", "readonly");
+      } else if (!copyWithExecCommand()) {
+        throw new Error("execCommand copy failed");
       }
       showButtonFeedback("Copiado");
     } catch (_error) {
+      // Clipboard API pode ser recusada (permissão, contexto); tenta o método antigo antes de desistir.
+      try {
+        if (copyWithExecCommand()) {
+          showButtonFeedback("Copiado");
+          return;
+        }
+      } catch (_fallbackError) {
+        // Sem fallback disponível: cai para "Falhou".
+      }
       showButtonFeedback("Falhou");
     }
   });
@@ -471,3 +485,23 @@ function setupSidebarSectionsEditor() {
 
   refreshActionStates();
 }
+
+//###################################################################################
+// (1) DADOS DA EMPRESA E MORADA: abre o bloco recolhido se um campo obrigatório estiver inválido
+//###################################################################################
+(function () {
+  const empresaForm = document.querySelector("#empresa-card form.profile-edit-form");
+  if (!empresaForm) {
+    return;
+  }
+  empresaForm.addEventListener(
+    "invalid",
+    (event) => {
+      const detailsEl = event.target.closest && event.target.closest("details.entity-company-details-v1, details.entity-morada-details-v1");
+      if (detailsEl) {
+        detailsEl.open = true;
+      }
+    },
+    true
+  );
+})();

@@ -268,7 +268,8 @@
       "#inactive-entities-card": "#recent-entities-card",
       "#admin-account-create-card": "#menu-subprocess-card-active",
       "#settings-menu-edit-card": "#menu-subprocess-card-active",
-      "#admin-sidebar-sections-form-card": "#admin-sidebar-sections-card"
+      "#admin-sidebar-sections-form-card": "#admin-sidebar-sections-card",
+      "#departamentos-form-card": "#departamentos-card"
     };
     return targetAliasMap[cleanTarget] || cleanTarget;
   }

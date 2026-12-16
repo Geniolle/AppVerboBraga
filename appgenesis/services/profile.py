@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User
 from appgenesis.models.entity_scoped import EntityMember
+from appgenesis.services.contactos_view import meus_dados_admin_values
 from appgenesis.services.entity_scoped_sync import resolve_profile_entity_id
 
 PROCESS_SUBSEQUENT_ALLOWED_OPERATORS = {
@@ -113,12 +114,18 @@ def normalize_process_subsequent_operator(raw_value: Any) -> str:
 
 SUBSEQUENT_EFFECT_SHOW = "show"
 SUBSEQUENT_EFFECT_READONLY = "readonly"
+# Regra da funcao: campo oculto quando a condicao se cumpre (sem mostrar/ocultar por omissao).
+SUBSEQUENT_EFFECT_HIDE = "hide"
 
 
 def normalize_subsequent_rule_effect(raw_value: Any) -> str:
-    # Efeito da regra: "show" (mostra o campo quando cumprida) ou "readonly" (campo fica so de leitura).
+    # Efeito da regra: "show" (mostra o campo quando cumprida), "readonly" (so leitura) ou "hide" (oculta quando cumprida).
     clean_value = str(raw_value or "").strip().lower()
-    return SUBSEQUENT_EFFECT_READONLY if clean_value in {"readonly", "so_leitura", "read_only"} else SUBSEQUENT_EFFECT_SHOW
+    if clean_value in {"readonly", "so_leitura", "read_only"}:
+        return SUBSEQUENT_EFFECT_READONLY
+    if clean_value in {"hide", "ocultar"}:
+        return SUBSEQUENT_EFFECT_HIDE
+    return SUBSEQUENT_EFFECT_SHOW
 
 
 def is_readonly_subsequent_rule(raw_rule: Any) -> bool:
@@ -222,6 +229,10 @@ def get_hidden_process_targets_from_rules(
         # Regras do mesmo alvo: basta uma cumprida para o alvo ficar visivel (OR).
         if not any(is_process_subsequent_rule_met(rule, values_by_field) for rule in target_rules):
             hidden_targets.add(target_field)
+    # Regras "ocultar" (funcao): cumpridas, ocultam o campo, mesmo que as de mostrar digam o contrario.
+    for rule in normalize_process_subsequent_rules(raw_rules, SUBSEQUENT_EFFECT_HIDE):
+        if is_process_subsequent_rule_met(rule, values_by_field):
+            hidden_targets.add(str(rule.get("field_key") or "").strip().lower())
     return hidden_targets
 
 
@@ -511,7 +522,7 @@ def serialize_menu_process_records(values: list[dict[str, Any]] | tuple[dict[str
 
 def normalize_process_list_source_type_v1(raw_value: Any) -> str:
     clean_value = str(raw_value or "").strip().lower()
-    if clean_value in {"automatic", "field_list", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "profile_menu_tabs"}:
+    if clean_value in {"automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "user_departments", "department_members", "profile_menu_tabs"}:
         return clean_value
     return "manual"
 
@@ -611,7 +622,16 @@ def resolve_active_tab_options_v1(
         if parse_all_menus_origin_v1(menu_key):
             continue
         tabs = resolve_process_tabs_v1(menu_key, sidebar_menu_settings or [])
+        # Aba de consulta nao e um Cabecalho: nao tem campos e deixaria o Objeto vazio (acesso total).
+        query_keys = {
+            str(tab.get("key") or "")
+            for row in (sidebar_menu_settings or [])
+            if str(row.get("key") or "").strip().lower() == menu_key
+            for tab in (row.get("menu_config") or {}).get("query_tabs") or []
+        }
         for tab in tabs:
+            if tab.key in query_keys:
+                continue
             options.append(
                 {
                     "value": f"{menu_key}:{tab.key}",
@@ -662,7 +682,44 @@ def resolve_auth_object_options_v1(
             if value not in seen:
                 seen.add(value)
                 options.append((value, labels[field_key]))
+        # Estado do registo (Ativo/Inativo) nao e um campo do menu, mas o Objeto tambem o controla.
+        status_key = str(row.get("process_record_status_field_key") or "").strip().lower()
+        if row.get("process_record_state_enabled") and status_key and status_key not in labels:
+            value = f"{menu_key.strip().lower()}.{status_key}"
+            groups.append((value, tab_value))
+            if value not in seen:
+                seen.add(value)
+                options.append((value, "Estado"))
     return options, groups
+
+
+def resolve_auth_hidden_tab_options_v1(
+    sidebar_menu_settings: list[dict[str, Any]] | None,
+    tab_values: list[str],
+) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """O que um perfil pode ocultar num processo, seja qual for o Cabecalho: abas e registos inativos."""
+    from appgenesis.services.access_filter import HIDDEN_INACTIVE_RECORDS_KEY_V1
+    from appgenesis.services.process_tabs import resolve_process_tabs_v1
+
+    options: dict[str, str] = {}
+    groups: list[tuple[str, str]] = []
+    for tab_value in tab_values:
+        menu_key = str(tab_value or "").partition(":")[0].strip().lower()
+        for tab in resolve_process_tabs_v1(menu_key, sidebar_menu_settings or []):
+            section = str(tab.to_dict().get("dynamic_process_section") or "").strip().lower()
+            if not section or section == "__geral__":
+                continue
+            value = f"{menu_key}.{section}"
+            options[value] = tab.label
+            groups.append((value, tab_value))
+        if any(
+            row.get("is_list_process") and str(row.get("key") or "").strip().lower() == menu_key
+            for row in (sidebar_menu_settings or [])
+        ):
+            value = f"{menu_key}.{HIDDEN_INACTIVE_RECORDS_KEY_V1}"
+            options[value] = "Registos inativos"
+            groups.append((value, tab_value))
+    return list(options.items()), groups
 
 
 def resolve_active_session_options_v1(
@@ -1232,6 +1289,9 @@ def resolve_field_list_options_v1(
     menu_process_history_map: dict[str, list[dict[str, Any]]] | None = None,
     current_field_values: dict[str, Any] | None = None,
     department_options: list[dict[str, str]] | None = None,
+    own_record_values: dict[str, Any] | None = None,
+    user_department_options: list[dict[str, str]] | None = None,
+    department_member_options: list[dict[str, Any]] | None = None,
     _visited: frozenset[tuple[str, str]] | None = None,
 ) -> list[dict[str, str]]:
     del active_entity_id
@@ -1313,6 +1373,13 @@ def resolve_field_list_options_v1(
             sidebar_menu_settings=settings,
         )
 
+    if list_source_type == "user_departments":
+        return [dict(option) for option in (user_department_options or [])]
+
+    if list_source_type == "department_members":
+        # Pessoas que servem em departamentos (value = id do membro); cada opcao traz "departments" (ids) para filtrar por linha.
+        return [dict(option) for option in (department_member_options or [])]
+
     if list_source_type == "active_departments":
         return [dict(option) for option in (department_options or [])]
 
@@ -1377,6 +1444,15 @@ def resolve_field_list_options_v1(
                 if clean_value
             ]
         return []
+
+    if list_source_type == "own_record":
+        # Opcao = valor gravado do proprio utilizador no campo indicado (ex.: nome do conjuge). Nunca os registos de outras pessoas.
+        own_key = _normalize_process_list_source_key_v1(
+            field_definition.get("automatic_source_field_key")
+            or field_definition.get("automaticSourceFieldKey")
+        )
+        own_value = str((own_record_values or {}).get(own_key) or "").strip() if own_key else ""
+        return [{"value": own_value, "label": own_value, "status": "active"}] if own_value else []
 
     if list_source_type == "field_list":
         fl_process_key = _normalize_process_list_source_key_v1(
@@ -1613,10 +1689,12 @@ def _overlay_entity_personal_row(session: Session, row: Any, selected_entity_id:
         else None
     )
     if entity_member is None:
-        return SimpleNamespace(**{**row._asdict(), "profile_custom_fields": "{}"})
+        return SimpleNamespace(**{**row._asdict(), "profile_custom_fields": "{}", "entity_id": None, "entity_member_id": None})
     values = row._asdict()
     for field_name in PERSONAL_OVERLAY_FIELDS:
         values[field_name] = getattr(entity_member, field_name)
+    values["entity_id"] = int(entity_member.entity_id)
+    values["entity_member_id"] = int(entity_member.id)
     values["login_email"] = entity_member.email
     values["profile_custom_fields"] = json.dumps(entity_member.profile_custom_fields or {})
     return SimpleNamespace(**values)
@@ -1762,6 +1840,9 @@ def get_user_personal_data(
     if clean_training_outros:
         training_selected.append(f"OUTROS: {clean_training_outros}")
     custom_fields = parse_profile_custom_fields(row.profile_custom_fields)
+    # Campos gravidos pelo administrador em Contactos (contactos__<chave>) aparecem em Meus dados so de leitura.
+    for admin_key, admin_value in meus_dados_admin_values(parse_member_profile_fields(row.profile_custom_fields)).items():
+        custom_fields.setdefault(admin_key, admin_value)
 
     return {
         "full_name": row.full_name or "-",

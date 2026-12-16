@@ -1,0 +1,127 @@
+<section id="home-summary-card" class="card home-cards-v1" data-menu-scope="home" {% if initial_menu != 'home' %}style="display: none;"{% endif %}>
+  {% if not support_is_owner and support_entity_unread_count %}
+  <div class="support-home-alert" role="status">
+    <h2>Novidades do suporte</h2>
+    <p>{{ support_entity_unread_count }} solicitação(ões) com resposta nova.</p>
+    <ul>
+      {% for ticket in support_tickets if ticket.entity_unread %}
+      <li><a href="/users/new?menu=servicos_e_suporte&amp;support_ticket={{ ticket.id }}#suporte-discussao-card">{{ ticket.subject }}</a> ({{ ticket.status_label }})</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {# Um card por processo com pendências; o resumo só para quem vê o Administrativo. #}
+  {% from "macros/sidebar_icons.html" import sidebar_icon %}
+  {% if pending_blocks|default([]) or support_home_menu|default(none) %}
+  <div class="home-process-grid-v1">
+    {% for block in pending_blocks|default([]) %}
+    {% set total = block.rows|length %}
+    {% set latest = block.rows[0] %}
+    <article class="home-process-card-v1">
+      <header class="home-process-head-v1">
+        <span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.menu_key) }}</span>
+        <span class="home-process-pill-v1">Por resolver</span>
+      </header>
+      <p class="home-process-count-v1">{{ total }}</p>
+      <h2>{{ block.label }}</h2>
+      <p class="home-process-last-v1">Última: {{ latest.cells[:3]|join(" · ") }}</p>
+      {% if total == 1 %}
+      <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu={{ block.menu_key|urlencode }}&amp;dynamic_process_section={{ latest.section_key|urlencode }}&amp;open_record={{ latest.record_id|urlencode }}#dynamic-process-card">Abrir →</a></div>
+      {% else %}
+      <details class="home-process-more-v1">
+        <summary>
+          <span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg></span>
+          Ver as {{ total }} pendências
+        </summary>
+        <table id="home-pending-{{ block.menu_key }}-table" class="home-process-list-v1">
+          <tbody>
+            {% for row in block.rows %}
+            <tr>
+              <td>
+                <strong>{{ row.cells[:3]|join(" · ") }}</strong>
+                <span>{% for cell in row.cells[3:] if cell != "-" %}{{ cell }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+              </td>
+              <td><a class="action-btn" href="/users/new?menu={{ block.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Abrir</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div id="home-pending-{{ block.menu_key }}-limiter" class="table-limiter"></div>
+      </details>
+      {% endif %}
+    </article>
+    {% endfor %}
+    {% if support_home_menu|default(none) %}
+    {% set open_tickets = support_open_total|default(0) %}
+    <article class="home-process-card-v1">
+      <header class="home-process-head-v1">
+        <span class="home-process-icon-v1" aria-hidden="true">{% if support_home_menu.icon_key %}{{ sidebar_icon_custom_svg(support_home_menu.icon_key) }}{% else %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/></svg>{% endif %}</span>
+        {% if support_is_owner and support_owner_unread_count %}<span class="home-process-pill-v1">Por responder</span>
+        {% elif not support_is_owner and support_entity_unread_count %}<span class="home-process-pill-v1">Resposta nova</span>{% endif %}
+      </header>
+      <p class="home-process-count-v1">{{ open_tickets }}</p>
+      <h2>{{ support_home_menu.label }}</h2>
+      {% if support_is_owner %}
+      <p class="home-process-last-v1">Tickets em aberto</p>
+      <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu=servicos_e_suporte#suporte-card">Ver tickets →</a></div>
+      {% else %}
+      <p class="home-process-last-v1">{% if support_active_tickets %}Última: {{ support_active_tickets[0].subject }} · {{ support_active_tickets[0].status_label }}{% else %}Sem pedidos em aberto{% endif %}</p>
+      <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu=servicos_e_suporte&amp;support_new=1#suporte-card">Abrir ticket +</a></div>
+      {% endif %}
+    </article>
+    {% endif %}
+  </div>
+  {% elif not show_system_summary %}
+  <div class="home-process-card-v1"><p class="home-process-empty-v1">Sem pendências.</p></div>
+  {% endif %}
+  {% if show_system_summary %}
+  <div class="home-process-card-v1">
+    <div class="home-summary-head">
+      <h2>Resumo geral do sistema</h2>
+      <p>Visão padrão com indicadores de entidades e utilizadores por perfil global.</p>
+    </div>
+    <div class="home-kpis">
+      {% if support_is_owner %}
+      <div class="home-kpi">
+        <p class="home-kpi-label">Tickets em aberto</p>
+        <p class="home-kpi-value">{{ support_open_total }}</p>
+      </div>
+      <div class="home-kpi">
+        <p class="home-kpi-label">Tickets fechados</p>
+        <p class="home-kpi-value">{{ support_closed_total }}</p>
+      </div>
+      {% endif %}
+      <div class="home-kpi">
+        <p class="home-kpi-label">Entidades totais</p>
+        <p class="home-kpi-value">{{ dashboard_data.totals.entities }}</p>
+      </div>
+      <div class="home-kpi">
+        <p class="home-kpi-label">Entidades ativas</p>
+        <p class="home-kpi-value">{{ dashboard_data.totals.active_entities }}</p>
+      </div>
+      <div class="home-kpi">
+        <p class="home-kpi-label">Entidades inativas</p>
+        <p class="home-kpi-value">{{ dashboard_data.totals.inactive_entities }}</p>
+      </div>
+      <div class="home-kpi">
+        <p class="home-kpi-label">Utilizadores totais</p>
+        <p class="home-kpi-value">{{ dashboard_data.totals.users }}</p>
+      </div>
+    </div>
+    <div class="home-chart-grid">
+      <div class="home-chart-box">
+        <h3>Quantidade de entidades ativas e inativas</h3>
+        <div class="home-chart-wrap">
+          <canvas id="home-entities-chart" aria-label="Grafico de entidades ativas e inativas"></canvas>
+        </div>
+      </div>
+      <div class="home-chart-box">
+        <h3>Quantidade de utilizadores por perfil</h3>
+        <div class="home-chart-wrap">
+          <canvas id="home-profiles-chart" aria-label="Grafico de utilizadores por perfil"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</section>

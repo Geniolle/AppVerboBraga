@@ -24,6 +24,41 @@ ssh -i <caminho-da-chave> -o BatchMode=yes ubuntu@141.147.76.187
 4. Confirmar `healthy` e `GET /health` = 200.
 5. Estáticos: CSS, JS e imagens do código vêm da imagem, por isso o deploy atualiza-os sem `docker cp`. Só os dados escritos pela app ficam em volumes: `app_entities_prod` (`/app/static/entities`), `app_profile_photos_prod` (`/app/static/profile_photos`) e `app_agenda_prod` (`/app/static/agenda`). O volume antigo `app_static_prod` foi removido em 2026-11-28 (cópia em `~/backups/static-prod-volume-final-*.tgz`).
 
+## Ambiente de testes (staging)
+
+Fluxo obrigatório de qualquer alteração: **testar em staging → merge → deploy em produção → validar em produção**.
+
+- **Endereço**: `https://staging.verbodavidabraga.pt` (registo DNS A `staging` → `141.147.76.187`; nginx `/etc/nginx/sites-enabled/appgenesis-staging`, certificado Certbot próprio, `X-Robots-Tag: noindex`).
+- **Servidor**: o mesmo Genesys, clone próprio em `/opt/appgenesis/staging` com `.env` próprio (sem SMTP, WhatsApp, OAuth nem OpenAI: nada sai para fora; `APP_SECRET_KEY` e `ADMIN_LOGIN_PASSWORD` próprios).
+- **Compose**: `docker-compose.staging.yml`, **sempre** com `-p appgenesis-staging`: contentores `appverbobraga-web-stg` (porta `127.0.0.1:8001`) e `appverbobraga-db-stg`, imagem `appgenesis-web-stg`, volumes `*_stg`, rede própria, sem umami. Nunca correr o `docker-compose.prod.yml` a partir do clone de staging (os nomes dos contentores colidem com a produção).
+- **Dados**: cópia da estrutura da produção (configuração dos menus e campos, sessões, departamentos, perfis de autorização, entidades) sem dados pessoais nem transacionais. Pessoas só de teste (emails `.invalid`); credenciais em `/home/ubuntu/.appgenesis-staging-test-users` (`chmod 600`), nunca no Git nem no chat.
+- O tracker do umami só conta os domínios de produção (`data-domains`), por isso o staging não entra nas estatísticas.
+
+### Deploy de um ramo em staging
+
+```bash
+cd /opt/appgenesis/staging && git fetch origin && git checkout -B stg origin/<ramo>
+sudo docker compose -p appgenesis-staging -f docker-compose.staging.yml build -q web
+sudo docker compose -p appgenesis-staging -f docker-compose.staging.yml up -d web
+curl -s localhost:8001/health
+```
+
+Um ramo com migration Alembic faz upgrade da BD de staging. Para voltar ao `master` depois, fazer downgrade ou refrescar a BD a partir da produção.
+
+### Refrescar a BD de staging a partir da produção
+
+Restaurar o dump da produção na BD de staging e correr de novo a limpeza (apagar pessoas reais, registos transacionais e músicas; manter `sidebar_menu_settings`, entidades, departamentos, `entity_menu_data`, `entity_sequences` e perfis de autorização) e a criação dos utilizadores de teste. Apagar o dump no fim.
+
+### Remover o staging
+
+```bash
+cd /opt/appgenesis/staging && sudo docker compose -p appgenesis-staging -f docker-compose.staging.yml down -v
+sudo docker image rm appgenesis-web-stg:latest
+sudo rm /etc/nginx/sites-enabled/appgenesis-staging && sudo nginx -t && sudo systemctl reload nginx
+sudo certbot delete --cert-name staging.verbodavidabraga.pt
+sudo rm -rf /opt/appgenesis/staging /home/ubuntu/.appgenesis-staging-test-users
+```
+
 ## Backup diário automático
 
 - Timer systemd `appgenesis-backup-diario.timer` corre todos os dias às 03:00 (Europe/Lisbon; o servidor está em UTC). `Persistent=true` corre o backup em falta se o servidor esteve desligado.
@@ -42,6 +77,20 @@ sudo systemctl daemon-reload && sudo systemctl enable --now appgenesis-backup-di
 - Verificar: `systemctl list-timers appgenesis-backup-diario.timer` e `journalctl -u appgenesis-backup-diario.service -n 20`.
 - Correr já: `sudo systemctl start appgenesis-backup-diario.service`.
 - Restaurar (destrutivo): fazer antes um backup do estado atual, parar `web`, recriar `app_igreja` vazia e depois `zcat <ficheiro>.sql.gz | sudo docker exec -i appverbobraga-db-prod psql -U appgenesis -d app_igreja`. O dump é SQL simples, sem `DROP`, por isso não restaura por cima de uma BD com tabelas.
+
+### Backup auxiliar local
+
+O timer `appgenesis-backup-auxiliary.timer` corre às 03:20 (Europe/Lisbon). O script guarda o dump do Umami e os arquivos dos volumes `app_entities_prod`, `app_profile_photos_prod` e `app_agenda_prod` em `/home/ubuntu/backups/auxiliary`, com acesso privado e retenção de 30 dias. A unidade envia os pacotes para o prefixo `auxiliar/` do bucket privado `appgenesis-backups`, pela identidade do Genesys. Verifica o checksum de cada envio e mantém os 30 objetos auxiliares mais recentes. A execução seguinte volta a tentar enviar cópias locais em falta se o envio falhar. Fora da unidade, defina `OCI_AUX_BUCKET` apenas quando quiser enviar os backups. Os volumes são lidos sem parar a aplicação. Se o `tar` detetar alterações durante a leitura, a execução falha e o pacote incompleto é descartado.
+
+```bash
+sudo install -m 0644 /opt/appgenesis/app/scripts/operations/systemd/appgenesis-backup-auxiliary.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start appgenesis-backup-auxiliary.service
+sudo systemctl enable --now appgenesis-backup-auxiliary.timer
+systemctl list-timers appgenesis-backup-auxiliary.timer
+```
+
+Para verificar uma cópia, extraia o pacote num diretório privado e execute `sha256sum -c SHA256SUMS`. Use `pg_restore --exit-on-error --no-owner --no-acl` para restaurar `umami.dump` numa base vazia e isolada. Extraia cada arquivo `.tar` para um diretório de ensaio separado. Confira os volumes restaurados antes de planear qualquer troca em produção.
 
 ## Certificate Management
 

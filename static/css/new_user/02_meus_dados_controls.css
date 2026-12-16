@@ -15,6 +15,15 @@
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
+/* Texto do interruptor segue o estado (Sim/Nao). */
+.profile-flag-state-v1::after {
+content: "Não";
+}
+
+input:checked + .profile-flag-state-v1::after {
+content: "Sim";
+}
+
 #perfil-pessoal-card .profile-custom-flag-control:hover,
 #dynamic-process-card .profile-custom-flag-control:hover,
 .dynamic-process-inline-editor-row .profile-custom-flag-control:hover {

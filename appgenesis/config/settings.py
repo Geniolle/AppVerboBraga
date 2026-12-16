@@ -25,24 +25,28 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def is_production() -> bool:
+    return _env_bool("PRODUCTION", False)
+
+
 def _validate_app_secret_key() -> str:
     """Validate APP_SECRET_KEY. In production, it must be explicitly set."""
     secret_key = os.getenv("APP_SECRET_KEY", "").strip()
-    is_production = _env_bool("PRODUCTION", False)
+    production = is_production()
 
     # Development: generate if not provided
-    if not secret_key and not is_production:
+    if not secret_key and not production:
         return secrets.token_urlsafe(32)
 
     # Production: require explicit key
-    if is_production and not secret_key:
+    if production and not secret_key:
         raise RuntimeError(
             "CRITICAL: APP_SECRET_KEY must be set when PRODUCTION=true. "
             "Generate with: python -c \"import secrets; print(secrets.token_urlsafe(32))\""
         )
 
     # Production: reject placeholder
-    if is_production and secret_key in ("change-me-immediately-in-production", "change-this-in-production"):
+    if production and secret_key in ("change-me-immediately-in-production", "change-this-in-production"):
         raise RuntimeError(
             "CRITICAL: APP_SECRET_KEY cannot be a placeholder in production. "
             "Generate with: python -c \"import secrets; print(secrets.token_urlsafe(32))\""
@@ -64,6 +68,9 @@ class Settings:
     MAX_ENTITY_LOGO_SIZE_BYTES: int
     ALLOWED_ENTITY_LOGO_EXTENSIONS: set[str]
     LOGO_CONTENT_TYPE_EXTENSION: dict[str, str]
+
+    # Nº da entidade modelo: copia menus administrativo/sessoes para entidades novas.
+    MODEL_ENTITY_NUMBER: int
 
     DATABASE_URL: str
     DB_POOL_SIZE: int
@@ -119,6 +126,7 @@ def _build_settings() -> Settings:
     profile_photos_dir.mkdir(parents=True, exist_ok=True)
 
     return Settings(
+        MODEL_ENTITY_NUMBER=_env_int("MODEL_ENTITY_NUMBER", 1000),
         BASE_DIR=base_dir,
         STATIC_DIR=static_dir,
         ENTITY_LOGOS_DIR=entity_logos_dir,

@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from appgenesis.services.process_settings.normalizers import (
+    menu_row_entity_id_v1,
     SIDEBAR_MENU_ADDITIONAL_FIELDS_PROTECTED_KEYS,
     _load_menu_config,
     _menu_exists,
@@ -17,6 +18,7 @@ from appgenesis.services.process_settings.normalizers import (
     _resolve_legacy_menu_alias,
     ensure_sidebar_menu_settings_defaults,
 )
+from appgenesis.services.department_memberships import READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS
 from appgenesis.services.process_settings.additional_field_service import (
     normalize_menu_process_additional_fields,
 )
@@ -112,6 +114,10 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
             continue
 
         seen_rule_keys.add(rule_key)
+        # So leitura: valores vindos de Contactos (entity_department_memberships). Nunca gravados em Meus dados.
+        read_only_source = str(raw_item.get("read_only_source") or "").strip().lower()
+        if read_only_source != READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS:
+            read_only_source = ""
         normalized_fields.append(
             {
                 "key": rule_key,
@@ -119,12 +125,27 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
                 "mode": mode,
                 "repeated_field_keys": repeated_field_keys,
                 "header_key": header_key,
+                "quantity_field_key": _normalize_custom_field_key(raw_item.get("quantity_field_key")),
                 "max_items": max_items,
                 "item_label": item_label,
+                "read_only_source": read_only_source,
+                "read_only_fields": _normalize_read_only_fields(raw_item.get("read_only_fields"), repeated_field_keys),
+                "unique_fields": _normalize_read_only_fields(raw_item.get("unique_fields"), repeated_field_keys),
             }
         )
 
     return normalized_fields
+
+
+def _normalize_read_only_fields(raw_value: Any, repeated_field_keys: list[str]) -> list[str]:
+    """Campos do grupo marcados como so leitura (subconjunto de repeated_field_keys, sem repetidos)."""
+    allowed = set(repeated_field_keys)
+    result: list[str] = []
+    for raw_key in raw_value or []:
+        key = str(raw_key or "").strip().lower()
+        if key in allowed and key not in result:
+            result.append(key)
+    return result
 
 
 def update_sidebar_menu_process_quantity_fields_v1(
@@ -243,11 +264,12 @@ def update_sidebar_menu_process_quantity_fields_v1(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )

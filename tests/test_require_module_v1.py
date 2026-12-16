@@ -10,6 +10,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from starlette.middleware.sessions import SessionMiddleware
 
+from appgenesis.services.session import set_authenticated_session
+
 import appgenesis.web.dependencies as dependencies_module
 from appgenesis.models import Base, Entity, Member, MemberEntity, MemberEntityStatus, User
 from appgenesis.models.entity_scoped import EntityMember, EntityUser
@@ -81,7 +83,8 @@ def _client(factory):
 
     @app.post("/test-login")
     def test_login(request: Request, user_id: int, entity_id: int):
-        request.session["user_id"] = user_id
+        with factory() as session:
+            set_authenticated_session(request, session.get(User, user_id), "Test user")
         request.session["entity_id"] = entity_id  # pode ser "forjado": get_current_user revalida
         return {}
 

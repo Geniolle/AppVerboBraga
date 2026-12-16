@@ -14,6 +14,7 @@ from fastapi.responses import (
 from sqlalchemy import select
 
 # APPGENESIS_ADMIN_SUBPROCESS_PAGE_IMPORTS_V2_START
+from appgenesis.admin_subprocesses.rotulos import apply_rotulos_v1
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
     actor_manages_only_member_functions_v1,
     get_user_function_keys_v1,
@@ -34,6 +35,7 @@ from dataclasses import replace as _dataclass_replace
 
 from appgenesis.admin_subprocesses.service import build_admin_subprocess_state, find_admin_subprocess_row
 from appgenesis.admin_subprocesses.models import AdminSubprocessState
+from appgenesis.services.list_actions import LIST_ACTIONS, list_action_tabs_v1
 from appgenesis.services.access_actions import actions_label
 from appgenesis.services.auth_profile_entity_scope import (
     build_auth_profile_config_for_context_v1,
@@ -41,11 +43,16 @@ from appgenesis.services.auth_profile_entity_scope import (
     get_entity_profile_scope_v1,
     lock_visibility_scope_field_v1,
 )
-from appgenesis.services.process_tabs import resolve_process_tabs_v1
+from appgenesis.services.process_tabs import (
+    ADMINISTRATIVO_TAB_TARGETS_V1,
+    administrativo_tab_target_v1,
+    resolve_process_tabs_v1,
+)
 from appgenesis.services.process_settings.normalizers import (
     MENU_CONFIG_SIDEBAR_SECTION_KEY,
     _load_menu_config,
 )
+from appgenesis.services.process_settings.additional_field_service import resolve_multiply_group_rule_key_v1
 from appgenesis.services.process_settings.list_service import (
     get_process_list_source_menus_v1,
     get_process_list_source_subprocess_map_v1,
@@ -71,6 +78,7 @@ from appgenesis.services.page import (
 )
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 from appgenesis.services.support_tickets import build_support_context
+from appgenesis.services.pending_records import build_pending_blocks_v1
 from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
@@ -225,6 +233,8 @@ def _resolve_estruturas_navigation_context_v1(
     )
 
     if clean_menu == ESTRUTURAS_MENU_KEY_V1:
+        if clean_admin_tab == "departamentos" or clean_target.startswith("#departamentos-"):
+            return clean_menu, "departamentos"
         return clean_menu, "contas" if is_menu_context else "sessoes"
 
     if clean_menu == "administrativo" and (is_sessoes_context or is_menu_context):
@@ -301,6 +311,10 @@ def _resolve_initial_menu_target(
             return "#funcoes-administrativas-card", ""
         if resolved_admin_tab == "dados_empresa":
             return "#empresa-card", ""
+        # Entidade abre a lista de entidades recentes (comportamento atual), nao o formulario.
+        configured_admin_target = "" if resolved_admin_tab == "entidade" else administrativo_tab_target_v1(resolved_admin_tab)
+        if configured_admin_target:
+            return configured_admin_target, ""
         return "#recent-entities-card", ""
     if clean_menu_key == ESTRUTURAS_MENU_KEY_V1:
         if settings_edit_key:
@@ -605,7 +619,7 @@ def new_user_page(
         if resolved_admin_tab not in {"contas", "sessoes", "departamentos"}:
             resolved_admin_tab = "contas"
     else:
-        if resolved_admin_tab not in {"utilizador", "entidade", "contas", "definicoes", "sessoes", "perfil_de_autorizacao", "funcoes_administrativas", "dados_empresa", "admin_sistema"}:
+        if resolved_admin_tab not in {"contas", "definicoes", "sessoes"} | set(ADMINISTRATIVO_TAB_TARGETS_V1):
             resolved_admin_tab = "entidade"
         if resolved_admin_tab == "definicoes":
             resolved_admin_tab = "contas"
@@ -865,6 +879,14 @@ def new_user_page(
             for rule in (settings_edit_data.get("process_quantity_fields") or [])
             if isinstance(rule, dict) and str(rule.get("mode") or "") == "multiply"
         }
+        # Regra do grupo de cada campo (mult_<campo> ou regra antiga cujo 1.o campo e ele).
+        _rule_key_by_owner_v1 = {
+            str(item.get("key") or "").strip().lower(): resolve_multiply_group_rule_key_v1(
+                settings_edit_data.get("process_quantity_fields"), item.get("key")
+            )
+            for item in (settings_edit_data.get("process_additional_fields") or [])
+            if isinstance(item, dict) and str(item.get("key") or "").strip()
+        }
         # Exibir na lista: campos que hoje sao colunas da lista (configuradas ou as do padrao).
         _list_column_keys_v1 = {
             str(column.get("field_key") or "").strip().lower()
@@ -877,16 +899,50 @@ def new_user_page(
                 "occupation": str(item.get("occupation") or "normal"),
                 "row_size": int(item.get("row_size") or 0),
                 "allow_negative": bool(item.get("allow_negative")),
+                "use_entity_calendar": bool(item.get("use_entity_calendar")),
                 "state_after": bool(item.get("state_after")),
                 "keep_order": bool(item.get("keep_order")),
                 "auto_fill": str(item.get("auto_fill") or ""),
                 "field_group": str(item.get("field_group") or ""),
                 "list_column": str(item.get("key") or "").strip().lower() in _list_column_keys_v1,
                 "header_key": str(_header_map_v1.get(str(item.get("key") or "")) or ""),
+                "multiply_quantity_field": next(
+                    (
+                        str(rule.get("quantity_field_key") or "")
+                        for rule in (settings_edit_data.get("process_quantity_fields") or [])
+                        if isinstance(rule, dict)
+                        and str(rule.get("key") or "") == _rule_key_by_owner_v1.get(str(item.get("key") or "").strip().lower(), "")
+                    ),
+                    "",
+                ),
                 "multiply_group_fields": [
-                    k for k in _group_by_owner_v1.get("mult_" + str(item.get("key") or "").strip().lower(), [])
+                    k for k in _group_by_owner_v1.get(_rule_key_by_owner_v1.get(str(item.get("key") or "").strip().lower(), ""), [])
                     if k != str(item.get("key") or "").strip().lower()
                 ],
+                "multiply_read_only": any(
+                    isinstance(rule, dict)
+                    and str(rule.get("key") or "") == _rule_key_by_owner_v1.get(str(item.get("key") or "").strip().lower(), "")
+                    and str(rule.get("read_only_source") or "") != ""
+                    for rule in (settings_edit_data.get("process_quantity_fields") or [])
+                ),
+                "multiply_readonly_fields": next(
+                    (
+                        list(rule.get("read_only_fields") or [])
+                        for rule in (settings_edit_data.get("process_quantity_fields") or [])
+                        if isinstance(rule, dict)
+                        and str(rule.get("key") or "") == _rule_key_by_owner_v1.get(str(item.get("key") or "").strip().lower(), "")
+                    ),
+                    [],
+                ),
+                "multiply_unique_fields": next(
+                    (
+                        list(rule.get("unique_fields") or [])
+                        for rule in (settings_edit_data.get("process_quantity_fields") or [])
+                        if isinstance(rule, dict)
+                        and str(rule.get("key") or "") == _rule_key_by_owner_v1.get(str(item.get("key") or "").strip().lower(), "")
+                    ),
+                    [],
+                ),
             }
             for item in (settings_edit_data.get("process_additional_fields") or [])
             if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") not in {"header", "group"}
@@ -1067,6 +1123,7 @@ def new_user_page(
             clean_sidebar_section_edit_key_v2 = str(sidebar_section_edit_key or "").strip() if resolved_admin_tab == "sessoes" else ""
 
             admin_subprocess_state_v2 = build_admin_subprocess_state(
+                rotulos=page_data.get("rotulos_subprocessos"),
                 config=sessoes_subprocess_config_v2,
                 rows=all_sidebar_sections_for_subprocess_v2,
                 edit_key=clean_sidebar_section_edit_key_v2,
@@ -1139,6 +1196,7 @@ def new_user_page(
                     resolve_active_menu_options_v1,
                     resolve_active_session_options_v1,
     resolve_auth_object_options_v1,
+    resolve_auth_hidden_tab_options_v1,
                     resolve_active_tab_options_v1,
                 )
 
@@ -1152,6 +1210,10 @@ def new_user_page(
                     option["section"]
                     for option in resolve_active_menu_options_v1(page_data.get("sidebar_menu_settings") or [])
                 }
+                _hidden_tab_options_v1, _hidden_tab_groups_v1 = resolve_auth_hidden_tab_options_v1(
+                    _auth_object_rows_v1(session, page_data.get("sidebar_menu_settings") or []),
+                    [option["value"] for option in resolve_active_tab_options_v1(page_data.get("sidebar_menu_settings") or [])],
+                )
                 auth_profile_subprocess_config_v1 = build_auth_profile_config_for_context_v1(
                     auth_profile_subprocess_config_v1,
                     auth_profile_entity_context_v1,
@@ -1188,6 +1250,8 @@ def new_user_page(
                     ],
                     object_options=_object_options_v1,
                     object_option_groups=_object_groups_v1,
+                    hidden_tab_options=_hidden_tab_options_v1,
+                    hidden_tab_option_groups=_hidden_tab_groups_v1,
                 )
                 # Rotulos legiveis para as colunas de origem do perfil (Definicao, Menu, Cabecalho, Autorizacao).
                 _auth_session_labels_v1 = {o["value"]: o["label"] for o in resolve_active_session_options_v1(page_data.get("sidebar_menu_settings") or [])}
@@ -1203,6 +1267,7 @@ def new_user_page(
                     get_entity_profile_scope_v1(session, get_session_entity_id(request)),
                 )
                 auth_profile_subprocess_state_v1 = build_admin_subprocess_state(
+                    rotulos=page_data.get("rotulos_subprocessos"),
                     config=auth_profile_subprocess_config_v1,
                     rows=auth_profile_rows_v1,
                     edit_key=clean_auth_profile_edit_key_v1,
@@ -1249,6 +1314,7 @@ def new_user_page(
             try:
                 from appgenesis.admin_subprocesses.repositories.functions_repository import (
                     FunctionsAdminRepository,
+                    build_hidden_rules_source_v1,
                     list_active_profile_options,
                 )
                 from appgenesis.admin_subprocesses.service import find_admin_subprocess_row as _find_row_v1
@@ -1274,11 +1340,25 @@ def new_user_page(
                     funcoes_entity_context_v1,
                     authorization_profile_options=funcoes_profile_options_v1,
                 )
+                # Editor de Campos ocultos: lista de processos e campos (dados do menu, por entidade).
+                _hidden_rules_source_v1 = build_hidden_rules_source_v1(
+                    get_sidebar_menu_settings(session, active_entity_id=selected_entity_id)
+                )
+                funcoes_config_v1 = _dataclass_replace(
+                    funcoes_config_v1,
+                    fields=tuple(
+                        _dataclass_replace(field, source_json=_hidden_rules_source_v1)
+                        if field.key == "hidden_field_rules"
+                        else field
+                        for field in funcoes_config_v1.fields
+                    ),
+                )
                 funcoes_config_v1 = lock_visibility_scope_field_v1(
                     funcoes_config_v1,
                     get_entity_profile_scope_v1(session, get_session_entity_id(request)),
                 )
                 funcoes_subprocess_state_v1 = build_admin_subprocess_state(
+                    rotulos=page_data.get("rotulos_subprocessos"),
                     config=funcoes_config_v1,
                     rows=funcoes_rows_v1,
                     edit_key=clean_funcoes_edit_key_v1,
@@ -1325,6 +1405,7 @@ def new_user_page(
                     {"entity_id": selected_entity_id},
                 )
                 departamentos_subprocess_state_v1 = build_admin_subprocess_state(
+                    rotulos=page_data.get("rotulos_subprocessos"),
                     config=departamentos_config_v1,
                     rows=departamentos_rows_v1,
                     edit_key=clean_departments_edit_key_v1,
@@ -1360,6 +1441,7 @@ def new_user_page(
                     "&target=menu-subprocess-card-active#menu-subprocess-card-active"
                 )
                 admin_subprocess_menu_state_v1 = build_admin_subprocess_state(
+                    rotulos=page_data.get("rotulos_subprocessos"),
                     config=menu_subprocess_config_v1,
                     rows=_menu_rows_v1,
                     edit_key="",
@@ -1385,10 +1467,11 @@ def new_user_page(
         return result
 
     admin_subprocess_entity_state = None
+    _rotulos_v1 = page_data.get("rotulos_subprocessos") or {}
     # Utilizador = so sistema local; Administradores do sistema = perfil Legado (so owner).
     _is_owner_actor_v1 = bool(page_data.get("current_user_can_manage_all_entities"))
     admin_subprocess_user_state = AdminSubprocessState(
-        config=UTILIZADOR_CONFIG,
+        config=apply_rotulos_v1(UTILIZADOR_CONFIG, _rotulos_v1),
         active_rows=_normalize_user_rows_v1(page_data.get("active_created_users", [])),
         inactive_rows=_normalize_user_rows_v1(page_data.get("inactive_users", [])),
         return_url="/users/new?menu=administrativo&admin_tab=utilizador#create-user-card",
@@ -1396,7 +1479,7 @@ def new_user_page(
     admin_subprocess_system_admin_state = None
     if _is_owner_actor_v1:
         admin_subprocess_system_admin_state = AdminSubprocessState(
-            config=ADMIN_SISTEMA_CONFIG,
+            config=apply_rotulos_v1(ADMIN_SISTEMA_CONFIG, _rotulos_v1),
             active_rows=_normalize_user_rows_v1(page_data.get("system_admin_active_users", [])),
             inactive_rows=_normalize_user_rows_v1(page_data.get("system_admin_inactive_users", [])),
             return_url="/users/new?menu=administrativo&admin_tab=admin_sistema#system-admins-card",
@@ -1404,7 +1487,7 @@ def new_user_page(
 
     if bool(entity_permissions.get("can_manage_tenant_structure", entity_permissions.get("can_manage_all_entities", False))):
         admin_subprocess_entity_state = AdminSubprocessState(
-            config=ENTIDADE_CONFIG,
+            config=apply_rotulos_v1(ENTIDADE_CONFIG, _rotulos_v1),
             active_rows=list(page_data.get("recent_entities", [])),
             inactive_rows=list(page_data.get("inactive_entities", [])),
             return_url="/users/new?menu=administrativo&admin_tab=entidade#recent-entities-card",
@@ -1483,8 +1566,31 @@ def new_user_page(
     support_context_v1["support_link_entity_name"] = (
         request.session.get("entity_name", "") if request.session.get("support_link_entity_id") is not None else ""
     )
+    # Pendencias dos processos (bloco no Home e contador no sino).
+    pending_blocks = build_pending_blocks_v1(
+        session,
+        entity_id=selected_entity_id,
+        user_id=current_user["id"],
+        sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
+        visible_menu_keys=visible_menu_keys,
+        history_map=dict(page_data.get("menu_process_history_map") or {}),
+    )
+    # Card de suporte no Home, para quem tem o menu (nome e icone seguem a configuracao).
+    support_home_menu = None
+    if "servicos_e_suporte" in visible_menu_keys:
+        support_row = next(
+            (row for row in page_data.get("sidebar_menu_settings", []) if row.get("key") == "servicos_e_suporte"), {}
+        )
+        support_home_menu = {
+            "label": support_row.get("label") or "Serviços e suporte",
+            "icon_key": (support_row.get("menu_config") or {}).get("sidebar_icon") or "",
+        }
     context = {
         "request": request,
+        "support_home_menu": support_home_menu,
+        "pending_blocks": pending_blocks,
+        "show_system_summary": "administrativo" in visible_menu_keys,
+        "pending_total": sum(len(block["rows"]) for block in pending_blocks),
         "initial_menu_tabs": initial_menu_tabs,
         "active_tab_index": active_tab_index,
         "initial_menu_label": active_menu_label,
@@ -1514,6 +1620,12 @@ def new_user_page(
         "settings_success": settings_success or "",
         "settings_error": settings_error or "",
         "settings_edit_data": settings_edit_data,
+        "settings_list_action_tabs": (
+            list_action_tabs_v1(settings_edit_data)
+            if settings_edit_data and settings_edit_data.get("is_list_process")
+            else []
+        ),
+        "settings_list_actions": LIST_ACTIONS,
         "process_list_source_menus": process_list_source_menus_v1,
         "process_list_source_subprocess_map": process_list_source_subprocess_map_v1,
         "selected_entity_number": str(selected_entity_number) if selected_entity_number is not None else "",

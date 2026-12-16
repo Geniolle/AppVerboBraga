@@ -88,3 +88,12 @@ def test_meus_dados_profile_photo_only_in_personal_data_tab():
     assert "profile_personal_field_section_map.get('nome', '')" in template
     assert 'alt="Foto de perfil" data-profile-section-pane="{{ _photo_section_key }}"' in template
     assert '<div class="profile-photo-field-v1" data-profile-section-pane="{{ _photo_section_key }}">' in template
+
+
+def test_meus_dados_multiply_so_leitura_usa_caixa_cinza():
+    # Campo so leitura do Multiplicar: caixa readonly-field (como os outros), sem name (fora do payload).
+    source = (JS_DIR / "13_meu_perfil_runtime.js").read_text(encoding="utf-8")
+    block = source[source.index("if (readOnlyKeys.has(fieldKey)) {"):source.index("const control = position === 3")]
+    assert 'readOnlyEl.className = "readonly-field";' in block
+    assert "readOnlyEl.readOnly = true;" in block
+    assert "readOnlyEl.name" not in block

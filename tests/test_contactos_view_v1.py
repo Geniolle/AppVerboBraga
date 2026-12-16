@@ -174,8 +174,8 @@ def test_readonly_fields_locked_for_mouse_and_keyboard():
     from pathlib import Path
 
     card_js = Path("static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
-    assert "function lockObjectReadonlyFieldsV1" in card_js
-    assert "lockObjectReadonlyFieldsV1(dynamicProcessEditGridEl);" in card_js
+    assert "function lockObjectReadonlyFieldsV2" in card_js
+    assert "lockObjectReadonlyFieldsV2(dynamicProcessEditGridEl);" in card_js
     css = Path("static/css/new_user/11_process_lists_agenda.css").read_text(encoding="utf-8")
     assert ".process-field-object-readonly-v1 .profile-custom-flag-control" in css
 
@@ -184,9 +184,22 @@ def test_open_record_reapplies_subsequent_rules_with_record_values():
     from pathlib import Path
 
     lists_js = Path("static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
-    body = lists_js.split("function populateDynamicProcessListFormV1", 1)[1].split("\nfunction ", 1)[0]
+    body = lists_js.split("function populateDynamicProcessListFormV5", 1)[1].split("\nfunction ", 1)[0]
     reapply = body.index("applyProcessSubsequentVisibilityToFormV1(dynamicProcessEditGridEl, recordHiddenTargets)")
     assert body.index("dynamicProcessPopulatingV1 = false") < reapply
     assert "applyDynamicProcessRecordMultiplyV1(values, recordHiddenTargets)" in body
     quantity_js = Path("static/js/new_user/05_dynamic_process_quantity.js").read_text(encoding="utf-8")
     assert "function applyDynamicProcessRecordMultiplyV1(recordValues, hiddenTargets)" in quantity_js
+
+
+def test_perfil_nao_torna_editaveis_os_dados_de_meus_dados():
+    fields = [*MEU_PERFIL_FIELDS[1:], {"key": "custom_departamento", "field_type": "list"}]
+    setting = {
+        "key": "membresia",
+        "process_additional_fields": fields,
+        "process_field_options": [dict(item) for item in fields],
+    }
+    modes = {"custom_morada": {"edit"}, "custom_departamento": {"own"}}
+    mark_contactos_readonly_fields(setting, MEU_PERFIL_FIELDS, modes)
+    readonly = {item["key"] for item in setting["process_field_options"] if item.get("object_readonly")}
+    assert readonly == {"custom_morada"}

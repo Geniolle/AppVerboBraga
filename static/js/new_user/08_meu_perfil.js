@@ -159,8 +159,13 @@ function setupMeuPerfilFieldGroupsV1() {
 }
 
 function setupMeuPerfilRowLayoutV1() {
-  const gridEl = document.querySelector("#perfil-pessoal-card .profile-edit-form .personal-grid");
-  if (!gridEl || typeof relayoutProcessGridV1 !== "function" || gridEl.dataset.rowLayoutBoundV1 === "1") {
+  document
+    .querySelectorAll("#perfil-pessoal-card .profile-edit-form .personal-grid, #perfil-pessoal-card .profile-readonly .personal-grid")
+    .forEach(bindMeuPerfilRowLayoutV1);
+}
+
+function bindMeuPerfilRowLayoutV1(gridEl) {
+  if (typeof relayoutProcessGridV1 !== "function" || gridEl.dataset.rowLayoutBoundV1 === "1") {
     return;
   }
   gridEl.dataset.rowLayoutBoundV1 = "1";
@@ -199,6 +204,9 @@ function setupProfileProcessTabs() {
   }
 
   function activateSection(sectionKey) {
+    // Le os paineis a cada troca: os blocos Multiplicar sao criados depois do arranque (13_meu_perfil_runtime.js)
+    // e podem ser os unicos paineis de uma aba.
+    const sectionPanes = personalCardEl.querySelectorAll("[data-profile-section-pane]");
     const normalizedSection = String(sectionKey || "").trim().toLowerCase() || "geral";
     const availableSections = new Set(
       Array.from(sectionPanes)
@@ -366,7 +374,7 @@ function setupMeuPerfilQuantityRules() {
     return;
   }
 
-  const normalizedRules = normalizeProcessQuantityRules(setting.process_quantity_fields);
+  const normalizedRules = normalizeProcessQuantityRules(setting.process_quantity_fields).filter((rule) => !rule.readOnlySource);
   if (!normalizedRules.length) {
     syncMeuPerfilQuantityHiddenInputs({});
     return;
@@ -446,10 +454,17 @@ function setupConditionalProcessVisibility() {
   if (dynamicProcessEditFormEl && dynamicProcessEditFormEl.dataset.boundSubsequentVisibility !== "1") {
     dynamicProcessEditFormEl.dataset.boundSubsequentVisibility = "1";
     ["input", "change"].forEach((eventName) => {
-      dynamicProcessEditFormEl.addEventListener(eventName, () => {
+      dynamicProcessEditFormEl.addEventListener(eventName, (event) => {
         applyConditionalProcessFieldRulesV1(dynamicProcessEditFormEl);
         if (dynamicProcessPopulatingV1) {
           return;
+        }
+        const changedName = String((event.target && event.target.name) || "");
+        if (changedName.startsWith("process_field__")) {
+          refreshLinkedMultiplyV1(
+            dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "",
+            normalizeMenuKey(changedName.replace(/^process_field__/, ""))
+          );
         }
         const cleanMenuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
         if (!cleanMenuKey) {
@@ -565,3 +580,74 @@ function setupReadOnlyCards() {
     }
   });
 }
+
+//###################################################################################
+// (N) CAMPOS SUBSEQUENTES DE MEUS DADOS: campo so aparece se alguma regra "mostrar" se cumprir (OU entre regras)
+//###################################################################################
+function applyProfilePersonalSubsequentRulesV1() {
+  const cardEl = document.getElementById("perfil-pessoal-card");
+  if (!cardEl) {
+    return;
+  }
+  let rules = [];
+  try {
+    rules = JSON.parse(cardEl.dataset.subsequentRules || "[]");
+  } catch (error) {
+    rules = [];
+  }
+  if (!Array.isArray(rules) || !rules.length) {
+    return;
+  }
+  const valueOfField = (fieldKey) => {
+    const inputEl = cardEl.querySelector(`[name="custom_field__${fieldKey}"]`);
+    if (!inputEl) {
+      return "";
+    }
+    if (inputEl.type === "checkbox") {
+      return inputEl.checked ? "1" : "0";
+    }
+    return String(inputEl.value || "").trim();
+  };
+  const ruleMatches = (rule) => {
+    const current = valueOfField(String(rule.trigger_field || "").trim().toLowerCase());
+    const expected = String(rule.trigger_value || "").trim();
+    const operator = String(rule.operator || "").trim().toLowerCase();
+    if (operator === "is_empty") {
+      return current === "";
+    }
+    if (operator === "is_not_empty") {
+      return current !== "";
+    }
+    if (operator === "not_equals") {
+      return current !== expected;
+    }
+    return current === expected;
+  };
+  const visibleByTarget = new Map();
+  rules.forEach((rule) => {
+    const targetKey = String(rule.field_key || "").trim().toLowerCase();
+    if (!targetKey) {
+      return;
+    }
+    const satisfied = ruleMatches(rule);
+    visibleByTarget.set(targetKey, Boolean(visibleByTarget.get(targetKey)) || satisfied);
+  });
+  visibleByTarget.forEach((visible, targetKey) => {
+    cardEl.querySelectorAll(`[data-profile-field-key="${targetKey}"]`).forEach((containerEl) => {
+      containerEl.style.display = visible ? "" : "none";
+      containerEl.querySelectorAll("input, select, textarea").forEach((inputEl) => {
+        inputEl.disabled = !visible;
+      });
+    });
+  });
+}
+
+(function bindProfilePersonalSubsequentRulesV1() {
+  const cardEl = document.getElementById("perfil-pessoal-card");
+  if (!cardEl) {
+    return;
+  }
+  cardEl.addEventListener("input", applyProfilePersonalSubsequentRulesV1);
+  cardEl.addEventListener("change", applyProfilePersonalSubsequentRulesV1);
+  applyProfilePersonalSubsequentRulesV1();
+})();

@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 
 from appgenesis.config.settings import settings
 from appgenesis.db.session import SessionLocal
+from appgenesis.services.entity_menu_template_v1 import copy_menu_template_to_entity_v1
 from appgenesis.services.auth import is_admin_user
 from appgenesis.services.entities import (
     apply_entity_form_data_v1,
@@ -271,6 +272,7 @@ def create_entity(
         try:
             session.flush()
             ensure_support_account(session, entity)
+            copy_menu_template_to_entity_v1(session, entity.id)
             created_entity_number = entity.entity_number
             session.commit()
         except IntegrityError:

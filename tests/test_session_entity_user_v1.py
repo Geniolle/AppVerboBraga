@@ -8,8 +8,9 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from appgenesis.domains.auth.entity_login import set_entity_user_password
 from appgenesis.models import Base, Entity, EntityMember, EntityUser, Member, MemberEntity, User
-from appgenesis.services.session import get_current_user
+from appgenesis.services.session import credential_version, get_current_user, set_authenticated_session
 
 
 @pytest.fixture()
@@ -36,7 +37,7 @@ def db():
 
 
 def _request(data):
-    return SimpleNamespace(session=dict(data))
+    return SimpleNamespace(session={"credential_version": credential_version("x"), "session_version": "0", **data})
 
 
 def test_valid_entity_user_is_kept(db):
@@ -59,3 +60,54 @@ def test_inactive_entity_user_is_dropped(db):
     request = _request({"user_id": 1, "entity_id": 2, "entity_user_id": 1})
     assert get_current_user(request, db) is not None
     assert "entity_user_id" not in request.session
+
+
+def test_legacy_cookie_without_version_requires_login(db):
+    request = SimpleNamespace(session={"user_id": 1})
+    assert get_current_user(request, db) is None
+    assert request.session == {}
+
+
+def test_user_password_change_revokes_session(db):
+    request = SimpleNamespace(session={})
+    user = db.get(User, 1)
+    set_authenticated_session(request, user, "Pessoa")
+    assert get_current_user(request, db) is not None
+    user.password_hash = "updated"
+    db.commit()
+    assert get_current_user(request, db) is None
+    assert request.session == {}
+
+
+def test_entity_password_change_revokes_session_after_entity_switch(db):
+    request = SimpleNamespace(session={"entity_id": 1})
+    entity_user = db.get(EntityUser, (1, 1))
+    set_authenticated_session(
+        request, db.get(User, 1), "Pessoa", (1, 1, credential_version(entity_user.password_hash))
+    )
+    assert get_current_user(request, db) is not None
+    request.session["entity_id"] = 2
+    assert get_current_user(request, db) is not None
+    entity_user.password_hash = "updated"
+    db.commit()
+    assert get_current_user(request, db) is None
+    assert request.session == {}
+
+
+def test_entity_password_change_revokes_sessions_for_same_account_only(db):
+    db.add(Member(id=2, full_name="Outro", primary_phone="+351900000001", email="outro@x.pt"))
+    db.flush()
+    db.add(User(id=2, member_id=2, login_email="outro@x.pt", password_hash="y", account_status="active"))
+    db.commit()
+    first = SimpleNamespace(session={})
+    second = SimpleNamespace(session={})
+    set_authenticated_session(first, db.get(User, 1), "Pessoa")
+    set_authenticated_session(second, db.get(User, 2), "Outro")
+    assert get_current_user(first, db) is not None
+    assert get_current_user(second, db) is not None
+
+    set_entity_user_password(db, 2, 1, "nova-palavra-passe")
+    db.commit()
+
+    assert get_current_user(first, db) is None
+    assert get_current_user(second, db) is not None

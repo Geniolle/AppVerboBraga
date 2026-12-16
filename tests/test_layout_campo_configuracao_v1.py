@@ -113,8 +113,8 @@ def test_guardar_campos_adicionais_preserva_layout_gravado():
     }
     engine = create_engine("sqlite://")
     with engine.begin() as conn:
-        conn.execute(text("create table sidebar_menu_settings(menu_key text, menu_config text)"))
-        conn.execute(text("insert into sidebar_menu_settings values (:k, :v)"), {"k": "app_reporte", "v": json.dumps(cfg)})
+        conn.execute(text("create table sidebar_menu_settings(entity_id integer, menu_key text, menu_config text)"))
+        conn.execute(text("insert into sidebar_menu_settings values (1, :k, :v)"), {"k": "app_reporte", "v": json.dumps(cfg)})
 
     saved_patch = {
         "_resolve_legacy_menu_alias": lambda k: k,

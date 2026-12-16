@@ -12,8 +12,8 @@ JS_DIR = PROJECT_ROOT / "static" / "js" / "new_user"
 def test_multiply_hosts_expose_repeated_field_keys() -> None:
     runtime_text = (JS_DIR / "13_meu_perfil_runtime.js").read_text(encoding="utf-8")
 
-    # Edicao e leitura marcam os campos repetidos, para a regra achar o bloco.
-    assert runtime_text.count('dataset.profileMultiplyFieldKeys = rule.repeatedFieldKeys.join(" ");') == 2
+    # Edicao, edicao da fonte Contactos e leitura marcam os campos repetidos, para a regra achar o bloco.
+    assert runtime_text.count('dataset.profileMultiplyFieldKeys = rule.repeatedFieldKeys.join(" ");') == 3
 
 
 def test_subsequent_rules_find_multiply_hosts_by_field_key() -> None:

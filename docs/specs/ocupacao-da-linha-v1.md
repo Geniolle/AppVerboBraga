@@ -1,6 +1,6 @@
 # Ocupação da linha (regra global dos formulários de processo) — v1
 
-Vale para os formulários de edição de **todos os processos, existentes e futuros**, incluindo **Meus dados**.
+Vale para os formulários de edição e para a **visualização** de **todos os processos, existentes e futuros**, incluindo **Meus dados**.
 Configura-se em *Configuração dos campos → Layout do campo*.
 
 ## Regra

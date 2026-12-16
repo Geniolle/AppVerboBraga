@@ -60,7 +60,9 @@ class _FakeSession:
 
 def _save(monkeypatch, stored_values, submitted):
     captured = {}
-    monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: {})
+    monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    monkeypatch.setattr(process_data, "others_record_locked_v1", lambda *a, **k: False)
+    monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: None)
     monkeypatch.setattr(
         process_data, "get_process_record", lambda *a, **k: {"values": dict(stored_values)}
     )
@@ -126,3 +128,16 @@ def test_ui_tem_efeito_e_runtime_aplica_bloqueio():
     assert 'name="subsequent_effect"' in template
     assert '"subsequent_effect"' in manager
     assert "getReadonlyProcessTargets(" in runtime
+
+
+def test_cadeado_so_nas_regras_que_o_pedem():
+    rules = normalize_menu_process_subsequent_fields(
+        [
+            {**READONLY_RULE, "show_lock": "1"},
+            {**READONLY_RULE, "field_key": "custom_outro"},
+            {**READONLY_RULE, "field_key": "custom_mostrar", "effect": "show", "show_lock": "1"},
+        ]
+    )
+    assert [rule["show_lock"] for rule in rules] == [True, False, False]
+    # A configuracao gravada (booleano) sobrevive a nova normalizacao.
+    assert normalize_menu_process_subsequent_fields(rules) == rules

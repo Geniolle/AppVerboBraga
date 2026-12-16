@@ -15,21 +15,23 @@ from appgenesis.routes.empresa.router import router
 def update_empresa_profile(
     request: Request,
     entity_id: str = Form(...),
-    name: str = Form(...),
+    name: str = Form(""),
     acronym: str = Form(""),
-    tax_id: str = Form(...),
-    email: str = Form(...),
-    responsible_name: str = Form(...),
-    door_number: str = Form(...),
-    address: str = Form(...),
-    city: str = Form(...),
-    freguesia: str = Form(...),
-    postal_code: str = Form(...),
-    country: str = Form(...),
-    phone: str = Form(...),
+    tax_id: str = Form(""),
+    email: str = Form(""),
+    responsible_name: str = Form(""),
+    door_number: str = Form(""),
+    address: str = Form(""),
+    city: str = Form(""),
+    freguesia: str = Form(""),
+    postal_code: str = Form(""),
+    country: str = Form(""),
+    phone: str = Form(""),
     description: str | None = Form(default=None),
     remove_logo: str | None = Form(default=None),
     entity_logo_file: UploadFile | None = File(default=None),
+    dias_de_culto: list[str] | None = Form(default=None),
+    calendario_ativo: str | None = Form(default=None),
 ) -> HTMLResponse:
     form = EmpresaProfileFormInput(
         entity_id=entity_id,
@@ -48,6 +50,8 @@ def update_empresa_profile(
         description=description,
         remove_logo=remove_logo,
         entity_logo_file=entity_logo_file,
+        dias_de_culto=dias_de_culto,
+        calendario_ativo=calendario_ativo == "1",
     )
 
     with SessionLocal() as session:

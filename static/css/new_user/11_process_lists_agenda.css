@@ -397,7 +397,7 @@
   cursor: not-allowed;
 }
 
-/* Campo so de leitura por regra (Campos subsequentes, efeito "So leitura"): mesmo visual + cadeado. */
+/* Campo so de leitura por regra (Campos subsequentes, efeito "So leitura"): mesmo visual. Cadeado so se a regra o pedir. */
 #dynamic-process-edit-form .process-field-rule-locked-v1 input,
 #dynamic-process-edit-form .process-field-rule-locked-v1 select,
 #dynamic-process-edit-form .process-field-rule-locked-v1 textarea {
@@ -412,7 +412,7 @@
   pointer-events: none;
 }
 
-#dynamic-process-edit-form .process-field-rule-locked-v1 > label::after {
+#dynamic-process-edit-form .process-field-rule-lock-icon-v1 > label::after {
   content: " \1F512";
   font-size: 0.85em;
 }
@@ -755,5 +755,10 @@ table tbody tr {
   outline-offset: 2px;
 }
 .process-field-group-collapsed-v1 {
+  display: none !important;
+}
+
+/* Perfil "Ocultar > Registos inativos". */
+#dynamic-process-inactive-card[data-hidden-by-profile-v1] {
   display: none !important;
 }

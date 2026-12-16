@@ -233,7 +233,7 @@ def _collect_active_menu_orders_v1() -> tuple[list[str], dict[str, int | None]]:
 
 def _login_http_session_v1() -> httpx.Client:
     admin_email, admin_password = _require_admin_credentials_v1()
-    client = httpx.Client(base_url=BASE_URL, timeout=90.0, follow_redirects=False)
+    client = httpx.Client(base_url=BASE_URL, headers={"Origin": BASE_URL}, timeout=90.0, follow_redirects=False)
     login_response = client.post(
         "/login",
         data={

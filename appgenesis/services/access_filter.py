@@ -94,6 +94,16 @@ def _user_functions_v1(
     return all_menus, all_profiles, profile_keys
 
 
+def sees_all_menus_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> bool:
+    """True se alguma funcao do utilizador na entidade da acesso a todos os menus."""
+    if entity_id is None or user_id is None:
+        return False
+    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    return _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
+    )[0]
+
+
 def access_filter_enabled() -> bool:
     """O filtro esta sempre ligado (mantem-se so para os pontos de chamada existentes)."""
     return True
@@ -268,6 +278,79 @@ def record_scope_for_menu_v1(
     return ""
 
 
+# Opcao do perfil "Ocultar" que nao e uma aba: o cartao (e os registos) inativos da lista.
+HIDDEN_INACTIVE_RECORDS_KEY_V1 = "__inativos"
+
+
+def hidden_tab_keys_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> frozenset[str]:
+    """Abas do processo ocultas ao utilizador.
+
+    Uma aba so desaparece se todos os perfis aplicaveis com exibir a ocultarem (os perfis somam).
+    """
+    if entity_id is None or user_id is None:
+        return frozenset()
+    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    all_menus, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
+    )
+    if all_menus or (not all_profiles and not profile_keys):
+        return frozenset()
+    clean_menu_key = str(menu_key or "").strip().lower()
+    entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
+    profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
+        session,
+        context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
+    )
+    sections: dict[str, str] | None = None
+    hidden: set[str] | None = None
+    for profile_row in profile_rows:
+        if profile_row.get("status") != "ativo":
+            continue
+        if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
+            continue
+        if "exibir" not in normalize_actions(profile_row.get("authorization_level")):
+            continue
+        menu_origin = str(profile_row.get("menu_origin") or "").strip().lower()
+        all_menus_section = parse_all_menus_origin_v1(menu_origin)
+        if all_menus_section:
+            if sections is None:
+                sections = _menu_section_by_key_v1(session, entity_id)
+            if all_menus_section != sections.get(clean_menu_key, ""):
+                continue
+        elif menu_origin != clean_menu_key:
+            continue
+        tokens = str(profile_row.get("abas_ocultas") or "").lower().split(",")
+        profile_hidden = {
+            tab for menu, _, tab in (token.strip().partition(".") for token in tokens)
+            if menu == clean_menu_key and tab
+        }
+        hidden = profile_hidden if hidden is None else hidden & profile_hidden
+    return frozenset(hidden or ())
+
+
+def hide_process_tabs_v1(setting: dict[str, Any], hidden: frozenset[str]) -> None:
+    """Retira do processo as abas ocultas; a lista completa fica em _objeto_full (telas administrativas)."""
+    if not hidden:
+        return
+    if HIDDEN_INACTIVE_RECORDS_KEY_V1 in hidden:
+        setting["hide_inactive_records"] = True
+    full = setting.setdefault("_objeto_full", {})
+    rows = list(setting.get("process_visible_field_rows") or [])
+    full.setdefault("process_visible_field_rows", rows)
+    setting["process_visible_field_rows"] = [
+        row for row in rows if str(row.get("header_key") or "").strip().lower() not in hidden
+    ]
+    menu_config = setting.get("menu_config")
+    if isinstance(menu_config, dict) and menu_config.get("query_tabs"):
+        full.setdefault("menu_config", menu_config)
+        setting["menu_config"] = {
+            **menu_config,
+            "query_tabs": [tab for tab in menu_config["query_tabs"] if str(tab.get("key") or "") not in hidden],
+        }
+
+
 def allowed_object_fields_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> set[str] | None:
@@ -280,14 +363,15 @@ def allowed_object_fields_v1(
     return None if levels is None else set(levels)
 
 
-def object_field_levels_v1(
+def object_field_modes_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
-) -> dict[str, bool] | None:
-    """Campo -> pode alterar (True) ou so visualizar (False), a partir do Objeto dos perfis aplicaveis.
+) -> dict[str, frozenset[str]] | None:
+    """Campo -> modos dados pelos perfis aplicaveis: "edit" (alterar), "view" (so visualizar), "own" (alterar,
+    exceto no proprio registo) e "creator" (alterar so no proprio registo).
 
-    Token "menu.campo": visualizar e alterar. Token "menu.campo:v": so visualizar.
-    Um campo so pode alterar se algum perfil aplicavel der Editar; campo fora do Objeto fica oculto.
-    None: sem restricao.
+    Token "menu.campo": alterar. "menu.campo:v": so visualizar. "menu.campo:p": alterar, mas so visualizar no proprio registo.
+    "menu.campo:c": alterar no proprio registo, so visualizar nos registos de outros.
+    None: sem restricao (ver todos os campos, alterar todos).
     """
     if entity_id is None or user_id is None:
         return None
@@ -305,7 +389,7 @@ def object_field_levels_v1(
         context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
     )
     sections: dict[str, str] | None = None
-    fields: dict[str, bool] = {}
+    modes: dict[str, set[str]] = {}
     found = False
     for profile_row in profile_rows:
         if profile_row.get("status") != "ativo":
@@ -333,8 +417,9 @@ def object_field_levels_v1(
             part = part.strip().lower()
             if not part:
                 continue
-            view_only = part.endswith(":v")
-            if view_only:
+            suffix = ""
+            if part.endswith((":v", ":p", ":c")):
+                suffix = part[-1]
                 part = part[:-2]
             # Novo formato "processo.campo"; valor antigo (so o campo) vale para o processo do perfil.
             process_part, dot, field_part = part.partition(".")
@@ -346,9 +431,115 @@ def object_field_levels_v1(
                 target_field = part
             else:
                 continue
-            can_edit_here = profile_can_edit and not view_only
-            fields[target_field] = fields.get(target_field, False) or can_edit_here
-    return fields if found else None
+            if not profile_can_edit or suffix == "v":
+                mode = "view"
+            elif suffix == "p":
+                mode = "own"
+            elif suffix == "c":
+                mode = "creator"
+            else:
+                mode = "edit"
+            modes.setdefault(target_field, set()).add(mode)
+    if not found:
+        return None
+    return {field: frozenset(field_modes) for field, field_modes in modes.items()}
+
+
+def granted_object_fields_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> set[str]:
+    """Campos escritos no Objeto de um perfil aplicavel com exibir.
+
+    Ao contrario de allowed_object_fields_v1, "sem restricao" nao conta (nem para quem ve todos os menus):
+    serve campos que so se veem quando atribuidos.
+    """
+    if entity_id is None or user_id is None:
+        return set()
+    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    _, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
+    )
+    clean_menu_key = str(menu_key or "").strip().lower()
+    entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
+    profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
+        session,
+        context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
+    )
+    granted: set[str] = set()
+    for profile_row in profile_rows:
+        if profile_row.get("status") != "ativo":
+            continue
+        if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
+            continue
+        if "exibir" not in normalize_actions(profile_row.get("authorization_level")):
+            continue
+        for part in str(profile_row.get("objeto") or "").lower().split(","):
+            part = part.strip()
+            if part.endswith((":v", ":p", ":c")):
+                part = part[:-2]
+            process_part, dot, field_part = part.partition(".")
+            if dot and process_part == clean_menu_key:
+                granted.add(field_part)
+    return granted
+
+
+def object_field_levels_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> dict[str, bool] | None:
+    """Campo -> pode alterar (True) ou so visualizar (False), a partir do Objeto dos perfis aplicaveis.
+
+    Um campo so pode alterar se algum perfil aplicavel der Editar (ou Editar fora do proprio registo).
+    Campo fora do Objeto fica oculto. None: sem restricao.
+    """
+    modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    if modes is None:
+        return None
+    return {field: bool(field_modes & {"edit", "own", "creator"}) for field, field_modes in modes.items()}
+
+
+def own_readonly_field_keys_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> frozenset[str]:
+    """Campos que o utilizador so visualiza no proprio registo (token ":p" sem alterar livre)."""
+    modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) or {}
+    return frozenset(
+        field for field, field_modes in modes.items() if "own" in field_modes and not field_modes & {"edit", "creator"}
+    )
+
+
+def others_readonly_field_keys_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> frozenset[str]:
+    """Campos que o utilizador so visualiza nos registos de outros (token ":c" sem alterar livre)."""
+    modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) or {}
+    return frozenset(
+        field for field, field_modes in modes.items() if "creator" in field_modes and not field_modes & {"edit", "own"}
+    )
+
+
+def others_record_locked_v1(session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str) -> bool:
+    """Registos criados por outros ficam so para consulta: ha campos ":c" e nenhum alteravel nesses registos."""
+    modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) or {}
+    values = modes.values()
+    return any("creator" in item for item in values) and not any(item & {"edit", "own"} for item in values)
+
+
+def apply_record_field_locks_v1(
+    session: Any, rows: list[dict[str, Any]], *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> None:
+    """Marca em cada registo os campos bloqueados para este utilizador (o browser usa own_readonly_keys)."""
+    if not rows or user_id is None:
+        return
+    scope = {"entity_id": entity_id, "user_id": user_id, "menu_key": menu_key}
+    own_keys = sorted(own_readonly_field_keys_v1(session, **scope))
+    other_keys = sorted(others_readonly_field_keys_v1(session, **scope))
+    others_locked = others_record_locked_v1(session, **scope)
+    for row in rows:
+        if others_locked and row.get("created_by_user_id") != user_id:
+            row["row_read_only"] = True
+        keys = own_keys if row.get("created_by_user_id") == user_id else other_keys
+        if keys:
+            row["own_readonly_keys"] = keys
 
 
 def can_act_on_menu_v1(session: Any, *, user_id: int | None, entity_id: int | None, menu_key: str, action: str) -> bool:
