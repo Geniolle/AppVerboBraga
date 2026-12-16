@@ -362,3 +362,33 @@ def test_alignment_request_takes_free_objects_by_rights(Session):
                 session, entity_id=1, user=ADMIN, description="X",
                 user_entity_number=1000, is_owner_admin=False, is_entity_admin=False,
             )
+
+
+def _render(template, **context):
+    from jinja2 import Environment, FileSystemLoader
+
+    env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    env.globals["sidebar_icon_custom_svg"] = lambda key: ""
+    return env.get_template(template).render(**context)
+
+
+def test_home_card_and_bar_only_on_configuration_menus():
+    state = {"enabled": True, "environment_label": "Produção", "current": None, "open_requests": []}
+    home = _render(
+        "partials/home_summary_card_v1.html", initial_menu="home", show_system_summary=False,
+        dashboard_data={"totals": {}}, transport_state=state,
+        transport_imports=[{"status": "pendente"}, {"status": "aplicada"}],
+    )
+    assert 'id="home-transport-card"' in home and "Por resolver" in home
+    assert "Sem request atual" in home and "1 importação(ões) por aplicar" in home
+    current = {**state, "current": {"code": "PRDK000001", "description": "Teste"}, "open_requests": [{}]}
+    home = _render("partials/home_summary_card_v1.html", initial_menu="home", show_system_summary=False,
+                   dashboard_data={"totals": {}}, transport_state=current)
+    assert "Por resolver" not in home and "Request atual: PRDK000001" in home
+    hidden = _render("partials/transportes_bar_v1.html", initial_menu="meu_perfil", transport_state=state)
+    shown = _render("partials/transportes_bar_v1.html", initial_menu="sessoes", transport_state=state)
+    assert 'style="display: none;"' in hidden and 'style="display: none;"' not in shown
+    assert 'data-menu-only="administrativo,sessoes,perfil_de_autorizacao"' in shown
+    off = _render("partials/home_summary_card_v1.html", initial_menu="home", show_system_summary=False,
+                  dashboard_data={"totals": {}}, transport_state={"enabled": False})
+    assert "home-transport-card" not in off
