@@ -175,7 +175,7 @@
       text.textContent = BADGE_OPERADORES_LABEL_V1[rule.operator] + " " + rule.value + ": " + rule.color;
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.className = "action-btn-cancel";
+      remove.className = "action-btn-secondary";
       remove.textContent = "Remover";
       remove.addEventListener("click", function () {
         badgeRegrasAtuais_v1.splice(index, 1);
