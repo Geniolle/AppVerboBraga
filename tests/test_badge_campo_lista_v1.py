@@ -100,3 +100,24 @@ console.log(JSON.stringify(out));
     assert out["emEspera"]["color"] == "amarelo"
     assert out["concluido"] is None
     assert out["vazio"] is None
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node nao instalado")
+def test_aba_de_consulta_leva_o_badge_do_campo():
+    # Regressao: a aba Reporte ocorrencia montava colunas so com a chave e perdia badgeRules.
+    source = (ROOT / "static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
+    match = re.search(r"function applyQueryTabLayoutV1\(.*?\n}\n", source, re.S)
+    assert match, "funcao applyQueryTabLayoutV1 nao encontrada"
+    script = (
+        match.group(0)
+        + """
+const layout = applyQueryTabLayoutV1({}, {columns: ["custom_status", "custom_sala"]}, "Reporte", {
+  process_field_options: [{key: "custom_status", list_badge_rules: [{operator: "not_equals", value: "Concluido", color: "amarelo"}]}]
+}, );
+console.log(JSON.stringify(layout.columns));
+"""
+    ).replace("}, );", "});")
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    columns = json.loads(result.stdout)
+    assert columns[0]["badgeRules"] == [{"operator": "not_equals", "value": "Concluido", "color": "amarelo"}]
+    assert columns[1]["badgeRules"] == []
