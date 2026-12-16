@@ -64,3 +64,29 @@ class TransportCurrentRequest(Base):
 
     user_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     request_id: Mapped[int] = mapped_column(ForeignKey("transport_requests.id", ondelete="CASCADE"), nullable=False)
+
+
+class TransportImport(Base):
+    """Importacao de uma request liberada noutro ambiente: pendente (diff) -> aplicada -> desfeita."""
+
+    __tablename__ = "transport_imports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_code: Mapped[str] = mapped_column(String(12), nullable=False)
+    source_environment: Mapped[str] = mapped_column(String(20), nullable=False)
+    description: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default=text("''"))
+    file_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Ficheiro da request (JSON) tal como foi carregado.
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    # pendente | aplicada | desfeita | cancelada
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pendente", server_default=text("'pendente'"))
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    imported_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    imported_by_name: Mapped[str] = mapped_column(String(150), nullable=False, default="", server_default=text("''"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    applied_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    undone_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # Linhas de configuracao antes de aplicar (para Desfazer importacao).
+    snapshot: Mapped[Optional[str]] = mapped_column(Text)
+    # Resumo do que foi aplicado / saltado.
+    result: Mapped[Optional[str]] = mapped_column(Text)

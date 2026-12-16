@@ -37,7 +37,12 @@ from appgenesis.models.modules import (
 from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 from appgenesis.models.support import SupportEvent, SupportMessage, SupportTicket
 from appgenesis.models.support_link import SupportEntityLink, SupportEntityLinkEvent
-from appgenesis.models.transport import TransportCurrentRequest, TransportRequest, TransportRequestObject
+from appgenesis.models.transport import (
+    TransportCurrentRequest,
+    TransportImport,
+    TransportRequest,
+    TransportRequestObject,
+)
 from appgenesis.models.user import User
 
 if TYPE_CHECKING:
@@ -45,6 +50,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "TransportCurrentRequest",
+    "TransportImport",
     "TransportRequest",
     "TransportRequestObject",
     "AuthAttemptBucket",

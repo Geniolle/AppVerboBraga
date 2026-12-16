@@ -39,9 +39,26 @@ configuração cai numa **request**; a request é liberada e transportada para o
 - Criar/escolher/eliminar requests: quem pode editar configuração (ação editar em Definições).
 - Liberar: administrador da entidade. Importar (fase 2): administrador; objetos globais só o owner.
 
+## Importação (fase 2)
+
+- Request liberada: "Descarregar ficheiro" gera `<código>.json` com SHA-256 do conteúdo canónico.
+- No outro ambiente, Administrativo > Transportes > "Importar request": o ficheiro é verificado
+  (formato, SHA-256, ambiente diferente do atual) e fica uma importação "pendente" com o diff por objeto.
+- Cada objeto vai para a entidade com o mesmo Nº. Bloqueado (não aplicado) quando: a entidade não existe;
+  é da entidade owner e quem importa não é o owner do sistema; não é a entidade de quem importa;
+  está numa request aberta neste ambiente.
+- Menus: compara label, ativo/eliminado e cada chave do `menu_config`. Dados da entidade: o JSON inteiro.
+  Departamentos/cargos: por nome; os que só existem no destino ficam.
+- Aviso antes de aplicar: request já importada antes, e quantas pessoas/registos a limpeza de dados
+  ocultos apagará (simulada numa transação desfeita).
+- "Aplicar importação" recalcula o diff, guarda a fotografia das linhas afetadas, aplica e corre a limpeza.
+- "Desfazer importação" repõe essa fotografia (configuração). Dados apagados pela limpeza não voltam:
+  para esses, o backup da base de dados feito antes.
+- Estados: pendente, aplicada, desfeita, cancelada.
+
 ## Fases
 
-1. (esta) Ambiente, requests, request atual, registo automático, bloqueio, liberar.
-2. Download do ficheiro (JSON + SHA-256), importar com diff, aviso de limpeza de dados ocultos, snapshot e
+1. Ambiente, requests, request atual, registo automático, bloqueio, liberar.
+2. (feita) Download do ficheiro (JSON + SHA-256), importar com diff, aviso de limpeza de dados ocultos, snapshot e
    "Desfazer importação".
 3. Exportar estado completo + comparar ambientes; request inicial de alinhamento.

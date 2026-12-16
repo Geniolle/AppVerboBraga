@@ -36,7 +36,8 @@ from dataclasses import replace as _dataclass_replace
 from appgenesis.admin_subprocesses.service import build_admin_subprocess_state, find_admin_subprocess_row
 from appgenesis.admin_subprocesses.models import AdminSubprocessState
 from appgenesis.services.list_actions import LIST_ACTIONS, list_action_tabs_v1
-from appgenesis.services.transport_requests import build_transport_state, can_use_transports_v1
+from appgenesis.services.transport_imports import list_imports
+from appgenesis.services.transport_requests import build_transport_state, can_use_transports_v1, transport_enabled
 from appgenesis.services.access_actions import actions_label
 from appgenesis.services.auth_profile_entity_scope import (
     build_auth_profile_config_for_context_v1,
@@ -596,6 +597,7 @@ def new_user_page(
     support_success: str = "",
     support_error: str = "",
     transport_request_id: str = "",
+    transport_import_id: str = "",
 ) -> HTMLResponse:
 
     resolved_profile_tab = profile_tab.strip().lower()
@@ -1689,6 +1691,12 @@ def new_user_page(
             can_release=bool(current_user_is_entity_admin),
         ),
         "transport_open_request_id": str(transport_request_id or "").strip(),
+        "transport_open_import_id": str(transport_import_id or "").strip(),
+        "transport_imports": (
+            list_imports(session, entity_id=get_session_entity_id(request))
+            if transport_enabled() and current_user_is_entity_admin
+            else []
+        ),
         **page_data,
         **support_context_v1,
         "support_success": support_success,

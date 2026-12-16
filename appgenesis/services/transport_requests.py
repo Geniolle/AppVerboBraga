@@ -326,7 +326,8 @@ class ObjectRef:
 
 def take_config_snapshot(session: Session) -> Snapshot:
     # shortcut: le as tabelas de configuracao inteiras (dezenas de linhas); filtrar por menu se crescerem muito.
-    existing = set(inspect(session.get_bind()).get_table_names())
+    # Conexao da propria sessao: um inspector sobre o engine pode devolver a mesma conexao ao pool (rollback).
+    existing = set(inspect(session.connection()).get_table_names())
     snapshot: Snapshot = {}
     for table_name, (_object_type, pk_columns) in CONFIG_TABLES_V1.items():
         table = Base.metadata.tables.get(table_name)
