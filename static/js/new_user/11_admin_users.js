@@ -241,17 +241,30 @@ function setupGeneratedInviteLinkCopy() {
       showButtonFeedback("Sem link");
       return;
     }
+    const copyWithExecCommand = () => {
+      inputEl.removeAttribute("readonly");
+      inputEl.select();
+      const copied = document.execCommand("copy");
+      inputEl.setAttribute("readonly", "readonly");
+      return copied;
+    };
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
         await navigator.clipboard.writeText(copyValue);
-      } else {
-        inputEl.removeAttribute("readonly");
-        inputEl.select();
-        document.execCommand("copy");
-        inputEl.setAttribute("readonly", "readonly");
+      } else if (!copyWithExecCommand()) {
+        throw new Error("execCommand copy failed");
       }
       showButtonFeedback("Copiado");
     } catch (_error) {
+      // Clipboard API pode ser recusada (permissão, contexto); tenta o método antigo antes de desistir.
+      try {
+        if (copyWithExecCommand()) {
+          showButtonFeedback("Copiado");
+          return;
+        }
+      } catch (_fallbackError) {
+        // Sem fallback disponível: cai para "Falhou".
+      }
       showButtonFeedback("Falhou");
     }
   });
