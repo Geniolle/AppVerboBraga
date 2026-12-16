@@ -760,7 +760,10 @@ function getDynamicProcessLayoutConfig(setting, menuLabel, sectionLabel) {
         fieldKey: String(column.field_key || column.fieldKey || "").trim().toLowerCase(),
         cssClass: String(column.css_class || column.cssClass || "").trim(),
         responsivePriority: Number.parseInt(column.responsive_priority || column.responsivePriority || 0, 10) || 0,
-        alwaysVisible: Boolean(column.always_visible || column.alwaysVisible)
+        alwaysVisible: Boolean(column.always_visible || column.alwaysVisible),
+        badgeRules: Array.isArray(column.badge_rules || column.badgeRules)
+          ? (column.badge_rules || column.badgeRules)
+          : []
       }))
   };
 }

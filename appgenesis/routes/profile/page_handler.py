@@ -903,6 +903,7 @@ def new_user_page(
                 "state_after": bool(item.get("state_after")),
                 "keep_order": bool(item.get("keep_order")),
                 "auto_fill": str(item.get("auto_fill") or ""),
+                "list_badge_rules": list(item.get("list_badge_rules") or []),
                 "field_group": str(item.get("field_group") or ""),
                 "list_column": str(item.get("key") or "").strip().lower() in _list_column_keys_v1,
                 "header_key": str(_header_map_v1.get(str(item.get("key") or "")) or ""),

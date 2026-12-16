@@ -51,6 +51,7 @@ def edit_sidebar_menu_process_fields_handler(
     layout_state_after: str = Form(""),
     layout_keep_order: str = Form(""),
     layout_auto_fill: str = Form(""),
+    layout_list_badge_rules: str | None = Form(None),
     layout_field_group: str | None = Form(None),
     layout_list_column: str | None = Form(None),
     layout_multiply_group_fields: list[str] = Form(default=[]),
@@ -203,6 +204,11 @@ def edit_sidebar_menu_process_fields_handler(
                     "allow_negative": layout_allow_negative == "1",
                     "use_entity_calendar": layout_use_entity_calendar == "1",
                     "auto_fill": layout_auto_fill,
+                    **(
+                        {"list_badge_rules": layout_list_badge_rules}
+                        if isinstance(layout_list_badge_rules, str)
+                        else {}
+                    ),
                     "multiply_group_fields": layout_multiply_group_fields,
                     **(
                         {"multiply_quantity_field": layout_multiply_quantity_field}

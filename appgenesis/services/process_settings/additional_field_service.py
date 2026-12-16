@@ -683,6 +683,7 @@ PROCESS_FIELD_LAYOUT_KEYS_V1 = (
     "use_entity_calendar",
     "form_width",
     "field_group",
+    "list_badge_rules",
 )
 
 LAYOUT_AUTO_FILL_BY_TYPE_V1 = {
@@ -842,6 +843,16 @@ def update_sidebar_menu_additional_field_layout_v1(
 
     if "list_column" in layout and target_type not in {"header", "group"}:
         _sync_list_column_v1(menu_config, clean_menu_key, fields, clean_field_key, bool(layout.get("list_column")))
+
+    # Badge na lista: so campos lista; sem regras o campo volta a texto simples.
+    if target_type == "list" and "list_badge_rules" in layout:
+        badge_rules = normalize_list_badge_rules_v1(layout.get("list_badge_rules"))
+        if badge_rules:
+            target["list_badge_rules"] = badge_rules
+        else:
+            target.pop("list_badge_rules", None)
+    elif target_type != "list":
+        target.pop("list_badge_rules", None)
 
     raw_auto_fill = str(layout.get("auto_fill") or "").strip().lower()
     if raw_auto_fill and raw_auto_fill == LAYOUT_AUTO_FILL_BY_TYPE_V1.get(target_type):
@@ -1233,6 +1244,33 @@ def _normalize_conditional_field_rule_v1(raw_rule: Any) -> dict[str, str] | None
     return {"trigger_field": trigger_field, "trigger_value": trigger_value, "operator": operator}
 
 
+LIST_BADGE_COLORS_V1 = ("amarelo", "verde", "vermelho", "cinza", "azul")
+LIST_BADGE_OPERATORS_V1 = ("equals", "not_equals")
+LIST_BADGE_MAX_RULES_V1 = 10
+
+
+def normalize_list_badge_rules_v1(raw_rules: Any) -> list[dict[str, str]]:
+    """Regras de badge de um campo lista: {operator: equals|not_equals, value, color}. Invalidas sao descartadas."""
+    if isinstance(raw_rules, str):
+        try:
+            raw_rules = json.loads(raw_rules or "[]")
+        except json.JSONDecodeError:
+            return []
+    if not isinstance(raw_rules, list):
+        return []
+    rules: list[dict[str, str]] = []
+    for raw_rule in raw_rules:
+        if not isinstance(raw_rule, dict):
+            continue
+        operator = str(raw_rule.get("operator") or "").strip().lower()
+        value = str(raw_rule.get("value") or "").strip()
+        color = str(raw_rule.get("color") or "").strip().lower()
+        if operator not in LIST_BADGE_OPERATORS_V1 or not value or color not in LIST_BADGE_COLORS_V1:
+            continue
+        rules.append({"operator": operator, "value": value, "color": color})
+    return rules[:LIST_BADGE_MAX_RULES_V1]
+
+
 def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, Any]]:
     if not isinstance(raw_fields, (list, tuple, set)):
         return []
@@ -1431,6 +1469,11 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             normalized_item["form_width"] = "compact"
         if raw_item.get("state_after") is True:
             normalized_item["state_after"] = True
+        # Lista: regras que pintam o valor na lista como badge colorido (Configuracao dos campos).
+        if item_type == "list":
+            list_badge_rules = normalize_list_badge_rules_v1(raw_item.get("list_badge_rules"))
+            if list_badge_rules:
+                normalized_item["list_badge_rules"] = list_badge_rules
         # Ocupacao: normal | full (linha inteira) | alone (linha sozinha, quebra antes e depois).
         occupation = _normalize_occupation_v1(raw_item, item_type)
         # Texto longo grava sempre a ocupacao (senao "normal" voltaria a ser "linha sozinha").
