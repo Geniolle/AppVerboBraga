@@ -1,0 +1,47 @@
+# Transportes de configuração (requests estilo SAP)
+
+Objetivo: nenhuma configuração feita num ambiente fica esquecida no outro. Cada gravação de
+configuração cai numa **request**; a request é liberada e transportada para o outro ambiente.
+
+## Ambiente
+
+- `APP_ENVIRONMENT` = `staging` ou `production` (definido em `docker-compose.staging.yml` /
+  `docker-compose.prod.yml`).
+- Sem valor válido (dev, CI): Transportes **desligado**. A aba não aparece e as gravações seguem livres.
+
+## Requests
+
+- Nome: `<PREFIXO><6 dígitos>` + descrição obrigatória. `STGK000001` (staging), `PRDK000001` (produção).
+- Numeração sequencial por ambiente (`support_ticket_counters`, chave `transport_<ambiente>`); nunca reutiliza,
+  mesmo após eliminar.
+- Estados: **aberta** (recebe objetos, pode retirar objetos ou eliminar) → **liberada** (imutável; o conteúdo
+  final de cada objeto fica guardado).
+- Cada utilizador grava só nas suas requests e tem uma **request atual** (barra no topo da página).
+
+## Gravação obrigatória
+
+- Rotas de configuração (menus, campos, listas, regras, sessões, funções, perfis, departamentos) têm
+  `@track_config_transport_v1`.
+- Sem request atual: a gravação é recusada ("Escolha ou crie uma request…").
+- O registo é automático: compara as tabelas de configuração antes/depois e regista os objetos alterados.
+
+## Objeto
+
+- **Menu inteiro** (`sidebar_menu_settings`, por `menu_key` + Nº da entidade dona; menus partilhados pertencem
+  ao owner), **dados da entidade** (`entity_menu_data`: funções, perfis), **departamentos**, **cargos**.
+- Um objeto só pode estar numa request aberta. Se outra request aberta já o tem, a gravação é **desfeita** e o
+  utilizador vê qual request o bloqueia. Liberar a request solta o objeto.
+- Fora dos transportes: dados da entidade (nome, logo), criação/eliminação de entidades, utilizadores, membros,
+  registos e módulos.
+
+## Permissões
+
+- Criar/escolher/eliminar requests: quem pode editar configuração (ação editar em Definições).
+- Liberar: administrador da entidade. Importar (fase 2): administrador; objetos globais só o owner.
+
+## Fases
+
+1. (esta) Ambiente, requests, request atual, registo automático, bloqueio, liberar.
+2. Download do ficheiro (JSON + SHA-256), importar com diff, aviso de limpeza de dados ocultos, snapshot e
+   "Desfazer importação".
+3. Exportar estado completo + comparar ambientes; request inicial de alinhamento.

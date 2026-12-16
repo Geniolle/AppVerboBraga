@@ -1,6 +1,7 @@
 from fastapi import Request, Form, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from appgenesis.services.transport_requests import track_config_transport_v1
 from appgenesis.routes.profile.router import router
 
 from appgenesis.menu_settings import (
@@ -18,6 +19,7 @@ from appgenesis.routes.profile.process_settings.common import (
 
 
 @router.post("/settings/menu/process-lists", response_class=HTMLResponse)
+@track_config_transport_v1
 def edit_sidebar_menu_process_lists_handler(
     request: Request,
     menu_key: str = Form(...),

@@ -1,0 +1,12 @@
+{# Barra "Request atual" (Transportes): onde caem as gravacoes de configuracao. So para quem edita configuracao. #}
+{% if transport_state is defined and transport_state.enabled %}
+<div class="transport-bar-v1{% if not transport_state.current %} transport-bar-v1--missing{% endif %}" role="status">
+  <span class="transport-bar-v1__env">{{ transport_state.environment_label }}</span>
+  {% if transport_state.current %}
+    <span>Request atual: <strong>{{ transport_state.current.code }}</strong> – {{ transport_state.current.description }}</span>
+  {% else %}
+    <span>Sem request atual: a gravação de configuração está bloqueada.</span>
+  {% endif %}
+  <a class="transport-bar-v1__link" href="/users/new?menu=administrativo&admin_tab=transportes#transportes-card">{% if transport_state.current %}Trocar{% else %}Escolher ou criar{% endif %}</a>
+</div>
+{% endif %}

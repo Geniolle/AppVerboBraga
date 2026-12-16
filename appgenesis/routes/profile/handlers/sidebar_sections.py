@@ -10,6 +10,7 @@ from fastapi.responses import (
     RedirectResponse,
 )
 from sqlalchemy import text
+from appgenesis.services.transport_requests import track_config_transport_v1
 from appgenesis.services.process_settings.normalizers import menu_row_entity_id_v1
 from starlette.concurrency import run_in_threadpool
 from appgenesis.routes.profile.router import router
@@ -544,6 +545,7 @@ def _persist_sidebar_sections_status_v19(
     session.commit()
 
 @router.post("/settings/menu/sidebar-section-save", response_class=HTMLResponse)
+@track_config_transport_v1
 async def save_one_sidebar_section_route_v1(
     request: Request,
     section_mode: str = Form("create"),
@@ -853,6 +855,7 @@ def save_one_sidebar_section_v19(
 # ###################################################################################
 
 @router.post("/settings/menu/sidebar-section-move-one", response_class=HTMLResponse)
+@track_config_transport_v1
 def move_one_sidebar_section_v25(
     request: Request,
     section_key: str = Form(""),
@@ -1007,6 +1010,7 @@ def move_one_sidebar_section_v25(
 # ###################################################################################
 
 @router.post("/settings/menu/sidebar-section-delete", response_class=HTMLResponse)
+@track_config_transport_v1
 def delete_one_sidebar_section_v1(
     request: Request,
     section_key: str = Form(""),
@@ -1092,6 +1096,7 @@ def delete_one_sidebar_section_v1(
 # ###################################################################################
 
 @router.post("/settings/menu/sidebar-sections", response_class=HTMLResponse)
+@track_config_transport_v1
 def edit_sidebar_sections_v2(
     request: Request,
     section_key: list[str] = Form(default=[]),

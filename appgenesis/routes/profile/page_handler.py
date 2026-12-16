@@ -36,6 +36,7 @@ from dataclasses import replace as _dataclass_replace
 from appgenesis.admin_subprocesses.service import build_admin_subprocess_state, find_admin_subprocess_row
 from appgenesis.admin_subprocesses.models import AdminSubprocessState
 from appgenesis.services.list_actions import LIST_ACTIONS, list_action_tabs_v1
+from appgenesis.services.transport_requests import build_transport_state, can_use_transports_v1
 from appgenesis.services.access_actions import actions_label
 from appgenesis.services.auth_profile_entity_scope import (
     build_auth_profile_config_for_context_v1,
@@ -594,6 +595,7 @@ def new_user_page(
     support_ticket: str = "",
     support_success: str = "",
     support_error: str = "",
+    transport_request_id: str = "",
 ) -> HTMLResponse:
 
     resolved_profile_tab = profile_tab.strip().lower()
@@ -1675,6 +1677,18 @@ def new_user_page(
         "current_user_can_manage_all_entities": bool(entity_permissions.get("can_manage_all_entities", False)),
         "menu_missing_actions": menu_missing_actions_v1,
         "menu_missing_actions_by_menu": menu_missing_actions_by_menu_v1,
+        # Transportes de configuracao (separador Administrativo > Transportes e barra Request atual).
+        "transport_state": build_transport_state(
+            session,
+            user=current_user,
+            entity_id=get_session_entity_id(request),
+            can_edit=bool(
+                current_user_is_admin
+                or can_use_transports_v1(session, current_user, get_session_entity_id(request))
+            ),
+            can_release=bool(current_user_is_entity_admin),
+        ),
+        "transport_open_request_id": str(transport_request_id or "").strip(),
         **page_data,
         **support_context_v1,
         "support_success": support_success,

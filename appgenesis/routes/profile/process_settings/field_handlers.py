@@ -4,6 +4,7 @@ from fastapi import Request, Form, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
+from appgenesis.services.transport_requests import track_config_transport_v1
 from appgenesis.routes.profile.router import router
 
 from appgenesis.menu_settings import (
@@ -34,6 +35,7 @@ from appgenesis.routes.profile.process_settings.common import (
 
 @router.post("/settings/menu/process-fields", response_class=HTMLResponse, response_model=None)
 @purge_hidden_data_after_save_v1
+@track_config_transport_v1
 def edit_sidebar_menu_process_fields_handler(
     request: Request,
     menu_key: str = Form(...),
@@ -266,6 +268,7 @@ def edit_sidebar_menu_process_fields_handler(
 
 
 @router.post("/settings/menu/session", response_class=HTMLResponse, response_model=None)
+@track_config_transport_v1
 def edit_sidebar_menu_session_handler(
     request: Request,
     menu_key: str = Form(...),
@@ -348,6 +351,7 @@ def edit_sidebar_menu_session_handler(
 
 
 @router.post("/settings/menu/dados-empresa-config", response_class=HTMLResponse, response_model=None)
+@track_config_transport_v1
 async def edit_dados_empresa_config_handler(request: Request) -> RedirectResponse:
     # Configuracao da aba Dados da empresa (grupos, dias, calendario) do menu administrativo da entidade.
     form = await request.form()
@@ -397,6 +401,7 @@ async def edit_dados_empresa_config_handler(request: Request) -> RedirectRespons
 
 
 @router.post("/settings/menu/rotulos-subprocessos-config", response_class=HTMLResponse, response_model=None)
+@track_config_transport_v1
 async def edit_rotulos_subprocessos_config_handler(request: Request) -> RedirectResponse:
     # Rotulos dos subprocessos administrativos da entidade.
     form = await request.form()

@@ -209,6 +209,7 @@ def _require_menu_settings_owner_v1(
 # ###################################################################################
 
 import functools
+import inspect
 import logging
 from contextvars import ContextVar
 
@@ -232,7 +233,7 @@ def open_settings_session_v1(session_factory=SessionLocal) -> Session:
 
 def _purge_preview_response_v1(handler, args, kwargs, request: Request, menu_key: str) -> JSONResponse:
     # Mesmas dependencias que o handler (os testes trocam-nas no modulo do handler).
-    handler_globals = handler.__globals__
+    handler_globals = inspect.unwrap(handler).__globals__
     session_factory = handler_globals.get("SessionLocal", SessionLocal)
     with session_factory() as auth_session:
         user = handler_globals.get("get_current_user", get_current_user)(request, auth_session)
@@ -278,7 +279,7 @@ def purge_hidden_data_after_save_v1(handler):
         response = handler(*args, **kwargs)
         try:
             # Mesma fabrica de sessoes que o handler (os testes trocam-na no modulo do handler).
-            with handler.__globals__.get("SessionLocal", SessionLocal)() as session:
+            with inspect.unwrap(handler).__globals__.get("SessionLocal", SessionLocal)() as session:
                 plan = purge_hidden_process_data(session, menu_key, apply=True)
                 if not plan.is_empty():
                     session.commit()

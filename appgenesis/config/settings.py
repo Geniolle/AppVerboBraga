@@ -29,6 +29,15 @@ def is_production() -> bool:
     return _env_bool("PRODUCTION", False)
 
 
+APP_ENVIRONMENTS_V1 = ("staging", "production")
+
+
+def app_environment() -> str | None:
+    """Ambiente deste servidor para os Transportes (staging/production). Sem valor valido: desligado."""
+    value = (os.getenv("APP_ENVIRONMENT", "") or "").strip().lower()
+    return value if value in APP_ENVIRONMENTS_V1 else None
+
+
 def _validate_app_secret_key() -> str:
     """Validate APP_SECRET_KEY. In production, it must be explicitly set."""
     secret_key = os.getenv("APP_SECRET_KEY", "").strip()

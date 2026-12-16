@@ -61,6 +61,7 @@
       <main class="content">
         <div class="container">
         {% include "partials/app_shell/process_header_v1.html" %}
+        {% include "partials/transportes_bar_v1.html" %}
 
 <!-- APPGENESIS_CORRIGIR_ORDEM_ABAS_SESSOES_ADMIN_SUBPROCESS_V5_START -->
         {% if admin_subprocess_state %}
@@ -168,6 +169,8 @@
         </section>
 
         {% include "partials/home_summary_card_v1.html" %}
+
+        {% include "partials/transportes_card_v1.html" %}
 
         <section id="suporte-card" class="support-casos-wrap support-scope" data-menu-scope="servicos_e_suporte" {% if initial_menu != 'servicos_e_suporte' or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
           {% macro support_casos_table(rows) %}

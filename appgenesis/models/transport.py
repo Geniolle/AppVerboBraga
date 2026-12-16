@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Optional
+
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from appgenesis.models.base import Base
+
+
+class TransportRequest(Base):
+    """Request de transporte de configuracao (estilo SAP): STGK000001 no staging, PRDK000001 em producao."""
+
+    __tablename__ = "transport_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(12), nullable=False, unique=True)
+    environment: Mapped[str] = mapped_column(String(20), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    description: Mapped[str] = mapped_column(String(200), nullable=False)
+    # aberta: recebe objetos; liberada: imutavel, pronta para transportar.
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="aberta", server_default=text("'aberta'"))
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    entity_number: Mapped[Optional[int]] = mapped_column(Integer)
+    created_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by_name: Mapped[str] = mapped_column(String(150), nullable=False, default="", server_default=text("''"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    released_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    released_by_user_id: Mapped[Optional[int]] = mapped_column(Integer)
+    released_by_name: Mapped[Optional[str]] = mapped_column(String(150))
+
+
+class TransportRequestObject(Base):
+    """Objeto de configuracao gravado numa request. O conteudo (payload) e capturado ao liberar."""
+
+    __tablename__ = "transport_request_objects"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_id: Mapped[int] = mapped_column(ForeignKey("transport_requests.id", ondelete="CASCADE"), nullable=False)
+    object_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    object_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    # Nº da entidade dona da linha (menus partilhados pertencem ao owner).
+    owner_entity_number: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    label: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default=text("''"))
+    change_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default=text("1"))
+    first_changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_changed_by_user_id: Mapped[Optional[int]] = mapped_column(Integer)
+    payload: Mapped[Optional[str]] = mapped_column(Text)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "request_id", "object_type", "object_key", "owner_entity_number",
+            name="uq_transport_request_objects_object",
+        ),
+    )
+
+
+class TransportCurrentRequest(Base):
+    """Request atual de cada utilizador: onde caem as gravacoes de configuracao."""
+
+    __tablename__ = "transport_current_requests"
+
+    user_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    request_id: Mapped[int] = mapped_column(ForeignKey("transport_requests.id", ondelete="CASCADE"), nullable=False)
