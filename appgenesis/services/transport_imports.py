@@ -26,6 +26,7 @@ from appgenesis.services.transport_requests import (
     TRANSPORT_STATUS_RELEASED,
     ObjectRef,
     TransportError,
+    UNTRACKED_MENU_DATA_KEYS_V1,
     _comparable,
     create_request,
     find_locked_objects,
@@ -262,6 +263,8 @@ def _plan(
         entity_id = entity_ids.get(number)
         if object_type not in _TABLE_BY_TYPE:
             item["blocked_reason"] = "Tipo de objeto desconhecido."
+        elif object_type == "menu_data" and object_key.rsplit("/", 1)[-1] in UNTRACKED_MENU_DATA_KEYS_V1:
+            item["blocked_reason"] = "Autorizações são de cada ambiente: não se importam."
         elif entity_id is None:
             item["blocked_reason"] = f"A entidade Nº {number} não existe neste ambiente."
         elif number in owner_numbers and not is_owner_admin:

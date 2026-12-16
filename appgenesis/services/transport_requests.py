@@ -49,6 +49,8 @@ CONFIG_TABLES_V1: dict[str, tuple[str, tuple[str, ...]]] = {
     "departments": ("departments", ("id",)),
     "roles": ("roles", ("id",)),
 }
+# Dados de autorizacao (utilizadores e perfis de cada ambiente): nao viajam nem precisam de request.
+UNTRACKED_MENU_DATA_KEYS_V1 = frozenset({"authorization_functions", "authorization_profile_fields"})
 # Colunas de carimbo: mudam sozinhas em qualquer upsert e nao contam como alteracao.
 _IGNORED_COLUMNS_V1 = {"created_at", "updated_at"}
 
@@ -335,6 +337,8 @@ def take_config_snapshot(session: Session) -> Snapshot:
             continue
         rows: dict[tuple, dict[str, Any]] = {}
         for row in session.execute(select(table)).mappings():
+            if table_name == "entity_menu_data" and row["data_key"] in UNTRACKED_MENU_DATA_KEYS_V1:
+                continue
             rows[tuple(row[column] for column in pk_columns)] = dict(row)
         snapshot[table_name] = rows
     return snapshot
