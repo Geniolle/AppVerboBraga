@@ -52,7 +52,7 @@ Collect via AskUserQuestion:
 
 For each art direction option:
 
-1. **Create HTML/CSS banner** using `frontend-design` skill
+1. **Create HTML/CSS banner** using the `design-taste-frontend` skill
    - Use exact platform dimensions from size reference
    - Apply safe zone rules (critical content in central 70-80%)
    - Max 2 typefaces, single CTA, 4.5:1 contrast ratio
@@ -68,7 +68,7 @@ For each art direction option:
 
 After designing HTML banners, serve them locally and export each to PNG at the exact platform dimensions with the `agent-browser` skill. Compress anything over 5 MB.
 
-**Output path convention** (per `assets-organizing` skill):
+**Output path convention:**
 ```
 assets/banners/{campaign}/
 ├── minimalist-1500x500.png
@@ -86,7 +86,7 @@ assets/banners/{campaign}/
 
 Present all exported images side-by-side. For each option show:
 - Art direction style name
-- Exported PNG preview (use `ai-multimodal` skill to display if needed)
+- Exported PNG preview
 - Key design rationale
 - File path & dimensions
 
