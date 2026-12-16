@@ -1348,7 +1348,7 @@ function appendDynamicProcessListCellV1(trEl, row, column, layoutConfig) {
 
   const cellText = resolveDynamicProcessListCellTextV1(row, column, layoutConfig);
   const badgeRule = column.sourceKind === "field"
-    ? findDynamicProcessBadgeRuleV1(column.badgeRules, cellText)
+    ? findDynamicProcessBadgeRuleV1(column.badgeRules, cellText, row && row.values)
     : null;
   if (badgeRule) {
     const badgeEl = document.createElement("span");
@@ -1362,7 +1362,7 @@ function appendDynamicProcessListCellV1(trEl, row, column, layoutConfig) {
 }
 
 // Regra de badge do campo lista (Configuracao dos campos): primeira regra que bate com o valor mostrado.
-function findDynamicProcessBadgeRuleV1(rules, cellText) {
+function findDynamicProcessBadgeRuleV1(rules, cellText, values) {
   const value = String(cellText || "").trim();
   if (!value || !Array.isArray(rules)) {
     return null;
@@ -1370,7 +1370,16 @@ function findDynamicProcessBadgeRuleV1(rules, cellText) {
   return rules.find((rule) => {
     const ruleValue = String(rule && rule.value || "").trim().toLowerCase();
     const same = value.toLowerCase() === ruleValue;
-    return rule && (rule.operator === "not_equals" ? !same : same);
+    // Condicao opcional ("so quando o campo X = Y"), avaliada no registo. Sem condicao vale sempre.
+    const conditionKey = String(rule && rule.condition_field_key || "").trim().toLowerCase();
+    const conditionHolds = !conditionKey || (() => {
+      const rawCondition = String(values && values[conditionKey] || "").trim();
+      const expected = String(rule.condition_value || "").trim();
+      return rule.condition_field_type === "flag"
+        ? isTruthyFlagValue(rawCondition) === (expected.toLowerCase() === "sim")
+        : rawCondition.toLowerCase() === expected.toLowerCase();
+    })();
+    return rule && (rule.operator === "not_equals" ? !same : same) && conditionHolds;
   }) || null;
 }
 

@@ -1954,6 +1954,13 @@
                                 <option value="cinza">Cinza</option>
                                 <option value="azul">Azul</option>
                               </select>
+                              <select data-process-field-badge-cond-field aria-label="Só quando o campo">
+                                <option value="">Sem condição</option>
+                                {% for option in (settings_process_field_options or []) if option.field_type in ["flag", "list"] %}
+                                <option value="{{ option.key }}" data-field-type="{{ option.field_type }}">{{ option.label }}</option>
+                                {% endfor %}
+                              </select>
+                              <input type="text" data-process-field-badge-cond-value aria-label="Valor da condição">
                               <button type="button" class="action-btn-secondary" data-process-field-badge-add>Adicionar regra</button>
                             </div>
                           </div>

@@ -1267,7 +1267,16 @@ def normalize_list_badge_rules_v1(raw_rules: Any) -> list[dict[str, str]]:
         color = str(raw_rule.get("color") or "").strip().lower()
         if operator not in LIST_BADGE_OPERATORS_V1 or not value or color not in LIST_BADGE_COLORS_V1:
             continue
-        rules.append({"operator": operator, "value": value, "color": color})
+        rule = {"operator": operator, "value": value, "color": color}
+        # Condicao opcional: a regra so vale nos registos em que o campo indicado tem o valor indicado.
+        cond_key = str(raw_rule.get("condition_field_key") or "").strip().lower()
+        cond_value = str(raw_rule.get("condition_value") or "").strip()
+        if cond_key and cond_value:
+            rule["condition_field_key"] = cond_key
+            rule["condition_value"] = cond_value
+            rule["condition_field_type"] = str(raw_rule.get("condition_field_type") or "").strip().lower()
+            rule["condition_field_label"] = str(raw_rule.get("condition_field_label") or cond_key).strip()[:200]
+        rules.append(rule)
     return rules[:LIST_BADGE_MAX_RULES_V1]
 
 

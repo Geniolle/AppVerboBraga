@@ -143,6 +143,8 @@
       badgeRulesList: form.querySelector("[data-process-field-badge-rules-list]"),
       badgeOperator: form.querySelector("[data-process-field-badge-operator]"),
       badgeValue: form.querySelector("[data-process-field-badge-value]"),
+      badgeCondField: form.querySelector("[data-process-field-badge-cond-field]"),
+      badgeCondValue: form.querySelector("[data-process-field-badge-cond-value]"),
       badgeColor: form.querySelector("[data-process-field-badge-color]"),
       badgeAdd: form.querySelector("[data-process-field-badge-add]"),
       badgeJson: form.querySelector("[data-process-field-badge-json]")
@@ -172,7 +174,10 @@
       badge.className = "dynamic-process-badge-v1 dynamic-process-badge-" + rule.color + "-v1";
       badge.textContent = rule.value;
       const text = document.createElement("span");
-      text.textContent = BADGE_OPERADORES_LABEL_V1[rule.operator] + " " + rule.value + ": " + rule.color;
+      text.textContent = BADGE_OPERADORES_LABEL_V1[rule.operator] + " " + rule.value + ": " + rule.color
+        + (rule.condition_field_key
+          ? " · quando " + (rule.condition_field_label || rule.condition_field_key) + " = " + rule.condition_value
+          : "");
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "action-btn-secondary";
@@ -209,12 +214,24 @@
       if (!value || badgeRegrasAtuais_v1.length >= BADGE_MAX_REGRAS_V1) {
         return;
       }
-      badgeRegrasAtuais_v1.push({
+      const rule = {
         operator: elements.badgeOperator.value,
         value: value,
         color: elements.badgeColor.value
-      });
+      };
+      const condOption = elements.badgeCondField && elements.badgeCondField.selectedOptions[0];
+      const condValue = elements.badgeCondValue ? elements.badgeCondValue.value.trim() : "";
+      if (condOption && condOption.value && condValue) {
+        rule.condition_field_key = condOption.value;
+        rule.condition_field_label = condOption.textContent.trim();
+        rule.condition_field_type = condOption.dataset.fieldType || "";
+        rule.condition_value = condValue;
+      }
+      badgeRegrasAtuais_v1.push(rule);
       elements.badgeValue.value = "";
+      if (elements.badgeCondValue) {
+        elements.badgeCondValue.value = "";
+      }
       renderBadgeRegrasV1(elements);
     });
   }
