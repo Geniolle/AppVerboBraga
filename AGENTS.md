@@ -54,10 +54,7 @@ Fluxo de qualquer alteração: testar em staging → merge → deploy em produç
 
 ### 0.5 Recursos na Oracle Cloud (conta `Geniolle`, região `uk-london-1`)
 
-- Bucket privado `appgenesis-backups` (namespace `lrytchn6bhcw`): cópia externa dos backups diários em `diario/`, últimos 30.
-- Dynamic group `appgenesis-backup-dg` (só a instância Genesys) e policy `appgenesis-backup-policy` (na raiz): `manage objects` só no bucket `appgenesis-backups` e `use ons-topics` só no compartimento `appgenesis-alertas`.
-- Compartimento `appgenesis-alertas` com o tópico `appgenesis-backup-alertas` (subscrição por email): avisa quando o backup diário falha.
-- O servidor autentica-se como instância (instance principal): não há chaves da Oracle no servidor. CLI em `/home/ubuntu/.oci-cli-venv`.
+Bucket privado `appgenesis-backups` (cópia externa dos backups) e alerta por email quando o backup diário falha. O servidor autentica-se como instância: não há chaves da Oracle no servidor. Detalhe (bucket, policy, tópico, CLI) em `docs/operations/production-deploy.md`.
 
 ### 0.6 Operação (resumo)
 
@@ -82,18 +79,7 @@ Fluxo de qualquer alteração: testar em staging → merge → deploy em produç
 
 ## 1) Objetivo do projeto
 
-O AppGenesis é uma aplicação SaaS modular para igrejas.
-
-A aplicação deve crescer por módulos ativáveis por entidade, por exemplo:
-
-- Núcleo/Base
-- Tesouraria
-- Eventos
-- Escalas
-- Cursos
-- Relatórios avançados
-
-Novas funcionalidades comerciais devem ser criadas como módulos, não como páginas soltas.
+O AppGenesis é uma aplicação SaaS modular para igrejas, que cresce por módulos ativáveis por entidade (Núcleo, Tesouraria, Eventos, Escalas, Cursos, Relatórios avançados). Funcionalidade comercial nova é um módulo, não uma página solta.
 
 ## 2) Docker-first
 
@@ -114,92 +100,19 @@ Evitar executar Alembic no ambiente local `.venv` quando o banco real usado pela
 
 ## 3) Codificação de texto
 
-Todos os ficheiros de código e templates devem ficar em UTF-8.
-
-Extensões principais:
-
-- `.py`
-- `.html`
-- `.js`
-- `.css`
-- `.md`
-- `.json`
-- `.yml`
-- `.yaml`
-- `.ini`
-- `.toml`
-
-Nunca deixar texto com mojibake no produto final.
-
-Textos errados:
-
-- `ConfiguraÃ§Ã£o`
-- `CabeÃ§alho`
-- `InformaÃ§Ãµes`
-- `AÃ§Ãµes`
-- `NÃ£o`
-- `Â`
-- `�`
-- `??` em palavras portuguesas
-
-Textos corretos:
-
-- `Configuração`
-- `Cabeçalho`
-- `Informações`
-- `Ações`
-- `Não`
+Ficheiros de código, templates, documentação e configuração ficam em UTF-8. Nunca deixar mojibake no produto final: escrever `Configuração` e `Não`, nunca `ConfiguraÃ§Ã£o` e `NÃ£o`.
 
 ## 4) PowerShell
 
-No PowerShell, comentários são feitos com `#`.
-
-Não usar `//` em comandos PowerShell.
-
-Correto:
-
-```powershell
-####################################################################################
-# (1) VALIDAR PROJETO
-####################################################################################
-```
-
-Incorreto em PowerShell:
-
-```powershell
-//###################################################################################
-```
+No PowerShell, comentários são feitos com `#`, nunca com `//`.
 
 ## 5) Validação obrigatória contra mojibake
 
-Depois de alterar ficheiros `.py`, `.html`, `.js`, `.css` ou `.md`, procurar por caracteres suspeitos:
-
-- `Ã`
-- `Â`
-- `�`
-- `??` dentro de texto (em JavaScript o operador `??` é válido)
-
-A entrega não deve ser concluída enquanto houver texto corrompido visível na UI.
+Depois de alterar ficheiros `.py`, `.html`, `.js`, `.css` ou `.md`, procurar `Ã`, `Â`, `�` e `??` dentro de texto (em JavaScript o operador `??` é válido). A entrega não se conclui com texto corrompido visível na UI.
 
 ## 6) Estrutura por blocos
 
-Sempre dividir código em blocos de processo.
-
-Em Python/PowerShell:
-
-```python
-# ###################################################################################
-# (1) DESCRIÇÃO DO BLOCO
-# ###################################################################################
-```
-
-Em JavaScript:
-
-```javascript
-//###################################################################################
-// (1) DESCRIÇÃO DO BLOCO
-//###################################################################################
-```
+Dividir o código em blocos de processo, cada um com título numerado `(1) DESCRIÇÃO DO BLOCO` entre duas linhas de `#` (Python, PowerShell) ou de `//` (JavaScript).
 
 ## 7) Arquitetura modular
 
@@ -225,29 +138,11 @@ Se o módulo estiver `inactive`, ele não deve aparecer no menu e não deve perm
 
 ## 8) Menu lateral
 
-Evitar criar menus fixos diretamente no HTML.
-
-O menu lateral deve evoluir para ser gerado a partir das tabelas:
-
-- `app_modules`
-- `sidebar_menu_items`
-- `entity_module_entitlements`
-
-A tabela antiga `sidebar_menu_settings` é compatibilidade temporária.
+Não criar menus fixos no HTML. O menu evolui para ser gerado a partir das tabelas da secção 7; `sidebar_menu_settings` é compatibilidade temporária.
 
 ## 9) Segurança de módulos pagos
 
-Não confiar apenas no frontend para esconder módulos.
-
-Toda rota de módulo pago deve validar acesso no backend.
-
-Exemplo conceitual:
-
-```python
-require_module_access(session, entity_id, "tesouraria")
-```
-
-Se a entidade não tiver acesso ativo, retornar erro 403.
+Não confiar no frontend para esconder módulos. Toda rota de módulo pago valida o acesso no backend (`require_module_access(session, entity_id, "tesouraria")`) e responde 403 sem acesso ativo.
 
 ## 10) Migrations
 
