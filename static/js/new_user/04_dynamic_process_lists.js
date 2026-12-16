@@ -1132,7 +1132,9 @@ function resolveDynamicProcessListColumnsV2(sectionFields, layoutConfig) {
         column && typeof column.alwaysVisible === "boolean"
           ? column.alwaysVisible
           : defaultAlwaysVisible
-      )
+      ),
+      // Regra de badge do campo lista: sem isto a celula perde o badge ao recriar a coluna.
+      badgeRules: Array.isArray(column && column.badgeRules) ? column.badgeRules : []
     });
     return true;
   }

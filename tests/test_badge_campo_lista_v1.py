@@ -121,3 +121,11 @@ console.log(JSON.stringify(layout.columns));
     columns = json.loads(result.stdout)
     assert columns[0]["badgeRules"] == [{"operator": "not_equals", "value": "Concluido", "color": "amarelo"}]
     assert columns[1]["badgeRules"] == []
+
+
+def test_coluna_de_campo_preserva_badge_rules_na_celula():
+    # Regressao: appendFieldColumn recriava a coluna sem badgeRules e a celula perdia o badge.
+    source = (ROOT / "static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
+    match = re.search(r"function appendFieldColumn\(.*?\n  }\n", source, re.S)
+    assert match, "funcao appendFieldColumn nao encontrada"
+    assert "badgeRules: Array.isArray(column && column.badgeRules)" in match.group(0)
