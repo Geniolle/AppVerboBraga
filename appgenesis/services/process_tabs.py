@@ -518,6 +518,7 @@ ADMINISTRATIVO_HEADER_TABS_V1 = {
     "custom_admin_sistema": ("admin_sistema", "#system-admins-card"),
     "custom_funcoes_administrativas": ("perfil_de_autorizacao", "#auth-profile-card"),
     "custom_perfil_de_autorizacao": ("funcoes_administrativas", "#funcoes-administrativas-card"),
+    "custom_transportes": ("transportes", "#transportes-card"),
 }
 ADMINISTRATIVO_TAB_TARGETS_V1 = {tab: target for tab, target in ADMINISTRATIVO_HEADER_TABS_V1.values()}
 
@@ -550,7 +551,11 @@ def _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings: list[dict[str, 
 
 
 def _resolve_administrativo_tabs_v1(sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
-    return _resolve_headers_tabs_v1("administrativo", sidebar_menu_settings, ADMINISTRATIVO_HEADER_TABS_V1)
+    from appgenesis.services.transport_requests import transport_enabled
+
+    tabs = _resolve_headers_tabs_v1("administrativo", sidebar_menu_settings, ADMINISTRATIVO_HEADER_TABS_V1)
+    # Transportes so existe com APP_ENVIRONMENT definido (staging/producao).
+    return tabs if transport_enabled() else [tab for tab in tabs if tab.key != "transportes"]
 
 
 def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:

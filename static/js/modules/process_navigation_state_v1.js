@@ -101,6 +101,9 @@
     if (cleanTab === "funcoes_administrativas") {
       return "#funcoes-administrativas-card";
     }
+    if (cleanTab === "transportes") {
+      return "#transportes-card";
+    }
     if (cleanTab === "casos") {
       return "#suporte-card";
     }

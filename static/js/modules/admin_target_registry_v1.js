@@ -62,7 +62,8 @@
     "#departamentos-inactive-card",
     "#auth-profile-form-card",
     "#auth-profile-active-card",
-    "#auth-profile-inactive-card"
+    "#auth-profile-inactive-card",
+    "#transportes-card"
   ]);
 
   const ESTRUTURAS_NATIVE_TARGETS_V1 = new Set([
@@ -237,6 +238,7 @@
       "#departamentos-form-card": "departamentos",
       "#departamentos-active-card": "departamentos",
       "#departamentos-inactive-card": "departamentos",
+      "#transportes-card": "transportes",
     };
     return targetMap[cleanTarget] || "";
   }

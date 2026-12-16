@@ -6,6 +6,7 @@ from fastapi import Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.status import HTTP_303_SEE_OTHER
 
+from appgenesis.services.transport_requests import track_config_transport_v1
 from appgenesis.routes.profile.router import router
 from appgenesis.routes.profile.process_settings.common import (
     _build_settings_redirect_url,
@@ -27,6 +28,7 @@ from appgenesis.repositories.entity_repository import get_entity_by_id
 
 
 @router.post("/settings/menu/edit", response_class=HTMLResponse)
+@track_config_transport_v1
 def edit_sidebar_menu_setting_handler_v1(
     request: Request,
     menu_key: str = Form(...),
@@ -167,6 +169,7 @@ def edit_sidebar_menu_setting_handler_v1(
 
 
 @router.post("/settings/menu/create", response_class=HTMLResponse)
+@track_config_transport_v1
 def create_sidebar_menu_setting_handler_v1(
     request: Request,
     menu_label: str = Form(...),
@@ -243,6 +246,7 @@ def create_sidebar_menu_setting_handler_v1(
 
 
 @router.post("/settings/menu/move", response_class=HTMLResponse)
+@track_config_transport_v1
 def move_sidebar_menu_setting_handler_v1(
     request: Request,
     menu_key: str = Form(...),
@@ -290,6 +294,7 @@ def move_sidebar_menu_setting_handler_v1(
 
 
 @router.post("/settings/menu/delete", response_class=HTMLResponse)
+@track_config_transport_v1
 def delete_sidebar_menu_setting_handler_v1(
     request: Request,
     menu_key: str = Form(...),

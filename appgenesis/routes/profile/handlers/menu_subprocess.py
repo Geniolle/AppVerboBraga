@@ -6,6 +6,7 @@ from fastapi.responses import (
     HTMLResponse,
     RedirectResponse,
 )
+from appgenesis.services.transport_requests import track_config_transport_v1
 from appgenesis.routes.profile.router import router
 from appgenesis.menu_settings import (
     create_sidebar_menu_setting,
@@ -54,6 +55,7 @@ _MENU_SUBPROCESS_DEFAULT_RETURN_URL = (
 )
 
 @router.post("/settings/menu/menu-save", response_class=HTMLResponse)
+@track_config_transport_v1
 async def menu_subprocess_save_handler_v1(
     request: Request,
     menu_label: str = Form(""),
@@ -119,6 +121,7 @@ async def menu_subprocess_save_handler_v1(
         )
 
 @router.post("/settings/menu/menu-move", response_class=HTMLResponse)
+@track_config_transport_v1
 def menu_subprocess_move_handler_v1(
     request: Request,
     menu_key: str = Form(...),
@@ -167,6 +170,7 @@ def menu_subprocess_move_handler_v1(
         )
 
 @router.post("/settings/menu/menu-delete", response_class=HTMLResponse)
+@track_config_transport_v1
 def menu_subprocess_delete_handler_v1(
     request: Request,
     menu_key: str = Form(...),

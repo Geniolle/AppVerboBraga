@@ -2,6 +2,7 @@ from fastapi import Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.status import HTTP_302_FOUND, HTTP_303_SEE_OTHER
 
+from appgenesis.services.transport_requests import track_config_transport_v1
 from appgenesis.routes.profile.router import router
 
 from appgenesis.menu_settings import (
@@ -27,6 +28,7 @@ from appgenesis.routes.profile.process_settings.common import (
 
 @router.post("/settings/menu/process-subsequent-fields", response_class=HTMLResponse)
 @purge_hidden_data_after_save_v1
+@track_config_transport_v1
 def edit_sidebar_menu_process_subsequent_fields_handler(
     request: Request,
     menu_key: str = Form(...),
@@ -160,6 +162,7 @@ def edit_sidebar_menu_process_subsequent_fields_handler(
 
 
 @router.post("/settings/menu/pending-rule", response_class=HTMLResponse)
+@track_config_transport_v1
 def edit_sidebar_menu_pending_rule_handler(
     request: Request,
     menu_key: str = Form(...),
@@ -216,6 +219,7 @@ def edit_sidebar_menu_pending_rule_handler(
 
 
 @router.post("/settings/menu/expiry-field", response_class=HTMLResponse)
+@track_config_transport_v1
 def edit_sidebar_menu_expiry_field_handler(
     request: Request,
     menu_key: str = Form(...),
@@ -263,6 +267,7 @@ def edit_sidebar_menu_expiry_field_handler(
 
 
 @router.post("/settings/menu/unique-fields", response_class=HTMLResponse)
+@track_config_transport_v1
 def edit_sidebar_menu_unique_fields_handler(
     request: Request,
     menu_key: str = Form(...),
@@ -310,6 +315,7 @@ def edit_sidebar_menu_unique_fields_handler(
 
 
 @router.post("/settings/menu/query-tab", response_class=HTMLResponse)
+@track_config_transport_v1
 def edit_sidebar_menu_query_tab_handler(
     request: Request,
     menu_key: str = Form(...),
@@ -366,6 +372,7 @@ def edit_sidebar_menu_query_tab_handler(
 
 
 @router.post("/settings/menu/list-actions", response_class=HTMLResponse)
+@track_config_transport_v1
 def edit_sidebar_menu_list_actions_handler(
     request: Request,
     menu_key: str = Form(...),

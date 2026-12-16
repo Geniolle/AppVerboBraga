@@ -316,6 +316,7 @@
       "#inactive-entities-card": "administrativo",
       "#auth-profile-card": "administrativo",
       "#funcoes-administrativas-card": "administrativo",
+      "#transportes-card": "administrativo",
       "#suporte-card": "administrativo",
       "#funcoes-administrativas-form-card": "administrativo",
       "#funcoes-administrativas-active-card": "administrativo",

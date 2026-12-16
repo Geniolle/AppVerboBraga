@@ -1,0 +1,93 @@
+{# Administrativo > Transportes: requests de configuracao (STGK/PRDK). Regra: docs/specs/transportes-configuracao.md #}
+{% if transport_state is defined and transport_state.enabled %}
+{% macro transport_objects_table(row) %}
+  {% if row.objects %}
+  <div class="admin-subprocess-table-wrap-v1">
+    <table class="admin-subprocess-table-v1">
+      <thead><tr><th>Tipo</th><th>Objeto</th><th>Chave</th><th>Nº entidade</th><th>Gravações</th><th>Última</th>{% if row.is_open and row.is_mine %}<th class="admin-col-actions-v1">AÇÕES</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for item in row.objects %}
+        <tr>
+          <td>{{ item.type_label }}</td>
+          <td>{{ item.label }}</td>
+          <td>{{ item.key }}</td>
+          <td>{{ item.owner_entity_number }}</td>
+          <td>{{ item.change_count }}</td>
+          <td>{{ item.last_changed_at }}</td>
+          {% if row.is_open and row.is_mine %}
+          <td class="admin-col-actions-v1">
+            <form method="post" action="/transportes/remove-object" class="transport-inline-form-v1">
+              <input type="hidden" name="request_id" value="{{ row.id }}">
+              <input type="hidden" name="object_id" value="{{ item.id }}">
+              <button type="submit" class="action-btn-cancel" title="Retirar da request">Retirar</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Sem objetos gravados.</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro transport_requests_list(rows, empty_text) %}
+  {% if rows %}
+    {% for row in rows %}
+    <details class="transport-request-v1"{% if transport_open_request_id == row.id|string %} open{% endif %}>
+      <summary>
+        <strong>{{ row.code }}</strong> – {{ row.description }}
+        <span class="transport-request-v1__meta">
+          {{ row.created_by_name }} · {{ row.created_at }} · {{ row.objects|length }} objeto(s)
+          {% if row.released_at %} · liberada em {{ row.released_at }} por {{ row.released_by_name }}{% endif %}
+          {% if row.is_current %} · <em>atual</em>{% endif %}
+        </span>
+      </summary>
+      {% if row.is_open and row.is_mine %}
+      <div class="form-action-row transport-request-v1__actions">
+        {% if not row.is_current %}
+        <form method="post" action="/transportes/current" class="transport-inline-form-v1">
+          <input type="hidden" name="request_id" value="{{ row.id }}">
+          <button type="submit" class="action-btn">Definir como atual</button>
+        </form>
+        {% endif %}
+        {% if transport_state.can_release %}
+        <form method="post" action="/transportes/release" class="transport-inline-form-v1">
+          <input type="hidden" name="request_id" value="{{ row.id }}">
+          <button type="submit" class="action-btn">Liberar</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/transportes/delete" class="transport-inline-form-v1">
+          <input type="hidden" name="request_id" value="{{ row.id }}">
+          <button type="submit" class="action-btn-cancel">Eliminar</button>
+        </form>
+      </div>
+      {% endif %}
+      {{ transport_objects_table(row) }}
+    </details>
+    {% endfor %}
+  {% else %}
+    <p class="empty">{{ empty_text }}</p>
+  {% endif %}
+{% endmacro %}
+
+<section id="transportes-card" class="card entity-panel-card" data-menu-scope="administrativo" {% if initial_menu != 'administrativo' or initial_menu_target != '#transportes-card' %}style="display: none;"{% endif %}>
+  <h2>Transportes ({{ transport_state.environment_label }} · {{ transport_state.prefix }})</h2>
+
+  <form method="post" action="/transportes/create" class="admin-subprocess-form-v1">
+    <label for="transport-description">Descrição da nova request</label>
+    <input id="transport-description" name="description" type="text" maxlength="200" required>
+    <div class="form-action-row">
+      <button type="submit" class="action-btn">Criar request</button>
+    </div>
+  </form>
+
+  <h3>Requests abertas</h3>
+  {{ transport_requests_list(transport_state.open_requests, "Sem requests abertas.") }}
+
+  <h3>Requests liberadas</h3>
+  {{ transport_requests_list(transport_state.released_requests, "Sem requests liberadas.") }}
+</section>
+{% endif %}

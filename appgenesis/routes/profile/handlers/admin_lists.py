@@ -7,6 +7,7 @@ from fastapi import (
 )
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
+from appgenesis.services.transport_requests import track_config_transport_v1
 from appgenesis.admin_subprocesses.registry import get_admin_subprocess_config
 from appgenesis.admin_subprocesses.repositories.functions_repository import actor_manages_only_member_functions_v1
 from appgenesis.db.session import SessionLocal
@@ -78,6 +79,7 @@ def _functions_actor_allowed(request: Request, session: Session) -> tuple[dict[s
 
 
 @router.post("/users/functions/save")
+@track_config_transport_v1
 async def save_authorization_function(request: Request) -> RedirectResponse:
     from appgenesis.admin_subprocesses.repositories.functions_repository import (
         FunctionsAdminRepository,
@@ -142,6 +144,7 @@ async def save_authorization_function(request: Request) -> RedirectResponse:
 
 
 @router.post("/users/functions/delete")
+@track_config_transport_v1
 async def delete_authorization_function(request: Request) -> RedirectResponse:
     from appgenesis.admin_subprocesses.repositories.functions_repository import FunctionsAdminRepository
 
@@ -206,6 +209,7 @@ def _departments_actor_allowed(request: Request, session: Session) -> dict[str, 
 
 
 @router.post("/users/departments/save")
+@track_config_transport_v1
 async def save_department(request: Request) -> RedirectResponse:
     from appgenesis.admin_subprocesses.repositories.departments_repository import DepartmentsAdminRepository
 
@@ -247,6 +251,7 @@ async def save_department(request: Request) -> RedirectResponse:
 
 
 @router.post("/users/departments/delete")
+@track_config_transport_v1
 async def delete_department(request: Request) -> RedirectResponse:
     from appgenesis.admin_subprocesses.repositories.departments_repository import DepartmentsAdminRepository
 
