@@ -229,7 +229,7 @@
    Extraido para static/css/modules/app_shell/admin_subprocess_inline_create_v1.css
    -- componente reutilizavel para qualquer subprocesso com
    AdminSubprocessConfig.create_toggle_in_active_header=True (ver
-   AGENTS.md, regra do botao inline de criacao).
+   docs/specs/subprocessos-admin.md, botao inline de criacao).
 =================================================================== */
 
 /* ===================================================================

@@ -178,4 +178,4 @@ Ver `risk-map.md` (documento dedicado).
 - `normalize_menu_process_additional_fields_v3` → `menu_settings.py` (definida duas vezes no ficheiro — ver risk-map)
 - `resolve_subprocess_section_fields_v1`, `is_system_hardcoded_process` → `services/process_tabs.py:330`/`:320`
 - `resolve_dynamic_process_layout_config` → `dynamic_process_layout.py:288`
-- Regras de negócio detalhadas (3 fontes de lista: manual/automatic/field_list, detecção de ciclo, proibição de hardcode) já documentadas em `AGENTS.md` secções 16 e "APPGENESIS_LIST_FIELD_RESOLUTION_RULE_V1".
+- Regras de negócio detalhadas (3 fontes de lista: manual/automatic/field_list, detecção de ciclo, proibição de hardcode) já documentadas em `docs/specs/campos-lista-e-campos-dinamicos.md`.
