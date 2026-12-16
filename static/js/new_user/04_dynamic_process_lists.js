@@ -1096,8 +1096,9 @@ function resolveDynamicProcessListColumnsV2(sectionFields, layoutConfig) {
 
   function appendFieldColumn(fieldKey, column, defaultCssClass, defaultAlwaysVisible) {
     const normalizedFieldKey = normalizeMenuKey(fieldKey);
+    const repeatedFields = layoutConfig && layoutConfig.repeatedFields || {};
     const fieldMeta = normalizedFieldKey
-      ? availableFieldsByKey.get(normalizedFieldKey)
+      ? availableFieldsByKey.get(normalizedFieldKey) || repeatedFields[normalizedFieldKey] || null
       : null;
     if (!fieldMeta) {
       return false;
@@ -1133,6 +1134,8 @@ function resolveDynamicProcessListColumnsV2(sectionFields, layoutConfig) {
           ? column.alwaysVisible
           : defaultAlwaysVisible
       ),
+      // Campo repetido (Multiplicar): a celula junta os valores dos itens.
+      repeatRuleKey: fieldMeta && fieldMeta.repeatRuleKey || "",
       // Regra de badge do campo lista: sem isto a celula perde o badge ao recriar a coluna.
       badgeRules: Array.isArray(column && column.badgeRules) ? column.badgeRules : []
     });
@@ -1249,6 +1252,10 @@ function resolveDynamicProcessListCellTextV1(row, column, layoutConfig) {
   if (column.sourceKind === "status") {
     return getDynamicProcessRecordState(row, layoutConfig) === "inativo" ? "Inativo" : "Ativo";
   }
+  // Sem valor proprio (o Colaborador ja traz pares "Departamento — Cargo" do servidor): juntar os itens.
+  if (column.sourceKind === "field" && column.repeatRuleKey && !String(values[normalizeMenuKey(column.fieldKey)] || "").trim()) {
+    return formatRepeatedFieldForListV1(values[column.repeatRuleKey], column) || "-";
+  }
   if (column.sourceKind === "field") {
     const rawValue = String(values[normalizeMenuKey(column.fieldKey)] || "").trim();
     const rowsText = formatProcessRowsForListV1(rawValue);
@@ -1260,6 +1267,30 @@ function resolveDynamicProcessListCellTextV1(row, column, layoutConfig) {
       : (formatIsoDatePtV1(rawValue) || "-");
   }
   return "-";
+}
+
+// Valores de um campo repetido em todos os itens do bloco: unicos, pela ordem, separados por virgula.
+function formatRepeatedFieldForListV1(rawItems, column) {
+  let items = rawItems;
+  if (typeof rawItems === "string") {
+    try {
+      items = JSON.parse(rawItems || "[]");
+    } catch (error) {
+      return "";
+    }
+  }
+  if (!Array.isArray(items)) {
+    return "";
+  }
+  const seen = new Set();
+  items.forEach((item) => {
+    const rawValue = String(item && typeof item === "object" ? item[column.fieldKey] || "" : "").trim();
+    if (!rawValue) {
+      return;
+    }
+    seen.add(column.fieldType === "flag" ? (isTruthyFlagValue(rawValue) ? "Sim" : "Não") : formatIsoDatePtV1(rawValue));
+  });
+  return Array.from(seen).join(", ");
 }
 
 // Datas em exibicao: dd/mm/aaaa (guardado em aaaa-mm-dd; sem conversao de fuso, e so data).

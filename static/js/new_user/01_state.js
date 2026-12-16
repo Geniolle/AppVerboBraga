@@ -713,6 +713,31 @@ function getDynamicProcessLayoutConfig(setting, menuLabel, sectionLabel) {
   const rawListColumns = Array.isArray(setting && setting.process_list_columns)
     ? setting.process_list_columns
     : [];
+  // Campos repetidos (Multiplicar): nao estao nos campos da secao, mas podem ser coluna (valores juntados).
+  const fieldOptionsByKey = new Map(
+    (Array.isArray(setting && setting.process_field_options) ? setting.process_field_options : [])
+      .filter((field) => field && field.key)
+      .map((field) => [normalizeMenuKey(field.key), field])
+  );
+  const repeatedFields = {};
+  (Array.isArray(setting && setting.process_quantity_fields) ? setting.process_quantity_fields : []).forEach((rule) => {
+    const ruleKey = normalizeMenuKey(rule && rule.key);
+    if (!ruleKey) {
+      return;
+    }
+    (Array.isArray(rule.repeated_field_keys) ? rule.repeated_field_keys : []).forEach((rawKey) => {
+      const fieldKey = normalizeMenuKey(rawKey);
+      const option = fieldOptionsByKey.get(fieldKey);
+      if (fieldKey && !repeatedFields[fieldKey]) {
+        repeatedFields[fieldKey] = {
+          key: fieldKey,
+          label: String(option && option.label || fieldKey),
+          fieldType: option && option.field_type || "",
+          repeatRuleKey: ruleKey
+        };
+      }
+    });
+  });
 
   return {
     layout: String(setting && setting.process_layout || "").trim().toLowerCase(),
@@ -744,6 +769,7 @@ function getDynamicProcessLayoutConfig(setting, menuLabel, sectionLabel) {
         ? setting.process_record_status_field_key
         : "__estado"
     ).trim() || "__estado",
+    repeatedFields,
     visibilityScopeLabel: String(
       setting && setting.visibility_scope_label
         ? setting.visibility_scope_label
