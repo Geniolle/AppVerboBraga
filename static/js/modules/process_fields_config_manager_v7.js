@@ -137,8 +137,86 @@
       layoutAutoFill: form.querySelector("[data-process-field-layout-auto-fill]"),
       layoutAllowNegative: form.querySelector("[data-process-field-layout-allow-negative]"),
       layoutUseEntityCalendar: form.querySelector("[data-process-field-layout-use-entity-calendar]"),
-      layoutKeepOrder: form.querySelector("[data-process-field-layout-keep-order]")
+      layoutKeepOrder: form.querySelector("[data-process-field-layout-keep-order]"),
+      badgeEnable: form.querySelector("[data-process-field-badge-enable]"),
+      badgeRulesWrap: form.querySelector("[data-process-field-badge-rules-wrap]"),
+      badgeRulesList: form.querySelector("[data-process-field-badge-rules-list]"),
+      badgeOperator: form.querySelector("[data-process-field-badge-operator]"),
+      badgeValue: form.querySelector("[data-process-field-badge-value]"),
+      badgeColor: form.querySelector("[data-process-field-badge-color]"),
+      badgeAdd: form.querySelector("[data-process-field-badge-add]"),
+      badgeJson: form.querySelector("[data-process-field-badge-json]")
     };
+  }
+
+  //###################################################################################
+  // (6B) BADGE NA LISTA (campo lista): regras Condicao / Valor / Cor gravadas no campo
+  //###################################################################################
+
+  const BADGE_OPERADORES_LABEL_V1 = { equals: "Igual a", not_equals: "Diferente de" };
+  const BADGE_MAX_REGRAS_V1 = 10;
+  let badgeRegrasAtuais_v1 = [];
+
+  function lerBadgeRegrasV1(elements) {
+    return elements.badgeEnable && elements.badgeEnable.checked
+      ? badgeRegrasAtuais_v1.map(function (rule) { return Object.assign({}, rule); })
+      : [];
+  }
+
+  function renderBadgeRegrasV1(elements) {
+    elements.badgeRulesList.textContent = "";
+    badgeRegrasAtuais_v1.forEach(function (rule, index) {
+      const row = document.createElement("div");
+      row.className = "process-field-badge-rule-row-v1";
+      const badge = document.createElement("span");
+      badge.className = "dynamic-process-badge-v1 dynamic-process-badge-" + rule.color + "-v1";
+      badge.textContent = rule.value;
+      const text = document.createElement("span");
+      text.textContent = BADGE_OPERADORES_LABEL_V1[rule.operator] + " " + rule.value + ": " + rule.color;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "action-btn-cancel";
+      remove.textContent = "Remover";
+      remove.addEventListener("click", function () {
+        badgeRegrasAtuais_v1.splice(index, 1);
+        renderBadgeRegrasV1(elements);
+      });
+      row.append(badge, text, remove);
+      elements.badgeRulesList.appendChild(row);
+    });
+    elements.badgeJson.value = JSON.stringify(lerBadgeRegrasV1(elements));
+  }
+
+  function sincronizarBadgeV1(elements, ativo) {
+    elements.badgeEnable.checked = ativo;
+    elements.badgeRulesWrap.hidden = !ativo;
+    renderBadgeRegrasV1(elements);
+  }
+
+  function iniciarBadgeV1(elements) {
+    if (elements.badgeEnable.dataset.badgeV1) {
+      return;
+    }
+    elements.badgeEnable.dataset.badgeV1 = "1";
+    elements.badgeEnable.addEventListener("change", function () {
+      if (!elements.badgeEnable.checked) {
+        badgeRegrasAtuais_v1 = [];
+      }
+      sincronizarBadgeV1(elements, elements.badgeEnable.checked);
+    });
+    elements.badgeAdd.addEventListener("click", function () {
+      const value = elements.badgeValue.value.trim();
+      if (!value || badgeRegrasAtuais_v1.length >= BADGE_MAX_REGRAS_V1) {
+        return;
+      }
+      badgeRegrasAtuais_v1.push({
+        operator: elements.badgeOperator.value,
+        value: value,
+        color: elements.badgeColor.value
+      });
+      elements.badgeValue.value = "";
+      renderBadgeRegrasV1(elements);
+    });
   }
 
   //###################################################################################
@@ -343,6 +421,13 @@
       elements.layoutUseEntityCalendar.checked = Boolean(entry && entry.use_entity_calendar);
     }
     elements.layoutKeepOrder.checked = Boolean(entry && entry.keep_order);
+    if (elements.badgeEnable) {
+      iniciarBadgeV1(elements);
+      badgeRegrasAtuais_v1 = entry && Array.isArray(entry.list_badge_rules)
+        ? entry.list_badge_rules.map(function (rule) { return Object.assign({}, rule); })
+        : [];
+      sincronizarBadgeV1(elements, badgeRegrasAtuais_v1.length > 0);
+    }
     if (!elements.layoutOccupation.dataset.grupoMultiplicarV1) {
       elements.layoutOccupation.dataset.grupoMultiplicarV1 = "1";
       elements.layoutOccupation.addEventListener("change", function () {
@@ -365,6 +450,7 @@
       keepOrder: elements.layoutKeepOrder.checked,
       fieldGroup: elements.groupKey ? elements.groupKey.value : "",
       listColumn: elements.listColumn ? elements.listColumn.value : "",
+      listBadgeRules: lerBadgeRegrasV1(elements),
       multiplyGroup: lerGrupoMultiplicarV1(elements),
       multiplyReadonly: lerSoLeituraGrupoMultiplicarV1(elements),
       multiplyUnique: lerChaveUnicaGrupoMultiplicarV1(elements),
@@ -394,6 +480,11 @@
     }
     if (elements.listColumn) {
       elements.listColumn.value = layout.listColumn || "0";
+    }
+    if (elements.badgeEnable) {
+      iniciarBadgeV1(elements);
+      badgeRegrasAtuais_v1 = (layout.listBadgeRules || []).map(function (rule) { return Object.assign({}, rule); });
+      sincronizarBadgeV1(elements, badgeRegrasAtuais_v1.length > 0);
     }
     restaurarGrupoMultiplicarV1(elements, layout.multiplyGroup || []);
     restaurarSoLeituraGrupoMultiplicarV1(elements, layout.multiplyReadonly || []);

@@ -1305,8 +1305,32 @@ function appendDynamicProcessListCellV1(trEl, row, column, layoutConfig) {
     return;
   }
 
-  tdEl.textContent = resolveDynamicProcessListCellTextV1(row, column, layoutConfig);
+  const cellText = resolveDynamicProcessListCellTextV1(row, column, layoutConfig);
+  const badgeRule = column.sourceKind === "field"
+    ? findDynamicProcessBadgeRuleV1(column.badgeRules, cellText)
+    : null;
+  if (badgeRule) {
+    const badgeEl = document.createElement("span");
+    badgeEl.className = "dynamic-process-badge-v1 dynamic-process-badge-" + badgeRule.color + "-v1";
+    badgeEl.textContent = cellText;
+    tdEl.appendChild(badgeEl);
+  } else {
+    tdEl.textContent = cellText;
+  }
   trEl.appendChild(tdEl);
+}
+
+// Regra de badge do campo lista (Configuracao dos campos): primeira regra que bate com o valor mostrado.
+function findDynamicProcessBadgeRuleV1(rules, cellText) {
+  const value = String(cellText || "").trim();
+  if (!value || !Array.isArray(rules)) {
+    return null;
+  }
+  return rules.find((rule) => {
+    const ruleValue = String(rule && rule.value || "").trim().toLowerCase();
+    const same = value.toLowerCase() === ruleValue;
+    return rule && (rule.operator === "not_equals" ? !same : same);
+  }) || null;
 }
 
 // Acao desligada em Definicoes > Acoes da lista.

@@ -78,6 +78,20 @@ def _build_field_label_map(
     return labels_by_key
 
 
+def _build_list_badge_rules_map(
+    field_options: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None,
+) -> dict[str, list[dict[str, str]]]:
+    rules_by_key: dict[str, list[dict[str, str]]] = {}
+    for raw_item in field_options or []:
+        if not isinstance(raw_item, dict):
+            continue
+        field_key = str(raw_item.get("key") or "").strip().lower()
+        rules = raw_item.get("list_badge_rules")
+        if field_key and isinstance(rules, list) and rules:
+            rules_by_key[field_key] = [dict(rule) for rule in rules if isinstance(rule, dict)]
+    return rules_by_key
+
+
 def _extract_visible_field_specs(
     visible_field_rows: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None,
     field_options: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None,
@@ -409,6 +423,11 @@ def resolve_dynamic_process_layout_config(
         include_remaining_fields=include_remaining_fields,
         show_system_column=show_system_column,
     )
+    # Badge configurado no campo (Configuracao dos campos): so colunas de campo.
+    badge_rules_by_field = _build_list_badge_rules_map(field_options)
+    for column in list_columns:
+        if column.get("source_kind") == PROCESS_LIST_COLUMN_FIELD and column.get("field_key") in badge_rules_by_field:
+            column["badge_rules"] = badge_rules_by_field[column["field_key"]]
 
     return {
         "layout": layout,

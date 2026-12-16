@@ -957,3 +957,54 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
     grid-template-columns: 1fr;
   }
 }
+
+/* Badge configuravel de campo lista (Configuracao dos campos > Mostrar como badge). */
+.dynamic-process-badge-v1 {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dynamic-process-badge-amarelo-v1 {
+  border-color: #f5d76e;
+  background: #fff6cc;
+  color: #7a5c00;
+}
+
+.dynamic-process-badge-verde-v1 {
+  border-color: #badbcc;
+  background: #e9f7ef;
+  color: #0f5132;
+}
+
+.dynamic-process-badge-vermelho-v1 {
+  border-color: #f1b4b4;
+  background: #fdeaea;
+  color: #c0392b;
+}
+
+.dynamic-process-badge-cinza-v1 {
+  border-color: #d0d5dd;
+  background: #f2f4f7;
+  color: #475467;
+}
+
+.dynamic-process-badge-azul-v1 {
+  border-color: #b2ccff;
+  background: #eff4ff;
+  color: #1849a9;
+}
+
+.process-field-badge-rule-form-v1,
+.process-field-badge-rule-row-v1 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}

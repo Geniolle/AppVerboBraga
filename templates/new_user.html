@@ -1934,6 +1934,28 @@
                           <label class="profile-custom-flag-control" data-layout-for="date"><input type="checkbox" name="layout_use_entity_calendar" value="1" data-process-field-layout-use-entity-calendar><span>Seguir calendário da entidade (só dias de trabalho)</span></label>
                           <label class="profile-custom-flag-control" data-layout-for="flag"><input type="checkbox" name="layout_keep_order" value="1" data-process-field-layout-keep-order><span>Manter posição (não ir para o fim)</span></label>
                         </div>
+                        <div class="field full process-field-badge-v1" data-layout-for="list" data-process-field-badge-wrap>
+                          <label class="profile-custom-flag-control"><input type="checkbox" data-process-field-badge-enable><span>Mostrar como badge na lista</span></label>
+                          <div data-process-field-badge-rules-wrap hidden>
+                            <div class="process-field-badge-rules-list-v1" data-process-field-badge-rules-list></div>
+                            <div class="process-field-badge-rule-form-v1">
+                              <select data-process-field-badge-operator aria-label="Condição do badge">
+                                <option value="equals">Igual a</option>
+                                <option value="not_equals">Diferente de</option>
+                              </select>
+                              <input type="text" data-process-field-badge-value aria-label="Valor do badge" placeholder="Valor">
+                              <select data-process-field-badge-color aria-label="Cor do badge">
+                                <option value="amarelo">Amarelo</option>
+                                <option value="verde">Verde</option>
+                                <option value="vermelho">Vermelho</option>
+                                <option value="cinza">Cinza</option>
+                                <option value="azul">Azul</option>
+                              </select>
+                              <button type="button" class="action-btn-cancel" data-process-field-badge-add>Adicionar regra</button>
+                            </div>
+                          </div>
+                          <input type="hidden" name="layout_list_badge_rules" value="[]" data-process-field-badge-json>
+                        </div>
                           </div>
                         </details>
                         </div>
