@@ -41,7 +41,7 @@ Fluxo de qualquer alteração: testar em staging → merge → deploy em produç
 | Nome na Oracle | `Genesys` (hostname `genesys`), Oracle Cloud, região `uk-london-1` (UK South, London), VM.Standard.A1.Flex, Ubuntu 24.04 |
 | IP público | `141.147.76.187` |
 | SSH | `ssh -i Servidor/ssh-Genesys-chavekey-2026-11-12.key -o IdentitiesOnly=yes ubuntu@141.147.76.187` (utilizador `ubuntu`; `opc` é recusado) |
-| Chave | `Servidor/ssh-Genesys-chavekey-2026-11-12.key` no repositório local: **nunca commitar nem copiar para fora**. A outra chave da pasta (`ssh-Genesys-key-...`) não é a de login |
+| Chave | `Servidor/ssh-Genesys-chavekey-2026-11-12.key` no repositório local: **nunca commitar nem copiar para fora**. A outra chave da pasta (`ssh-rsa-Genesys-key-...`) não é a de login |
 | App | `/opt/appgenesis/app` (clone do `master`), compose `docker-compose.prod.yml` |
 | Contentores | `appverbobraga-web-prod` (porta 8000, `GET /health`) e `appverbobraga-db-prod` (Postgres 16, BD `app_igreja`, utilizador `appgenesis`). Docker só com `sudo` |
 | Volumes | `app_pg_data_prod` (BD), `app_entities_prod`, `app_profile_photos_prod`, `app_agenda_prod` (uploads e `eventos.json`). Os estáticos do código vêm da imagem |
@@ -50,7 +50,7 @@ Fluxo de qualquer alteração: testar em staging → merge → deploy em produç
 **Não confundir:**
 
 - `instance-20261013-1004` (`140.238.123.30`, E2.1.Micro Always Free) está na mesma conta Oracle mas **não é do AppGenesis** (é de outro projeto do workspace, provavelmente Tesouraria-SOMA). Nunca fazer deploy do AppGenesis lá.
-- IPs antigos **desativados, não usar**: `132.226.134.7` (utilizador `opc`, AppExtrato) e `145.241.202.16`. Os documentos de agosto de 2026 sobre esse servidor (DNS/OVH/AppExtrato) foram apagados em 2026-11-29; ficam só no histórico do Git.
+- IPs antigos **desativados, não usar**: `132.226.134.7` (utilizador `opc`, AppExtrato) e `145.241.202.16`.
 
 ### 0.5 Recursos na Oracle Cloud (conta `Geniolle`, região `uk-london-1`)
 
