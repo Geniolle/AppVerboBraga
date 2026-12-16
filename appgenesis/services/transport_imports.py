@@ -27,7 +27,11 @@ from appgenesis.services.transport_requests import (
     ObjectRef,
     TransportError,
     _comparable,
+    create_request,
     find_locked_objects,
+    objects_from_changes,
+    read_object_payload,
+    register_objects,
     request_objects,
     revert_changes,
     take_config_snapshot,
@@ -39,6 +43,8 @@ IMPORT_PENDING = "pendente"
 IMPORT_APPLIED = "aplicada"
 IMPORT_UNDONE = "desfeita"
 IMPORT_CANCELLED = "cancelada"
+IMPORT_COMPARISON = "comparacao"
+STATE_KIND_V1 = "estado"
 _TIMESTAMP_COLUMNS = {"created_at", "updated_at"}
 _TABLE_BY_TYPE = {object_type: table for table, (object_type, _pk) in CONFIG_TABLES_V1.items()}
 
@@ -104,10 +110,10 @@ def parse_transport_file(raw: bytes) -> dict[str, Any]:
     checksum = str(data.pop("sha256", "") or "")
     if not checksum or checksum != _sha256(data):
         raise TransportError("Ficheiro alterado ou corrompido: o SHA-256 não confere.")
-    if not isinstance(data.get("objects"), list) or not data["objects"]:
+    if not isinstance(data.get("objects"), list) or (not data["objects"] and data.get("kind") != STATE_KIND_V1):
         raise TransportError("A request não tem objetos.")
     if data.get("environment") == app_environment():
-        raise TransportError(f"A request {data.get('code')} já é deste ambiente: importe-a no outro.")
+        raise TransportError(f"O ficheiro {data.get('code')} já é deste ambiente: carregue-o no outro.")
     return data
 
 
@@ -309,19 +315,32 @@ def preview_import(
     if not (is_owner_admin or is_entity_admin):
         raise TransportError("Só o administrador da entidade pode importar requests.")
     body = parse_transport_file(raw)
+    is_state = body.get("kind") == STATE_KIND_V1
     items = _plan(
         session, body, user_entity_number=user_entity_number, is_owner_admin=is_owner_admin, is_entity_admin=is_entity_admin
     )
-    # Simulacao: aplica, conta o que a limpeza apagaria e desfaz tudo.
-    savepoint = session.begin_nested()
-    try:
-        for item in items:
-            if item["can_apply"] and item["status"] in {"novo", "alterado"}:
-                _apply_object(session, item["object_type"], item["object_key"], item["entity_id"], item["rows"])
-        session.flush()
-        purge = _purge_counts(session, items, apply=False)
-    finally:
-        savepoint.rollback()
+    only_here: list[dict[str, Any]] = []
+    purge = {"people": 0, "records": 0}
+    if is_state:
+        # Comparacao (so leitura): o que existe aqui e nao veio no estado do outro ambiente.
+        incoming = {(i["object_type"], i["object_key"], i["owner_entity_number"]) for i in items}
+        only_here = [
+            {"type_label": OBJECT_TYPE_LABELS_V1.get(ref.object_type, ref.object_type), "label": ref.label,
+             "object_key": ref.object_key, "owner_entity_number": ref.owner_entity_number}
+            for ref in all_object_refs(session)
+            if (ref.object_type, ref.object_key, ref.owner_entity_number) not in incoming
+        ]
+    else:
+        # Simulacao: aplica, conta o que a limpeza apagaria e desfaz tudo.
+        savepoint = session.begin_nested()
+        try:
+            for item in items:
+                if item["can_apply"] and item["status"] in {"novo", "alterado"}:
+                    _apply_object(session, item["object_type"], item["object_key"], item["entity_id"], item["rows"])
+            session.flush()
+            purge = _purge_counts(session, items, apply=False)
+        finally:
+            savepoint.rollback()
     previous = session.execute(
         select(TransportImport).where(
             TransportImport.request_code == body["code"], TransportImport.status == IMPORT_APPLIED
@@ -333,7 +352,7 @@ def preview_import(
         description=str(body.get("description") or "")[:200],
         file_sha256=_sha256(body),
         content=_canonical(body),
-        status=IMPORT_PENDING,
+        status=IMPORT_COMPARISON if is_state else IMPORT_PENDING,
         entity_id=entity_id,
         imported_by_user_id=int(user["id"]),
         imported_by_name=str(user.get("full_name") or user.get("login_email") or "")[:150],
@@ -341,6 +360,7 @@ def preview_import(
             {
                 "preview": [{k: v for k, v in item.items() if k not in {"rows", "entity_id"}} for item in items],
                 "purge": purge,
+                "only_here": only_here,
                 "previous_import_at": previous.applied_at.strftime("%d/%m/%Y %H:%M") if previous and previous.applied_at else "",
             },
             ensure_ascii=False,
@@ -371,6 +391,8 @@ def apply_import(
     if not (is_owner_admin or is_entity_admin):
         raise TransportError("Só o administrador da entidade pode importar requests.")
     record = _own_import(session, import_id, entity_id)
+    if record.status == IMPORT_COMPARISON:
+        raise TransportError("Uma comparação não se aplica: crie uma request de alinhamento no outro ambiente.")
     if record.status != IMPORT_PENDING:
         raise TransportError(f"A importação de {record.request_code} já está {record.status}.")
     body = json.loads(record.content)
@@ -472,7 +494,7 @@ def undo_import(session: Session, *, import_id: int, entity_id: int | None, can_
 
 def cancel_import(session: Session, *, import_id: int, entity_id: int | None) -> TransportImport:
     record = _own_import(session, import_id, entity_id)
-    if record.status != IMPORT_PENDING:
+    if record.status not in {IMPORT_PENDING, IMPORT_COMPARISON}:
         raise TransportError(f"A importação de {record.request_code} já está {record.status}.")
     record.status = IMPORT_CANCELLED
     session.flush()
@@ -503,6 +525,73 @@ def list_imports(session: Session, *, entity_id: int | None) -> list[dict[str, A
                 "previous_import_at": result.get("previous_import_at") or "",
                 "applied": result.get("applied") or [],
                 "skipped": result.get("skipped") or [],
+                "only_here": result.get("only_here") or [],
+                "differences": sum(1 for item in result.get("preview") or [] if item.get("status") != "igual"),
             }
         )
     return rows
+
+
+# ---------------------------------------------------------------------------
+# Fase 3: estado completo, comparacao entre ambientes e request de alinhamento
+# ---------------------------------------------------------------------------
+
+
+def all_object_refs(session: Session) -> list[ObjectRef]:
+    """Todos os objetos transportaveis deste ambiente (menus, dados da entidade, departamentos, cargos)."""
+    snapshot = take_config_snapshot(session)
+    as_changes = {table: {pk: (None, row) for pk, row in rows.items()} for table, rows in snapshot.items() if rows}
+    return sorted(
+        objects_from_changes(session, as_changes),
+        key=lambda ref: (ref.owner_entity_number, ref.object_type, ref.object_key),
+    )
+
+
+def build_state_file(session: Session) -> tuple[str, str]:
+    """(nome, JSON) com o estado completo da configuracao deste ambiente, para comparar no outro."""
+    environment = app_environment()
+    if environment is None:
+        raise TransportError("Transportes desligados: APP_ENVIRONMENT não está definido neste servidor.")
+    # shortcut: read_object_payload fotografa as tabelas por objeto (dezenas de objetos); ler uma vez se crescer.
+    body = {
+        "format": TRANSPORT_FILE_FORMAT_V1,
+        "kind": STATE_KIND_V1,
+        "code": "ESTADO-" + {"staging": "STG", "production": "PRD"}[environment],
+        "environment": environment,
+        "description": f"Estado da configuração ({environment}) em {_now().strftime('%d/%m/%Y %H:%M')}",
+        "objects": [
+            {
+                "object_type": ref.object_type,
+                "object_key": ref.object_key,
+                "owner_entity_number": ref.owner_entity_number,
+                "label": ref.label,
+                "payload": read_object_payload(session, ref),
+            }
+            for ref in all_object_refs(session)
+        ],
+    }
+    content = json.dumps({**body, "sha256": _sha256(body)}, ensure_ascii=False, indent=2, default=str)
+    return f"estado-{environment}-{_now().strftime('%Y%m%d%H%M')}.json", content
+
+
+def create_alignment_request(
+    session: Session,
+    *,
+    entity_id: int,
+    user: dict[str, Any],
+    description: str,
+    user_entity_number: int | None,
+    is_owner_admin: bool,
+    is_entity_admin: bool,
+) -> tuple[TransportRequest, int]:
+    """Request com todos os objetos que o utilizador pode transportar; os que estao noutra request aberta ficam de fora."""
+    if not (is_owner_admin or is_entity_admin):
+        raise TransportError("Só o administrador da entidade pode criar a request de alinhamento.")
+    refs = [ref for ref in all_object_refs(session) if is_owner_admin or ref.owner_entity_number == user_entity_number]
+    locked = {(ref.object_type, ref.object_key, ref.owner_entity_number) for ref, _other in find_locked_objects(session, refs, -1)}
+    free = [ref for ref in refs if (ref.object_type, ref.object_key, ref.owner_entity_number) not in locked]
+    if not free:
+        raise TransportError("Não há objetos livres para a request de alinhamento.")
+    transport = create_request(session, entity_id=entity_id, user=user, description=description)
+    register_objects(session, transport, free, int(user["id"]))
+    return transport, len(locked)

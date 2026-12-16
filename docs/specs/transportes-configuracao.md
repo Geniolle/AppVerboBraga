@@ -56,9 +56,19 @@ configuração cai numa **request**; a request é liberada e transportada para o
   para esses, o backup da base de dados feito antes.
 - Estados: pendente, aplicada, desfeita, cancelada.
 
+## Comparar e alinhar ambientes (fase 3)
+
+- "Exportar" (administrador) descarrega o estado completo da configuração deste ambiente (`kind: estado`,
+  SHA-256). Carregado em "Importar" no outro ambiente, fica uma importação "comparacao", só de leitura:
+  diff por objeto, objetos que só existem lá e objetos que só existem cá. Não se aplica; "Arquivar" fecha-a.
+- "Alinhar" cria uma request normal (STGK/PRDK) com todos os objetos que o utilizador pode transportar
+  (owner: todos; administrador de entidade: os da sua entidade). Objetos noutra request aberta ficam de
+  fora e a mensagem diz quantos. Depois: liberar, descarregar e importar no outro ambiente (diff antes de
+  aplicar, como qualquer request).
+
 ## Fases
 
 1. Ambiente, requests, request atual, registo automático, bloqueio, liberar.
 2. (feita) Download do ficheiro (JSON + SHA-256), importar com diff, aviso de limpeza de dados ocultos, snapshot e
    "Desfazer importação".
-3. Exportar estado completo + comparar ambientes; request inicial de alinhamento.
+3. (feita) Exportar estado completo + comparar ambientes; request inicial de alinhamento.
