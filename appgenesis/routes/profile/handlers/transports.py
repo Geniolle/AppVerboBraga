@@ -5,12 +5,21 @@ from __future__ import annotations
 from urllib.parse import urlencode
 
 from fastapi import Request, status
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.routes.profile.router import router
+from appgenesis.models.entity import Entity
+from appgenesis.services.auth import is_admin_user
 from appgenesis.services.permissions import is_entity_admin_v1
 from appgenesis.services.session import get_current_user, get_session_entity_id
+from appgenesis.services.transport_imports import (
+    apply_import,
+    build_transport_file,
+    cancel_import,
+    preview_import,
+    undo_import,
+)
 from appgenesis.services.transport_requests import (
     TransportError,
     can_use_transports_v1,
@@ -23,10 +32,14 @@ from appgenesis.services.transport_requests import (
 )
 
 
-def _tab_redirect(*, error: str = "", success: str = "", request_id: int | None = None) -> RedirectResponse:
+def _tab_redirect(
+    *, error: str = "", success: str = "", request_id: int | None = None, import_id: int | None = None
+) -> RedirectResponse:
     params = {"menu": "administrativo", "admin_tab": "transportes"}
     if request_id:
         params["transport_request_id"] = str(request_id)
+    if import_id:
+        params["transport_import_id"] = str(import_id)
     if error:
         params["error"] = error
     if success:
@@ -39,7 +52,7 @@ def _parse_id(value) -> int | None:
     return int(text_value) if text_value.isdigit() else None
 
 
-async def _run(request: Request, action) -> RedirectResponse:
+async def _run(request: Request, action, *, is_async: bool = False, import_scoped: bool = False) -> RedirectResponse:
     form = await request.form()
     with SessionLocal() as session:
         user = get_current_user(request, session)
@@ -52,11 +65,19 @@ async def _run(request: Request, action) -> RedirectResponse:
         if not can_use_transports_v1(session, user, entity_id):
             return _tab_redirect(error="Sem permissão para gerir requests de transporte.")
         try:
-            success, request_id = action(session, form, user, entity_id)
+            success, request_id = await action(session, form, user, entity_id) if is_async else action(
+                session, form, user, entity_id
+            )
         except TransportError as error:
             session.rollback()
-            return _tab_redirect(error=str(error), request_id=_parse_id(form.get("request_id")))
+            return _tab_redirect(
+                error=str(error),
+                request_id=_parse_id(form.get("request_id")),
+                import_id=_parse_id(form.get("import_id")),
+            )
         session.commit()
+        if import_scoped:
+            return _tab_redirect(success=success, import_id=request_id)
         return _tab_redirect(success=success, request_id=request_id)
 
 
@@ -120,3 +141,86 @@ async def remove_transport_object_handler(request: Request) -> RedirectResponse:
         return f"Objeto \"{item.label}\" retirado da request.", request_id
 
     return await _run(request, action)
+
+
+# ---------------------------------------------------------------------------
+# Fase 2: ficheiro da request e importacao noutro ambiente
+# ---------------------------------------------------------------------------
+
+
+def _import_rights(session, user, entity_id) -> dict:
+    user_id, email = int(user["id"]), str(user.get("login_email") or "")
+    return {
+        "user_entity_number": session.get(Entity, entity_id).entity_number if entity_id else None,
+        "is_owner_admin": is_admin_user(session, user_id, email),
+        "is_entity_admin": is_entity_admin_v1(session, user_id, email, entity_id),
+    }
+
+
+@router.get("/transportes/download")
+async def download_transport_request_handler(request: Request, request_id: str = "") -> Response:
+    with SessionLocal() as session:
+        user = get_current_user(request, session)
+        if user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=status.HTTP_302_FOUND)
+        entity_id = get_session_entity_id(request)
+        if not transport_enabled() or not can_use_transports_v1(session, user, entity_id):
+            return _tab_redirect(error="Sem permissão para descarregar requests de transporte.")
+        try:
+            filename, content = build_transport_file(session, request_id=_parse_id(request_id) or 0, entity_id=entity_id)
+        except TransportError as error:
+            return _tab_redirect(error=str(error), request_id=_parse_id(request_id))
+    return Response(
+        content=content.encode("utf-8"),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/transportes/import")
+async def import_transport_request_handler(request: Request) -> RedirectResponse:
+    async def action(session, form, user, entity_id):
+        upload = form.get("transport_file")
+        if upload is None or not hasattr(upload, "read"):
+            raise TransportError("Escolha o ficheiro .json da request.")
+        record = preview_import(
+            session, raw=await upload.read(), entity_id=entity_id, user=user, **_import_rights(session, user, entity_id)
+        )
+        return f"Ficheiro de {record.request_code} verificado: reveja as diferenças e aplique.", record.id
+
+    return await _run(request, action, is_async=True, import_scoped=True)
+
+
+@router.post("/transportes/import/apply")
+async def apply_transport_import_handler(request: Request) -> RedirectResponse:
+    def action(session, form, user, entity_id):
+        record = apply_import(
+            session, import_id=_parse_id(form.get("import_id")) or 0, entity_id=entity_id, **_import_rights(session, user, entity_id)
+        )
+        return f"Importação de {record.request_code} aplicada.", record.id
+
+    return await _run(request, action, import_scoped=True)
+
+
+@router.post("/transportes/import/cancel")
+async def cancel_transport_import_handler(request: Request) -> RedirectResponse:
+    def action(session, form, user, entity_id):
+        record = cancel_import(session, import_id=_parse_id(form.get("import_id")) or 0, entity_id=entity_id)
+        return f"Importação de {record.request_code} cancelada.", record.id
+
+    return await _run(request, action, import_scoped=True)
+
+
+@router.post("/transportes/import/undo")
+async def undo_transport_import_handler(request: Request) -> RedirectResponse:
+    def action(session, form, user, entity_id):
+        rights = _import_rights(session, user, entity_id)
+        record = undo_import(
+            session,
+            import_id=_parse_id(form.get("import_id")) or 0,
+            entity_id=entity_id,
+            can_import=rights["is_owner_admin"] or rights["is_entity_admin"],
+        )
+        return f"Importação de {record.request_code} desfeita.", record.id
+
+    return await _run(request, action, import_scoped=True)

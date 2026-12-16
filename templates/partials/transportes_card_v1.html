@@ -50,7 +50,7 @@
         {% if not row.is_current %}
         <form method="post" action="/transportes/current" class="transport-inline-form-v1">
           <input type="hidden" name="request_id" value="{{ row.id }}">
-          <button type="submit" class="action-btn">Definir como atual</button>
+          <button type="submit" class="action-btn" title="Definir como atual">Tornar atual</button>
         </form>
         {% endif %}
         {% if transport_state.can_release %}
@@ -63,6 +63,11 @@
           <input type="hidden" name="request_id" value="{{ row.id }}">
           <button type="submit" class="action-btn-cancel">Eliminar</button>
         </form>
+      </div>
+      {% endif %}
+      {% if not row.is_open %}
+      <div class="form-action-row transport-request-v1__actions">
+        <a class="action-btn" href="/transportes/download?request_id={{ row.id }}" title="Descarregar ficheiro" download>Descarregar</a>
       </div>
       {% endif %}
       {{ transport_objects_table(row) }}
@@ -89,5 +94,81 @@
 
   <h3>Requests liberadas</h3>
   {{ transport_requests_list(transport_state.released_requests, "Sem requests liberadas.") }}
+
+  {% if transport_state.can_release %}
+  <h3>Importar request do outro ambiente</h3>
+  <form method="post" action="/transportes/import" enctype="multipart/form-data" class="admin-subprocess-form-v1">
+    <label for="transport-file">Ficheiro da request (.json)</label>
+    <input id="transport-file" name="transport_file" type="file" accept=".json,application/json" required>
+    <div class="form-action-row">
+      <button type="submit" class="action-btn" title="Verificar ficheiro">Verificar</button>
+    </div>
+  </form>
+
+  <h3>Importações</h3>
+  {% if transport_imports %}
+    {% for imp in transport_imports %}
+    <details class="transport-request-v1"{% if imp.status == 'pendente' or transport_open_import_id == imp.id|string %} open{% endif %}>
+      <summary>
+        <strong>{{ imp.request_code }}</strong> – {{ imp.description }}
+        <span class="transport-request-v1__meta">
+          {{ imp.status }} · {{ imp.imported_by_name }} · {{ imp.created_at }}
+          {% if imp.applied_at %} · aplicada em {{ imp.applied_at }}{% endif %}
+          {% if imp.undone_at %} · desfeita em {{ imp.undone_at }}{% endif %}
+        </span>
+      </summary>
+      {% if imp.status == 'pendente' %}
+        {% if imp.previous_import_at %}
+        <p class="transport-warning-v1">Esta request já foi importada em {{ imp.previous_import_at }}.</p>
+        {% endif %}
+        {% if imp.purge.people or imp.purge.records %}
+        <p class="transport-warning-v1">Atenção: ao aplicar, a limpeza de dados ocultos apaga dados de {{ imp.purge.people }} pessoa(s) e {{ imp.purge.records }} registo(s) que a nova configuração deixa de mostrar.</p>
+        {% endif %}
+      {% endif %}
+      {% if imp.preview %}
+      <div class="admin-subprocess-table-wrap-v1">
+        <table class="admin-subprocess-table-v1">
+          <thead><tr><th>Tipo</th><th>Objeto</th><th>Nº entidade</th><th>Estado no destino</th><th>Diferenças</th><th>Bloqueio</th></tr></thead>
+          <tbody>
+            {% for item in imp.preview %}
+            <tr>
+              <td>{{ item.type_label }}</td>
+              <td>{{ item.label }}</td>
+              <td>{{ item.owner_entity_number }}</td>
+              <td>{{ item.status }}</td>
+              <td>{{ item.changes|join(', ') }}</td>
+              <td>{{ item.blocked_reason }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% if imp.skipped and imp.status != 'pendente' %}
+      <p class="empty">Não aplicados: {% for s in imp.skipped %}{{ s.label }} ({{ s.reason }}){% if not loop.last %}; {% endif %}{% endfor %}</p>
+      {% endif %}
+      <div class="form-action-row transport-request-v1__actions">
+        {% if imp.status == 'pendente' %}
+        <form method="post" action="/transportes/import/apply" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn" title="Aplicar importação">Aplicar</button>
+        </form>
+        <form method="post" action="/transportes/import/cancel" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn-cancel">Cancelar</button>
+        </form>
+        {% elif imp.status == 'aplicada' %}
+        <form method="post" action="/transportes/import/undo" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn-cancel" title="Desfazer importação">Desfazer</button>
+        </form>
+        {% endif %}
+      </div>
+    </details>
+    {% endfor %}
+  {% else %}
+    <p class="empty">Sem importações.</p>
+  {% endif %}
+  {% endif %}
 </section>
 {% endif %}
