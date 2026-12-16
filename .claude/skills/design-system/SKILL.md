@@ -221,11 +221,6 @@ color: #FF6B6B;
 font-family: 'Space Grotesk';
 ```
 
-### Command
-
-```bash
-/slides:create "10-slide investor pitch for ClaudeKit Marketing"
-```
 
 ## Best Practices
 
