@@ -234,9 +234,17 @@ function matchesQueryTabValueV1(rawValue, expected) {
 }
 
 // Aba de consulta: titulos proprios, colunas escolhidas e sem criar registos.
-function applyQueryTabLayoutV1(layoutConfig, queryTab, label) {
+function applyQueryTabLayoutV1(layoutConfig, queryTab, label, processSetting) {
+  // Badge do campo (Configuracao dos campos) tambem nas colunas da aba de consulta.
+  const processOptions = Array.isArray(processSetting && processSetting.process_field_options)
+    ? processSetting.process_field_options
+    : [];
+  const badgeRulesByKey = Object.fromEntries(processOptions
+    .filter((option) => option && Array.isArray(option.list_badge_rules) && option.list_badge_rules.length)
+    .map((option) => [String(option.key || "").trim().toLowerCase(), option.list_badge_rules]));
   const columns = queryTab.columns.map((key) => ({
-    key, fieldKey: key, source: "field", sourceKind: "field", alwaysVisible: true
+    key, fieldKey: key, source: "field", sourceKind: "field", alwaysVisible: true,
+    badgeRules: badgeRulesByKey[key] || []
   }));
   return {
     ...layoutConfig,
