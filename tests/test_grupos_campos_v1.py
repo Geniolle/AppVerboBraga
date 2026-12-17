@@ -137,3 +137,12 @@ def test_grupo_sempre_aberto_sem_recolher():
     assert "setCollapsed" not in body
     assert "addEventListener(\"click\"" not in body
     assert "groupInvalidOpenerV1" not in body
+
+
+def test_titulo_do_grupo_repetido_com_aba_fica_oculto():
+    from pathlib import Path
+
+    js = Path("static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
+    body = js.split("function applyProcessFieldGroupsV1", 1)[1].split("\nfunction ", 1)[0]
+    assert "#submenu-items" in body
+    assert "barEl.hidden = true;" in body
