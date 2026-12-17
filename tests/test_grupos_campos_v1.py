@@ -100,17 +100,19 @@ def test_layout_grava_limpa_e_preserva_grupo():
     assert "field_group" not in _fields(session_factory)["custom_email"]
 
 
-def test_frontend_tem_grupo_no_editor_e_titulo_sem_chevron():
+def test_frontend_tem_grupo_no_editor_e_chevron_fora_de_meus_dados():
     html = (ROOT / "templates" / "new_user.html").read_text(encoding="utf-8")
     assert 'name="layout_field_group"' in html
     card_js = (ROOT / "static" / "js" / "new_user" / "06_dynamic_process_card.js").read_text(encoding="utf-8")
     assert "function applyProcessFieldGroupsV1" in card_js
-    # Titulo fixo: sem chevron, sem recolher, campos sempre visiveis e no envio.
+    # Recolher nao desativa os campos (continuam no envio); chevron igual ao do Layout do campo.
     group_fn = card_js[card_js.index("function applyProcessFieldGroupsV1"):card_js.index("function relayoutProcessGridV1")]
     assert ".disabled" not in group_fn
-    assert "process-field-group-collapsed-v1" not in group_fn
-    assert "process-field-layout-chevron-v1" not in group_fn
-    assert "process-field-group-toggle-v1" not in group_fn
+    assert "process-field-group-collapsed-v1" in group_fn
+    assert "process-field-layout-chevron-v1" in group_fn
+    assert "eye" not in group_fn
+    # Meus dados: so o titulo, sem chevron.
+    assert '#perfil-pessoal-card' in group_fn
     boot = (ROOT / "static" / "js" / "new_user" / "12_boot.js").read_text(encoding="utf-8")
     assert boot.index("setupMeuPerfilFieldGroupsV1();") < boot.index("setupProfileProcessTabs();")
 
@@ -123,20 +125,19 @@ def test_objeto_de_autorizacao_nao_remove_o_grupo():
     assert 'in {"header", "group"}' in block
 
 
-def test_titulo_do_grupo_sem_botao_nem_chevron_no_css():
+def test_titulo_do_grupo_sem_chevron_no_css_de_meus_dados():
     css = (ROOT / "static" / "css" / "new_user" / "11_process_lists_agenda.css").read_text(encoding="utf-8")
-    assert ".process-field-group-toggle-v1" not in css
     assert ".process-field-group-title-v1" in css
 
 
-def test_grupo_sempre_aberto_sem_recolher():
+def test_grupo_fechado_por_defeito_e_abre_em_campo_invalido():
     from pathlib import Path
 
     js = Path("static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
     body = js.split("function applyProcessFieldGroupsV1", 1)[1].split("\nfunction ", 1)[0]
-    assert "setCollapsed" not in body
-    assert "addEventListener(\"click\"" not in body
-    assert "groupInvalidOpenerV1" not in body
+    assert 'buttonEl.setAttribute("aria-expanded", "false");' in body
+    assert "setCollapsed(true);" in body
+    assert 'addEventListener("invalid"' in body
 
 
 def test_titulo_do_grupo_repetido_com_aba_fica_oculto():
