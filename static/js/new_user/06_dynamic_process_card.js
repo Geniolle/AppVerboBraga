@@ -245,6 +245,8 @@ function applyProcessFieldGroupsV1(gridEl) {
       });
     });
   });
+  // Edicao volta a montar a grade: as abas ja existem, por isso o titulo repetido e ocultado aqui tambem.
+  refreshProcessFieldGroupTitlesV1();
 }
 
 // Grupo com o mesmo nome de uma aba do menu (Meus dados): o titulo da aba ja o mostra, a barra fica oculta.
