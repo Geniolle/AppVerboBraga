@@ -863,6 +863,20 @@ FUNCTIONS_ADMIN_TECHNICAL_FIELDS = (
         field_type="readonly",
     ),
     AdminFieldConfig(
+        key="department_id",
+        label="Departamento",
+        input_name="functions_department_id",
+        field_type="select",
+        required=False,
+    ),
+    AdminFieldConfig(
+        key="role_id",
+        label="Cargo",
+        input_name="functions_role_id",
+        field_type="select",
+        required=False,
+    ),
+    AdminFieldConfig(
         key="authorization_profiles",
         label="Perfil de autorização",
         input_name="functions_authorization_profiles",

@@ -4,6 +4,7 @@ from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support.ui import Select
 
 from appgenesis.config.settings import settings
 
@@ -131,3 +132,47 @@ def test_stage2_admin_target_registry_browser_routes_keep_runtime_behavior(
         assert not _browser_console_errors_v1(driver), _browser_console_errors_v1(driver)
     finally:
         driver.quit()
+
+
+def test_profile_organization_save_and_cancel():
+    if settings.ADMIN_LOGIN_EMAIL != "ci.admin@ci.test":
+        pytest.skip("Criação de perfil reservada à base descartável do CI.")
+    from uuid import uuid4
+
+    url = ("http://127.0.0.1:8000/users/new?menu=administrativo"
+           "&admin_tab=funcoes_administrativas&target=funcoes-administrativas-card")
+    key = "qa" + uuid4().hex[:12]
+    with _build_chrome_driver_v1() as driver:
+        wait = WebDriverWait(driver, 30)
+        _login_admin_v1(driver, wait)
+
+        def field(name):
+            return driver.find_element(By.NAME, "functions_" + name)
+
+        def click(action):
+            button = field("label").find_element(By.XPATH, f"ancestor::form//button[{action}]")
+            button.click()
+
+        driver.get(url)
+        driver.execute_script("arguments[0].closest('details').open = true", field("label"))
+        field("label").send_keys(key)
+        Select(field("status")).select_by_value("inativo")
+        Select(field("authorization_profiles")).select_by_value("__all__")
+        selected = {}
+        for name in ("department_id", "role_id"):
+            option = next(o for o in Select(field(name)).options if o.get_attribute("value"))
+            selected[name] = option.get_attribute("value")
+            option.click()
+        original = field("label")
+        click("@type='submit'")
+        wait.until(EC.staleness_of(original))
+        edit_url = url + "&functions_edit_key=" + key
+        driver.get(edit_url)
+        assert field("label").get_attribute("value") == key
+        for name, value in selected.items():
+            assert field(name).get_attribute("value") == value
+        Select(field("role_id")).select_by_value("")
+        click("@data-appgenesis-cancel")
+        wait.until(lambda d: "functions_edit_key" not in d.current_url)
+        driver.get(edit_url)
+        assert field("role_id").get_attribute("value") == selected["role_id"]

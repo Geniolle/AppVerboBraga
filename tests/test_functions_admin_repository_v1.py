@@ -2,15 +2,74 @@ from __future__ import annotations
 
 import json
 
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from appgenesis.models.department import Department, Role
+
 from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
     FunctionsAdminRepository,
     build_function_key,
     normalize_profile_keys,
+    organization_options,
 )
 
 ALLOWED = ["teste_autorizacao", "teste_menu_origem"]
 CONTEXT = {"entity_id": 1, "entity_number": "1000", "allowed_profile_keys": ALLOWED}
+
+
+# ###################################################################################
+# (1) Catálogos reais com armazenamento de perfis isolado
+# ###################################################################################
+@pytest.fixture
+def organization():
+    engine = create_engine("sqlite://")
+    with Session(engine) as db:
+        for model in (Department, Role):
+            model.__table__.create(engine)
+            for identifier in range(1, 5):
+                db.add(model(id=identifier, name=f"{model.__name__} {identifier}",
+                             entity_id=2 if identifier == 3 else 1, is_active=identifier != 4))
+        db.flush()
+        session = _FakeSession({1: {}})
+        session.scalar = db.scalar
+        yield db, session
+
+
+def test_profile_organization_round_trip(organization):
+    db, session = organization
+    repo = _repo()
+    for key, model in (("role_id", Role), ("department_id", Department)):
+        assert organization_options(db, 1)[key] == (
+            ("", "—"), ("1", f"{model.__name__} 1"), ("2", f"{model.__name__} 2")
+        )
+        db.add(model(id=5, entity_id=1, name="Novo", is_active=True))
+        assert ("5", "Novo") in organization_options(db, 1)[key]
+    payload = dict(_payload(), department_id="1", role_id="2")
+    ok, _, key = repo.save_row(session, payload, context=CONTEXT)
+    assert ok
+    rows = _stored(session)
+    assert (rows[0]["department_id"], rows[0]["role_id"]) == (1, 2)
+    rows[0]["user_ids"] = [7]
+    session.data[(1, "administrativo", "authorization_functions")] = json.dumps(rows)
+    for department, role in (("5", "1"), ("", "2"), ("", "")):
+        payload.update(department_id=department, role_id=role)
+        assert repo.save_row(session, payload, context=CONTEXT, edit_key=key)[0]
+        row = _repo().get_for_edit(session, key, CONTEXT)
+        assert row["user_ids"] == [7]
+        assert (row["department_id"], row["role_id"]) == (department, role)
+        assert (row["values"]["department_id"], row["values"]["role_id"]) == (department, role)
+
+
+@pytest.mark.parametrize("field", ["department_id", "role_id"])
+@pytest.mark.parametrize("invalid", ["3", "4", "999", "0", "abc", "999999999999"])
+def test_reject_invalid_inactive_or_foreign_option(organization, field, invalid):
+    _, session = organization
+    result = _repo().save_row(session, {**_payload(), field: invalid}, context=CONTEXT)
+    assert result == (False, "invalid_organization", "")
+    assert not session.data
 
 
 class _Result:

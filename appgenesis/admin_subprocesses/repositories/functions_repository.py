@@ -5,7 +5,9 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import select, text
+
+from appgenesis.models.department import Department, Role
 
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
 from appgenesis.services.user_system import (
@@ -144,6 +146,24 @@ def _entity_id_from_context(context: dict[str, Any] | None) -> int | None:
         return None
 
 
+# ###################################################################################
+# (1) Destinatários do perfil, sem efeito na atribuição de acessos
+# ###################################################################################
+ORGANIZATION_FIELDS = {"department_id": Department, "role_id": Role}
+
+
+def organization_options(session: Any, entity_id: int | None) -> dict:
+    options = {}
+    for key, model in ORGANIZATION_FIELDS.items():
+        rows = session.execute(
+            select(model.id, model.name)
+            .where(model.entity_id == entity_id, model.is_active.is_(True))
+            .order_by(model.name)
+        ) if entity_id else []
+        options[key] = (("", "—"), *((str(identifier), name) for identifier, name in rows))
+    return options
+
+
 def _load_functions(session: Any, context: dict[str, Any] | None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     # Dados por entidade (entity_menu_data): sem entidade nao ha funcoes.
     entity_id = _entity_id_from_context(context)
@@ -199,7 +219,11 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         label = str(item.get("label") or "").strip()
         profile_keys = normalize_profile_keys(item.get("authorization_profiles"))
         system_profile = normalize_user_system_type_v1(item.get("system_profile"))
+        organization = {
+            key: str(item.get(key) or "") for key in ORGANIZATION_FIELDS if not item.get("inherited")
+        }
         return {
+            **organization,
             "key": str(item.get("key") or ""),
             "label": label,
             "system_profile": system_profile,
@@ -222,6 +246,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             "can_manage": not item.get("inherited"),
             "can_delete": not (item.get("inherited") or item.get("base") or item.get("all_menus")),
             "values": {
+                **organization,
                 "label": label,
                 "visibility_scope_mode": scope_mode,
                 "status": status_value,
@@ -304,6 +329,24 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         status_value = _normalize_status(payload.get("status"))
         entity_number = str((context or {}).get("entity_number") or "").strip()
 
+        organization = {}
+        entity_id = _entity_id_from_context(context)
+        for key, model in ORGANIZATION_FIELDS.items():
+            if key not in payload:
+                continue
+            value = str(payload[key]).strip()
+            if not value:
+                organization[key] = None
+                continue
+            if not entity_id or not re.fullmatch(r"[1-9][0-9]{0,9}", value) or int(value) > 2147483647:
+                return False, "invalid_organization", ""
+            identifier = session.scalar(select(model.id).where(
+                model.entity_id == entity_id, model.id == int(value), model.is_active.is_(True)
+            ))
+            if identifier is None:
+                return False, "invalid_organization", ""
+            organization[key] = identifier
+
         if clean_edit_key:
             target = next((item for item in items if str(item.get("key") or "").lower() == clean_edit_key), None)
             if target is None:
@@ -323,6 +366,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                     "visibility_scope_mode": scope_mode,
                     "status": status_value,
                     "authorization_profiles": profile_keys,
+                    **organization,
                     **({"hidden_field_rules": hidden_rules} if hidden_rules is not None else {}),
                 }
             )
@@ -345,6 +389,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                     "entity_number": entity_number,
                     "authorization_profiles": profile_keys,
                     "hidden_field_rules": hidden_rules or [],
+                    **organization,
                     "created_at": now,
                 }
             )

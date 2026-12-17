@@ -14,6 +14,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
 from appgenesis.models import Member, User
+from appgenesis.models.department import Department, Role
 from appgenesis.services.entity_scoped_sync import sync_entity_scoped_account
 from appgenesis.services.owner_admin_function import ensure_owner_admin_function_v1
 from appgenesis.services.process_settings.normalizers import (
@@ -129,6 +130,10 @@ def main() -> None:
         )
 
         ensure_sidebar_menu_settings_defaults(session)
+        owner_id = session.scalar(text("SELECT id FROM entities WHERE entity_number = 1000"))
+        for model in (Department, Role):
+            if not session.scalar(select(model.id).where(model.entity_id == owner_id, model.is_active.is_(True))):
+                session.add(model(entity_id=owner_id, name=f"CI {model.__tablename__}"))
         entity_id = _resolve_sidebar_menu_settings_entity_id(session)
         for menu_key, label, config in MENUS:
             _upsert_menu(session, entity_id, menu_key, label, config)

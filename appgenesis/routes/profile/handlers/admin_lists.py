@@ -34,6 +34,7 @@ from appgenesis.routes.profile.handlers.profile_common import (
 
 _FUNCTIONS_FALLBACK_URL = "/users/new?menu=administrativo&admin_tab=funcoes_administrativas&target=funcoes-administrativas-card#funcoes-administrativas-card"
 _FUNCTIONS_ERROR_MESSAGES = {
+    "invalid_organization": "Escolha um departamento e um cargo ativos da entidade ou deixe os campos em branco.",
     "label_required": "Nome da função é obrigatório.",
     "not_found": "Função não encontrada.",
     "active_function": "Só é possível eliminar funções inativas.",
@@ -121,6 +122,11 @@ async def save_authorization_function(request: Request) -> RedirectResponse:
                 ),
                 "status": str(submitted_form.get("functions_status") or "").strip(),
                 "authorization_profiles": submitted_form.getlist("functions_authorization_profiles"),
+                **{
+                    key: submitted_form[f"functions_{key}"]
+                    for key in ("department_id", "role_id")
+                    if f"functions_{key}" in submitted_form
+                },
                 "hidden_field_rules": submitted_form.get("functions_hidden_field_rules") or "[]",
             },
             context={
