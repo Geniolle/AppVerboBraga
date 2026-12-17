@@ -54,6 +54,7 @@ from appgenesis.services.access_filter import (
 from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.auth import is_admin_user
+from appgenesis.services.user_system import normalize_user_system_type_v1
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
 from appgenesis.menu_settings import (
     get_sidebar_menu_settings,
@@ -315,11 +316,13 @@ def _actor_entity_member_id_v1(session: Session, user_id: int, entity_id: int) -
 
 
 def _can_manage_departments_v1(session: Session, user_id: int, values: Any) -> bool:
-    """Admin/owner do sistema gere departamentos de qualquer pessoa, sem ser lider."""
+    """Admin (owner) e Legado gerem departamentos de qualquer pessoa, sem ser lider."""
     if not isinstance(values, dict) or "departamento_cargo" not in values:
         return False
     user = session.get(User, user_id)
-    return user is not None and is_admin_user(session, user.id, user.login_email or "")
+    if user is None:
+        return False
+    return is_admin_user(session, user.id, user.login_email or "") or normalize_user_system_type_v1(user.system_type) == "legado"
 
 
 def _actor_leader_for_values_v1(session: Session, user_id: int, entity_id: int, values: Any) -> int | None:

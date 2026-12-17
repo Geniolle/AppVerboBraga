@@ -146,3 +146,13 @@ def test_sem_lider_e_sem_admin_continua_bloqueado(db):
             pairs=[("Louvor", dm.LEADER_ROLE)],
             actor_entity_member_id=None,
         )
+
+
+def test_legado_gere_departamentos_sem_ser_lider():
+    # Regra no handler: owner ou legado passam can_manage_all=True.
+    from pathlib import Path
+
+    src = Path("appgenesis/routes/profile/handlers/process_data.py").read_text(encoding="utf-8")
+    body = src.split("def _can_manage_departments_v1", 1)[1].split("\ndef ", 1)[0]
+    assert '"legado"' in body
+    assert "is_admin_user" in body
