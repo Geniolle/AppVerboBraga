@@ -713,10 +713,15 @@ table[data-admin-responsive-table="1"] td.admin-col-main-v1 {
   }
 }
 
-/* Funcoes: Nome da funcao ocupa o espaco livre; Estado, Sistema e Entidade ocupam so o conteudo, na mesma linha. */
+/* Nome, departamento e cargo na primeira linha. Entidade e sistema na segunda. */
 form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 {
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: end;
+}
+
+@media (min-width: 721px) {
+  form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
 }
 
 form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="label"] {
@@ -755,7 +760,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 
 form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="authorization_profiles"] {
   grid-column: 1 / -1;
-  order: 4;
+  order: 5;
 }
 
 .admin-profile-multi-add-v1 {
@@ -932,6 +937,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 /* Campos ocultos da funcao: ocupa a largura toda da grelha; uma regra por linha. */
 .admin-hidden-rules-field-v1 {
   grid-column: 1 / -1;
+  order: 4;
 }
 
 .admin-hidden-rules-field-v1 [data-hidden-rules-rows] {

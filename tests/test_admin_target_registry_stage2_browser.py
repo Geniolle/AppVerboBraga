@@ -153,8 +153,16 @@ def test_profile_organization_save_and_cancel():
             button = field("label").find_element(By.XPATH, f"ancestor::form//button[{action}]")
             button.click()
 
+        def check_field_order():
+            form = field("label").find_element(By.XPATH, "ancestor::form")
+            add = form.find_element(By.CSS_SELECTOR, "[data-hidden-rules-add]")
+            for name in ("entity_number_display", "visibility_scope_mode"):
+                rect = form.find_element(By.CSS_SELECTOR, f"[name='functions_{name}']:not([type=hidden])").rect
+                assert rect["y"] + rect["height"] <= add.rect["y"]
+
         driver.get(url)
         driver.execute_script("arguments[0].closest('details').open = true", field("label"))
+        check_field_order()
         field("label").send_keys(key)
         Select(field("status")).select_by_value("inativo")
         Select(field("authorization_profiles")).select_by_value("__all__")
@@ -169,6 +177,10 @@ def test_profile_organization_save_and_cancel():
         edit_url = url + "&functions_edit_key=" + key
         driver.get(edit_url)
         assert field("label").get_attribute("value") == key
+        check_field_order()
+        driver.set_window_size(390, 844)
+        check_field_order()
+        driver.set_window_size(1440, 1200)
         for name, value in selected.items():
             assert field(name).get_attribute("value") == value
         Select(field("role_id")).select_by_value("")
