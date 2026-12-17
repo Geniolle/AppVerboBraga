@@ -78,9 +78,7 @@ def test_access_tracks_current_memberships_without_writing_manual_grants(monkeyp
         run("update users set account_status='blocked' where id=7")
         assert profiles() == fixed
         run("update users set account_status='active' where id=7")
-        run("update entities set entity_number=1002 where id=10")
-        assert profiles() == fixed
-        run("update entities set entity_number=1001 where id=10")
+        # Sem numero de entidade fixo: o isolamento vem do entity_id do vinculo.
         assert profiles(11) == fixed
         assert profiles(user=8) == {"base"}
         assert profiles(user=None) == {"base"}

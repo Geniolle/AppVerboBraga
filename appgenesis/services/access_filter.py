@@ -30,8 +30,6 @@ from appgenesis.services.access_actions import ACTION_EXIBIR, ALL_ACTIONS, norma
 from appgenesis.services.profile import parse_all_menus_origin_v1
 
 ALL_MENUS_FUNCTION_FLAG = "all_menus"
-# Ativação inicial pelo número público da entidade, nunca pelo ID interno.
-MEMBERSHIP_ACCESS_ENTITY_NUMBERS = (1001,)
 
 
 def _menu_section_by_key_v1(session: Any, entity_id: int | None) -> dict[str, str]:
@@ -79,8 +77,7 @@ def _membership_pairs(session: Any, entity_id: int, user_id: int) -> frozenset[t
         .join(Department, (Department.entity_id == Link.entity_id) & (Department.id == Link.department_id))
         .join(EntityMember, (EntityMember.entity_id == Link.entity_id) & (EntityMember.id == Link.entity_member_id))
         .join(User, User.member_id == EntityMember.legacy_member_id)
-        .where(Entity.entity_number.in_(MEMBERSHIP_ACCESS_ENTITY_NUMBERS),
-               Link.entity_id == entity_id, User.id == user_id, User.account_status == "active",
+        .where(Link.entity_id == entity_id, User.id == user_id, User.account_status == "active",
                EntityMember.deleted_at.is_(None),
                Link.is_active.is_(True), Department.is_active.is_(True))
     ).all()
