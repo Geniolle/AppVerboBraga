@@ -16,7 +16,7 @@ configuração cai numa **request**; a request é liberada e transportada para o
   mesmo após eliminar.
 - Estados: **aberta** (recebe objetos, pode retirar objetos ou eliminar) → **liberada** (imutável; o conteúdo
   final de cada objeto fica guardado).
-- Cada utilizador grava só nas suas requests e tem uma **request atual**. A barra no topo só aparece nos menus onde se grava configuração (Administrativo, Definições, Perfil de autorização); no Home, o card **Transportes** mostra o ambiente, a request atual ("Por resolver" quando falta), as requests abertas e as importações por aplicar.
+- Cada utilizador grava só nas suas requests e tem uma **request atual**. A barra no topo só aparece nos menus onde se grava configuração (Administrativo, Definições, Perfil de autorização); no Home, o card **Transportes** mostra o ambiente, a request atual (selo "Por resolver" só quando há requests abertas ou importações por aplicar), as requests abertas e as importações por aplicar.
 
 ## Gravação obrigatória
 
