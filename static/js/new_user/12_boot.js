@@ -13,6 +13,7 @@ renderHomeCharts();
 setupReadOnlyCards();
 setupMeuPerfilFieldGroupsV1();
 setupProfileProcessTabs();
+refreshProcessFieldGroupTitlesV1();
 setupMeuPerfilRowLayoutV1();
 setupMeuPerfilQuantityRules();
 setupConditionalProcessVisibility();
