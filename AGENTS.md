@@ -312,7 +312,7 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 
 - Qualquer pedido de ocultar/exibir, mostrar/esconder ou recolher/expandir uma secção, grupo ou bloco usa **sempre** o chevron dos blocos recolhíveis da configuração (ex.: "Layout do campo" na Configuração dos campos): seta num quadrado com borda (28×28, `border: 1px solid #cbd5e1`, `border-radius: 6px`, cor `#64748b`), à **esquerda** do título.
 - Fechado: seta para baixo. Aberto: seta rodada 180° (para cima).
-- Reutilizar a classe `process-field-layout-chevron-v1` com o SVG `<path d="M6 9l6 6 6-6">` (como em `templates/new_user.html` e `applyProcessFieldGroupsV1`). **Nunca** usar ícone de olho, setas soltas, +/- ou outro ícone para este fim, nem sugerir alternativas.
+- Reutilizar a classe `process-field-layout-chevron-v1` com o SVG `<path d="M6 9l6 6 6-6">` (como em `templates/new_user.html`). Títulos de grupo (`applyProcessFieldGroupsV1`) não levam chevron. **Nunca** usar ícone de olho, setas soltas, +/- ou outro ícone para este fim, nem sugerir alternativas.
 - O botão da barra não pode herdar o azul do `button` global: fundo transparente, hover cinza claro e `user-select: none`.
 
 ### Pendências no Home e no sino
