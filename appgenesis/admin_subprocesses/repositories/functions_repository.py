@@ -5,9 +5,13 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import select, text
+
+from appgenesis.models.department import Department
+from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
+from appgenesis.admin_subprocesses.rotulos import all_roles_label, load_rotulos_v1
 from appgenesis.services.user_system import (
     ALLOWED_USER_SYSTEM_TYPES,
     get_user_system_type_label_v1,
@@ -144,6 +148,47 @@ def _entity_id_from_context(context: dict[str, Any] | None) -> int | None:
         return None
 
 
+# ###################################################################################
+# (1) Destinatários do perfil, sem efeito na atribuição de acessos
+# ###################################################################################
+ORGANIZATION_FIELDS = ("department_id", "role_id")
+ALL_ROLES_VALUE = "__all_roles__"
+
+
+def _role_options(session: Any, entity_id: int) -> dict[str, str]:
+    from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, MEU_PERFIL_MENU_KEY
+    from appgenesis.services.process_settings.normalizers import _parse_menu_config
+    from appgenesis.services.process_settings.role_choices import role_options
+
+    # Contactos define o vínculo. Sem esse menu, usar Meus dados da própria entidade.
+    for menu in (CONTACTOS_VIEW_MENU_KEY, MEU_PERFIL_MENU_KEY):
+        setting = session.scalar(select(SidebarMenuSetting).where(
+            SidebarMenuSetting.entity_id == entity_id, SidebarMenuSetting.menu_key == menu
+        ))
+        if setting is not None:
+            break
+    if not setting or setting.is_deleted or not setting.is_active:
+        return {}
+    config = _parse_menu_config(setting.menu_config)
+    return role_options(menu, config, entity_id)
+
+
+def organization_options(session: Any, entity_id: int | None) -> dict:
+    rows = session.execute(
+        select(Department.id, Department.name)
+        .where(Department.entity_id == entity_id, Department.is_active.is_(True))
+        .order_by(Department.name)
+    ) if entity_id else []
+    roles = _role_options(session, entity_id) if entity_id else {}
+    label = all_roles_label(load_rotulos_v1(session, entity_id)) if entity_id else ""
+    if label:
+        roles[ALL_ROLES_VALUE] = label
+    return {
+        "department_id": (("", "—"), *((str(identifier), name) for identifier, name in rows)),
+        "role_id": (("", "—"), *sorted(roles.items(), key=lambda pair: pair[1].casefold())),
+    }
+
+
 def _load_functions(session: Any, context: dict[str, Any] | None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     # Dados por entidade (entity_menu_data): sem entidade nao ha funcoes.
     entity_id = _entity_id_from_context(context)
@@ -199,7 +244,11 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         label = str(item.get("label") or "").strip()
         profile_keys = normalize_profile_keys(item.get("authorization_profiles"))
         system_profile = normalize_user_system_type_v1(item.get("system_profile"))
+        organization = {
+            key: str(item.get(key) or "") for key in ORGANIZATION_FIELDS if not item.get("inherited")
+        }
         return {
+            **organization,
             "key": str(item.get("key") or ""),
             "label": label,
             "system_profile": system_profile,
@@ -222,6 +271,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             "can_manage": not item.get("inherited"),
             "can_delete": not (item.get("inherited") or item.get("base") or item.get("all_menus")),
             "values": {
+                **organization,
                 "label": label,
                 "visibility_scope_mode": scope_mode,
                 "status": status_value,
@@ -304,12 +354,47 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         status_value = _normalize_status(payload.get("status"))
         entity_number = str((context or {}).get("entity_number") or "").strip()
 
+        organization = {}
+        entity_id = _entity_id_from_context(context)
+        for key in ORGANIZATION_FIELDS:
+            if key not in payload:
+                continue
+            value = str(payload[key]).strip()
+            if not value:
+                organization[key] = None
+                continue
+            if key == "role_id":
+                if not entity_id:
+                    return False, "invalid_organization", ""
+                if value == ALL_ROLES_VALUE:
+                    if not all_roles_label(load_rotulos_v1(session, entity_id)):
+                        return False, "invalid_organization", ""
+                elif value not in _role_options(session, entity_id):
+                    return False, "invalid_organization", ""
+                organization[key] = value
+                continue
+            if not entity_id or not re.fullmatch(r"[1-9][0-9]{0,9}", value) or int(value) > 2147483647:
+                return False, "invalid_organization", ""
+            identifier = session.scalar(select(Department.id).where(
+                Department.entity_id == entity_id, Department.id == int(value), Department.is_active.is_(True)
+            ))
+            if identifier is None:
+                return False, "invalid_organization", ""
+            organization[key] = identifier
+
+        # A opção sem restrição só abrange o departamento validado.
+        if organization.get("role_id") == ALL_ROLES_VALUE and not organization.get("department_id"):
+            return False, "department_required_for_all_roles", ""
+
         if clean_edit_key:
             target = next((item for item in items if str(item.get("key") or "").lower() == clean_edit_key), None)
             if target is None:
                 return False, "not_found", ""
             if target.get("inherited"):
                 return False, "owner_managed", ""
+            if (target.get("role_id") == ALL_ROLES_VALUE and "role_id" not in organization
+                    and organization.get("department_id", target.get("department_id")) is None):
+                return False, "department_required_for_all_roles", ""
             if member_profiles_only and normalize_user_system_type_v1(target.get("system_profile")) != "default":
                 current_profiles = set(normalize_profile_keys(target.get("authorization_profiles")))
                 if not set(profile_keys) <= current_profiles or system_profile != normalize_user_system_type_v1(
@@ -323,6 +408,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                     "visibility_scope_mode": scope_mode,
                     "status": status_value,
                     "authorization_profiles": profile_keys,
+                    **organization,
                     **({"hidden_field_rules": hidden_rules} if hidden_rules is not None else {}),
                 }
             )
@@ -345,6 +431,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                     "entity_number": entity_number,
                     "authorization_profiles": profile_keys,
                     "hidden_field_rules": hidden_rules or [],
+                    **organization,
                     "created_at": now,
                 }
             )

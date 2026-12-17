@@ -1321,6 +1321,7 @@ def new_user_page(
                     FunctionsAdminRepository,
                     build_hidden_rules_source_v1,
                     list_active_profile_options,
+                    organization_options,
                 )
                 from appgenesis.admin_subprocesses.service import find_admin_subprocess_row as _find_row_v1
 
@@ -1349,11 +1350,14 @@ def new_user_page(
                 _hidden_rules_source_v1 = build_hidden_rules_source_v1(
                     get_sidebar_menu_settings(session, active_entity_id=selected_entity_id)
                 )
+                organization_choices = organization_options(session, selected_entity_id)
                 funcoes_config_v1 = _dataclass_replace(
                     funcoes_config_v1,
                     fields=tuple(
                         _dataclass_replace(field, source_json=_hidden_rules_source_v1)
                         if field.key == "hidden_field_rules"
+                        else _dataclass_replace(field, options=organization_choices[field.key])
+                        if field.key in organization_choices
                         else field
                         for field in funcoes_config_v1.fields
                     ),

@@ -32,6 +32,15 @@ def enabled(monkeypatch):
     monkeypatch.setattr(af.AuthorizationProfileAdminRepository, "list_rows", lambda self, session, context=None: PROFILES)
 
 
+def test_organization_metadata_does_not_assign_menus(enabled, monkeypatch):
+    for row in FUNCTIONS:
+        monkeypatch.setitem(row, "values", {"department_id": "1", "role_id": "2"})
+    for user_id, menus in ((7, {"meu_perfil"}), (99, set())):
+        assert af.resolve_allowed_menu_keys_v1(
+            _FakeSession(), entity_id=1, user_system_type="default", user_id=user_id
+        ) == menus
+
+
 def test_old_env_var_does_not_disable_filter(enabled, monkeypatch):
     # Filtro sempre ligado: a antiga APPGENESIS_ACCESS_FILTER_V1=0 ja nao o desliga.
     monkeypatch.setenv("APPGENESIS_ACCESS_FILTER_V1", "0")
