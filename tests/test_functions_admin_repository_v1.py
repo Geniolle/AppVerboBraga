@@ -11,6 +11,7 @@ from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 
 from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
+    ALL_ROLES_VALUE,
     FunctionsAdminRepository,
     build_function_key,
     normalize_profile_keys,
@@ -54,7 +55,8 @@ def test_profile_organization_round_trip(organization):
     )
     db.add(Department(id=5, entity_id=1, name="Novo", is_active=True))
     assert ("5", "Novo") in organization_options(db, 1)["department_id"]
-    _, (first, a), (second, b) = organization_options(db, 1)["role_id"]
+    _, (first, a), (second, b), wildcard = organization_options(db, 1)["role_id"]
+    assert wildcard == (ALL_ROLES_VALUE, "Todos")
     assert (a, b) == ("Alfa", "Beta")
     payload = dict(_payload(), department_id="1", role_id=second)
     ok, _, key = repo.save_row(session, payload, context=CONTEXT)
@@ -63,13 +65,29 @@ def test_profile_organization_round_trip(organization):
     assert (rows[0]["department_id"], rows[0]["role_id"]) == (1, second)
     rows[0]["user_ids"] = [7]
     session.data[(1, "administrativo", "authorization_functions")] = json.dumps(rows)
-    for department, role in (("5", first), ("", second), ("", "")):
+    for department, role in (("5", ALL_ROLES_VALUE), ("5", first), ("", second), ("", "")):
         payload.update(department_id=department, role_id=role)
         assert repo.save_row(session, payload, context=CONTEXT, edit_key=key)[0]
         row = _repo().get_for_edit(session, key, CONTEXT)
         assert row["user_ids"] == [7]
         assert (row["department_id"], row["role_id"]) == (department, role)
         assert (row["values"]["department_id"], row["values"]["role_id"]) == (department, role)
+
+
+def test_all_roles_requires_an_active_department_of_the_same_entity(organization):
+    _, session = organization
+    repo = _repo()
+    payload = dict(_payload(), role_id=ALL_ROLES_VALUE)
+    for department in ("", "3", "4"):
+        assert not repo.save_row(session, dict(payload, department_id=department), context=CONTEXT)[0]
+    assert not session.data
+    ok, _, key = repo.save_row(session, dict(payload, department_id="1"), context=CONTEXT)
+    assert ok
+    before = _stored(session)
+    assert before[0]["role_id"] == ALL_ROLES_VALUE
+    assert not before[0].get("user_ids")
+    assert not repo.save_row(session, dict(_payload(), department_id=""), context=CONTEXT, edit_key=key)[0]
+    assert _stored(session) == before
 
 
 def test_rename_keeps_existing_profile_and_never_reuses_removed_id(organization, monkeypatch):
@@ -134,7 +152,7 @@ def test_role_choices_follow_current_entity_and_manual_list(organization):
     field["manual_list_key"] = "outra"
     config["process_lists"] = [{"key": "outra", "items": ["Alfa", "Novo"]}]
     setting.menu_config = json.dumps(config)
-    assert [label for _, label in organization_options(db, 1)["role_id"]] == ["—", "Alfa", "Novo"]
+    assert [label for _, label in organization_options(db, 1)["role_id"]] == ["—", "Alfa", "Novo", "Todos"]
     field["manual_list_key"] = "funcao"
     field["manual_list_items"] = ["Alfa", "Novo"]
     setting.menu_config = json.dumps(config)
@@ -142,7 +160,7 @@ def test_role_choices_follow_current_entity_and_manual_list(organization):
     for value in (foreign, original[2][0], "Alfa"):
         assert _repo().save_row(session, dict(_payload(), role_id=value), context=CONTEXT)[1] == "invalid_organization"
     setting.is_active = False
-    assert organization_options(db, 1)["role_id"] == (("", "—"),)
+    assert organization_options(db, 1)["role_id"] == (("", "—"), (ALL_ROLES_VALUE, "Todos"))
 
 
 @pytest.mark.parametrize("field", ["department_id", "role_id"])

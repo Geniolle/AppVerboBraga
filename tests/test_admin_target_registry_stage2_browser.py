@@ -176,3 +176,10 @@ def test_profile_organization_save_and_cancel():
         wait.until(lambda d: "functions_edit_key" not in d.current_url)
         driver.get(edit_url)
         assert field("role_id").get_attribute("value") == selected["role_id"]
+        Select(field("role_id")).select_by_visible_text("Todos")
+        original = field("label")
+        click("@type='submit'")
+        wait.until(EC.staleness_of(original))
+        driver.get(edit_url)
+        assert Select(field("role_id")).first_selected_option.text == "Todos"
+        assert field("department_id").get_attribute("value") == selected["department_id"]

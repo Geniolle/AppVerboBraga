@@ -151,6 +151,7 @@ def _entity_id_from_context(context: dict[str, Any] | None) -> int | None:
 # (1) Destinatários do perfil, sem efeito na atribuição de acessos
 # ###################################################################################
 ORGANIZATION_FIELDS = ("department_id", "role_id")
+ALL_ROLES_VALUE = "__all_roles__"
 
 
 def _role_options(session: Any, entity_id: int) -> dict[str, str]:
@@ -178,6 +179,8 @@ def organization_options(session: Any, entity_id: int | None) -> dict:
         .order_by(Department.name)
     ) if entity_id else []
     roles = _role_options(session, entity_id) if entity_id else {}
+    if entity_id:
+        roles[ALL_ROLES_VALUE] = "Todos"
     return {
         "department_id": (("", "—"), *((str(identifier), name) for identifier, name in rows)),
         "role_id": (("", "—"), *sorted(roles.items(), key=lambda pair: pair[1].casefold())),
@@ -359,7 +362,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                 organization[key] = None
                 continue
             if key == "role_id":
-                if not entity_id or value not in _role_options(session, entity_id):
+                if not entity_id or (value != ALL_ROLES_VALUE and value not in _role_options(session, entity_id)):
                     return False, "invalid_organization", ""
                 organization[key] = value
                 continue
@@ -372,12 +375,19 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                 return False, "invalid_organization", ""
             organization[key] = identifier
 
+        # "Todos" só abrange o departamento validado. Um campo vazio continua sem configuração.
+        if organization.get("role_id") == ALL_ROLES_VALUE and not organization.get("department_id"):
+            return False, "department_required_for_all_roles", ""
+
         if clean_edit_key:
             target = next((item for item in items if str(item.get("key") or "").lower() == clean_edit_key), None)
             if target is None:
                 return False, "not_found", ""
             if target.get("inherited"):
                 return False, "owner_managed", ""
+            if (target.get("role_id") == ALL_ROLES_VALUE and "role_id" not in organization
+                    and organization.get("department_id", target.get("department_id")) is None):
+                return False, "department_required_for_all_roles", ""
             if member_profiles_only and normalize_user_system_type_v1(target.get("system_profile")) != "default":
                 current_profiles = set(normalize_profile_keys(target.get("authorization_profiles")))
                 if not set(profile_keys) <= current_profiles or system_profile != normalize_user_system_type_v1(

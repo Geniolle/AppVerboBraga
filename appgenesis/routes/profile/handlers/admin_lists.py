@@ -34,6 +34,7 @@ from appgenesis.routes.profile.handlers.profile_common import (
 
 _FUNCTIONS_FALLBACK_URL = "/users/new?menu=administrativo&admin_tab=funcoes_administrativas&target=funcoes-administrativas-card#funcoes-administrativas-card"
 _FUNCTIONS_ERROR_MESSAGES = {
+    "department_required_for_all_roles": "Selecione um departamento para incluir todos os cargos.",
     "invalid_organization": "Escolha um departamento e um cargo ativos da entidade ou deixe os campos em branco.",
     "label_required": "Nome da função é obrigatório.",
     "not_found": "Função não encontrada.",
