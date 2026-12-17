@@ -953,6 +953,10 @@ def update_sidebar_menu_process_lists(
             if source_subprocess_key.lower() not in allowed_source_subprocess_keys:
                 return False, "O subprocesso selecionado não pertence ao menu de origem."
 
+    from appgenesis.services.process_settings.role_choices import ROLE_EDIT_ERROR, preserve_role_choices
+
+    if not preserve_role_choices(clean_menu_key, menu_config, process_lists=normalized_lists):
+        return False, ROLE_EDIT_ERROR
     menu_config["process_lists"] = normalized_lists
 
     if raw_columns is not None:

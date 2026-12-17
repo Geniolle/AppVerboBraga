@@ -72,6 +72,57 @@ def test_profile_organization_round_trip(organization):
         assert (row["values"]["department_id"], row["values"]["role_id"]) == (department, role)
 
 
+def test_rename_keeps_existing_profile_and_never_reuses_removed_id(organization, monkeypatch):
+    from appgenesis.services.process_settings import additional_field_service as service
+
+    db, session = organization
+    monkeypatch.setattr(service, "ensure_sidebar_menu_settings_defaults", lambda _: None)
+    monkeypatch.setattr(service, "_menu_exists", lambda *_: True)
+    monkeypatch.setattr(service, "menu_row_entity_id_v1", lambda *_: 1)
+    monkeypatch.setattr(service, "_load_menu_config", lambda *_: json.loads(db.get(SidebarMenuSetting, 1).menu_config))
+    setting = db.get(SidebarMenuSetting, 1)
+    setting.menu_config = setting.menu_config.replace('"b"', '"custom_funcao"')
+    config = json.loads(setting.menu_config)
+    config["additional_fields"][0]["label"] = "Cargo"
+    setting.menu_config = json.dumps(config)
+    original = organization_options(db, 1)["role_id"][1][0]
+    ok, _, key = _repo().save_row(session, dict(_payload(), role_id=original), context=CONTEXT)
+    assert ok
+    before = _stored(session)
+
+    def save(csv):
+        return service.update_sidebar_menu_additional_fields_v4(db, "membresia", [{
+            "key": "custom_funcao", "label": "Cargo", "field_type": "list",
+            "manual_list_key": "", "manual_list_items": csv,
+        }])[0]
+
+    assert save("Beta, Novo")
+    assert save("Outro, Beta")
+    assert (original, "Outro") in organization_options(db, 1)["role_id"]
+    assert _repo().get_for_edit(session, key, CONTEXT)["role_id"] == original
+    assert _stored(session) == before
+    assert not save("Dois, Três")
+    assert save("Beta")
+    assert save("Beta, Alfa")
+    assert original not in dict(organization_options(db, 1)["role_id"])
+
+
+def test_shared_role_list_rename_keeps_identity():
+    from appgenesis.services.process_settings.role_choices import preserve_role_choices, role_options
+
+    config = {
+        "process_quantity_fields": [{"read_only_source": "contactos_departamentos", "repeated_field_keys": ["a", "b"]}],
+        "additional_fields": [{"key": "b", "field_type": "list", "list_key": "origem"}],
+        "process_lists": [{"key": "origem", "items": ["Inicial"]}],
+    }
+    original = next(iter(role_options("meu_perfil", config, 1)))
+    lists = [{"key": "origem", "items": ["Final"]}]
+    assert preserve_role_choices("meu_perfil", config, process_lists=lists)
+    config["process_lists"] = lists
+    assert role_options("meu_perfil", config, 1) == {original: "Final"}
+    assert original not in role_options("meu_perfil", config, 2)
+
+
 def test_role_choices_follow_current_entity_and_manual_list(organization):
     db, session = organization
     original = organization_options(db, 1)["role_id"]

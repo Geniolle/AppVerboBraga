@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from appgenesis.services.department_memberships import READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS
+from appgenesis.services.process_settings.role_choices import ROLE_EDIT_ERROR, preserve_role_choices
 from appgenesis.services.process_settings.normalizers import (
     menu_row_entity_id_v1,
     ADDITIONAL_FIELD_DEFAULT_SIZE,
@@ -460,11 +461,17 @@ def update_sidebar_menu_additional_fields_v4(
         previous_item = previous_by_key.get(str(raw_item.get("key") or "").strip().lower())
         if not previous_item:
             continue
+        # Ao editar opções em linha o seletor de listas fica vazio. Manter a chave original.
+        if (previous_item.get("manual_list_items") and raw_item.get("manual_list_items")
+                and not (raw_item.get("manual_list_key") or raw_item.get("list_key"))):
+            raw_item["manual_list_key"] = previous_item.get("manual_list_key")
         for layout_key in PROCESS_FIELD_LAYOUT_KEYS_V1:
             if layout_key not in raw_item and layout_key in previous_item:
                 raw_item[layout_key] = previous_item[layout_key]
 
     normalized_fields = normalize_menu_process_additional_fields(fields)
+    if not preserve_role_choices(clean_menu_key, menu_config, additional_fields=normalized_fields):
+        return False, ROLE_EDIT_ERROR
     menu_config = _rebuild_menu_process_hierarchy_from_additional_fields_v1(
         menu_config,
         normalized_fields,

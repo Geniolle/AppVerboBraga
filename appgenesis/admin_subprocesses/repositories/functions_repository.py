@@ -4,7 +4,6 @@ import json
 import re
 from datetime import datetime, timezone
 from typing import Any
-from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import select, text
 
@@ -155,10 +154,9 @@ ORGANIZATION_FIELDS = ("department_id", "role_id")
 
 
 def _role_options(session: Any, entity_id: int) -> dict[str, str]:
-    from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, DEPARTMENT_RULE_KEY, MEU_PERFIL_MENU_KEY
-    from appgenesis.services.department_memberships import READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS
+    from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, MEU_PERFIL_MENU_KEY
     from appgenesis.services.process_settings.normalizers import _parse_menu_config
-    from appgenesis.services.profile import resolve_field_list_options_v1
+    from appgenesis.services.process_settings.role_choices import role_options
 
     # Contactos define o vínculo. Sem esse menu, usar Meus dados da própria entidade.
     for menu in (CONTACTOS_VIEW_MENU_KEY, MEU_PERFIL_MENU_KEY):
@@ -170,33 +168,7 @@ def _role_options(session: Any, entity_id: int) -> dict[str, str]:
     if not setting or setting.is_deleted or not setting.is_active:
         return {}
     config = _parse_menu_config(setting.menu_config)
-    for rule in config.get("process_quantity_fields") or []:
-        if not isinstance(rule, dict):
-            continue
-        if (rule.get("key") != DEPARTMENT_RULE_KEY
-                and rule.get("read_only_source") != READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS):
-            continue
-        keys = rule.get("repeated_field_keys")
-        if not isinstance(keys, list) or len(keys) < 2:
-            continue
-        field = next((f for f in config.get("additional_fields") or []
-                      if isinstance(f, dict) and f.get("key") == keys[1]), None)
-        if not field or field.get("list_source_type", "manual") != "manual":
-            return {}
-        list_key = field.get("manual_list_key") or field.get("list_key")
-        if not list_key:
-            return {}
-        options = resolve_field_list_options_v1(
-            active_entity_id=entity_id, current_menu_key=menu, field_definition=field,
-            sidebar_menu_settings=[{**config, "key": menu}],
-        )
-        # Listas manuais só têm texto. A ordem não identifica o cargo e uma renomeação
-        # não deve transferir uma associação para outro valor.
-        return {
-            uuid5(NAMESPACE_URL, json.dumps([int(entity_id), list_key, item["value"]])).hex: item["label"]
-            for item in options if item["status"] == "active"
-        }
-    return {}
+    return role_options(menu, config, entity_id)
 
 
 def organization_options(session: Any, entity_id: int | None) -> dict:
