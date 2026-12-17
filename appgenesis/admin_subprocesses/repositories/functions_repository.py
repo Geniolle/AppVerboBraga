@@ -11,6 +11,7 @@ from appgenesis.models.department import Department
 from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
+from appgenesis.admin_subprocesses.rotulos import all_roles_label, load_rotulos_v1
 from appgenesis.services.user_system import (
     ALLOWED_USER_SYSTEM_TYPES,
     get_user_system_type_label_v1,
@@ -179,8 +180,9 @@ def organization_options(session: Any, entity_id: int | None) -> dict:
         .order_by(Department.name)
     ) if entity_id else []
     roles = _role_options(session, entity_id) if entity_id else {}
-    if entity_id:
-        roles[ALL_ROLES_VALUE] = "Todos"
+    label = all_roles_label(load_rotulos_v1(session, entity_id)) if entity_id else ""
+    if label:
+        roles[ALL_ROLES_VALUE] = label
     return {
         "department_id": (("", "—"), *((str(identifier), name) for identifier, name in rows)),
         "role_id": (("", "—"), *sorted(roles.items(), key=lambda pair: pair[1].casefold())),
@@ -362,7 +364,12 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                 organization[key] = None
                 continue
             if key == "role_id":
-                if not entity_id or (value != ALL_ROLES_VALUE and value not in _role_options(session, entity_id)):
+                if not entity_id:
+                    return False, "invalid_organization", ""
+                if value == ALL_ROLES_VALUE:
+                    if not all_roles_label(load_rotulos_v1(session, entity_id)):
+                        return False, "invalid_organization", ""
+                elif value not in _role_options(session, entity_id):
                     return False, "invalid_organization", ""
                 organization[key] = value
                 continue
@@ -375,7 +382,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                 return False, "invalid_organization", ""
             organization[key] = identifier
 
-        # "Todos" só abrange o departamento validado. Um campo vazio continua sem configuração.
+        # A opção sem restrição só abrange o departamento validado.
         if organization.get("role_id") == ALL_ROLES_VALUE and not organization.get("department_id"):
             return False, "department_required_for_all_roles", ""
 

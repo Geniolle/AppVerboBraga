@@ -15,6 +15,16 @@ from .models import AdminSubprocessConfig
 
 ROTULOS_KEY = "rotulos_subprocessos"
 ROTULOS_MENU_KEY = "administrativo"
+PROFILE_GROUP_KEY = "funcoes_administrativas"
+ALL_ROLES_LABEL_KEY = "all_roles_label"
+
+
+def all_roles_label(rotulos: dict[str, Any]) -> str:
+    own = rotulos.get(PROFILE_GROUP_KEY)
+    value = own.get(ALL_ROLES_LABEL_KEY) if isinstance(own, dict) else None
+    return value.strip() if isinstance(value, str) else ""
+
+
 _TEXTOS_V1: tuple[str, ...] = (
     "label",
     "singular_label",
@@ -31,6 +41,8 @@ _TEXTOS_V1: tuple[str, ...] = (
 def rotulos_padrao_v1(config: AdminSubprocessConfig) -> list[tuple[str, str]]:
     """(id, texto padrao) de tudo o que aparece no ecra."""
     items = [(name, getattr(config, name)) for name in _TEXTOS_V1]
+    if config.key == PROFILE_GROUP_KEY:
+        items.append((ALL_ROLES_LABEL_KEY, "Cargo sem restrição no departamento (vazio desativa)"))
     for campo in config.fields:
         items.append((f"field.{campo.key}", campo.label))
         items += [(f"option.{campo.key}.{value}", label) for value, label in campo.options]

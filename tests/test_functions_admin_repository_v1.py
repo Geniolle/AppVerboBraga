@@ -10,6 +10,9 @@ from appgenesis.models.department import Department
 from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 
 from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
+from appgenesis.admin_subprocesses.rotulos import (
+    ALL_ROLES_LABEL_KEY, PROFILE_GROUP_KEY, ROTULOS_KEY, parse_rotulos_form_v1, save_rotulos_v1,
+)
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
     ALL_ROLES_VALUE,
     FunctionsAdminRepository,
@@ -41,8 +44,11 @@ def organization():
                 "additional_fields": [{"key": "b", "field_type": "list", "manual_list_key": "funcao",
                                        "manual_list_items": ["Beta", "Alfa"]}],
             })))
+        config = {ROTULOS_KEY: {PROFILE_GROUP_KEY: {ALL_ROLES_LABEL_KEY: "Todos"}}}
+        db.add(SidebarMenuSetting(entity_id=1, menu_key="administrativo", menu_label="Admin",
+                                  menu_config=json.dumps(config)))
         db.flush()
-        session = _FakeSession({1: {}})
+        session = _FakeSession({1: config})
         session.scalar = db.scalar
         yield db, session
 
@@ -72,6 +78,20 @@ def test_profile_organization_round_trip(organization):
         assert row["user_ids"] == [7]
         assert (row["department_id"], row["role_id"]) == (department, role)
         assert (row["values"]["department_id"], row["values"]["role_id"]) == (department, role)
+
+
+def test_all_roles_is_configured_per_entity_and_revalidated_on_save(organization):
+    db, session = organization
+    name = f"rotulo::{PROFILE_GROUP_KEY}::{ALL_ROLES_LABEL_KEY}"
+    assert ALL_ROLES_VALUE not in dict(organization_options(db, 2)["role_id"])
+    payload = dict(_payload(), department_id="1", role_id=ALL_ROLES_VALUE)
+    for label in ("Qualquer cargo", "   "):
+        labels = parse_rotulos_form_v1({name: label}, [FUNCTIONS_ADMIN_CONFIG])
+        save_rotulos_v1(db, 1, labels)
+        save_rotulos_v1(session, 1, labels)
+        assert dict(organization_options(db, 1)["role_id"]).get(ALL_ROLES_VALUE, "") == label.strip()
+        assert _repo().save_row(session, payload, context=CONTEXT)[0] == bool(label.strip())
+    assert len(_stored(session)) == 1
 
 
 def test_all_roles_requires_an_active_department_of_the_same_entity(organization):

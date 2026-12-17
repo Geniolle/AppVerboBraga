@@ -148,6 +148,12 @@ def main() -> None:
         entity_id = _resolve_sidebar_menu_settings_entity_id(session)
         for menu_key, label, config in MENUS:
             _upsert_menu(session, entity_id, menu_key, label, config)
+        from appgenesis.admin_subprocesses.rotulos import (
+            ALL_ROLES_LABEL_KEY, PROFILE_GROUP_KEY, load_rotulos_v1, save_rotulos_v1,
+        )
+        rotulos = load_rotulos_v1(session, owner_id)
+        rotulos.setdefault(PROFILE_GROUP_KEY, {})[ALL_ROLES_LABEL_KEY] = "Sem restrição CI"
+        save_rotulos_v1(session, owner_id, rotulos)
         session.commit()
         # Filtro por funcao sempre ligado, tambem para o Owner: o admin do CI precisa da funcao
         # "Administrador (Owner)" (todos os menus da sua entidade).
