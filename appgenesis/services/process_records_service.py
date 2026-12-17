@@ -167,12 +167,14 @@ def update_process_record(
     values: Any = None,
     state: Any = None,
     actor_entity_member_id: Any = None,
+    can_manage_departments: bool = False,
 ) -> bool:
     if contactos_view.is_contactos_view(menu_key):
         return contactos_view.update_contacto(
             session, entity_id=_require_entity_id(entity_id), record_id=record_id, values=values,
             state=_normalize_state(state) if state is not None else None,
             actor_entity_member_id=int(actor_entity_member_id) if actor_entity_member_id is not None else None,
+            can_manage_departments=can_manage_departments,
         )
     row = _find_row(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
     if row is None:

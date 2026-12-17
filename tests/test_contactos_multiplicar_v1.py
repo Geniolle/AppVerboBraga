@@ -58,7 +58,7 @@ def test_gravar_blocos_vai_para_a_tabela_de_departamentos(monkeypatch):
         _Session(), entity_id=1, record_id="p5", values={"departamento_cargo": items}, actor_entity_member_id=97,
     )
     assert calls == [{
-        "entity_id": 1, "entity_member_id": 5, "pairs": [("Crianças", "Colaborador")], "actor_entity_member_id": 97,
+        "entity_id": 1, "entity_member_id": 5, "pairs": [("Crianças", "Colaborador")], "actor_entity_member_id": 97, "can_manage_all": False,
     }]
     assert "quantity__membresia__departamento_cargo" not in member.profile_custom_fields
 

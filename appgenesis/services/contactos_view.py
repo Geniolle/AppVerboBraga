@@ -342,6 +342,7 @@ def update_contacto(
     values: Any = None,
     state: Any = None,
     actor_entity_member_id: Optional[int] = None,
+    can_manage_departments: bool = False,
 ) -> bool:
     """Grava so os campos do administrador e o Estado; os outros campos sao de Meus dados (ignorados)."""
     member = _find_member(session, entity_id, record_id)
@@ -360,6 +361,7 @@ def update_contacto(
                     entity_member_id=int(member.id),
                     pairs=_department_pairs_from_json(values.get(rule["key"]), rule["repeated"]),
                     actor_entity_member_id=actor_entity_member_id,
+                    can_manage_all=can_manage_departments,
                 )
                 continue
             storage_key = MEMBRESIA_QUANTITY_PREFIX + rule["key"]
