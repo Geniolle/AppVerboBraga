@@ -742,3 +742,28 @@ def test_functions_delete_form_sends_the_key_the_handler_reads():
 
     assert FUNCTIONS_ADMIN_CONFIG.action_form_key_field == "functions_key"
     assert 'submitted_form.get("functions_key")' in inspect.getsource(admin_lists.delete_authorization_function)
+
+
+def test_lista_mostra_nome_de_departamento_e_cargo(monkeypatch):
+    import appgenesis.admin_subprocesses.repositories.functions_repository as functions_repository
+
+    monkeypatch.setattr(
+        functions_repository,
+        "organization_options",
+        lambda _session, _entity_id: {
+            "department_id": (("", "—"), ("7", "Crianças")),
+            "role_id": (("", "—"), ("f1", "Líder")),
+        },
+    )
+    rows = [{"key": "a", "department_id": "7", "role_id": "f1"}, {"key": "b"}]
+    functions_repository._add_organization_labels_v1(object(), CONTEXT, rows)
+    assert (rows[0]["department_label"], rows[0]["role_label"]) == ("Crianças", "Líder")
+    assert (rows[1]["department_label"], rows[1]["role_label"]) == ("—", "—")
+
+
+def test_registry_lista_tem_colunas_departamento_e_cargo():
+    from appgenesis.admin_subprocesses.registry import _FUNCTIONS_ADMIN_COLUMNS
+
+    labels = [(column.label, column.source) for column in _FUNCTIONS_ADMIN_COLUMNS]
+    assert ("DEPARTAMENTO", "department_label") in labels
+    assert ("CARGO", "role_label") in labels

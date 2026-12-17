@@ -909,6 +909,18 @@ _FUNCTIONS_ADMIN_COLUMNS = (
         css_class="admin-col-text-v1",
     ),
     AdminColumnConfig(
+        key="department_id",
+        label="DEPARTAMENTO",
+        source="department_label",
+        css_class="admin-col-text-v1",
+    ),
+    AdminColumnConfig(
+        key="role_id",
+        label="CARGO",
+        source="role_label",
+        css_class="admin-col-text-v1",
+    ),
+    AdminColumnConfig(
         key="status",
         label="ESTADO",
         source="status_label",

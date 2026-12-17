@@ -241,6 +241,22 @@ def _store_functions(
     return True
 
 
+def _add_organization_labels_v1(session: Any, context: dict[str, Any] | None, rows: list[dict[str, Any]]) -> None:
+    # Nomes de Departamento e Cargo para a lista (so consulta a BD se alguma funcao tiver valor).
+    for row in rows:
+        row["department_label"] = "—"
+        row["role_label"] = "—"
+    entity_id = _entity_id_from_context(context)
+    if entity_id is None or not any(row.get("department_id") or row.get("role_id") for row in rows):
+        return
+    options = organization_options(session, entity_id)
+    department_names = dict(options["department_id"])
+    role_names = dict(options["role_id"])
+    for row in rows:
+        row["department_label"] = department_names.get(row.get("department_id") or "", "—") or "—"
+        row["role_label"] = role_names.get(row.get("role_id") or "", "—") or "—"
+
+
 class FunctionsAdminRepository(BaseAdminSubprocessRepository):
     def _build_row(self, item: dict[str, Any]) -> dict[str, Any]:
         status_value = _normalize_status(item.get("status"))
@@ -285,9 +301,14 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             },
         }
 
-    def list_rows(self, session: Any, context: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    def list_rows(
+        self, session: Any, context: dict[str, Any] | None = None, *, with_labels: bool = True
+    ) -> list[dict[str, Any]]:
         _menu_config, items = _load_functions(session, context)
-        return [self._build_row(item) for item in items if str(item.get("key") or "").strip()]
+        rows = [self._build_row(item) for item in items if str(item.get("key") or "").strip()]
+        if with_labels:
+            _add_organization_labels_v1(session, context, rows)
+        return rows
 
     def get_for_edit(
         self,
@@ -296,7 +317,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         context: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         clean_key = str(edit_key or "").strip().lower()
-        for row in self.list_rows(session, context):
+        for row in self.list_rows(session, context, with_labels=False):
             if str(row.get("key") or "").lower() == clean_key:
                 return row
         return None
