@@ -221,9 +221,6 @@ function applyProcessFieldGroupsV1(gridEl) {
     }
     groups.get(mapKey).members.push(el);
   });
-  // Abas do menu (Meus dados): o nome da aba ja aparece no cabecalho, por isso o titulo do grupo repetido fica oculto.
-  const tabLabels = Array.from(document.querySelectorAll("#submenu-items a, #submenu-items button"))
-    .map((el) => el.textContent.trim().toLowerCase());
   groups.forEach((group) => {
     // Titulo fixo (sem chevron e sem recolher): os campos do grupo ficam sempre visiveis.
     const barEl = document.createElement("div");
@@ -236,10 +233,6 @@ function applyProcessFieldGroupsV1(gridEl) {
     titleEl.className = "process-field-group-title-v1";
     titleEl.textContent = group.label;
     barEl.appendChild(titleEl);
-    // Grupo com o mesmo nome da aba (Meus dados): o titulo da aba ja o mostra, a barra fica oculta.
-    if (tabLabels.includes(String(group.label || "").trim().toLowerCase())) {
-      barEl.hidden = true;
-    }
     // Barra antes do primeiro membro; os restantes passam para logo a seguir (com as suas quebras de linha).
     let anchorEl = barEl;
     group.members[0].before(barEl);
@@ -251,6 +244,17 @@ function applyProcessFieldGroupsV1(gridEl) {
         anchorEl = breakEl;
       });
     });
+  });
+}
+
+// Grupo com o mesmo nome de uma aba do menu (Meus dados): o titulo da aba ja o mostra, a barra fica oculta.
+// Chamada depois de montar as abas (as abas sao criadas depois dos grupos no arranque).
+function refreshProcessFieldGroupTitlesV1() {
+  const tabLabels = Array.from(document.querySelectorAll("#submenu-items a, #submenu-items button"))
+    .map((el) => el.textContent.trim().toLowerCase());
+  document.querySelectorAll(".process-field-group-bar-v1").forEach((barEl) => {
+    const titleEl = barEl.querySelector(".process-field-group-title-v1");
+    barEl.hidden = Boolean(titleEl && tabLabels.includes(titleEl.textContent.trim().toLowerCase()));
   });
 }
 

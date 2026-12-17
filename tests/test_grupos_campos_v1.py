@@ -143,6 +143,8 @@ def test_titulo_do_grupo_repetido_com_aba_fica_oculto():
     from pathlib import Path
 
     js = Path("static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
-    body = js.split("function applyProcessFieldGroupsV1", 1)[1].split("\nfunction ", 1)[0]
+    body = js.split("function refreshProcessFieldGroupTitlesV1", 1)[1].split("\nfunction ", 1)[0]
     assert "#submenu-items" in body
-    assert "barEl.hidden = true;" in body
+    assert "barEl.hidden = Boolean(" in body
+    boot = Path("static/js/new_user/12_boot.js").read_text(encoding="utf-8")
+    assert boot.index("setupProfileProcessTabs();") < boot.index("refreshProcessFieldGroupTitlesV1();")
