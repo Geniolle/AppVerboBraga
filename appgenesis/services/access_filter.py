@@ -21,6 +21,7 @@ from appgenesis.admin_subprocesses.repositories.auth_profile_repository import (
 )
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
     ALL_PROFILES_VALUE,
+    ALL_DEPARTMENTS_VALUE,
     ALL_ROLES_VALUE,
     active_role_values,
     FunctionsAdminRepository,
@@ -90,8 +91,9 @@ def _membership_pairs(session: Any, entity_id: int, user_id: int) -> frozenset[t
             continue
         matches = [key for key, names in roles.items() if role in names]
         if len(matches) == 1:
-            pairs.add((str(department), matches[0]))
-            pairs.add((str(department), ALL_ROLES_VALUE))
+            for department_key in (str(department), ALL_DEPARTMENTS_VALUE):
+                pairs.add((department_key, matches[0]))
+                pairs.add((department_key, ALL_ROLES_VALUE))
     return frozenset(pairs)
 
 

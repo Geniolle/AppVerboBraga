@@ -11,9 +11,10 @@ from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 
 from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
 from appgenesis.admin_subprocesses.rotulos import (
-    ALL_ROLES_LABEL_KEY, PROFILE_GROUP_KEY, ROTULOS_KEY, parse_rotulos_form_v1, save_rotulos_v1,
+    ALL_DEPARTMENTS_LABEL_KEY, ALL_ROLES_LABEL_KEY, PROFILE_GROUP_KEY, ROTULOS_KEY, parse_rotulos_form_v1, save_rotulos_v1,
 )
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
+    ALL_DEPARTMENTS_VALUE,
     ALL_ROLES_VALUE,
     FunctionsAdminRepository,
     build_function_key,
@@ -44,7 +45,7 @@ def organization():
                 "additional_fields": [{"key": "b", "field_type": "list", "manual_list_key": "funcao",
                                        "manual_list_items": ["Beta", "Alfa"]}],
             })))
-        config = {ROTULOS_KEY: {PROFILE_GROUP_KEY: {ALL_ROLES_LABEL_KEY: "Todos"}}}
+        config = {ROTULOS_KEY: {PROFILE_GROUP_KEY: {ALL_ROLES_LABEL_KEY: "Todos", ALL_DEPARTMENTS_LABEL_KEY: "Todos os departamentos"}}}
         db.add(SidebarMenuSetting(entity_id=1, menu_key="administrativo", menu_label="Admin",
                                   menu_config=json.dumps(config)))
         db.flush()
@@ -57,7 +58,8 @@ def test_profile_organization_round_trip(organization):
     db, session = organization
     repo = _repo()
     assert organization_options(db, 1)["department_id"] == (
-        ("", "—"), ("1", "Departamento 1"), ("2", "Departamento 2")
+        ("", "—"), (ALL_DEPARTMENTS_VALUE, "Todos os departamentos"),
+        ("1", "Departamento 1"), ("2", "Departamento 2"),
     )
     db.add(Department(id=5, entity_id=1, name="Novo", is_active=True))
     assert ("5", "Novo") in organization_options(db, 1)["department_id"]
@@ -767,3 +769,14 @@ def test_registry_lista_tem_colunas_departamento_e_cargo():
     labels = [(column.label, column.source) for column in _FUNCTIONS_ADMIN_COLUMNS]
     assert ("DEPARTAMENTO", "department_label") in labels
     assert ("CARGO", "role_label") in labels
+
+
+def test_todos_os_departamentos_e_todos_os_cargos_gravam_sem_filtro(organization):
+    db, session = organization
+    db.add(SidebarMenuSetting(entity_id=1, menu_key="administrativo", menu_label="Admin", menu_config="{}"))
+    repo = _repo()
+    payload = dict(_payload(), department_id=ALL_DEPARTMENTS_VALUE, role_id=ALL_ROLES_VALUE)
+    ok, _, key = repo.save_row(session, payload, context=CONTEXT)
+    assert ok is True
+    row = repo.get_for_edit(session, key, CONTEXT)
+    assert (row["department_id"], row["role_id"]) == (ALL_DEPARTMENTS_VALUE, ALL_ROLES_VALUE)

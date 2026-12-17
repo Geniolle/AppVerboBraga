@@ -19,10 +19,24 @@ PROFILE_GROUP_KEY = "funcoes_administrativas"
 ALL_ROLES_LABEL_KEY = "all_roles_label"
 
 
-def all_roles_label(rotulos: dict[str, Any]) -> str:
+ALL_DEPARTMENTS_LABEL_KEY = "all_departments_label"
+DEFAULT_ALL_ROLES_LABEL = ""
+DEFAULT_ALL_DEPARTMENTS_LABEL = ""
+
+
+def _own_label(rotulos: dict[str, Any], key: str, default: str) -> str:
     own = rotulos.get(PROFILE_GROUP_KEY)
-    value = own.get(ALL_ROLES_LABEL_KEY) if isinstance(own, dict) else None
-    return value.strip() if isinstance(value, str) else ""
+    value = own.get(key) if isinstance(own, dict) else None
+    clean = value.strip() if isinstance(value, str) else ""
+    return clean or default
+
+
+def all_roles_label(rotulos: dict[str, Any]) -> str:
+    return _own_label(rotulos, ALL_ROLES_LABEL_KEY, DEFAULT_ALL_ROLES_LABEL)
+
+
+def all_departments_label(rotulos: dict[str, Any]) -> str:
+    return _own_label(rotulos, ALL_DEPARTMENTS_LABEL_KEY, DEFAULT_ALL_DEPARTMENTS_LABEL)
 
 
 _TEXTOS_V1: tuple[str, ...] = (

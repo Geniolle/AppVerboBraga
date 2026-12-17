@@ -11,7 +11,7 @@ from appgenesis.models.department import Department
 from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
-from appgenesis.admin_subprocesses.rotulos import all_roles_label, load_rotulos_v1
+from appgenesis.admin_subprocesses.rotulos import all_departments_label, all_roles_label, load_rotulos_v1
 from appgenesis.services.user_system import (
     ALLOWED_USER_SYSTEM_TYPES,
     get_user_system_type_label_v1,
@@ -153,6 +153,7 @@ def _entity_id_from_context(context: dict[str, Any] | None) -> int | None:
 # ###################################################################################
 ORGANIZATION_FIELDS = ("department_id", "role_id")
 ALL_ROLES_VALUE = "__all_roles__"
+ALL_DEPARTMENTS_VALUE = "__all_departments__"
 
 
 def _role_options(session: Any, entity_id: int) -> dict[str, str]:
@@ -184,11 +185,14 @@ def organization_options(session: Any, entity_id: int | None) -> dict:
         .order_by(Department.name)
     ) if entity_id else []
     roles = _role_options(session, entity_id) if entity_id else {}
-    label = all_roles_label(load_rotulos_v1(session, entity_id)) if entity_id else ""
+    rotulos = load_rotulos_v1(session, entity_id) if entity_id else {}
+    label = all_roles_label(rotulos) if entity_id else ""
     if label:
         roles[ALL_ROLES_VALUE] = label
+    department_label = all_departments_label(rotulos) if entity_id else ""
+    department_rows = [(ALL_DEPARTMENTS_VALUE, department_label)] if department_label else []
     return {
-        "department_id": (("", "—"), *((str(identifier), name) for identifier, name in rows)),
+        "department_id": (("", "—"), *department_rows, *((str(identifier), name) for identifier, name in rows)),
         "role_id": (("", "—"), *sorted(roles.items(), key=lambda pair: pair[1].casefold())),
     }
 
@@ -397,6 +401,11 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                 elif value not in _role_options(session, entity_id):
                     return False, "invalid_organization", ""
                 organization[key] = value
+                continue
+            if value == ALL_DEPARTMENTS_VALUE:
+                if not entity_id or not all_departments_label(load_rotulos_v1(session, entity_id)):
+                    return False, "invalid_organization", ""
+                organization[key] = ALL_DEPARTMENTS_VALUE
                 continue
             if not entity_id or not re.fullmatch(r"[1-9][0-9]{0,9}", value) or int(value) > 2147483647:
                 return False, "invalid_organization", ""
