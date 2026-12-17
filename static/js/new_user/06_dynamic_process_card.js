@@ -200,7 +200,7 @@ function applyProcessRowSizesV1(gridEl) {
   numbered.forEach((members, rowNo) => placeRow(members, rowNo));
 }
 
-// Grupo (dentro da aba): titulo fixo antes dos campos do grupo (docs/specs/grupos-de-campos-v1.md).
+// Grupo (dentro da aba): barra com chevron antes dos campos do grupo; em Meus dados, so titulo (docs/specs/grupos-de-campos-v1.md).
 // Cada elemento com data-field-group / data-field-group-label; os membros ficam juntos logo apos a barra.
 function applyProcessFieldGroupsV1(gridEl) {
   if (!gridEl) {
@@ -221,18 +221,61 @@ function applyProcessFieldGroupsV1(gridEl) {
     }
     groups.get(mapKey).members.push(el);
   });
+  if (!gridEl.groupInvalidOpenerV1) {
+    // Campo invalido num grupo fechado: abre o grupo para o navegador mostrar o aviso.
+    gridEl.groupInvalidOpenerV1 = true;
+    gridEl.addEventListener("invalid", (event) => {
+      const memberEl = Array.from(gridEl.children).find((el) => el.contains(event.target));
+      const groupKey = memberEl ? String(memberEl.dataset.fieldGroup || "") : "";
+      const barEl = groupKey
+        ? Array.from(gridEl.children).find((el) => el.dataset.fieldGroupBar === groupKey)
+        : null;
+      if (barEl && typeof barEl.setCollapsedV1 === "function" && memberEl.classList.contains("process-field-group-collapsed-v1")) {
+        barEl.setCollapsedV1(false);
+        relayoutProcessGridV1(gridEl);
+      }
+    }, true);
+  }
   groups.forEach((group) => {
-    // Titulo fixo (sem chevron e sem recolher): os campos do grupo ficam sempre visiveis.
     const barEl = document.createElement("div");
     barEl.className = "full process-field-group-bar-v1";
     barEl.dataset.fieldGroupBar = group.groupKey;
     if (group.paneKey) {
       barEl.setAttribute("data-profile-section-pane", group.paneKey);
     }
+    // Meus dados: titulo fixo, sem chevron nem recolher. Os outros processos mantem o chevron.
+    if (gridEl.closest("#perfil-pessoal-card")) {
+      const titleOnlyEl = document.createElement("span");
+      titleOnlyEl.className = "process-field-group-title-v1";
+      titleOnlyEl.textContent = group.label;
+      barEl.appendChild(titleOnlyEl);
+      let anchorEl = barEl;
+      group.members[0].before(barEl);
+      group.members.forEach((memberEl) => {
+        anchorEl.after(memberEl);
+        anchorEl = memberEl;
+        (memberEl.lineBreaksV1 || []).forEach((breakEl) => {
+          anchorEl.after(breakEl);
+          anchorEl = breakEl;
+        });
+      });
+      return;
+    }
+    const buttonEl = document.createElement("button");
+    buttonEl.type = "button";
+    buttonEl.className = "process-field-group-toggle-v1";
+    buttonEl.setAttribute("aria-expanded", "false");
     const titleEl = document.createElement("span");
     titleEl.className = "process-field-group-title-v1";
     titleEl.textContent = group.label;
-    barEl.appendChild(titleEl);
+    // Mesmo icone (chevron) dos blocos recolhiveis da configuracao, ex.: Layout do campo.
+    const chevronEl = document.createElement("span");
+    chevronEl.className = "process-field-layout-chevron-v1";
+    chevronEl.setAttribute("aria-hidden", "true");
+    chevronEl.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    buttonEl.append(chevronEl, titleEl);
+    buttonEl.setAttribute("aria-label", `Mostrar ${group.label}`);
+    barEl.appendChild(buttonEl);
     // Barra antes do primeiro membro; os restantes passam para logo a seguir (com as suas quebras de linha).
     let anchorEl = barEl;
     group.members[0].before(barEl);
@@ -244,10 +287,31 @@ function applyProcessFieldGroupsV1(gridEl) {
         anchorEl = breakEl;
       });
     });
+    const setCollapsed = (collapsed) => {
+      buttonEl.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      buttonEl.setAttribute("aria-label", `${collapsed ? "Mostrar" : "Ocultar"} ${group.label}`);
+      const quantityBlocks = Array.from(gridEl.children).filter((el) => (
+        el.dataset.fieldGroup === group.groupKey && !group.members.includes(el)
+      ));
+      [...group.members, ...quantityBlocks].forEach((memberEl) => {
+        memberEl.classList.toggle("process-field-group-collapsed-v1", collapsed);
+        (memberEl.lineBreaksV1 || []).forEach((breakEl) => {
+          breakEl.classList.toggle("process-field-group-collapsed-v1", collapsed);
+        });
+      });
+    };
+    barEl.setCollapsedV1 = setCollapsed;
+    // Fechado por defeito: o utilizador abre no chevron para ver os dados.
+    setCollapsed(true);
+    buttonEl.addEventListener("click", () => {
+      setCollapsed(buttonEl.getAttribute("aria-expanded") === "true");
+      relayoutProcessGridV1(gridEl);
+    });
   });
-  // Edicao volta a montar a grade: as abas ja existem, por isso o titulo repetido e ocultado aqui tambem.
+  // Titulo repetido com o nome de uma aba (Meus dados) fica oculto.
   refreshProcessFieldGroupTitlesV1();
 }
+
 
 // Grupo com o mesmo nome de uma aba do menu (Meus dados): o titulo da aba ja o mostra, a barra fica oculta.
 // Chamada depois de montar as abas (as abas sao criadas depois dos grupos no arranque).

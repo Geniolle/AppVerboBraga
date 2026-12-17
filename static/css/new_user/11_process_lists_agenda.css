@@ -699,20 +699,60 @@ table tbody tr {
   display: none;
 }
 
-/* Grupo (dentro da aba): titulo fixo, sem chevron nem recolher (docs/specs/grupos-de-campos-v1.md). */
+/* Grupo (dentro da aba): barra de titulo com chevron; recolher so esconde visualmente (docs/specs/grupos-de-campos-v1.md). */
 .process-field-group-bar-v1 {
   grid-column: 1 / -1;
   margin: 8px 0 0;
   border-bottom: 1px solid #d1d5db;
 }
-.process-field-group-title-v1 {
-  display: block;
+.process-field-group-toggle-v1 {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
   padding: 6px 2px;
+  border: 0;
+  background: transparent;
   color: #1f2937;
   font-weight: 600;
   font-size: 15px;
+  cursor: pointer;
+  text-align: left;
+  /* Cliques seguidos no chevron nao selecionam o titulo (realce azul do browser). */
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.process-field-group-toggle-v1:focus:not(:focus-visible) {
+  background: transparent;
+  outline: none;
+}
+/* Chevron igual ao do Layout do campo: aponta para baixo fechado e roda quando aberto. */
+.process-field-group-toggle-v1 .process-field-layout-chevron-v1 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #64748b;
+  transition: transform 0.15s ease;
+}
+.process-field-group-toggle-v1[aria-expanded="true"] .process-field-layout-chevron-v1 {
+  transform: rotate(180deg);
+}
+/* O botao global (button:hover) pinta o fundo de azul: a barra mantem-se transparente. */
+.process-field-group-toggle-v1:hover,
+.process-field-group-toggle-v1:active {
+  background: #f3f4f6;
+  color: #1f2937;
+}
+.process-field-group-toggle-v1:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 .process-field-group-collapsed-v1 {
   display: none !important;
@@ -721,4 +761,15 @@ table tbody tr {
 /* Perfil "Ocultar > Registos inativos". */
 #dynamic-process-inactive-card[data-hidden-by-profile-v1] {
   display: none !important;
+}
+
+/* Meus dados: titulo do grupo fixo, sem chevron nem recolher (docs/specs/grupos-de-campos-v1.md). */
+.process-field-group-title-v1 {
+  display: block;
+  padding: 6px 2px;
+  color: #1f2937;
+  font-weight: 600;
+  font-size: 15px;
+  user-select: none;
+  -webkit-user-select: none;
 }
