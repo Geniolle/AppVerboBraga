@@ -47,11 +47,15 @@ def _seeds(config: dict, list_key: str) -> dict:
 
 
 def role_options(menu: str, config: dict, entity_id: int) -> dict[str, str]:
+    return {key: label for key, (_, label) in role_values(menu, config, entity_id).items()}
+
+
+def role_values(menu: str, config: dict, entity_id: int) -> dict[str, tuple[str, str]]:
     list_key, choices = _choices(menu, config)
     seeds = _seeds(config, list_key)
     # O valor inicial reproduz exatamente os UUIDs dos perfis gravados antes desta versão.
     return {
-        uuid5(NAMESPACE_URL, json.dumps([int(entity_id), list_key, seeds.get(value, value)])).hex: label
+        uuid5(NAMESPACE_URL, json.dumps([int(entity_id), list_key, seeds.get(value, value)])).hex: (value, label)
         for value, label in choices.items()
     }
 

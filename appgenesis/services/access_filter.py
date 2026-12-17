@@ -1,6 +1,6 @@
 """Filtro de acesso por funcao administrativa (menus e acoes). Sempre ligado, para todos.
 
-Cadeia: funcoes atribuidas ao utilizador na ficha (mais as automaticas, ex.: Dados Basicos) ->
+Cadeia: funcoes atribuidas ao utilizador na ficha, por vinculo ou de base ->
 perfis de autorizacao dessas funcoes -> menus (menu de origem) e acoes desses perfis.
 
 Nao ha variavel de ambiente nem excecao (incluindo o Owner) que desligue o filtro. Quem precisa
@@ -21,6 +21,8 @@ from appgenesis.admin_subprocesses.repositories.auth_profile_repository import (
 )
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
     ALL_PROFILES_VALUE,
+    ALL_ROLES_VALUE,
+    active_role_values,
     FunctionsAdminRepository,
 )
 from appgenesis.models import Entity, User
@@ -45,19 +47,79 @@ def functions_for_user_v1(
     *,
     user_id: int | None,
     user_system_type: str,
+    membership_pairs: frozenset[tuple[str, str]] = frozenset(),
 ) -> list[dict[str, Any]]:
-    """Funcoes ativas que se aplicam ao utilizador.
-
-    So valem as funcoes atribuidas ao utilizador na ficha (Administrativo > Utilizador >
-    Funcoes administrativas) e as funcoes automaticas (base, ex.: Dados Basicos), que valem
-    sempre. O Perfil no sistema ja nao atribui funcoes (user_system_type mantem-se na assinatura).
-    """
+    """União de funções base, manuais e por vínculo, sem persistir acessos derivados."""
     active = [row for row in functions if row.get("status") == "ativo"]
     base = [row for row in active if row.get("base")]
     if user_id is None:
         return base
-    assigned = [row for row in active if not row.get("base") and int(user_id) in (row.get("user_ids") or [])]
-    return base + assigned
+    return base + [
+        row for row in active if not row.get("base") and (
+            int(user_id) in (row.get("user_ids") or [])
+            or (not row.get("inherited") and not row.get("all_menus")
+                and row.get("system_profile") == "default"
+                and ALL_PROFILES_VALUE not in (row.get("authorization_profiles") or [])
+                and (row.get("department_id"), row.get("role_id")) in membership_pairs)
+        )
+    ]
+
+
+def _membership_pairs(session: Any, entity_id: int, user_id: int) -> frozenset[tuple[str, str]]:
+    from appgenesis.models.department import Department
+    from appgenesis.models.entity_scoped import EntityDepartmentMembership as Link, EntityMember
+    from appgenesis.services.contactos_view import STATE_STORAGE_KEY
+
+    rows = session.execute(
+        select(Link.department_id, Link.role_name, EntityMember.profile_custom_fields)
+        .select_from(Link)
+        .join(Entity, Entity.id == Link.entity_id)
+        .join(Department, (Department.entity_id == Link.entity_id) & (Department.id == Link.department_id))
+        .join(EntityMember, (EntityMember.entity_id == Link.entity_id) & (EntityMember.id == Link.entity_member_id))
+        .join(User, User.member_id == EntityMember.legacy_member_id)
+        .where(Link.entity_id == entity_id, User.id == user_id, User.account_status == "active",
+               EntityMember.deleted_at.is_(None),
+               Link.is_active.is_(True), Department.is_active.is_(True))
+    ).all()
+    if not rows:
+        return frozenset()
+    roles = active_role_values(session, entity_id)
+    pairs = set()
+    for department, role, fields in rows:
+        if (fields or {}).get(STATE_STORAGE_KEY) == "inativo" or not role:
+            continue
+        matches = [key for key, names in roles.items() if role in names]
+        if len(matches) == 1:
+            pairs.add((str(department), matches[0]))
+            pairs.add((str(department), ALL_ROLES_VALUE))
+    return frozenset(pairs)
+
+
+def effective_functions_v1(
+    session: Any, functions: list[dict[str, Any]], *, entity_id: int, user_id: int | None, user_system_type: str,
+) -> list[dict[str, Any]]:
+    pairs = frozenset()
+    if user_id and entity_id and any(
+        row.get("status") == "ativo" and row.get("department_id") and row.get("role_id")
+        for row in functions
+    ):
+        pairs = _membership_pairs(session, entity_id, user_id)
+    return functions_for_user_v1(functions, user_id=user_id, user_system_type=user_system_type,
+                                 membership_pairs=pairs)
+
+
+def automatic_user_functions_v1(session: Any, entity_id: int, user_id: int) -> list[tuple[str, str, str]]:
+    """Linhas informativas da ficha. As atribuições manuais mantêm o controlo editável."""
+    functions = FunctionsAdminRepository(FUNCTIONS_ADMIN_CONFIG).list_rows(
+        session, context={"entity_id": entity_id}
+    )
+    return [
+        (row["key"], row["label"], "Atribuída automaticamente" if row.get("base") else "Por departamento e cargo")
+        for row in effective_functions_v1(
+            session, functions, entity_id=entity_id, user_id=user_id, user_system_type=""
+        )
+        if row.get("base") or user_id not in (row.get("user_ids") or [])
+    ]
 
 
 def _support_read_only_entity_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> bool:
@@ -83,7 +145,9 @@ def _user_functions_v1(
     all_menus = False
     all_profiles = False
     profile_keys: set[str] = set()
-    for function_row in functions_for_user_v1(functions, user_id=user_id, user_system_type=user_system_type):
+    for function_row in effective_functions_v1(
+        session, functions, entity_id=entity_id, user_id=user_id, user_system_type=user_system_type
+    ):
         if function_row.get(ALL_MENUS_FUNCTION_FLAG):
             all_menus = True
         for key in function_row.get("authorization_profiles") or []:

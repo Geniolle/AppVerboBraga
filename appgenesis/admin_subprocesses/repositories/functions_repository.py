@@ -149,16 +149,20 @@ def _entity_id_from_context(context: dict[str, Any] | None) -> int | None:
 
 
 # ###################################################################################
-# (1) Destinatários do perfil, sem efeito na atribuição de acessos
+# (1) Destinatários do perfil na entidade
 # ###################################################################################
 ORGANIZATION_FIELDS = ("department_id", "role_id")
 ALL_ROLES_VALUE = "__all_roles__"
 
 
 def _role_options(session: Any, entity_id: int) -> dict[str, str]:
+    return {key: label for key, (_, label) in active_role_values(session, entity_id).items()}
+
+
+def active_role_values(session: Any, entity_id: int) -> dict[str, tuple[str, str]]:
     from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, MEU_PERFIL_MENU_KEY
     from appgenesis.services.process_settings.normalizers import _parse_menu_config
-    from appgenesis.services.process_settings.role_choices import role_options
+    from appgenesis.services.process_settings.role_choices import role_values
 
     # Contactos define o vínculo. Sem esse menu, usar Meus dados da própria entidade.
     for menu in (CONTACTOS_VIEW_MENU_KEY, MEU_PERFIL_MENU_KEY):
@@ -170,7 +174,7 @@ def _role_options(session: Any, entity_id: int) -> dict[str, str]:
     if not setting or setting.is_deleted or not setting.is_active:
         return {}
     config = _parse_menu_config(setting.menu_config)
-    return role_options(menu, config, entity_id)
+    return role_values(menu, config, entity_id)
 
 
 def organization_options(session: Any, entity_id: int | None) -> dict:
