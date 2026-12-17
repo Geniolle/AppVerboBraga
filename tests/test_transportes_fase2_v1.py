@@ -384,7 +384,12 @@ def test_home_card_and_bar_only_on_configuration_menus():
     current = {**state, "current": {"code": "PRDK000001", "description": "Teste"}, "open_requests": [{}]}
     home = _render("partials/home_summary_card_v1.html", initial_menu="home", show_system_summary=False,
                    dashboard_data={"totals": {}}, transport_state=current)
-    assert "Por resolver" not in home and "Request atual: PRDK000001" in home
+    assert "Por resolver" in home and "Request atual: PRDK000001" in home
+    clean = {**state, "current": None, "open_requests": []}
+    home = _render("partials/home_summary_card_v1.html", initial_menu="home", show_system_summary=False,
+                   dashboard_data={"totals": {}}, transport_state=clean, transport_imports=[])
+    assert 'id="home-transport-card"' in home and "Por resolver" not in home
+    assert "Sem request atual" in home
     hidden = _render("partials/transportes_bar_v1.html", initial_menu="meu_perfil", transport_state=state)
     shown = _render("partials/transportes_bar_v1.html", initial_menu="sessoes", transport_state=state)
     assert 'style="display: none;"' in hidden and 'style="display: none;"' not in shown
