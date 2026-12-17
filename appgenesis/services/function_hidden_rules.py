@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
 from appgenesis.admin_subprocesses.repositories.functions_repository import FunctionsAdminRepository
-from appgenesis.services.access_filter import functions_for_user_v1
+from appgenesis.services.access_filter import effective_functions_v1
 from appgenesis.services.profile import SUBSEQUENT_EFFECT_HIDE
 
 
@@ -25,7 +25,9 @@ def function_hide_rules_by_menu_v1(
         session, context={"entity_id": entity_id}
     )
     by_menu: dict[str, list[dict[str, Any]]] = {}
-    for function_row in functions_for_user_v1(functions, user_id=user_id, user_system_type=""):
+    for function_row in effective_functions_v1(
+        session, functions, entity_id=entity_id, user_id=user_id, user_system_type=""
+    ):
         for index, raw_rule in enumerate(function_row.get("hidden_field_rules") or []):
             menu_key = str(raw_rule.get("menu_key") or "").strip().lower()
             by_menu.setdefault(menu_key, []).append(

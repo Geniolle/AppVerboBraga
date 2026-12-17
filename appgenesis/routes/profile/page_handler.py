@@ -19,7 +19,6 @@ from appgenesis.admin_subprocesses.repositories.functions_repository import (
     actor_manages_only_member_functions_v1,
     get_user_function_keys_v1,
     list_assignable_functions_v1,
-    list_base_functions_v1,
     list_unmanaged_user_functions_v1,
     user_functions_entity_id_v1,
 )
@@ -78,7 +77,7 @@ from appgenesis.services.page import (
     get_page_data,
     get_user_edit_data,
 )
-from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
+from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, automatic_user_functions_v1, can_act_on_menu_v1
 from appgenesis.services.support_tickets import build_support_context
 from appgenesis.services.pending_records import build_pending_blocks_v1
 from appgenesis.services.support_entity_links import build_entity_links_context
@@ -759,10 +758,9 @@ def new_user_page(
                 _functions_entity_id,
                 member_profiles_only=actor_manages_only_member_functions_v1(entity_permissions),
             )
-            user_function_base = [
-                (key, label, "Atribuída automaticamente")
-                for key, label in list_base_functions_v1(session, int(_user_edit_entity_id))
-            ]
+            user_function_base = automatic_user_functions_v1(
+                session, int(_user_edit_entity_id), int(user_edit_data["id"])
+            )
             _assignable_keys = {key for key, _label in user_function_options}
             # Atribuidas mas fora desta lista: visiveis, so leitura (nao se retiram ao gravar).
             # Na aba Administradores do sistema so aparecem as funcoes da Owner: as locais da
