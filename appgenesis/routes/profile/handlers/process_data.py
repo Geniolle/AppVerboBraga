@@ -314,8 +314,10 @@ def _actor_entity_member_id_v1(session: Session, user_id: int, entity_id: int) -
     return int(actor.id) if actor is not None else None
 
 
-def _can_manage_departments_v1(session: Session, user_id: int) -> bool:
+def _can_manage_departments_v1(session: Session, user_id: int, values: Any) -> bool:
     """Admin/owner do sistema gere departamentos de qualquer pessoa, sem ser lider."""
+    if not isinstance(values, dict) or "departamento_cargo" not in values:
+        return False
     user = session.get(User, user_id)
     return user is not None and is_admin_user(session, user.id, user.login_email or "")
 
@@ -671,7 +673,7 @@ def _save_entity_process_record(
                     values=merged_values if merged_values else None,
                     state=requested_state or None,
                     actor_entity_member_id=_actor_leader_for_values_v1(session, user_id, entity_id, merged_values),
-                    can_manage_departments=_can_manage_departments_v1(session, user_id),
+                    can_manage_departments=_can_manage_departments_v1(session, user_id, merged_values),
                 )
             except PermissionError:
                 return _redirect(profile_error="Só o líder do departamento pode alterar estes departamentos.")
@@ -695,7 +697,7 @@ def _save_entity_process_record(
                     # Vencido: o "inativo" vem da data, não se grava.
                     state=None if (stored_record or {}).get("expired") and new_state == "inativo" else new_state,
                     actor_entity_member_id=_actor_leader_for_values_v1(session, user_id, entity_id, values),
-                    can_manage_departments=_can_manage_departments_v1(session, user_id),
+                    can_manage_departments=_can_manage_departments_v1(session, user_id, values),
                 )
             except PermissionError:
                 return _redirect(profile_error="Só o líder do departamento pode alterar estes departamentos.")
