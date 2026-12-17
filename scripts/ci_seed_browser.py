@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
 from appgenesis.models import Member, User
-from appgenesis.models.department import Department, Role
+from appgenesis.models.department import Department
 from appgenesis.services.entity_scoped_sync import sync_entity_scoped_account
 from appgenesis.services.owner_admin_function import ensure_owner_admin_function_v1
 from appgenesis.services.process_settings.normalizers import (
@@ -131,9 +131,20 @@ def main() -> None:
 
         ensure_sidebar_menu_settings_defaults(session)
         owner_id = session.scalar(text("SELECT id FROM entities WHERE entity_number = 1000"))
-        for model in (Department, Role):
-            if not session.scalar(select(model.id).where(model.entity_id == owner_id, model.is_active.is_(True))):
-                session.add(model(entity_id=owner_id, name=f"CI {model.__tablename__}"))
+        if not session.scalar(select(Department.id).where(Department.entity_id == owner_id, Department.is_active.is_(True))):
+            session.add(Department(entity_id=owner_id, name="CI departments"))
+        # A entidade de CI já tem Meus dados e não tem o menu Contactos.
+        config_profile = {
+            "process_quantity_fields": [{"key": "mult_dep", "read_only_source": "contactos_departamentos",
+                                         "repeated_field_keys": ["dep", "cargo_ci"]}],
+            "additional_fields": [{"key": "cargo_ci", "field_type": "list", "list_source_type": "manual",
+                                   "manual_list_key": "funcao", "manual_list_items": ["Cargo CI"]}],
+        }
+        session.execute(text(
+            "UPDATE sidebar_menu_settings SET menu_config = "
+            "(CAST(:profile AS jsonb) || COALESCE(NULLIF(menu_config, ''), '{}')::jsonb)::text "
+            "WHERE entity_id = :entity AND menu_key = 'meu_perfil'"
+        ), {"entity": owner_id, "profile": json.dumps(config_profile)})
         entity_id = _resolve_sidebar_menu_settings_entity_id(session)
         for menu_key, label, config in MENUS:
             _upsert_menu(session, entity_id, menu_key, label, config)

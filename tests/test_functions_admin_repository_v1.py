@@ -6,7 +6,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from appgenesis.models.department import Department, Role
+from appgenesis.models.department import Department
+from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 
 from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
@@ -27,11 +28,18 @@ CONTEXT = {"entity_id": 1, "entity_number": "1000", "allowed_profile_keys": ALLO
 def organization():
     engine = create_engine("sqlite://")
     with Session(engine) as db:
-        for model in (Department, Role):
-            model.__table__.create(engine)
-            for identifier in range(1, 5):
-                db.add(model(id=identifier, name=f"{model.__name__} {identifier}",
-                             entity_id=2 if identifier == 3 else 1, is_active=identifier != 4))
+        Department.__table__.create(engine)
+        SidebarMenuSetting.__table__.create(engine)
+        for identifier in range(1, 5):
+            db.add(Department(id=identifier, name=f"Departamento {identifier}",
+                              entity_id=2 if identifier == 3 else 1, is_active=identifier != 4))
+        for entity in (1, 2):
+            db.add(SidebarMenuSetting(id=entity, entity_id=entity, menu_key="membresia", menu_label="Contactos",
+                                      menu_config=json.dumps({
+                "process_quantity_fields": [{"key": "departamento_cargo", "repeated_field_keys": ["a", "b"]}],
+                "additional_fields": [{"key": "b", "field_type": "list", "manual_list_key": "funcao",
+                                       "manual_list_items": ["Beta", "Alfa"]}],
+            })))
         db.flush()
         session = _FakeSession({1: {}})
         session.scalar = db.scalar
@@ -41,26 +49,49 @@ def organization():
 def test_profile_organization_round_trip(organization):
     db, session = organization
     repo = _repo()
-    for key, model in (("role_id", Role), ("department_id", Department)):
-        assert organization_options(db, 1)[key] == (
-            ("", "—"), ("1", f"{model.__name__} 1"), ("2", f"{model.__name__} 2")
-        )
-        db.add(model(id=5, entity_id=1, name="Novo", is_active=True))
-        assert ("5", "Novo") in organization_options(db, 1)[key]
-    payload = dict(_payload(), department_id="1", role_id="2")
+    assert organization_options(db, 1)["department_id"] == (
+        ("", "—"), ("1", "Departamento 1"), ("2", "Departamento 2")
+    )
+    db.add(Department(id=5, entity_id=1, name="Novo", is_active=True))
+    assert ("5", "Novo") in organization_options(db, 1)["department_id"]
+    _, (first, a), (second, b) = organization_options(db, 1)["role_id"]
+    assert (a, b) == ("Alfa", "Beta")
+    payload = dict(_payload(), department_id="1", role_id=second)
     ok, _, key = repo.save_row(session, payload, context=CONTEXT)
     assert ok
     rows = _stored(session)
-    assert (rows[0]["department_id"], rows[0]["role_id"]) == (1, 2)
+    assert (rows[0]["department_id"], rows[0]["role_id"]) == (1, second)
     rows[0]["user_ids"] = [7]
     session.data[(1, "administrativo", "authorization_functions")] = json.dumps(rows)
-    for department, role in (("5", "1"), ("", "2"), ("", "")):
+    for department, role in (("5", first), ("", second), ("", "")):
         payload.update(department_id=department, role_id=role)
         assert repo.save_row(session, payload, context=CONTEXT, edit_key=key)[0]
         row = _repo().get_for_edit(session, key, CONTEXT)
         assert row["user_ids"] == [7]
         assert (row["department_id"], row["role_id"]) == (department, role)
         assert (row["values"]["department_id"], row["values"]["role_id"]) == (department, role)
+
+
+def test_role_choices_follow_current_entity_and_manual_list(organization):
+    db, session = organization
+    original = organization_options(db, 1)["role_id"]
+    foreign = organization_options(db, 2)["role_id"][1][0]
+    setting = db.get(SidebarMenuSetting, 1)
+    config = json.loads(setting.menu_config)
+    field = config["additional_fields"][0]
+    del field["manual_list_items"]
+    field["manual_list_key"] = "outra"
+    config["process_lists"] = [{"key": "outra", "items": ["Alfa", "Novo"]}]
+    setting.menu_config = json.dumps(config)
+    assert [label for _, label in organization_options(db, 1)["role_id"]] == ["—", "Alfa", "Novo"]
+    field["manual_list_key"] = "funcao"
+    field["manual_list_items"] = ["Alfa", "Novo"]
+    setting.menu_config = json.dumps(config)
+    assert organization_options(db, 1)["role_id"][1] == original[1]
+    for value in (foreign, original[2][0], "Alfa"):
+        assert _repo().save_row(session, dict(_payload(), role_id=value), context=CONTEXT)[1] == "invalid_organization"
+    setting.is_active = False
+    assert organization_options(db, 1)["role_id"] == (("", "—"),)
 
 
 @pytest.mark.parametrize("field", ["department_id", "role_id"])

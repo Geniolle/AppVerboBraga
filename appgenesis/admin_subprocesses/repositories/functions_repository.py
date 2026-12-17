@@ -4,10 +4,12 @@ import json
 import re
 from datetime import datetime, timezone
 from typing import Any
+from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import select, text
 
-from appgenesis.models.department import Department, Role
+from appgenesis.models.department import Department
+from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
 from appgenesis.services.user_system import (
@@ -149,19 +151,65 @@ def _entity_id_from_context(context: dict[str, Any] | None) -> int | None:
 # ###################################################################################
 # (1) Destinatários do perfil, sem efeito na atribuição de acessos
 # ###################################################################################
-ORGANIZATION_FIELDS = {"department_id": Department, "role_id": Role}
+ORGANIZATION_FIELDS = ("department_id", "role_id")
+
+
+def _role_options(session: Any, entity_id: int) -> dict[str, str]:
+    from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, DEPARTMENT_RULE_KEY, MEU_PERFIL_MENU_KEY
+    from appgenesis.services.department_memberships import READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS
+    from appgenesis.services.process_settings.normalizers import _parse_menu_config
+    from appgenesis.services.profile import resolve_field_list_options_v1
+
+    # Contactos define o vínculo. Sem esse menu, usar Meus dados da própria entidade.
+    for menu in (CONTACTOS_VIEW_MENU_KEY, MEU_PERFIL_MENU_KEY):
+        setting = session.scalar(select(SidebarMenuSetting).where(
+            SidebarMenuSetting.entity_id == entity_id, SidebarMenuSetting.menu_key == menu
+        ))
+        if setting is not None:
+            break
+    if not setting or setting.is_deleted or not setting.is_active:
+        return {}
+    config = _parse_menu_config(setting.menu_config)
+    for rule in config.get("process_quantity_fields") or []:
+        if not isinstance(rule, dict):
+            continue
+        if (rule.get("key") != DEPARTMENT_RULE_KEY
+                and rule.get("read_only_source") != READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS):
+            continue
+        keys = rule.get("repeated_field_keys")
+        if not isinstance(keys, list) or len(keys) < 2:
+            continue
+        field = next((f for f in config.get("additional_fields") or []
+                      if isinstance(f, dict) and f.get("key") == keys[1]), None)
+        if not field or field.get("list_source_type", "manual") != "manual":
+            return {}
+        list_key = field.get("manual_list_key") or field.get("list_key")
+        if not list_key:
+            return {}
+        options = resolve_field_list_options_v1(
+            active_entity_id=entity_id, current_menu_key=menu, field_definition=field,
+            sidebar_menu_settings=[{**config, "key": menu}],
+        )
+        # Listas manuais só têm texto. A ordem não identifica o cargo e uma renomeação
+        # não deve transferir uma associação para outro valor.
+        return {
+            uuid5(NAMESPACE_URL, json.dumps([int(entity_id), list_key, item["value"]])).hex: item["label"]
+            for item in options if item["status"] == "active"
+        }
+    return {}
 
 
 def organization_options(session: Any, entity_id: int | None) -> dict:
-    options = {}
-    for key, model in ORGANIZATION_FIELDS.items():
-        rows = session.execute(
-            select(model.id, model.name)
-            .where(model.entity_id == entity_id, model.is_active.is_(True))
-            .order_by(model.name)
-        ) if entity_id else []
-        options[key] = (("", "—"), *((str(identifier), name) for identifier, name in rows))
-    return options
+    rows = session.execute(
+        select(Department.id, Department.name)
+        .where(Department.entity_id == entity_id, Department.is_active.is_(True))
+        .order_by(Department.name)
+    ) if entity_id else []
+    roles = _role_options(session, entity_id) if entity_id else {}
+    return {
+        "department_id": (("", "—"), *((str(identifier), name) for identifier, name in rows)),
+        "role_id": (("", "—"), *sorted(roles.items(), key=lambda pair: pair[1].casefold())),
+    }
 
 
 def _load_functions(session: Any, context: dict[str, Any] | None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -331,17 +379,22 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
 
         organization = {}
         entity_id = _entity_id_from_context(context)
-        for key, model in ORGANIZATION_FIELDS.items():
+        for key in ORGANIZATION_FIELDS:
             if key not in payload:
                 continue
             value = str(payload[key]).strip()
             if not value:
                 organization[key] = None
                 continue
+            if key == "role_id":
+                if not entity_id or value not in _role_options(session, entity_id):
+                    return False, "invalid_organization", ""
+                organization[key] = value
+                continue
             if not entity_id or not re.fullmatch(r"[1-9][0-9]{0,9}", value) or int(value) > 2147483647:
                 return False, "invalid_organization", ""
-            identifier = session.scalar(select(model.id).where(
-                model.entity_id == entity_id, model.id == int(value), model.is_active.is_(True)
+            identifier = session.scalar(select(Department.id).where(
+                Department.entity_id == entity_id, Department.id == int(value), Department.is_active.is_(True)
             ))
             if identifier is None:
                 return False, "invalid_organization", ""
