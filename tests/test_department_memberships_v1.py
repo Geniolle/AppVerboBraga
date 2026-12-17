@@ -126,3 +126,23 @@ def test_lideres_listados_por_entidade(db):
     assert dm.led_department_ids(db, entity_id=1, entity_member_id=97) == {2}
     assert dm.led_department_ids(db, entity_id=2, entity_member_id=97) == set()
     assert dm.led_department_ids(db, entity_id=1, entity_member_id=None) == set()
+
+
+def test_admin_sem_ser_lider_gere_qualquer_departamento(db):
+    # Sem lider em Louvor: so o admin/owner consegue atribuir o primeiro lider.
+    dm.replace_member_departments(
+        db, entity_id=1, entity_member_id=98,
+        pairs=[("Louvor", dm.LEADER_ROLE)],
+        actor_entity_member_id=None,
+        can_manage_all=True,
+    )
+    assert dm.list_member_departments(db, entity_id=1, entity_member_id=98) == [("Louvor", dm.LEADER_ROLE)]
+
+
+def test_sem_lider_e_sem_admin_continua_bloqueado(db):
+    with pytest.raises(PermissionError):
+        dm.replace_member_departments(
+            db, entity_id=1, entity_member_id=98,
+            pairs=[("Louvor", dm.LEADER_ROLE)],
+            actor_entity_member_id=None,
+        )

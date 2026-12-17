@@ -245,9 +245,11 @@ def replace_member_departments(
     entity_member_id: int,
     pairs: Iterable[tuple[str, str]],
     actor_entity_member_id: Optional[int],
+    can_manage_all: bool = False,
 ) -> None:
     """Grava os departamentos da pessoa (conjunto completo). So altera o que o ator lidera.
 
+    can_manage_all: admin/owner do sistema gere qualquer departamento sem ser lider.
     Raises PermissionError se mudar um departamento que o ator nao lidera.
     Raises ValueError se um departamento nao existe na entidade.
     """
@@ -278,7 +280,7 @@ def replace_member_departments(
     to_add = desired - set(current)
     to_remove = set(current) - desired
     affected = {dept_id for dept_id, _ in to_add | to_remove}
-    if affected and not affected <= led_department_ids(
+    if affected and not can_manage_all and not affected <= led_department_ids(
         session, entity_id=entity_id, entity_member_id=actor_entity_member_id
     ):
         raise PermissionError("so o lider do departamento pode alterar os departamentos da pessoa")
