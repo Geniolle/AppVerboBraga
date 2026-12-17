@@ -256,8 +256,17 @@ function refreshProcessFieldGroupTitlesV1() {
     .map((el) => el.textContent.trim().toLowerCase());
   document.querySelectorAll(".process-field-group-bar-v1").forEach((barEl) => {
     const titleEl = barEl.querySelector(".process-field-group-title-v1");
-    barEl.hidden = Boolean(titleEl && tabLabels.includes(titleEl.textContent.trim().toLowerCase()));
+    const hide = Boolean(titleEl && tabLabels.includes(titleEl.textContent.trim().toLowerCase()));
+    if (barEl.hidden !== hide) {
+      barEl.hidden = hide;
+    }
   });
+}
+
+// Edicao e troca de aba recriam ou mostram a barra sem passar por applyProcessFieldGroupsV1: observa o DOM.
+function observeProcessFieldGroupTitlesV1() {
+  const observer = new MutationObserver(() => refreshProcessFieldGroupTitlesV1());
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden"] });
 }
 
 // Campo so de exibicao (Objeto sem Alterar, Contactos): nao muda por rato nem teclado.

@@ -14,6 +14,7 @@ setupReadOnlyCards();
 setupMeuPerfilFieldGroupsV1();
 setupProfileProcessTabs();
 refreshProcessFieldGroupTitlesV1();
+observeProcessFieldGroupTitlesV1();
 setupMeuPerfilRowLayoutV1();
 setupMeuPerfilQuantityRules();
 setupConditionalProcessVisibility();

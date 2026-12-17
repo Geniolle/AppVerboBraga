@@ -156,3 +156,13 @@ def test_titulo_repetido_tambem_oculto_ao_editar():
     js = Path("static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
     body = js.split("function applyProcessFieldGroupsV1", 1)[1].split("\nfunction ", 1)[0]
     assert "refreshProcessFieldGroupTitlesV1();" in body
+
+
+def test_titulo_repetido_observa_edicao_e_troca_de_aba():
+    from pathlib import Path
+
+    js = Path("static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
+    assert "function observeProcessFieldGroupTitlesV1" in js
+    assert "MutationObserver" in js
+    boot = Path("static/js/new_user/12_boot.js").read_text(encoding="utf-8")
+    assert "observeProcessFieldGroupTitlesV1();" in boot
