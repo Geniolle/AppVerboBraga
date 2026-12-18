@@ -135,6 +135,7 @@ def test_authenticated_widget_in_real_panel(live_session, size):
         wait.until(lambda d:d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())
         driver.find_element(By.CSS_SELECTOR, ".adam-toggle").click()
         wait.until(lambda d:d.find_element(By.CSS_SELECTOR, ".adam-panel").is_displayed())
+        driver.find_element(By.CSS_SELECTOR, ".adam-picker summary").click()
         try:
             button = wait.until(lambda d: next((b for b in d.find_elements(By.CSS_SELECTOR, ".adam-capabilities button")
                                                 if b.text == "Listar departamentos" and b.is_displayed()), False))
@@ -469,3 +470,76 @@ with Session(create_engine(os.environ["DATABASE_URL"])) as db:
                 denied=client.post(url+"/api/adam/ask",headers=headers,timeout=90,
                                    json={"capability":"department.create","params":{"name":"Nao autorizado"}})
                 assert denied.status_code==403
+
+def test_authenticated_adam_settings_tab(live_session):
+    from selenium import webdriver
+    from selenium.webdriver.chrome.service import Service
+    from selenium.webdriver.common.by import By
+    from selenium.webdriver.support.ui import WebDriverWait
+
+    binary, driver_binary = os.getenv("ADAM_BROWSER_BIN"), os.getenv("ADAM_DRIVER_BIN")
+    if not binary or not driver_binary:
+        pytest.skip("Indicar Chromium e ChromeDriver locais.")
+    url, session = live_session
+    headers = {"Origin":url}
+    original = session.get(url+"/api/adam/status", timeout=90).json()["settings"]
+    disabled = {"enabled":False, "execution":False, "preventive":False}
+    assert session.post(url+"/api/adam/settings", json=disabled, headers=headers,
+                        timeout=90).json()["state"] == "VALIDADO"
+    options = webdriver.ChromeOptions()
+    options.binary_location = binary
+    options.add_argument("--headless=new")
+    options.add_argument("--disable-gpu")
+    options.add_argument("--disable-background-networking")
+    driver = webdriver.Chrome(service=Service(driver_binary), options=options)
+    try:
+        driver.set_window_size(1360, 900)
+        driver.get(url+"/login")
+        for cookie in session.cookies:
+            driver.add_cookie({"name":cookie.name,"value":cookie.value,"path":cookie.path or "/"})
+        driver.get(url+"/users/new?menu=home")
+        wait = WebDriverWait(driver, 90)
+        admin = wait.until(lambda d: next((b for b in d.find_elements(By.CSS_SELECTOR, "#app-sidebar button")
+                                           if b.text.strip()=="Administrativo" and b.is_displayed()), False))
+        admin.click()
+        tab = wait.until(lambda d: next(iter(d.find_elements(
+            By.CSS_SELECTOR, "#submenu-items a[href$='#adam-settings-card']")), False))
+        if not tab.is_displayed():
+            wait.until(lambda d: d.find_element(By.CSS_SELECTOR, "#submenu-items .appgenesis-tabs-more-btn-v1").is_displayed())
+            driver.find_element(By.CSS_SELECTOR, "#submenu-items .appgenesis-tabs-more-btn-v1").click()
+            tab = wait.until(lambda d: next((b for b in d.find_elements(By.CSS_SELECTOR, ".appgenesis-tabs-more-item-v1")
+                                             if b.text.strip()=="Adam" and b.is_displayed()), False))
+        tab.click()
+        card = wait.until(lambda d: d.find_element(By.ID, "adam-settings-card")
+                          if d.find_element(By.ID, "adam-settings-card").is_displayed() else False)
+        wait.until(lambda d: card.find_element(By.NAME,"enabled").is_enabled())
+        assert not driver.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed()
+        for key in ("enabled","execution","preventive"):
+            field = card.find_element(By.NAME,key)
+            assert not field.is_selected()
+            field.click()
+        card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
+        wait.until(lambda d: "Configuração do Adam atualizada." in card.find_element(By.CSS_SELECTOR, ".adam-settings-status").text)
+        assert session.get(url+"/api/adam/status",timeout=90).json()["settings"] == {
+            "enabled":True,"execution":True,"preventive":True}
+        driver.get(url+"/users/new?menu=administrativo&admin_tab=adam#adam-settings-card")
+        card = wait.until(lambda d: d.find_element(By.ID,"adam-settings-card")
+                          if d.find_element(By.ID,"adam-settings-card").is_displayed() else False)
+        wait.until(lambda d: card.find_element(By.NAME,"enabled").is_enabled())
+        assert all(card.find_element(By.NAME,key).is_selected() for key in ("enabled","execution","preventive"))
+        target = os.getenv("ADAM_SCREENSHOT_DIR")
+        if target:
+            from pathlib import Path
+            driver.save_screenshot(str(Path(target)/"adam-admin-tab.png"))
+        driver.get(url+"/users/new?menu=home")
+        wait.until(lambda d: d.find_element(By.CSS_SELECTOR,".adam-toggle").is_displayed())
+        driver.find_element(By.CSS_SELECTOR,".adam-toggle").click()
+        assert not driver.find_elements(By.CSS_SELECTOR,"#adam-widget .adam-settings")
+        assert driver.find_element(By.CSS_SELECTOR,".adam-message").is_displayed()
+        if target:
+            driver.save_screenshot(str(Path(target)/"adam-chat-clean.png"))
+    finally:
+        driver.quit()
+        restored = {key:bool(original.get(key)) for key in disabled}
+        assert session.post(url+"/api/adam/settings",json=restored,headers=headers,
+                            timeout=90).json()["state"] == "VALIDADO"

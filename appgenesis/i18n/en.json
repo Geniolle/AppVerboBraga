@@ -114,6 +114,11 @@
     "cancel": "Cancel",
     "evidence": "Evidence",
     "history": "Recent history",
-    "all_capabilities": "All capabilities"
+    "all_capabilities": "All capabilities",
+    "actions": "Actions",
+    "history_short": "History",
+    "search_actions": "Search actions",
+    "browse_actions": "View available actions",
+    "no_actions": "No actions found."
   }
 }

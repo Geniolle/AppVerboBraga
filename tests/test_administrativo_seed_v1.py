@@ -75,3 +75,15 @@ def test_abas_semeadas_so_quando_o_menu_nao_tem_nenhuma():
     so_uma = {"additional_fields": [{"key": "custom_menu", "label": "X", "field_type": "header"}]}
     assert seed_tabs_if_empty_v1("sessoes", so_uma) is so_uma
     assert seed_tabs_if_empty_v1("calendario", {}) == {}
+
+def test_adam_tab_is_seeded_and_respects_the_configured_label():
+    config = apply_administrativo_seed_v1({
+        "additional_fields": [{"key":"custom_adam", "label":"Serviços do Adam", "field_type":"header"}],
+    })
+    tabs = resolve_process_tabs_v1("administrativo", [
+        {"key":"administrativo", "process_additional_fields":config["additional_fields"]},
+    ])
+    adam = next(tab for tab in tabs if tab.key == "adam")
+    assert adam.target == "#adam-settings-card"
+    assert adam.label == "Serviços do Adam"
+    assert sum(tab.key == "adam" for tab in tabs) == 1

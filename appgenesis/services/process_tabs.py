@@ -519,6 +519,7 @@ ADMINISTRATIVO_HEADER_TABS_V1 = {
     "custom_funcoes_administrativas": ("perfil_de_autorizacao", "#auth-profile-card"),
     "custom_perfil_de_autorizacao": ("funcoes_administrativas", "#funcoes-administrativas-card"),
     "custom_transportes": ("transportes", "#transportes-card"),
+    "custom_adam": ("adam", "#adam-settings-card"),
 }
 ADMINISTRATIVO_TAB_TARGETS_V1 = {tab: target for tab, target in ADMINISTRATIVO_HEADER_TABS_V1.values()}
 

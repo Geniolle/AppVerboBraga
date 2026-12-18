@@ -57,6 +57,7 @@ function getAdminSubprocessKeyByTargetV1(target) {
     "#departamentos-active-card": "departamentos",
     "#departamentos-inactive-card": "departamentos",
     "#transportes-card": "transportes",
+    "#adam-settings-card": "adam",
   };
   return targetMap[cleanTarget] || "";
 }
