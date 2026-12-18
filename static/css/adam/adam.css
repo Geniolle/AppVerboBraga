@@ -9,6 +9,18 @@
   font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: #17243b;
 }
+#adam-widget.is-open {
+  inset: 0;
+  right: auto;
+  bottom: auto;
+  width: 100vw;
+  height: 100dvh;
+  box-sizing: border-box;
+  align-items: stretch;
+  padding: 12px;
+  background: #f3f6fa;
+}
+body.adam-chat-open { overflow: hidden; }
 #adam-widget[hidden], #adam-widget [hidden] { display: none !important; }
 #adam-widget .adam-toggle {
   width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
@@ -16,22 +28,25 @@
 }
 #adam-widget .adam-toggle img { width: 46px; height: 46px; }
 #adam-widget .adam-panel {
-  width: min(440px, calc(100vw - 24px));
-  height: min(640px, calc(100dvh - 105px));
+  width: 100%;
+  height: 100%;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  margin-bottom: 12px;
+  margin: 0;
   background: #fff;
   border: 1px solid #b5c5d6;
-  border-radius: 15px;
+  border-radius: 18px;
   box-shadow: 0 12px 35px #17243b40;
 }
+#adam-widget.is-open .adam-toggle { display: none; }
 #adam-widget .adam-head {
   display: flex; gap: 12px; align-items: center; justify-content: space-between;
-  flex-shrink: 0; border-bottom: 1px solid #d5e0ed; padding: 12px 14px;
+  flex-shrink: 0; border-bottom: 1px solid #d5e0ed; padding: 16px 22px;
 }
+#adam-widget .adam-title { display: flex; align-items: center; gap: 12px; }
+#adam-widget .adam-title > img { width: 40px; height: 40px; padding: 5px; box-sizing: border-box; border-radius: 12px; background: #e7f2ff; }
 #adam-widget .adam-head strong { font-size: 19px; }
 #adam-widget .adam-status { color: #44617e; font-size: 12px; display: block; }
 #adam-widget button {
@@ -41,24 +56,33 @@
 #adam-widget button:focus-visible, #adam-widget input:focus-visible, #adam-widget summary:focus-visible {
   outline: 2px solid #005cbd; outline-offset: 3px;
 }
-#adam-widget .adam-thread { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; }
+#adam-widget .adam-thread { flex: 1; min-height: 0; overflow-y: auto; padding: 22px clamp(18px, 5vw, 72px); scroll-behavior: smooth; }
+#adam-widget .adam-log { width: min(100%, 1120px); min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+#adam-widget .adam-turn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 82%; }
+#adam-widget .adam-assistant-turn { align-self: flex-start; }
+#adam-widget .adam-user-turn { align-self: flex-end; align-items: flex-end; }
+#adam-widget .adam-welcome { margin-top: 8px; }
 #adam-widget .adam-entry {
-  margin: 0 0 10px; padding: 9px 11px; border-radius: 10px;
-  font-size: 14px; overflow-wrap: anywhere; background: #f0f4f8;
+  margin: 0; padding: 12px 16px; border-radius: 14px;
+  font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; background: #f0f4f8;
 }
-#adam-widget .adam-user { background: #e2eefb; margin-left: 26px; }
+#adam-widget .adam-user { background: #245be8; color: #fff; margin-left: 0; border-radius: 16px 16px 4px 16px; }
+#adam-widget .adam-answer { border: 1px solid #e0e7f0; background: #fff; box-shadow: 0 4px 14px #17243b0d; }
 #adam-widget .adam-success { background: #e2f5ee; }
 #adam-widget .adam-error { background: #fae3e3; }
-#adam-widget .adam-evidence { display: grid; gap: 5px; margin: 4px 0; padding: 6px; border-left: 2px solid #8da7c3; }
+#adam-widget .adam-evidence { width: 100%; box-sizing: border-box; display: grid; gap: 5px; margin: 0; padding: 10px 12px; border-left: 2px solid #8da7c3; background: #f8fafc; border-radius: 0 10px 10px 0; }
 #adam-widget .adam-evidence dl { margin: 0; display: grid; grid-template-columns: minmax(90px, 1fr) 2fr; gap: 4px 8px; overflow-wrap: anywhere; }
 #adam-widget .adam-evidence dt { font-weight: 600; }
 #adam-widget .adam-evidence dd { margin: 0; }
-#adam-widget .adam-options { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 0; }
+#adam-widget .adam-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 4px; }
 #adam-widget .adam-options:empty { display: none; }
+#adam-widget .adam-options button { border-radius: 999px; padding: 7px 13px; background: #f7faff; border-color: #c8d8eb; color: #174eaa; }
+#adam-widget .adam-turn .adam-fields { width: min(100%, 680px); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 2px 14px; padding: 14px; border: 1px solid #e0e7f0; border-radius: 14px; background: #f8fafc; }
+#adam-widget .adam-fields:empty { display: none; }
 #adam-widget .adam-footer {
-  flex-shrink: 0; border-top: 1px solid #d5e0ed; background: #fff; padding: 8px 12px 12px;
+  flex-shrink: 0; border-top: 1px solid #d5e0ed; background: #fbfcfe; padding: 10px clamp(14px, 4vw, 48px) 16px;
 }
-#adam-widget .adam-tools { position: relative; display: flex; align-items: center; gap: 10px; margin-bottom: 7px; }
+#adam-widget .adam-tools { position: relative; width: min(100%, 1120px); margin: 0 auto 8px; display: flex; align-items: center; gap: 14px; }
 #adam-widget .adam-tools summary { cursor: pointer; padding: 4px 0; color: #365a81; font-size: 13px; }
 #adam-widget .adam-tools .adam-reset { margin-left: auto; border: none; background: transparent; padding: 3px 4px; font-size: 13px; }
 #adam-widget .adam-popover {
@@ -71,9 +95,10 @@
 #adam-widget .adam-capabilities button:hover { background: #edf5fc; }
 #adam-widget .adam-history ol { margin: 0; max-height: 200px; overflow-y: auto; padding-left: 20px; font-size: 12px; }
 #adam-widget .adam-compose-row { display: flex; gap: 7px; align-items: stretch; }
-#adam-widget .adam-compose-row button { color: #fff; background: #1468bd; border-color: #1468bd; }
+#adam-widget .adam-compose { width: min(100%, 1120px); margin: 0 auto; }
+#adam-widget .adam-compose-row .adam-message { min-height: 48px; padding: 12px 14px; border-radius: 14px; }
+#adam-widget .adam-compose-row button { min-width: 46px; color: #fff; background: #1468bd; border-color: #1468bd; border-radius: 12px; font-size: 22px; }
 #adam-widget .adam-compose-row .adam-message { flex: 1; min-width: 0; }
-#adam-widget .adam-fields { max-height: 150px; overflow-y: auto; }
 #adam-widget label { display: block; font-size: 13px; margin: 6px 0; }
 #adam-widget input:not([type=checkbox]) {
   width: 100%; box-sizing: border-box; padding: 9px; border: 1px solid #aebed0;
@@ -91,9 +116,15 @@
 #adam-widget[aria-busy=true] .adam-toggle img { animation: adam-pulse 1.2s ease-in-out infinite alternate; }
 @keyframes adam-pulse { to { transform: scale(.88); opacity: .7; } }
 @media (prefers-reduced-motion: reduce) { #adam-widget * { animation: none !important; transition: none !important; } }
-@media (max-width: 480px) { #adam-widget { right: 12px; bottom: 12px; } }
+@media (max-width: 600px) {
+  #adam-widget.is-open { padding: 0; }
+  #adam-widget .adam-panel { border-radius: 0; border-left: 0; border-right: 0; }
+  #adam-widget .adam-head { padding: 12px 16px; }
+  #adam-widget .adam-thread { padding: 16px 14px; }
+  #adam-widget .adam-turn { max-width: 94%; }
+  #adam-widget .adam-footer { padding: 8px 12px 12px; }
+  #adam-widget .adam-tools { gap: 10px; }
+}
 @media (max-height: 560px) {
-  #adam-widget .adam-panel { height: calc(100dvh - 95px); }
-  #adam-widget .adam-fields { max-height: 82px; }
   #adam-widget .adam-capabilities, #adam-widget .adam-history ol { max-height: 115px; }
 }

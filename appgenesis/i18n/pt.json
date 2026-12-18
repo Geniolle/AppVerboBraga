@@ -105,6 +105,8 @@
     "send": "Enviar",
     "reset": "Nova conversa",
     "prompt": "O que pretende fazer?",
+    "welcome": "Olá! Em que posso ajudar?",
+    "complete_fields": "Preencha os dados para",
     "admin": "Administração do Adam",
     "enabled": "Ativar nesta entidade",
     "execution": "Permitir execução de configurações",
