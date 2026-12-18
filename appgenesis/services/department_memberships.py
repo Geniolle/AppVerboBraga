@@ -246,13 +246,17 @@ def replace_member_departments(
     pairs: Iterable[tuple[str, str]],
     actor_entity_member_id: Optional[int],
     can_manage_all: bool = False,
+    mode: str = "replace",
 ) -> None:
     """Grava os departamentos da pessoa (conjunto completo). So altera o que o ator lidera.
 
     can_manage_all: admin/owner do sistema gere qualquer departamento sem ser lider.
+    mode: replace substitui o conjunto, add acrescenta e remove retira apenas os vínculos indicados.
     Raises PermissionError se mudar um departamento que o ator nao lidera.
     Raises ValueError se um departamento nao existe na entidade.
     """
+    if mode not in {"replace","add","remove"}:
+        raise ValueError("Modo de alteração de vínculo inválido.")
     by_name = _department_ids_by_name(session, entity_id)
     desired: set[tuple[int, str]] = set()
     for dept_name, role in pairs:
@@ -277,8 +281,8 @@ def replace_member_departments(
         )
     ).all()
     current = {(int(row.department_id), row.role_name): row for row in current_rows}
-    to_add = desired - set(current)
-    to_remove = set(current) - desired
+    to_add = set() if mode == "remove" else desired - set(current)
+    to_remove = set(current) - desired if mode == "replace" else set(current) & desired if mode == "remove" else set()
     affected = {dept_id for dept_id, _ in to_add | to_remove}
     if affected and not can_manage_all and not affected <= led_department_ids(
         session, entity_id=entity_id, entity_member_id=actor_entity_member_id

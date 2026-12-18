@@ -92,5 +92,28 @@
       "pending": "pending",
       "blocked": "blocked"
     }
+  },
+  "adam": {
+    "open": "Open Adam",
+    "close": "Close",
+    "available": "Available",
+    "disabled": "Disabled",
+    "analyzing": "Analyzing",
+    "executing": "Executing",
+    "waiting": "Awaiting confirmation",
+    "error": "Error",
+    "send": "Send",
+    "reset": "New conversation",
+    "prompt": "What would you like to do?",
+    "admin": "Adam administration",
+    "enabled": "Enable for this entity",
+    "execution": "Allow configuration changes",
+    "preventive": "Preventive monitoring",
+    "save": "Save",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "evidence": "Evidence",
+    "history": "Recent history",
+    "all_capabilities": "All capabilities"
   }
 }

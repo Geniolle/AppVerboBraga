@@ -27,6 +27,8 @@ from appgenesis.services.transport_requests import (
     ObjectRef,
     TransportError,
     UNTRACKED_MENU_DATA_KEYS_V1,
+    is_untracked_menu_data_v1,
+    is_adam_local_menu_data_v1,
     _comparable,
     create_request,
     find_locked_objects,
@@ -113,6 +115,13 @@ def parse_transport_file(raw: bytes) -> dict[str, Any]:
         raise TransportError("Ficheiro alterado ou corrompido: o SHA-256 não confere.")
     if not isinstance(data.get("objects"), list) or (not data["objects"] and data.get("kind") != STATE_KIND_V1):
         raise TransportError("A request não tem objetos.")
+    if any(isinstance(item,dict) and item.get("object_type") == "menu_data" and
+           (is_adam_local_menu_data_v1(str(item.get("object_key") or "").partition("/")[0])
+            or any(isinstance(row,dict) and is_adam_local_menu_data_v1(row.get("menu_key"))
+                    for row in ((item.get("payload") or {}).get("rows") or [])))
+           for item in data["objects"]):
+        raise TransportError("O ficheiro contém dados locais do Adam que não podem ser transportados.")
+
     if data.get("environment") == app_environment():
         raise TransportError(f"O ficheiro {data.get('code')} já é deste ambiente: carregue-o no outro.")
     return data
@@ -207,6 +216,11 @@ def _describe_changes(object_type: str, current: list[dict], incoming: list[dict
 
 
 def _apply_object(session: Session, object_type: str, object_key: str, entity_id: int, rows: list[dict]) -> None:
+    if object_type == "menu_data" and any(
+        is_untracked_menu_data_v1(row.get("menu_key"), row.get("data_key"))
+        or f"{row.get('menu_key')}/{row.get('data_key')}" != object_key for row in rows
+    ):
+        raise TransportError("Objeto de dados não transportável ou chave inconsistente.")
     table = Base.metadata.tables[_TABLE_BY_TYPE[object_type]]
     columns = [c for c in table.c.keys() if c not in {"id", "entity_id"} | _TIMESTAMP_COLUMNS]
     if object_type in {"menu", "menu_data"}:
@@ -265,6 +279,13 @@ def _plan(
             item["blocked_reason"] = "Tipo de objeto desconhecido."
         elif object_type == "menu_data" and object_key.rsplit("/", 1)[-1] in UNTRACKED_MENU_DATA_KEYS_V1:
             item["blocked_reason"] = "Autorizações são de cada ambiente: não se importam."
+        elif object_type == "menu_data" and (
+            is_untracked_menu_data_v1(*object_key.partition("/")[::2])
+            or any(is_untracked_menu_data_v1(row.get("menu_key"),row.get("data_key"))
+                   or f"{row.get('menu_key')}/{row.get('data_key')}" != object_key for row in rows)):
+            item["blocked_reason"] = "Dados locais do ambiente ou chave de objeto inconsistente: não se importam."
+            item["rows"] = []
+            rows = []
         elif entity_id is None:
             item["blocked_reason"] = f"A entidade Nº {number} não existe neste ambiente."
         elif number in owner_numbers and not is_owner_admin:

@@ -1,0 +1,47 @@
+# Matriz de cobertura
+
+Inventário funcional baseado no código da aplicação em master, commit b4886621. O inventário agrupa funcionalidades por superfície e distingue consultas, diagnósticos e escritas. A disponibilidade depende de contexto e permissões. Os rótulos reais provêm das configurações da entidade.
+
+| Área | Fonte oficial | Capacidades implementadas | Limites |
+|---|---|---|---|
+| Entidade e sessão | services/session.py, permissions.py | Contexto backend | Sem criação/edição de entidades |
+| Utilizadores e colaboradores | models/entity_scoped.py, services/contactos_view.py | user.diagnose, user.create, function.assign_user, function.remove_user, authorization.list | Criação pendente sem envio de convite; consulta e atribuição para utilizadores comuns vinculados |
+| Departamentos | DepartmentsAdminRepository | department.list, .diagnose, .create, .update_description | Inclui department.set_status; sem eliminação |
+| Cargos | organization_options, active_role_values | role.list, .diagnose | Sem alteração da lista de cargos |
+| Vínculos | services/department_memberships.py | user.assign_department, user.remove_department | Configuração simples e autorização integral; preserva os restantes vínculos |
+| Funções | FunctionsAdminRepository | function.list, .create, .assign_profile, .remove_profile, .assign_user, .remove_user, .set_status, .bind_department_role, .clear_binding | Funções locais comuns, sem alterar funções protegidas ou acesso do ator |
+| Perfis de autorização | AuthorizationProfileAdminRepository | profile.list, .diagnose, .create, .set_status, authorization.diagnose, configuration.check | Cria perfil de consulta de registos próprios e altera estado de perfil local; sem eliminação ou escalada |
+| Menus e sessões | menu_settings.py, services/page.py | menu.list, menu.create, session.list, menu.check_visibility, authorization.diagnose | Cria pasta configurável Owner; sem editar/eliminar menus ou sessões |
+| Processos e subprocessos | menu_settings.py, services/process_records_service.py | process.diagnose | Contagem de campos e condições; edição permanece na interface |
+| Campos, listas e grupos | services/process_settings/ | process.diagnose, field.diagnose, field.diagnose_record, field.create_text, list.diagnose, list.create_manual, list.add_option | Campo de texto opcional e lista manual em menus Owner; restantes tipos pela interface |
+| Condições e objetos | services/access_filter.py, services/profile.py | authorization.diagnose, menu.check_visibility, condition.create_readonly | Condição de igualdade com efeito só leitura em dois campos de texto visíveis Owner; condições de ocultação continuam manuais |
+| Módulos | domains/modules/permissions.py | module.diagnose e filtro de disponibilidade | Sem configurar entitlements |
+| Configuração administrativa | admin_subprocesses/, transport_requests.py | transport.list, transport.create, transport.select e alterações administrativas registadas | Registo oficial de objetos e bloqueio de requests; sem libertação/importação/exportação de requests |
+| Histórico e auditoria | entity_menu_data, Adam | Histórico por ator, confirmação, cancelamento | Histórico resumido, sem exportação ou consulta de outros atores |
+| Monitorização | configuration.check | Perfis indisponíveis em funções locais | Sem tarefas de fundo, usa pedidos de verificação controlados |
+| Ajuda e dependências | Adam/catalog.py, knowledge.py | knowledge.explain | Três tópicos estruturados |
+
+## Cobertura quantitativa
+
+O catálogo contém 44 capacidades registadas, incluindo 23 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 52 superfícies administrativas de escrita e mede a cobertura parcial de 12 (23.1%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
+
+## Dependências
+
+```mermaid
+flowchart TD
+    E[Entidade ativa] --> U[Utilizador autorizado]
+    U --> V[Vínculo departamental]
+    D[Departamento] --> V
+    C[Cargo] --> V
+    V --> F[Função efetiva]
+    M[Atribuição manual ou base] --> F
+    F --> P[Perfil de autorização]
+    P --> ME[Menu]
+    P --> A[Ações]
+    P --> O[Condições e objetos]
+    ME --> PR[Processo configurável]
+    O --> PR
+    MO[Módulo e entitlement] --> ME
+```
+
+A resolução de funções e autorizações utiliza o motor atual do AppGenesis. O grafo descreve relações funcionais e não constitui uma fonte paralela de permissões.

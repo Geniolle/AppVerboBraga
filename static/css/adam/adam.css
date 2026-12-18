@@ -1,0 +1,34 @@
+#adam-widget { position: fixed; right: 20px; bottom: 20px; z-index: 80; display:flex; flex-direction:column; align-items:flex-end; font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #17243b; }
+#adam-widget[hidden], #adam-widget [hidden] { display: none !important; }
+#adam-widget .adam-toggle { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; padding: 5px; background: #e7f2ff; border: 1px solid #8da7c3; box-shadow: 0 5px 22px #17243b33; }
+#adam-widget .adam-toggle img { width: 46px; height: 46px; }
+#adam-widget .adam-panel { width: min(390px, calc(100vw - 24px)); box-sizing:border-box; max-height: min(650px, calc(100dvh - 105px)); overflow: auto; margin-bottom: 12px; background: #fff; border: 1px solid #b5c5d6; border-radius: 15px; box-shadow: 0 12px 35px #17243b40; padding: 14px; }
+#adam-widget .adam-head { display:flex; gap: 12px; align-items:center; justify-content:space-between; border-bottom: 1px solid #d5e0ed; padding-bottom: 10px; }
+#adam-widget .adam-head strong { font-size: 19px; }
+#adam-widget .adam-status { color: #44617e; font-size: 12px; display:block; }
+#adam-widget button { font: inherit; cursor: pointer; min-height: 34px; border-radius: 7px; padding: 5px 9px; color: #12355c; border: 1px solid #c1d0df; background:#edf5fc; }
+#adam-widget button:focus-visible, #adam-widget input:focus-visible { outline: 2px solid #005cbd; outline-offset: 3px; }
+#adam-widget .adam-log { overflow: auto; max-height: 230px; padding: 6px 0; }
+#adam-widget .adam-entry { margin: 8px 0; padding: 8px 10px; border-radius: 9px; font-size: 14px; overflow-wrap:anywhere; background: #f0f4f8; }
+#adam-widget .adam-user { background:#e2eefb; margin-left: 22px; }
+#adam-widget .adam-success { background:#e2f5ee; }
+#adam-widget .adam-error { background:#fae3e3; }
+#adam-widget pre { white-space: pre-wrap; overflow-wrap:anywhere; font-size:12px; }
+#adam-widget .adam-options, #adam-widget .adam-capabilities { display:flex; flex-wrap:wrap; gap:5px; margin: 8px 0; }
+#adam-widget label { display: block; font-size: 13px; margin: 6px 0; }
+#adam-widget input:not([type=checkbox]) { width: 100%; box-sizing:border-box; padding:9px; border:1px solid #aebed0; border-radius:7px; background:#fff; color:#17243b; font:inherit; }
+#adam-widget .adam-settings { border-top: 1px solid #d5e0ed; padding-top: 5px; }
+#adam-widget[aria-busy=true] .adam-toggle img { animation:adam-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes adam-pulse { to { transform:scale(.88); opacity:.7; } }
+@media (prefers-reduced-motion: reduce) { #adam-widget * { animation:none !important; transition:none !important; } }
+@media (max-width: 480px) { #adam-widget { right: 12px; bottom: 12px; } }
+
+#adam-widget .adam-evidence { display:grid; gap:5px; margin:4px 0; padding:6px; border-left:2px solid #8da7c3; }
+#adam-widget .adam-evidence dl { margin:0; display:grid; grid-template-columns:minmax(90px, 1fr) 2fr; gap:4px 8px; overflow-wrap:anywhere; }
+#adam-widget .adam-evidence dt { font-weight:600; }
+#adam-widget .adam-evidence dd { margin:0; }
+
+#adam-widget .adam-more { width:100%; }
+#adam-widget .adam-more > div { display:flex; flex-wrap:wrap; gap:5px; padding-top:6px; }
+#adam-widget .adam-more summary, #adam-widget .adam-history summary { cursor:pointer; padding:4px 0; color:#365a81; }
+#adam-widget .adam-history ol { max-height:135px; overflow:auto; padding-left:20px; font-size:12px; }

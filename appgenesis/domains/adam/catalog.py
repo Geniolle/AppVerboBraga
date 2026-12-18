@@ -1,0 +1,81 @@
+"""Catálogo fechado. A disponibilidade e autorização são verificadas em cada pedido."""
+from dataclasses import dataclass
+import re
+import unicodedata
+
+
+@dataclass(frozen=True)
+class Capability:
+    key: str
+    label: str
+    phrases: tuple[str, ...]
+    menu: str
+    action: str = "exibir"
+    inputs: tuple[str, ...] = ()
+    writes: bool = False
+    version: int = 1
+
+
+CAPABILITIES = (
+    Capability("knowledge.explain", "Consultar ajuda funcional", ("ajuda", "como funciona", "consultar ajuda"), "", inputs=("topic",)),
+    Capability("department.list", "Listar departamentos", ("listar departamentos", "quais departamentos"), "sessoes"),
+    Capability("department.diagnose", "Diagnosticar departamento", ("diagnosticar departamento", "departamento nao aparece", "verificar departamento"), "sessoes", inputs=("department",)),
+    Capability("role.list", "Listar cargos", ("listar cargos", "cargo nao esta disponivel", "quais cargos"), "sessoes"),
+    Capability("role.diagnose", "Diagnosticar cargo", ("diagnosticar cargo", "verificar cargo", "nao consigo selecionar um cargo", "cargo nao aparece"), "sessoes", inputs=("role",)),
+    Capability("user.diagnose", "Diagnosticar colaborador", ("diagnosticar colaborador", "verificar utilizador", "colaborador nao aparece", "nao aparece nas escalas"), "administrativo", inputs=("user",)),
+    Capability("authorization.list", "Consultar autorizações do utilizador", ("que autorizacoes", "listar autorizacoes", "autorizacoes deste utilizador"), "administrativo", inputs=("user",)),
+    Capability("authorization.diagnose", "Diagnosticar acesso", ("diagnosticar acesso", "nao consegue ver", "nao aparece o menu", "verificar acesso"), "administrativo", inputs=("user", "menu")),
+    Capability("menu.list", "Listar menus disponíveis", ("listar menus", "quais menus"), ""),
+    Capability("session.list", "Listar sessões disponíveis", ("listar sessoes", "quais sessoes"), ""),
+    Capability("module.diagnose", "Diagnosticar módulo", ("diagnosticar modulo", "modulo indisponivel", "verificar modulo"), "administrativo", inputs=("module",)),
+    Capability("menu.create", "Criar menu de âmbito Owner", ("criar menu", "criar pasta", "novo menu"), "sessoes", "criar", ("name",), True),
+    Capability("field.create_text", "Criar campo de texto opcional", ("criar campo de texto", "adicionar campo de texto"), "sessoes", "editar", ("menu", "name"), True),
+    Capability("condition.create_readonly", "Criar condição de só leitura", ("criar condicao de so leitura", "regra de so leitura"), "sessoes", "editar", ("menu", "trigger", "field", "value"), True),
+    Capability("list.create_manual", "Criar lista manual", ("criar lista manual", "nova lista manual"), "sessoes", "editar", ("menu", "name", "value"), True),
+    Capability("list.add_option", "Adicionar opção a lista manual", ("adicionar opcao a lista", "acrescentar opcao a lista"), "sessoes", "editar", ("menu", "list", "value"), True),
+    Capability("list.diagnose", "Verificar opção de lista", ("diagnosticar lista", "verificar opcao de lista", "opcao nao aparece"), "sessoes", inputs=("menu","field","value")),
+    Capability("menu.check_visibility", "Verificar o meu menu", ("verificar menu", "meu menu", "nao vejo o menu"), "", inputs=("menu",)),
+    Capability("function.list", "Listar funções", ("listar funcoes", "quais funcoes"), "administrativo"),
+    Capability("field.diagnose_record", "Diagnosticar campo num registo", ("diagnosticar campo num registo", "verificar campo no registo"), "", inputs=("menu", "record", "field")),
+    Capability("field.diagnose", "Diagnosticar campo", ("diagnosticar campo", "verificar campo", "porque nao aparece este campo"), "sessoes", inputs=("menu", "field")),
+    Capability("process.diagnose", "Consultar processo", ("diagnosticar processo", "verificar processo", "campos do processo"), "sessoes", inputs=("menu",)),
+    Capability("transport.list", "Consultar requests próprias", ("listar requests", "consultar transportes"), "administrativo"),
+    Capability("transport.create", "Criar request de configuração", ("criar request", "nova request"), "administrativo", "criar", ("description",), True),
+    Capability("transport.select", "Selecionar request de configuração", ("selecionar request", "escolher request"), "administrativo", "editar", ("request",), True),
+    Capability("configuration.check", "Verificar configurações", ("verificar configuracoes", "monitorizacao preventiva", "alertas"), "administrativo"),
+    Capability("department.set_status", "Alterar estado do departamento", ("alterar estado do departamento", "ativar departamento", "inativar departamento"), "sessoes", "editar", ("department","status"), True),
+    Capability("department.update_description", "Atualizar descrição do departamento", ("alterar descricao do departamento", "atualizar departamento"), "sessoes", "editar", ("department", "description"), True),
+    Capability("profile.list", "Listar perfis de autorização", ("listar perfis", "quais perfis"), "administrativo"),
+    Capability("profile.diagnose", "Diagnosticar perfil", ("diagnosticar perfil", "verificar perfil"), "administrativo", inputs=("profile",)),
+    Capability("profile.set_status", "Alterar estado de perfil local", ("alterar estado do perfil", "inativar perfil", "ativar perfil"), "administrativo", "editar", ("profile","status"), True),
+    Capability("profile.create", "Criar perfil de consulta dos próprios registos", ("criar perfil", "novo perfil de consulta"), "administrativo", "criar", ("name", "menu", "tab"), True),
+    Capability("department.create", "Criar departamento", ("criar departamento", "criar um departamento", "novo departamento"), "sessoes", "criar", ("name",), True),
+    Capability("user.create", "Criar utilizador pendente", ("criar utilizador", "criar colaborador", "novo utilizador"), "administrativo", "criar", ("name", "email", "phone"), True),
+    Capability("user.remove_department", "Retirar vínculo departamental", ("retirar vinculo", "remover vinculo departamental"), "membresia", "editar", ("user","department","role"), True),
+    Capability("user.assign_department", "Associar colaborador a departamento", ("associar departamento", "atribuir departamento", "vincular colaborador"), "membresia", "editar", ("user", "department", "role"), True),
+    Capability("function.set_status", "Alterar estado da função", ("alterar estado da funcao", "ativar funcao", "inativar funcao"), "administrativo", "editar", ("function","status"), True),
+    Capability("function.clear_binding", "Retirar associação automática da função", ("retirar associacao automatica", "remover regra de vinculo da funcao"), "administrativo", "editar", ("function",), True),
+    Capability("function.bind_department_role", "Associar função a departamento e cargo", ("associar funcao a departamento", "funcao por departamento", "funcao automatica"), "administrativo", "editar", ("function","department","role"), True),
+    Capability("function.remove_profile", "Retirar perfil de função", ("retirar perfil da funcao", "remover perfil da funcao"), "administrativo", "editar", ("function","profile"), True),
+    Capability("function.remove_user", "Retirar atribuição manual de função", ("retirar funcao do utilizador", "remover funcao do utilizador"), "administrativo", "editar", ("user","function"), True),
+    Capability("function.assign_user", "Atribuir função a utilizador", ("atribuir funcao a utilizador", "associar funcao ao utilizador"), "administrativo", "editar", ("user", "function"), True),
+    Capability("function.assign_profile", "Acrescentar perfil a função", ("associar perfil a funcao", "atribuir perfil a funcao"), "administrativo", "editar", ("function", "profile"), True),
+    Capability("function.create", "Criar função de utilizador", ("criar funcao", "criar uma funcao", "nova funcao", "configura uma funcao"), "administrativo", "criar", ("name", "profile"), True),
+)
+REGISTRY = {item.key: item for item in CAPABILITIES}
+if len(REGISTRY) != len(CAPABILITIES):
+    raise RuntimeError("Capacidade Adam duplicada")
+
+
+def normalize(value: str) -> str:
+    return " ".join(re.sub(r"[^\w@.]+", " ", "".join(
+        char for char in unicodedata.normalize("NFKD", value.casefold())
+        if not unicodedata.combining(char)
+    )).split())
+
+
+def identify(message: str) -> list[Capability]:
+    text = normalize(message)
+    return [item for item in CAPABILITIES if any(
+        f" {normalize(phrase)} " in f" {text} " for phrase in item.phrases
+    )]

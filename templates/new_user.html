@@ -7,6 +7,7 @@
 {% block title %}{% if settings_edit_data %}Processo - {{ settings_edit_data.label }}{% else %}Painel do Utilizador{% endif %}{% endblock %}
 
 {% block head_extra %}
+<link rel="stylesheet" href="/static/css/adam/adam.css?v={{ asset_version }}">
 <script>window.AppGenesisEntityWorkDays = {{ entity_work_days|default([])|tojson }};</script>
 <script src="/static/js/modules/navigation_reload_guard_v1.js?v={{ asset_version }}"></script>
 <link rel="stylesheet" href="/static/css/modules/admin_status_tables_v1.css?v={{ asset_version }}">
@@ -2885,9 +2886,11 @@
     </div>
   </div>
 <script src="/static/js/modules/admin_tabs_equal_width_v1.js?v={{ asset_version }}"></script>
+{% include "adam/widget.html" %}
 {% endblock %}
 
 {% block scripts %}
+<script defer src="/static/js/adam/adam.js?v={{ asset_version }}"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 
   <script type="application/json" id="appgenesis-bootstrap">
