@@ -5,7 +5,10 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import pytest
-import requests
+
+# O cliente HTTP só é necessário quando os testes reais locais são ativados.
+if os.getenv("ADAM_LIVE_URL"):
+    import requests
 
 
 @pytest.fixture
