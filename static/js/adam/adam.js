@@ -296,7 +296,6 @@
   function open(value) {
     panel.hidden = !value;
     root.classList.toggle("is-open", value);
-    document.body.classList.toggle("adam-chat-open", value);
     toggle.setAttribute("aria-expanded", String(value));
     if (value) root.querySelector(".adam-close").focus();
     else toggle.focus();

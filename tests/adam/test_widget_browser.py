@@ -99,6 +99,7 @@ def test_widget_confirmation_and_cancel(size):
         wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())
         driver.find_element(By.CSS_SELECTOR, ".adam-toggle").click()
         wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-panel").is_displayed())
+        assert driver.execute_script("const p=document.querySelector(\".adam-panel\");const r=p.getBoundingClientRect();const mobile=innerWidth<601;return r.width <= (mobile ? innerWidth-23 : 420) && r.height <= (mobile ? 700 : 620) && getComputedStyle(document.querySelector(\".adam-thread\")).overflowY === \"auto\" && getComputedStyle(document.querySelector(\".adam-thread\")).scrollbarWidth === \"none\"")
         assert not driver.find_elements(By.CSS_SELECTOR, "#adam-widget .adam-settings")
         assert driver.find_element(By.CSS_SELECTOR, "#adam-settings-card .adam-settings").is_displayed()
         assert driver.find_element(By.CSS_SELECTOR, ".adam-message").is_displayed()
