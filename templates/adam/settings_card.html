@@ -1,0 +1,16 @@
+<section id="adam-settings-card" class="card entity-panel-card" data-menu-scope="administrativo" {% if initial_menu != 'administrativo' or initial_menu_target != '#adam-settings-card' %}style="display: none;"{% endif %}>
+  <h2 data-adam-text="admin">Administração do Adam</h2>
+  <form class="adam-settings admin-subprocess-form-v1">
+    <fieldset disabled>
+      <div class="adam-settings-options">
+        <label><input type="checkbox" name="enabled"> <span data-adam-text="enabled">Ativar nesta entidade</span></label>
+        <label><input type="checkbox" name="execution"> <span data-adam-text="execution">Permitir execução de configurações</span></label>
+        <label><input type="checkbox" name="preventive"> <span data-adam-text="preventive">Monitorização preventiva</span></label>
+      </div>
+      <div class="form-action-row">
+        <button type="submit" class="action-btn" data-adam-text="save">Guardar</button>
+      </div>
+    </fieldset>
+    <p class="adam-settings-status" role="status" aria-live="polite"></p>
+  </form>
+</section>

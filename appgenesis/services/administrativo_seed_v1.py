@@ -13,6 +13,7 @@ ADMINISTRATIVO_SEED_HEADERS_V1: tuple[tuple[str, str], ...] = (
     ("custom_funcoes_administrativas", "Funções administrativas"),
     ("custom_perfil_de_autorizacao", "Perfil de autorização"),
     ("custom_transportes", "Transportes"),
+    ("custom_adam", "Adam"),
 )
 
 ADMINISTRATIVO_SEED_DIAS_V1: tuple[tuple[str, str], ...] = (

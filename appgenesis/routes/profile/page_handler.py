@@ -694,6 +694,22 @@ def new_user_page(
             for raw_key in page_data.get("visible_sidebar_menu_keys", [])
             if str(raw_key or "").strip()
         }
+        adam_can_administer = bool(
+            current_user_is_entity_admin
+            and not entity_permissions.get("support_read_only")
+            and "administrativo" in visible_menu_keys
+            and can_act_on_menu_v1(
+                session, user_id=current_user["id"], entity_id=selected_entity_id,
+                menu_key="administrativo", action="editar",
+            )
+        )
+        if not adam_can_administer:
+            for row in page_data.get("sidebar_menu_settings", []):
+                if row.get("key") == "administrativo":
+                    row["process_tabs"] = [
+                        tab for tab in row.get("process_tabs", [])
+                        if tab.get("target") != "#adam-settings-card"
+                    ]
         # APPGENESIS_PAGE_HANDLER_ALLOW_MEU_PERFIL_V1_START
         # O menu "meu_perfil" e um processo especial que pode nao aparecer em
         # visible_sidebar_menu_keys, mas deve ser aceite quando vem no redirect
@@ -1515,6 +1531,8 @@ def new_user_page(
     # Administradores do sistema so para o owner.
     if clean_menu_key == "administrativo" and not page_data.get("current_user_can_manage_all_entities"):
         resolved_tabs_config = [t for t in resolved_tabs_config if t.key != LEGACY_ADMIN_TAB_KEY]
+    if clean_menu_key == "administrativo" and not adam_can_administer:
+        resolved_tabs_config = [t for t in resolved_tabs_config if t.key != "adam"]
     initial_menu_tabs = [t.to_dict() for t in resolved_tabs_config]
     
     if initial_menu_tabs:
@@ -1616,6 +1634,7 @@ def new_user_page(
         "user_readonly_mode": bool(user_readonly_mode),
         "current_user": current_user,
         "current_user_is_admin": current_user_is_entity_admin,
+        "adam_can_administer": adam_can_administer,
         "current_user_is_owner_admin": current_user_is_admin,
         "current_entity_number": selected_entity_number or "",
         "user_personal_data": user_personal_data,

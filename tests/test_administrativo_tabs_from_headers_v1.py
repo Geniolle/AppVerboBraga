@@ -23,6 +23,7 @@ def test_administrativo_seeded_tabs_match_seed_labels():
         ("admin_sistema", "Administradores do sistema", "#system-admins-card"),
         ("perfil_de_autorizacao", "Funções administrativas", "#auth-profile-card"),
         ("funcoes_administrativas", "Perfil de autorização", "#funcoes-administrativas-card"),
+        ("adam", "Adam", "#adam-settings-card"),
     ]
 
 
@@ -44,4 +45,5 @@ def test_administrativo_header_without_label_is_not_shown():
 
 def test_administrativo_tab_target_lookup():
     assert administrativo_tab_target_v1("dados_empresa") == "#empresa-card"
+    assert administrativo_tab_target_v1("adam") == "#adam-settings-card"
     assert administrativo_tab_target_v1("nao_existe") == ""

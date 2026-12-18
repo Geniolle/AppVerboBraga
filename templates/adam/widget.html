@@ -4,23 +4,35 @@
       <div><strong>Adam</strong><span class="adam-status" role="status">Disponível</span></div>
       <button type="button" class="adam-close" aria-label="Fechar Adam" data-adam-text="close">Fechar</button>
     </header>
-    <div class="adam-log" role="log" aria-live="polite"></div>
-    <div class="adam-capabilities" aria-label="Capacidades"></div>
-    <div class="adam-options"></div>
-    <form>
-      <label><span data-adam-text="prompt">O que pretende fazer?</span><input class="adam-message" name="message" maxlength="500" autocomplete="off"></label>
-      <div class="adam-fields"></div>
-      <button type="submit" data-adam-text="send">Enviar</button>
-      <button type="button" class="adam-reset" data-adam-text="reset">Nova conversa</button>
-    </form>
-    <details class="adam-history" hidden><summary data-adam-text="history">Histórico recente</summary><ol></ol></details>
-    <details class="adam-settings" hidden>
-      <summary data-adam-text="admin">Administração do Adam</summary>
-      <label><input type="checkbox" name="enabled"> <span data-adam-text="enabled">Ativar nesta entidade</span></label>
-      <label><input type="checkbox" name="execution"> <span data-adam-text="execution">Permitir execução de configurações</span></label>
-      <label><input type="checkbox" name="preventive"> <span data-adam-text="preventive">Monitorização preventiva</span></label>
-      <button type="button" class="adam-save" data-adam-text="save">Guardar</button>
-    </details>
+    <div class="adam-thread">
+      <div class="adam-log" role="log" aria-live="polite"></div>
+      <div class="adam-options"></div>
+    </div>
+    <div class="adam-footer">
+      <div class="adam-tools">
+        <details class="adam-picker">
+          <summary data-adam-text="actions">Ações</summary>
+          <div class="adam-popover">
+            <label class="adam-sr-only" for="adam-action-search" data-adam-text="search_actions">Pesquisar ação</label>
+            <input id="adam-action-search" class="adam-search" type="search" placeholder="Pesquisar ação" autocomplete="off">
+            <div class="adam-capabilities" aria-label="Capacidades"></div>
+          </div>
+        </details>
+        <details class="adam-history" hidden>
+          <summary data-adam-text="history_short">Histórico</summary>
+          <div class="adam-popover"><ol></ol></div>
+        </details>
+        <button type="button" class="adam-reset" data-adam-text="reset">Nova conversa</button>
+      </div>
+      <form class="adam-compose">
+        <div class="adam-fields"></div>
+        <div class="adam-compose-row">
+          <label for="adam-message" class="adam-sr-only" data-adam-text="prompt">O que pretende fazer?</label>
+          <input id="adam-message" class="adam-message" name="message" maxlength="500" autocomplete="off" placeholder="O que pretende fazer?">
+          <button type="submit" data-adam-text="send">Enviar</button>
+        </div>
+      </form>
+    </div>
   </section>
   <button type="button" class="adam-toggle" aria-label="Abrir Adam" aria-expanded="false" aria-controls="adam-panel">
     <img src="/static/images/adam/adam.svg?v={{ asset_version }}" alt="">

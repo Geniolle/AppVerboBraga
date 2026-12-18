@@ -23,14 +23,20 @@ def test_widget_confirmation_and_cancel(size):
     driver_binary = os.getenv("ADAM_DRIVER_BIN")
     if not binary or not driver_binary:
         pytest.skip("Indicar Chromium e ChromeDriver locais para validação de interface.")
-    template = Environment(loader=FileSystemLoader(ROOT / "templates"), autoescape=True).get_template("adam/widget.html")
-    widget = template.render(asset_version="test")
+    environment = Environment(loader=FileSystemLoader(ROOT / "templates"), autoescape=True)
+    widget = environment.get_template("adam/widget.html").render(asset_version="test")
+    admin_card = environment.get_template("adam/settings_card.html").render(
+        initial_menu="administrativo", initial_menu_target="#adam-settings-card",
+    )
     capabilities = [{"key":"department.create", "label":"Criar departamento", "fields":["name"], "writes":True}]
+    capabilities += [{"key":f"test.{index}", "label":f"Consulta {index}", "fields":[], "writes":False}
+                     for index in range(38)]
+    saved_settings = {"enabled":True, "execution":False, "preventive":False}
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/api/adam/status":
-                self.json({"available":True, "can_administer":True, "settings":{"enabled":True},
+                self.json({"available":saved_settings["enabled"], "can_administer":True, "settings":saved_settings,
                            "capabilities":capabilities, "history":[]})
                 return
             if self.path.startswith("/static/"):
@@ -46,7 +52,7 @@ def test_widget_confirmation_and_cancel(size):
             self.end_headers()
             self.wfile.write(("<html><head><meta name='viewport' content='width=device-width, initial-scale=1'>"
                               "<link rel='stylesheet' href='/static/css/adam/adam.css'></head><body>"
-                              + widget + "<script src='/static/js/adam/adam.js'></script></body></html>").encode())
+                              + admin_card + widget + "<script src='/static/js/adam/adam.js'></script></body></html>").encode())
 
         def do_POST(self):
             payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -54,6 +60,9 @@ def test_widget_confirmation_and_cancel(size):
                 assert payload["params"]["name"] == "Crianças"
                 self.json({"state":"AGUARDANDO_CONFIRMACAO", "message":"Confirme a operação",
                            "evidence":[{"name":"Crianças"}], "confirmation":"fictitious"})
+            elif self.path.endswith("/settings"):
+                saved_settings.update(payload)
+                self.json({"state":"VALIDADO", "message":"Configuração do Adam atualizada."})
             elif self.path.endswith("/confirm"):
                 self.json({"state":"CANCELADO", "message":"Operação cancelada"} if payload["cancel"] else
                           {"state":"CONCLUIDO", "message":"Configuração criada"})
@@ -90,7 +99,16 @@ def test_widget_confirmation_and_cancel(size):
         wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())
         driver.find_element(By.CSS_SELECTOR, ".adam-toggle").click()
         wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-panel").is_displayed())
+        assert not driver.find_elements(By.CSS_SELECTOR, "#adam-widget .adam-settings")
+        assert driver.find_element(By.CSS_SELECTOR, "#adam-settings-card .adam-settings").is_displayed()
+        assert driver.find_element(By.CSS_SELECTOR, ".adam-message").is_displayed()
+        assert not driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").is_displayed()
+        driver.find_element(By.CSS_SELECTOR, ".adam-picker summary").click()
+        search = driver.find_element(By.CSS_SELECTOR, ".adam-search")
+        search.send_keys("criar departamento")
+        assert len(driver.find_elements(By.CSS_SELECTOR, ".adam-capabilities button")) == 1
         driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").click()
+        assert not driver.find_element(By.CSS_SELECTOR, ".adam-picker").get_attribute("open")
         driver.find_element(By.CSS_SELECTOR, ".adam-fields input").send_keys("Crianças")
         driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
         wait.until(lambda d: "Confirme a operação" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
@@ -110,8 +128,19 @@ def test_widget_confirmation_and_cancel(size):
         wait.until(lambda d: "Configuração criada" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
         driver.find_element(By.CSS_SELECTOR, ".adam-close").click()
         assert not driver.find_element(By.CSS_SELECTOR, ".adam-panel").is_displayed()
-        driver.execute_script("document.getElementById('adam-widget').hidden=true")
-        assert not driver.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed()
+        card = driver.find_element(By.ID, "adam-settings-card")
+        card.find_element(By.NAME, "execution").click()
+        card.find_element(By.NAME, "preventive").click()
+        card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
+        wait.until(lambda d: "Configuração do Adam atualizada." in card.find_element(By.CSS_SELECTOR, ".adam-settings-status").text)
+        assert saved_settings == {"enabled":True, "execution":True, "preventive":True}
+        card.find_element(By.NAME, "enabled").click()
+        card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
+        wait.until(lambda d: not d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())
+        assert card.is_displayed()
+        card.find_element(By.NAME, "enabled").click()
+        card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
+        wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())
         assert not [entry for entry in driver.get_log("browser")
                     if entry["level"] == "SEVERE" and "favicon.ico" not in entry["message"]]
     except Exception:

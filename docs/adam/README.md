@@ -4,9 +4,9 @@ Assistente funcional nativo do AppGenesis. O motor determina intenções por reg
 
 ## Utilização
 
-1. Abrir o painel do AppGenesis com uma conta administradora da entidade. O botão Adam aparece no canto inferior direito.
-2. Abrir Administração do Adam para ativá-lo nessa entidade. A execução de configurações e a monitorização preventiva são opções independentes.
-3. Escolher uma capacidade ou escrever um pedido conhecido, por exemplo «Quero criar um departamento».
+1. Abrir Administrativo → Adam com uma conta administradora da entidade.
+2. Ativar o assistente nessa entidade. A execução de configurações e a monitorização preventiva são opções independentes. Depois de guardar, o botão Adam aparece no canto inferior direito.
+3. Escrever um pedido conhecido, por exemplo «Quero criar um departamento», ou abrir Ações para pesquisar as capacidades disponíveis.
 4. Preencher os dados solicitados. Uma referência ambígua apresenta opções. Os nomes de utilizadores incluem o ID local da entidade.
 5. Rever as evidências do diagnóstico ou o plano de configuração. Em operações de escrita, confirmar explicitamente. A associação de departamentos pode alterar as permissões efetivas do colaborador.
 6. Consultar o histórico recente. Pode cancelar ou recomeçar uma conversa.
@@ -15,7 +15,7 @@ A capacidade `knowledge.explain` apresenta orientações e ligações às capaci
 
 ## Administração
 
-A permissão administrativa de edição permite ativar o Adam e configurar execução e monitorização. Um utilizador comum pode utilizar a ajuda e verificar os seus menus se existir um menu ativo com chave técnica `adam` e o perfil conceder Exibir. As capacidades individuais continuam a exigir as permissões funcionais.
+A permissão administrativa de edição dá acesso à aba Administrativo → Adam, onde é possível ativar o assistente e configurar execução e monitorização. Um utilizador comum pode utilizar a ajuda e verificar os seus menus se existir um menu ativo com chave técnica `adam` e o perfil conceder Exibir. As capacidades individuais continuam a exigir as permissões funcionais.
 
 A ativação e o histórico são guardados no armazenamento por entidade existente (`entity_menu_data`) sob a chave de menu `adam`. Não há nova tabela ou migration. Desativar a opção de execução invalida novos planos e bloqueia a confirmação de planos anteriores. A confirmação expira após dez minutos.
 

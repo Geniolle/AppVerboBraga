@@ -4,13 +4,18 @@
   if (!root) return;
   const panel = root.querySelector(".adam-panel");
   const toggle = root.querySelector(".adam-toggle");
-  const form = root.querySelector("form");
+  const form = root.querySelector(".adam-compose");
   const message = root.querySelector(".adam-message");
   const capabilities = root.querySelector(".adam-capabilities");
+  const picker = root.querySelector(".adam-picker");
+  const search = root.querySelector(".adam-search");
+  const thread = root.querySelector(".adam-thread");
   const log = root.querySelector(".adam-log");
   const options = root.querySelector(".adam-options");
   const fields = root.querySelector(".adam-fields");
-  const settings = root.querySelector(".adam-settings");
+  const settingsCard = document.getElementById("adam-settings-card");
+  const settings = settingsCard?.querySelector(".adam-settings");
+  const settingsStatus = settings?.querySelector(".adam-settings-status");
   const statusLabel = root.querySelector(".adam-status");
   let session = null;
   let activeCapability = "";
@@ -35,7 +40,7 @@
     row.className = "adam-entry adam-" + kind;
     row.textContent = text;
     log.append(row);
-    log.scrollTop = log.scrollHeight;
+    thread.scrollTop = thread.scrollHeight;
   }
 
   function button(label, action) {
@@ -46,39 +51,42 @@
     return element;
   }
 
-  function renderStatus() {
-    root.hidden = !(session.available || session.can_administer);
-    for (const element of root.querySelectorAll("[data-adam-text]")) {
-      element.textContent = txt(element.dataset.adamText, element.textContent);
+  function translate(element) {
+    for (const item of element.querySelectorAll("[data-adam-text]")) {
+      item.textContent = txt(item.dataset.adamText, item.textContent);
     }
-    toggle.setAttribute("aria-label", txt("open", "Abrir Adam"));
-    root.querySelector(".adam-close").setAttribute("aria-label", txt("close", "Fechar Adam"));
-    form.hidden = !session.available;
-    capabilities.hidden = !session.available;
-    settings.hidden = !session.can_administer;
-    for (const name of ["enabled", "execution", "preventive"]) {
-      settings.querySelector("[name=" + name + "]").checked = Boolean(session.settings[name]);
-    }
+  }
+
+  function renderCapabilities() {
     capabilities.replaceChildren();
+    const normalize = value => String(value).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+    const query = normalize(search.value.trim());
     const pageMenu = new URLSearchParams(location.search).get("menu");
     const relevant = cap => cap.permission?.menu === pageMenu || (pageMenu && cap.fields.includes("menu"));
     const ordered = [...session.capabilities].sort((a,b) => Number(Boolean(relevant(b))) - Number(Boolean(relevant(a))));
-    for (const cap of ordered.slice(0, 4)) {
+    for (const cap of ordered.filter(item => normalize(item.label).includes(query))) {
       capabilities.append(button(cap.label, () => selectCapability(cap)));
     }
-    if (ordered.length > 4) {
-      const more = document.createElement("details");
-      more.className = "adam-more";
-      const title = document.createElement("summary");
-      title.textContent = txt("all_capabilities", "Todas as capacidades") + " (" + ordered.length + ")";
-      more.append(title);
-      const grid = document.createElement("div");
-      for (const cap of ordered.slice(4)) {
-        grid.append(button(cap.label, () => { more.open = false; selectCapability(cap); }));
-      }
-      more.append(grid);
-      capabilities.append(more);
+    if (!capabilities.childElementCount) {
+      capabilities.textContent = txt("no_actions", "Nenhuma ação encontrada.");
     }
+  }
+
+  function showPicker() {
+    picker.open = true;
+    search.value = "";
+    renderCapabilities();
+    search.focus();
+  }
+
+  function renderStatus() {
+    root.hidden = !session.available;
+    translate(root);
+    toggle.setAttribute("aria-label", txt("open", "Abrir Adam"));
+    root.querySelector(".adam-close").setAttribute("aria-label", txt("close", "Fechar Adam"));
+    message.placeholder = txt("prompt", "O que pretende fazer?");
+    search.placeholder = txt("search_actions", "Pesquisar ação");
+    renderCapabilities();
     statusLabel.textContent = session.available ? txt("available", "Disponível") : txt("disabled", "Desativado");
     const historyPanel = root.querySelector(".adam-history");
     historyPanel.hidden = !session.available;
@@ -91,8 +99,18 @@
     }
   }
 
+  function renderSettings() {
+    if (!settings) return;
+    translate(settingsCard);
+    settings.querySelector("fieldset").disabled = !session.can_administer;
+    for (const name of ["enabled", "execution", "preventive"]) {
+      settings.querySelector("[name=" + name + "]").checked = Boolean(session.settings?.[name]);
+    }
+  }
+
   function selectCapability(cap) {
     if (busy || pending) return;
+    picker.open = false;
     activeCapability = cap.key;
     fields.replaceChildren();
     message.value = cap.label;
@@ -147,7 +165,11 @@
     }
     options.replaceChildren();
     const available = response.capabilities || [];
-    for (const cap of available) options.append(button(cap.label, () => selectCapability(cap)));
+    if (available.length > 4) {
+      options.append(button(txt("browse_actions", "Ver ações disponíveis"), showPicker));
+    } else {
+      for (const cap of available) options.append(button(cap.label, () => selectCapability(cap)));
+    }
     if (response.fields && response.capability) {
       const cap = session.capabilities.find(item => item.key === response.capability);
       if (cap) {
@@ -168,7 +190,7 @@
       options.append(button(txt("confirm", "Confirmar"), () => confirm(false)), button(txt("cancel", "Cancelar"), () => confirm(true)));
     }
     statusLabel.textContent = pending ? txt("waiting", "A aguardar confirmação") : ["ERRO", "ERRO_TECNICO", "RESULTADO_DESCONHECIDO"].includes(response.state) ? txt("error", "Erro") : txt("available", "Disponível");
-    log.scrollTop = log.scrollHeight;
+    thread.scrollTop = thread.scrollHeight;
   }
 
   async function perform(task) {
@@ -214,14 +236,45 @@
     fields.replaceChildren();
     options.replaceChildren();
     log.replaceChildren();
+    picker.open = false;
+    root.querySelector(".adam-history").open = false;
+    message.focus();
   });
-  root.querySelector(".adam-save").addEventListener("click", () => perform(async () => {
-    const next = Object.fromEntries(["enabled","execution","preventive"].map(name =>
-      [name, settings.querySelector("[name=" + name + "]").checked]));
-    display(await api("settings", next));
-    session = await api("status");
-    renderStatus();
-  }));
+  search.addEventListener("input", renderCapabilities);
+  const historyPanel = root.querySelector(".adam-history");
+  for (const detail of [picker, historyPanel]) {
+    detail.addEventListener("toggle", () => {
+      if (detail.open) {
+        (detail === picker ? historyPanel : picker).open = false;
+      }
+    });
+  }
+
+  if (settings) {
+    settings.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!session?.can_administer || settings.querySelector("fieldset").disabled) return;
+      const fieldset = settings.querySelector("fieldset");
+      const next = Object.fromEntries(["enabled","execution","preventive"].map(name =>
+        [name, settings.querySelector("[name=" + name + "]").checked]));
+      fieldset.disabled = true;
+      settingsStatus.textContent = txt("executing", "A executar");
+      settingsStatus.dataset.error = "false";
+      try {
+        const response = await api("settings", next);
+        session = await api("status");
+        renderStatus();
+        renderSettings();
+        settingsStatus.textContent = response.message;
+        settingsStatus.dataset.error = String(response.state !== "VALIDADO");
+        if (response.state === "VALIDADO" && session.settings.preventive) runPreventive();
+      } catch (error) {
+        settingsStatus.textContent = error.message || txt("error", "Erro");
+        settingsStatus.dataset.error = "true";
+        fieldset.disabled = false;
+      }
+    });
+  }
   function open(value) {
     panel.hidden = !value;
     toggle.setAttribute("aria-expanded", String(value));
@@ -234,14 +287,24 @@
     if (event.key === "Escape" && !panel.hidden) open(false);
   });
 
-  api("status").then(data => {
-    session = data;
-    renderStatus();
-    if (session.available && session.capabilities.some(c => c.key === "configuration.check")) {
+  function runPreventive() {
+    if (session.available && session.settings?.preventive && session.capabilities.some(c => c.key === "configuration.check")) {
       api("preventive", {}).then(response => {
         if (response.state === "INCONCLUSIVO" || response.state === "CONFIGURACAO_INCOMPLETA") display(response);
       }).catch(() => {});
     }
+  }
 
-  }).catch(() => {root.hidden = true;});
+  api("status").then(data => {
+    session = data;
+    renderStatus();
+    renderSettings();
+    runPreventive();
+  }).catch(() => {
+    root.hidden = true;
+    if (settingsStatus) {
+      settingsStatus.textContent = "Não foi possível consultar a configuração do Adam.";
+      settingsStatus.dataset.error = "true";
+    }
+  });
 })();

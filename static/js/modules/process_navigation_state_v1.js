@@ -104,6 +104,9 @@
     if (cleanTab === "transportes") {
       return "#transportes-card";
     }
+    if (cleanTab === "adam") {
+      return "#adam-settings-card";
+    }
     if (cleanTab === "casos") {
       return "#suporte-card";
     }
