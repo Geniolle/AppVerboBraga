@@ -156,3 +156,12 @@ def test_legado_gere_departamentos_sem_ser_lider():
     body = src.split("def _can_manage_departments_v1", 1)[1].split("\ndef ", 1)[0]
     assert '"legado"' in body
     assert "is_admin_user" in body
+
+def test_adam_additive_assignment_preserves_other_memberships(db):
+    dm.replace_member_departments(db, entity_id=1, entity_member_id=98,
+        pairs=[("Crianças", "Colaborador")], actor_entity_member_id=None, can_manage_all=True)
+    dm.replace_member_departments(db, entity_id=1, entity_member_id=98,
+        pairs=[("Louvor", "Colaborador")], actor_entity_member_id=None, can_manage_all=True,
+        mode="add")
+    assert dm.list_member_departments(db, entity_id=1, entity_member_id=98) == [
+        ("Crianças", "Colaborador"), ("Louvor", "Colaborador")]

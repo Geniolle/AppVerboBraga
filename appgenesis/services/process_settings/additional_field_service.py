@@ -432,6 +432,7 @@ def update_sidebar_menu_additional_fields_v4(
     session: Session,
     menu_key: str,
     fields: list[dict[str, Any]],
+    *, commit: bool = True,
 ) -> tuple[bool, str]:
     # APPGENESIS_PROCESS_CREATE_EDIT_FLOW_V4_ADDITIONAL_FIELDS_SAVE_START
     clean_menu_key = _resolve_legacy_menu_alias(menu_key)
@@ -500,7 +501,8 @@ def update_sidebar_menu_additional_fields_v4(
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
-    session.commit()
+    if commit:
+        session.commit()
 
     return True, ""
     # APPGENESIS_PROCESS_CREATE_EDIT_FLOW_V4_ADDITIONAL_FIELDS_SAVE_END

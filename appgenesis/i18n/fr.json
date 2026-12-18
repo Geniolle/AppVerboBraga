@@ -92,5 +92,28 @@
       "pending": "en attente",
       "blocked": "bloqué"
     }
+  },
+  "adam": {
+    "open": "Ouvrir Adam",
+    "close": "Fermer",
+    "available": "Disponible",
+    "disabled": "Désactivé",
+    "analyzing": "Analyse",
+    "executing": "Exécution",
+    "waiting": "En attente de confirmation",
+    "error": "Erreur",
+    "send": "Envoyer",
+    "reset": "Nouvelle conversation",
+    "prompt": "Que souhaitez-vous faire ?",
+    "admin": "Administration d’Adam",
+    "enabled": "Activer pour cette entité",
+    "execution": "Autoriser les changements de configuration",
+    "preventive": "Surveillance préventive",
+    "save": "Enregistrer",
+    "confirm": "Confirmer",
+    "cancel": "Annuler",
+    "evidence": "Éléments probants",
+    "history": "Historique récent",
+    "all_capabilities": "Toutes les capacités"
   }
 }

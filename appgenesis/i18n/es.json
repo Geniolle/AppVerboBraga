@@ -92,5 +92,28 @@
       "pending": "pendiente",
       "blocked": "bloqueada"
     }
+  },
+  "adam": {
+    "open": "Abrir Adam",
+    "close": "Cerrar",
+    "available": "Disponible",
+    "disabled": "Desactivado",
+    "analyzing": "Analizando",
+    "executing": "Ejecutando",
+    "waiting": "Esperando confirmación",
+    "error": "Error",
+    "send": "Enviar",
+    "reset": "Nueva conversación",
+    "prompt": "¿Qué desea hacer?",
+    "admin": "Administración de Adam",
+    "enabled": "Activar en esta entidad",
+    "execution": "Permitir cambios de configuración",
+    "preventive": "Monitorización preventiva",
+    "save": "Guardar",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "evidence": "Evidencias",
+    "history": "Historial reciente",
+    "all_capabilities": "Todas las capacidades"
   }
 }

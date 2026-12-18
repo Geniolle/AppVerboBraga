@@ -861,6 +861,7 @@ def update_sidebar_menu_process_lists(
     raw_lists: Any,
     raw_columns: Any = None,
     active_entity_id: int | None = None,
+    *, commit: bool = True,
 ) -> tuple[bool, str]:
     clean_menu_key = _resolve_legacy_menu_alias(menu_key)
 
@@ -1026,7 +1027,8 @@ def update_sidebar_menu_process_lists(
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
-    session.commit()
+    if commit:
+        session.commit()
     return True, ""
 
 
@@ -1135,6 +1137,7 @@ def create_sidebar_menu_setting(
     menu_label: str,
     visibility_scope_mode: str = "all",
     dynamic_values: dict[str, str] | None = None,
+    *, commit: bool = True,
 ) -> tuple[bool, str, str]:
     ####################################################################################
     # (1) NORMALIZAR NOME E CHAVE DA PASTA
@@ -1326,7 +1329,8 @@ def create_sidebar_menu_setting(
                 },
             )
 
-        session.commit()
+        if commit:
+            session.commit()
         return True, "", existing_menu_key
 
     ####################################################################################
@@ -1376,7 +1380,8 @@ def create_sidebar_menu_setting(
             },
         )
 
-    session.commit()
+    if commit:
+        session.commit()
 
     return True, "", clean_menu_key
 

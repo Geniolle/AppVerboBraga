@@ -1,0 +1,153 @@
+"""Conversação, planos persistidos, confirmação única e histórico limitado."""
+import hashlib
+import json
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from fastapi import HTTPException
+from sqlalchemy import select
+from appgenesis.models import Entity
+from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
+from .catalog import REGISTRY, identify
+from .context import can_administer, can_use, permitted
+from .diagnostics import diagnose, result
+from .execution import prepare, execute
+
+
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def describe(session, ctx):
+    return [{"key": c.key, "label": c.label, "fields": list(c.inputs), "writes": c.writes,
+             "version": c.version, "permission": {"menu": c.menu, "action": c.action},
+             "confirmation": c.writes, "audit": "actor_entity", "output": ["state", "message", "evidence"]}
+            for c in REGISTRY.values() if permitted(session, ctx, c)]
+
+
+def _lock(session, ctx):
+    session.execute(select(Entity.id).where(Entity.id == ctx.entity_id).with_for_update()).scalar_one()
+
+
+def _history(session, ctx):
+    data = get_entity_menu_data(session, ctx.entity_id, "adam", f"actor_{ctx.user_id}", {})
+    return data if isinstance(data, dict) else {}
+
+
+def _save(session, ctx, data):
+    set_entity_menu_data(session, ctx.entity_id, "adam", f"actor_{ctx.user_id}", data)
+
+
+def _log(data, capability, response, operation=None, plan_digest=None):
+    records = list(data.get("history") or [])
+    records.append({"time": datetime.now(timezone.utc).isoformat(), "capability": capability,
+                    "operation": _digest(operation)[:20] if operation else None, "plan_digest": plan_digest, "state": response["state"]})
+    data["history"] = records[-100:]
+
+
+def configure(session, ctx, settings):
+    if not can_administer(session, ctx):
+        raise HTTPException(403, "Sem autorização para configurar Adam.")
+    _lock(session, ctx)
+    set_entity_menu_data(session, ctx.entity_id, "adam", "settings", settings)
+    response = result("Configuração do Adam atualizada.")
+    data = _history(session, ctx)
+    _log(data, "adam.settings", response)
+    _save(session, ctx, data)
+    return response
+
+
+def status(session, ctx):
+    enabled = can_use(session, ctx)
+    admin = can_administer(session, ctx)
+    return {"available": enabled, "can_administer": admin, "settings": ctx.settings if admin else {},
+            "capabilities": describe(session, ctx) if enabled else [],
+            "history": (_history(session, ctx).get("history") or []) if enabled else []}
+
+
+def converse(session, ctx, message, capability_key, params):
+    if not can_use(session, ctx):
+        raise HTTPException(403, "Adam indisponível.")
+    if capability_key is None:
+        matches = [c for c in identify(message) if permitted(session, ctx, c)]
+        if len(matches) != 1:
+            return result("Escolha uma capacidade disponível.", state="INCONCLUSIVO", capabilities=describe(session, ctx))
+        capability_key = matches[0].key
+    capability = REGISTRY.get(capability_key)
+    if capability is None or not permitted(session, ctx, capability):
+        raise HTTPException(403, "Capacidade indisponível ou sem autorização.")
+    if set(params) - set(capability.inputs):
+        raise HTTPException(422, "Parâmetros desconhecidos.")
+    missing = [field for field in capability.inputs if not params.get(field, "").strip()]
+    if missing:
+        return result("Indique os dados necessários.", state="INCONCLUSIVO", capability=capability.key, fields=missing)
+    _lock(session, ctx)
+    data = _history(session, ctx)
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=1)
+    if sum(datetime.fromisoformat(record["time"]) > cutoff for record in data.get("history", [])) >= 60:
+        return result("Limite temporário de pedidos atingido. Aguarde um minuto.", state="BLOQUEADO")
+    if data.get("plan") and datetime.fromisoformat(data["plan"]["expires"]) <= datetime.now(timezone.utc):
+        data.pop("plan")
+    if capability.writes:
+        response = prepare(session, ctx, capability.key, params)
+        if response["state"] == "AGUARDANDO_CONFIRMACAO":
+            nonce = secrets.token_urlsafe(24)
+            normalized_params = response.pop("normalized_params", params)
+            data["plan"] = {"id": nonce, "key": capability.key, "params": normalized_params,
+                            "digest": _digest(response), "expires": (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()}
+            response["confirmation"] = nonce
+            response.pop("fingerprint")
+            response.pop("payload")
+    else:
+        response = diagnose(session, ctx, capability.key, params)
+    _log(data, capability.key, response)
+    _save(session, ctx, data)
+    return response
+
+
+def preventive(session, ctx):
+    capability = REGISTRY["configuration.check"]
+    if not ctx.settings.get("preventive") or not permitted(session, ctx, capability):
+        return result("Monitorização desativada.", state="INDISPONIVEL")
+    _lock(session, ctx)
+    data = _history(session, ctx)
+    now = datetime.now(timezone.utc)
+    last = data.get("preventive", {})
+    if last.get("time") and now - datetime.fromisoformat(last["time"]) < timedelta(minutes=30):
+        return result("Verificação recente.", state="SEM_ALTERACAO")
+    response = diagnose(session, ctx, capability.key, {})
+    digest = _digest(response)
+    data["preventive"] = {"time": now.isoformat(), "digest": digest}
+    if last.get("digest") == digest:
+        response = result("Sem alterações desde a última verificação.", state="SEM_ALTERACAO")
+    else:
+        _log(data, capability.key, response)
+    _save(session, ctx, data)
+    return response
+
+
+def confirm(session, ctx, nonce, cancel=False):
+    if not can_use(session, ctx):
+        raise HTTPException(403, "Adam indisponível.")
+    _lock(session, ctx)
+    data = _history(session, ctx)
+    plan = data.pop("plan", None)
+    if not plan or not secrets.compare_digest(plan["id"], nonce):
+        return result("Confirmação inválida ou já utilizada.", state="BLOQUEADO")
+    capability = REGISTRY.get(plan["key"])
+    if cancel:
+        response = result("Operação cancelada.", state="CANCELADO")
+    elif not capability or not permitted(session, ctx, capability):
+        response = result("Permissões alteradas. Operação bloqueada.", state="SEM_PERMISSAO")
+    elif datetime.fromisoformat(plan["expires"]) <= datetime.now(timezone.utc):
+        response = result("A confirmação expirou.", state="BLOQUEADO")
+    else:
+        fresh = prepare(session, ctx, capability.key, plan["params"])
+        fresh.pop("normalized_params", None)
+        if _digest(fresh) != plan["digest"]:
+            response = result("A configuração mudou. Prepare uma nova simulação.", state="BLOQUEADO")
+        else:
+            response = execute(session, ctx, capability.key, fresh["payload"])
+    _log(data, plan["key"], response, nonce, plan["digest"])
+    _save(session, ctx, data)
+    return response

@@ -51,6 +51,15 @@ CONFIG_TABLES_V1: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 # Dados de autorizacao (utilizadores e perfis de cada ambiente): nao viajam nem precisam de request.
 UNTRACKED_MENU_DATA_KEYS_V1 = frozenset({"authorization_functions", "authorization_profile_fields"})
+
+
+def is_adam_local_menu_data_v1(menu_key: Any) -> bool:
+    """Configuração, planos e auditoria Adam pertencem exclusivamente ao ambiente atual."""
+    return str(menu_key or "").strip().lower() == "adam"
+
+
+def is_untracked_menu_data_v1(menu_key: Any, data_key: Any) -> bool:
+    return is_adam_local_menu_data_v1(menu_key) or str(data_key or '') in UNTRACKED_MENU_DATA_KEYS_V1
 # Colunas de carimbo: mudam sozinhas em qualquer upsert e nao contam como alteracao.
 _IGNORED_COLUMNS_V1 = {"created_at", "updated_at"}
 
@@ -337,7 +346,7 @@ def take_config_snapshot(session: Session) -> Snapshot:
             continue
         rows: dict[tuple, dict[str, Any]] = {}
         for row in session.execute(select(table)).mappings():
-            if table_name == "entity_menu_data" and row["data_key"] in UNTRACKED_MENU_DATA_KEYS_V1:
+            if table_name == "entity_menu_data" and is_untracked_menu_data_v1(row["menu_key"],row["data_key"]):
                 continue
             rows[tuple(row[column] for column in pk_columns)] = dict(row)
         snapshot[table_name] = rows

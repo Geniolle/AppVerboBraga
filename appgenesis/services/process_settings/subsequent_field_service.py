@@ -211,6 +211,7 @@ def update_sidebar_menu_subsequent_fields(
     session: Session,
     menu_key: str,
     raw_fields: Any,
+    *, commit: bool = True,
 ) -> tuple[bool, str]:
     """Atualiza os campos subsequentes de um menu."""
     clean_menu_key = _resolve_legacy_menu_alias(menu_key)
@@ -263,6 +264,7 @@ def update_sidebar_menu_subsequent_fields(
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
-    session.commit()
+    if commit:
+        session.commit()
 
     return True, ""
