@@ -2,6 +2,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import shutil
 from pathlib import Path
 from threading import Thread
 
@@ -19,9 +20,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.mark.parametrize("size", [(1360, 900), (390, 844)])
 def test_widget_confirmation_and_cancel(size):
-    binary = os.getenv("ADAM_BROWSER_BIN")
-    driver_binary = os.getenv("ADAM_DRIVER_BIN")
-    if not binary or not driver_binary:
+    binary = os.getenv("ADAM_BROWSER_BIN") or shutil.which("google-chrome") or shutil.which("chromium")
+    driver_binary = os.getenv("ADAM_DRIVER_BIN") or shutil.which("chromedriver")
+    if not os.getenv("CI") and (not binary or not driver_binary):
         pytest.skip("Indicar Chromium e ChromeDriver locais para validação de interface.")
     environment = Environment(loader=FileSystemLoader(ROOT / "templates"), autoescape=True)
     widget = environment.get_template("adam/widget.html").render(asset_version="test")
@@ -82,7 +83,8 @@ def test_widget_confirmation_and_cancel(size):
     thread = Thread(target=http.serve_forever, daemon=True)
     thread.start()
     settings = webdriver.ChromeOptions()
-    settings.binary_location = binary
+    if binary:
+        settings.binary_location = binary
     settings.add_argument("--headless=new")
     settings.add_argument("--window-size=%d,%d" % size)
     if size[0] < 500:
@@ -92,13 +94,15 @@ def test_widget_confirmation_and_cancel(size):
     settings.set_capability("goog:loggingPrefs", {"browser":"ALL"})
     driver = None
     try:
-        driver = webdriver.Chrome(service=Service(driver_binary), options=settings)
+        service = Service(driver_binary) if driver_binary else Service()
+        driver = webdriver.Chrome(service=service, options=settings)
         driver.set_window_size(*size)
         driver.get(f"http://127.0.0.1:{http.server_port}")
         wait = WebDriverWait(driver, 30)
         wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())
         driver.find_element(By.CSS_SELECTOR, ".adam-toggle").click()
         wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-panel").is_displayed())
+        assert driver.execute_script("const p=document.querySelector(\".adam-panel\");const r=p.getBoundingClientRect();const mobile=innerWidth<601;return r.width <= (mobile ? innerWidth-23 : 420) && r.height <= (mobile ? 700 : 620) && getComputedStyle(document.querySelector(\".adam-thread\")).overflowY === \"auto\" && getComputedStyle(document.querySelector(\".adam-thread\")).scrollbarWidth === \"none\"")
         assert not driver.find_elements(By.CSS_SELECTOR, "#adam-widget .adam-settings")
         assert driver.find_element(By.CSS_SELECTOR, "#adam-settings-card .adam-settings").is_displayed()
         assert driver.find_element(By.CSS_SELECTOR, ".adam-message").is_displayed()
