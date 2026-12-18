@@ -11,14 +11,13 @@
   const search = root.querySelector(".adam-search");
   const thread = root.querySelector(".adam-thread");
   const log = root.querySelector(".adam-log");
-  const options = root.querySelector(".adam-options");
-  const fields = root.querySelector(".adam-fields");
   const settingsCard = document.getElementById("adam-settings-card");
   const settings = settingsCard?.querySelector(".adam-settings");
   const settingsStatus = settings?.querySelector(".adam-settings-status");
   const statusLabel = root.querySelector(".adam-status");
   let session = null;
   let activeCapability = "";
+  let activeFields = null;
   let pending = "";
   let busy = false;
   const txt = (key, fallback) => session?.strings?.[key] || fallback;
@@ -36,11 +35,15 @@
   }
 
   function add(text, kind) {
+    const turn = document.createElement("article");
+    turn.className = "adam-turn " + (kind === "user" ? "adam-user-turn" : "adam-assistant-turn");
     const row = document.createElement("p");
     row.className = "adam-entry adam-" + kind;
     row.textContent = text;
-    log.append(row);
+    turn.append(row);
+    log.append(turn);
     thread.scrollTop = thread.scrollHeight;
+    return turn;
   }
 
   function button(label, action) {
@@ -108,11 +111,12 @@
     }
   }
 
-  function selectCapability(cap) {
+  function selectCapability(cap, turn = null) {
     if (busy || pending) return;
     picker.open = false;
     activeCapability = cap.key;
-    fields.replaceChildren();
+    activeFields = document.createElement("div");
+    activeFields.className = "adam-fields";
     message.value = cap.label;
     for (const field of cap.fields) {
       const label = document.createElement("label");
@@ -124,15 +128,19 @@
       input.required = true;
       if (field === "menu") input.value = new URLSearchParams(location.search).get("menu") || "";
       label.append(input);
-      fields.append(label);
+      activeFields.append(label);
     }
-    const first = fields.querySelector("input");
-    if (first) first.focus();
+    const first = activeFields.querySelector("input");
+    if (first) {
+      const prompt = turn || add(txt("complete_fields", "Preencha os dados para") + " " + cap.label + ".", "answer");
+      prompt.append(activeFields);
+      first.focus();
+    }
     else form.requestSubmit();
   }
 
   function display(response) {
-    add(response.message, response.state === "VALIDADO" || response.state === "CONCLUIDO" ? "success" : "answer");
+    const turn = add(response.message, response.state === "VALIDADO" || response.state === "CONCLUIDO" ? "success" : "answer");
     if (response.evidence && response.evidence.length) {
       const detail = document.createElement("details");
       detail.open = response.state === "AGUARDANDO_CONFIRMACAO";
@@ -161,25 +169,24 @@
         container.append(row);
       }
       detail.append(container);
-      log.append(detail);
+      turn.append(detail);
     }
-    options.replaceChildren();
+    const options = document.createElement("div");
+    options.className = "adam-options";
+    turn.append(options);
     const available = response.capabilities || [];
-    if (available.length > 4) {
-      options.append(button(txt("browse_actions", "Ver ações disponíveis"), showPicker));
-    } else {
-      for (const cap of available) options.append(button(cap.label, () => selectCapability(cap)));
-    }
+    for (const cap of available.slice(0, 6)) options.append(button(cap.label, () => selectCapability(cap, turn)));
+    if (available.length > 6) options.append(button(txt("browse_actions", "Ver ações disponíveis"), showPicker));
     if (response.fields && response.capability) {
       const cap = session.capabilities.find(item => item.key === response.capability);
       if (cap) {
         busy = false;
-        selectCapability(cap);
+        selectCapability(cap, turn);
       }
     }
     if (response.options) {
       for (const choice of response.options) options.append(button(choice, () => {
-        const inputs = Array.from(fields.querySelectorAll("input"));
+        const inputs = Array.from(activeFields?.querySelectorAll("input") || []);
         const input = inputs.find(element => element.name === response.option_field) || (inputs.length === 1 ? inputs[0] : null);
         if (input) {input.value = choice; input.focus();}
         else add("Seleção: " + choice, "answer");
@@ -217,25 +224,36 @@
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (pending) { add("Confirme ou cancele a operação pendente.", "answer"); return; }
-    const params = Object.fromEntries(new FormData(fields.closest("form")));
-    delete params.message;
+    const inputs = Array.from(activeFields?.querySelectorAll("input") || []);
+    const missing = inputs.find(input => input.required && !input.value.trim());
+    if (missing) {missing.focus(); return;}
+    const params = Object.fromEntries(inputs.map(input => [input.name, input.value]));
     const text = message.value.trim();
     if (!text && !activeCapability) return;
+    const capability = activeCapability || null;
     perform(async () => {
       add(text, "user");
-      display(await api("ask", {message:text, capability:activeCapability || null, params}));
+      message.value = "";
+      activeCapability = "";
+      activeFields = null;
+      display(await api("ask", {message:text, capability, params}));
     });
   });
   message.addEventListener("input", () => {
-    if (activeCapability && !pending) {activeCapability = ""; fields.replaceChildren();}
+    if (activeCapability && !pending) {activeCapability = ""; activeFields?.remove(); activeFields = null;}
   });
   root.querySelector(".adam-reset").addEventListener("click", () => {
     if (pending) {confirm(true); return;}
     activeCapability = "";
+    activeFields = null;
     message.value = "";
-    fields.replaceChildren();
-    options.replaceChildren();
-    log.replaceChildren();
+    const welcome = document.createElement("article");
+    welcome.className = "adam-turn adam-assistant-turn adam-welcome";
+    const greeting = document.createElement("p");
+    greeting.className = "adam-entry adam-answer";
+    greeting.textContent = txt("welcome", "Olá! Em que posso ajudar?");
+    welcome.append(greeting);
+    log.replaceChildren(welcome);
     picker.open = false;
     root.querySelector(".adam-history").open = false;
     message.focus();
@@ -277,6 +295,8 @@
   }
   function open(value) {
     panel.hidden = !value;
+    root.classList.toggle("is-open", value);
+    document.body.classList.toggle("adam-chat-open", value);
     toggle.setAttribute("aria-expanded", String(value));
     if (value) root.querySelector(".adam-close").focus();
     else toggle.focus();

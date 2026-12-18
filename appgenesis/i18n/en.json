@@ -105,6 +105,8 @@
     "send": "Send",
     "reset": "New conversation",
     "prompt": "What would you like to do?",
+    "welcome": "Hello! How can I help?",
+    "complete_fields": "Enter the details for",
     "admin": "Adam administration",
     "enabled": "Enable for this entity",
     "execution": "Allow configuration changes",
