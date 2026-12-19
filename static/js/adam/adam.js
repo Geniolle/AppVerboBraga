@@ -18,6 +18,7 @@
   let session = null;
   let activeCapability = "";
   let activeFields = null;
+  let conversationDepartment = "";
   let activeUserTurn = null;
   let loadingCapability = false;
   let pending = "";
@@ -240,6 +241,9 @@
         if (!members.length) placeholder.textContent = "Nenhum colaborador com vínculo neste departamento";
       };
       departmentSelect.addEventListener("change", () => fillMembers().catch(error => add(error.message || "Não foi possível carregar os colaboradores.", "error")));
+      if (conversationDepartment && [...departmentSelect.options].some(option => option.value === conversationDepartment)) {
+        departmentSelect.value = conversationDepartment;
+      }
       fillMembers();
     }
     const first = activeFields.querySelector("input[name], select[name]");
@@ -252,6 +256,8 @@
   }
 
   function display(response) {
+    const contextRow = (response.evidence || []).find(item => item && item.department);
+    if (contextRow) conversationDepartment = contextRow.department;
     const turn = add(response.message, response.state === "VALIDADO" || response.state === "CONCLUIDO" ? "success" : "answer");
     if (response.evidence && response.evidence.length) {
       const container = document.createElement("div");
@@ -368,6 +374,7 @@
     activeCapability = "";
     activeFields = null;
     activeUserTurn = null;
+    conversationDepartment = "";
     message.value = "";
     const welcome = document.createElement("article");
     welcome.className = "adam-turn adam-assistant-turn adam-welcome";

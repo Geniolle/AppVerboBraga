@@ -75,7 +75,8 @@ def prepare_department_delete(session, ctx, params):
         EntityDepartmentMembership.department_id == int(row["key"]),
     ).limit(1))
     if in_use is not None:
-        return result("Departamento em uso por membros; não pode ser eliminado. Retire primeiro os vínculos.", state="BLOQUEADO")
+        return result("Departamento em uso por membros; não pode ser eliminado. Retire primeiro os vínculos.",
+                      [{"department": row["label"]}], "BLOQUEADO")
     return result("Será eliminado o departamento. Esta ação não pode ser desfeita.",
                   [{"department":row["label"]}], "AGUARDANDO_CONFIRMACAO",
                   payload={"label":row["label"]}, edit_key=row["key"], fingerprint={"department":row})

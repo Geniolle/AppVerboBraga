@@ -620,3 +620,4 @@ def test_department_memberships_lists_active_links_and_marks_blocked_delete(db, 
     blocked = service.converse(db, actor, "", "department.delete", {"department": "Louvor"})
     assert blocked["state"] == "BLOQUEADO"
     assert "Retire primeiro os vínculos" in blocked["message"]
+    assert blocked["evidence"] == [{"department": "Louvor"}]
