@@ -271,6 +271,31 @@ if (document.readyState === "loading") {
     });
   }
 
+  function positionMultiDropdownPanelV2(panelEl, triggerEl) {
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = window.innerHeight;
+    const panelWidth = Math.min(Math.max(triggerRect.width, 480), viewportWidth - 16);
+
+    panelEl.style.width = `${panelWidth}px`;
+    panelEl.style.left = `${Math.max(8, Math.min(triggerRect.left, viewportWidth - panelWidth - 8))}px`;
+    panelEl.style.maxHeight = `${Math.max(120, viewportHeight - 16)}px`;
+    panelEl.hidden = false;
+
+    const naturalHeight = panelEl.scrollHeight;
+    const availableBelow = Math.max(0, viewportHeight - triggerRect.bottom - 8);
+    const availableAbove = Math.max(0, triggerRect.top - 8);
+
+    if (naturalHeight <= availableBelow || availableBelow >= availableAbove) {
+      panelEl.style.top = `${Math.min(triggerRect.bottom + 4, viewportHeight - 8)}px`;
+      panelEl.style.maxHeight = `${Math.max(120, availableBelow)}px`;
+      return;
+    }
+
+    panelEl.style.maxHeight = `${Math.max(120, availableAbove)}px`;
+    panelEl.style.top = `${Math.max(8, triggerRect.top - Math.min(naturalHeight, availableAbove) - 4)}px`;
+  }
+
   document.addEventListener("click", (event) => {
     const triggerEl = event.target.closest ? event.target.closest("[data-multi-trigger]") : null;
     if (triggerEl) {
@@ -282,10 +307,14 @@ if (document.readyState === "loading") {
       const willOpen = panelEl.hidden;
       closeAllPanels();
       if (willOpen) {
-        const rect = triggerEl.getBoundingClientRect();
-        panelEl.style.top = `${rect.bottom + 4}px`;
-        panelEl.style.left = `${rect.left}px`;
-        panelEl.style.width = `${rect.width}px`;
+        if (panelEl.classList.contains("admin-object-levels-panel-v1")) {
+          positionMultiDropdownPanelV2(panelEl, triggerEl);
+        } else {
+          const rect = triggerEl.getBoundingClientRect();
+          panelEl.style.top = `${rect.bottom + 4}px`;
+          panelEl.style.left = `${rect.left}px`;
+          panelEl.style.width = `${rect.width}px`;
+        }
       }
       panelEl.hidden = !willOpen;
       triggerEl.setAttribute("aria-expanded", String(willOpen));

@@ -877,7 +877,12 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 
 /* Objeto de autorizacao: por campo, Visualizar e Alterar (interruptores lado a lado). */
 .admin-object-levels-panel-v1 {
-  min-width: 480px;
+  min-width: min(480px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: max-content;
 }
 .admin-object-level-head-v1,
@@ -929,6 +934,18 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 .admin-object-levels-panel-v1 .admin-object-level-row-v1 .admin-subprocess-toggle-track-v1 {
   margin: 0;
   flex: 0 0 auto;
+}
+@media (max-width: 520px) {
+  .admin-object-level-head-v1,
+  .admin-object-level-row-v1 {
+    grid-template-columns: minmax(0, 1fr) repeat(3, minmax(48px, 72px));
+    gap: 4px;
+    padding: 6px;
+  }
+  .admin-object-level-name-v1 {
+    overflow-wrap: anywhere;
+    font-size: 12px;
+  }
 }
 .admin-object-level-row-v1 > .admin-object-level-name-v1 {
   justify-self: start;
