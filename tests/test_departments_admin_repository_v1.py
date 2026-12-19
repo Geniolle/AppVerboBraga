@@ -6,6 +6,7 @@ from sqlalchemy.orm import sessionmaker
 
 from appgenesis.admin_subprocesses.repositories.departments_repository import DepartmentsAdminRepository
 from appgenesis.models.department import Department, DepartmentMembership
+from appgenesis.models.entity_scoped import EntityDepartmentMembership
 from appgenesis.admin_subprocesses.registry import DEPARTAMENTOS_ADMIN_CONFIG
 
 
@@ -14,6 +15,7 @@ def session():
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Department.__table__.create(engine)
     DepartmentMembership.__table__.create(engine)
+    EntityDepartmentMembership.__table__.create(engine)
     maker = sessionmaker(bind=engine)
     with maker() as db:
         yield db
@@ -98,3 +100,13 @@ def test_delete_only_inactive_and_same_entity(session):
     assert _repo().delete_row(session, key, {"entity_id": 1}) == (True, "deleted")
     session.commit()
     assert _repo().list_rows(session, {"entity_id": 1}) == []
+
+
+def test_delete_refused_when_entity_membership_uses_department(session):
+    _, _, key = _repo().save_row(session, _payload("Louvor", status="inativo"), context={"entity_id": 1})
+    session.commit()
+    session.add(EntityDepartmentMembership(entity_id=1, id=1, entity_member_id=1, department_id=int(key), role_name="Colaborador"))
+    session.commit()
+    assert _repo().delete_row(session, key, {"entity_id": 1}) == (False, "in_use")
+    session.rollback()
+    assert _repo().list_rows(session, {"entity_id": 1})
