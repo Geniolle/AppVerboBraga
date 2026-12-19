@@ -29,7 +29,10 @@ def test_widget_confirmation_and_cancel(size):
     admin_card = environment.get_template("adam/settings_card.html").render(
         initial_menu="administrativo", initial_menu_target="#adam-settings-card",
     )
-    capabilities = [{"key":"department.create", "label":"Criar departamento", "fields":["name"], "writes":True}]
+    capabilities = [
+        {"key":"department.create", "label":"Criar departamento", "fields":["name"], "writes":True},
+        {"key":"user.diagnose", "label":"Diagnosticar colaborador", "fields":["user"], "writes":False},
+    ]
     capabilities += [{"key":f"test.{index}", "label":f"Consulta {index}", "fields":[], "writes":False}
                      for index in range(38)]
     saved_settings = {"enabled":True, "execution":False, "preventive":False}
@@ -39,6 +42,9 @@ def test_widget_confirmation_and_cancel(size):
             if self.path == "/api/adam/status":
                 self.json({"available":saved_settings["enabled"], "can_administer":True, "settings":saved_settings,
                            "capabilities":capabilities, "history":[]})
+                return
+            if self.path == "/api/adam/collaborators":
+                self.json({"collaborators":[{"id":"12", "label":"Ana Silva (#12)"}]})
                 return
             if self.path.startswith("/static/"):
                 path = ROOT / self.path.split("?")[0].lstrip("/")
@@ -154,6 +160,16 @@ def test_widget_confirmation_and_cancel(size):
         card.find_element(By.NAME, "enabled").click()
         card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
         wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())
+        driver.find_element(By.CSS_SELECTOR, ".adam-toggle").click()
+        driver.find_element(By.CSS_SELECTOR, ".adam-picker summary").click()
+        search = driver.find_element(By.CSS_SELECTOR, ".adam-search")
+        search.send_keys("diagnosticar colaborador")
+        driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").click()
+        collaborator = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-fields select[name=user]"))
+        assert [option.text for option in collaborator.find_elements(By.TAG_NAME, "option")] == [
+            "Escolha um colaborador", "Ana Silva (#12)",
+        ]
+        assert collaborator.find_elements(By.TAG_NAME, "option")[1].get_attribute("value") == "#12"
         assert not [entry for entry in driver.get_log("browser")
                     if entry["level"] == "SEVERE" and "favicon.ico" not in entry["message"]]
     except Exception:

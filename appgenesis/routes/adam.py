@@ -4,8 +4,10 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 
 from appgenesis.db.session import SessionLocal
+from appgenesis.models import EntityMember, EntityUser, MemberEntity, User
 from appgenesis.services.i18n import load_translations, resolve_request_language
 from appgenesis.domains.adam.context import load_context
 from appgenesis.domains.adam import service
@@ -80,6 +82,37 @@ def adam_status(request: Request):
         response = service.status(session, load_context(request, session))
         response["strings"] = load_translations(resolve_request_language(request)).get("adam", {})
         return _response(response)
+
+
+@router.get("/collaborators")
+def adam_collaborators(request: Request):
+    with SessionLocal() as session:
+        ctx = load_context(request, session)
+        current = service.status(session, ctx)
+        if not current["available"] or not any(
+            "user" in capability.get("fields", []) for capability in current["capabilities"]
+        ):
+            raise HTTPException(403, "Lista de colaboradores indisponível.")
+        rows = session.execute(
+            select(EntityUser.id, EntityMember.full_name)
+            .select_from(EntityUser)
+            .join(EntityMember, (EntityMember.entity_id == EntityUser.entity_id) &
+                  (EntityMember.id == EntityUser.member_id))
+            .join(User, User.member_id == EntityMember.legacy_member_id)
+            .join(MemberEntity, (MemberEntity.member_id == User.member_id) &
+                  (MemberEntity.entity_id == EntityUser.entity_id))
+            .where(EntityUser.entity_id == ctx.entity_id,
+                   EntityMember.deleted_at.is_(None),
+                   EntityMember.is_collaborator.is_(True),
+                   MemberEntity.status == "active",
+                   User.system_type == "default")
+            .order_by(EntityMember.full_name, EntityUser.id)
+        ).all()
+        collaborators = [
+            {"id": str(local_id), "label": f"{name.strip()} (#{local_id})"}
+            for local_id, name in rows if str(name or "").strip()
+        ]
+        return _response({"collaborators": collaborators})
 
 
 @router.post("/ask")

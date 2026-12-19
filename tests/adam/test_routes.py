@@ -34,6 +34,60 @@ def test_routes_integrated_in_application():
     assert "/api/adam/ask" in paths and "/api/adam/confirm" in paths
     assert routes.Ask(message="ajuda").capability is None
 
+
+def test_collaborator_options_are_entity_scoped(monkeypatch):
+    import json
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    statements = []
+
+    class Rows:
+        def all(self):
+            return [(17, "Ana Silva"), (19, "Bruno Costa")]
+
+    class Session:
+        def execute(self, statement):
+            statements.append(statement)
+            return Rows()
+
+    monkeypatch.setattr(routes, "SessionLocal", lambda: nullcontext(Session()))
+    monkeypatch.setattr(routes, "load_context", lambda *args: SimpleNamespace(entity_id=1001))
+    monkeypatch.setattr(routes.service, "status", lambda *args: {
+        "available": True, "capabilities": [{"fields": ["user"]}],
+    })
+
+    response = routes.adam_collaborators(None)
+    assert response.headers["Cache-Control"] == "no-store"
+    assert json.loads(response.body) == {"collaborators": [
+        {"id": "17", "label": "Ana Silva (#17)"},
+        {"id": "19", "label": "Bruno Costa (#19)"},
+    ]}
+    statement = str(statements[0])
+    assert "entity_users.entity_id = :entity_id_1" in statement
+    assert 1001 in statements[0].compile().params.values()
+    assert "entity_members.is_collaborator IS true" in statement
+
+
+def test_collaborator_options_require_a_permitted_user_action(monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+
+    class Session:
+        def execute(self, statement):
+            raise AssertionError("A lista não deve ser consultada sem permissão")
+
+    monkeypatch.setattr(routes, "SessionLocal", lambda: nullcontext(Session()))
+    monkeypatch.setattr(routes, "load_context", lambda *args: SimpleNamespace(entity_id=1001))
+    monkeypatch.setattr(routes.service, "status", lambda *args: {
+        "available": True, "capabilities": [{"fields": ["name"]}],
+    })
+
+    with pytest.raises(HTTPException) as caught:
+        routes.adam_collaborators(None)
+    assert caught.value.status_code == 403
+
 def test_unknown_commit_and_technical_error_are_structured(monkeypatch, caplog):
     import json
     from contextlib import nullcontext
