@@ -21,6 +21,7 @@
   let activeUserTurn = null;
   let loadingCapability = false;
   let pending = "";
+  let pendingActions = null;
   let busy = false;
   const txt = (key, fallback) => session?.strings?.[key] || fallback;
   const foldText = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -242,7 +243,10 @@
     }
     if (response.confirmation) {
       pending = response.confirmation;
-      options.append(button(txt("confirm", "Confirmar"), () => confirm(false)), button(txt("cancel", "Cancelar"), () => confirm(true)));
+      pendingActions = document.createElement("div");
+      pendingActions.className = "adam-confirm-actions";
+      pendingActions.append(button(txt("confirm", "Confirmar"), () => confirm(false)), button(txt("cancel", "Cancelar"), () => confirm(true)));
+      turn.append(pendingActions);
     }
     statusLabel.textContent = pending ? txt("waiting", "A aguardar confirmação") : ["ERRO", "ERRO_TECNICO", "RESULTADO_DESCONHECIDO"].includes(response.state) ? txt("error", "Erro") : txt("available", "Disponível");
     thread.scrollTop = thread.scrollHeight;
@@ -259,6 +263,10 @@
   }
 
   function confirm(cancel) {
+    if (!pending) return;
+    // Retira os botões já usados: um segundo clique enviaria confirmação vazia (422).
+    pendingActions?.remove();
+    pendingActions = null;
     perform(async () => {
       statusLabel.textContent = cancel ? txt("analyzing", "A cancelar") : txt("executing", "A executar");
       const response = await api("confirm", {confirmation:pending, cancel});

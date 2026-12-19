@@ -68,7 +68,7 @@
 #adam-widget .adam-evidence-lines { margin: 6px 0 0; overflow-wrap: anywhere; }
 #adam-widget .adam-evidence-lines p { margin: 2px 0; }
 #adam-widget .adam-evidence-lines strong { font-weight: 600; }
-#adam-widget .adam-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 4px; }
+#adam-widget .adam-options, #adam-widget .adam-confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 4px; }
 #adam-widget .adam-options:empty { display: none; }
 #adam-widget .adam-options button { border-radius: 999px; padding: 7px 13px; background: #f7faff; border-color: #c8d8eb; color: #174eaa; }
 #adam-widget .adam-turn .adam-fields { width: min(100%, 680px); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 2px 14px; padding: 14px; border: 1px solid #e0e7f0; border-radius: 14px; background: #f8fafc; }

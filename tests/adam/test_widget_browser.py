@@ -158,6 +158,7 @@ def test_widget_confirmation_and_cancel(size):
         wait.until(lambda d: d.find_element(By.XPATH, "//button[text()='Confirmar']").is_displayed())
         driver.find_element(By.XPATH, "//button[text()='Confirmar']").click()
         wait.until(lambda d: "Configuração criada" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
+        assert not driver.find_elements(By.XPATH, "//button[text()='Confirmar']")
         driver.find_element(By.CSS_SELECTOR, ".adam-close").click()
         assert not driver.find_element(By.CSS_SELECTOR, ".adam-panel").is_displayed()
         card = driver.find_element(By.ID, "adam-settings-card")
