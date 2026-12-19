@@ -990,6 +990,14 @@ _DEPARTAMENTOS_ADMIN_COLUMNS = tuple(
     if column.key in {"label", "status"}
 )
 
+# Eliminar departamento usa o texto do departamento, não o do perfil de autorização.
+DEPARTAMENTOS_ADMIN_ACTIONS: tuple[AdminActionConfig, ...] = tuple(
+    replace(action, confirmation_message="Tem a certeza que pretende eliminar este departamento?")
+    if action.key == "delete"
+    else action
+    for action in AUTHORIZATION_PROFILE_CONFIG.actions
+)
+
 DEPARTAMENTOS_ADMIN_CONFIG = AdminSubprocessConfig(
     key="departamentos",
     label="Departamentos",
@@ -1035,7 +1043,7 @@ DEPARTAMENTOS_ADMIN_CONFIG = AdminSubprocessConfig(
     dynamic_fields_section_header_key="custom_departamentos",
     fields=DEPARTAMENTOS_ADMIN_TECHNICAL_FIELDS,
     columns=_DEPARTAMENTOS_ADMIN_COLUMNS,
-    actions=AUTHORIZATION_PROFILE_CONFIG.actions,
+    actions=DEPARTAMENTOS_ADMIN_ACTIONS,
     create_toggle_in_active_header=True,
     menu_scope="sessoes",
     empty_active_message="Sem departamentos ativos.",
