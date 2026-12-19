@@ -115,6 +115,18 @@ def test_widget_confirmation_and_cancel(size):
         assert not driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").is_displayed()
         driver.find_element(By.CSS_SELECTOR, ".adam-picker summary").click()
         search = driver.find_element(By.CSS_SELECTOR, ".adam-search")
+        search.send_keys("diagnosticar colaborador")
+        wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-capabilities button").text == "Diagnosticar colaborador")
+        driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").click()
+        collaborator = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-fields select[name=user]"))
+        assert [option.text for option in collaborator.find_elements(By.TAG_NAME, "option")] == [
+            "Escolha um colaborador", "Ana Silva (#12)",
+        ]
+        assert collaborator.find_elements(By.TAG_NAME, "option")[1].get_attribute("value") == "#12"
+        driver.find_element(By.CSS_SELECTOR, ".adam-reset").click()
+        driver.find_element(By.CSS_SELECTOR, ".adam-picker summary").click()
+        search.clear()
+        search = driver.find_element(By.CSS_SELECTOR, ".adam-search")
         search.send_keys("criar departamento")
         assert len(driver.find_elements(By.CSS_SELECTOR, ".adam-capabilities button")) == 1
         driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").click()
@@ -145,16 +157,6 @@ def test_widget_confirmation_and_cancel(size):
         wait.until(lambda d: d.find_element(By.XPATH, "//button[text()='Confirmar']").is_displayed())
         driver.find_element(By.XPATH, "//button[text()='Confirmar']").click()
         wait.until(lambda d: "Configuração criada" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
-        driver.find_element(By.CSS_SELECTOR, ".adam-picker summary").click()
-        search = driver.find_element(By.CSS_SELECTOR, ".adam-search")
-        search.send_keys("diagnosticar colaborador")
-        wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-capabilities button").text == "Diagnosticar colaborador")
-        driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").click()
-        collaborator = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-fields select[name=user]"))
-        assert [option.text for option in collaborator.find_elements(By.TAG_NAME, "option")] == [
-            "Escolha um colaborador", "Ana Silva (#12)",
-        ]
-        assert collaborator.find_elements(By.TAG_NAME, "option")[1].get_attribute("value") == "#12"
         driver.find_element(By.CSS_SELECTOR, ".adam-close").click()
         assert not driver.find_element(By.CSS_SELECTOR, ".adam-panel").is_displayed()
         card = driver.find_element(By.ID, "adam-settings-card")
