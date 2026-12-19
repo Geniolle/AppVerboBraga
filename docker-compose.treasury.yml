@@ -1,0 +1,9 @@
+services:
+  web:
+    volumes:
+      - type: bind
+        source: ${TREASURY_PRIVATE_DIR:?Indique a pasta privada deste ambiente}
+        target: /run/tesouraria
+        read_only: true
+        bind:
+          create_host_path: false

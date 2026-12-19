@@ -735,6 +735,21 @@ def new_user_page(
         )
         menu_missing_actions_v1 = menu_missing_actions_by_menu_v1.get(resolved_menu, []) if resolved_menu else []
 
+        # (1) Consulta de tesouraria, limitada à conta piloto da entidade ativa
+        from appgenesis.modules.treasury import view as treasury_view
+
+        show_treasury = treasury_view.allowed(
+            session, selected_entity_id, current_user, visible_menu_keys, menu_missing_actions_by_menu_v1
+        )
+        if request.query_params.get("reporte") == "tesouraria":
+            if not show_treasury:
+                return HTMLResponse("Sem acesso ao reporte.", status_code=403)
+            report, report_error = treasury_view.load(request.query_params.get("mes", ""))
+            return templates.TemplateResponse(
+                request, "treasury_report.html", {"r": report, "error": report_error},
+                headers={"Cache-Control": "private, no-store"},
+            )
+
         # APPGENESIS_SESSOES_POST_SAVE_GUARD_V1_START
         # Se é um retorno pós-save de Sessões, limpar sidebar_section_edit_key antes de
         # qualquer uso. Garante que o card de edição não reabre mesmo que a URL ainda
@@ -1612,6 +1627,7 @@ def new_user_page(
         }
     context = {
         "request": request,
+        "show_treasury": show_treasury,
         "support_home_menu": support_home_menu,
         "pending_blocks": pending_blocks,
         "show_system_summary": "administrativo" in visible_menu_keys,

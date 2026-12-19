@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Tesouraria · AppGenesis{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="/static/css/modules/financial_report.css?v={{ asset_version }}">{% endblock %}
+{% block body %}
+<main class="financial">
+  <header><a href="/users/new?menu=administrativo">← AppGenesis</a><span>Tesouraria / Consulta privada</span></header>
+  <h1>Reporte financeiro</h1>
+  {% if not r %}<p role="status">{{ error or "Sem movimentos disponíveis." }}</p>
+  {% else %}
+  <header><div>Provisório · CONTAORDEM exportada em {{ r.updated }}</div>
+  <form method="get" action="/users/new"><input type="hidden" name="menu" value="administrativo">
+    <input type="hidden" name="reporte" value="tesouraria">
+    <label>Mês <select name="mes">{% for m in r.months %}<option{% if m == r.month %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+    <button>Consultar</button></form></header>
+  <section class="summary">
+    {% for name, valid, pending, total in r.totals %}<article>{{ name }}<strong>{{ r.eur(total) }}</strong>Validado · {{ r.eur(valid) }}</article>{% endfor %}
+  </section>
+  {% if r.pending %}<p class="notice"><a href="#pendencias">{{ r.pending|length }} movimento{{ "s" if r.pending|length != 1 else "" }} a rever</a> · Os totais registados incluem pendências e eventuais duplicados.</p>{% endif %}
+  <h2>Validação do mês</h2>
+  <p>{{ r.valid }} de {{ r.count }} movimentos validados ({{ r.quantity }}) · {{ r.volume }} do valor movimentado</p>
+  <div><table><thead><tr><th>Indicador</th><th>Validado</th><th>Por validar</th><th>Registado</th></tr></thead>
+  <tbody>{% for row in r.totals %}<tr><th>{{ row[0] }}</th>{% for n in row[1:] %}<td>{{ r.eur(n) }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  <h2>Posição financeira</h2>
+  <section class="summary"><article>Disponível<strong>{{ r.eur(r.available) }}</strong></article>
+  <article>Autonomia<strong>{{ r.autonomy ~ " meses" if r.autonomy else "Por apurar" }}</strong></article>
+  <article>Cobertura dos custos fixos<strong>{{ r.coverage or "Por apurar" }}</strong></article></section>
+  {% if r.available is none %}<p>Requer posição financeira, compromissos completos e movimentos conferidos.</p>{% endif %}
+  <h2>Custos fixos</h2>
+  {% if r.costs %}<div><table><thead><tr><th>Plano</th><th>Vencimento</th><th>Previsto</th><th>Pago</th><th>Em falta</th><th>Estado</th></tr></thead>
+  <tbody>{% for plan, due, expected, paid, missing, state in r.costs %}<tr><th>{{ plan }}</th><td>{{ due.strftime('%d/%m/%Y') }}</td><td>{{ r.eur(expected) }}</td><td>{{ r.eur(paid) }}</td><td>{{ r.eur(missing) }}</td><td>{{ state }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p>Sem compromissos configurados para o período.</p>{% endif %}
+  <h2 id="pendencias">Pendências por movimento</h2>
+  {% if r.pending %}<div><table><thead><tr><th>Data</th><th>Referência</th><th>Plano</th><th>Valor</th><th>Verificar</th></tr></thead>
+  <tbody>{% for item in r.pending %}<tr><td>{{ item.day.strftime('%d/%m/%Y') }}</td><td>{{ item.key or '—' }}</td><td>{{ item.plan }}</td><td>{{ r.eur(item.value) }}</td><td>{{ item.issues|join(' · ') }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p>Sem pendências nos controlos de identificação, tipo e estado.</p>{% endif %}
+  <h2>Evolução dos meses com movimentos</h2>
+  <div><table><thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Resultado</th></tr></thead>
+  <tbody>{% for m, values in r.history %}<tr><th>{{ m }}</th>{% for v in values %}<td>{{ r.eur(v) }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  {% endif %}
+</main>
+{% endblock %}
