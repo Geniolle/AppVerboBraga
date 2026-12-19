@@ -128,6 +128,26 @@ def test_preventive_throttles_and_deduplicates(db, actor, monkeypatch):
     assert len(service.status(db, actor)["history"]) == 1
 
 
+def test_adam_postgres_lock_uses_entity_scoped_advisory_lock(actor):
+    from types import SimpleNamespace
+
+    class PostgresSession:
+        def __init__(self):
+            self.bind = SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+
+        def get_bind(self):
+            return self.bind
+
+        def execute(self, statement, params):
+            self.statement = str(statement)
+            self.params = params
+
+    session = PostgresSession()
+    service._lock(session, actor)
+    assert "pg_advisory_xact_lock" in session.statement
+    assert session.params == {"namespace": 1094990157, "entity_id": 10}
+
+
 def test_settings_are_entity_scoped(db, actor):
     from appgenesis.services.entity_menu_data import get_entity_menu_data
     service.configure(db, actor, {"enabled": True, "execution": False, "preventive": False})

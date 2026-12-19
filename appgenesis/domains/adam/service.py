@@ -5,7 +5,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, text
 from appgenesis.models import Entity
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
 from .catalog import REGISTRY, identify
@@ -26,6 +26,15 @@ def describe(session, ctx):
 
 
 def _lock(session, ctx):
+    # Serialize Adam operations per entity without locking the Entity row.
+    # Other transactions can hold a KEY SHARE lock on that row while inserting
+    # entity-scoped audit records, which must not stall Adam requests.
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(:namespace, :entity_id)"),
+            {"namespace": 1094990157, "entity_id": int(ctx.entity_id)},
+        )
+        return
     session.execute(select(Entity.id).where(Entity.id == ctx.entity_id).with_for_update()).scalar_one()
 
 
