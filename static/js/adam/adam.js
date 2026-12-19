@@ -23,6 +23,7 @@
   let pending = "";
   let busy = false;
   const txt = (key, fallback) => session?.strings?.[key] || fallback;
+  const foldText = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
   async function api(path, body) {
     const response = await fetch("/api/adam/" + path, {
@@ -116,12 +117,14 @@
   async function selectCapability(cap, turn = null) {
     if (busy || pending || loadingCapability) return;
     let collaborators = [];
-    if (cap.fields.includes("user")) {
+    let departmentOptions = [];
+    if (cap.fields.includes("user") || cap.fields.includes("department")) {
       loadingCapability = true;
       try {
-        collaborators = (await api("collaborators")).collaborators || [];
+        if (cap.fields.includes("user")) collaborators = (await api("collaborators")).collaborators || [];
+        if (cap.fields.includes("department")) departmentOptions = (await api("departments")).departments || [];
       } catch (error) {
-        add(error.message || "Não foi possível carregar os colaboradores.", "error");
+        add(error.message || "Não foi possível carregar as listas.", "error");
         loadingCapability = false;
         return;
       }
@@ -137,18 +140,37 @@
       const label = document.createElement("label");
       label.textContent = {name:"Nome", department:"Departamento", email:"Email", phone:"Telefone", role:"Cargo", function:"Função", field:"Campo", record:"ID do registo", module:"Módulo", value:"Opção", description:"Descrição", status:"Estado", request:"Request", list:"Lista", trigger:"Campo acionador", tab:"Cabeçalho", topic:"Assunto", profile:"Perfil de autorização",
         user:"Colaborador", menu:"Menu"}[field] || field;
-      const input = field === "user" ? document.createElement("select") : document.createElement("input");
+      const isList = field === "user" || field === "department";
+      const input = isList ? document.createElement("select") : document.createElement("input");
       input.name = field;
-      if (field === "user") {
-        const placeholder = document.createElement("option");
-        placeholder.value = "";
-        placeholder.textContent = collaborators.length ? "Escolha um colaborador" : "Nenhum colaborador disponível";
-        input.append(placeholder);
-        for (const collaborator of collaborators) {
-          const option = document.createElement("option");
-          option.value = "#" + collaborator.id;
-          option.textContent = collaborator.label;
-          input.append(option);
+      if (isList) {
+        const items = field === "user"
+          ? collaborators.map(item => ({value: "#" + item.id, label: item.label}))
+          : departmentOptions.map(item => ({value: item.label, label: item.label}));
+        const emptyText = field === "user"
+          ? (collaborators.length ? "Escolha um colaborador" : "Nenhum colaborador disponível")
+          : (departmentOptions.length ? "Escolha um departamento" : "Nenhum departamento disponível");
+        const fillOptions = (query = "") => {
+          const wanted = foldText(query);
+          const placeholder = document.createElement("option");
+          placeholder.value = "";
+          placeholder.textContent = emptyText;
+          const matches = items.filter(item => !wanted || foldText(item.label).includes(wanted));
+          input.replaceChildren(placeholder, ...matches.map(item => {
+            const option = document.createElement("option");
+            option.value = item.value;
+            option.textContent = item.label;
+            return option;
+          }));
+        };
+        fillOptions();
+        if (items.length > 8) {
+          const search = document.createElement("input");
+          search.type = "search";
+          search.placeholder = "Pesquisar";
+          search.setAttribute("aria-label", "Pesquisar " + label.firstChild.textContent);
+          search.addEventListener("input", () => fillOptions(search.value));
+          label.append(search);
         }
       } else input.maxLength = 300;
       input.required = true;
@@ -156,7 +178,7 @@
       label.append(input);
       activeFields.append(label);
     }
-    const first = activeFields.querySelector("input, select");
+    const first = activeFields.querySelector("input[name], select[name]");
     if (first) {
       const prompt = turn || add(txt("complete_fields", "Preencha os dados para") + " " + cap.label + ".", "answer");
       prompt.append(activeFields);
@@ -205,7 +227,7 @@
     }
     if (response.options) {
       for (const choice of response.options) options.append(button(choice, () => {
-        const inputs = Array.from(activeFields?.querySelectorAll("input") || []);
+        const inputs = Array.from(activeFields?.querySelectorAll("input[name]") || []);
         const input = inputs.find(element => element.name === response.option_field) || (inputs.length === 1 ? inputs[0] : null);
         if (input) {input.value = choice; input.focus();}
         else add("Seleção: " + choice, "answer");
@@ -243,7 +265,7 @@
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (pending) { add("Confirme ou cancele a operação pendente.", "answer"); return; }
-    const inputs = Array.from(activeFields?.querySelectorAll("input, select") || []);
+    const inputs = Array.from(activeFields?.querySelectorAll("input[name], select[name]") || []);
     const missing = inputs.find(input => input.required && !input.value.trim());
     if (missing) {missing.focus(); return;}
     const params = Object.fromEntries(inputs.map(input => [input.name, input.value]));
