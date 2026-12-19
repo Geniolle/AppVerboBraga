@@ -169,7 +169,7 @@
     const turn = add(response.message, response.state === "VALIDADO" || response.state === "CONCLUIDO" ? "success" : "answer");
     if (response.evidence && response.evidence.length) {
       const detail = document.createElement("details");
-      detail.open = response.state === "AGUARDANDO_CONFIRMACAO";
+      detail.open = true;
       const summary = document.createElement("summary");
       summary.textContent = txt("evidence", "Evidências") + " (" + response.evidence.length + ")";
       detail.append(summary);
