@@ -1,7 +1,5 @@
-"""Vínculos no fluxo oficial de Contactos, com imposição conservadora das regras de edição."""
-from appgenesis.services.access_filter import object_field_levels_v1, record_scope_for_menu_v1, hidden_tab_keys_v1
-from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
-from appgenesis.services.list_actions import disabled_list_actions_v1
+"""Vínculos no fluxo oficial de Contactos, com as regras de gravação do departamento e cargo."""
+from appgenesis.services.access_filter import record_scope_for_menu_v1
 from appgenesis.services.contactos_view import STATE_STORAGE_KEY
 from appgenesis.services.department_memberships import list_member_departments, replace_member_departments
 from appgenesis.admin_subprocesses.repositories.functions_repository import active_role_values
@@ -10,34 +8,28 @@ from .diagnostics import _pick, _user, departments, menu_rows, result
 
 
 def _simple_edit_rule(session, ctx):
-    """Recusa layouts com validações particulares até existir um caso de uso comum para elas."""
+    """Regra de Departamento e cargo de Contactos, gravada pelo mesmo serviço oficial que o formulário.
+
+    Recusa só o que impede gravar o vínculo: sem regra, regra só leitura, ou sem alcance 'todos'.
+    Os restantes ajustes do layout (campos subsequentes, abas, ocultação, únicos) são do formulário
+    e não restringem a gravação feita pelo Adam.
+    """
     rows = [r["config"] for r in menu_rows(session, ctx) if r["key"] == "membresia"]
     if len(rows) != 1 or record_scope_for_menu_v1(session, entity_id=ctx.entity_id, user_id=ctx.user_id, menu_key="membresia") != "todos":
-        return None
-    if object_field_levels_v1(session, entity_id=ctx.entity_id, user_id=ctx.user_id, menu_key="membresia") is not None:
-        return None
-    if hidden_tab_keys_v1(session, entity_id=ctx.entity_id, user_id=ctx.user_id, menu_key="membresia"):
-        return None
-    if function_hide_rules_by_menu_v1(session, entity_id=ctx.entity_id, user_id=ctx.user_id).get("membresia"):
         return None
     menu = rows[0]
     config = menu.get("menu_config") or {}
     rules = [r for r in config.get("process_quantity_fields", []) if r.get("key") == "departamento_cargo"]
-    if len(rules) != 1 or menu.get("process_subsequent_fields") or config.get("unique_fields"):
+    if len(rules) != 1:
         return None
     rule = rules[0]
     keys = rule.get("repeated_field_keys", [])
-    if (len(keys) != 2 or rule.get("mode") != "multiply" or rule.get("quantity_field_key")
-            or rule.get("read_only_source") or rule.get("read_only_fields") or rule.get("unique_fields")
-            or "editar" in disabled_list_actions_v1(config, rule.get("header_key"))):
+    # Departamento e cargo são os 2 primeiros campos repetidos; os restantes são do próprio Meus dados.
+    if (len(keys) < 2 or rule.get("quantity_field_key") or rule.get("read_only_source")
+            or set(keys[:2]) & set(rule.get("read_only_fields") or [])):
         return None
     fields = {r["key"]: r for r in menu.get("process_field_options", []) if r.get("key")}
-    visible = set(menu.get("process_visible_fields", []))
-    if any(key not in visible or key not in fields or any(
-        fields[key].get(flag) for flag in ("editable_when", "auto_fill", "read_only", "readonly")
-    ) for key in keys):
-        return None
-    return rule, [fields[key] for key in keys]
+    return rule, [fields.get(key, {}) for key in keys[:2]]
 
 
 def prepare_membership(session, ctx, params, *, remove=False):
