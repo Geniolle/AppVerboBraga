@@ -556,6 +556,7 @@
     const keys = getLegacyValues_v3(container, "additional_field_key");
     const labels = getLegacyValues_v3(container, "additional_field_label");
     const types = getLegacyValues_v3(container, "additional_field_type");
+    const headerKeys = getLegacyValues_v3(container, "additional_field_header_key");
     const buttonStyles = getLegacyValues_v3(container, "additional_field_button_style");
     const requiredValues = getLegacyValues_v3(container, "additional_field_required");
     const sizes = getLegacyValues_v3(container, "additional_field_size");
@@ -574,6 +575,7 @@
       keys.length,
       labels.length,
       types.length,
+      headerKeys.length,
       requiredValues.length,
       sizes.length,
       listKeys.length,
@@ -621,6 +623,9 @@
         key,
         label: toSafeString_v3(labels[index] || key),
         fieldType,
+        headerKey: fieldType === "header" || fieldType === "group"
+          ? ""
+          : normalizeLookup_v3(headerKeys[index] || "__auto__"),
         isRequired: fieldType === "header" || fieldType === "group" ? false : normalizeRequired_v3(requiredValues[index]),
         size: normalizeSize_v3(sizes[index], fieldType),
         listKey: fieldType === "list" && listSourceType === "manual" ? manualListKey : "",
@@ -663,6 +668,7 @@
     setInputValue_v3(editor, "[data-additional-field-editor-key]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-label]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-type]", "text");
+    setInputValue_v3(editor, "[data-additional-field-editor-header-key]", "__auto__");
     setInputValue_v3(editor, "[data-additional-field-editor-button-style]", DEFAULT_BUTTON_STYLE_V3);
     setInputValue_v3(editor, "[data-additional-field-editor-size]", "255");
     setInputValue_v3(editor, "[data-additional-field-editor-required]", "");
@@ -687,6 +693,31 @@
     if (submitButton) {
       submitButton.textContent = "Guardar";
     }
+    refreshFieldHeaderOptions_v3(root, context.manager, "__auto__");
+  }
+
+  function refreshFieldHeaderOptions_v3(root, manager, selectedKey) {
+    const editor = getEditorRoot_v3(root);
+    const select = editor.querySelector("[data-additional-field-editor-header-key]");
+    if (!select) return;
+    const currentKey = toSafeString_v3(selectedKey || select.value || "__auto__").trim().toLowerCase();
+    select.innerHTML = "";
+    const autoOption = document.createElement("option");
+    autoOption.value = "__auto__";
+    autoOption.textContent = "Definido pela ordem do processo";
+    select.appendChild(autoOption);
+    const headers = manager && typeof manager.getItems === "function"
+      ? manager.getItems().filter((item) => normalizeFieldType_v4(item.fieldType) === "header")
+      : [];
+    headers.forEach((header) => {
+      const option = document.createElement("option");
+      option.value = normalizeFieldKey_v3(header.key);
+      option.textContent = toSafeString_v3(header.label || header.key);
+      select.appendChild(option);
+    });
+    select.value = headers.some((header) => normalizeLookup_v3(header.key) === currentKey)
+      ? currentKey
+      : "__auto__";
   }
 
   function loadEditorItem_v3(item, context) {
@@ -697,6 +728,7 @@
     setInputValue_v3(editor, "[data-additional-field-editor-label]", item.label || "");
     const isRadioLike = item.fieldType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(item.buttonStyle);
     setInputValue_v3(editor, "[data-additional-field-editor-type]", isRadioLike ? "flag" : (item.fieldType || "text"));
+    refreshFieldHeaderOptions_v3(root, context.manager, item.headerKey || "__auto__");
     setInputValue_v3(editor, "[data-additional-field-editor-button-style]", isRadioLike ? item.buttonStyle : normalizeButtonStyle_v3(item.buttonStyle));
     setInputValue_v3(editor, "[data-additional-field-editor-size]", item.size || "");
     setInputValue_v3(editor, "[data-additional-field-editor-required]", item.isRequired ? "1" : "");
@@ -752,6 +784,9 @@
       ? normalizeButtonStyle_v3(getInputValue_v3(editor, "[data-additional-field-editor-button-style]"))
       : "";
     const fieldType = effectiveFieldType_v3(selectedType, selectedStyle);
+    const headerKey = fieldType === "header" || fieldType === "group"
+      ? ""
+      : normalizeLookup_v3(getInputValue_v3(editor, "[data-additional-field-editor-header-key]") || "__auto__");
     const buttonStyle = selectedType === "flag"
       ? selectedStyle
       : (selectedType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(selectedStyle) ? selectedStyle : "");
@@ -788,6 +823,7 @@
       explicitKey: normalizeFieldKey_v3(explicitRawKey),
       label,
       fieldType,
+      headerKey,
       buttonStyle,
       isRequired: fieldType === "header" || fieldType === "group"
         ? false
@@ -814,7 +850,6 @@
   function findGroupDuplicate_v3(item, context) {
     const editingId = toSafeString_v3(context.state.editingId);
     const itemGroup = getFieldGroup_v3(item.fieldType);
-    const normalizedItemKey = normalizeLookup_v3(item.key);
     const normalizedItemLabel = normalizeLookup_v3(item.label);
 
     return context.items.find((existingItem) => {
@@ -828,10 +863,11 @@
         return false;
       }
 
-      return (
-        normalizeLookup_v3(existingItem.key) === normalizedItemKey ||
-        normalizeLookup_v3(existingItem.label) === normalizedItemLabel
-      );
+      if (normalizeLookup_v3(existingItem.label) !== normalizedItemLabel) return false;
+      if (itemGroup === "field") {
+        return normalizeLookup_v3(existingItem.headerKey || "__auto__") === normalizeLookup_v3(item.headerKey || "__auto__");
+      }
+      return true;
     });
   }
 
@@ -897,14 +933,6 @@
     });
 
     if (!conflictingItem) {
-      return {
-        ...item,
-        id: preferredKey,
-        key: preferredKey
-      };
-    }
-
-    if (getFieldGroup_v3(conflictingItem.fieldType) === getFieldGroup_v3(item.fieldType)) {
       return {
         ...item,
         id: preferredKey,
@@ -1208,6 +1236,10 @@
     const automaticFieldWrap = editor.querySelector("[data-additional-field-automatic-field-wrap]");
     const automaticOnlyActiveWrap = editor.querySelector("[data-additional-field-automatic-only-active-wrap]");
     const requiredWrap = editor.querySelector("[data-additional-field-required-wrap]");
+    const headerWrap = editor.querySelector("[data-additional-field-header-wrap]");
+    if (headerWrap) {
+      headerWrap.style.display = fieldType === "header" || fieldType === "group" ? "none" : "";
+    }
     const isListField = fieldType === "list";
     // Campo de condicao: so em Lista; o valor e o campo afetado aparecem so com o checkbox marcado.
     const conditionValueWrap = editor.querySelector("[data-additional-field-condition-value-wrap]");
@@ -1478,6 +1510,7 @@
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_key", item.key || ""));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_label", item.label || ""));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_type", fieldType));
+      hiddenContainer.appendChild(createHiddenInput_v3("additional_field_header_key", fieldType === "header" || fieldType === "group" ? "" : item.headerKey || "__auto__"));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_button_style",
         fieldType === "flag"
           ? normalizeButtonStyle_v3(item.buttonStyle)
@@ -1768,14 +1801,26 @@
       },
       // Clicar na linha abre a edicao logo abaixo dela.
       inlineEditor: true,
+      actions: { copy: true },
       // Linhas do tipo Cabecalho: nome em negrito.
       onRender: function (ctx) {
         const headerLabel = getFieldTypeLabel_v3("header");
         const body = ctx.elements && ctx.elements.tableBody ? ctx.elements.tableBody : ctx.root;
         body.querySelectorAll("tr").forEach(function (rowEl) {
           const cells = rowEl.querySelectorAll("td");
-          if (cells.length < 2) return;
-          const isHeader = cells[1].textContent.trim() === headerLabel;
+          if (cells.length < 3) return;
+          const isHeader = cells[2].textContent.trim() === headerLabel;
+          const isGroup = cells[2].textContent.trim() === getFieldTypeLabel_v3("group");
+          const copyAction = rowEl.querySelector('[data-configurable-action="copy"]');
+          if (copyAction) {
+            if (isHeader || isGroup) {
+              copyAction.remove();
+            } else {
+              copyAction.textContent = "Copiar campo";
+              copyAction.title = "Copiar campo";
+              copyAction.setAttribute("aria-label", "Copiar campo");
+            }
+          }
           Array.prototype.forEach.call(cells, function (cellEl) {
             cellEl.style.fontWeight = isHeader ? "700" : "";
           });
@@ -1785,6 +1830,17 @@
         {
           key: "label",
           label: "Nome do campo adicional"
+        },
+        {
+          key: "headerKey",
+          label: "Cabeçalho",
+          render: function (item, index, currentManager) {
+            const header = (currentManager.getItems() || []).find(function (candidate) {
+              return normalizeLookup_v3(candidate.key) === normalizeLookup_v3(item.headerKey)
+                && normalizeFieldType_v4(candidate.fieldType) === "header";
+            });
+            return header ? header.label : "Automático";
+          }
         },
         {
           key: "fieldType",

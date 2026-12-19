@@ -277,6 +277,17 @@ def _restore_menu_header_assignments_after_additional_fields_v1(
 
     current_header_keys = _get_header_keys_from_config_v1(current_config)
     current_visible_fields = _get_visible_fields_from_config_v1(current_config)
+    current_assignments = {
+        _normalize_menu_key_local_v1(field_key): _normalize_menu_key_local_v1(header_key)
+        for field_key, header_key in (current_config.get("process_visible_field_header_map") or {}).items()
+        if _normalize_menu_key_local_v1(field_key) and _normalize_menu_key_local_v1(header_key)
+    }
+    explicitly_automatic_fields = {
+        _normalize_menu_key_local_v1(field.get("key"))
+        for field in (current_config.get("additional_fields") or [])
+        if isinstance(field, dict)
+        and _normalize_menu_key_local_v1(field.get("header_key")) == "__auto__"
+    }
 
     if not current_visible_fields:
         return
@@ -288,7 +299,10 @@ def _restore_menu_header_assignments_after_additional_fields_v1(
         if field_key in current_header_keys:
             continue
 
-        header_key = old_assignments.get(field_key, "")
+        header_key = current_assignments.get(field_key)
+        if header_key is None and field_key not in explicitly_automatic_fields:
+            header_key = old_assignments.get(field_key, "")
+        header_key = header_key or ""
         if header_key not in current_header_keys:
             header_key = ""
 
@@ -387,6 +401,7 @@ def edit_sidebar_menu_process_additional_fields_v1(
     additional_field_key: list[str] = Form(default=[]),
     additional_field_label: list[str] = Form(default=[]),
     additional_field_type: list[str] = Form(default=[]),
+        additional_field_header_key: Annotated[list[str] | None, Form()] = None,
     additional_field_button_style: list[str] = Form(default=[]),
     additional_field_required: list[str] = Form(default=[]),
     additional_field_size: list[str] = Form(default=[]),
@@ -445,10 +460,12 @@ def edit_sidebar_menu_process_additional_fields_v1(
                 status_code=status.HTTP_303_SEE_OTHER,
             )
 
+        additional_field_header_key_values = additional_field_header_key or []
         rows_count = max(
             len(additional_field_key),
             len(additional_field_label),
             len(additional_field_type),
+            len(additional_field_header_key_values),
             len(additional_field_button_style),
             len(additional_field_required),
             len(additional_field_size),
@@ -478,6 +495,9 @@ def edit_sidebar_menu_process_additional_fields_v1(
                     else "",
                     "field_type": additional_field_type[row_index]
                     if row_index < len(additional_field_type)
+                    else "",
+                    "header_key": additional_field_header_key_values[row_index]
+                    if row_index < len(additional_field_header_key_values)
                     else "",
                     "button_style": additional_field_button_style[row_index]
                     if row_index < len(additional_field_button_style)

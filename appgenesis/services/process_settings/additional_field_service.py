@@ -344,6 +344,12 @@ def _rebuild_menu_process_hierarchy_from_additional_fields_v1(
         # CONDICAO nao tem cabecalho proprio na lista: usa sempre o cabecalho anterior (nao o salvo vazio).
         if field_item.get("is_process_condition"):
             field_header_key = active_header_key
+        elif field_item.get("header_key"):
+            field_header_key = str(field_item.get("header_key") or "").strip().lower()
+            if field_header_key == "__auto__":
+                field_header_key = active_header_key
+            elif field_header_key not in header_keys_in_fields:
+                field_header_key = ""
         elif not is_new_field and field_key in saved_header_by_field:
             field_header_key = saved_header_by_field[field_key]
             if field_header_key not in header_keys_in_fields:
@@ -462,6 +468,8 @@ def update_sidebar_menu_additional_fields_v4(
         previous_item = previous_by_key.get(str(raw_item.get("key") or "").strip().lower())
         if not previous_item:
             continue
+        if "header_key" not in raw_item and "header_key" in previous_item:
+            raw_item["header_key"] = previous_item["header_key"]
         # Ao editar opções em linha o seletor de listas fica vazio. Manter a chave original.
         if (previous_item.get("manual_list_items") and raw_item.get("manual_list_items")
                 and not (raw_item.get("manual_list_key") or raw_item.get("list_key"))):
@@ -1294,7 +1302,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         return []
 
     normalized: list[dict[str, Any]] = []
-    seen_labels_by_group: dict[str, set[str]] = {"header": set(), "group": set(), "field": set()}
+    seen_labels_by_group: dict[str, set[tuple[str, str]]] = {"header": set(), "group": set(), "field": set()}
     seen_keys: set[str] = set()
     label_groups: dict[str, set[str]] = {}
 
@@ -1315,6 +1323,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             _get_additional_field_group_key_v1(item_type)
         )
 
+    active_header_duplicate_scope = ""
     for raw_item in raw_fields:
         item_label = ""
         item_key = ""
@@ -1330,6 +1339,7 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         item_automatic_source_section_key = ""
         item_automatic_source_field_key = ""
         item_automatic_only_active = False
+        item_header_key = ""
 
         if isinstance(raw_item, dict):
             item_label = _normalize_additional_field_label(raw_item.get("label"))
@@ -1337,6 +1347,8 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             item_type = _normalize_additional_field_type(
                 raw_item.get("field_type", raw_item.get("type"))
             )
+            raw_header_key = str(raw_item.get("header_key") or "").strip().lower()
+            item_header_key = "__auto__" if raw_header_key in {"__auto__", "auto"} else _normalize_custom_field_key(raw_header_key)
             item_size = _normalize_additional_field_size(
                 raw_item.get("size", raw_item.get("max_length")),
                 item_type,
@@ -1420,11 +1432,19 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
 
         field_group_key = _get_additional_field_group_key_v1(item_type)
         normalized_label_key = item_label.lower()
+        duplicate_scope = ""
+        if field_group_key == "field":
+            duplicate_scope = (
+                item_header_key
+                if item_header_key and item_header_key != "__auto__"
+                else active_header_duplicate_scope
+            )
+        duplicate_identity = (normalized_label_key, duplicate_scope)
 
-        if normalized_label_key in seen_labels_by_group[field_group_key]:
+        if duplicate_identity in seen_labels_by_group[field_group_key]:
             continue
 
-        seen_labels_by_group[field_group_key].add(normalized_label_key)
+        seen_labels_by_group[field_group_key].add(duplicate_identity)
 
         candidate_key = item_key or (
             _build_group_scoped_custom_field_key(item_label, item_type)
@@ -1439,6 +1459,9 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             suffix_index += 1
 
         seen_keys.add(unique_key)
+
+        if item_type == "header":
+            active_header_duplicate_scope = unique_key
 
         if item_type == "list":
             if not item_manual_list_key:
@@ -1455,6 +1478,8 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             "field_type": item_type,
             "is_required": bool(item_is_required and item_type not in {"header", "group"}),
         }
+        if item_header_key and item_type not in {"header", "group"}:
+            normalized_item["header_key"] = item_header_key
 
         if item_size is not None:
             normalized_item["size"] = item_size
