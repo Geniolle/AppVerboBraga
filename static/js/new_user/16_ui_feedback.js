@@ -325,7 +325,13 @@ if (document.readyState === "loading") {
     }
   });
 
-  window.addEventListener("scroll", closeAllPanels, true);
+  window.addEventListener("scroll", (event) => {
+    const scrollTarget = event.target;
+    if (scrollTarget instanceof Element && scrollTarget.closest(".admin-subprocess-multi-panel-v1")) {
+      return;
+    }
+    closeAllPanels();
+  }, true);
   window.addEventListener("resize", closeAllPanels);
 
   document.addEventListener("change", (event) => {
