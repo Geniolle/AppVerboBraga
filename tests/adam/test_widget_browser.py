@@ -130,7 +130,9 @@ def test_widget_confirmation_and_cancel(size):
         if os.getenv("ADAM_SCREENSHOT_DIR"):
             target = Path(os.environ["ADAM_SCREENSHOT_DIR"])
             driver.save_screenshot(str(target / f"adam-{size[0]}.png"))
-        driver.find_element(By.XPATH, "//button[text()='Cancelar']").click()
+        cancel = driver.find_element(By.XPATH, "//button[text()='Cancelar']")
+        driver.execute_script("arguments[0].scrollIntoView({block: 'end', inline: 'nearest'});", cancel)
+        cancel.click()
         wait.until(lambda d: "Operação cancelada" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
         driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
         wait.until(lambda d: d.find_element(By.XPATH, "//button[text()='Confirmar']").is_displayed())
