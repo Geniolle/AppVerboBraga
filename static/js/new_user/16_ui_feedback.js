@@ -271,11 +271,16 @@ if (document.readyState === "loading") {
     });
   }
 
-  function positionMultiDropdownPanelV2(panelEl, triggerEl) {
+  function positionMultiDropdownPanelV3(panelEl, triggerEl) {
     const triggerRect = triggerEl.getBoundingClientRect();
     const viewportWidth = document.documentElement.clientWidth;
     const viewportHeight = window.innerHeight;
-    const panelWidth = Math.min(Math.max(triggerRect.width, 480), viewportWidth - 16);
+
+    panelEl.style.width = "max-content";
+    panelEl.style.minWidth = "0px";
+    panelEl.hidden = false;
+    const naturalWidth = panelEl.getBoundingClientRect().width;
+    const panelWidth = Math.min(Math.max(triggerRect.width, naturalWidth), viewportWidth - 16);
 
     panelEl.style.width = `${panelWidth}px`;
     panelEl.style.left = `${Math.max(8, Math.min(triggerRect.left, viewportWidth - panelWidth - 8))}px`;
@@ -308,7 +313,7 @@ if (document.readyState === "loading") {
       closeAllPanels();
       if (willOpen) {
         if (panelEl.classList.contains("admin-object-levels-panel-v1")) {
-          positionMultiDropdownPanelV2(panelEl, triggerEl);
+          positionMultiDropdownPanelV3(panelEl, triggerEl);
         } else {
           const rect = triggerEl.getBoundingClientRect();
           panelEl.style.top = `${rect.bottom + 4}px`;
