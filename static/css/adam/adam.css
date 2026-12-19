@@ -65,6 +65,9 @@
 #adam-widget .adam-evidence dl { margin: 0; display: grid; grid-template-columns: minmax(90px, 1fr) 2fr; gap: 4px 8px; overflow-wrap: anywhere; }
 #adam-widget .adam-evidence dt { font-weight: 600; }
 #adam-widget .adam-evidence dd { margin: 0; }
+#adam-widget .adam-evidence-lines { margin: 6px 0 0; overflow-wrap: anywhere; }
+#adam-widget .adam-evidence-lines p { margin: 2px 0; }
+#adam-widget .adam-evidence-lines strong { font-weight: 600; }
 #adam-widget .adam-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 4px; }
 #adam-widget .adam-options:empty { display: none; }
 #adam-widget .adam-options button { border-radius: 999px; padding: 7px 13px; background: #f7faff; border-color: #c8d8eb; color: #174eaa; }
