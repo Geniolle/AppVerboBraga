@@ -13,6 +13,7 @@ from appgenesis.domains.adam.context import load_context
 from appgenesis.domains.adam import service
 from appgenesis.admin_subprocesses.repositories.functions_repository import active_role_values
 from appgenesis.domains.adam.diagnostics import departments
+from appgenesis.services.department_memberships import list_member_departments
 
 router = APIRouter(prefix="/api/adam", tags=["adam"])
 logger = logging.getLogger(__name__)
@@ -87,7 +88,7 @@ def adam_status(request: Request):
 
 
 @router.get("/departments")
-def adam_departments(request: Request, include_inactive: bool = False):
+def adam_departments(request: Request, include_inactive: bool = False, only_inactive: bool = False):
     with SessionLocal() as session:
         ctx = load_context(request, session)
         current = service.status(session, ctx)
@@ -97,7 +98,9 @@ def adam_departments(request: Request, include_inactive: bool = False):
             raise HTTPException(403, "Lista de departamentos indisponível.")
         rows = departments(session, ctx)
         names = sorted({str(row["label"]).strip() for row in rows
-                        if (include_inactive or row.get("status") == "ativo") and str(row.get("label") or "").strip()}, key=str.casefold)
+                        if (include_inactive or row.get("status") == "ativo" or only_inactive)
+                        and (not only_inactive or row.get("status") != "ativo")
+                        and str(row.get("label") or "").strip()}, key=str.casefold)
         return _response({"departments": [{"id": name, "label": name} for name in names]})
 
 
@@ -107,7 +110,7 @@ def adam_roles(request: Request):
         ctx = load_context(request, session)
         current = service.status(session, ctx)
         if not current["available"] or not any(
-            capability.get("key") == "user.assign_department" for capability in current["capabilities"]
+            capability.get("key") in {"user.assign_department", "user.remove_department"} for capability in current["capabilities"]
         ):
             raise HTTPException(403, "Lista de cargos indisponível.")
         labels = sorted({label for _, label in active_role_values(session, ctx.entity_id).values()
@@ -116,7 +119,7 @@ def adam_roles(request: Request):
 
 
 @router.get("/collaborators")
-def adam_collaborators(request: Request):
+def adam_collaborators(request: Request, department: str | None = None):
     with SessionLocal() as session:
         ctx = load_context(request, session)
         current = service.status(session, ctx)
@@ -125,7 +128,7 @@ def adam_collaborators(request: Request):
         ):
             raise HTTPException(403, "Lista de colaboradores indisponível.")
         rows = session.execute(
-            select(EntityUser.id, EntityMember.full_name)
+            select(EntityUser.id, EntityMember.full_name, EntityMember.id)
             .select_from(EntityUser)
             .join(EntityMember, (EntityMember.entity_id == EntityUser.entity_id) &
                   (EntityMember.id == EntityUser.member_id))
@@ -139,9 +142,16 @@ def adam_collaborators(request: Request):
                    User.system_type == "default")
             .order_by(EntityMember.full_name, EntityUser.id)
         ).all()
+        wanted = str(department or "").strip().casefold()
         collaborators = [
             {"id": str(local_id), "label": f"{name.strip()} (#{local_id})"}
-            for local_id, name in rows if str(name or "").strip()
+            for local_id, name, member_id in rows
+            if str(name or "").strip()
+            and (not wanted or any(
+                str(dept or "").strip().casefold() == wanted
+                for dept, _ in list_member_departments(
+                    session, entity_id=ctx.entity_id, entity_member_id=member_id)
+            ))
         ]
         return _response({"collaborators": collaborators})
 

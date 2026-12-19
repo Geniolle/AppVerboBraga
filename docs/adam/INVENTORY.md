@@ -46,7 +46,7 @@ Das 52 superfícies inventariadas, 12 (23.1%) têm pelo menos uma operação de 
 | `/transportes/remove-object` | `appgenesis/routes/profile/handlers/transports.py` | Manual; infraestrutura de transporte reutilizada nos casos de configuração |
 | `/users/delete` | `appgenesis/routes/users/delete_handler.py` | Manual; caso de uso ou validações ainda não integrados |
 | `/users/departments/delete` | `appgenesis/routes/profile/handlers/admin_lists.py` | Manual; caso de uso ou validações ainda não integrados |
-| `/users/departments/save` | `appgenesis/routes/profile/handlers/admin_lists.py` | Parcial — department.create, department.update, department.update_description, department.set_status, department.delete |
+| `/users/departments/save` | `appgenesis/routes/profile/handlers/admin_lists.py` | Parcial — department.create, department.update, department.update_description, department.set_status, department.delete, department.memberships (leitura) |
 | `/users/functions/delete` | `appgenesis/routes/profile/handlers/admin_lists.py` | Manual; caso de uso ou validações ainda não integrados |
 | `/users/functions/save` | `appgenesis/routes/profile/handlers/admin_lists.py` | Parcial — function.create, function.assign_profile, function.remove_profile, function.set_status, function.bind_department_role, function.clear_binding (funções locais) |
 | `/users/generate-invite` | `appgenesis/routes/users/resend_handler.py` | Manual; caso de uso ou validações ainda não integrados |
