@@ -890,6 +890,14 @@ def new_user_page(
         # Campos do processo: Owner, ou a entidade que criou o menu (dona da linha), pode configurar.
         # Layout por campo (Configuracao dos campos): mapa key -> opcoes, usado no editor da linha.
         _header_map_v1 = settings_edit_data.get("process_visible_field_header_map") or {}
+        for _field_v1 in settings_edit_data.get("process_additional_fields") or []:
+            if not isinstance(_field_v1, dict) or str(_field_v1.get("field_type") or "") in {"header", "group"}:
+                continue
+            _field_key_v1 = str(_field_v1.get("key") or "").strip().lower()
+            if _field_key_v1:
+                _field_v1["header_key"] = str(
+                    _field_v1.get("header_key") or _header_map_v1.get(_field_key_v1) or "__auto__"
+                ).strip().lower()
         _group_by_owner_v1 = {
             str(rule.get("key") or "").strip().lower(): [
                 str(k or "").strip().lower() for k in (rule.get("repeated_field_keys") or [])

@@ -2388,6 +2388,7 @@
                       <input type="hidden" name="additional_field_key" value="{{ field.key }}" disabled>
                       <input type="hidden" name="additional_field_label" value="{{ field.label }}" disabled>
                       <input type="hidden" name="additional_field_type" value="{{ additional_field_type }}" disabled>
+                      <input type="hidden" name="additional_field_header_key" value="{{ field.header_key|default('') }}" disabled>
                       <input type="hidden" name="additional_field_button_style" value="{% if additional_field_type == 'flag' %}{{ field.button_style|default('toggle') }}{% elif additional_field_type == 'list' %}{{ field.button_style|default('') }}{% endif %}" disabled>
                       <input type="hidden" name="additional_field_required" value="{% if additional_field_required %}1{% else %}{% endif %}" disabled>
                       <input type="hidden" name="additional_field_size" value="{{ field.size|default('') }}" disabled>
@@ -2430,6 +2431,16 @@
                           {% for type_option in settings_edit_data.additional_field_type_options %}
                           <option value="{{ type_option.key }}">{{ type_option.label }}</option>
                           {% endfor %}
+                        </select>
+                      </div>
+
+                      <div class="field" data-additional-field-header-wrap>
+                        <label for="process-additional-field-editor-header">Cabeçalho</label>
+                        <select
+                          id="process-additional-field-editor-header"
+                          data-additional-field-editor-header-key
+                        >
+                          <option value="__auto__">Definido pela ordem do processo</option>
                         </select>
                       </div>
 
