@@ -128,21 +128,8 @@ def diagnose(session, ctx, key, params):
                           "VALIDADO" if row["status"] == "ativo" else "CONFIGURACAO_INCOMPLETA")
         return result("Perfis no contexto autorizado.", [{"profile": r["label"], "status": r["status"]} for r in rows])
     if key == "department.list":
-        from appgenesis.models.entity_scoped import EntityDepartmentMembership
         rows = departments(session, ctx)
-        in_use = {int(key_value) for key_value in session.scalars(select(EntityDepartmentMembership.department_id).where(
-            EntityDepartmentMembership.entity_id == ctx.entity_id).distinct())}
-        evidence = []
-        for r in rows:
-            if r["status"] != "ativo" and int(r["key"]) not in in_use:
-                eliminable = "sim"
-            elif r["status"] == "ativo":
-                eliminable = "não - está ativo"
-            else:
-                eliminable = "não - em uso por membros"
-            evidence.append({"department": r["label"], "status": r["status"], "pode_eliminar": eliminable})
-        deletable = sum(1 for item in evidence if item["pode_eliminar"] == "sim")
-        return result(f"{len(rows)} departamentos encontrados. {deletable} pode(m) ser eliminado(s).", evidence)
+        return result(f"{len(rows)} departamentos encontrados.", [{"department": r["label"], "status": r["status"]} for r in rows])
     if key == "department.memberships":
         from appgenesis.models.entity_scoped import EntityDepartmentMembership
         row, error = _pick(departments(session, ctx), params["department"], option_field="department")
