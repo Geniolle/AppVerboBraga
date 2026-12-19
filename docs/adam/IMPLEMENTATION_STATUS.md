@@ -6,7 +6,7 @@ Ramo local `codex/projeto-adam`, worktree separado a partir de master b4886621. 
 
 ## Entregas implementadas
 
-- Motor determinístico de intenção, catálogo fechado com 44 capacidades (23 de escrita), orientação funcional e grafo de dependências.
+- Motor determinístico de intenção, catálogo fechado com 46 capacidades (25 de escrita), orientação funcional e grafo de dependências.
 - Contexto autenticado, permissões e módulos existentes, vinculação à entidade selecionada, CSRF, limites de pedidos e suporte read-only bloqueado.
 - Diagnósticos de colaboradores, funções, perfis, departamentos, cargos, menus, campos, opções de lista, registos e módulos.
 - Criação e estado de departamento, descrição, utilizador pendente, perfil de consulta de registos próprios e estado de perfil local.

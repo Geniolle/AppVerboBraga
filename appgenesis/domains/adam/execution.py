@@ -15,7 +15,7 @@ from .catalog import normalize
 from .membership import prepare_membership, execute_membership
 from .function_assignment import prepare_user_function, execute_user_function, prepare_profile_assignment
 from .user_creation import prepare_user, execute_user
-from .configuration_changes import prepare_department_status, prepare_function_change
+from .configuration_changes import prepare_department_status, prepare_function_change, prepare_department_update, prepare_department_delete
 from .menu_configuration import MENU_OPERATIONS, prepare_menu_change, execute_menu_change
 from .transports import prepare_transport, execute_transport
 from .diagnostics import departments, functions, profiles, result, _pick
@@ -44,6 +44,7 @@ def prepare(session, ctx, key, params):
     if key in {"function.assign_user","function.remove_user"}:
         return prepare_user_function(session, ctx, params, remove=key == "function.remove_user")
     if key in {"function.assign_profile", "profile.create", "profile.set_status", "department.update_description", "department.set_status",
+               "department.update", "department.delete",
                "function.set_status", "function.bind_department_role", "function.clear_binding", "function.remove_profile"}:
         if key == "function.assign_profile":
             plan = prepare_profile_assignment(session, ctx, params)
@@ -53,6 +54,10 @@ def prepare(session, ctx, key, params):
             plan = prepare_profile_status(session,ctx,params)
         elif key == "department.set_status":
             plan = prepare_department_status(session,ctx,params)
+        elif key == "department.update":
+            plan = prepare_department_update(session,ctx,params)
+        elif key == "department.delete":
+            plan = prepare_department_delete(session,ctx,params)
         elif key in {"function.set_status","function.bind_department_role","function.clear_binding","function.remove_profile"}:
             plan = prepare_function_change(session,ctx,key,params)
         else:
@@ -118,6 +123,8 @@ def execute(session, ctx, key, payload):
     if _tracked(key) and transport is None:
         return result("Request de transporte indisponível.", state="BLOQUEADO")
     before = take_config_snapshot(session) if transport else None
+    if key == "department.delete":
+        return execute_department_delete(session, ctx, payload, transport, before)
     if key in MENU_OPERATIONS:
         with session.begin_nested() as transaction:
             response = execute_menu_change(session, ctx, key, payload)
@@ -131,7 +138,7 @@ def execute(session, ctx, key, payload):
                     return result("Configuração bloqueada por outra request.", state="BLOQUEADO")
                 register_objects(session, transport, refs, ctx.user_id)
         return response
-    if key in {"department.create", "department.update_description","department.set_status"}:
+    if key in {"department.create", "department.update", "department.update_description","department.set_status"}:
         repo = DepartmentsAdminRepository(get_admin_subprocess_config("departamentos"))
         context = {"entity_id": ctx.entity_id}
     elif key in {"function.create", "function.assign_profile","function.set_status","function.bind_department_role","function.clear_binding","function.remove_profile"}:
@@ -165,3 +172,23 @@ def execute(session, ctx, key, payload):
             transaction.rollback()
             return result("Não foi possível verificar a alteração.", state="ERRO")
     return result("Configuração guardada e verificada.", [{"name": row["label"], "status": row["status"]}], "CONCLUIDO")
+
+
+def execute_department_delete(session, ctx, payload, transport, before):
+    """Eliminação pelo repositório oficial (o mesmo que o formulário de Definições)."""
+    repo = DepartmentsAdminRepository(get_admin_subprocess_config("departamentos"))
+    with session.begin_nested() as transaction:
+        ok, reason = repo.delete_row(session, payload["edit_key"], {"entity_id": ctx.entity_id})
+        if not ok:
+            transaction.rollback()
+            return result("A configuração não foi eliminada.", [{"reason": reason}], "BLOQUEADO")
+        session.flush()
+        if transport:
+            refs = objects_from_changes(session, diff_snapshots(before, take_config_snapshot(session)))
+            if find_locked_objects(session, refs, transport.id):
+                transaction.rollback()
+                return result("Configuração bloqueada por outra request.", state="BLOQUEADO")
+            register_objects(session, transport, refs, ctx.user_id)
+    if any(r["key"] == payload["edit_key"] for r in repo.list_rows(session, context={"entity_id": ctx.entity_id})):
+        return result("Não foi possível verificar a eliminação.", state="ERRO")
+    return result("Configuração eliminada e verificada.", [{"name": payload["label"]}], "CONCLUIDO")

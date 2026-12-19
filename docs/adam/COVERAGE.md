@@ -23,7 +23,7 @@ Inventário funcional baseado no código da aplicação em master, commit b48866
 
 ## Cobertura quantitativa
 
-O catálogo contém 44 capacidades registadas, incluindo 23 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 52 superfícies administrativas de escrita e mede a cobertura parcial de 12 (23.1%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
+O catálogo contém 46 capacidades registadas, incluindo 25 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 52 superfícies administrativas de escrita e mede a cobertura parcial de 12 (23.1%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
 
 ## Dependências
 

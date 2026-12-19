@@ -1,6 +1,7 @@
 """Alterações pontuais de estado e organização, através dos repositórios oficiais."""
 from sqlalchemy import select
 from appgenesis.models import EntityMember, User
+from appgenesis.models.entity_scoped import EntityDepartmentMembership
 from appgenesis.services.department_memberships import list_member_departments
 from appgenesis.admin_subprocesses.repositories.functions_repository import organization_options, ALL_DEPARTMENTS_VALUE
 from .catalog import normalize
@@ -40,6 +41,44 @@ def prepare_department_status(session, ctx, params):
                   "AGUARDANDO_CONFIRMACAO",
                   payload={"label":row["label"],"description":row["description"],"status":state,"dynamic_values":values},
                   edit_key=row["key"],fingerprint={"department":row,"functions":related})
+
+
+def prepare_department_update(session, ctx, params):
+    row, error = _pick(departments(session, ctx), params["department"], option_field="department")
+    if error:
+        return error
+    name = params["name"].strip()
+    description = params["description"].strip()
+    if not name or len(name) > 150:
+        return result("Indique um nome até 150 caracteres.", state="REFERENCIA_INVALIDA")
+    if any(normalize(r["label"]) == normalize(name) and r["key"] != row["key"] for r in departments(session, ctx)):
+        return result("Já existe um departamento com esse nome.", state="SEM_ALTERACAO")
+    if name == row["label"] and description == row["description"]:
+        return result("O departamento já está com estes dados.", state="SEM_ALTERACAO")
+    values = {k:v for k,v in row["values"].items() if k not in {"label","description","status"}}
+    values["custom_descricao"] = description
+    return result("Será alterado o departamento. Confirme para executar.",
+                  [{"department":row["label"], "name":name, "description":description}],
+                  "AGUARDANDO_CONFIRMACAO",
+                  payload={"label":name,"description":description,"status":row["status"],"dynamic_values":values},
+                  edit_key=row["key"], fingerprint={"department":row})
+
+
+def prepare_department_delete(session, ctx, params):
+    row, error = _pick(departments(session, ctx), params["department"], option_field="department")
+    if error:
+        return error
+    if row["status"] == "ativo":
+        return result("Só é possível eliminar departamentos inativos. Inative-o primeiro.", state="BLOQUEADO")
+    in_use = session.scalar(select(EntityDepartmentMembership.id).where(
+        EntityDepartmentMembership.entity_id == ctx.entity_id,
+        EntityDepartmentMembership.department_id == int(row["key"]),
+    ).limit(1))
+    if in_use is not None:
+        return result("Departamento em uso por membros; não pode ser eliminado. Retire primeiro os vínculos.", state="BLOQUEADO")
+    return result("Será eliminado o departamento. Esta ação não pode ser desfeita.",
+                  [{"department":row["label"]}], "AGUARDANDO_CONFIRMACAO",
+                  payload={"label":row["label"]}, edit_key=row["key"], fingerprint={"department":row})
 
 
 def local_functions(session, ctx):
