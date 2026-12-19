@@ -107,7 +107,7 @@ def adam_roles(request: Request):
         ctx = load_context(request, session)
         current = service.status(session, ctx)
         if not current["available"] or not any(
-            capability.get("key") == "user.assign_department" for capability in current["capabilities"]
+            capability.get("key") in {"user.assign_department", "user.remove_department"} for capability in current["capabilities"]
         ):
             raise HTTPException(403, "Lista de cargos indisponível.")
         labels = sorted({label for _, label in active_role_values(session, ctx.entity_id).values()

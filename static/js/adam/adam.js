@@ -71,11 +71,12 @@
     const pageMenu = new URLSearchParams(location.search).get("menu");
     const relevant = cap => cap.permission?.menu === pageMenu || (pageMenu && cap.fields.includes("menu"));
     const ordered = [...session.capabilities].sort((a,b) => Number(Boolean(relevant(b))) - Number(Boolean(relevant(a))));
-    const departmentActions = ordered.filter(item => item.key.startsWith("department."));
+    const processActions = ["user.assign_department", "user.remove_department"];
+    const departmentActions = ordered.filter(item => item.key.startsWith("department.") || processActions.includes(item.key));
     if (!query && departmentActions.length) {
       capabilities.append(button(txt("process_department", "Gestão Departamental"), () => renderProcessGroup(departmentActions)));
     }
-    const flat = ordered.filter(item => (query || !item.key.startsWith("department.")) && normalize(item.label).includes(query));
+    const flat = ordered.filter(item => (query || !departmentActions.includes(item)) && normalize(item.label).includes(query));
     for (const cap of flat) {
       capabilities.append(button(cap.label, () => selectCapability(cap)));
     }
@@ -133,13 +134,13 @@
     let collaborators = [];
     let departmentOptions = [];
     let roleOptions = [];
-    const roleList = cap.key === "user.assign_department";
+    const roleList = cap.key === "user.assign_department" || cap.key === "user.remove_department";
     if (cap.fields.includes("user") || cap.fields.includes("department") || roleList) {
       loadingCapability = true;
       try {
         if (cap.fields.includes("user")) collaborators = (await api("collaborators")).collaborators || [];
         if (cap.fields.includes("department")) {
-          const withInactive = ["department.update", "department.delete", "department.set_status", "department.update_description", "department.memberships"].includes(cap.key);
+          const withInactive = ["department.update", "department.delete", "department.set_status", "department.update_description", "department.memberships", "user.remove_department"].includes(cap.key);
           departmentOptions = (await api("departments" + (withInactive ? "?include_inactive=1" : ""))).departments || [];
         }
         if (roleList) roleOptions = (await api("roles")).roles || [];
