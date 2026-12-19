@@ -224,7 +224,25 @@
     }
     if (cap.key === "user.remove_department") {
       const userSelect = activeFields.querySelector('select[name="user"]');
-      const departmentSelect = activeFields.querySelector('select[name="department"]');
+      let departmentSelect = activeFields.querySelector('select[name="department"]');
+      const fromConversation = conversationDepartment && [...departmentSelect.options].some(option => option.value === conversationDepartment);
+      if (fromConversation) {
+        // Departamento vindo da conversa: fixo, não editável; o valor segue no envio.
+        const label = departmentSelect.closest("label");
+        const fixed = document.createElement("div");
+        fixed.className = "adam-field-fixed";
+        fixed.textContent = "Departamento";
+        const shown = document.createElement("span");
+        shown.className = "adam-field-value";
+        shown.textContent = conversationDepartment;
+        const hidden = document.createElement("input");
+        hidden.type = "hidden";
+        hidden.name = "department";
+        hidden.value = conversationDepartment;
+        fixed.append(shown, hidden);
+        label.replaceWith(fixed);
+        departmentSelect = { value: conversationDepartment, addEventListener() {} };
+      }
       const fillMembers = async () => {
         userSelect.replaceChildren();
         const placeholder = document.createElement("option");
@@ -242,9 +260,6 @@
         if (!members.length) placeholder.textContent = "Nenhum colaborador com vínculo neste departamento";
       };
       departmentSelect.addEventListener("change", () => fillMembers().catch(error => add(error.message || "Não foi possível carregar os colaboradores.", "error")));
-      if (conversationDepartment && [...departmentSelect.options].some(option => option.value === conversationDepartment)) {
-        departmentSelect.value = conversationDepartment;
-      }
       fillMembers();
     }
     const first = activeFields.querySelector("input[name], select[name]");
