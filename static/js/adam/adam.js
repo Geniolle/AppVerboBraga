@@ -71,11 +71,24 @@
     const pageMenu = new URLSearchParams(location.search).get("menu");
     const relevant = cap => cap.permission?.menu === pageMenu || (pageMenu && cap.fields.includes("menu"));
     const ordered = [...session.capabilities].sort((a,b) => Number(Boolean(relevant(b))) - Number(Boolean(relevant(a))));
-    for (const cap of ordered.filter(item => normalize(item.label).includes(query))) {
+    const departmentActions = ordered.filter(item => item.key.startsWith("department."));
+    if (!query && departmentActions.length) {
+      capabilities.append(button(txt("process_department", "Gestão Departamental"), () => renderProcessGroup(departmentActions)));
+    }
+    const flat = ordered.filter(item => (query || !item.key.startsWith("department.")) && normalize(item.label).includes(query));
+    for (const cap of flat) {
       capabilities.append(button(cap.label, () => selectCapability(cap)));
     }
     if (!capabilities.childElementCount) {
       capabilities.textContent = txt("no_actions", "Nenhuma ação encontrada.");
+    }
+  }
+
+  function renderProcessGroup(items) {
+    capabilities.replaceChildren();
+    capabilities.append(button("← " + txt("back", "Voltar"), renderCapabilities));
+    for (const cap of items) {
+      capabilities.append(button(cap.label, () => selectCapability(cap)));
     }
   }
 
