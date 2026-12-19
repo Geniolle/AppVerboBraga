@@ -14,6 +14,8 @@ def db():
     EntityMenuData.__table__.create(engine)
     SidebarMenuSetting.__table__.create(engine)
     Department.__table__.create(engine)
+    from appgenesis.models.entity_scoped import EntityDepartmentMembership
+    EntityDepartmentMembership.__table__.create(engine, checkfirst=True)
     with Session(engine) as session:
         session.add_all([Entity(id=10, entity_number=1001, name="Teste A"), Entity(id=20, entity_number=1002, name="Teste B")])
         session.add(SidebarMenuSetting(entity_id=10, menu_key="administrativo", menu_label="Admin", menu_config="{}"))
@@ -236,7 +238,7 @@ def test_assign_membership_and_confirm_additively(db, actor, monkeypatch):
     from appgenesis.domains.adam import membership
     from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntitySequence
     from appgenesis.services.department_memberships import list_member_departments, replace_member_departments
-    EntityDepartmentMembership.__table__.create(db.get_bind())
+    EntityDepartmentMembership.__table__.create(db.get_bind(), checkfirst=True)
     EntitySequence.__table__.create(db.get_bind())
     actor.visible.add("membresia")
     db.add_all([Department(entity_id=10, name="Crianças", is_active=True),Department(entity_id=10, name="Louvor", is_active=True)])
@@ -572,7 +574,7 @@ def test_contactos_com_mais_campos_repetidos_e_so_leitura_no_extra_continua_grav
 
 def test_department_update_and_delete_through_adam(db, actor):
     from appgenesis.models.entity_scoped import EntityDepartmentMembership
-    EntityDepartmentMembership.__table__.create(db.get_bind())
+    EntityDepartmentMembership.__table__.create(db.get_bind(), checkfirst=True)
     from appgenesis.models.department import DepartmentMembership
     DepartmentMembership.__table__.create(db.get_bind())
     db.add(Department(entity_id=10, name="Crianças", description="Anterior", is_active=False, dynamic_values='{"custom_outro":"conservar"}'))
@@ -606,7 +608,7 @@ def test_department_memberships_lists_active_links_and_marks_blocked_delete(db, 
     from appgenesis.models import EntityMember
     from appgenesis.models.entity_scoped import EntityDepartmentMembership
     EntityMember.__table__.create(db.get_bind())
-    EntityDepartmentMembership.__table__.create(db.get_bind())
+    EntityDepartmentMembership.__table__.create(db.get_bind(), checkfirst=True)
     dept = Department(entity_id=10, name="Louvor", description="", is_active=False, dynamic_values='{}')
     db.add(dept)
     db.flush()

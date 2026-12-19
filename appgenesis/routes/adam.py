@@ -88,7 +88,7 @@ def adam_status(request: Request):
 
 
 @router.get("/departments")
-def adam_departments(request: Request, include_inactive: bool = False):
+def adam_departments(request: Request, include_inactive: bool = False, only_inactive: bool = False):
     with SessionLocal() as session:
         ctx = load_context(request, session)
         current = service.status(session, ctx)
@@ -98,7 +98,9 @@ def adam_departments(request: Request, include_inactive: bool = False):
             raise HTTPException(403, "Lista de departamentos indisponível.")
         rows = departments(session, ctx)
         names = sorted({str(row["label"]).strip() for row in rows
-                        if (include_inactive or row.get("status") == "ativo") and str(row.get("label") or "").strip()}, key=str.casefold)
+                        if (include_inactive or row.get("status") == "ativo" or only_inactive)
+                        and (not only_inactive or row.get("status") != "ativo")
+                        and str(row.get("label") or "").strip()}, key=str.casefold)
         return _response({"departments": [{"id": name, "label": name} for name in names]})
 
 

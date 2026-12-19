@@ -158,8 +158,9 @@
       try {
         if (cap.fields.includes("user") && cap.key !== "user.remove_department") collaborators = (await api("collaborators")).collaborators || [];
         if (cap.fields.includes("department")) {
-          const withInactive = ["department.update", "department.delete", "department.set_status", "department.update_description", "department.memberships", "user.remove_department"].includes(cap.key);
-          departmentOptions = (await api("departments" + (withInactive ? "?include_inactive=1" : ""))).departments || [];
+          const withInactive = ["department.update", "department.set_status", "department.update_description", "department.memberships", "user.remove_department"].includes(cap.key);
+          const query = cap.key === "department.delete" ? "?only_inactive=1" : (withInactive ? "?include_inactive=1" : "");
+          departmentOptions = (await api("departments" + query)).departments || [];
         }
         if (roleList) roleOptions = (await api("roles")).roles || [];
       } catch (error) {
