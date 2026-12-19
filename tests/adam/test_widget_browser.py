@@ -151,7 +151,6 @@ def test_widget_confirmation_and_cancel(size):
             driver.save_screenshot(str(target / f"adam-{size[0]}.png"))
         cancel = driver.find_element(By.XPATH, "//button[text()='Cancelar']")
         driver.execute_script("const thread=document.querySelector('.adam-thread');thread.style.scrollBehavior='auto';arguments[0].scrollIntoView({block:'end',inline:'nearest'});", cancel)
-        print("DIAG-BEFORE", driver.execute_script("const t=document.querySelector('.adam-thread');const e=arguments[0];const tr=t.getBoundingClientRect();const er=e.getBoundingClientRect();return {cancelInThread:t.contains(e), threadTop:tr.top, threadBottom:tr.bottom, threadClientBottom:tr.top+t.clientTop+t.clientHeight, cancelTop:er.top, cancelBottom:er.bottom, scrollTop:t.scrollTop, scrollMax:t.scrollHeight-t.clientHeight, count:[...document.querySelectorAll(\"button\")].filter(b=>b.textContent.trim()===\"Cancelar\").length, parents:(()=>{const a=[];let n=e;for(let i=0;i<6&&n;i++){a.push(n.tagName+'.'+n.className);n=n.parentElement;}return a;})(), innerW:innerWidth, innerH:innerHeight}", cancel))
         wait.until(lambda d: d.execute_script("const e=arguments[0].getBoundingClientRect(),t=document.querySelector('.adam-thread').getBoundingClientRect();return e.top>=t.top&&e.bottom<=t.bottom", cancel))
         cancel.click()
         wait.until(lambda d: "Operação cancelada" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
