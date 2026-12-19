@@ -142,6 +142,12 @@
 
   async function selectCapability(cap, turn = null) {
     if (busy || pending || loadingCapability) return;
+    if (activeFields && !turn) {
+      activeUserTurn?.remove();
+      activeUserTurn = null;
+      activeFields.remove();
+      activeFields = null;
+    }
     let collaborators = [];
     let departmentOptions = [];
     let roleOptions = [];
