@@ -145,6 +145,16 @@ def test_widget_confirmation_and_cancel(size):
         wait.until(lambda d: d.find_element(By.XPATH, "//button[text()='Confirmar']").is_displayed())
         driver.find_element(By.XPATH, "//button[text()='Confirmar']").click()
         wait.until(lambda d: "Configuração criada" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
+        driver.find_element(By.CSS_SELECTOR, ".adam-picker summary").click()
+        search = driver.find_element(By.CSS_SELECTOR, ".adam-search")
+        search.send_keys("diagnosticar colaborador")
+        wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-capabilities button").text == "Diagnosticar colaborador")
+        driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").click()
+        collaborator = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-fields select[name=user]"))
+        assert [option.text for option in collaborator.find_elements(By.TAG_NAME, "option")] == [
+            "Escolha um colaborador", "Ana Silva (#12)",
+        ]
+        assert collaborator.find_elements(By.TAG_NAME, "option")[1].get_attribute("value") == "#12"
         driver.find_element(By.CSS_SELECTOR, ".adam-close").click()
         assert not driver.find_element(By.CSS_SELECTOR, ".adam-panel").is_displayed()
         card = driver.find_element(By.ID, "adam-settings-card")
@@ -160,16 +170,6 @@ def test_widget_confirmation_and_cancel(size):
         card.find_element(By.NAME, "enabled").click()
         card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
         wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())
-        driver.find_element(By.CSS_SELECTOR, ".adam-toggle").click()
-        driver.find_element(By.CSS_SELECTOR, ".adam-picker summary").click()
-        search = driver.find_element(By.CSS_SELECTOR, ".adam-search")
-        search.send_keys("diagnosticar colaborador")
-        driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").click()
-        collaborator = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-fields select[name=user]"))
-        assert [option.text for option in collaborator.find_elements(By.TAG_NAME, "option")] == [
-            "Escolha um colaborador", "Ana Silva (#12)",
-        ]
-        assert collaborator.find_elements(By.TAG_NAME, "option")[1].get_attribute("value") == "#12"
         assert not [entry for entry in driver.get_log("browser")
                     if entry["level"] == "SEVERE" and "favicon.ico" not in entry["message"]]
     except Exception:
