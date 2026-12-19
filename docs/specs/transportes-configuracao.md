@@ -22,7 +22,11 @@ configuração cai numa **request**; a request é liberada e transportada para o
 
 - Rotas de configuração (menus, campos, listas, regras, sessões, departamentos) têm
   `@track_config_transport_v1`. Funções e perfis de autorização não: gravam sem request.
-- Sem request atual: a gravação é recusada ("Escolha ou crie uma request…").
+- Exceção local: **Campos adicionais** (criar, editar, ordenar e remover) grava sem request quando a entidade ativa possui a linha
+  efetiva do menu. A edição continua sujeita à permissão de editar Definições e à confirmação
+  de limpeza de dados ocultos. Menus Default do owner partilhados por várias entidades continuam
+  a exigir request. A configuração local não é registada nem importada para outros ambientes.
+- Sem request atual: as restantes gravações vigiadas são recusadas ("Escolha ou crie uma request…").
 - O registo é automático: compara as tabelas de configuração antes/depois e regista os objetos alterados.
 
 ## Objeto
