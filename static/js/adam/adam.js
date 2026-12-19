@@ -18,6 +18,7 @@
   let session = null;
   let activeCapability = "";
   let activeFields = null;
+  let activeUserTurn = null;
   let pending = "";
   let busy = false;
   const txt = (key, fallback) => session?.strings?.[key] || fallback;
@@ -117,6 +118,7 @@
     activeCapability = cap.key;
     activeFields = document.createElement("div");
     activeFields.className = "adam-fields";
+    activeUserTurn = turn ? null : add(cap.label, "user");
     message.value = cap.label;
     for (const field of cap.fields) {
       const label = document.createElement("label");
@@ -175,7 +177,7 @@
     options.className = "adam-options";
     turn.append(options);
     const available = response.capabilities || [];
-    for (const cap of available.slice(0, 6)) options.append(button(cap.label, () => selectCapability(cap, turn)));
+    for (const cap of available.slice(0, 6)) options.append(button(cap.label, () => selectCapability(cap)));
     if (available.length > 6) options.append(button(txt("browse_actions", "Ver ações disponíveis"), showPicker));
     if (response.fields && response.capability) {
       const cap = session.capabilities.find(item => item.key === response.capability);
@@ -231,8 +233,10 @@
     const text = message.value.trim();
     if (!text && !activeCapability) return;
     const capability = activeCapability || null;
+    const userTurn = activeUserTurn;
     perform(async () => {
-      add(text, "user");
+      if (!userTurn) add(text, "user");
+      activeUserTurn = null;
       message.value = "";
       activeCapability = "";
       activeFields = null;
@@ -240,12 +244,19 @@
     });
   });
   message.addEventListener("input", () => {
-    if (activeCapability && !pending) {activeCapability = ""; activeFields?.remove(); activeFields = null;}
+    if (activeCapability && !pending) {
+      activeUserTurn?.remove();
+      activeUserTurn = null;
+      activeCapability = "";
+      activeFields?.remove();
+      activeFields = null;
+    }
   });
   root.querySelector(".adam-reset").addEventListener("click", () => {
     if (pending) {confirm(true); return;}
     activeCapability = "";
     activeFields = null;
+    activeUserTurn = null;
     message.value = "";
     const welcome = document.createElement("article");
     welcome.className = "adam-turn adam-assistant-turn adam-welcome";

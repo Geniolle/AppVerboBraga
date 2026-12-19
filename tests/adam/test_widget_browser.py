@@ -112,6 +112,12 @@ def test_widget_confirmation_and_cancel(size):
         search.send_keys("criar departamento")
         assert len(driver.find_elements(By.CSS_SELECTOR, ".adam-capabilities button")) == 1
         driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").click()
+        turns = driver.find_elements(By.CSS_SELECTOR, ".adam-log > .adam-turn")
+        assert len(turns) == 3
+        assert "Olá! Em que posso ajudar?" in turns[0].text
+        assert "adam-user-turn" in turns[1].get_attribute("class").split()
+        assert turns[1].text.strip() == "Criar departamento"
+        assert turns[2].text.startswith("Preencha os dados para Criar departamento.")
         assert not driver.find_element(By.CSS_SELECTOR, ".adam-picker").get_attribute("open")
         driver.find_element(By.CSS_SELECTOR, ".adam-fields input").send_keys("Crianças")
         driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
@@ -124,7 +130,10 @@ def test_widget_confirmation_and_cancel(size):
         if os.getenv("ADAM_SCREENSHOT_DIR"):
             target = Path(os.environ["ADAM_SCREENSHOT_DIR"])
             driver.save_screenshot(str(target / f"adam-{size[0]}.png"))
-        driver.find_element(By.XPATH, "//button[text()='Cancelar']").click()
+        cancel = driver.find_element(By.XPATH, "//button[text()='Cancelar']")
+        driver.execute_script("const thread=document.querySelector('.adam-thread');thread.style.scrollBehavior='auto';arguments[0].scrollIntoView({block:'end',inline:'nearest'});", cancel)
+        wait.until(lambda d: d.execute_script("const e=arguments[0].getBoundingClientRect(),t=document.querySelector('.adam-thread').getBoundingClientRect();return e.top>=t.top&&e.bottom<=t.bottom", cancel))
+        cancel.click()
         wait.until(lambda d: "Operação cancelada" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
         driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
         wait.until(lambda d: d.find_element(By.XPATH, "//button[text()='Confirmar']").is_displayed())
