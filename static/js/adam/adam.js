@@ -139,7 +139,7 @@
       try {
         if (cap.fields.includes("user")) collaborators = (await api("collaborators")).collaborators || [];
         if (cap.fields.includes("department")) {
-          const withInactive = ["department.update", "department.delete", "department.set_status", "department.update_description"].includes(cap.key);
+          const withInactive = ["department.update", "department.delete", "department.set_status", "department.update_description", "department.memberships"].includes(cap.key);
           departmentOptions = (await api("departments" + (withInactive ? "?include_inactive=1" : ""))).departments || [];
         }
         if (roleList) roleOptions = (await api("roles")).roles || [];
