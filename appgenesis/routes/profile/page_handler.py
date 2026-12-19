@@ -1596,6 +1596,8 @@ def new_user_page(
             can_manage_links=bool(current_user_is_entity_admin) and not bool(entity_permissions.get("support_read_only")),
         )
     )
+    # A render fecha ligações vencidas (escrita): termina a transação para não ficar com lock aberto.
+    session.commit()
     support_context_v1["support_link_entity_name"] = (
         request.session.get("entity_name", "") if request.session.get("support_link_entity_id") is not None else ""
     )

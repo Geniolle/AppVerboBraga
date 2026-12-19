@@ -18,6 +18,7 @@
   let session = null;
   let activeCapability = "";
   let activeFields = null;
+  let conversationDepartment = "";
   let activeUserTurn = null;
   let loadingCapability = false;
   let pending = "";
@@ -71,11 +72,25 @@
     const pageMenu = new URLSearchParams(location.search).get("menu");
     const relevant = cap => cap.permission?.menu === pageMenu || (pageMenu && cap.fields.includes("menu"));
     const ordered = [...session.capabilities].sort((a,b) => Number(Boolean(relevant(b))) - Number(Boolean(relevant(a))));
-    for (const cap of ordered.filter(item => normalize(item.label).includes(query))) {
+    const processActions = ["user.assign_department", "user.remove_department"];
+    const departmentActions = ordered.filter(item => item.key.startsWith("department.") || processActions.includes(item.key));
+    if (!query && departmentActions.length) {
+      capabilities.append(button(txt("process_department", "Gestão Departamental"), () => renderProcessGroup(departmentActions)));
+    }
+    const flat = ordered.filter(item => (query || !departmentActions.includes(item)) && normalize(item.label).includes(query));
+    for (const cap of flat) {
       capabilities.append(button(cap.label, () => selectCapability(cap)));
     }
     if (!capabilities.childElementCount) {
       capabilities.textContent = txt("no_actions", "Nenhuma ação encontrada.");
+    }
+  }
+
+  function renderProcessGroup(items) {
+    capabilities.replaceChildren();
+    capabilities.append(button("← " + txt("back", "Voltar"), renderCapabilities));
+    for (const cap of items) {
+      capabilities.append(button(cap.label, () => selectCapability(cap)));
     }
   }
 
@@ -84,6 +99,17 @@
     search.value = "";
     renderCapabilities();
     search.focus();
+  }
+
+  function freezeFields(fields) {
+    for (const label of fields.querySelectorAll("label")) {
+      const control = label.querySelector("input[name], select[name]");
+      if (!control) continue;
+      const value = document.createElement("span");
+      value.className = "adam-field-value";
+      value.textContent = control.tagName === "SELECT" ? (control.selectedOptions[0]?.text || "") : control.value;
+      control.replaceWith(value);
+    }
   }
 
   function renderStatus() {
@@ -117,16 +143,22 @@
 
   async function selectCapability(cap, turn = null) {
     if (busy || pending || loadingCapability) return;
+    if (activeFields && !turn) {
+      activeUserTurn?.remove();
+      activeUserTurn = null;
+      activeFields.remove();
+      activeFields = null;
+    }
     let collaborators = [];
     let departmentOptions = [];
     let roleOptions = [];
-    const roleList = cap.key === "user.assign_department";
+    const roleList = cap.key === "user.assign_department" || cap.key === "user.remove_department";
     if (cap.fields.includes("user") || cap.fields.includes("department") || roleList) {
       loadingCapability = true;
       try {
-        if (cap.fields.includes("user")) collaborators = (await api("collaborators")).collaborators || [];
+        if (cap.fields.includes("user") && cap.key !== "user.remove_department") collaborators = (await api("collaborators")).collaborators || [];
         if (cap.fields.includes("department")) {
-          const withInactive = ["department.update", "department.delete", "department.set_status", "department.update_description"].includes(cap.key);
+          const withInactive = ["department.update", "department.delete", "department.set_status", "department.update_description", "department.memberships", "user.remove_department"].includes(cap.key);
           departmentOptions = (await api("departments" + (withInactive ? "?include_inactive=1" : ""))).departments || [];
         }
         if (roleList) roleOptions = (await api("roles")).roles || [];
@@ -189,6 +221,31 @@
       label.append(input);
       activeFields.append(label);
     }
+    if (cap.key === "user.remove_department") {
+      const userSelect = activeFields.querySelector('select[name="user"]');
+      const departmentSelect = activeFields.querySelector('select[name="department"]');
+      const fillMembers = async () => {
+        userSelect.replaceChildren();
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = departmentSelect.value ? "Escolha um colaborador" : "Escolha primeiro um departamento";
+        userSelect.append(placeholder);
+        if (!departmentSelect.value) return;
+        const members = (await api("collaborators?department=" + encodeURIComponent(departmentSelect.value))).collaborators || [];
+        for (const item of members) {
+          const option = document.createElement("option");
+          option.value = "#" + item.id;
+          option.textContent = item.label;
+          userSelect.append(option);
+        }
+        if (!members.length) placeholder.textContent = "Nenhum colaborador com vínculo neste departamento";
+      };
+      departmentSelect.addEventListener("change", () => fillMembers().catch(error => add(error.message || "Não foi possível carregar os colaboradores.", "error")));
+      if (conversationDepartment && [...departmentSelect.options].some(option => option.value === conversationDepartment)) {
+        departmentSelect.value = conversationDepartment;
+      }
+      fillMembers();
+    }
     const first = activeFields.querySelector("input[name], select[name]");
     if (first) {
       const prompt = turn || add(txt("complete_fields", "Preencha os dados para") + " " + cap.label + ".", "answer");
@@ -199,6 +256,8 @@
   }
 
   function display(response) {
+    const contextRow = (response.evidence || []).find(item => item && item.department);
+    if (contextRow) conversationDepartment = contextRow.department;
     const turn = add(response.message, response.state === "VALIDADO" || response.state === "CONCLUIDO" ? "success" : "answer");
     if (response.evidence && response.evidence.length) {
       const container = document.createElement("div");
@@ -287,6 +346,7 @@
     const missing = inputs.find(input => input.required && !input.value.trim());
     if (missing) {missing.focus(); return;}
     const params = Object.fromEntries(inputs.map(input => [input.name, input.value]));
+    if (activeFields) freezeFields(activeFields);
     const text = message.value.trim();
     if (!text && !activeCapability) return;
     const capability = activeCapability || null;
@@ -314,6 +374,7 @@
     activeCapability = "";
     activeFields = null;
     activeUserTurn = null;
+    conversationDepartment = "";
     message.value = "";
     const welcome = document.createElement("article");
     welcome.className = "adam-turn adam-assistant-turn adam-welcome";
