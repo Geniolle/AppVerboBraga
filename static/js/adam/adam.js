@@ -19,6 +19,7 @@
   let activeCapability = "";
   let activeFields = null;
   let activeUserTurn = null;
+  let loadingCapability = false;
   let pending = "";
   let busy = false;
   const txt = (key, fallback) => session?.strings?.[key] || fallback;
@@ -112,8 +113,20 @@
     }
   }
 
-  function selectCapability(cap, turn = null) {
-    if (busy || pending) return;
+  async function selectCapability(cap, turn = null) {
+    if (busy || pending || loadingCapability) return;
+    let collaborators = [];
+    if (cap.fields.includes("user")) {
+      loadingCapability = true;
+      try {
+        collaborators = (await api("collaborators")).collaborators || [];
+      } catch (error) {
+        add(error.message || "Não foi possível carregar os colaboradores.", "error");
+        loadingCapability = false;
+        return;
+      }
+      loadingCapability = false;
+    }
     picker.open = false;
     activeCapability = cap.key;
     activeFields = document.createElement("div");
@@ -123,16 +136,27 @@
     for (const field of cap.fields) {
       const label = document.createElement("label");
       label.textContent = {name:"Nome", department:"Departamento", email:"Email", phone:"Telefone", role:"Cargo", function:"Função", field:"Campo", record:"ID do registo", module:"Módulo", value:"Opção", description:"Descrição", status:"Estado", request:"Request", list:"Lista", trigger:"Campo acionador", tab:"Cabeçalho", topic:"Assunto", profile:"Perfil de autorização",
-        user:"Nome, ID ou email", menu:"Menu"}[field] || field;
-      const input = document.createElement("input");
+        user:"Colaborador", menu:"Menu"}[field] || field;
+      const input = field === "user" ? document.createElement("select") : document.createElement("input");
       input.name = field;
-      input.maxLength = 300;
+      if (field === "user") {
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = collaborators.length ? "Escolha um colaborador" : "Nenhum colaborador disponível";
+        input.append(placeholder);
+        for (const collaborator of collaborators) {
+          const option = document.createElement("option");
+          option.value = "#" + collaborator.id;
+          option.textContent = collaborator.label;
+          input.append(option);
+        }
+      } else input.maxLength = 300;
       input.required = true;
       if (field === "menu") input.value = new URLSearchParams(location.search).get("menu") || "";
       label.append(input);
       activeFields.append(label);
     }
-    const first = activeFields.querySelector("input");
+    const first = activeFields.querySelector("input, select");
     if (first) {
       const prompt = turn || add(txt("complete_fields", "Preencha os dados para") + " " + cap.label + ".", "answer");
       prompt.append(activeFields);
@@ -226,7 +250,7 @@
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (pending) { add("Confirme ou cancele a operação pendente.", "answer"); return; }
-    const inputs = Array.from(activeFields?.querySelectorAll("input") || []);
+    const inputs = Array.from(activeFields?.querySelectorAll("input, select") || []);
     const missing = inputs.find(input => input.required && !input.value.trim());
     if (missing) {missing.focus(); return;}
     const params = Object.fromEntries(inputs.map(input => [input.name, input.value]));
