@@ -6,7 +6,8 @@ from typing import Any
 from sqlalchemy import func, select
 
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
-from appgenesis.models.department import Department, DepartmentMembership
+from appgenesis.models.department import Department
+from appgenesis.models.entity_scoped import EntityDepartmentMembership
 
 DEPARTMENT_STATUS_ACTIVE = "ativo"
 DEPARTMENT_STATUS_INACTIVE = "inativo"
@@ -191,8 +192,12 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
             return False, "not_found"
         if department.is_active:
             return False, "active_department"
+        # Vínculos reais estão em entity_department_memberships (mesma FK que impede o DELETE).
         in_use = session.execute(
-            select(DepartmentMembership.id).where(DepartmentMembership.department_id == department.id).limit(1)
+            select(EntityDepartmentMembership.id).where(
+                EntityDepartmentMembership.entity_id == entity_id,
+                EntityDepartmentMembership.department_id == department.id,
+            ).limit(1)
         ).first()
         if in_use is not None:
             return False, "in_use"
