@@ -294,7 +294,6 @@ def test_record_diagnosis_is_scoped_and_uses_actual_rules(actor, monkeypatch):
     monkeypatch.setattr(diag,"hidden_tab_keys_v1",lambda *a, **k:frozenset())
     monkeypatch.setattr(diag,"object_field_levels_v1",lambda *a, **k:{"status":True,"custom_detail":True})
     monkeypatch.setattr(diag,"function_hide_rules_by_menu_v1",lambda *a,**k:{})
-    monkeypatch.setattr(diag,"own_readonly_field_keys_v1",lambda *a,**k:frozenset())
     params={"field":"Detalhe","record":"p1"}
     response=diag.diagnose_record_field(None,actor,menu,params)
     assert response["state"]=="CONFIGURACAO_INCOMPLETA", response

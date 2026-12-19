@@ -34,7 +34,11 @@ def test_regra_incompleta_nao_faz_nada():
 def _blocks(monkeypatch, *, modes, scope="todos", can_edit=True, visible=("app_reporte",)):
     monkeypatch.setattr(af, "can_act_on_menu_v1", lambda *a, **k: can_edit)
     monkeypatch.setattr(af, "record_scope_for_menu_v1", lambda *a, **k: scope)
-    monkeypatch.setattr(af, "object_field_modes_v1", lambda *a, **k: modes)
+    monkeypatch.setattr(
+        af,
+        "object_field_levels_v1",
+        lambda *a, **k: ({key: "edit" in value for key, value in modes.items()} if modes is not None else None),
+    )
     settings = [{
         "key": "app_reporte",
         "label": "Reporte",

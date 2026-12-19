@@ -31,9 +31,7 @@ def _save(monkeypatch, *, action, levels, submitted, stored=None):
         return True
 
     monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
-    monkeypatch.setattr(process_data, "others_record_locked_v1", lambda *a, **k: False)
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
-    monkeypatch.setattr(process_data, "others_readonly_field_keys_v1", lambda *a, **k: set())
     monkeypatch.setattr(process_data, "_logged_user_full_name_v1", lambda *a, **k: "Utilizador Atual")
     monkeypatch.setattr(process_data, "get_process_record", lambda *a, **k: {"values": dict(stored or {})})
     monkeypatch.setattr(process_data, "create_process_record", _capture)

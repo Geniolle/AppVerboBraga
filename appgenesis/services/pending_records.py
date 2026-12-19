@@ -76,8 +76,8 @@ def _is_recipient(session: Any, *, entity_id: int, user_id: int, menu_key: str, 
         return False
     if access_filter.record_scope_for_menu_v1(session, **scope) != "todos":
         return False
-    modes = access_filter.object_field_modes_v1(session, **scope)
-    return modes is None or bool(modes.get(done_field, set()) & {"edit", "own"})
+    levels = access_filter.object_field_levels_v1(session, **scope)
+    return levels is None or levels.get(done_field, False)
 
 
 def _display(value: Any, field_type: str) -> str:

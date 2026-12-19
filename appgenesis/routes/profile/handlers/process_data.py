@@ -47,9 +47,6 @@ from appgenesis.services.access_filter import (
     record_scope_for_menu_v1,
     hidden_tab_keys_v1,
     object_field_levels_v1,
-    others_readonly_field_keys_v1,
-    others_record_locked_v1,
-    own_readonly_field_keys_v1,
 )
 from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
 from appgenesis.services.contactos_view import is_contactos_view
@@ -371,18 +368,6 @@ def _save_entity_process_record(
                 ),
                 status_code=status.HTTP_303_SEE_OTHER,
             )
-        # Objeto ":c" em todos os campos: o registo de outra pessoa nao se altera, inativa nem elimina.
-        if (
-            record
-            and record.get("created_by_user_id") != user_id
-            and others_record_locked_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
-        ):
-            return RedirectResponse(
-                url=_build_post_save_redirect_url_v6(
-                    submitted_form, menu=menu_key, profile_error="Só quem criou o registo o pode alterar."
-                ),
-                status_code=status.HTTP_303_SEE_OTHER,
-            )
     # Eliminar nao le campos do formulario; a permissao "eliminar" e validada na rota.
     if history_action == "delete":
         # Contactos nao tem linhas em process_records: o servico devolve False.
@@ -412,12 +397,6 @@ def _save_entity_process_record(
     if history_action in {"update", "toggle_status"} and record_id:
         stored_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
         stored_values = (stored_record or {}).get("values") or {}
-    # Perfil ":p": no proprio registo estes campos so se visualizam (o servidor mantem o gravado).
-    if stored_record and stored_record.get("created_by_user_id") == user_id:
-        readonly_object_keys |= set(own_readonly_field_keys_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key))
-    # Perfil ":c": no registo de outra pessoa estes campos so se visualizam.
-    elif stored_record and object_levels:
-        readonly_object_keys |= set(others_readonly_field_keys_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key))
     # Regra "so leitura" (Campos subsequentes): cumprida no gravado e no enviado, o campo mantem o valor gravado.
     submitted_values_for_rules = {
         key: _submitted_process_field_value_v1(

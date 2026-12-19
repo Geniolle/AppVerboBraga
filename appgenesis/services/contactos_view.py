@@ -385,12 +385,12 @@ def update_contacto(
 
 
 def mark_contactos_readonly_fields(
-    menu_setting: dict[str, Any], meu_perfil_fields: Any = None, modes: Any = None
+    menu_setting: dict[str, Any], meu_perfil_fields: Any = None, levels: Any = None
 ) -> None:
     """Formulario de Contactos: so exibicao, exceto os campos que o perfil permite alterar e o Estado.
 
-    Editaveis: os campos do administrador (os unicos que Contactos grava). modes (campo -> modos do Objeto
-    do perfil, object_field_modes_v1) so os pode reduzir; None = sem restricao.
+    Editaveis: os campos do administrador (os unicos que Contactos grava). levels (campo -> pode alterar)
+    so os pode reduzir; None = sem restricao.
     """
     if not is_contactos_view(menu_setting.get("key")):
         return
@@ -404,8 +404,8 @@ def mark_contactos_readonly_fields(
                 for clean in (str(key or "").strip().lower() for key in (rule.get("repeated_field_keys") or []))
                 if clean and clean not in read_only
             ]
-    if modes is not None:
-        editable_base = [field for field in editable_base if modes.get(field, set()) & {"edit", "own"}]
+    if levels is not None:
+        editable_base = [field for field in editable_base if levels.get(field, False)]
     editable_keys = {*editable_base, STATUS_FIELD_KEY}
     for list_key in ("process_visible_field_rows", "process_field_options", "process_additional_fields"):
         items = menu_setting.get(list_key)
