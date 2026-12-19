@@ -24,13 +24,12 @@ def _simple_edit_rule(session, ctx):
         return None
     rule = rules[0]
     keys = rule.get("repeated_field_keys", [])
-    if (len(keys) != 2 or rule.get("quantity_field_key")
-            or rule.get("read_only_source") or rule.get("read_only_fields")):
+    # Departamento e cargo são os 2 primeiros campos repetidos; os restantes são do próprio Meus dados.
+    if (len(keys) < 2 or rule.get("quantity_field_key") or rule.get("read_only_source")
+            or set(keys[:2]) & set(rule.get("read_only_fields") or [])):
         return None
     fields = {r["key"]: r for r in menu.get("process_field_options", []) if r.get("key")}
-    if any(key not in fields for key in keys):
-        return None
-    return rule, [fields[key] for key in keys]
+    return rule, [fields.get(key, {}) for key in keys[:2]]
 
 
 def prepare_membership(session, ctx, params, *, remove=False):

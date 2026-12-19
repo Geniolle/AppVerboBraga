@@ -558,3 +558,13 @@ def test_contactos_com_regra_so_leitura_continua_recusada_pelo_adam(monkeypatch)
     monkeypatch.setattr(membership, "menu_rows", lambda *a, **k: [{"key": "membresia", "config": menu}])
     monkeypatch.setattr(membership, "record_scope_for_menu_v1", lambda *a, **k: "todos")
     assert membership._simple_edit_rule(None, type("C", (), {"entity_id": 1, "user_id": 1})()) is None
+
+
+def test_contactos_com_mais_campos_repetidos_e_so_leitura_no_extra_continua_gravavel(monkeypatch):
+    from appgenesis.domains.adam import membership
+    rule = {"key": "departamento_cargo", "mode": "multiply", "repeated_field_keys": ["dep", "car", "disp", "lig"],
+            "read_only_fields": ["disp", "lig"]}
+    menu = {"key": "membresia", "menu_config": {"process_quantity_fields": [rule]}, "process_field_options": []}
+    monkeypatch.setattr(membership, "menu_rows", lambda *a, **k: [{"key": "membresia", "config": menu}])
+    monkeypatch.setattr(membership, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    assert membership._simple_edit_rule(None, type("C", (), {"entity_id": 1, "user_id": 1})())[0] is rule
