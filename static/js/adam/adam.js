@@ -101,15 +101,30 @@
     search.focus();
   }
 
+  // Campos enviados viram linhas de texto na própria conversa, como as evidências (sem caixa).
   function freezeFields(fields) {
-    for (const label of fields.querySelectorAll("label")) {
-      const control = label.querySelector("input[name], select[name]");
+    const parts = [];
+    for (const item of fields.querySelectorAll("label, .adam-field-fixed")) {
+      if (item.classList.contains("adam-field-fixed")) {
+        parts.push(["Departamento", item.querySelector(".adam-field-value")?.textContent || ""]);
+        continue;
+      }
+      const control = item.querySelector("input[name], select[name]");
       if (!control) continue;
-      const value = document.createElement("span");
-      value.className = "adam-field-value";
-      value.textContent = control.tagName === "SELECT" ? (control.selectedOptions[0]?.text || "") : control.value;
-      control.replaceWith(value);
+      const name = item.firstChild?.textContent?.trim() || control.name;
+      parts.push([name, control.tagName === "SELECT" ? (control.selectedOptions[0]?.text || "") : control.value]);
     }
+    const container = document.createElement("div");
+    container.className = "adam-evidence-lines";
+    const row = document.createElement("p");
+    parts.forEach(([name, value], index) => {
+      if (index) row.append(" · ");
+      const label = document.createElement("strong");
+      label.textContent = name + ": ";
+      row.append(label, value);
+    });
+    container.append(row);
+    fields.replaceWith(container);
   }
 
   function renderStatus() {
@@ -275,7 +290,8 @@
     const contextRow = (response.evidence || []).find(item => item && item.department);
     if (contextRow) conversationDepartment = contextRow.department;
     const turn = add(response.message, response.state === "VALIDADO" || response.state === "CONCLUIDO" ? "success" : "answer");
-    if (response.evidence && response.evidence.length) {
+    // Na confirmação o resumo já está no cartão de campos: não repetir.
+    if (response.evidence && response.evidence.length && response.state !== "AGUARDANDO_CONFIRMACAO") {
       const container = document.createElement("div");
       container.className = "adam-evidence-lines";
       const names = {name:"Nome", department:"Departamento", role:"Cargo", function:"Função",
