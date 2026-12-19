@@ -110,7 +110,6 @@ def test_function_rules_stay_out_of_the_settings_editor(monkeypatch):
     own = {"key": "s", "field_key": "custom_status", "effect": "show"}
     monkeypatch.setattr(page, "resolve_allowed_menu_keys_v1", lambda *a, **k: None)
     monkeypatch.setattr(page, "object_field_levels_v1", lambda *a, **k: None)
-    monkeypatch.setattr(page, "object_field_modes_v1", lambda *a, **k: None)
     monkeypatch.setattr(page, "function_hide_rules_by_menu_v1", lambda *a, **k: {"app_reporte": [_hide()]})
     rows = [{"key": "app_reporte", "process_subsequent_fields": [own]}]
     page._apply_actor_access_filter_v1(

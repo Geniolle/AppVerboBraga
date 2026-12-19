@@ -400,45 +400,11 @@ function applyDynamicProcessViewLockV1(formEl, lock) {
   });
 }
 
-//###################################################################################
-// (N) PERFIL ":p": campos so de visualizar no proprio registo (o restante do formulario segue o objeto)
-//###################################################################################
-function applyOwnReadonlyFieldsV2(formEl, row) {
-  if (!formEl) {
-    return;
-  }
-  formEl.querySelectorAll("[data-own-lock-added-v1]").forEach((containerEl) => {
-    containerEl.classList.remove("process-field-object-readonly-v1");
-    containerEl.removeAttribute("data-own-lock-added-v1");
-    containerEl.querySelectorAll("input, select, textarea").forEach((inputEl) => {
-      inputEl.readOnly = false;
-      inputEl.removeAttribute("tabindex");
-      inputEl.removeAttribute("aria-readonly");
-    });
-  });
-  const ownKeys = row && Array.isArray(row.own_readonly_keys) ? row.own_readonly_keys : [];
-  ownKeys.forEach((key) => {
-    const inputEl = formEl.querySelector(`[name="process_field__${normalizeMenuKey(key)}"]`);
-    const containerEl = inputEl ? inputEl.closest(".field") : null;
-    if (!containerEl) {
-      return;
-    }
-    if (!containerEl.classList.contains("process-field-object-readonly-v1")) {
-      containerEl.classList.add("process-field-object-readonly-v1");
-      containerEl.dataset.ownLockAddedV1 = "1";
-    }
-  });
-  if (typeof lockObjectReadonlyFieldsV2 === "function") {
-    lockObjectReadonlyFieldsV2(formEl);
-  }
-}
-
 // Criado por / Criado em sao do registo original: a copia comeca sem eles.
 function copyRowWithoutSystemValuesV2(row) {
   const values = { ...(row && row.values) };
   ((row && row.system_keys) || []).forEach((key) => delete values[key]);
-  // A copia e de quem a cria: os bloqueios do registo de outra pessoa nao passam.
-  return { ...row, values, row_read_only: false, own_readonly_keys: [] };
+  return { ...row, values };
 }
 
 function hasEditableProcessFieldV1(formEl) {
@@ -456,7 +422,7 @@ function populateDynamicProcessListFormV5(sectionFields, row, layoutConfig, opti
   // Sem "Editar" nas acoes da aba, o registo abre so em visualizacao (a copia e um registo novo).
   const isViewOnly = Boolean(options && options.viewOnly)
     || (!(options && options.asCopy)
-      && (Boolean(row && row.row_read_only) || isListActionOffV1(layoutConfig, "editar")));
+      && isListActionOffV1(layoutConfig, "editar"));
   dynamicProcessEditFormEl.classList.toggle("dynamic-process-view-only-v1", isViewOnly);
   if (dynamicProcessCardEl) {
     dynamicProcessCardEl.classList.toggle("dynamic-process-view-only-v1", isViewOnly);
@@ -515,7 +481,6 @@ function populateDynamicProcessListFormV5(sectionFields, row, layoutConfig, opti
     dynamicProcessPopulatingV1 = false;
   }
   resetProcessRowsFieldsV1(dynamicProcessEditFormEl, values);
-  applyOwnReadonlyFieldsV2(dynamicProcessEditFormEl, row);
   // Regras subsequentes com os valores do registo: o render correu com o formulario vazio
   // e o preenchimento acima nao dispara o recalculo (dynamicProcessPopulatingV1).
   const populatedMenuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
@@ -573,7 +538,6 @@ function openDynamicProcessCreateInlineV2(sectionFields, layoutConfig, bodyEl) {
   if (dynamicProcessSubmitBtnEl) {
     dynamicProcessSubmitBtnEl.hidden = false;
   }
-  applyOwnReadonlyFieldsV2(dynamicProcessEditFormEl, null);
   resetProcessRowsFieldsV1(dynamicProcessEditFormEl, {});
   applyDynamicProcessRecordMultiplyV1({});
   if (dynamicProcessHistoryActionInputEl) {
@@ -1475,7 +1439,7 @@ function createDynamicProcessListActionsCellV5(row, sectionFields, layoutConfig)
     }
     populateDynamicProcessListFormV5(sectionFields, row, layoutConfig, { viewOnly: false });
   });
-  if (!row.row_read_only && !isListActionOffV1(layoutConfig, "editar")) {
+  if (!isListActionOffV1(layoutConfig, "editar")) {
     actionsWrapEl.appendChild(editBtnEl);
   }
 
@@ -1508,7 +1472,7 @@ function createDynamicProcessListActionsCellV5(row, sectionFields, layoutConfig)
     actionsWrapEl.appendChild(copyBtnEl);
   }
 
-  if (getDynamicProcessRecordState(row, layoutConfig) === "inativo" && !row.row_read_only && !isListActionOffV1(layoutConfig, "eliminar")) {
+  if (getDynamicProcessRecordState(row, layoutConfig) === "inativo" && !isListActionOffV1(layoutConfig, "eliminar")) {
     const deleteBtnEl = document.createElement("button");
     deleteBtnEl.type = "button";
     deleteBtnEl.className = "admin-subprocess-action-btn-v1 admin-subprocess-action-btn-danger-v1";

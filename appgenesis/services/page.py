@@ -27,8 +27,6 @@ from appgenesis.services.access_filter import (
     hide_process_tabs_v1,
     HIDDEN_INACTIVE_RECORDS_KEY_V1,
     sees_all_menus_v1,
-    object_field_modes_v1,
-    apply_record_field_locks_v1,
     apply_access_filter_to_menu_keys_v1,
     resolve_allowed_menu_keys_v1,
 )
@@ -516,10 +514,6 @@ def _resolve_actor_menu_process_maps(
                         and str(row.get("state") or "").strip().lower() == "inativo"
                     )
                 ]
-            # Perfil ":p"/":c": campos bloqueados conforme quem criou o registo.
-            apply_record_field_locks_v1(
-                session, menu_history_rows, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
-            )
             sort_field = str(
                 (sidebar_item.get("process_list_config") or {}).get("sort_field") or ""
             ).strip().lower()
@@ -929,12 +923,12 @@ def _apply_actor_access_filter_v1(
         ),
         None,
     )
-    _contactos_modes = object_field_modes_v1(
+    _contactos_levels = object_field_levels_v1(
         session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=CONTACTOS_VIEW_MENU_KEY
     )
     for _row in sidebar_menu_settings:
         if isinstance(_row, dict):
-            mark_contactos_readonly_fields(_row, _meu_perfil_fields, _contactos_modes)
+            mark_contactos_readonly_fields(_row, _meu_perfil_fields, _contactos_levels)
     if allowed_menu_keys is None:
         return visible_sidebar_menu_keys
     # Com o filtro, a permissao vem da funcao (nao de requires_admin).

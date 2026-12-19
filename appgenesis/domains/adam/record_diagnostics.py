@@ -1,7 +1,6 @@
 """Diagnóstico por registo com regras oficiais de visibilidade e de leitura."""
 from appgenesis.services.access_filter import (
     hidden_tab_keys_v1, object_field_levels_v1, record_scope_for_menu_v1,
-    own_readonly_field_keys_v1, others_readonly_field_keys_v1,
 )
 from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
 from appgenesis.services.process_records_service import get_process_record
@@ -42,9 +41,7 @@ def diagnose_record_field(session, ctx, menu, params):
     values = record.get("values") or {}
     hidden = field_key in get_hidden_process_targets_from_rules(relevant, values)
     readonly = field_key in get_readonly_process_targets_from_rules(relevant, values, values)
-    field_readonly = (own_readonly_field_keys_v1(session, **access) if record.get("created_by_user_id") == ctx.user_id
-                      else others_readonly_field_keys_v1(session, **access))
-    readonly = readonly or field_key in field_readonly or (modes is not None and not modes.get(field_key))
+    readonly = readonly or (modes is not None and not modes.get(field_key))
     evidence = [{"field":field["label"], "record":params["record"], "condition_hidden":hidden, "readonly":readonly}]
     if hidden:
         return result("Uma condição de visibilidade oculta o campo neste registo.", evidence, "CONFIGURACAO_INCOMPLETA")

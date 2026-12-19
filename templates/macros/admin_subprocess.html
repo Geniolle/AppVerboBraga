@@ -78,7 +78,7 @@
       {% set _obj_default = field.default_all and not value %}
       {% set _obj_labels = namespace(items=[]) %}
       {% for option_value, option_label in field.options %}
-        {% if _obj_default or option_value in _obj_tokens or (option_value ~ ':v') in _obj_tokens or (option_value ~ ':c') in _obj_tokens or (option_value ~ ':p') in _obj_tokens %}
+        {% if _obj_default or option_value in _obj_tokens or (option_value ~ ':v') in _obj_tokens %}
           {% set _obj_labels.items = _obj_labels.items + [option_label] %}
         {% endif %}
       {% endfor %}
@@ -88,11 +88,9 @@
           <span class="admin-subprocess-multi-chevron-v1" aria-hidden="true">&#9662;</span>
         </button>
         <div class="admin-subprocess-multi-panel-v1 admin-object-levels-panel-v1" role="group" aria-label="{{ field.label }}" hidden>
-          <div class="admin-object-level-head-v1" aria-hidden="true"><span>Campo</span><span>Visualizar</span><span>Alterar</span><span>Só no próprio</span></div>
+          <div class="admin-object-level-head-v1" aria-hidden="true"><span>Campo</span><span>Visualizar</span><span>Alterar</span></div>
           {% for option_value, option_label in field.options %}
-            {% set _own_on = (option_value ~ ':c') in _obj_tokens %}
-            {% set _others_on = (option_value ~ ':p') in _obj_tokens %}
-            {% set _edit_on = _obj_default or option_value in _obj_tokens or _own_on or _others_on %}
+            {% set _edit_on = _obj_default or option_value in _obj_tokens %}
             {% set _view_on = _edit_on or (option_value ~ ':v') in _obj_tokens %}
             {% set _gns = namespace(tabs=[]) %}
             {% for _g in (field.option_groups or []) %}{% if _g[0] == option_value %}{% set _gns.tabs = _gns.tabs + [_g[1]] %}{% endif %}{% endfor %}
@@ -106,12 +104,6 @@
                 <input type="checkbox" name="{{ field.input_name }}_editar" value="{{ option_value }}" data-object-edit {% if _edit_on %}checked{% endif %} {% if field.locked %}disabled{% endif %}>
                 <span class="admin-subprocess-toggle-track-v1" aria-hidden="true"><span class="admin-subprocess-toggle-thumb-v1"></span></span>
               </label>
-              <label class="admin-subprocess-toggle-v1 admin-object-level-toggle-v1" aria-label="Só no próprio registo {{ option_label }}">
-                <input type="checkbox" name="{{ field.input_name }}_proprio" value="{{ option_value }}" data-object-own {% if _own_on %}checked{% endif %} {% if field.locked %}disabled{% endif %}>
-                <span class="admin-subprocess-toggle-track-v1" aria-hidden="true"><span class="admin-subprocess-toggle-thumb-v1"></span></span>
-              </label>
-              {# ":p" (altera so os de outros) nao tem coluna: conserva-se ao gravar. #}
-              {% if _others_on %}<input type="hidden" name="{{ field.input_name }}_outros" value="{{ option_value }}">{% endif %}
             </div>
           {% endfor %}
         </div>

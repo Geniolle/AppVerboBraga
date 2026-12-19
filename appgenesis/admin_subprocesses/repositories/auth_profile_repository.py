@@ -58,6 +58,32 @@ AUTH_PROFILE_LEGACY_ENTITY_SCOPE_MODE_KEY = "__entity_scope_mode"
 AUTH_PROFILE_LEGACY_ENTITY_SCOPE_LABEL_KEY = "__entity_scope_label"
 
 
+def normalize_auth_profile_object_tokens_v1(raw: Any) -> str:
+    """Remove legacy per-record suffixes; retain only edit and view-only levels."""
+    clean_raw = str(raw or "").strip().lower()
+    if clean_raw.startswith("v2:"):
+        clean_raw = clean_raw[3:]
+    tokens: list[str] = []
+    positions: dict[str, int] = {}
+    for raw_token in clean_raw.split(","):
+        token = raw_token.strip()
+        if not token:
+            continue
+        if token.endswith((":c", ":p")):
+            token = token[:-2]
+        base = token[:-2] if token.endswith(":v") else token
+        if not base:
+            continue
+        previous = positions.get(base)
+        if previous is not None:
+            if tokens[previous].endswith(":v") and not token.endswith(":v"):
+                tokens[previous] = base
+            continue
+        positions[base] = len(tokens)
+        tokens.append(token)
+    return ",".join(tokens)
+
+
 def _normalize_status(raw_value: Any) -> str:
     clean_value = str(raw_value or "").strip().lower()
     if clean_value in {"inativo", "inactive", "0", "false", "off", "no", "nao"}:
@@ -458,7 +484,7 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
                     "tab_origin": str(values.get(AUTH_PROFILE_TAB_ORIGIN_KEY) or "").strip(),
                     "authorization_level": serialize_actions(normalize_actions(values.get(AUTH_PROFILE_AUTHORIZATION_LEVEL_KEY))),
                     "condicao": str(values.get(AUTH_PROFILE_CONDICAO_KEY) or "todos_registos").strip(),
-                    "objeto": str(values.get(AUTH_PROFILE_OBJETO_KEY) or "").strip(),
+                    "objeto": normalize_auth_profile_object_tokens_v1(values.get(AUTH_PROFILE_OBJETO_KEY)),
                     "abas_ocultas": str(values.get(AUTH_PROFILE_HIDDEN_TABS_KEY) or "").strip(),
                     "visibility_scope_label": scope_label or _scope_label(scope_mode),
                     "status": status_value,
@@ -692,7 +718,7 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
             target_values[AUTH_PROFILE_TAB_ORIGIN_KEY] = tab_origin
         else:
             target_values.pop(AUTH_PROFILE_TAB_ORIGIN_KEY, None)
-        objeto = str(payload.get("objeto") or "").strip().lower()
+        objeto = normalize_auth_profile_object_tokens_v1(payload.get("objeto"))
         if objeto:
             target_values[AUTH_PROFILE_OBJETO_KEY] = objeto
         else:

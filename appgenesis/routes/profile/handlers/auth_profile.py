@@ -42,20 +42,18 @@ from appgenesis.routes.profile.handlers.profile_common import (
 )
 # APPGENESIS_BACKEND_RETURN_URL_POST_SAVE_V6_END
 
-def compose_objeto_tokens_v1(*, view: list, edit: list, own: list, others: list) -> str:
-    """Objeto do perfil: "menu.campo" altera; ":v" so ve; ":c" so no proprio registo; ":p" so no de outros."""
+def compose_objeto_tokens_v1(*, view: list, edit: list) -> str:
+    """Objeto do perfil: "menu.campo" altera; ":v" so visualiza."""
 
     def _clean(values: list) -> list[str]:
         return [str(value or "").strip().lower() for value in values if str(value or "").strip()]
 
-    editable, own_only, others_only = set(_clean(edit)), set(_clean(own)), set(_clean(others))
+    editable = set(_clean(edit))
 
     def _token(value: str) -> str:
         if value not in editable:
             return f"{value}:v"
-        if value in own_only:
-            return f"{value}:c"
-        return f"{value}:p" if value in others_only else value
+        return value
 
     return ",".join(dict.fromkeys(_token(value) for value in _clean(view)))
 
@@ -112,8 +110,6 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
     clean_objeto = compose_objeto_tokens_v1(
         view=submitted_form.getlist("auth_profile_objeto"),
         edit=submitted_form.getlist("auth_profile_objeto_editar"),
-        own=submitted_form.getlist("auth_profile_objeto_proprio"),
-        others=submitted_form.getlist("auth_profile_objeto_outros"),
     )
     clean_hidden_tabs = list(dict.fromkeys(
         str(value or "").strip().lower()
