@@ -106,3 +106,21 @@ def test_unknown_commit_and_technical_error_are_structured(monkeypatch, caplog):
     assert json.loads(response.body)["state"] == "ERRO_TECNICO"
     assert "sensitive-example" not in response.body.decode()
     assert "sensitive-example" not in caplog.text
+
+
+def test_department_options_include_inactive_only_when_asked(monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    rows = [{"label": "Louvor", "status": "ativo"}, {"label": "Teste Inativo", "status": "inativo"}]
+    monkeypatch.setattr(routes, "SessionLocal", lambda: __import__("contextlib").nullcontext(object()))
+    monkeypatch.setattr(routes, "load_context", lambda *args: SimpleNamespace(entity_id=1001))
+    monkeypatch.setattr(routes.service, "status", lambda *args: {
+        "available": True, "capabilities": [{"fields": ["department"]}],
+    })
+    monkeypatch.setattr(routes, "departments", lambda *args: rows)
+
+    active = json.loads(routes.adam_departments(None).body)["departments"]
+    everyone = json.loads(routes.adam_departments(None, include_inactive=True).body)["departments"]
+    assert [d["label"] for d in active] == ["Louvor"]
+    assert [d["label"] for d in everyone] == ["Louvor", "Teste Inativo"]

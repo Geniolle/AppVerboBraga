@@ -125,7 +125,10 @@
       loadingCapability = true;
       try {
         if (cap.fields.includes("user")) collaborators = (await api("collaborators")).collaborators || [];
-        if (cap.fields.includes("department")) departmentOptions = (await api("departments")).departments || [];
+        if (cap.fields.includes("department")) {
+          const withInactive = ["department.update", "department.delete", "department.set_status", "department.update_description"].includes(cap.key);
+          departmentOptions = (await api("departments" + (withInactive ? "?include_inactive=1" : ""))).departments || [];
+        }
         if (roleList) roleOptions = (await api("roles")).roles || [];
       } catch (error) {
         add(error.message || "Não foi possível carregar as listas.", "error");
