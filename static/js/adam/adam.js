@@ -100,6 +100,17 @@
     search.focus();
   }
 
+  function freezeFields(fields) {
+    for (const label of fields.querySelectorAll("label")) {
+      const control = label.querySelector("input[name], select[name]");
+      if (!control) continue;
+      const value = document.createElement("span");
+      value.className = "adam-field-value";
+      value.textContent = control.tagName === "SELECT" ? (control.selectedOptions[0]?.text || "") : control.value;
+      control.replaceWith(value);
+    }
+  }
+
   function renderStatus() {
     root.hidden = !session.available;
     translate(root);
@@ -301,6 +312,7 @@
     const missing = inputs.find(input => input.required && !input.value.trim());
     if (missing) {missing.focus(); return;}
     const params = Object.fromEntries(inputs.map(input => [input.name, input.value]));
+    if (activeFields) freezeFields(activeFields);
     const text = message.value.trim();
     if (!text && !activeCapability) return;
     const capability = activeCapability || null;

@@ -73,6 +73,7 @@
 #adam-widget .adam-options button { border-radius: 999px; padding: 4px 10px; font-size: 12px; background: #f7faff; border-color: #c8d8eb; color: #174eaa; }
 #adam-widget .adam-turn .adam-fields { width: min(100%, 680px); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 2px 10px; padding: 10px; border: 1px solid #e0e7f0; border-radius: 12px; background: #f8fafc; }
 #adam-widget .adam-fields:empty { display: none; }
+#adam-widget .adam-field-value { display: block; padding: 4px 0; font-weight: 600; color: #1e293b; overflow-wrap: anywhere; }
 #adam-widget .adam-footer {
   flex-shrink: 0; border-top: 1px solid #d5e0ed; background: #fbfcfe; padding: 8px 12px 12px;
 }
