@@ -22,7 +22,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import Request, status
 from fastapi.responses import JSONResponse, RedirectResponse
-from sqlalchemy import and_, delete, insert, inspect, select, update
+from sqlalchemy import and_, delete, insert, inspect, select, text, update
 from sqlalchemy.orm import Session
 
 from appgenesis.config.settings import app_environment
@@ -60,6 +60,52 @@ def is_adam_local_menu_data_v1(menu_key: Any) -> bool:
 
 def is_untracked_menu_data_v1(menu_key: Any, data_key: Any) -> bool:
     return is_adam_local_menu_data_v1(menu_key) or str(data_key or '') in UNTRACKED_MENU_DATA_KEYS_V1
+
+
+def is_entity_local_menu_v1(session: Session, menu_key: Any, entity_id: int | None) -> bool:
+    """True only when this entity owns the effective menu row, not a shared owner default."""
+    clean_key = str(menu_key or "").strip().lower()
+    if not clean_key or entity_id is None:
+        return False
+
+    owner_entity_id = session.execute(
+        select(Entity.id)
+        .where(Entity.profile_scope == "owner", Entity.is_active.is_(True))
+        .order_by(Entity.id)
+        .limit(1)
+    ).scalar_one_or_none()
+    if owner_entity_id is None:
+        return False
+
+    rows = session.execute(
+        text(
+            "SELECT entity_id, menu_config FROM sidebar_menu_settings "
+            "WHERE lower(trim(menu_key)) = :menu_key"
+        ),
+        {"menu_key": clean_key},
+    ).all()
+    by_entity = {int(row.entity_id): row for row in rows if row.entity_id is not None}
+    active_id = int(entity_id)
+    if active_id not in by_entity:
+        return False
+
+    owner_row = by_entity.get(int(owner_entity_id))
+    if owner_row is not None:
+        try:
+            owner_config = json.loads(owner_row.menu_config or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            owner_config = {}
+        if not isinstance(owner_config, dict):
+            owner_config = {}
+        from appgenesis.services.process_settings.normalizers import (
+            MENU_VISIBILITY_SCOPE_ALL,
+            get_menu_visibility_scope_mode,
+        )
+
+        if get_menu_visibility_scope_mode(owner_config) == MENU_VISIBILITY_SCOPE_ALL:
+            return False
+
+    return True
 # Colunas de carimbo: mudam sozinhas em qualquer upsert e nao contam como alteracao.
 _IGNORED_COLUMNS_V1 = {"created_at", "updated_at"}
 
@@ -534,7 +580,12 @@ def _lock_message(locked: list[tuple[ObjectRef, TransportRequest]]) -> str:
     )
 
 
-def _before_save(handler: Callable, request: Request | None):
+def _before_save(
+    handler: Callable,
+    request: Request | None,
+    kwargs: dict[str, Any],
+    local_entity_menu_param: str | None,
+):
     """Devolve (resposta de bloqueio, contexto). Contexto None = nao vigiar esta gravacao."""
     if request is None or not transport_enabled():
         return None, None
@@ -550,6 +601,10 @@ def _before_save(handler: Callable, request: Request | None):
         if user is None:
             return None, None  # o handler trata o login
         entity_id = get_session_entity_id(request)
+        if local_entity_menu_param and is_entity_local_menu_v1(
+            session, kwargs.get(local_entity_menu_param), entity_id
+        ):
+            return None, None
         transport = get_current_request(session, user_id=int(user["id"]), entity_id=entity_id)
         if transport is None:
             return _blocked_response(request, MSG_NO_REQUEST_V1), None
@@ -578,17 +633,24 @@ def _after_save(request: Request, context: tuple, response: Any):
     return response
 
 
-def track_config_transport_v1(handler: Callable) -> Callable:
-    """Liga uma rota de gravacao de configuracao a request atual do utilizador.
+def track_config_transport_v1(
+    handler: Callable | None = None, *, local_entity_menu_param: str | None = None
+) -> Callable:
+    """Liga uma rota de configuracao a request, com excecao opcional para menu da entidade ativa.
 
-    Por baixo de @purge_hidden_data_after_save_v1: se a gravacao for desfeita, a limpeza nao apaga nada.
+    O bypass local so se aplica quando a entidade ativa possui a linha efetiva do menu.
+    Menus Default partilhados do owner continuam sujeitos a transporte.
     """
+    if handler is None:
+        return lambda wrapped: track_config_transport_v1(
+            wrapped, local_entity_menu_param=local_entity_menu_param
+        )
     if asyncio.iscoroutinefunction(handler):
 
         @functools.wraps(handler)
         async def async_wrapper(*args, **kwargs):
             request = _find_request(args, kwargs)
-            blocked, context = _before_save(handler, request)
+            blocked, context = _before_save(handler, request, kwargs, local_entity_menu_param)
             if blocked is not None:
                 return blocked
             response = await handler(*args, **kwargs)
@@ -600,7 +662,7 @@ def track_config_transport_v1(handler: Callable) -> Callable:
     @functools.wraps(handler)
     def wrapper(*args, **kwargs):
         request = _find_request(args, kwargs)
-        blocked, context = _before_save(handler, request)
+        blocked, context = _before_save(handler, request, kwargs, local_entity_menu_param)
         if blocked is not None:
             return blocked
         response = handler(*args, **kwargs)

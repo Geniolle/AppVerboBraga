@@ -69,16 +69,22 @@ def db(monkeypatch):
     yield SessionLocal
 
 
-def _request(*, ajax=False):
+def _request(*, ajax=False, entity_id=1):
     headers = [(b"referer", b"http://testserver/users/new?menu=sessoes&settings_edit_key=app_reporte#x")]
     if ajax:
         headers.append((b"x-requested-with", b"appgenesis-ajax-save"))
-    return Request({"type": "http", "method": "POST", "path": "/x", "headers": headers, "session": {"entity_id": 1}})
+    return Request({"type": "http", "method": "POST", "path": "/x", "headers": headers, "session": {"entity_id": entity_id}})
 
 
-def _menu_config():
+def _menu_config(entity_id=1):
     with SessionLocal() as session:
-        return json.loads(session.execute(select(SidebarMenuSetting.menu_config)).scalar_one())
+        return json.loads(
+            session.execute(
+                select(SidebarMenuSetting.menu_config).where(
+                    SidebarMenuSetting.entity_id == entity_id
+                )
+            ).scalar_one()
+        )
 
 
 @transports.track_config_transport_v1
@@ -86,6 +92,21 @@ def save_menu_handler(request, value):
     with SessionLocal() as session:
         row = session.execute(select(SidebarMenuSetting)).scalar_one()
         row.menu_config = json.dumps({"a": value})
+        session.commit()
+    return "gravado"
+
+
+@transports.track_config_transport_v1(local_entity_menu_param="menu_key")
+def save_entity_local_menu_handler(request, menu_key, value):
+    entity_id = request.session["entity_id"]
+    with SessionLocal() as session:
+        row = session.execute(
+            select(SidebarMenuSetting).where(
+                SidebarMenuSetting.entity_id == entity_id,
+                SidebarMenuSetting.menu_key == menu_key,
+            )
+        ).scalar_one()
+        row.menu_config = json.dumps({"a": value, "visibility_scopes": ["legado"]})
         session.commit()
     return "gravado"
 
@@ -127,9 +148,59 @@ def test_sem_request_atual_bloqueia_a_gravacao(db):
     assert "error=" in response.headers["location"]
     assert response.headers["location"].startswith("/users/new?menu=sessoes")
     assert _menu_config() == {"a": 1}
-
     ajax = save_menu_handler(request=_request(ajax=True), value=2)
     assert ajax.status_code == 409
+
+
+def test_menu_proprio_da_entidade_grava_sem_request_de_transporte(db):
+    with SessionLocal() as session:
+        session.add(Entity(id=2, entity_number=1001, name="Entidade local", profile_scope="legado"))
+        session.add(
+            SidebarMenuSetting(
+                entity_id=2,
+                menu_key="menu_local",
+                menu_label="Menu local",
+                menu_config=json.dumps({"a": 1, "visibility_scopes": ["legado"]}),
+            )
+        )
+        session.commit()
+
+    response = save_entity_local_menu_handler(
+        request=_request(entity_id=2), menu_key="menu_local", value=2
+    )
+
+    assert response == "gravado"
+    with SessionLocal() as session:
+        saved = session.execute(
+            select(SidebarMenuSetting.menu_config).where(
+                SidebarMenuSetting.entity_id == 2,
+                SidebarMenuSetting.menu_key == "menu_local",
+            )
+        ).scalar_one()
+        assert json.loads(saved)["a"] == 2
+        assert session.execute(select(TransportRequestObject)).scalars().all() == []
+
+
+def test_menu_default_partilhado_continua_a_exigir_request(db):
+    with SessionLocal() as session:
+        session.add(Entity(id=2, entity_number=1001, name="Entidade local", profile_scope="legado"))
+        session.add(
+            SidebarMenuSetting(
+                entity_id=2,
+                menu_key="app_reporte",
+                menu_label="Reporte local",
+                menu_config=json.dumps({"a": 1, "visibility_scopes": ["legado"]}),
+            )
+        )
+        session.commit()
+
+    response = save_entity_local_menu_handler(
+        request=_request(entity_id=2), menu_key="app_reporte", value=2
+    )
+
+    assert response.status_code == 303
+    assert "error=" in response.headers["location"]
+    assert _menu_config() == {"a": 1}
 
 
 def test_gravacao_cai_na_request_atual(db):
