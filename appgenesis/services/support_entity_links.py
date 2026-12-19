@@ -81,7 +81,7 @@ def close_expired_entity_links(session: Session, *, now: Optional[datetime] = No
         select(SupportEntityLink).where(
             SupportEntityLink.closed_at.is_(None),
             SupportEntityLink.expires_at <= moment,
-        )
+        ).with_for_update(skip_locked=True)
     ).scalars().all()
     for row in rows:
         row.closed_at = moment
