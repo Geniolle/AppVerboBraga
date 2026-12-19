@@ -112,6 +112,12 @@ def test_widget_confirmation_and_cancel(size):
         search.send_keys("criar departamento")
         assert len(driver.find_elements(By.CSS_SELECTOR, ".adam-capabilities button")) == 1
         driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").click()
+        turns = driver.find_elements(By.CSS_SELECTOR, ".adam-log > .adam-turn")
+        assert len(turns) == 3
+        assert "Olá! Em que posso ajudar?" in turns[0].text
+        assert "adam-user-turn" in turns[1].get_attribute("class").split()
+        assert turns[1].text.strip() == "Criar departamento"
+        assert turns[2].text.startswith("Preencha os dados para Criar departamento.")
         assert not driver.find_element(By.CSS_SELECTOR, ".adam-picker").get_attribute("open")
         driver.find_element(By.CSS_SELECTOR, ".adam-fields input").send_keys("Crianças")
         driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
