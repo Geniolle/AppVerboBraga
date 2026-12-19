@@ -44,7 +44,7 @@ def test_collaborator_options_are_entity_scoped(monkeypatch):
 
     class Rows:
         def all(self):
-            return [(17, "Ana Silva"), (19, "Bruno Costa")]
+            return [(17, "Ana Silva", 170), (19, "Bruno Costa", 190)]
 
     class Session:
         def execute(self, statement):
@@ -124,3 +124,29 @@ def test_department_options_include_inactive_only_when_asked(monkeypatch):
     everyone = json.loads(routes.adam_departments(None, include_inactive=True).body)["departments"]
     assert [d["label"] for d in active] == ["Louvor"]
     assert [d["label"] for d in everyone] == ["Louvor", "Teste Inativo"]
+
+
+def test_collaborator_options_filter_by_department_when_asked(monkeypatch):
+    import json
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    class Rows:
+        def all(self):
+            return [(17, "Ana Silva", 170), (19, "Bruno Costa", 190)]
+
+    class Session:
+        def execute(self, statement):
+            return Rows()
+
+    links = {170: [("Louvor", "Líder")], 190: [("Crianças", "Colaborador")]}
+    monkeypatch.setattr(routes, "SessionLocal", lambda: nullcontext(Session()))
+    monkeypatch.setattr(routes, "load_context", lambda *args: SimpleNamespace(entity_id=1001))
+    monkeypatch.setattr(routes.service, "status", lambda *args: {
+        "available": True, "capabilities": [{"fields": ["user"]}],
+    })
+    monkeypatch.setattr(routes, "list_member_departments",
+                        lambda session, *, entity_id, entity_member_id: links[entity_member_id])
+
+    response = routes.adam_collaborators(None, department="louvor")
+    assert json.loads(response.body) == {"collaborators": [{"id": "17", "label": "Ana Silva (#17)"}]}

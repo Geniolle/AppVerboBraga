@@ -155,7 +155,7 @@
     if (cap.fields.includes("user") || cap.fields.includes("department") || roleList) {
       loadingCapability = true;
       try {
-        if (cap.fields.includes("user")) collaborators = (await api("collaborators")).collaborators || [];
+        if (cap.fields.includes("user") && cap.key !== "user.remove_department") collaborators = (await api("collaborators")).collaborators || [];
         if (cap.fields.includes("department")) {
           const withInactive = ["department.update", "department.delete", "department.set_status", "department.update_description", "department.memberships", "user.remove_department"].includes(cap.key);
           departmentOptions = (await api("departments" + (withInactive ? "?include_inactive=1" : ""))).departments || [];
@@ -219,6 +219,28 @@
       if (field === "menu") input.value = new URLSearchParams(location.search).get("menu") || "";
       label.append(input);
       activeFields.append(label);
+    }
+    if (cap.key === "user.remove_department") {
+      const userSelect = activeFields.querySelector('select[name="user"]');
+      const departmentSelect = activeFields.querySelector('select[name="department"]');
+      const fillMembers = async () => {
+        userSelect.replaceChildren();
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = departmentSelect.value ? "Escolha um colaborador" : "Escolha primeiro um departamento";
+        userSelect.append(placeholder);
+        if (!departmentSelect.value) return;
+        const members = (await api("collaborators?department=" + encodeURIComponent(departmentSelect.value))).collaborators || [];
+        for (const item of members) {
+          const option = document.createElement("option");
+          option.value = "#" + item.id;
+          option.textContent = item.label;
+          userSelect.append(option);
+        }
+        if (!members.length) placeholder.textContent = "Nenhum colaborador com vínculo neste departamento";
+      };
+      departmentSelect.addEventListener("change", () => fillMembers().catch(error => add(error.message || "Não foi possível carregar os colaboradores.", "error")));
+      fillMembers();
     }
     const first = activeFields.querySelector("input[name], select[name]");
     if (first) {
