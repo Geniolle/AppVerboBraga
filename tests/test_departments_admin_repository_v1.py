@@ -110,3 +110,13 @@ def test_delete_refused_when_entity_membership_uses_department(session):
     assert _repo().delete_row(session, key, {"entity_id": 1}) == (False, "in_use")
     session.rollback()
     assert _repo().list_rows(session, {"entity_id": 1})
+
+
+def test_departamentos_eliminar_pede_confirmacao_de_departamento():
+    from appgenesis.admin_subprocesses.registry import AUTHORIZATION_PROFILE_CONFIG, DEPARTAMENTOS_ADMIN_CONFIG
+
+    delete = [a for a in DEPARTAMENTOS_ADMIN_CONFIG.actions if a.key == "delete"]
+    assert [a.confirmation_message for a in delete] == ["Tem a certeza que pretende eliminar este departamento?"]
+    # Perfil de autorização continua com o seu texto.
+    profile = [a for a in AUTHORIZATION_PROFILE_CONFIG.actions if a.key == "delete"]
+    assert profile[0].confirmation_message == "Tem a certeza que pretende eliminar este perfil?"
