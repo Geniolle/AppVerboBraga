@@ -118,11 +118,14 @@
     if (busy || pending || loadingCapability) return;
     let collaborators = [];
     let departmentOptions = [];
-    if (cap.fields.includes("user") || cap.fields.includes("department")) {
+    let roleOptions = [];
+    const roleList = cap.key === "user.assign_department";
+    if (cap.fields.includes("user") || cap.fields.includes("department") || roleList) {
       loadingCapability = true;
       try {
         if (cap.fields.includes("user")) collaborators = (await api("collaborators")).collaborators || [];
         if (cap.fields.includes("department")) departmentOptions = (await api("departments")).departments || [];
+        if (roleList) roleOptions = (await api("roles")).roles || [];
       } catch (error) {
         add(error.message || "Não foi possível carregar as listas.", "error");
         loadingCapability = false;
@@ -140,16 +143,20 @@
       const label = document.createElement("label");
       label.textContent = {name:"Nome", department:"Departamento", email:"Email", phone:"Telefone", role:"Cargo", function:"Função", field:"Campo", record:"ID do registo", module:"Módulo", value:"Opção", description:"Descrição", status:"Estado", request:"Request", list:"Lista", trigger:"Campo acionador", tab:"Cabeçalho", topic:"Assunto", profile:"Perfil de autorização",
         user:"Colaborador", menu:"Menu"}[field] || field;
-      const isList = field === "user" || field === "department";
+      const isList = field === "user" || field === "department" || (field === "role" && roleList);
       const input = isList ? document.createElement("select") : document.createElement("input");
       input.name = field;
       if (isList) {
         const items = field === "user"
           ? collaborators.map(item => ({value: "#" + item.id, label: item.label}))
-          : departmentOptions.map(item => ({value: item.label, label: item.label}));
+          : field === "role"
+            ? roleOptions.map(item => ({value: item.label, label: item.label}))
+            : departmentOptions.map(item => ({value: item.label, label: item.label}));
         const emptyText = field === "user"
           ? (collaborators.length ? "Escolha um colaborador" : "Nenhum colaborador disponível")
-          : (departmentOptions.length ? "Escolha um departamento" : "Nenhum departamento disponível");
+          : field === "role"
+            ? (roleOptions.length ? "Escolha um cargo" : "Nenhum cargo disponível")
+            : (departmentOptions.length ? "Escolha um departamento" : "Nenhum departamento disponível");
         const fillOptions = (query = "") => {
           const wanted = foldText(query);
           const placeholder = document.createElement("option");

@@ -11,6 +11,7 @@ from appgenesis.models import EntityMember, EntityUser, MemberEntity, User
 from appgenesis.services.i18n import load_translations, resolve_request_language
 from appgenesis.domains.adam.context import load_context
 from appgenesis.domains.adam import service
+from appgenesis.admin_subprocesses.repositories.functions_repository import active_role_values
 from appgenesis.domains.adam.diagnostics import departments
 
 router = APIRouter(prefix="/api/adam", tags=["adam"])
@@ -98,6 +99,20 @@ def adam_departments(request: Request):
         names = sorted({str(row["label"]).strip() for row in rows
                         if row.get("status") == "ativo" and str(row.get("label") or "").strip()}, key=str.casefold)
         return _response({"departments": [{"id": name, "label": name} for name in names]})
+
+
+@router.get("/roles")
+def adam_roles(request: Request):
+    with SessionLocal() as session:
+        ctx = load_context(request, session)
+        current = service.status(session, ctx)
+        if not current["available"] or not any(
+            capability.get("key") == "user.assign_department" for capability in current["capabilities"]
+        ):
+            raise HTTPException(403, "Lista de cargos indisponível.")
+        labels = sorted({label for _, label in active_role_values(session, ctx.entity_id).values()
+                         if str(label or "").strip()}, key=str.casefold)
+        return _response({"roles": [{"id": label, "label": label} for label in labels]})
 
 
 @router.get("/collaborators")
