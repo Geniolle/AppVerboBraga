@@ -130,6 +130,25 @@ def diagnose(session, ctx, key, params):
     if key == "department.list":
         rows = departments(session, ctx)
         return result(f"{len(rows)} departamentos encontrados.", [{"department": r["label"], "status": r["status"]} for r in rows])
+    if key == "department.memberships":
+        from appgenesis.models.entity_scoped import EntityDepartmentMembership
+        row, error = _pick(departments(session, ctx), params["department"], option_field="department")
+        if error:
+            return error
+        links = session.execute(
+            select(EntityMember.full_name, EntityDepartmentMembership.role_name)
+            .join(EntityMember, (EntityMember.entity_id == EntityDepartmentMembership.entity_id)
+                  & (EntityMember.id == EntityDepartmentMembership.entity_member_id))
+            .where(EntityDepartmentMembership.entity_id == ctx.entity_id,
+                   EntityDepartmentMembership.department_id == int(row["key"]),
+                   EntityDepartmentMembership.is_active.is_(True),
+                   EntityMember.deleted_at.is_(None))
+            .order_by(EntityMember.full_name, EntityDepartmentMembership.role_name)
+        ).all()
+        if not links:
+            return result("Sem vínculos ativos neste departamento.", [], "VALIDADO")
+        return result("Vínculos ativos do departamento.",
+                      [{"member": str(name), "role": str(role)} for name, role in links], "VALIDADO")
     if key == "department.diagnose":
         row, error = _pick(departments(session, ctx), params["department"], option_field="department")
         if error:

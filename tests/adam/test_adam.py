@@ -600,3 +600,23 @@ def test_department_update_and_delete_through_adam(db, actor):
     assert response["state"] == "CONCLUIDO", response
     db.commit()
     assert db.query(Department).filter_by(entity_id=10, name="Crianças e Adolescentes").count() == 0
+
+
+def test_department_memberships_lists_active_links_and_marks_blocked_delete(db, actor):
+    from appgenesis.models import EntityMember
+    from appgenesis.models.entity_scoped import EntityDepartmentMembership
+    EntityMember.__table__.create(db.get_bind())
+    EntityDepartmentMembership.__table__.create(db.get_bind())
+    dept = Department(entity_id=10, name="Louvor", description="", is_active=False, dynamic_values='{}')
+    db.add(dept)
+    db.flush()
+    db.add(EntityMember(id=1, entity_id=10, full_name="Ana Silva", deleted_at=None, legacy_member_id=1))
+    db.add(EntityDepartmentMembership(entity_id=10, id=1, entity_member_id=1, department_id=dept.id,
+                                      role_name="Líder", is_active=True))
+    db.commit()
+    response = service.converse(db, actor, "", "department.memberships", {"department": "Louvor"})
+    assert response["state"] == "VALIDADO", response
+    assert response["evidence"] == [{"member": "Ana Silva", "role": "Líder"}]
+    blocked = service.converse(db, actor, "", "department.delete", {"department": "Louvor"})
+    assert blocked["state"] == "BLOQUEADO"
+    assert "Retire primeiro os vínculos" in blocked["message"]
