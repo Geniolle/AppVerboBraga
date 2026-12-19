@@ -537,3 +537,24 @@ def test_adam_cannot_reactivate_existing_menu(db, actor, monkeypatch):
     db.commit()
     monkeypatch.setattr(menus, "get_user_entity_permissions", lambda *args: {"can_manage_tenant_structure":True})
     assert service.converse(db, actor, "", "menu.create", {"name":"Reservado"})["state"] == "BLOQUEADO"
+
+
+def test_contactos_com_campos_subsequentes_continua_gravavel_pelo_adam(monkeypatch):
+    from appgenesis.domains.adam import membership
+    rule = {"key": "departamento_cargo", "mode": "multiply", "repeated_field_keys": ["dep", "car"]}
+    menu = {"key": "membresia", "menu_config": {"process_quantity_fields": [rule]},
+            "process_field_options": [{"key": "dep"}, {"key": "car"}],
+            "process_subsequent_fields": [{"trigger": "x"}]}
+    monkeypatch.setattr(membership, "menu_rows", lambda *a, **k: [{"key": "membresia", "config": menu}])
+    monkeypatch.setattr(membership, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    assert membership._simple_edit_rule(None, type("C", (), {"entity_id": 1, "user_id": 1})())[0] is rule
+
+
+def test_contactos_com_regra_so_leitura_continua_recusada_pelo_adam(monkeypatch):
+    from appgenesis.domains.adam import membership
+    rule = {"key": "departamento_cargo", "mode": "multiply", "repeated_field_keys": ["dep", "car"], "read_only_fields": ["dep"]}
+    menu = {"key": "membresia", "menu_config": {"process_quantity_fields": [rule]},
+            "process_field_options": [{"key": "dep"}, {"key": "car"}]}
+    monkeypatch.setattr(membership, "menu_rows", lambda *a, **k: [{"key": "membresia", "config": menu}])
+    monkeypatch.setattr(membership, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    assert membership._simple_edit_rule(None, type("C", (), {"entity_id": 1, "user_id": 1})()) is None
