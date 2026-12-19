@@ -140,7 +140,8 @@ def test_widget_confirmation_and_cancel(size):
         driver.find_element(By.CSS_SELECTOR, ".adam-fields input").send_keys("Crianças")
         driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
         wait.until(lambda d: "Confirme a operação" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
-        assert driver.find_element(By.CSS_SELECTOR, ".adam-log details").get_attribute("open") is not None
+        assert not driver.find_elements(By.CSS_SELECTOR, ".adam-log details")
+        assert driver.find_element(By.CSS_SELECTOR, ".adam-log .adam-evidence-lines").is_displayed()
         if size[0] < 500:
             assert driver.execute_script("return window.innerWidth") == size[0]
             assert driver.execute_script("const r=document.querySelector('.adam-panel').getBoundingClientRect();return r.left >= 0 && r.right <= innerWidth")

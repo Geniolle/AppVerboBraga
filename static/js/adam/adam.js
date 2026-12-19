@@ -168,13 +168,8 @@
   function display(response) {
     const turn = add(response.message, response.state === "VALIDADO" || response.state === "CONCLUIDO" ? "success" : "answer");
     if (response.evidence && response.evidence.length) {
-      const detail = document.createElement("details");
-      detail.open = true;
-      const summary = document.createElement("summary");
-      summary.textContent = txt("evidence", "Evidências") + " (" + response.evidence.length + ")";
-      detail.append(summary);
       const container = document.createElement("div");
-      container.className = "adam-evidence";
+      container.className = "adam-evidence-lines";
       const names = {name:"Nome", department:"Departamento", role:"Cargo", function:"Função",
         status:"Estado", user:"Utilizador", active:"Ativo", memberships:"Vínculos", effective_functions:"Funções efetivas",
         menu:"Menu", visible:"Visível", actions:"Ações", hidden_tabs:"Abas ocultas", profile:"Perfil",
@@ -184,18 +179,16 @@
         typeof value === "boolean" ? (value ? "Sim" : "Não") : value && typeof value === "object" ?
         Object.entries(value).map(([k,v]) => (names[k] || k) + ": " + present(v)).join(" · ") : String(value ?? "—");
       for (const evidence of response.evidence) {
-        const row = document.createElement("dl");
-        for (const [k,v] of Object.entries(evidence)) {
-          const term = document.createElement("dt");
-          term.textContent = names[k] || k;
-          const val = document.createElement("dd");
-          val.textContent = present(v);
-          row.append(term, val);
-        }
+        const row = document.createElement("p");
+        Object.entries(evidence).forEach(([k,v], index) => {
+          if (index) row.append(" · ");
+          const label = document.createElement("strong");
+          label.textContent = (names[k] || k) + ": ";
+          row.append(label, present(v));
+        });
         container.append(row);
       }
-      detail.append(container);
-      turn.append(detail);
+      turn.append(container);
     }
     const options = document.createElement("div");
     options.className = "adam-options";
