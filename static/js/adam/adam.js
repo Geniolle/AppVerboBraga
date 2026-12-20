@@ -89,7 +89,8 @@
   function renderProcessGroup(items) {
     capabilities.replaceChildren();
     capabilities.append(button("← " + txt("back", "Voltar"), renderCapabilities));
-    for (const cap of items) {
+    const sorted = [...items].sort((a, b) => a.label.localeCompare(b.label, "pt", {sensitivity: "base"}));
+    for (const cap of sorted) {
       capabilities.append(button(cap.label, () => selectCapability(cap)));
     }
   }
