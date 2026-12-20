@@ -13,7 +13,9 @@
   {# Um card por processo com pendências; o resumo só para quem vê o Administrativo. #}
   {% from "macros/sidebar_icons.html" import sidebar_icon %}
   {% set transport_home = transport_state is defined and transport_state.enabled %}
-  {% if pending_blocks|default([]) or support_home_menu|default(none) or transport_home %}
+  {% set transport_pending_imports = transport_imports|default([])|selectattr("status", "equalto", "pendente")|list|length %}
+  {% set transport_activity = transport_home and (transport_state.current or transport_state.open_requests or transport_pending_imports) %}
+  {% if pending_blocks|default([]) or support_home_menu|default(none) or transport_activity %}
   <div class="home-process-grid-v1">
     {% for block in pending_blocks|default([]) %}
     {% set total = block.rows|length %}
@@ -71,9 +73,8 @@
       {% endif %}
     </article>
     {% endif %}
-    {% if transport_home %}
+    {% if transport_activity %}
     {# Transportes: request atual e pendencias de configuracao (so para quem grava configuracao). #}
-    {% set transport_pending_imports = transport_imports|default([])|selectattr("status", "equalto", "pendente")|list|length %}
     <article id="home-transport-card" class="home-process-card-v1">
       <header class="home-process-head-v1">
         <span class="home-process-icon-v1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg></span>

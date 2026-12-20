@@ -272,7 +272,7 @@ OBJECT_TYPE_LABELS_V1 = {
 def build_transport_state(
     session: Session, *, user: dict[str, Any] | None, entity_id: int | None, can_edit: bool, can_release: bool
 ) -> dict[str, Any]:
-    """Dados do separador Transportes e da barra 'Request atual' (template)."""
+    """Dados do separador Transportes e do resumo de requests no Home."""
     environment = app_environment()
     if environment is None or user is None or not can_edit:
         return {"enabled": False}

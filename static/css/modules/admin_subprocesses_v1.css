@@ -1032,35 +1032,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   margin-top: 8px;
 }
 
-/* Transportes de configuracao: barra "Request atual" e lista de requests. */
-.transport-bar-v1 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 16px;
-  padding: 8px 14px;
-  border: 1px solid #d6e4f5;
-  border-radius: 10px;
-  background: #f2f7fd;
-  font-size: 0.9rem;
-}
-.transport-bar-v1--missing {
-  border-color: #f2d48a;
-  background: #fff7e0;
-}
-.transport-bar-v1__env {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #1f4f8b;
-  color: #fff;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.transport-bar-v1__link {
-  margin-left: auto;
-  font-weight: 600;
-}
+/* Transportes de configuracao: lista de requests. */
 .transport-request-v1 {
   margin: 0 0 10px;
   padding: 10px 14px;
