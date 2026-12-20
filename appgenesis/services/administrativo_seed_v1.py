@@ -100,6 +100,7 @@ SESSOES_SEED_HEADERS_V1: tuple[tuple[str, str], ...] = (
     ("custom_sessao", "Sessões"),
     ("custom_menu", "Menu"),
     ("custom_departamentos", "Departamentos"),
+    ("custom_mensagens", "Mensagens"),
 )
 SESSOES_SEED_MENU_LABEL_V1 = "Definições"
 
@@ -140,7 +141,7 @@ def apply_suporte_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
 
 
 def seed_tabs_if_empty_v1(menu_key: str, menu_config: dict[str, Any]) -> dict[str, Any]:
-    """Menu sem nenhum cabecalho de aba (BD nova): aplica o seed. Com algum, respeita o gravado."""
+    """Acrescenta cabecalhos de sistema em falta, preservando a configuracao existente."""
     seeds = {
         "sessoes": (SESSOES_SEED_HEADERS_V1, apply_sessoes_seed_v1),
         "servicos_e_suporte": (SUPORTE_SEED_HEADERS_V1, apply_suporte_seed_v1),
@@ -153,4 +154,7 @@ def seed_tabs_if_empty_v1(menu_key: str, menu_config: dict[str, Any]) -> dict[st
         for field in (menu_config or {}).get("additional_fields") or []
         if isinstance(field, dict)
     }
+    missing = {key for key, _ in headers} - existing
+    if menu_key == "sessoes":
+        return apply_seed(menu_config) if missing else menu_config
     return menu_config if any(key in existing for key, _ in headers) else apply_seed(menu_config)

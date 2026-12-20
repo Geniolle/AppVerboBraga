@@ -44,6 +44,7 @@ from appgenesis.models.transport import (
     TransportRequestObject,
 )
 from appgenesis.models.user import User
+from appgenesis.models.whatsapp_entity_settings import WhatsAppEntitySettings
 
 if TYPE_CHECKING:
     from appgenesis.models.profile import Profile, UserProfile
@@ -89,6 +90,7 @@ __all__ = [
     "Profile",
     "UserProfile",
     "SidebarMenuSetting",
+    "WhatsAppEntitySettings",
     "User",
 ]
 

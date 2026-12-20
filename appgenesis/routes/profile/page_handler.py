@@ -80,6 +80,7 @@ from appgenesis.services.page import (
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, automatic_user_functions_v1, can_act_on_menu_v1
 from appgenesis.services.support_tickets import build_support_context
 from appgenesis.services.pending_records import build_pending_blocks_v1
+from appgenesis.services.whatsapp_entity_settings import get_whatsapp_settings_public_v1
 from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
@@ -117,6 +118,7 @@ ESTRUTURAS_MENU_TARGETS_V1 = {
 ESTRUTURAS_SESSOES_TARGETS_V1 = {
     "#admin-sidebar-sections-card",
     "#admin-sidebar-sections-form-card",
+    "#mensagens-settings-card",
 }
 
 def _normalize_card_target_v1(raw_target: str) -> str:
@@ -236,6 +238,8 @@ def _resolve_estruturas_navigation_context_v1(
     if clean_menu == ESTRUTURAS_MENU_KEY_V1:
         if clean_admin_tab == "departamentos" or clean_target.startswith("#departamentos-"):
             return clean_menu, "departamentos"
+        if clean_admin_tab == "mensagens" or clean_target == "#mensagens-settings-card":
+            return clean_menu, "mensagens"
         return clean_menu, "contas" if is_menu_context else "sessoes"
 
     if clean_menu == "administrativo" and (is_sessoes_context or is_menu_context):
@@ -322,6 +326,8 @@ def _resolve_initial_menu_target(
             return "#settings-menu-edit-card", ""
         if resolved_admin_tab == "contas":
             return "#menu-subprocess-card-active", ""
+        if resolved_admin_tab == "mensagens":
+            return "#mensagens-settings-card", ""
         return "#admin-sidebar-sections-card", ""
     if clean_menu_key == "configuracao":
         if settings_edit_key:
@@ -619,7 +625,7 @@ def new_user_page(
     )
 
     if resolved_menu == ESTRUTURAS_MENU_KEY_V1:
-        if resolved_admin_tab not in {"contas", "sessoes", "departamentos"}:
+        if resolved_admin_tab not in {"contas", "sessoes", "departamentos", "mensagens"}:
             resolved_admin_tab = "contas"
     else:
         if resolved_admin_tab not in {"contas", "definicoes", "sessoes"} | set(ADMINISTRATIVO_TAB_TARGETS_V1):
@@ -1620,6 +1626,13 @@ def new_user_page(
             "label": support_row.get("label") or "Serviços e suporte",
             "icon_key": (support_row.get("menu_config") or {}).get("sidebar_icon") or "",
         }
+    mensagens_entity_id_v1 = get_session_entity_id(request)
+    mensagens_settings_v1 = (
+        get_whatsapp_settings_public_v1(session, int(mensagens_entity_id_v1))
+        if resolved_menu == "sessoes" and resolved_admin_tab == "mensagens"
+        and current_user_is_entity_admin and mensagens_entity_id_v1 is not None
+        else {}
+    )
     context = {
         "request": request,
         "support_home_menu": support_home_menu,
@@ -1691,6 +1704,7 @@ def new_user_page(
         "auth_profile_subprocess_state": auth_profile_subprocess_state_v1,
         "funcoes_subprocess_state": funcoes_subprocess_state_v1,
         "departamentos_subprocess_state": departamentos_subprocess_state_v1,
+        "mensagens_settings": mensagens_settings_v1,
         "admin_subprocess_menu_state": admin_subprocess_menu_state_v1,
         "admin_subprocess_entity_state": admin_subprocess_entity_state,
         "admin_subprocess_user_state": admin_subprocess_user_state,

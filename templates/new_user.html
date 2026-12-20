@@ -80,6 +80,55 @@
           {{ render_admin_subprocess_state(departamentos_subprocess_state) }}
         {% endif %}
 
+        {% set mensagens_settings_tab = (initial_menu_tabs|selectattr("key", "equalto", "mensagens")|first) if initial_menu_tabs else none %}
+        {% if mensagens_settings_tab %}
+        <section id="mensagens-settings-card" class="card appgenesis-process-action-card-v1" data-menu-scope="sessoes" {% if initial_menu != "sessoes" or admin_tab != "mensagens" %}hidden{% endif %}>
+          <h2>{{ mensagens_settings_tab.label }}</h2>
+          {% if current_user_is_admin %}
+            {% if success %}<p class="alert ok" role="status">{{ success }}</p>{% endif %}
+            {% for error in errors %}<p class="alert error" role="alert">{{ error }}</p>{% endfor %}
+            <p>Configure aqui a ligação WhatsApp desta entidade. O token fica cifrado no banco de dados e não volta a ser apresentado depois de guardado.</p>
+            {% if mensagens_settings.token_configured %}
+              <p>Token de acesso: configurado. Deixe o campo vazio para manter o token atual.</p>
+            {% else %}
+              <p>Token de acesso: ainda não configurado.</p>
+            {% endif %}
+            <form method="post" action="/settings/whatsapp/messages" autocomplete="off">
+              <div class="personal-grid">
+                <label>Versão da Graph API
+                  <input type="text" name="graph_api_version" value="{{ mensagens_settings.graph_api_version }}" maxlength="20">
+                </label>
+                <label>Phone Number ID
+                  <input type="text" name="phone_number_id" value="{{ mensagens_settings.phone_number_id }}" maxlength="100">
+                </label>
+                <label>Token de acesso
+                  <input type="password" name="access_token" value="" autocomplete="new-password" placeholder="Cole o token; vazio mantém o atual">
+                </label>
+                <label>Número de WhatsApp para teste
+                  <input type="tel" name="test_recipient_phone" value="{{ mensagens_settings.test_recipient_phone }}" maxlength="30" placeholder="Ex.: +351...">
+                </label>
+                <label>Nome do modelo aprovado pela Meta
+                  <input type="text" name="template_name" value="{{ mensagens_settings.template_name }}" maxlength="120">
+                </label>
+                <label>Idioma do modelo
+                  <input type="text" name="template_language" value="{{ mensagens_settings.template_language }}" maxlength="20" placeholder="Ex.: pt_PT">
+                </label>
+              </div>
+              <label>
+                <input type="checkbox" name="is_enabled" value="1" {% if mensagens_settings.is_enabled %}checked{% endif %}>
+                Ativar esta configuração para envios
+              </label>
+              <div class="personal-grid">
+                <button type="submit">Guardar configuração</button>
+              </div>
+            </form>
+            <p>O envio permanece sem execução nesta etapa. A ativação só guarda o estado e exige os dados de API, modelo e destino completos.</p>
+          {% else %}
+            <p>Sem permissão para gerir as configurações de mensagens desta entidade.</p>
+          {% endif %}
+        </section>
+        {% endif %}
+
         <!-- APPGENESIS_MENU_SUBPROCESS_V1_START -->
         {% if admin_subprocess_menu_state %}
           {{ render_admin_subprocess_form(admin_subprocess_menu_state) }}

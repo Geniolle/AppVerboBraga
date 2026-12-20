@@ -12,6 +12,7 @@ from appgenesis.routes.profile.handlers import personal  # noqa: F401,E402
 from appgenesis.routes.profile.handlers import process_data  # noqa: F401,E402
 from appgenesis.routes.profile.handlers import admin_lists  # noqa: F401,E402
 from appgenesis.routes.profile.handlers import transports  # noqa: F401,E402
+from appgenesis.routes.profile.handlers import whatsapp_settings  # noqa: F401,E402
 
 __all__ = [
     "router",
@@ -23,4 +24,5 @@ __all__ = [
     "process_data",
     "sidebar_sections",
     "transports",
+    "whatsapp_settings",
 ]
