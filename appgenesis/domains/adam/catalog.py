@@ -51,7 +51,6 @@ CAPABILITIES = (
     Capability("profile.set_status", "Alterar estado de perfil local", ("alterar estado do perfil", "inativar perfil", "ativar perfil"), "administrativo", "editar", ("profile","status"), True),
     Capability("profile.create", "Criar perfil de consulta dos próprios registos", ("criar perfil", "novo perfil de consulta"), "administrativo", "criar", ("name", "menu", "tab"), True),
     Capability("department.create", "Criar departamento", ("criar departamento", "criar um departamento", "novo departamento"), "sessoes", "criar", ("name", "description"), True),
-    Capability("department.update", "Alterar departamento", ("alterar departamento", "editar departamento", "renomear departamento"), "sessoes", "editar", ("department", "name", "description"), True),
     Capability("department.delete", "Eliminar departamento", ("eliminar departamento", "apagar departamento", "remover departamento"), "sessoes", "eliminar", ("department",), True),
     Capability("user.create", "Criar utilizador pendente", ("criar utilizador", "criar colaborador", "novo utilizador"), "administrativo", "criar", ("name", "email", "phone"), True),
     Capability("user.remove_department", "Retirar vínculo departamental", ("retirar vinculo", "remover vinculo departamental"), "membresia", "editar", ("user","department","role"), True),
