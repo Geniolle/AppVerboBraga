@@ -6,7 +6,7 @@ TOPICS = {
     "departamentos": {
         "guide": "Consulte Definições e confirme o estado do departamento e os cargos disponíveis. A criação e associação exigem permissões e confirmação.",
         "edges": [("Departamento", "Cargo"), ("Departamento + Cargo", "Vínculo")],
-        "capabilities": ["department.list", "department.diagnose", "department.memberships", "role.list", "role.diagnose", "department.create", "department.update", "department.update_description", "department.set_status", "department.delete", "user.assign_department", "user.remove_department"],
+        "capabilities": ["department.list", "department.diagnose", "department.memberships", "role.list", "role.diagnose", "department.create", "department.update_description", "department.set_status", "department.delete", "user.assign_department", "user.remove_department"],
     },
     "autorizações": {
         "guide": "As funções efetivas reúnem atribuições base, manuais e por vínculo quando suportado. Perfis ativos determinam menus, ações, condições e objetos.",

@@ -599,28 +599,24 @@ def test_department_update_and_delete_through_adam(db, actor):
     db.add(Department(entity_id=10, name="Crianças", description="Anterior", is_active=False, dynamic_values='{"custom_outro":"conservar"}'))
     db.add(Department(entity_id=10, name="Louvor", description="", is_active=True, dynamic_values='{}'))
     db.commit()
-    response = service.converse(db, actor, "", "department.update",
-                                {"department":"Crianças", "name":"Crianças e Adolescentes", "description":"Nova"})
+    response = service.converse(db, actor, "", "department.update_description",
+                                {"department":"Crianças", "description":"Nova"})
     assert response["state"] == "AGUARDANDO_CONFIRMACAO", response
     response = service.confirm(db, actor, response["confirmation"])
     assert response["state"] == "CONCLUIDO", response
     db.commit()
-    row = db.query(Department).filter_by(entity_id=10, name="Crianças e Adolescentes").one()
+    row = db.query(Department).filter_by(entity_id=10, name="Crianças").one()
     assert row.description == "Nova" and not row.is_active and "conservar" in row.dynamic_values
-    # nome já usado por outro departamento: recusa sem gravar
-    blocked = service.converse(db, actor, "", "department.update",
-                               {"department":"Crianças e Adolescentes", "name":"Louvor", "description":"x"})
-    assert blocked["state"] == "SEM_ALTERACAO"
     # ativo não pode ser eliminado
     active = service.converse(db, actor, "", "department.delete", {"department":"Louvor"})
     assert active["state"] == "BLOQUEADO"
     # inativo sem vínculos elimina
-    response = service.converse(db, actor, "", "department.delete", {"department":"Crianças e Adolescentes"})
+    response = service.converse(db, actor, "", "department.delete", {"department":"Crianças"})
     assert response["state"] == "AGUARDANDO_CONFIRMACAO", response
     response = service.confirm(db, actor, response["confirmation"])
     assert response["state"] == "CONCLUIDO", response
     db.commit()
-    assert db.query(Department).filter_by(entity_id=10, name="Crianças e Adolescentes").count() == 0
+    assert db.query(Department).filter_by(entity_id=10, name="Crianças").count() == 0
 
 
 def test_department_memberships_lists_active_links_and_marks_blocked_delete(db, actor):
