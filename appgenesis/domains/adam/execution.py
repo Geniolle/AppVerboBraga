@@ -11,6 +11,8 @@ from appgenesis.services.transport_requests import (
 )
 from appgenesis.models import Entity
 from appgenesis.services.access_actions import normalize_actions
+from sqlalchemy import delete
+from appgenesis.models.entity_scoped import EntityDepartmentMembership
 from .catalog import normalize
 from .membership import prepare_membership, execute_membership
 from .function_assignment import prepare_user_function, execute_user_function, prepare_profile_assignment
@@ -178,6 +180,12 @@ def execute_department_delete(session, ctx, payload, transport, before):
     """Eliminação pelo repositório oficial (o mesmo que o formulário de Definições)."""
     repo = DepartmentsAdminRepository(get_admin_subprocess_config("departamentos"))
     with session.begin_nested() as transaction:
+        # Vínculos inativos são histórico e impedem o DELETE (FK): saem com o departamento.
+        session.execute(delete(EntityDepartmentMembership).where(
+            EntityDepartmentMembership.entity_id == ctx.entity_id,
+            EntityDepartmentMembership.department_id == int(payload["edit_key"]),
+            EntityDepartmentMembership.is_active.is_(False),
+        ))
         ok, reason = repo.delete_row(session, payload["edit_key"], {"entity_id": ctx.entity_id})
         if not ok:
             transaction.rollback()
