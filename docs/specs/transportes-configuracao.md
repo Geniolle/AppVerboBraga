@@ -15,7 +15,8 @@ configuração cai numa **request**; a request é liberada e transportada para o
 - Numeração sequencial por ambiente (`support_ticket_counters`, chave `transport_<ambiente>`); nunca reutiliza,
   mesmo após eliminar.
 - Estados: **aberta** (recebe objetos, pode retirar objetos ou eliminar) → **liberada** (imutável; o conteúdo
-  final de cada objeto fica guardado).
+  final de cada objeto fica guardado). Na liberação, o administrador escolhe o destino (por defeito, o outro
+  ambiente); o envio direto não aplica a configuração.
 - Cada utilizador grava só nas suas requests e tem uma **request atual**. A barra no topo só aparece nos menus onde se grava configuração (Administrativo, Definições, Perfil de autorização); no Home, o card **Transportes** mostra o ambiente, a request atual (selo "Por resolver" só quando há requests abertas ou importações por aplicar), as requests abertas e as importações por aplicar.
 
 ## Gravação obrigatória
@@ -42,7 +43,21 @@ configuração cai numa **request**; a request é liberada e transportada para o
 - Criar/escolher/eliminar requests: quem pode editar configuração (ação editar em Definições).
 - Liberar: administrador da entidade. Importar (fase 2): administrador; objetos globais só o owner.
 
-## Importação (fase 2)
+## Entrega direta e revisão (fase 4)
+
+- A aplicação envia o conteúdo canónico da request por HTTPS para o destino, assinado com HMAC-SHA256 sobre
+  timestamp e corpo. Os dois servidores usam `TRANSPORT_SHARED_SECRET` (segredo dedicado, mínimo 32 caracteres)
+  e endereços `TRANSPORT_PEER_URL_STAGING` / `TRANSPORT_PEER_URL_PRODUCTION`.
+- O destino valida assinatura, janela de cinco minutos, checksum, ambiente e Nº da entidade. `delivery_id` é
+  único nos dois ambientes; reenvios do mesmo conteúdo devolvem a receção existente e conteúdo divergente é recusado.
+- A receção cria estado **recebida**, sem diff e sem escrita de configuração. Um administrador do destino clica
+  **Rever diferenças**; só depois de calcular o diff é apresentada a ação **Aplicar**, que revalida permissões
+  e diferenças no momento da gravação.
+- Uma falha de rede não desfaz a liberação: fica registada e o administrador pode reenviar com a mesma chave idempotente.
+- A configuração é por ambiente e não contém segredos no banco, payload ou interface. O envio direto exige que
+  o segredo e os dois URLs estejam instalados nos `.env` de staging e produção.
+
+## Importação (fase 2, compatibilidade)
 
 - Request liberada: "Descarregar ficheiro" gera `<código>.json` com SHA-256 do conteúdo canónico.
 - No outro ambiente, Administrativo > Transportes > "Importar request": o ficheiro é verificado
@@ -75,3 +90,4 @@ configuração cai numa **request**; a request é liberada e transportada para o
 2. (feita) Download do ficheiro (JSON + SHA-256), importar com diff, aviso de limpeza de dados ocultos, snapshot e
    "Desfazer importação".
 3. (feita) Exportar estado completo + comparar ambientes; request inicial de alinhamento.
+4. Entrega direta autenticada, recebimento pendente e revisão/aplicação manual por administrador.

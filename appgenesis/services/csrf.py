@@ -49,6 +49,9 @@ async def csrf_middleware(request: Request, call_next):
     # This endpoint authenticates the raw body with the WhatsApp signature.
     if request.method == "POST" and request.url.path == "/webhooks/whatsapp":
         return await call_next(request)
+    # O endpoint de entrega interna valida corpo, timestamp e HMAC antes de gravar.
+    if request.method == "POST" and request.url.path == "/internal/transportes/receive-v1":
+        return await call_next(request)
     if _same_origin(request):
         return await call_next(request)
     return JSONResponse(

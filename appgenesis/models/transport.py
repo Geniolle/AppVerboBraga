@@ -29,6 +29,12 @@ class TransportRequest(Base):
     released_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     released_by_user_id: Mapped[Optional[int]] = mapped_column(Integer)
     released_by_name: Mapped[Optional[str]] = mapped_column(String(150))
+    destination_environment: Mapped[Optional[str]] = mapped_column(String(20))
+    delivery_id: Mapped[Optional[str]] = mapped_column(String(36))
+    delivery_status: Mapped[Optional[str]] = mapped_column(String(20))
+    delivery_error: Mapped[Optional[str]] = mapped_column(String(500))
+
+    __table_args__ = (UniqueConstraint("delivery_id", name="uq_transport_requests_delivery_id"),)
 
 
 class TransportRequestObject(Base):
@@ -90,3 +96,6 @@ class TransportImport(Base):
     snapshot: Mapped[Optional[str]] = mapped_column(Text)
     # Resumo do que foi aplicado / saltado.
     result: Mapped[Optional[str]] = mapped_column(Text)
+    delivery_id: Mapped[Optional[str]] = mapped_column(String(36))
+
+    __table_args__ = (UniqueConstraint("delivery_id", name="uq_transport_imports_delivery_id"),)

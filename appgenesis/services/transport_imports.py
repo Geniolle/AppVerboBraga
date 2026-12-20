@@ -47,6 +47,7 @@ IMPORT_APPLIED = "aplicada"
 IMPORT_UNDONE = "desfeita"
 IMPORT_CANCELLED = "cancelada"
 IMPORT_COMPARISON = "comparacao"
+IMPORT_RECEIVED = "recebida"
 STATE_KIND_V1 = "estado"
 _TIMESTAMP_COLUMNS = {"created_at", "updated_at"}
 _TABLE_BY_TYPE = {object_type: table for table, (object_type, _pk) in CONFIG_TABLES_V1.items()}
@@ -334,6 +335,7 @@ def preview_import(
     user_entity_number: int | None,
     is_owner_admin: bool,
     is_entity_admin: bool,
+    existing_import_id: int | None = None,
 ) -> TransportImport:
     """Valida o ficheiro e calcula o diff (incluindo a limpeza de dados ocultos) sem gravar configuracao."""
     if not (is_owner_admin or is_entity_admin):
@@ -365,12 +367,18 @@ def preview_import(
             purge = _purge_counts(session, items, apply=False)
         finally:
             savepoint.rollback()
+    existing = session.get(TransportImport, int(existing_import_id)) if existing_import_id else None
+    if existing is not None and (
+        existing.entity_id != entity_id or existing.status != IMPORT_RECEIVED
+        or existing.file_sha256 != _sha256(body)
+    ):
+        raise TransportError("A importação recebida já não está disponível para revisão.")
     previous = session.execute(
         select(TransportImport).where(
             TransportImport.request_code == body["code"], TransportImport.status == IMPORT_APPLIED
         )
     ).scalars().first()
-    record = TransportImport(
+    record = existing or TransportImport(
         request_code=str(body["code"])[:12],
         source_environment=str(body.get("environment") or "")[:20],
         description=str(body.get("description") or "")[:200],
@@ -380,16 +388,20 @@ def preview_import(
         entity_id=entity_id,
         imported_by_user_id=int(user["id"]),
         imported_by_name=str(user.get("full_name") or user.get("login_email") or "")[:150],
-        result=json.dumps(
-            {
-                "preview": [{k: v for k, v in item.items() if k not in {"rows", "entity_id"}} for item in items],
-                "purge": purge,
-                "only_here": only_here,
-                "previous_import_at": previous.applied_at.strftime("%d/%m/%Y %H:%M") if previous and previous.applied_at else "",
-            },
-            ensure_ascii=False,
-            default=str,
-        ),
+    )
+    record.status = IMPORT_COMPARISON if is_state else IMPORT_PENDING
+    if existing is not None:
+        record.imported_by_user_id = int(user["id"])
+        record.imported_by_name = str(user.get("full_name") or user.get("login_email") or "")[:150]
+    record.result = json.dumps(
+        {
+            "preview": [{k: v for k, v in item.items() if k not in {"rows", "entity_id"}} for item in items],
+            "purge": purge,
+            "only_here": only_here,
+            "previous_import_at": previous.applied_at.strftime("%d/%m/%Y %H:%M") if previous and previous.applied_at else "",
+        },
+        ensure_ascii=False,
+        default=str,
     )
     session.add(record)
     session.flush()
@@ -518,7 +530,7 @@ def undo_import(session: Session, *, import_id: int, entity_id: int | None, can_
 
 def cancel_import(session: Session, *, import_id: int, entity_id: int | None) -> TransportImport:
     record = _own_import(session, import_id, entity_id)
-    if record.status not in {IMPORT_PENDING, IMPORT_COMPARISON}:
+    if record.status not in {IMPORT_PENDING, IMPORT_COMPARISON, IMPORT_RECEIVED}:
         raise TransportError(f"A importação de {record.request_code} já está {record.status}.")
     record.status = IMPORT_CANCELLED
     session.flush()
