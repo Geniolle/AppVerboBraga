@@ -19,7 +19,7 @@ class Capability:
 CAPABILITIES = (
     Capability("knowledge.explain", "Consultar ajuda funcional", ("ajuda", "como funciona", "consultar ajuda"), "", inputs=("topic",)),
     Capability("department.list", "Listar departamentos", ("listar departamentos", "quais departamentos"), "sessoes"),
-    Capability("department.diagnose", "Diagnosticar departamento", ("diagnosticar departamento", "departamento nao aparece", "verificar departamento"), "sessoes", inputs=("department",)),
+    Capability("department.diagnose", "Exibir departamento", ("exibir departamento", "mostrar departamento", "dados do departamento", "diagnosticar departamento", "departamento nao aparece", "verificar departamento"), "sessoes", inputs=("department",)),
     Capability("department.memberships", "Exibir vínculos do departamento", ("exibir vinculo", "exibir vinculos", "vinculos do departamento", "quem esta no departamento", "membros do departamento"), "sessoes", inputs=("department",)),
     Capability("role.list", "Listar cargos", ("listar cargos", "cargo nao esta disponivel", "quais cargos"), "sessoes"),
     Capability("role.diagnose", "Diagnosticar cargo", ("diagnosticar cargo", "verificar cargo", "nao consigo selecionar um cargo", "cargo nao aparece"), "sessoes", inputs=("role",)),
