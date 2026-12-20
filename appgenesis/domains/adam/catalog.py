@@ -45,7 +45,7 @@ CAPABILITIES = (
     Capability("transport.select", "Selecionar request de configuração", ("selecionar request", "escolher request"), "administrativo", "editar", ("request",), True),
     Capability("configuration.check", "Verificar configurações", ("verificar configuracoes", "monitorizacao preventiva", "alertas"), "administrativo"),
     Capability("department.set_status", "Alterar estado do departamento", ("alterar estado do departamento", "ativar departamento", "inativar departamento"), "sessoes", "editar", ("department","status"), True),
-    Capability("department.update_description", "Atualizar descrição do departamento", ("alterar descricao do departamento", "atualizar departamento"), "sessoes", "editar", ("department", "description"), True),
+    Capability("department.update_description", "Alterar descrição do departamento", ("alterar descricao do departamento", "atualizar descricao do departamento", "atualizar departamento"), "sessoes", "editar", ("department", "description"), True),
     Capability("profile.list", "Listar perfis de autorização", ("listar perfis", "quais perfis"), "administrativo"),
     Capability("profile.diagnose", "Diagnosticar perfil", ("diagnosticar perfil", "verificar perfil"), "administrativo", inputs=("profile",)),
     Capability("profile.set_status", "Alterar estado de perfil local", ("alterar estado do perfil", "inativar perfil", "ativar perfil"), "administrativo", "editar", ("profile","status"), True),
