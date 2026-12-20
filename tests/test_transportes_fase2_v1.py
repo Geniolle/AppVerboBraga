@@ -1,6 +1,9 @@
 """Transportes de configuracao (fase 2): ficheiro com SHA-256, importacao com diff, aplicar e desfazer."""
 
 import json
+import hashlib
+import hmac
+import time
 
 import pytest
 from sqlalchemy import create_engine, select
@@ -124,6 +127,8 @@ def test_released_request_file_round_trip_and_checksum(Session, monkeypatch):
         with pytest.raises(transports.TransportError, match="ainda não foi liberada"):
             imports.build_transport_file(session, request_id=transport.id, entity_id=1)
         transports.release_request(session, request_id=transport.id, user=ADMIN, entity_id=1, can_release=True)
+        assert transport.destination_environment == "production"
+        assert transport.delivery_id
         filename, content = imports.build_transport_file(session, request_id=transport.id, entity_id=1)
     assert filename == "STGK000001.json"
     with pytest.raises(transports.TransportError, match="já é deste ambiente"):
@@ -135,6 +140,79 @@ def test_released_request_file_round_trip_and_checksum(Session, monkeypatch):
     assert tampered != content
     with pytest.raises(transports.TransportError, match="SHA-256"):
         imports.parse_transport_file(tampered.encode("utf-8"))
+
+
+def test_direct_delivery_is_signed_idempotent_and_requires_admin_review(Session, monkeypatch):
+    from appgenesis.services import transport_delivery as delivery
+
+    monkeypatch.setenv("TRANSPORT_SHARED_SECRET", "test-shared-secret-that-is-long-enough-123")
+    body = json.loads(_file([_menu_object()]).decode("utf-8"))
+    envelope = {"delivery_id": "4e37f05a-ae93-456d-9f4b-8663a8722c55", "destination": "production", "file": body}
+    raw = imports._canonical(envelope).encode("utf-8")
+    timestamp = str(int(time.time()))
+    signature = hmac.new(
+        b"test-shared-secret-that-is-long-enough-123", timestamp.encode() + b"." + raw, hashlib.sha256
+    ).hexdigest()
+    with Session() as session:
+        received = delivery.receive_delivery(session, raw=raw, timestamp=timestamp, signature=signature)
+        assert received.status == "recebida"
+        record_id = received.id
+        session.commit()
+        duplicate = delivery.receive_delivery(session, raw=raw, timestamp=timestamp, signature=signature)
+        assert duplicate.id == record_id
+        assert duplicate.status == "recebida"
+        reviewed = imports.preview_import(
+            session, raw=received.content.encode("utf-8"), entity_id=1, user=ADMIN,
+            existing_import_id=record_id, **OWNER_RIGHTS,
+        )
+        assert reviewed.id == record_id
+        assert reviewed.status == imports.IMPORT_PENDING
+        assert session.execute(select(TransportImport)).scalars().all().__len__() == 1
+        session.commit()
+    with Session() as session:
+        with pytest.raises(transports.TransportError, match="Assinatura"):
+            delivery.receive_delivery(session, raw=raw, timestamp=timestamp, signature="0" * 64)
+
+
+def test_release_delivers_directly_without_applying_destination_config(Session, monkeypatch):
+    from appgenesis.services import transport_delivery as delivery
+
+    monkeypatch.setenv("APP_ENVIRONMENT", "staging")
+    monkeypatch.setenv("TRANSPORT_SHARED_SECRET", "test-shared-secret-that-is-long-enough-123")
+    monkeypatch.setenv("TRANSPORT_PEER_URL_PRODUCTION", "https://production.test")
+
+    class _Response:
+        status = 202
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    class _Opener:
+        def open(self, request, timeout):
+            self.request = request
+            self.timeout = timeout
+            return _Response()
+
+    opener = _Opener()
+    monkeypatch.setattr(delivery.urllib.request, "build_opener", lambda *_args: opener)
+    with Session() as session:
+        transport = transports.create_request(session, entity_id=1, user=ADMIN, description="Entrega direta")
+        transports.register_objects(
+            session, transport, [transports.ObjectRef("menu", "app_reporte", 1000, "Reporte")], ADMIN["id"]
+        )
+        transports.release_request(
+            session, request_id=transport.id, user=ADMIN, entity_id=1, can_release=True,
+            destination_environment="production",
+        )
+        session.commit()
+        delivery.deliver_request(session, request_id=transport.id, entity_id=1, destination="production")
+        assert transport.delivery_status == "recebida"
+        assert opener.timeout == 12
+        assert "x-transport-signature" in {key.lower() for key in opener.request.headers}
+        assert session.execute(select(TransportImport)).scalars().all() == []
 
 
 def test_preview_shows_diff_without_changing_config(Session):

@@ -15,6 +15,7 @@ import functools
 import inspect as inspect_module
 import json
 import logging
+from uuid import uuid4
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable
@@ -239,13 +240,19 @@ def remove_request_object(
 
 
 def release_request(
-    session: Session, *, request_id: int, user: dict[str, Any], entity_id: int | None, can_release: bool
+    session: Session, *, request_id: int, user: dict[str, Any], entity_id: int | None, can_release: bool,
+    destination_environment: str | None = None,
 ) -> TransportRequest:
     if not can_release:
         raise TransportError("Só o administrador da entidade pode liberar requests.")
     transport = _own_request(session, request_id=request_id, user_id=int(user["id"]), entity_id=entity_id)
     if transport.status != TRANSPORT_STATUS_OPEN:
         raise TransportError(f"A request {transport.code} já foi liberada.")
+    current_environment = app_environment()
+    if destination_environment is None and current_environment:
+        destination_environment = "production" if current_environment == "staging" else "staging"
+    if destination_environment not in {"staging", "production"} or destination_environment == current_environment:
+        raise TransportError("Escolha o outro ambiente como destino da request.")
     items = request_objects(session, transport.id)
     if not items:
         raise TransportError(f"A request {transport.code} não tem objetos.")
@@ -256,6 +263,10 @@ def release_request(
     transport.released_at = _now()
     transport.released_by_user_id = int(user["id"])
     transport.released_by_name = str(user.get("full_name") or user.get("login_email") or "")[:150]
+    transport.destination_environment = destination_environment
+    transport.delivery_id = str(uuid4())
+    transport.delivery_status = "a_enviar"
+    transport.delivery_error = None
     session.execute(delete(TransportCurrentRequest).where(TransportCurrentRequest.request_id == transport.id))
     session.flush()
     return transport
@@ -293,6 +304,9 @@ def build_transport_state(
                 "created_at": transport.created_at.strftime("%d/%m/%Y %H:%M") if transport.created_at else "",
                 "released_at": transport.released_at.strftime("%d/%m/%Y %H:%M") if transport.released_at else "",
                 "released_by_name": transport.released_by_name or "",
+                "destination_environment": transport.destination_environment or "",
+                "delivery_status": transport.delivery_status or "",
+                "delivery_error": transport.delivery_error or "",
                 "objects": [
                     {
                         "id": item.id,

@@ -5,7 +5,7 @@ from __future__ import annotations
 from urllib.parse import urlencode
 
 from fastapi import Request, status
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.routes.profile.router import router
@@ -22,6 +22,7 @@ from appgenesis.services.transport_imports import (
     preview_import,
     undo_import,
 )
+from appgenesis.services.transport_delivery import deliver_request, receive_delivery
 from appgenesis.services.transport_requests import (
     TransportError,
     can_use_transports_v1,
@@ -105,15 +106,52 @@ async def set_current_transport_request_handler(request: Request) -> RedirectRes
 
 @router.post("/transportes/release")
 async def release_transport_request_handler(request: Request) -> RedirectResponse:
+    form = await request.form()
+    request_id = _parse_id(form.get("request_id")) or 0
+    with SessionLocal() as session:
+        user = get_current_user(request, session)
+        if user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=status.HTTP_302_FOUND)
+        entity_id = get_session_entity_id(request)
+        can_release = is_entity_admin_v1(session, int(user["id"]), str(user.get("login_email") or ""), entity_id)
+        if not transport_enabled() or not can_release:
+            return _tab_redirect(error="Só o administrador da entidade pode liberar requests.", request_id=request_id)
+        try:
+            transport = release_request(
+                session, request_id=request_id, user=user, entity_id=entity_id, can_release=can_release,
+                destination_environment=str(form.get("destination_environment") or "").strip().lower(),
+            )
+            session.commit()
+        except TransportError as error:
+            session.rollback()
+            return _tab_redirect(error=str(error), request_id=request_id)
+        try:
+            deliver_request(session, request_id=transport.id, entity_id=entity_id, destination=transport.destination_environment or "")
+            session.commit()
+            return _tab_redirect(success=f"Request {transport.code} liberada e entregue para revisão no {transport.destination_environment}.", request_id=transport.id)
+        except TransportError as error:
+            session.rollback()
+            failed = session.get(type(transport), transport.id)
+            if failed is not None:
+                failed.delivery_status = "falhou"
+                failed.delivery_error = str(error)[:500]
+                session.commit()
+            return _tab_redirect(success=f"Request {transport.code} foi liberada, mas o envio direto falhou. Pode tentar novamente.", request_id=transport.id)
+
+
+@router.post("/transportes/deliver")
+async def retry_transport_delivery_handler(request: Request) -> RedirectResponse:
     def action(session, form, user, entity_id):
-        transport = release_request(
-            session,
-            request_id=_parse_id(form.get("request_id")) or 0,
-            user=user,
-            entity_id=entity_id,
-            can_release=is_entity_admin_v1(session, int(user["id"]), str(user.get("login_email") or ""), entity_id),
-        )
-        return f"Request {transport.code} liberada.", transport.id
+        if not is_entity_admin_v1(session, int(user["id"]), str(user.get("login_email") or ""), entity_id):
+            raise TransportError("Só o administrador da entidade pode reenviar requests.")
+        request_id = _parse_id(form.get("request_id")) or 0
+        from appgenesis.models.transport import TransportRequest
+
+        transport = session.get(TransportRequest, request_id)
+        if transport is None or transport.destination_environment is None:
+            raise TransportError("Request sem destino de entrega configurado.")
+        deliver_request(session, request_id=request_id, entity_id=entity_id, destination=transport.destination_environment)
+        return f"Request {transport.code} entregue para revisão no destino.", request_id
 
     return await _run(request, action)
 
@@ -193,6 +231,40 @@ async def import_transport_request_handler(request: Request) -> RedirectResponse
         return f"Ficheiro de {record.request_code} verificado: reveja as diferenças e aplique.", record.id
 
     return await _run(request, action, is_async=True, import_scoped=True)
+
+
+@router.post("/transportes/import/review")
+async def review_received_transport_handler(request: Request) -> RedirectResponse:
+    def action(session, form, user, entity_id):
+        rights = _import_rights(session, user, entity_id)
+        import_id = _parse_id(form.get("import_id")) or 0
+        from appgenesis.models.transport import TransportImport
+
+        record = session.get(TransportImport, import_id)
+        if record is None or record.entity_id != entity_id or record.status != "recebida":
+            raise TransportError("Entrega não encontrada ou já revista.")
+        reviewed = preview_import(
+            session, raw=record.content.encode("utf-8"), entity_id=entity_id, user=user,
+            existing_import_id=record.id, **rights,
+        )
+        return f"Request {reviewed.request_code} revista: confirme as diferenças antes de aplicar.", reviewed.id
+
+    return await _run(request, action, import_scoped=True)
+
+
+@router.post("/internal/transportes/receive-v1")
+async def receive_transport_delivery_handler(request: Request):
+    raw = await request.body()
+    try:
+        with SessionLocal() as session:
+            record = receive_delivery(
+                session, raw=raw, timestamp=request.headers.get("x-transport-timestamp", ""),
+                signature=request.headers.get("x-transport-signature", ""),
+            )
+            session.commit()
+    except TransportError as error:
+        return JSONResponse({"detail": str(error)}, status_code=400)
+    return JSONResponse({"status": record.status}, status_code=202)
 
 
 @router.post("/transportes/import/apply")

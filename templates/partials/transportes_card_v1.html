@@ -42,6 +42,7 @@
         <span class="transport-request-v1__meta">
           {{ row.created_by_name }} · {{ row.created_at }} · {{ row.objects|length }} objeto(s)
           {% if row.released_at %} · liberada em {{ row.released_at }} por {{ row.released_by_name }}{% endif %}
+          {% if row.destination_environment %} · destino: {{ row.destination_environment }} · entrega: {{ row.delivery_status }}{% if row.delivery_error %} ({{ row.delivery_error }}){% endif %}{% endif %}
           {% if row.is_current %} · <em>atual</em>{% endif %}
         </span>
       </summary>
@@ -56,6 +57,11 @@
         {% if transport_state.can_release %}
         <form method="post" action="/transportes/release" class="transport-inline-form-v1">
           <input type="hidden" name="request_id" value="{{ row.id }}">
+          <label for="transport-destination-{{ row.id }}">Destino</label>
+          <select id="transport-destination-{{ row.id }}" name="destination_environment" required>
+            <option value="staging" {% if transport_state.environment != 'staging' %}selected{% endif %}>Staging{% if transport_state.environment == 'staging' %} (ambiente atual){% endif %}</option>
+            <option value="production" {% if transport_state.environment != 'production' %}selected{% endif %}>Produção{% if transport_state.environment == 'production' %} (ambiente atual){% endif %}</option>
+          </select>
           <button type="submit" class="action-btn">Liberar</button>
         </form>
         {% endif %}
@@ -67,7 +73,12 @@
       {% endif %}
       {% if not row.is_open %}
       <div class="form-action-row transport-request-v1__actions">
-        <a class="action-btn" href="/transportes/download?request_id={{ row.id }}" title="Descarregar ficheiro" download>Descarregar</a>
+        {% if row.delivery_status == 'falhou' or row.delivery_status == 'a_enviar' %}
+        <form method="post" action="/transportes/deliver" class="transport-inline-form-v1">
+          <input type="hidden" name="request_id" value="{{ row.id }}">
+          <button type="submit" class="action-btn" title="Tentar novamente o envio direto">Reenviar para {{ row.destination_environment }}</button>
+        </form>
+        {% endif %}
       </div>
       {% endif %}
       {{ transport_objects_table(row) }}
@@ -110,14 +121,7 @@
     </div>
   </form>
 
-  <h3>Importar request do outro ambiente</h3>
-  <form method="post" action="/transportes/import" enctype="multipart/form-data" class="admin-subprocess-form-v1">
-    <label for="transport-file">Ficheiro da request (.json)</label>
-    <input id="transport-file" name="transport_file" type="file" accept=".json,application/json" required>
-    <div class="form-action-row">
-      <button type="submit" class="action-btn" title="Verificar ficheiro">Verificar</button>
-    </div>
-  </form>
+  <p class="empty">Ao liberar uma request, escolha o destino. Ela será enviada diretamente e ficará aguardando revisão e aplicação por um administrador desse ambiente.</p>
 
   <h3>Importações</h3>
   {% if transport_imports %}
@@ -136,6 +140,9 @@
         {% if imp.only_here %}
         <p class="empty">Só neste ambiente: {% for o in imp.only_here %}{{ o.type_label }} {{ o.label }} (Nº {{ o.owner_entity_number }}){% if not loop.last %}; {% endif %}{% endfor %}</p>
         {% endif %}
+      {% endif %}
+      {% if imp.status == 'recebida' %}
+      <p class="transport-warning-v1">Entrega recebida de {{ imp.source_environment }}. A configuração ainda não foi alterada; reveja o diff para decidir se aplica.</p>
       {% endif %}
       {% if imp.status == 'pendente' %}
         {% if imp.previous_import_at %}
@@ -176,6 +183,15 @@
         <form method="post" action="/transportes/import/cancel" class="transport-inline-form-v1">
           <input type="hidden" name="import_id" value="{{ imp.id }}">
           <button type="submit" class="action-btn-cancel">Cancelar</button>
+        </form>
+        {% elif imp.status == 'recebida' %}
+        <form method="post" action="/transportes/import/review" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn" title="Calcular diferenças para revisão">Rever diferenças</button>
+        </form>
+        <form method="post" action="/transportes/import/cancel" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn-cancel" title="Rejeitar entrega sem aplicar">Rejeitar</button>
         </form>
         {% elif imp.status == 'comparacao' %}
         <form method="post" action="/transportes/import/cancel" class="transport-inline-form-v1">
