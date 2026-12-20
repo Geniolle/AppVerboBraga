@@ -261,10 +261,11 @@ async def receive_transport_delivery_handler(request: Request):
                 session, raw=raw, timestamp=request.headers.get("x-transport-timestamp", ""),
                 signature=request.headers.get("x-transport-signature", ""),
             )
+            accepted_status = record.status
             session.commit()
     except TransportError as error:
         return JSONResponse({"detail": str(error)}, status_code=400)
-    return JSONResponse({"status": record.status}, status_code=202)
+    return JSONResponse({"status": accepted_status}, status_code=202)
 
 
 @router.post("/transportes/import/apply")
