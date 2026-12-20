@@ -902,7 +902,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   text-transform: uppercase;
   border-bottom: 1px solid #e3e7ef;
 }
-.admin-object-level-head-v1 span:not(:first-child) {
+.admin-object-level-head-v1 span {
   text-align: center;
 }
 .admin-object-level-name-v1 {
