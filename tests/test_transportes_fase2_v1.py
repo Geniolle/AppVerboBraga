@@ -1,5 +1,6 @@
 """Transportes de configuracao (fase 2): ficheiro com SHA-256, importacao com diff, aplicar e desfazer."""
 
+import asyncio
 import json
 import hashlib
 import hmac
@@ -9,6 +10,7 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+from starlette.requests import Request
 
 from appgenesis.models import (
     Base,
@@ -172,6 +174,37 @@ def test_direct_delivery_is_signed_idempotent_and_requires_admin_review(Session,
     with Session() as session:
         with pytest.raises(transports.TransportError, match="Assinatura"):
             delivery.receive_delivery(session, raw=raw, timestamp=timestamp, signature="0" * 64)
+
+
+def test_receive_route_returns_status_after_closing_session(Session, monkeypatch):
+    from appgenesis.routes.profile.handlers import transports as routes
+
+    secret = "test-shared-secret-that-is-long-enough-123"
+    monkeypatch.setenv("TRANSPORT_SHARED_SECRET", secret)
+    body = json.loads(_file([_menu_object()]).decode("utf-8"))
+    envelope = {"delivery_id": "5f53caf7-71a2-42e5-b07d-c422264997b9", "destination": "production", "file": body}
+    raw = imports._canonical(envelope).encode("utf-8")
+    timestamp = str(int(time.time()))
+    signature = hmac.new(secret.encode(), timestamp.encode() + b"." + raw, hashlib.sha256).hexdigest()
+
+    async def receive():
+        return {"type": "http.request", "body": raw, "more_body": False}
+
+    request = Request(
+        {"type": "http", "method": "POST", "path": "/internal/transportes/receive-v1", "headers": [
+            (b"x-transport-timestamp", timestamp.encode()),
+            (b"x-transport-signature", signature.encode()),
+        ]},
+        receive=receive,
+    )
+    monkeypatch.setattr(routes, "SessionLocal", Session)
+    response = asyncio.run(routes.receive_transport_delivery_handler(request))
+
+    assert response.status_code == 202
+    assert json.loads(response.body) == {"status": "recebida"}
+    with Session() as session:
+        record = session.execute(select(TransportImport)).scalar_one()
+        assert record.status == "recebida"
 
 
 def test_release_delivers_directly_without_applying_destination_config(Session, monkeypatch):
