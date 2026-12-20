@@ -642,3 +642,29 @@ def test_department_memberships_lists_active_links_and_marks_blocked_delete(db, 
     assert blocked["state"] == "BLOQUEADO"
     assert "Retire primeiro os vínculos" in blocked["message"]
     assert blocked["evidence"] == [{"department": "Louvor"}]
+
+
+def test_department_delete_removes_inactive_history_but_blocks_active_links(db, actor):
+    from appgenesis.models import EntityMember
+    from appgenesis.models.entity_scoped import EntityDepartmentMembership
+    from appgenesis.models.department import DepartmentMembership
+    EntityMember.__table__.create(db.get_bind(), checkfirst=True)
+    EntityDepartmentMembership.__table__.create(db.get_bind(), checkfirst=True)
+    DepartmentMembership.__table__.create(db.get_bind(), checkfirst=True)
+    dept = Department(entity_id=10, name="Teste Histórico", description="", is_active=False, dynamic_values='{}')
+    db.add(dept)
+    db.flush()
+    db.add(EntityMember(id=1, entity_id=10, full_name="Ana Silva", deleted_at=None, legacy_member_id=1))
+    db.add(EntityMember(id=2, entity_id=10, full_name="Bruno Lima", deleted_at=None, legacy_member_id=2))
+    db.add(EntityDepartmentMembership(entity_id=10, id=1, entity_member_id=1, department_id=dept.id,
+                                      role_name="Líder", is_active=False))
+    db.commit()
+    # só histórico inativo: não bloqueia e avisa quantos vínculos saem
+    response = service.converse(db, actor, "", "department.delete", {"department": "Teste Histórico"})
+    assert response["state"] == "AGUARDANDO_CONFIRMACAO", response
+    assert "1 vínculos inativos" in response["message"]
+    response = service.confirm(db, actor, response["confirmation"])
+    assert response["state"] == "CONCLUIDO", response
+    db.commit()
+    assert db.query(Department).filter_by(entity_id=10, name="Teste Histórico").count() == 0
+    assert db.query(EntityDepartmentMembership).filter_by(entity_id=10, id=1).count() == 0

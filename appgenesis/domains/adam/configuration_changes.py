@@ -70,15 +70,24 @@ def prepare_department_delete(session, ctx, params):
         return error
     if row["status"] == "ativo":
         return result("Só é possível eliminar departamentos inativos. Inative-o primeiro.", state="BLOQUEADO")
+    # Só vínculos ativos bloqueiam. Vínculos inativos são histórico: vão com o departamento.
     in_use = session.scalar(select(EntityDepartmentMembership.id).where(
         EntityDepartmentMembership.entity_id == ctx.entity_id,
         EntityDepartmentMembership.department_id == int(row["key"]),
+        EntityDepartmentMembership.is_active.is_(True),
     ).limit(1))
     if in_use is not None:
         return result("Departamento em uso por membros; não pode ser eliminado. Retire primeiro os vínculos.",
                       [{"department": row["label"]}], "BLOQUEADO")
-    return result("Será eliminado o departamento. Esta ação não pode ser desfeita.",
-                  [{"department":row["label"]}], "AGUARDANDO_CONFIRMACAO",
+    history = session.scalars(select(EntityDepartmentMembership.id).where(
+        EntityDepartmentMembership.entity_id == ctx.entity_id,
+        EntityDepartmentMembership.department_id == int(row["key"]),
+    )).all()
+    message = "Será eliminado o departamento. Esta ação não pode ser desfeita."
+    if history:
+        message = (f"Será eliminado o departamento e os seus {len(history)} vínculos inativos (histórico). "
+                   "Esta ação não pode ser desfeita.")
+    return result(message, [{"department":row["label"]}], "AGUARDANDO_CONFIRMACAO",
                   payload={"label":row["label"]}, edit_key=row["key"], fingerprint={"department":row})
 
 
