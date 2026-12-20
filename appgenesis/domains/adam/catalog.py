@@ -54,7 +54,7 @@ CAPABILITIES = (
     Capability("department.delete", "Eliminar departamento", ("eliminar departamento", "apagar departamento", "remover departamento"), "sessoes", "eliminar", ("department",), True),
     Capability("user.create", "Criar utilizador pendente", ("criar utilizador", "criar colaborador", "novo utilizador"), "administrativo", "criar", ("name", "email", "phone"), True),
     Capability("user.remove_department", "Retirar vínculo departamental", ("retirar vinculo", "remover vinculo departamental"), "membresia", "editar", ("user","department","role"), True),
-    Capability("user.assign_department", "Associar colaborador a departamento", ("associar departamento", "atribuir departamento", "vincular colaborador"), "membresia", "editar", ("user", "department", "role"), True),
+    Capability("user.assign_department", "Víncular colaborador a departamento", ("vincular departamento", "associar colaborador a departamento", "associar departamento", "atribuir departamento", "vincular colaborador"), "membresia", "editar", ("user", "department", "role"), True),
     Capability("function.set_status", "Alterar estado da função", ("alterar estado da funcao", "ativar funcao", "inativar funcao"), "administrativo", "editar", ("function","status"), True),
     Capability("function.clear_binding", "Retirar associação automática da função", ("retirar associacao automatica", "remover regra de vinculo da funcao"), "administrativo", "editar", ("function",), True),
     Capability("function.bind_department_role", "Associar função a departamento e cargo", ("associar funcao a departamento", "funcao por departamento", "funcao automatica"), "administrativo", "editar", ("function","department","role"), True),
