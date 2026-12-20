@@ -153,7 +153,7 @@ def diagnose(session, ctx, key, params):
         row, error = _pick(departments(session, ctx), params["department"], option_field="department")
         if error:
             return error
-        return result("Diagnóstico do departamento.",
+        return result("Dados do departamento.",
                       [{"department": row["label"], "status": row["status"]}],
                       "VALIDADO" if row["status"] == "ativo" else "CONFIGURACAO_INCOMPLETA")
     if key in {"role.list", "role.diagnose"}:
