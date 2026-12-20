@@ -195,7 +195,8 @@
       const label = document.createElement("label");
       label.textContent = {name:"Nome", department:"Departamento", email:"Email", phone:"Telefone", role:"Cargo", function:"Função", field:"Campo", record:"ID do registo", module:"Módulo", value:"Opção", description:"Descrição", status:"Estado", request:"Request", list:"Lista", trigger:"Campo acionador", tab:"Cabeçalho", topic:"Assunto", profile:"Perfil de autorização",
         user:"Colaborador", menu:"Menu"}[field] || field;
-      const isList = field === "user" || field === "department" || (field === "role" && roleList);
+      const statusList = field === "status" && cap.key === "department.set_status";
+      const isList = field === "user" || field === "department" || statusList || (field === "role" && roleList);
       const input = isList ? document.createElement("select") : document.createElement("input");
       input.name = field;
       if (isList) {
@@ -203,12 +204,16 @@
           ? collaborators.map(item => ({value: "#" + item.id, label: item.label}))
           : field === "role"
             ? roleOptions.map(item => ({value: item.label, label: item.label}))
-            : departmentOptions.map(item => ({value: item.label, label: item.label}));
+            : statusList
+              ? [{value: "Ativo", label: "Ativo"}, {value: "Inativo", label: "Inativo"}]
+              : departmentOptions.map(item => ({value: item.label, label: item.label}));
         const emptyText = field === "user"
           ? (collaborators.length ? "Escolha um colaborador" : "Nenhum colaborador disponível")
           : field === "role"
             ? (roleOptions.length ? "Escolha um cargo" : "Nenhum cargo disponível")
-            : (departmentOptions.length ? "Escolha um departamento" : "Nenhum departamento disponível");
+            : statusList
+              ? "Escolha ativo ou inativo"
+              : (departmentOptions.length ? "Escolha um departamento" : "Nenhum departamento disponível");
         const fillOptions = (query = "") => {
           const wanted = foldText(query);
           const placeholder = document.createElement("option");
