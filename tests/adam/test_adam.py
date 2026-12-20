@@ -33,7 +33,7 @@ def actor(monkeypatch):
 
 
 def simulate(db, actor, name="Crianças"):
-    return service.converse(db, actor, "", "department.create", {"name": name})
+    return service.converse(db, actor, "", "department.create", {"name": name, "description": "Descrição de teste"})
 
 
 def test_catalog_normalizes_and_rejects_unknown():
@@ -91,8 +91,8 @@ def test_arbitrary_operation_and_params_denied(db, actor):
     with pytest.raises(HTTPException):
         service.converse(db, actor, "SQL", "sql.execute", {})
     with pytest.raises(HTTPException):
-        service.converse(db, actor, "", "department.create", {"name":"Música", "entity_id":"20"})
-    assert service.converse(db, actor, "criar departamento", None, {})["fields"] == ["name"]
+        service.converse(db, actor, "", "department.create", {"name":"Música", "description":"Teste", "entity_id":"20"})
+    assert service.converse(db, actor, "criar departamento", None, {})["fields"] == ["name", "description"]
 
 
 def test_department_live_diagnosis(db, actor):
