@@ -372,7 +372,7 @@ def _render(template, **context):
     return env.get_template(template).render(**context)
 
 
-def test_transport_status_is_shown_only_on_home_when_a_request_exists():
+def test_transport_card_is_always_on_home_and_shows_current_request_when_present():
     state = {"enabled": True, "environment_label": "Produção", "current": None, "open_requests": []}
     home = _render(
         "partials/home_summary_card_v1.html", initial_menu="home", show_system_summary=False,
@@ -388,8 +388,8 @@ def test_transport_status_is_shown_only_on_home_when_a_request_exists():
     clean = {**state, "current": None, "open_requests": []}
     home = _render("partials/home_summary_card_v1.html", initial_menu="home", show_system_summary=False,
                    dashboard_data={"totals": {}}, transport_state=clean, transport_imports=[])
-    assert 'id="home-transport-card"' not in home
-    assert "Sem request atual" not in home
+    assert 'id="home-transport-card"' in home
+    assert "Sem request atual" in home
     process_template = open("templates/new_user.html", encoding="utf-8").read()
     assert 'include "partials/transportes_bar_v1.html"' not in process_template
     off = _render("partials/home_summary_card_v1.html", initial_menu="home", show_system_summary=False,
