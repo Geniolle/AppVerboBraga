@@ -93,6 +93,8 @@ def prepare(session, ctx, key, params):
     if matches:
         return result("Já existe uma configuração com esse nome.", state="SEM_ALTERACAO")
     payload = {"label": name, "status": "ativo"}
+    if is_department:
+        payload["description"] = params["description"].strip()
     options = []
     if not is_department:
         options = profiles(session, ctx)
