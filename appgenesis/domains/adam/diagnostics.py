@@ -8,7 +8,7 @@ from appgenesis.admin_subprocesses.repositories.functions_repository import (
     FunctionsAdminRepository, list_active_profile_options, organization_options,
 )
 from appgenesis.services.access_filter import (
-    can_act_on_menu_v1, object_field_levels_v1, resolve_allowed_menu_keys_v1, effective_functions_v1, hidden_tab_keys_v1, resolve_menu_actions_v1, resolve_menu_actions_map_v1, record_scope_for_menu_v1,
+    can_act_on_menu_v1, object_field_levels_v1, resolve_allowed_menu_keys_v1, effective_functions_v1, hidden_tab_keys_v1, resolve_menu_actions_v1, resolve_menu_actions_map_v1,
 )
 from appgenesis.services.contactos_view import STATE_STORAGE_KEY
 from appgenesis.models.entity_scoped import EntityDepartmentMembership
@@ -82,9 +82,8 @@ def _actor_member_id(session, ctx):
 
 
 def diagnosis_member_ids(session, ctx):
-    """Pessoas que o ator pode diagnosticar: None = todas (admin); senão, só das equipas que lidera."""
-    if record_scope_for_menu_v1(session, entity_id=ctx.entity_id, user_id=ctx.user_id,
-                                menu_key="administrativo") == "todos":
+    """Pessoas que o ator pode diagnosticar: None = todas (admin de entidade); senão, só das equipas que lidera."""
+    if ctx.admin:
         return None
     led = led_department_ids(session, entity_id=ctx.entity_id, entity_member_id=_actor_member_id(session, ctx))
     if not led:
@@ -209,8 +208,7 @@ def diagnose(session, ctx, key, params):
                       "profiles": len(r["authorization_profiles"])} for r in rows])
     if key in {"authorization.diagnose", "authorization.list", "user.diagnose"}:
         # Admin: qualquer utilizador. Líder: só diagnóstico de acesso de pessoas dos seus departamentos.
-        full_scope = record_scope_for_menu_v1(session, entity_id=ctx.entity_id, user_id=ctx.user_id,
-                                              menu_key="administrativo") == "todos"
+        full_scope = bool(ctx.admin)
         actor_led = set() if full_scope else led_department_ids(
             session, entity_id=ctx.entity_id, entity_member_id=_actor_member_id(session, ctx))
         if not full_scope and (key != "authorization.diagnose" or not actor_led):
