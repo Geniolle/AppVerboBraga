@@ -747,3 +747,19 @@ def test_department_delete_removes_inactive_history_but_blocks_active_links(db, 
     db.commit()
     assert db.query(Department).filter_by(entity_id=10, name="Teste Histórico").count() == 0
     assert db.query(EntityDepartmentMembership).filter_by(entity_id=10, id=1).count() == 0
+
+
+def test_corpus_frases_identificam_a_capacidade_esperada():
+    import json
+    from pathlib import Path
+
+    casos = json.loads((Path(__file__).parent / "data" / "frases.json").read_text(encoding="utf-8"))
+    falhas = []
+    for caso in casos:
+        chaves = [c.key for c in catalog.identify(caso["frase"])]
+        if caso["capacidade"] is None:
+            if chaves:
+                falhas.append((caso["frase"], chaves))
+        elif chaves != [caso["capacidade"]]:
+            falhas.append((caso["frase"], chaves, caso["capacidade"]))
+    assert not falhas, falhas

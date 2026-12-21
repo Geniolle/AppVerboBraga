@@ -40,7 +40,7 @@ CAPABILITIES = (
     Capability("field.diagnose_record", "Diagnosticar campo num registo", ("diagnosticar campo num registo", "verificar campo no registo"), "", inputs=("menu", "record", "field")),
     Capability("field.diagnose", "Diagnosticar campo", ("diagnosticar campo", "verificar campo", "porque nao aparece este campo"), "sessoes", inputs=("menu", "field")),
     Capability("process.diagnose", "Consultar processo", ("diagnosticar processo", "verificar processo", "campos do processo"), "sessoes", inputs=("menu",)),
-    Capability("transport.list", "Consultar requests próprias", ("listar requests", "consultar transportes"), "administrativo"),
+    Capability("transport.list", "Consultar requests próprias", ("listar requests", "listar minhas requests", "consultar transportes"), "administrativo"),
     Capability("transport.create", "Criar request de configuração", ("criar request", "nova request"), "administrativo", "criar", ("description",), True),
     Capability("transport.select", "Selecionar request de configuração", ("selecionar request", "escolher request"), "administrativo", "editar", ("request",), True),
     Capability("configuration.check", "Verificar configurações", ("verificar configuracoes", "monitorizacao preventiva", "alertas"), "administrativo"),
@@ -76,8 +76,32 @@ def normalize(value: str) -> str:
     )).split())
 
 
+# Formas de tratamento e imperativos: "crie", "elimine", "diagnostique", "liste" (E4, catálogo).
+VERB_FORMS = {
+    "crie": "criar", "crio": "criar", "cria": "criar",
+    "elimine": "eliminar", "elimina": "eliminar", "apague": "apagar",
+    "diagnostique": "diagnosticar", "diagnostico": "diagnosticar",
+    "liste": "listar", "lista": "listar",
+    "altere": "alterar", "altera": "alterar",
+    "edite": "editar", "edita": "editar",
+    "mostre": "mostrar", "mostra": "mostrar",
+    "verifique": "verificar", "verifica": "verificar",
+    "vincule": "vincular", "vincula": "vincular",
+    "ative": "ativar", "inative": "inativar",
+    "remova": "remover", "retire": "retirar", "atribua": "atribuir",
+}
+
+
+# Artigos e preposições não mudam a ação: "elimine o departamento" = "eliminar departamento".
+STOP_TOKENS = frozenset({"o", "a", "os", "as", "um", "uma", "uns", "umas", "de", "do", "da", "dos", "das", "eu", "me"})
+
+
+def _canonical(text: str) -> str:
+    return " ".join(VERB_FORMS.get(token, token) for token in text.split() if token not in STOP_TOKENS)
+
+
 def identify(message: str) -> list[Capability]:
-    text = normalize(message)
+    text = f" {_canonical(normalize(message))} "
     return [item for item in CAPABILITIES if any(
-        f" {normalize(phrase)} " in f" {text} " for phrase in item.phrases
+        f" {_canonical(normalize(phrase))} " in text for phrase in item.phrases
     )]

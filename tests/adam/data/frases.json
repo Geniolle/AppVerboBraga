@@ -1,0 +1,14 @@
+[
+  {"frase": "Crie um departamento Música.", "capacidade": "department.create"},
+  {"frase": "Elimine o departamento Crianças.", "capacidade": "department.delete"},
+  {"frase": "Quero criar um departamento", "capacidade": "department.create"},
+  {"frase": "Altere a descrição do departamento Louvor", "capacidade": "department.update_description"},
+  {"frase": "Ative o departamento Crianças", "capacidade": "department.set_status"},
+  {"frase": "Liste os menus disponíveis", "capacidade": "menu.list"},
+  {"frase": "Quais sessões eu tenho?", "capacidade": "session.list"},
+  {"frase": "Liste os perfis de autorização", "capacidade": "profile.list"},
+  {"frase": "Verifique o meu menu", "capacidade": "menu.check_visibility"},
+  {"frase": "Como funciona o Adam?", "capacidade": "knowledge.explain"},
+  {"frase": "Liste as minhas requests", "capacidade": "transport.list"},
+  {"frase": "Explode o servidor", "capacidade": null}
+]
