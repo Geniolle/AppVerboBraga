@@ -1,8 +1,8 @@
 # Inventário das superfícies administrativas de escrita
 
-Levantamento estático dos decoradores HTTP dos domínios profile, users, entities e empresa no master de referência. Os endpoints podem agregar várias operações e os menus dinâmicos contêm configurações dependentes da entidade. A tabela não representa uma autorização para invocar endpoints arbitrários.
+Levantamento estático dos decoradores HTTP dos domínios profile, users, entities, empresa e mensagens. Os endpoints podem agregar várias operações e os menus dinâmicos contêm configurações dependentes da entidade. A tabela não representa uma autorização para invocar endpoints arbitrários.
 
-Das 52 superfícies inventariadas, 12 (23.1%) têm pelo menos uma operação de escrita integrada no Adam. A cobertura de cada uma é parcial, pois combina operações ou validações cuja cobertura integral ainda não foi comprovada.
+Das 54 superfícies inventariadas, 12 (22.2%) têm pelo menos uma operação de escrita integrada no Adam. A cobertura de cada uma é parcial, pois combina operações ou validações cuja cobertura integral ainda não foi comprovada.
 
 | Endpoint | Fonte | Cobertura de escrita |
 |---|---|---|
@@ -34,6 +34,8 @@ Das 52 superfícies inventariadas, 12 (23.1%) têm pelo menos uma operação de 
 | `/settings/menu/sidebar-section-save` | `appgenesis/routes/profile/handlers/sidebar_sections.py` | Manual; regras de configuração partilhada e/ou âmbito de edição a integrar |
 | `/settings/menu/sidebar-sections` | `appgenesis/routes/profile/handlers/sidebar_sections.py` | Manual; regras de configuração partilhada e/ou âmbito de edição a integrar |
 | `/settings/menu/unique-fields` | `appgenesis/routes/profile/process_settings/subsequent_field_handlers.py` | Manual; regras de configuração partilhada e/ou âmbito de edição a integrar |
+| `/settings/mensagens/save` | `appgenesis/routes/messages.py` | Manual; configuração de credenciais permanece na interface administrativa |
+| `/settings/mensagens/send-test` | `appgenesis/routes/messages.py` | Manual; envio externo exige ação explícita na interface e não é exposto ao Adam |
 | `/transportes/alignment` | `appgenesis/routes/profile/handlers/transports.py` | Manual; infraestrutura de transporte reutilizada nos casos de configuração |
 | `/transportes/create` | `appgenesis/routes/profile/handlers/transports.py` | Parcial — transport.create (request própria) |
 | `/transportes/current` | `appgenesis/routes/profile/handlers/transports.py` | Parcial — transport.select (request própria aberta) |

@@ -24,6 +24,18 @@ ssh -i <caminho-da-chave> -o BatchMode=yes ubuntu@141.147.76.187
 4. Confirmar `healthy` e `GET /health` = 200.
 5. Estáticos: CSS, JS e imagens do código vêm da imagem, por isso o deploy atualiza-os sem `docker cp`. Só os dados escritos pela app ficam em volumes: `app_entities_prod` (`/app/static/entities`), `app_profile_photos_prod` (`/app/static/profile_photos`) e `app_agenda_prod` (`/app/static/agenda`). O volume antigo `app_static_prod` foi removido em 2026-11-28 (cópia em `~/backups/static-prod-volume-final-*.tgz`).
 
+### Resumo semanal da Agenda
+
+As unidades systemd da rotina de domingo ficam em `scripts/operations/systemd/`. Instalar depois do deploy:
+
+```bash
+sudo install -m 0644 scripts/operations/systemd/appgenesis-agenda-weekly-reminder.service /etc/systemd/system/
+sudo install -m 0644 scripts/operations/systemd/appgenesis-agenda-weekly-reminder.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+```
+
+Manter o timer desativado até uma entidade ter a configuração completa e o envio individual de teste validado. Depois, ativar com `sudo systemctl enable --now appgenesis-agenda-weekly-reminder.timer` e confirmar com `systemctl list-timers appgenesis-agenda-weekly-reminder.timer`. A rotina respeita a configuração de cada entidade ativa e envia apenas ao número individual de teste guardado nela; não envia para grupos. Para pré-visualizar sem enviar: `sudo docker compose -f docker-compose.prod.yml exec -T web python -m scripts.agenda.agenda_weekly_reminder --entity-number <numero> --next 3`. O envio real exige a ação explícita de teste na interface ou `--send-test`.
+
 ## Ambiente de testes (staging)
 
 Fluxo obrigatório de qualquer alteração: **testar em staging → merge → deploy em produção → validar em produção**.

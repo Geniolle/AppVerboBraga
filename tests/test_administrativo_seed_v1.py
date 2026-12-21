@@ -56,7 +56,9 @@ def test_sessoes_seed_headers_and_section_idempotent():
     from appgenesis.services.administrativo_seed_v1 import apply_sessoes_seed_v1
 
     once = apply_sessoes_seed_v1({})
-    assert [f["key"] for f in once["additional_fields"]] == ["custom_sessao", "custom_menu", "custom_departamentos"]
+    assert [f["key"] for f in once["additional_fields"]] == [
+        "custom_sessao", "custom_menu", "custom_departamentos", "custom_mensagens"
+    ]
     assert once["sidebar_section"] == "sistema" and once["requires_admin"] is True
     assert apply_sessoes_seed_v1(once) == once
 
@@ -67,13 +69,20 @@ def test_sessoes_tabs_come_only_from_config():
     assert resolve_process_tabs_v1("sessoes", []) == []
 
 
-def test_abas_semeadas_so_quando_o_menu_nao_tem_nenhuma():
+def test_abas_sessoes_acrescentam_as_faltantes_preservando_existentes():
     from appgenesis.services.administrativo_seed_v1 import seed_tabs_if_empty_v1
 
     seeded = seed_tabs_if_empty_v1("sessoes", {})
-    assert [f["key"] for f in seeded["additional_fields"]] == ["custom_sessao", "custom_menu", "custom_departamentos"]
+    assert [f["key"] for f in seeded["additional_fields"]] == [
+        "custom_sessao", "custom_menu", "custom_departamentos", "custom_mensagens"
+    ]
     so_uma = {"additional_fields": [{"key": "custom_menu", "label": "X", "field_type": "header"}]}
-    assert seed_tabs_if_empty_v1("sessoes", so_uma) is so_uma
+    atualizado = seed_tabs_if_empty_v1("sessoes", so_uma)
+    assert atualizado is not so_uma
+    assert atualizado["additional_fields"][0]["label"] == "X"
+    assert [f["key"] for f in atualizado["additional_fields"]] == [
+        "custom_menu", "custom_sessao", "custom_departamentos", "custom_mensagens"
+    ]
     assert seed_tabs_if_empty_v1("calendario", {}) == {}
 
 def test_adam_tab_is_seeded_and_respects_the_configured_label():
@@ -87,3 +96,33 @@ def test_adam_tab_is_seeded_and_respects_the_configured_label():
     assert adam.target == "#adam-settings-card"
     assert adam.label == "Serviços do Adam"
     assert sum(tab.key == "adam" for tab in tabs) == 1
+
+
+def test_seed_agenda_cria_lista_de_departamentos_e_regra_condicional_sem_duplicar():
+    from appgenesis.services.administrativo_seed_v1 import apply_agenda_department_target_seed_v1
+
+    original = {
+        "additional_fields": [
+            {"key": "custom_tipo_de_agendamento", "label": "Tipo", "field_type": "list"}
+        ],
+        "process_visible_fields": ["custom_tipo_de_agendamento"],
+        "process_visible_field_rows": [{"field_key": "custom_tipo_de_agendamento", "header_key": ""}],
+    }
+    seeded = apply_agenda_department_target_seed_v1(original)
+    target = next(item for item in seeded["additional_fields"] if item["key"] == "custom_departamento_alvo")
+
+    assert target["field_type"] == "list"
+    assert target["list_source_type"] == "active_departments"
+    assert "custom_departamento_alvo" in seeded["process_visible_fields"]
+    assert seeded["process_subsequent_fields"][0]["trigger_value"] == "REUNIÃO"
+    assert apply_agenda_department_target_seed_v1(seeded) == seeded
+
+    from appgenesis.services.profile import get_hidden_process_targets_from_rules
+
+    rule = seeded["process_subsequent_fields"]
+    assert get_hidden_process_targets_from_rules(
+        rule, {"custom_tipo_de_agendamento": "EVENTO"}
+    ) == {"custom_departamento_alvo"}
+    assert get_hidden_process_targets_from_rules(
+        rule, {"custom_tipo_de_agendamento": "REUNIÃO"}
+    ) == set()
