@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import json
 import re
 from functools import lru_cache
@@ -127,6 +129,7 @@ def resolve_pre_auth_language(request: Request) -> str:
     return _resolve_session_cookie_fallback_language(request)
 
 
+@memo("get_user_preferred_language_state")
 def get_user_preferred_language_state(
     user_id: int | None,
 ) -> tuple[str, str | None]:
