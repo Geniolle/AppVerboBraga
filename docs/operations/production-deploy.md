@@ -59,6 +59,18 @@ sudo certbot delete --cert-name staging.verbodavidabraga.pt
 sudo rm -rf /opt/appgenesis/staging /home/ubuntu/.appgenesis-staging-test-users
 ```
 
+## Limpeza automática da cache do Docker
+
+O timer `appgenesis-docker-cache.timer` corre todos os dias às 04:00 (Europe/Lisbon), depois dos backups. Apaga só a cache de construção (`docker builder prune`), da mais antiga para a mais recente, até ficar com 5 GB no máximo. A cache recente fica, para os deploys continuarem rápidos. Não toca em contentores, imagens, volumes nem backups. A cache é partilhada por produção e staging.
+
+```bash
+sudo install -m 0644 /opt/appgenesis/app/scripts/operations/systemd/appgenesis-docker-cache.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now appgenesis-docker-cache.timer
+```
+
+- Verificar: `systemctl list-timers appgenesis-docker-cache.timer`, `journalctl -u appgenesis-docker-cache.service -n 20` e `sudo docker system df`.
+- Correr já: `sudo systemctl start appgenesis-docker-cache.service`.
+
 ## Backup diário automático
 
 - Timer systemd `appgenesis-backup-diario.timer` corre todos os dias às 03:00 (Europe/Lisbon; o servidor está em UTC). `Persistent=true` corre o backup em falta se o servidor esteve desligado.

@@ -1,0 +1,8 @@
+[Unit]
+Description=AppGenesis - limpeza da cache de construção do Docker (mantém até 5 GB)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker builder prune --all --force --max-used-space 5GB
