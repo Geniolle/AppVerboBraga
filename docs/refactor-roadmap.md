@@ -885,3 +885,13 @@ Só configuração, sem código.
 - **Deploy e validação:** `web` healthy, `/health` 200, `/login` 200, 0 Tracebacks; `/api/adam/status` 200, Adam disponível, 41 capacidades (admin).
 - **Lição:** `@memo` só reduz chamadas repetidas no mesmo pedido. Uma leitura única por pedido não se corrige com memo; corrige-se juntando-a a uma leitura que já existe. `session.get` só poupa consulta se a entidade já estiver no identity map do pedido (não estava).
 - **Pendente:** E2–E12 não iniciadas. D11 (bloquear eliminação de departamento ligado a função) aguarda aprovação. Teste do líder em produção aguarda autorização para ajustar o perfil (Exibir no menu `adam`).
+
+## 2026-12-21 — Adam: acesso ao líder por função (configuração de produção)
+
+- Código: PR #981 (`feat/adam-acesso-por-funcao`), acesso ao Adam pelo separador Adam do menu Administrativo (`domains/adam/context.adam_tab_granted_v1`). Deploy `3844cf3b`; `/health` 200, `/login` 200, 0 Tracebacks.
+- Backup antes do deploy: `~/backups/appgenesis-prod-pre-adam-acesso-20261221-140327.sql.gz`.
+- Configuração (entidade 1001, pela UI, autorizada):
+  - Perfil de autorização `adam_lider` (Adam (Líder)): Origem Sistema, Menu Administrativo, Cabeçalho Adam, Autorização Exibir, Estado Ativo.
+  - Função `adam_l_der` (Adam (Líder)): Departamento Crianças (7), Cargo Líder (`f1408acf…`), perfil `adam_lider`, Estado Ativo. Aplica-se por departamento + cargo (líderes de Crianças: users 98 e 193).
+- Backup antes da configuração: `~/backups/appgenesis-prod-pre-leader-adam-20261221-140454.sql.gz`.
+- Validação pendente: login do líder (comunicacaoverbobraga@gmail.com, user 193) e leitura de `/api/adam/status`.
