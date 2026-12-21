@@ -956,12 +956,10 @@ def resolve_visible_menu_keys_v1(
     resolved_entity_id = permissions["selected_entity_id"]
     current_entity_scope = ""
     if resolved_entity_id is not None:
-        current_entity_scope = str(
-            session.execute(
-                select(Entity.profile_scope).where(Entity.id == resolved_entity_id).limit(1)
-            ).scalar_one_or_none()
-            or ""
-        ).strip().lower()
+        # session.get: entidade já carregada por get_user_entity_permissions neste pedido (identity map).
+        resolved_entity = session.get(Entity, resolved_entity_id)
+        raw_scope = resolved_entity.profile_scope if resolved_entity is not None else ""
+        current_entity_scope = str(raw_scope or "").strip().lower()
     sidebar_menu_settings = get_sidebar_menu_settings(session, active_entity_id=resolved_entity_id)
     visible = get_visible_sidebar_menu_keys(
         sidebar_menu_settings,
