@@ -898,3 +898,11 @@ Só configuração, sem código.
 - Correção imediata: função `adam_l_der` desativada (`status` `inativo`; backup `~/backups/appgenesis-prod-pre-desativa-adam-lider-20261221-161658.sql.gz`).
 - Revert do acesso por função: PR #983 (merge `58932f84`, reverte `3844cf3b`/#981). Backup `~/backups/appgenesis-prod-pre-revert-adam-20261221-162544.sql.gz`. `web` healthy, `/health` 200, `/login` 200, 0 Tracebacks. Adam volta a ser só para administradores (admin validado: `available: true`, `can_administer: true`, 41 capacidades; líder: `available: false`).
 - Causa pendente: abas administrativas não são filtradas por perfil. Correção em nova etapa (ver roadmap seguinte).
+
+## 2026-12-21 — D11 e abas do Administrativo por perfil
+
+- D11 (PR #985, merge `72e6259a`): eliminar departamento ligado a função é recusado, com o nome da função ("O departamento está associado à função X."). Vale no ecrã normal e no Adam. Deploy `72e6259a`; backup `~/backups/appgenesis-prod-pre-d11-20261221-164915.sql.gz`.
+- Abas do Administrativo por perfil (PR #986, merge `2030ce21`): perfil com Cabeçalho concreto mostra só essa aba (`administrativo_allowed_tabs_v1`). Adam por função reaplicado (`adam_tab_granted_v1`). Deploy `2030ce21`; backup `~/backups/appgenesis-prod-pre-d11-20261221-165947.sql.gz` (nome herdado, conteúdo = estado antes do deploy).
+- Função `adam_l_der` reativada (status `ativo`) após o deploy; backup `~/backups/appgenesis-prod-pre-ativa-adam-lider-20261221-170009.sql.gz`.
+- Admin validado: `available: true`, `can_administer: true`, 41 capacidades; abas: Dados da empresa, Utilizador, Funções administrativas, Perfil de autorização, Transportes, Adam.
+- Pendente: validação do líder (abas só Adam; `/api/adam/status` com `available: true` e 7 capacidades).
