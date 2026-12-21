@@ -18,6 +18,7 @@ from appgenesis.routes.empresa import router as empresa_router
 from appgenesis.routes.support import router as support_router
 from appgenesis.routes.entities import router as entity_router
 from appgenesis.routes.landing import router as landing_router
+from appgenesis.routes.messages import router as messages_router
 from appgenesis.routes.profile import router as profile_router
 from appgenesis.routes.users import router as user_router
 from appgenesis.routes.webhooks import router as webhook_router
@@ -85,6 +86,7 @@ def create_app() -> FastAPI:
             )
 
     app.include_router(adam_router)
+    app.include_router(messages_router)
     app.include_router(landing_router)
     app.include_router(auth_router)
     app.include_router(profile_router)

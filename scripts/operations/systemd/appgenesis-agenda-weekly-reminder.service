@@ -1,0 +1,9 @@
+[Unit]
+Description=AppGenesis - resumo semanal individual da Agenda
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/appgenesis/app
+ExecStart=/usr/bin/docker compose -f docker-compose.prod.yml exec -T web python -m scripts.agenda.agenda_weekly_reminder --scheduled

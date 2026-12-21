@@ -70,6 +70,7 @@ from appgenesis.menu_settings import (
 )
 from appgenesis.services.auth import is_admin_user
 from appgenesis.services.page import (
+    _active_department_options_v1,
     get_entity_edit_data,
     get_entity_form_defaults,
     get_form_defaults,
@@ -77,6 +78,7 @@ from appgenesis.services.page import (
     get_page_data,
     get_user_edit_data,
 )
+from appgenesis.services.whatsapp_settings import public_whatsapp_settings
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, automatic_user_functions_v1, can_act_on_menu_v1
 from appgenesis.services.support_tickets import build_support_context
 from appgenesis.services.pending_records import build_pending_blocks_v1
@@ -117,6 +119,7 @@ ESTRUTURAS_MENU_TARGETS_V1 = {
 ESTRUTURAS_SESSOES_TARGETS_V1 = {
     "#admin-sidebar-sections-card",
     "#admin-sidebar-sections-form-card",
+    "#mensagens-settings-card",
 }
 
 def _normalize_card_target_v1(raw_target: str) -> str:
@@ -236,6 +239,8 @@ def _resolve_estruturas_navigation_context_v1(
     if clean_menu == ESTRUTURAS_MENU_KEY_V1:
         if clean_admin_tab == "departamentos" or clean_target.startswith("#departamentos-"):
             return clean_menu, "departamentos"
+        if clean_admin_tab == "mensagens" or clean_target == "#mensagens-settings-card":
+            return clean_menu, "mensagens"
         return clean_menu, "contas" if is_menu_context else "sessoes"
 
     if clean_menu == "administrativo" and (is_sessoes_context or is_menu_context):
@@ -322,6 +327,8 @@ def _resolve_initial_menu_target(
             return "#settings-menu-edit-card", ""
         if resolved_admin_tab == "contas":
             return "#menu-subprocess-card-active", ""
+        if resolved_admin_tab == "mensagens":
+            return "#mensagens-settings-card", ""
         return "#admin-sidebar-sections-card", ""
     if clean_menu_key == "configuracao":
         if settings_edit_key:
@@ -619,7 +626,7 @@ def new_user_page(
     )
 
     if resolved_menu == ESTRUTURAS_MENU_KEY_V1:
-        if resolved_admin_tab not in {"contas", "sessoes", "departamentos"}:
+        if resolved_admin_tab not in {"contas", "sessoes", "departamentos", "mensagens"}:
             resolved_admin_tab = "contas"
     else:
         if resolved_admin_tab not in {"contas", "definicoes", "sessoes"} | set(ADMINISTRATIVO_TAB_TARGETS_V1):
@@ -1733,6 +1740,14 @@ def new_user_page(
         "support_success": support_success,
         "support_error": support_error,
     }
+
+    _messages_entity_id_v1 = get_session_entity_id(request)
+    context["messages_settings"] = (
+        public_whatsapp_settings(session, int(_messages_entity_id_v1))
+        if _messages_entity_id_v1 is not None
+        else {}
+    )
+    context["messages_departments"] = _active_department_options_v1(session, _messages_entity_id_v1)
 
     return templates.TemplateResponse(request, "new_user.html", context)
 

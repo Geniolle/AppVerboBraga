@@ -17,13 +17,14 @@ Inventário funcional baseado no código da aplicação em master, commit b48866
 | Condições e objetos | services/access_filter.py, services/profile.py | authorization.diagnose, menu.check_visibility, condition.create_readonly | Condição de igualdade com efeito só leitura em dois campos de texto visíveis Owner; condições de ocultação continuam manuais |
 | Módulos | domains/modules/permissions.py | module.diagnose e filtro de disponibilidade | Sem configurar entitlements |
 | Configuração administrativa | admin_subprocesses/, transport_requests.py | transport.list, transport.create, transport.select e alterações administrativas registadas | Registo oficial de objetos e bloqueio de requests; sem libertação/importação/exportação de requests |
+| Mensagens da Agenda | routes/messages.py, services/whatsapp_settings.py | Nenhuma capacidade Adam | Credenciais ficam cifradas e só são geridas na interface administrativa; envio externo exige ação explícita e não é exposto ao Adam |
 | Histórico e auditoria | entity_menu_data, Adam | Histórico por ator, confirmação, cancelamento | Histórico resumido, sem exportação ou consulta de outros atores |
 | Monitorização | configuration.check | Perfis indisponíveis em funções locais | Sem tarefas de fundo, usa pedidos de verificação controlados |
 | Ajuda e dependências | Adam/catalog.py, knowledge.py | knowledge.explain | Três tópicos estruturados |
 
 ## Cobertura quantitativa
 
-O catálogo contém 47 capacidades registadas, incluindo 25 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 52 superfícies administrativas de escrita e mede a cobertura parcial de 12 (23.1%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
+O catálogo contém 47 capacidades registadas, incluindo 25 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 54 superfícies administrativas de escrita e mede a cobertura parcial de 12 (22.2%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
 
 ## Dependências
 

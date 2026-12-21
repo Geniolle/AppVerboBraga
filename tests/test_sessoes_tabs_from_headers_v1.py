@@ -16,12 +16,18 @@ def _sessoes_setting(headers):
 def test_sessoes_tabs_follow_header_names_and_order():
     tabs = resolve_process_tabs_v1(
         "sessoes",
-        [_sessoes_setting([("custom_sessao", "Sessões"), ("custom_menu", "Menu"), ("custom_departamentos", "Departamentos")])],
+        [_sessoes_setting([
+            ("custom_sessao", "Sessões"),
+            ("custom_menu", "Menu"),
+            ("custom_departamentos", "Departamentos"),
+            ("custom_mensagens", "Envios de mensagem"),
+        ])],
     )
     assert [(t.key, t.label, t.target) for t in tabs] == [
         ("sessoes", "Sessões", "#admin-sidebar-sections-card"),
         ("contas", "Menu", "#menu-subprocess-card-active"),
         ("departamentos", "Departamentos", "#departamentos-card"),
+        ("mensagens", "Envios de mensagem", "#mensagens-settings-card"),
     ]
 
 

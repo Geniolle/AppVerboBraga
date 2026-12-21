@@ -501,6 +501,7 @@ _SESSOES_HEADER_TABS_V1_TARGETS = {
     "custom_sessao": ("sessoes", "#admin-sidebar-sections-card"),
     "custom_menu": ("contas", "#menu-subprocess-card-active"),
     "custom_departamentos": ("departamentos", "#departamentos-card"),
+    "custom_mensagens": ("mensagens", "#mensagens-settings-card"),
 }
 
 # Abas do Administrativo: cabecalho configurado (chave interna) -> (tab key, card alvo).
