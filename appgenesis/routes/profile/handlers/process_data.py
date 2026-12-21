@@ -48,6 +48,7 @@ from appgenesis.services.access_filter import (
     hidden_tab_keys_v1,
     object_field_levels_v1,
 )
+from appgenesis.services.process_record_actions import Reason, record_action_reasons_v1
 from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.auth import is_admin_user
@@ -329,6 +330,27 @@ def _actor_leader_for_values_v1(session: Session, user_id: int, entity_id: int, 
     return _actor_entity_member_id_v1(session, user_id, entity_id)
 
 
+def _record_delete_reasons_v1(
+    session: Session, *, entity_id: int, user_id: int, menu_key: str, record: dict[str, Any]
+) -> list[Reason]:
+    """Motivos (E2) que impedem eliminar este registo. A rota recusa pelos motivos REGISTO_DE_OUTRO e REGISTO_ATIVO.
+
+    A permissao "eliminar" no menu ja foi validada pelo guarda _menu_action_denied_v1 antes desta chamada.
+    """
+    return record_action_reasons_v1(
+        action="eliminar",
+        menu_key=menu_key,
+        menu_visible=True,
+        granted_actions=frozenset({"eliminar"}),
+        record_scope=record_scope_for_menu_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key),
+        record_owner_id=record.get("created_by_user_id"),
+        user_id=user_id,
+        record_state=record.get("state"),
+        section_key=record.get("section_key"),
+        hidden_tabs=frozenset(),
+    )
+
+
 def _save_entity_process_record(
     *,
     session: Session,
@@ -354,8 +376,29 @@ def _save_entity_process_record(
                 ),
                 status_code=status.HTTP_303_SEE_OTHER,
             )
+    # Eliminar: motivos do servico E2 (registo de outro, registo ativo). Editar: regra antiga.
+    if history_action == "delete" and record_id:
+        delete_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+        if delete_record:
+            codes = {reason.code for reason in _record_delete_reasons_v1(
+                session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, record=delete_record,
+            )}
+            if "REGISTO_DE_OUTRO" in codes:
+                return RedirectResponse(
+                    url=_build_post_save_redirect_url_v6(
+                        submitted_form, menu=menu_key, profile_error="Registo não encontrado."
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
+            if "REGISTO_ATIVO" in codes:
+                return RedirectResponse(
+                    url=_build_post_save_redirect_url_v6(
+                        submitted_form, menu=menu_key, profile_error="Só se eliminam registos inativos."
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
     # Condicao "Registo do utilizador": so se mexe no que o proprio criou.
-    if history_action in {"delete", "update", "toggle_status"} and record_id:
+    if history_action in {"update", "toggle_status"} and record_id:
         record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
         if (
             record
