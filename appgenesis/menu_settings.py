@@ -19,6 +19,7 @@ from appgenesis.services.process_settings.menu_rename_sync import (
     sync_menu_rename_auth_profiles_v1,
 )
 from appgenesis.services.process_settings.normalizers import (
+    active_owner_entity_id_v1,
     menu_row_entity_id_v1,
     ADDITIONAL_FIELD_BUTTON_STYLES,
     ADDITIONAL_FIELD_TYPES,
@@ -122,36 +123,31 @@ def _normalize_system_menu_label(menu_key: Any, menu_label: Any) -> str:
     return clean_menu_label
 
 
-@memo("active_owner_entity_id")
-def _active_owner_entity_id(session: Session) -> int | None:
-    owner_id = session.execute(
-        text(
-            "SELECT id FROM entities WHERE profile_scope = 'owner' AND is_active IS TRUE "
-            "ORDER BY id LIMIT 1"
-        )
-    ).scalar()
-    return int(owner_id) if owner_id is not None else None
+_active_owner_entity_id = active_owner_entity_id_v1
 
 
 @memo("menu_rows_for_entity")
 def _menu_rows_for_entity(session: Session, entity_id: int | None) -> list[Any]:
     """Linhas de sidebar_menu_settings da entidade; menus 'Default' criados pelo owner aplicam-se a todas."""
-    rows = list(
-        session.execute(
-            text("SELECT * FROM sidebar_menu_settings WHERE entity_id = :entity_id"),
-            {"entity_id": entity_id},
-        ).all()
-    )
     owner_id = _active_owner_entity_id(session)
     if owner_id is None or entity_id is None or int(owner_id) == int(entity_id):
-        return rows
+        return list(
+            session.execute(
+                text("SELECT * FROM sidebar_menu_settings WHERE entity_id = :entity_id"),
+                {"entity_id": entity_id},
+            ).all()
+        )
+    # Uma consulta traz as linhas da entidade e as do owner; separa-se em Python.
+    all_rows = session.execute(
+        text("SELECT * FROM sidebar_menu_settings WHERE entity_id IN (:entity_id, :owner_id)"),
+        {"entity_id": entity_id, "owner_id": owner_id},
+    ).all()
+    rows = [row for row in all_rows if int(row.entity_id) == int(entity_id)]
     default_owner_rows = [
         row
-        for row in session.execute(
-            text("SELECT * FROM sidebar_menu_settings WHERE entity_id = :entity_id"),
-            {"entity_id": owner_id},
-        ).all()
-        if get_menu_visibility_scope_mode(_parse_menu_config(row.menu_config)) == MENU_VISIBILITY_SCOPE_ALL
+        for row in all_rows
+        if int(row.entity_id) == int(owner_id)
+        and get_menu_visibility_scope_mode(_parse_menu_config(row.menu_config)) == MENU_VISIBILITY_SCOPE_ALL
     ]
     default_keys = {_normalize_menu_key(row.menu_key) for row in default_owner_rows}
     kept = [row for row in rows if _normalize_menu_key(row.menu_key) not in default_keys]
