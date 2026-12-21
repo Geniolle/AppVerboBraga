@@ -147,7 +147,8 @@ def adam_collaborators(request: Request, department: str | None = None, scope: s
             .order_by(EntityMember.full_name, EntityUser.id)
         ).all()
         wanted = str(department or "").strip().casefold()
-        allowed = diagnosis_member_ids(session, ctx) if scope == "diagnostico" else None
+        # Âmbito sempre aplicado: admin = todos (None); líder = só as equipas que lidera. Sem parâmetro que o contorne.
+        allowed = diagnosis_member_ids(session, ctx)
         collaborators = [
             {"id": str(local_id), "label": f"{name.strip()} (#{local_id})"}
             for local_id, name, member_id in rows
