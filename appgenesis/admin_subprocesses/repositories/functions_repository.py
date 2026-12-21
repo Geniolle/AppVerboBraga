@@ -20,7 +20,7 @@ from appgenesis.services.user_system import (
     normalize_user_system_type_v1,
 )
 
-from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
+from appgenesis.services.entity_menu_data import get_entity_menu_data, get_entity_menu_data_pair, set_entity_menu_data
 from appgenesis.services.owner_scope import owner_entity_id_v1
 
 # Funcao automatica: aplica-se a todos os utilizadores (nao depende de atribuicao).
@@ -205,15 +205,19 @@ def _load_functions(session: Any, context: dict[str, Any] | None) -> tuple[dict[
     entity_id = _entity_id_from_context(context)
     if entity_id is None:
         return {}, []
-    raw_items = get_entity_menu_data(
-        session, entity_id, FUNCTIONS_MENU_KEY, FUNCTIONS_MENU_CONFIG_KEY, []
-    )
-    items = [dict(item) for item in (raw_items or []) if isinstance(item, dict)]
     owner_id = owner_entity_id_v1(session)
+    # Entidade ativa e owner na mesma consulta (uma só ida à base de dados).
+    by_entity = get_entity_menu_data_pair(
+        session,
+        [entity_id] + ([owner_id] if owner_id is not None else []),
+        FUNCTIONS_MENU_KEY,
+        FUNCTIONS_MENU_CONFIG_KEY,
+        [],
+    )
+    raw_items = by_entity.get(entity_id, [])
+    items = [dict(item) for item in (raw_items or []) if isinstance(item, dict)]
     if owner_id is not None and owner_id != entity_id:
-        owner_items = get_entity_menu_data(
-            session, owner_id, FUNCTIONS_MENU_KEY, FUNCTIONS_MENU_CONFIG_KEY, []
-        )
+        owner_items = by_entity.get(owner_id, [])
         own_keys = {str(item.get("key") or "").strip().lower() for item in items}
         for item in owner_items or []:
             if not isinstance(item, dict) or not str(item.get("key") or "").strip():
