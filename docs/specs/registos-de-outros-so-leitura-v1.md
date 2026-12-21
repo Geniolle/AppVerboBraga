@@ -6,3 +6,4 @@
 - Um campo novo no processo tem de ser acrescentado ao Objeto desses perfis.
 - Funções com "todos os menus" (Owner, Administração) editam tudo.
 - Estado do registo: quem tem Objeto sem o campo Estado não o vê no formulário nem como coluna na lista.
+- Objeto com o campo Estado em "visualizar": o Estado aparece no formulário, bloqueado como os outros campos.
