@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 from typing import Any
 
 from sqlalchemy import select
@@ -9,6 +11,7 @@ from appgenesis.config.settings import settings
 from appgenesis.models import Entity, MemberEntity, MemberEntityStatus, User
 from appgenesis.services.support_entity_links import active_link_entity_ids
 
+@memo("owner_entity_exists")
 def owner_entity_exists(session: Session) -> bool:
     # ###################################################################################
     # (1) CONSIDERAR APENAS OWNER ATIVA
@@ -24,6 +27,7 @@ def owner_entity_exists(session: Session) -> bool:
     )
     return owner_id is not None
 
+@memo("user_has_owner_entity_membership")
 def user_has_owner_entity_membership(session: Session, user_id: int) -> bool:
     owner_link_id = session.scalar(
         select(MemberEntity.id)
@@ -177,6 +181,7 @@ def get_user_entity_permissions(
         "allowed_entity_ids": allowed_structure_entity_ids,
     }
 
+@memo("is_entity_admin_v1")
 def is_entity_admin_v1(
     session: Session,
     user_id: int,
