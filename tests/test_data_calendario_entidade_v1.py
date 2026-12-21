@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 from datetime import date
 
 from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1
@@ -34,3 +35,48 @@ def test_flag_calendario_so_persiste_em_campo_data():
     por_chave = {item["key"]: item for item in out}
     assert por_chave["custom_data_x"]["use_entity_calendar"] is True
     assert "use_entity_calendar" not in por_chave["custom_texto_x"]
+
+
+def _abre_calendario(estado: str) -> str:
+    """Clica no contentor do campo Data e diz se o calendario abriu."""
+    script = (
+        """
+const fs = require("fs");
+const docListeners = [];
+let popups = 0;
+function el() {
+  return {
+    style: {}, dataset: {}, className: "", classList: { add() {} },
+    append() {}, appendChild() {}, addEventListener() {}, remove() {},
+  };
+}
+global.window = { scrollX: 0, scrollY: 0 };
+global.document = {
+  createElement: el,
+  addEventListener: (type, fn) => { if (type === "click") docListeners.push(fn); },
+  removeEventListener() {},
+  body: { appendChild() { popups += 1; } },
+};
+const estado = "%s";
+const input = {
+  value: "2026-12-20", isConnected: true, classList: { add() {} },
+  readOnly: false, matches: (s) => s === ":disabled" && estado === "disabled",
+  getBoundingClientRect: () => ({ left: 0, bottom: 0 }), addEventListener() {},
+  parentElement: { contains: () => true },
+};
+const src = fs.readFileSync("static/js/new_user/05b_calendario_entidade_v1.js", "utf8");
+new Function("input", src + ";attachEntityCalendarPickerV1(input, ['domingo']);")(input);
+// O bloqueio e aplicado depois de o calendario ser anexado, como no formulario.
+input.readOnly = estado === "readonly";
+docListeners.filter((fn) => fn.name === "onDocumentClick").forEach((fn) => fn({ target: input }));
+console.log(popups ? "abriu" : "fechado");
+"""
+        % estado
+    )
+    return subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def test_calendario_nao_abre_em_campo_bloqueado():
+    assert _abre_calendario("editavel") == "abriu"
+    assert _abre_calendario("readonly") == "fechado"
+    assert _abre_calendario("disabled") == "fechado"

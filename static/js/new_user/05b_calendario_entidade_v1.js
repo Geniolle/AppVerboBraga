@@ -111,7 +111,8 @@ function attachEntityCalendarPickerV1(inputEl, workDays) {
     popupEl.appendChild(grid);
   };
   const open = () => {
-    if (popupEl) {
+    // Campo so de leitura (Objeto do perfil, regra Só leitura ou Exibir detalhes): o calendario nao abre.
+    if (popupEl || inputEl.readOnly || inputEl.matches(":disabled")) {
       return;
     }
     if (inputEl.value && /^\d{4}-\d{2}-\d{2}$/.test(inputEl.value)) {

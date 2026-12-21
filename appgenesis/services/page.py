@@ -895,6 +895,8 @@ def _apply_actor_access_filter_v1(
         _status_key = str(_row.get("process_record_status_field_key") or "").strip().lower()
         if _status_key and _status_key not in _field_levels:
             _row["process_record_state_field_hidden"] = True
+        elif _status_key and not _field_levels[_status_key]:
+            _row["process_record_state_field_readonly"] = True
     # Abas ocultas pelos perfis ("Ocultar abas").
     for _row in sidebar_menu_settings:
         if isinstance(_row, dict):

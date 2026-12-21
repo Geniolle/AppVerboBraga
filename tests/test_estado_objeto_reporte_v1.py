@@ -29,6 +29,18 @@ def test_state_visible_when_objeto_has_status_field(monkeypatch):
     assert "process_record_state_field_hidden" not in _run(monkeypatch, {"custom_estado": True})
 
 
+def test_state_locked_when_objeto_only_views_it(monkeypatch):
+    so_ver = _run(monkeypatch, {"custom_estado": False})
+    assert so_ver.get("process_record_state_field_readonly") is True
+    assert "process_record_state_field_hidden" not in so_ver
+    for levels in ({"custom_estado": True}, {"custom_data": True}, None):
+        assert "process_record_state_field_readonly" not in _run(monkeypatch, levels)
+    config = Path("static/js/new_user/01_state.js").read_text(encoding="utf-8")
+    assert "stateFieldReadonly: Boolean(setting && setting.process_record_state_field_readonly)" in config
+    card = Path("static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
+    assert "layoutConfig && layoutConfig.stateFieldReadonly" in card
+
+
 def test_no_objeto_means_no_restriction(monkeypatch):
     assert "process_record_state_field_hidden" not in _run(monkeypatch, None)
 

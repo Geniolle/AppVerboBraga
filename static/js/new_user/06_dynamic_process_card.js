@@ -935,7 +935,10 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
 
   if (showStateField && !(layoutConfig && layoutConfig.stateFieldHidden) && dynamicProcessEditGridEl) {
     const stateFieldEl = document.createElement("div");
-    stateFieldEl.className = "field";
+    // Objeto de autorizacao com o Estado so em visualizar: bloqueado como os outros campos.
+    stateFieldEl.className = layoutConfig && layoutConfig.stateFieldReadonly
+      ? "field process-field-object-readonly-v1"
+      : "field";
     stateFieldEl.dataset.stateFieldV1 = "1";
 
     const stateInputId = `dynamic_process_${cleanMenuKey}_${String(selectedSection ? (selectedSection.key || "") : "")}_estado`
