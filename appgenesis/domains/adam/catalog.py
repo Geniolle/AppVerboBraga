@@ -25,7 +25,7 @@ CAPABILITIES = (
     Capability("role.diagnose", "Diagnosticar cargo", ("diagnosticar cargo", "verificar cargo", "nao consigo selecionar um cargo", "cargo nao aparece"), "sessoes", inputs=("role",)),
     Capability("user.diagnose", "Diagnosticar colaborador", ("diagnosticar colaborador", "verificar utilizador", "colaborador nao aparece", "nao aparece nas escalas"), "administrativo", inputs=("user",)),
     Capability("authorization.list", "Consultar autorizações do utilizador", ("que autorizacoes", "listar autorizacoes", "autorizacoes deste utilizador"), "administrativo", inputs=("user",)),
-    Capability("authorization.diagnose", "Diagnosticar acesso", ("diagnosticar acesso", "nao consegue ver", "nao aparece o menu", "verificar acesso"), "administrativo", inputs=("user", "menu")),
+    Capability("authorization.diagnose", "Diagnosticar acesso", ("diagnosticar acesso", "nao consegue ver", "nao aparece o menu", "verificar acesso", "nao consegue eliminar", "nao consegue alterar", "nao consegue editar", "nao consegue criar", "porque nao consegue", "por que nao consegue", "nao pode eliminar", "nao pode alterar"), "", inputs=("user", "menu")),
     Capability("menu.list", "Listar menus disponíveis", ("listar menus", "quais menus"), ""),
     Capability("session.list", "Listar sessões disponíveis", ("listar sessoes", "quais sessoes"), ""),
     Capability("module.diagnose", "Diagnosticar módulo", ("diagnosticar modulo", "modulo indisponivel", "verificar modulo"), "administrativo", inputs=("module",)),
