@@ -180,6 +180,7 @@ def active_role_values(session: Any, entity_id: int) -> dict[str, tuple[str, str
     return role_values(menu, config, entity_id)
 
 
+@memo("organization_options")
 def organization_options(session: Any, entity_id: int | None) -> dict:
     rows = session.execute(
         select(Department.id, Department.name)
