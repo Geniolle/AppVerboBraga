@@ -10,7 +10,7 @@ from appgenesis.domains.modules.permissions import ModuleAccessGranted, resolve_
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.permissions import _get_user_linked_entity_ids, get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.page import resolve_visible_menu_keys_v1
-from appgenesis.services.access_filter import can_act_on_menu_v1, hidden_tab_keys_v1
+from appgenesis.services.access_filter import can_act_on_menu_v1
 from appgenesis.services.entity_menu_data import get_entity_menu_data
 
 
@@ -61,25 +61,10 @@ def can_administer(session, ctx: Context) -> bool:
     return ctx.admin and not ctx.read_only and allows(session, ctx, "administrativo", "editar")
 
 
-ADAM_TAB_KEY = "adam"
-ADAM_TAB_MENU_KEY = "administrativo"
-
-
-def adam_tab_granted_v1(session, ctx: Context) -> bool:
-    """Acesso ao Adam por função, sem menu novo: o perfil dá o menu Administrativo e deixa o separador Adam visível.
-
-    Tudo vem da configuração da própria entidade (perfis e funções); não há lista fixa de utilizadores.
-    """
-    if ADAM_TAB_MENU_KEY not in ctx.visible:
-        return False
-    hidden = hidden_tab_keys_v1(session, entity_id=ctx.entity_id, user_id=ctx.user_id, menu_key=ADAM_TAB_MENU_KEY)
-    return ADAM_TAB_KEY not in hidden
-
-
 def can_use(session, ctx: Context) -> bool:
     return bool(not ctx.read_only and ctx.settings.get("enabled") and (
         (ctx.admin and allows(session, ctx, "administrativo", "exibir"))
-        or adam_tab_granted_v1(session, ctx)
+        or allows(session, ctx, "adam", "exibir")
     ))
 
 
