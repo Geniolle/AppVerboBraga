@@ -100,8 +100,53 @@ SESSOES_SEED_HEADERS_V1: tuple[tuple[str, str], ...] = (
     ("custom_sessao", "Sessões"),
     ("custom_menu", "Menu"),
     ("custom_departamentos", "Departamentos"),
+    ("custom_mensagens", "Mensagens"),
 )
 SESSOES_SEED_MENU_LABEL_V1 = "Definições"
+
+
+def apply_agenda_department_target_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
+    """Acrescenta à Agenda um departamento-alvo ligado aos departamentos da entidade."""
+    result = dict(menu_config or {})
+    fields = list(result.get("additional_fields") or [])
+    field_key = "custom_departamento_alvo"
+    if not any(isinstance(item, dict) and str(item.get("key") or "").strip().lower() == field_key for item in fields):
+        fields.append({
+            "key": field_key,
+            "label": "Departamento-alvo",
+            "field_type": "list",
+            "required": False,
+            "list_source_type": "active_departments",
+            "manual_list_key": "",
+        })
+    result["additional_fields"] = fields
+
+    visible = list(result.get("process_visible_fields") or [])
+    if field_key not in visible:
+        visible.append(field_key)
+    result["process_visible_fields"] = visible
+
+    rows = list(result.get("process_visible_field_rows") or [])
+    if not any(
+        isinstance(item, dict) and str(item.get("field_key") or "").strip().lower() == field_key
+        for item in rows
+    ):
+        rows.append({"field_key": field_key, "header_key": ""})
+    result["process_visible_field_rows"] = rows
+
+    rules = list(result.get("process_subsequent_fields") or [])
+    rule_key = "subseq_custom_tipo_de_agendamento_custom_departamento_alvo_not_equals_evento"
+    if not any(isinstance(item, dict) and str(item.get("key") or "") == rule_key for item in rules):
+        rules.append({
+            "key": rule_key,
+            "trigger_field": "custom_tipo_de_agendamento",
+            "field_key": field_key,
+            "operator": "not_equals",
+            "trigger_value": "REUNIÃO",
+            "effect": "hide",
+        })
+    result["process_subsequent_fields"] = rules
+    return result
 
 
 def apply_sessoes_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
@@ -140,7 +185,7 @@ def apply_suporte_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
 
 
 def seed_tabs_if_empty_v1(menu_key: str, menu_config: dict[str, Any]) -> dict[str, Any]:
-    """Menu sem nenhum cabecalho de aba (BD nova): aplica o seed. Com algum, respeita o gravado."""
+    """Acrescenta cabecalhos de sistema em falta, preservando a configuracao existente."""
     seeds = {
         "sessoes": (SESSOES_SEED_HEADERS_V1, apply_sessoes_seed_v1),
         "servicos_e_suporte": (SUPORTE_SEED_HEADERS_V1, apply_suporte_seed_v1),
@@ -153,4 +198,7 @@ def seed_tabs_if_empty_v1(menu_key: str, menu_config: dict[str, Any]) -> dict[st
         for field in (menu_config or {}).get("additional_fields") or []
         if isinstance(field, dict)
     }
+    missing = {key for key, _ in headers} - existing
+    if menu_key == "sessoes":
+        return apply_seed(menu_config) if missing else menu_config
     return menu_config if any(key in existing for key, _ in headers) else apply_seed(menu_config)
