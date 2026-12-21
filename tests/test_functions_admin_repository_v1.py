@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import json
 
 import pytest
@@ -205,6 +207,9 @@ class _Result:
     def scalar_one_or_none(self):
         return self._row[0] if self._row else None
 
+    def all(self):
+        return list(self._row or [])
+
 
 class _FakeSession:
     """Simula sidebar_menu_settings (linha 'administrativo' por entity_id) e entity_menu_data."""
@@ -217,6 +222,14 @@ class _FakeSession:
         sql = str(statement)
         params = params or {}
         entity_id = params.get("entity_id")
+        if "entity_menu_data" in sql and "entity_ids" in sql:
+            # Leitura em lote (entidade ativa + owner): uma linha por entidade gravada.
+            rows = []
+            for eid in params.get("entity_ids", []):
+                key = (eid, params.get("menu_key"), params.get("data_key"))
+                if key in self.data:
+                    rows.append(SimpleNamespace(entity_id=eid, data=self.data[key]))
+            return _Result(rows)
         if "entity_menu_data" in sql:
             key = (entity_id, params.get("menu_key"), params.get("data_key"))
             if sql.strip().upper().startswith(("INSERT", "UPDATE")):
