@@ -894,4 +894,7 @@ Só configuração, sem código.
   - Perfil de autorização `adam_lider` (Adam (Líder)): Origem Sistema, Menu Administrativo, Cabeçalho Adam, Autorização Exibir, Estado Ativo.
   - Função `adam_l_der` (Adam (Líder)): Departamento Crianças (7), Cargo Líder (`f1408acf…`), perfil `adam_lider`, Estado Ativo. Aplica-se por departamento + cargo (líderes de Crianças: users 98 e 193).
 - Backup antes da configuração: `~/backups/appgenesis-prod-pre-leader-adam-20261221-140454.sql.gz`.
-- Validação pendente: login do líder (comunicacaoverbobraga@gmail.com, user 193) e leitura de `/api/adam/status`.
+- Validação do líder (comunicacaoverbobraga@gmail.com, user 193): `/api/adam/status` com `available: true`, 7 capacidades, mas o menu Administrativo mostrava todos os separadores (Dados da empresa, Utilizador, Funções, Perfil, Transportes, Mais), incluindo dados da entidade. Vazamento.
+- Correção imediata: função `adam_l_der` desativada (`status` `inativo`; backup `~/backups/appgenesis-prod-pre-desativa-adam-lider-20261221-161658.sql.gz`).
+- Revert do acesso por função: PR #983 (merge `58932f84`, reverte `3844cf3b`/#981). Backup `~/backups/appgenesis-prod-pre-revert-adam-20261221-162544.sql.gz`. `web` healthy, `/health` 200, `/login` 200, 0 Tracebacks. Adam volta a ser só para administradores (admin validado: `available: true`, `can_administer: true`, 41 capacidades; líder: `available: false`).
+- Causa pendente: abas administrativas não são filtradas por perfil. Correção em nova etapa (ver roadmap seguinte).
