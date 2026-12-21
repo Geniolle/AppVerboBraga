@@ -872,3 +872,16 @@ Só configuração, sem código.
 - **Deploy:** cada PR com backup da base antes (`~/backups/appgenesis-prod-pre-<commit>-*.sql.gz`), `web` healthy, `/health` 200, `/login` 200, 0 Tracebacks.
 - **Pendente:** 2 consultas para ≤ 30 (leituras de `entity_menu_data` e de `sidebar_menu_settings` por menu; fonte de uma leitura de `entities` ainda não identificada).
 - **Risco:** a memória por pedido só existe dentro de `request_cache()` (rotas do Adam). Escritas e a releitura após bloqueio correm com `bypass_request_cache()`.
+
+### 2026-12-21 — E1 do Adam: iterações 11 a 19, reversões e meta atingida
+
+- **Iteração 11 (PR #971, merge `cf5dd312`→`65f2ff6a`):** `entity_menu_data` lido em lote para entidade ativa e owner (`get_entity_menu_data_pair`). 32 → 31.
+- **Iterações 12–14 (PRs #972, #973, #974):** memo sobre `profile_scope`. Sem ganho: a leitura ocorre uma vez por pedido. **Revertidas** no PR #975 (merge `fb1a307b`).
+- **Iteração 16 (PR #976, merge `833454d0`):** `session.get` em `_resolve_actor_page_context`. Sem efeito na contagem; mantido, depois revertido com a 17.
+- **Iteração 17 (PR #977, merge `6eae14be`):** `session.get(Entity)` em `resolve_visible_menu_keys_v1`. Carregou a entidade completa (`entities` 3 → 4) sem reduzir o total. **Revertida** no PR #978 (merge `f638e893`).
+- **Iteração 19 (PR #979, merge `26d37785`):** `profile_scope` vem do JOIN de vínculos (`_get_user_linked_entity_rows`), sem consulta nova e sem carregar a entidade. Fallback por id só se a entidade não estiver ligada ao utilizador.
+- **Medição em produção (um pedido limpo, `pg_stat_statements`):** `/api/adam/status` = **30 consultas** (base 1514). Meta do plano E1 (≤ 30) atingida.
+- **Backups antes de cada deploy:** `~/backups/appgenesis-prod-pre-<etapa>-*.sql.gz` (`gzip -t` OK). Último: `appgenesis-prod-pre-19a-20261221-133732.sql.gz`.
+- **Deploy e validação:** `web` healthy, `/health` 200, `/login` 200, 0 Tracebacks; `/api/adam/status` 200, Adam disponível, 41 capacidades (admin).
+- **Lição:** `@memo` só reduz chamadas repetidas no mesmo pedido. Uma leitura única por pedido não se corrige com memo; corrige-se juntando-a a uma leitura que já existe. `session.get` só poupa consulta se a entidade já estiver no identity map do pedido (não estava).
+- **Pendente:** E2–E12 não iniciadas. D11 (bloquear eliminação de departamento ligado a função) aguarda aprovação. Teste do líder em produção aguarda autorização para ajustar o perfil (Exibir no menu `adam`).
