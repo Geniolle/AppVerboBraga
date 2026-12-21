@@ -43,27 +43,6 @@ def prepare_department_status(session, ctx, params):
                   edit_key=row["key"],fingerprint={"department":row,"functions":related})
 
 
-def prepare_department_update(session, ctx, params):
-    row, error = _pick(departments(session, ctx), params["department"], option_field="department")
-    if error:
-        return error
-    name = params["name"].strip()
-    description = params["description"].strip()
-    if not name or len(name) > 150:
-        return result("Indique um nome até 150 caracteres.", state="REFERENCIA_INVALIDA")
-    if any(normalize(r["label"]) == normalize(name) and r["key"] != row["key"] for r in departments(session, ctx)):
-        return result("Já existe um departamento com esse nome.", state="SEM_ALTERACAO")
-    if name == row["label"] and description == row["description"]:
-        return result("O departamento já está com estes dados.", state="SEM_ALTERACAO")
-    values = {k:v for k,v in row["values"].items() if k not in {"label","description","status"}}
-    values["custom_descricao"] = description
-    return result("Será alterado o departamento. Confirme para executar.",
-                  [{"department":row["label"], "name":name, "description":description}],
-                  "AGUARDANDO_CONFIRMACAO",
-                  payload={"label":name,"description":description,"status":row["status"],"dynamic_values":values},
-                  edit_key=row["key"], fingerprint={"department":row})
-
-
 def prepare_department_delete(session, ctx, params):
     row, error = _pick(departments(session, ctx), params["department"], option_field="department")
     if error:

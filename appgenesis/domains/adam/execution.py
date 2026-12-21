@@ -17,7 +17,7 @@ from .catalog import normalize
 from .membership import prepare_membership, execute_membership
 from .function_assignment import prepare_user_function, execute_user_function, prepare_profile_assignment
 from .user_creation import prepare_user, execute_user
-from .configuration_changes import prepare_department_status, prepare_function_change, prepare_department_update, prepare_department_delete
+from .configuration_changes import prepare_department_status, prepare_function_change, prepare_department_delete
 from .menu_configuration import MENU_OPERATIONS, prepare_menu_change, execute_menu_change
 from .transports import prepare_transport, execute_transport
 from .diagnostics import departments, functions, profiles, result, _pick
@@ -46,7 +46,7 @@ def prepare(session, ctx, key, params):
     if key in {"function.assign_user","function.remove_user"}:
         return prepare_user_function(session, ctx, params, remove=key == "function.remove_user")
     if key in {"function.assign_profile", "profile.create", "profile.set_status", "department.update_description", "department.set_status",
-               "department.update", "department.delete",
+               "department.delete",
                "function.set_status", "function.bind_department_role", "function.clear_binding", "function.remove_profile"}:
         if key == "function.assign_profile":
             plan = prepare_profile_assignment(session, ctx, params)
@@ -56,8 +56,6 @@ def prepare(session, ctx, key, params):
             plan = prepare_profile_status(session,ctx,params)
         elif key == "department.set_status":
             plan = prepare_department_status(session,ctx,params)
-        elif key == "department.update":
-            plan = prepare_department_update(session,ctx,params)
         elif key == "department.delete":
             plan = prepare_department_delete(session,ctx,params)
         elif key in {"function.set_status","function.bind_department_role","function.clear_binding","function.remove_profile"}:
@@ -142,7 +140,7 @@ def execute(session, ctx, key, payload):
                     return result("Configuração bloqueada por outra request.", state="BLOQUEADO")
                 register_objects(session, transport, refs, ctx.user_id)
         return response
-    if key in {"department.create", "department.update", "department.update_description","department.set_status"}:
+    if key in {"department.create", "department.update_description","department.set_status"}:
         repo = DepartmentsAdminRepository(get_admin_subprocess_config("departamentos"))
         context = {"entity_id": ctx.entity_id}
     elif key in {"function.create", "function.assign_profile","function.set_status","function.bind_department_role","function.clear_binding","function.remove_profile"}:
