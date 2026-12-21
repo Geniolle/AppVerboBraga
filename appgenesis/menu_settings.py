@@ -158,6 +158,7 @@ def _menu_rows_for_entity(session: Session, entity_id: int | None) -> list[Any]:
     return kept + default_owner_rows
 
 
+@memo("get_sidebar_menu_settings")
 def get_sidebar_menu_settings(
     session: Session, active_entity_id: int | None = None
 ) -> list[dict[str, Any]]:
