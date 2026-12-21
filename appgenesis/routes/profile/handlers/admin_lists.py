@@ -195,6 +195,13 @@ _DEPARTMENTS_ERROR_MESSAGES = {
 }
 
 
+def _departments_delete_message_v1(reason: str) -> str:
+    """Mensagem de erro ao eliminar departamento; a função ligada aparece pelo nome (D11)."""
+    if reason.startswith("in_function:"):
+        return f"O departamento está associado à função {reason.split(':', 1)[1]}."
+    return _DEPARTMENTS_ERROR_MESSAGES.get(reason, "Não foi possível eliminar o departamento.")
+
+
 def _departments_redirect(return_url: str, extra: dict[str, Any]) -> RedirectResponse:
     safe_url = _sanitize_users_new_return_url_post_save_v6(return_url, extra)
     return RedirectResponse(url=safe_url or _DEPARTMENTS_FALLBACK_URL, status_code=status.HTTP_303_SEE_OTHER)
@@ -274,7 +281,7 @@ async def delete_department(request: Request) -> RedirectResponse:
         if not ok:
             return _departments_redirect(
                 return_url,
-                {"profile_error": _DEPARTMENTS_ERROR_MESSAGES.get(reason, "Não foi possível eliminar o departamento.")},
+                {"profile_error": _departments_delete_message_v1(reason)},
             )
         session.commit()
 

@@ -230,6 +230,17 @@ def _load_functions(session: Any, context: dict[str, Any] | None) -> tuple[dict[
     return {}, items
 
 
+def functions_using_department_v1(session: Any, context: dict[str, Any] | None, department_id: int) -> list[str]:
+    """Nomes das funções da entidade ativa que usam o departamento (P9: não pode ficar referência órfã)."""
+    wanted = str(int(department_id))
+    _, rows = _load_functions(session, context)
+    return [
+        str(row.get("label") or row.get("key") or "").strip()
+        for row in rows
+        if not row.get("inherited") and str(row.get("department_id") or "").strip() == wanted
+    ]
+
+
 def _store_functions(
     session: Any,
     context: dict[str, Any] | None,
