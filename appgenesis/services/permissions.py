@@ -44,6 +44,7 @@ def user_has_owner_entity_membership(session: Session, user_id: int) -> bool:
     )
     return owner_link_id is not None
 
+@memo("_get_user_linked_entity_ids")
 def _get_user_linked_entity_ids(
     session: Session,
     user_id: int,
