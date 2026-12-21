@@ -754,12 +754,22 @@ def test_corpus_frases_identificam_a_capacidade_esperada():
     from pathlib import Path
 
     casos = json.loads((Path(__file__).parent / "data" / "frases.json").read_text(encoding="utf-8"))
+    assert len(casos) >= 150
     falhas = []
     for caso in casos:
-        chaves = [c.key for c in catalog.identify(caso["frase"])]
-        if caso["capacidade"] is None:
-            if chaves:
-                falhas.append((caso["frase"], chaves))
-        elif chaves != [caso["capacidade"]]:
-            falhas.append((caso["frase"], chaves, caso["capacidade"]))
+        escolhida, opcoes = catalog.interpret(caso["frase"])
+        esperado = caso["capacidade"]
+        if esperado is None:
+            if escolhida is not None:
+                falhas.append((caso["frase"], escolhida.key, "esperava sem escolha"))
+        elif escolhida is None or escolhida.key != esperado:
+            falhas.append((caso["frase"], escolhida and escolhida.key, esperado))
+        if len(opcoes) > catalog.MAX_OPTIONS:
+            falhas.append((caso["frase"], "mais de 3 opções"))
     assert not falhas, falhas
+
+
+def test_escrita_sem_verbo_de_acao_nao_e_escolhida():
+    escolhida, opcoes = catalog.interpret("departamento Música")
+    assert escolhida is None
+    assert all(not item.writes or item.key for item in opcoes)
