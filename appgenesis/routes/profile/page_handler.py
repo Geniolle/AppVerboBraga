@@ -77,7 +77,12 @@ from appgenesis.services.page import (
     get_page_data,
     get_user_edit_data,
 )
-from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, automatic_user_functions_v1, can_act_on_menu_v1
+from appgenesis.services.access_filter import (
+    MENU_SESSOES_KEY_V1,
+    administrativo_allowed_tabs_v1,
+    automatic_user_functions_v1,
+    can_act_on_menu_v1,
+)
 from appgenesis.services.support_tickets import build_support_context
 from appgenesis.services.pending_records import build_pending_blocks_v1
 from appgenesis.services.support_entity_links import build_entity_links_context
@@ -1539,8 +1544,15 @@ def new_user_page(
     # Administradores do sistema so para o owner.
     if clean_menu_key == "administrativo" and not page_data.get("current_user_can_manage_all_entities"):
         resolved_tabs_config = [t for t in resolved_tabs_config if t.key != LEGACY_ADMIN_TAB_KEY]
-    if clean_menu_key == "administrativo" and not adam_can_administer:
-        resolved_tabs_config = [t for t in resolved_tabs_config if t.key != "adam"]
+    if clean_menu_key == "administrativo":
+        # Perfis com Cabecalho concreto: so essas abas (o separador Adam so se o perfil o der).
+        admin_tabs_allowed = administrativo_allowed_tabs_v1(
+            session, entity_id=selected_entity_id, user_id=current_user["id"]
+        )
+        if admin_tabs_allowed is not None:
+            resolved_tabs_config = [t for t in resolved_tabs_config if t.key in admin_tabs_allowed]
+        if not adam_can_administer and not (admin_tabs_allowed is not None and "adam" in admin_tabs_allowed):
+            resolved_tabs_config = [t for t in resolved_tabs_config if t.key != "adam"]
     initial_menu_tabs = [t.to_dict() for t in resolved_tabs_config]
     
     if initial_menu_tabs:
