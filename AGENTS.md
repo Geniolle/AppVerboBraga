@@ -322,3 +322,14 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 ## 19) Manutenção do Adam
 
 Sempre que uma funcionalidade configurável for criada, alterada ou removida, avaliar a integração com o Adam. Atualizar, quando aplicável, o catálogo, conhecimento, workflows, dependências, diagnósticos, internacionalização, testes e matriz de cobertura (docs/adam/). Usar exclusivamente os serviços e casos de uso oficiais. Nunca duplicar regras de negócio nem disponibilizar operações que contornem autorizações. Manter as verificações de chaves únicas e referências válidas no catálogo e no conhecimento.
+
+## 20) Trabalho em paralelo (várias sessões ou pessoas)
+
+Cada sessão do agente não vê as outras. A coordenação passa só pelo git e pelos ficheiros do repositório.
+
+1. **Um worktree e um ramo por sessão.** Nunca trocar de ramo numa pasta usada por outra sessão. Criar o worktree a partir do `master` atualizado: `git worktree add ..\AppVerboBraga-<nome> -b <tipo>/<descricao-curta> origin/master`.
+2. **Declarar o âmbito no início.** Antes de editar, indicar o ramo e as áreas/ficheiros que vai tocar. Se houver sobreposição com outro ramo aberto (`git worktree list`, PRs abertos), coordenar antes.
+3. **Migrations.** Antes de criar uma migration, correr `docker compose exec web python -m alembic heads`: tem de existir um único head. Se outro ramo já tiver migration não mergeada, usar o seu head como `down_revision`. O teste `tests/test_alembic_single_head.py` bloqueia dois heads no CI.
+4. **Ficheiros partilhados.** `docs/refactor-roadmap.md` (Registo de execução) e `AGENTS.md` só se atualizam no último commit do PR. Antes do PR, fazer `git fetch` e `git rebase origin/master` (ou merge do `master`) e resolver conflitos no próprio ramo.
+5. **Dados e runtime.** Não correr testes ou a app contra a mesma BD em duas sessões ao mesmo tempo (ver secção 16, item 5).
+6. **Um PR por alteração.** Mesmo ramo, mesmo PR: não juntar alterações de processos diferentes no mesmo commit.
