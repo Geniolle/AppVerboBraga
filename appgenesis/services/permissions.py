@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from appgenesis.services.request_cache import memo
+from appgenesis.services.user_system_type import user_system_type_v1
 
 from typing import Any
 
@@ -199,7 +200,7 @@ def is_entity_admin_v1(
     if entity_id is None:
         return False
     system_type = str(
-        session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none() or ""
+        user_system_type_v1(session, user_id) or ""
     ).strip().lower()
     if system_type not in {"owner", "legado"}:
         return False
