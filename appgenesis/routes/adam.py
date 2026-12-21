@@ -12,7 +12,7 @@ from appgenesis.services.i18n import load_translations, resolve_request_language
 from appgenesis.domains.adam.context import load_context
 from appgenesis.domains.adam import service
 from appgenesis.admin_subprocesses.repositories.functions_repository import active_role_values
-from appgenesis.domains.adam.diagnostics import departments
+from appgenesis.domains.adam.diagnostics import departments, diagnosis_member_ids
 from appgenesis.services.department_memberships import list_member_departments
 
 router = APIRouter(prefix="/api/adam", tags=["adam"])
@@ -119,7 +119,7 @@ def adam_roles(request: Request):
 
 
 @router.get("/collaborators")
-def adam_collaborators(request: Request, department: str | None = None):
+def adam_collaborators(request: Request, department: str | None = None, scope: str | None = None):
     with SessionLocal() as session:
         ctx = load_context(request, session)
         current = service.status(session, ctx)
@@ -143,10 +143,12 @@ def adam_collaborators(request: Request, department: str | None = None):
             .order_by(EntityMember.full_name, EntityUser.id)
         ).all()
         wanted = str(department or "").strip().casefold()
+        allowed = diagnosis_member_ids(session, ctx) if scope == "diagnostico" else None
         collaborators = [
             {"id": str(local_id), "label": f"{name.strip()} (#{local_id})"}
             for local_id, name, member_id in rows
             if str(name or "").strip()
+            and (allowed is None or member_id in allowed)
             and (not wanted or any(
                 str(dept or "").strip().casefold() == wanted
                 for dept, _ in list_member_departments(

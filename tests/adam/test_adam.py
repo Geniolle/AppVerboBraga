@@ -391,7 +391,7 @@ def _leader_diagnosis_setup(monkeypatch, *, full_scope, led, target_departments)
     monkeypatch.setattr(diag,"effective_functions_v1",lambda *a,**k:[])
     monkeypatch.setattr(diag,"functions",lambda *a:[])
     monkeypatch.setattr(diag,"profiles",lambda *a:[])
-    monkeypatch.setattr(diag,"resolve_menu_actions_v1",lambda *a,**k:frozenset({"exibir"}))
+    monkeypatch.setattr(diag,"resolve_menu_actions_v1",lambda *a,**k:frozenset({"exibir","criar","editar","eliminar"}))
     monkeypatch.setattr(diag,"hidden_tab_keys_v1",lambda *a,**k:frozenset())
     return diag
 
@@ -406,6 +406,39 @@ def test_leader_diagnoses_only_people_in_led_departments(actor, monkeypatch):
     response = diag.diagnose(None, leader, "authorization.diagnose", {"user": "Pessoa", "menu": "Reporte"})
     assert response["state"] == "SEM_PERMISSAO"
     assert "departamentos que lidera" in response["message"]
+
+
+def test_diagnosis_message_names_missing_actions(actor, monkeypatch):
+    from appgenesis.domains.adam import context
+    leader = context.Context(7, 10, "lider@example.invalid", {"report"}, False, False, {"enabled": True})
+    diag = _leader_diagnosis_setup(monkeypatch, full_scope=False, led={5}, target_departments={5})
+    monkeypatch.setattr(diag, "resolve_menu_actions_v1", lambda *a, **k: frozenset({"exibir", "criar", "editar"}))
+    response = diag.diagnose(None, leader, "authorization.diagnose", {"user": "Pessoa", "menu": "Reporte"})
+    assert response["message"] == "Sem permissão de eliminar neste menu."
+    assert response["state"] == "SEM_PERMISSAO"
+    monkeypatch.setattr(diag, "resolve_menu_actions_v1", lambda *a, **k: frozenset({"exibir", "criar", "editar", "eliminar"}))
+    response = diag.diagnose(None, leader, "authorization.diagnose", {"user": "Pessoa", "menu": "Reporte"})
+    assert response["message"] == "Todas as ações padrão estão concedidas neste menu."
+
+
+def test_collaborator_list_for_diagnosis_is_limited_to_led_departments(monkeypatch):
+    from appgenesis.domains.adam import diagnostics as diag
+    monkeypatch.setattr(diag, "record_scope_for_menu_v1", lambda *a, **k: "proprio")
+    monkeypatch.setattr(diag, "_actor_member_id", lambda *a: 3)
+    monkeypatch.setattr(diag, "led_department_ids", lambda *a, **k: {5})
+
+    class Rows:
+        def __init__(self, values): self.values = values
+        def all(self): return self.values
+
+    class FakeSession:
+        def scalars(self, stmt): return Rows([11, 12])
+
+    from appgenesis.domains.adam import context
+    leader = context.Context(7, 10, "lider@example.invalid", set(), False, False, {"enabled": True})
+    assert diag.diagnosis_member_ids(FakeSession(), leader) == {11, 12}
+    monkeypatch.setattr(diag, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    assert diag.diagnosis_member_ids(FakeSession(), leader) is None
 
 
 def test_non_leader_non_admin_cannot_diagnose_others(actor, monkeypatch):

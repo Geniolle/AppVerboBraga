@@ -81,6 +81,22 @@ def _actor_member_id(session, ctx):
     )
 
 
+def diagnosis_member_ids(session, ctx):
+    """Pessoas que o ator pode diagnosticar: None = todas (admin); senão, só das equipas que lidera."""
+    if record_scope_for_menu_v1(session, entity_id=ctx.entity_id, user_id=ctx.user_id,
+                                menu_key="administrativo") == "todos":
+        return None
+    led = led_department_ids(session, entity_id=ctx.entity_id, entity_member_id=_actor_member_id(session, ctx))
+    if not led:
+        return set()
+    rows = session.scalars(select(EntityDepartmentMembership.entity_member_id).where(
+        EntityDepartmentMembership.entity_id == ctx.entity_id,
+        EntityDepartmentMembership.department_id.in_(led),
+        EntityDepartmentMembership.is_active.is_(True),
+    )).all()
+    return {int(row) for row in rows}
+
+
 def _member_department_ids(session, ctx, entity_member_id):
     rows = session.scalars(select(EntityDepartmentMembership.department_id).where(
         EntityDepartmentMembership.entity_id == ctx.entity_id,
@@ -252,7 +268,11 @@ def diagnose(session, ctx, key, params):
             if menu["key"] not in grants:
                 return result("As funções e perfis efetivos não concedem Exibir neste menu.", evidence, "SEM_PERMISSAO")
             return result("O perfil concede o menu, mas o sistema não o apresenta neste contexto.", evidence, "INCONCLUSIVO")
-        return result("Menu visível; as ações efetivas constam das evidências.", evidence)
+        labels = {"exibir": "exibir", "criar": "criar", "editar": "editar", "eliminar": "eliminar"}
+        missing = [label for key, label in labels.items() if key not in actions]
+        if missing:
+            return result(f"Sem permissão de {', '.join(missing)} neste menu.", evidence, "SEM_PERMISSAO")
+        return result("Todas as ações padrão estão concedidas neste menu.", evidence)
     if key == "field.diagnose_record":
         from .record_diagnostics import diagnose_record_field
         return diagnose_record_field(session, ctx, menu, params)
