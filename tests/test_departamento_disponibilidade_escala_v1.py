@@ -164,3 +164,44 @@ def test_editor_grava_so_campos_editaveis_com_payload_do_formulario(db):
     assert db.get(EntityDepartmentMembership, (1, 3)).scale_link_entity_member_id == 98
     assert row.role_name == "Colaborador"
     assert db.get(Department, 2).name == "Louvor"
+
+
+def test_ligacao_oculta_mantem_se_ao_gravar_disponibilidade(db):
+    """Solteiro: Ligação de escala oculta. O formulario envia-a vazia e o valor gravado (dos dois lados) fica."""
+    import json
+
+    from appgenesis.routes.profile.handlers.personal import _save_department_source_rule_v1
+
+    dm.save_department_row_preferences(
+        db, entity_id=1, entity_member_id=98,
+        rows=[{"membership_id": 2, "scale_link_entity_member_id": 97}],
+    )
+    rule = {
+        "key": "mult_custom_departamento",
+        "repeated_field_keys": KEYS,
+        "read_only_fields": [DEPT, ROLE],
+        "read_only_source": "contactos_departamentos",
+    }
+    form = {"process_quantity_payload__mult_custom_departamento": json.dumps([{"membership_id": "2", AVAIL: "2 vezes ao mês"}])}
+    member = db.get(EntityMember, (1, 98))
+
+    _save_department_source_rule_v1(db, member, rule, form, {LINK})
+    row = db.get(EntityDepartmentMembership, (1, 2))
+    assert row.availability == "2 vezes ao mês"
+    assert row.scale_link_entity_member_id == 97
+    assert db.get(EntityDepartmentMembership, (1, 3)).scale_link_entity_member_id == 98
+
+    # Visivel e vazia: continua a poder limpar-se.
+    _save_department_source_rule_v1(db, member, rule, form)
+    assert row.scale_link_entity_member_id is None
+
+
+def test_departamento_oculto_nao_grava_nada(db):
+    import json
+
+    from appgenesis.routes.profile.handlers.personal import _save_department_source_rule_v1
+
+    rule = {"key": "mult_custom_departamento", "repeated_field_keys": KEYS, "read_only_fields": [DEPT, ROLE]}
+    form = {"process_quantity_payload__mult_custom_departamento": json.dumps([{"membership_id": "2", AVAIL: "x"}])}
+    _save_department_source_rule_v1(db, db.get(EntityMember, (1, 98)), rule, form, {DEPT})
+    assert db.get(EntityDepartmentMembership, (1, 2)).availability is None

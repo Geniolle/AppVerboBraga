@@ -141,14 +141,24 @@ def _collect_process_quantity_items_from_form(
     ]
 
 
-def _save_department_source_rule_v1(session, entity_member, quantity_rule: dict, submitted_form) -> None:
+def _save_department_source_rule_v1(
+    session,
+    entity_member,
+    quantity_rule: dict,
+    submitted_form,
+    hidden_targets: set[str] | frozenset[str] = frozenset(),
+) -> None:
     """Grupo Multiplicar com fonte Contactos: campos 3.o/4.o (disponibilidade, ligacao) editaveis pela pessoa.
-    Departamento e cargo (1.o/2.o) e os campos marcados so leitura nunca entram no save."""
+    Departamento e cargo (1.o/2.o) e os campos marcados so leitura nunca entram no save.
+    Campo oculto por Campos subsequentes (hidden_targets) mantem o valor gravado: limpar a ligacao
+    alteraria tambem a linha da outra pessoa."""
     from appgenesis.services.department_memberships import save_department_row_preferences
 
     repeated = [str(key or "").strip().lower() for key in quantity_rule.get("repeated_field_keys") or []]
     readonly = set(quantity_rule.get("read_only_fields") or [])
-    editable = [key for key in repeated[2:4] if key and key not in readonly]
+    if repeated and repeated[0] in hidden_targets:
+        return  # 1.o campo oculto = bloco todo oculto
+    editable = [key for key in repeated[2:4] if key and key not in readonly and key not in hidden_targets]
     if not editable or entity_member is None:
         return
     rule_key = str(quantity_rule.get("key") or "").strip().lower()
@@ -626,7 +636,9 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
 
             # Fonte Contactos: so grava disponibilidade e ligacao das proprias linhas (campos nao so leitura).
             if quantity_rule.get("read_only_source"):
-                _save_department_source_rule_v1(session, write_entity_member, quantity_rule, submitted_form)
+                _save_department_source_rule_v1(
+                    session, write_entity_member, quantity_rule, submitted_form, hidden_meu_perfil_targets
+                )
                 continue
             payload_field_name = f"process_quantity_payload__{rule_key}"
             payload_was_submitted = payload_field_name in submitted_form
