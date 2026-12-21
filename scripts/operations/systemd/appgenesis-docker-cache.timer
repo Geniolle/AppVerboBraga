@@ -1,0 +1,9 @@
+[Unit]
+Description=AppGenesis - limpeza da cache do Docker às 04:00 (Lisboa)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Europe/Lisbon
+Persistent=true
+
+[Install]
+WantedBy=timers.target
