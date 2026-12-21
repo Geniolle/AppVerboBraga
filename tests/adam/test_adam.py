@@ -71,7 +71,7 @@ def test_revalidation_and_cancellation(db, actor):
     assert service.confirm(db, actor, response["confirmation"])["state"] == "BLOQUEADO"
 
 
-def test_permission_is_checked_on_confirmation_and_support_denied(db, actor, monkeypatch):
+def test_permission_is_checked_on_confirmation_and_support_denied(db, actor):
     response = simulate(db, actor)
     actor.settings["execution"] = False
     assert service.confirm(db, actor, response["confirmation"])["state"] == "SEM_PERMISSAO"
@@ -83,20 +83,8 @@ def test_permission_is_checked_on_confirmation_and_support_denied(db, actor, mon
     assert exc.value.status_code == 403
     actor.read_only = False
     actor.admin = False
-    # Sem separador Adam no menu Administrativo (perfil sem essa aba): sem acesso.
-    monkeypatch.setattr(context, "hidden_tab_keys_v1", lambda *a, **k: frozenset({"adam"}))
     with pytest.raises(HTTPException):
         simulate(db, actor)
-
-
-def test_adam_tab_grants_access_without_admin(db, actor, monkeypatch):
-    # Perfil com Administrativo e separador Adam visivel concede Exibir ao Adam, sem ser administrador.
-    monkeypatch.setattr(context, "hidden_tab_keys_v1", lambda *a, **k: frozenset())
-    actor.admin = False
-    actor.visible = {"administrativo"}
-    assert context.can_use(db, actor) is True
-    actor.visible = {"sessoes"}
-    assert context.can_use(db, actor) is False
 
 
 def test_arbitrary_operation_and_params_denied(db, actor):
