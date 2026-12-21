@@ -7,8 +7,6 @@ from urllib.parse import urlencode
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from appgenesis.services.request_cache import memo
-
 from appgenesis.admin_subprocesses.registry import list_admin_subprocess_configs
 from appgenesis.admin_subprocesses.rotulos import load_rotulos_v1, rotulos_editor_v1
 from appgenesis.services.phone_country import list_phone_country_options
@@ -330,7 +328,12 @@ def _resolve_actor_page_context(
 
     current_entity_scope = ""
     if selected_entity_id is not None:
-        current_entity_scope = _entity_profile_scope_raw_v1(session, selected_entity_id)
+        raw_entity_scope = session.execute(
+            select(Entity.profile_scope)
+           .where(Entity.id == selected_entity_id)
+           .limit(1)
+        ).scalar_one_or_none()
+        current_entity_scope = str(raw_entity_scope or "").strip().lower()
 
     return {
         "permissions": permissions,
@@ -941,14 +944,6 @@ def _apply_actor_access_filter_v1(
     )
 
 
-@memo("entity_profile_scope_raw_v1")
-def _entity_profile_scope_raw_v1(session: Session, entity_id: int) -> str:
-    raw_scope = session.execute(
-        select(Entity.profile_scope).where(Entity.id == entity_id).limit(1)
-    ).scalar_one_or_none()
-    return str(raw_scope or "").strip().lower()
-
-
 def resolve_visible_menu_keys_v1(
     session: Session,
     actor_user_id: int,
@@ -963,7 +958,12 @@ def resolve_visible_menu_keys_v1(
     resolved_entity_id = permissions["selected_entity_id"]
     current_entity_scope = ""
     if resolved_entity_id is not None:
-        current_entity_scope = _entity_profile_scope_raw_v1(session, resolved_entity_id)
+        current_entity_scope = str(
+            session.execute(
+                select(Entity.profile_scope).where(Entity.id == resolved_entity_id).limit(1)
+            ).scalar_one_or_none()
+            or ""
+        ).strip().lower()
     sidebar_menu_settings = get_sidebar_menu_settings(session, active_entity_id=resolved_entity_id)
     visible = get_visible_sidebar_menu_keys(
         sidebar_menu_settings,
