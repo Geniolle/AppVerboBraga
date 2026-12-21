@@ -172,7 +172,7 @@
     if (cap.fields.includes("user") || cap.fields.includes("department") || roleList) {
       loadingCapability = true;
       try {
-        if (cap.fields.includes("user") && cap.key !== "user.remove_department") collaborators = (await api("collaborators")).collaborators || [];
+        if (cap.fields.includes("user") && cap.key !== "user.remove_department") collaborators = (await api("collaborators" + (cap.key === "authorization.diagnose" ? "?scope=diagnostico" : ""))).collaborators || [];
         if (cap.fields.includes("department")) {
           const withInactive = ["department.set_status", "department.update_description", "department.memberships", "user.remove_department"].includes(cap.key);
           const query = cap.key === "department.delete" ? "?only_inactive=1" : (withInactive ? "?include_inactive=1" : "");
@@ -303,6 +303,7 @@
       const names = {name:"Nome", department:"Departamento", role:"Cargo", function:"Função",
         status:"Estado", user:"Utilizador", active:"Ativo", memberships:"Vínculos", effective_functions:"Funções efetivas",
         menu:"Menu", visible:"Visível", actions:"Ações", hidden_tabs:"Abas ocultas", profile:"Perfil",
+        origin:"Origem", profiles:"Perfis", member:"Pessoa",
         authorization_profiles:"Perfis de autorização", configured_fields:"Campos configurados", conditions:"Condições",
         field:"Campo", configured_visible:"Visibilidade", tab_hidden:"Aba oculta", manual_users:"Utilizadores manuais"};
       const present = value => Array.isArray(value) ? value.map(present).join(" · ") || "—" :
