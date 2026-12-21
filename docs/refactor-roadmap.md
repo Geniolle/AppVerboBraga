@@ -906,3 +906,12 @@ Só configuração, sem código.
 - Função `adam_l_der` reativada (status `ativo`) após o deploy; backup `~/backups/appgenesis-prod-pre-ativa-adam-lider-20261221-170009.sql.gz`.
 - Admin validado: `available: true`, `can_administer: true`, 41 capacidades; abas: Dados da empresa, Utilizador, Funções administrativas, Perfil de autorização, Transportes, Adam.
 - Pendente: validação do líder (abas só Adam; `/api/adam/status` com `available: true` e 7 capacidades).
+
+## 2026-12-21 — Adam: fuga de colaboradores ao líder (correção e reativação)
+
+- **Problema:** `GET /api/adam/collaborators` só aplicava o âmbito do líder com `scope=diagnostico`. Sem o parâmetro, o líder via todos os colaboradores da entidade 1001 (94 em produção, com nome e número). Fuga de dados pessoais. Pré-existente à reativação de `adam_l_der`; o filtro de abas (#986) não cobria esta rota.
+- **Contenção:** função `adam_l_der` pôs-se `inativo` (backup `~/backups/appgenesis-prod-pre-desativa-adam-lider-20261221-182015.sql.gz`). Verificado: `available: false`, `/collaborators` 403.
+- **Correção:** PR #990, merge `3f243ddc`. O âmbito (`diagnosis_member_ids`) passa a ser sempre aplicado; admin continua a ver todos. Teste de regressão `test_leader_sees_only_led_teams_even_without_scope_param`. CI `test` e `browser` verdes; suíte sem Selenium 1433 passed, 0 failed.
+- **Deploy:** backup `~/backups/appgenesis-prod-pre-d11-20261221-184807.sql.gz` (`gzip -t` OK). `web` healthy, `/health` 200, `/login` 200, 0 tracebacks.
+- **Reativação:** `adam_l_der` → `ativo`. Backup `~/backups/appgenesis-prod-pre-desativa-adam-lider-2-20261221-184830.sql.gz` (conteúdo: estado com função `inativo`; o nome do ficheiro herdou o sufixo do script).
+- **Validação como líder (browser):** `available: true`, `can_administer: false`, 7 capacidades; `/collaborators` devolve 3 (Crianças). Perguntas ao Adam ainda não validadas.
