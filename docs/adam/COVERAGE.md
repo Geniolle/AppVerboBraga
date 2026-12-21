@@ -6,7 +6,7 @@ Inventário funcional baseado no código da aplicação em master, commit b48866
 |---|---|---|---|
 | Entidade e sessão | services/session.py, permissions.py | Contexto backend | Sem criação/edição de entidades |
 | Utilizadores e colaboradores | models/entity_scoped.py, services/contactos_view.py | user.diagnose, user.create, function.assign_user, function.remove_user, authorization.list | Criação pendente sem envio de convite; consulta e atribuição para utilizadores comuns vinculados |
-| Departamentos | DepartmentsAdminRepository | department.list, .diagnose, .create, .update_description | Inclui department.set_status; sem eliminação |
+| Departamentos | DepartmentsAdminRepository | department.list, .diagnose, .create, .update_description, .delete | Inclui department.set_status e eliminação (só inativos, sem vínculos) |
 | Cargos | organization_options, active_role_values | role.list, .diagnose | Sem alteração da lista de cargos |
 | Vínculos | services/department_memberships.py | user.assign_department, user.remove_department | Configuração simples e autorização integral; preserva os restantes vínculos |
 | Funções | FunctionsAdminRepository | function.list, .create, .assign_profile, .remove_profile, .assign_user, .remove_user, .set_status, .bind_department_role, .clear_binding | Funções locais comuns, sem alterar funções protegidas ou acesso do ator |
@@ -23,7 +23,7 @@ Inventário funcional baseado no código da aplicação em master, commit b48866
 
 ## Cobertura quantitativa
 
-O catálogo contém 47 capacidades registadas, incluindo 25 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 52 superfícies administrativas de escrita e mede a cobertura parcial de 12 (23.1%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
+O catálogo contém 46 capacidades registadas, incluindo 24 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 52 superfícies administrativas de escrita e mede a cobertura parcial de 12 (23.1%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
 
 ## Dependências
 
