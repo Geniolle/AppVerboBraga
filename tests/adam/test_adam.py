@@ -376,6 +376,47 @@ def test_authorization_diagnosis_proves_absence_of_grant(actor, monkeypatch):
     assert response["evidence"][-1] == {"menus":[{"menu":"Definições","actions":["exibir"]}]}
 
 
+def _leader_diagnosis_setup(monkeypatch, *, full_scope, led, target_departments):
+    from appgenesis.domains.adam import diagnostics as diag
+    menu={"key":"report","label":"Reporte","config":{}}
+    monkeypatch.setattr(diag,"record_scope_for_menu_v1",lambda *a,**k:"todos" if full_scope else "proprio")
+    monkeypatch.setattr(diag,"_actor_member_id",lambda *a:3)
+    monkeypatch.setattr(diag,"led_department_ids",lambda *a,**k:set(led))
+    monkeypatch.setattr(diag,"_member_department_ids",lambda *a:set(target_departments))
+    monkeypatch.setattr(diag,"_user",lambda *a:((2,"target@example.invalid","active",19,"Pessoa",{},81,"default",
+                                               "target@example.invalid","active",True),None))
+    monkeypatch.setattr(diag,"_menu",lambda *a:(menu,None))
+    monkeypatch.setattr(diag,"list_member_departments",lambda *a,**k:[("Crianças","Líder")])
+    monkeypatch.setattr(diag,"resolve_visible_menu_keys_v1",lambda *a:{"report"})
+    monkeypatch.setattr(diag,"effective_functions_v1",lambda *a,**k:[])
+    monkeypatch.setattr(diag,"functions",lambda *a:[])
+    monkeypatch.setattr(diag,"profiles",lambda *a:[])
+    monkeypatch.setattr(diag,"resolve_menu_actions_v1",lambda *a,**k:frozenset({"exibir"}))
+    monkeypatch.setattr(diag,"hidden_tab_keys_v1",lambda *a,**k:frozenset())
+    return diag
+
+
+def test_leader_diagnoses_only_people_in_led_departments(actor, monkeypatch):
+    from appgenesis.domains.adam import context
+    leader = context.Context(7, 10, "lider@example.invalid", {"report"}, False, False, {"enabled": True})
+    diag = _leader_diagnosis_setup(monkeypatch, full_scope=False, led={5}, target_departments={5})
+    assert diag.diagnose(None, leader, "authorization.diagnose", {"user": "Pessoa", "menu": "Reporte"})["state"] == "VALIDADO"
+    assert diag.diagnose(None, leader, "user.diagnose", {"user": "Pessoa"})["state"] == "SEM_PERMISSAO"
+    diag = _leader_diagnosis_setup(monkeypatch, full_scope=False, led={5}, target_departments={6})
+    response = diag.diagnose(None, leader, "authorization.diagnose", {"user": "Pessoa", "menu": "Reporte"})
+    assert response["state"] == "SEM_PERMISSAO"
+    assert "departamentos que lidera" in response["message"]
+
+
+def test_non_leader_non_admin_cannot_diagnose_others(actor, monkeypatch):
+    from appgenesis.domains.adam import context
+    member = context.Context(7, 10, "membro@example.invalid", {"report"}, False, False, {"enabled": True})
+    diag = _leader_diagnosis_setup(monkeypatch, full_scope=False, led=set(), target_departments={5})
+    response = diag.diagnose(None, member, "authorization.diagnose", {"user": "Pessoa", "menu": "Reporte"})
+    assert response["state"] == "SEM_PERMISSAO"
+    assert "escopo administrativo completo" in response["message"]
+
+
 def test_rate_limit_does_not_execute(db, actor):
     for _ in range(60):
         assert service.converse(db,actor,"","department.list",{})["state"]=="VALIDADO"

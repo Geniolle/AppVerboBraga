@@ -87,6 +87,6 @@ def permitted(session, ctx: Context, capability) -> bool:
                     and allows(session, ctx, capability.menu, capability.action)
                     and allows(session, ctx, "administrativo",
                                    "exibir" if capability.key in {"user.assign_department","user.remove_department"} else capability.action))
-    if capability.key in {"authorization.diagnose", "authorization.list", "user.diagnose", "module.diagnose", "profile.list", "profile.diagnose", "function.list", "configuration.check"}:
+    if capability.key in {"authorization.list", "user.diagnose", "module.diagnose", "profile.list", "profile.diagnose", "function.list", "configuration.check"}:
         return ctx.admin
     return True

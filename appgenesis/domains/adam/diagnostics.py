@@ -11,7 +11,8 @@ from appgenesis.services.access_filter import (
     can_act_on_menu_v1, object_field_levels_v1, resolve_allowed_menu_keys_v1, effective_functions_v1, hidden_tab_keys_v1, resolve_menu_actions_v1, resolve_menu_actions_map_v1, record_scope_for_menu_v1,
 )
 from appgenesis.services.contactos_view import STATE_STORAGE_KEY
-from appgenesis.services.department_memberships import list_member_departments
+from appgenesis.models.entity_scoped import EntityDepartmentMembership
+from appgenesis.services.department_memberships import led_department_ids, list_member_departments
 from appgenesis.services.page import resolve_visible_menu_keys_v1
 from appgenesis.menu_settings import get_sidebar_menu_settings
 from .catalog import normalize
@@ -71,6 +72,22 @@ def _menu(session, ctx, query):
     rows = menu_rows(session, ctx)
     exact = [row for row in rows if row["key"] == query]
     return (exact[0], None) if exact else _pick(rows, query, option_field="menu")
+
+
+def _actor_member_id(session, ctx):
+    return session.scalar(
+        select(EntityMember.id).join(User, User.member_id == EntityMember.legacy_member_id)
+        .where(User.id == ctx.user_id, EntityMember.entity_id == ctx.entity_id).limit(1)
+    )
+
+
+def _member_department_ids(session, ctx, entity_member_id):
+    rows = session.scalars(select(EntityDepartmentMembership.department_id).where(
+        EntityDepartmentMembership.entity_id == ctx.entity_id,
+        EntityDepartmentMembership.entity_member_id == entity_member_id,
+        EntityDepartmentMembership.is_active.is_(True),
+    )).all()
+    return {int(row) for row in rows}
 
 
 def _user(session, ctx, query):
@@ -175,14 +192,19 @@ def diagnose(session, ctx, key, params):
         return result("Funções da entidade.", [{"function": r["label"], "status": r["status"],
                       "profiles": len(r["authorization_profiles"])} for r in rows])
     if key in {"authorization.diagnose", "authorization.list", "user.diagnose"}:
-        # A consulta de outro utilizador requer acesso integral à lista administrativa.
-        if record_scope_for_menu_v1(session, entity_id=ctx.entity_id, user_id=ctx.user_id,
-                                    menu_key="administrativo") != "todos":
+        # Admin: qualquer utilizador. Líder: só diagnóstico de acesso de pessoas dos seus departamentos.
+        full_scope = record_scope_for_menu_v1(session, entity_id=ctx.entity_id, user_id=ctx.user_id,
+                                              menu_key="administrativo") == "todos"
+        actor_led = set() if full_scope else led_department_ids(
+            session, entity_id=ctx.entity_id, entity_member_id=_actor_member_id(session, ctx))
+        if not full_scope and (key != "authorization.diagnose" or not actor_led):
             return result("A consulta de outros utilizadores exige o escopo administrativo completo.", state="SEM_PERMISSAO")
         row, error = _user(session, ctx, params["user"])
         if error:
             return error
         entity_user, _, account, member, name, fields, user, system_type, email, global_account, enabled = row
+        if not full_scope and not (actor_led & _member_department_ids(session, ctx, member)):
+            return result("Só é possível consultar pessoas dos departamentos que lidera.", state="SEM_PERMISSAO")
         target_active = enabled and account == global_account == "active" and (fields or {}).get(STATE_STORAGE_KEY) != "inativo"
         memberships = list_member_departments(session, entity_id=ctx.entity_id, entity_member_id=member)
         evidence = [{"user": f"{name} (#{entity_user})", "active": target_active}, {"memberships": memberships}]
