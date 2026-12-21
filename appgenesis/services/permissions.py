@@ -44,15 +44,16 @@ def user_has_owner_entity_membership(session: Session, user_id: int) -> bool:
     )
     return owner_link_id is not None
 
-@memo("_get_user_linked_entity_ids")
-def _get_user_linked_entity_ids(
+@memo("_get_user_linked_entity_rows")
+def _get_user_linked_entity_rows(
     session: Session,
     user_id: int,
     *,
     require_active_entity: bool = True,
-) -> list[int]:
+) -> list[tuple[int, str]]:
+    # Uma consulta: vinculos ativos + profile_scope de cada entidade (ja existia o JOIN com entities).
     stmt = (
-        select(MemberEntity.entity_id)
+        select(MemberEntity.entity_id, Entity.profile_scope)
        .join(User, User.member_id == MemberEntity.member_id)
        .join(Entity, Entity.id == MemberEntity.entity_id)
        .where(
@@ -64,16 +65,34 @@ def _get_user_linked_entity_ids(
     if require_active_entity:
         stmt = stmt.where(Entity.is_active.is_(True))
 
-    raw_ids = session.execute(stmt).scalars().all()
-    ordered_unique_ids: list[int] = []
+    ordered_rows: list[tuple[int, str]] = []
     seen_ids: set[int] = set()
-    for raw_id in raw_ids:
+    for raw_id, raw_scope in session.execute(stmt).all():
         parsed_id = int(raw_id)
         if parsed_id in seen_ids:
             continue
         seen_ids.add(parsed_id)
-        ordered_unique_ids.append(parsed_id)
-    return ordered_unique_ids
+        ordered_rows.append((parsed_id, str(raw_scope or "").strip().lower()))
+    return ordered_rows
+
+
+def _get_user_linked_entity_ids(
+    session: Session,
+    user_id: int,
+    *,
+    require_active_entity: bool = True,
+) -> list[int]:
+    return [entity_id for entity_id, _scope in _get_user_linked_entity_rows(
+        session, user_id, require_active_entity=require_active_entity,
+    )]
+
+
+def linked_entity_profile_scope_v1(session: Session, user_id: int, entity_id: int) -> str | None:
+    """profile_scope de uma entidade ligada ao utilizador, sem consulta extra. None se nao ligada."""
+    for linked_id, scope in _get_user_linked_entity_rows(session, user_id, require_active_entity=True):
+        if linked_id == entity_id:
+            return scope
+    return None
 
 def support_link_entity_ids_for_user(session: Session, user_id: int) -> set[int]:
     """Entidades legado com ligacao de suporte ativa, liberadas ao Owner. Vazio para os demais."""
@@ -220,6 +239,7 @@ __all__ = [
     "owner_entity_exists",
     "user_has_owner_entity_membership",
     "_get_user_linked_entity_ids",
+    "_get_user_linked_entity_rows",
     "get_user_entity_permissions",
     "is_entity_within_permissions",
     "is_entity_admin_v1",

@@ -61,7 +61,7 @@ from appgenesis.services.user_entity_scope import (
     get_entities_for_user_edit_form_v1,
     get_legacy_entities_for_admin_form_v1,
 )
-from appgenesis.services.permissions import get_user_entity_permissions
+from appgenesis.services.permissions import get_user_entity_permissions, linked_entity_profile_scope_v1
 from appgenesis.services.user_status import (
     is_user_account_status_active_v1,
     is_user_account_status_inactive_v1,
@@ -956,12 +956,16 @@ def resolve_visible_menu_keys_v1(
     resolved_entity_id = permissions["selected_entity_id"]
     current_entity_scope = ""
     if resolved_entity_id is not None:
-        current_entity_scope = str(
-            session.execute(
-                select(Entity.profile_scope).where(Entity.id == resolved_entity_id).limit(1)
-            ).scalar_one_or_none()
-            or ""
-        ).strip().lower()
+        linked_scope = linked_entity_profile_scope_v1(session, actor_user_id, resolved_entity_id)
+        if linked_scope is not None:
+            current_entity_scope = linked_scope
+        else:
+            current_entity_scope = str(
+                session.execute(
+                    select(Entity.profile_scope).where(Entity.id == resolved_entity_id).limit(1)
+                ).scalar_one_or_none()
+                or ""
+            ).strip().lower()
     sidebar_menu_settings = get_sidebar_menu_settings(session, active_entity_id=resolved_entity_id)
     visible = get_visible_sidebar_menu_keys(
         sidebar_menu_settings,
