@@ -87,7 +87,7 @@ def _mutation(request, operation):
 def adam_status(request: Request):
     with request_cache(), SessionLocal() as session:
         response = service.status(session, load_context(request, session))
-        response["strings"] = load_translations(resolve_request_language(request)).get("adam", {})
+        response["strings"] = load_translations(resolve_request_language(request, session)).get("adam", {})
         return _response(response)
 
 

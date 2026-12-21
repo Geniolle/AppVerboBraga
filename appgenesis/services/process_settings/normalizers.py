@@ -326,20 +326,18 @@ def _menu_exists(session: Session, menu_key: str) -> bool:
     )
 
 
+@memo("active_owner_entity_id_v1")
+def active_owner_entity_id_v1(session: Session) -> int | None:
+    owner_id = session.execute(
+        text("SELECT id FROM entities WHERE profile_scope = 'owner' AND is_active IS TRUE ORDER BY id LIMIT 1")
+    ).scalar()
+    return int(owner_id) if owner_id is not None else None
+
+
 @memo("_resolve_sidebar_menu_settings_entity_id")
 def _resolve_sidebar_menu_settings_entity_id(session: Session) -> int | None:
     # Menus Default pertencem a entidade owner (1000); sem ela, cai na regra antiga.
-    owner_entity_id = session.execute(
-        text(
-            """
-            SELECT id
-            FROM entities
-            WHERE profile_scope = 'owner' AND is_active IS TRUE
-            ORDER BY id
-            LIMIT 1
-            """
-        )
-    ).scalar_one_or_none()
+    owner_entity_id = active_owner_entity_id_v1(session)
     if owner_entity_id is not None:
         return int(owner_entity_id)
 

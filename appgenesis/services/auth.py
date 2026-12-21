@@ -552,10 +552,8 @@ def is_admin_user(session: Session, user_id: int, login_email: str) -> bool:
     clean_email = (login_email or "").strip().lower()
     if settings.ADMIN_LOGIN_EMAIL and clean_email == settings.ADMIN_LOGIN_EMAIL:
         return True
-    system_type = session.execute(
-        select(User.system_type).where(User.id == user_id)
-    ).scalar_one_or_none()
-    return is_owner_system_v1(system_type)
+    from appgenesis.services.user_system_type import user_system_type_v1
+    return is_owner_system_v1(user_system_type_v1(session, user_id))
 
 
 def verify_login_password_v1(login_email: str, raw_password: str, stored_hash: str) -> bool:
