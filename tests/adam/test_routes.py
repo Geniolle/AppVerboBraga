@@ -53,6 +53,7 @@ def test_collaborator_options_are_entity_scoped(monkeypatch):
 
     monkeypatch.setattr(routes, "SessionLocal", lambda: nullcontext(Session()))
     monkeypatch.setattr(routes, "load_context", lambda *args: SimpleNamespace(entity_id=1001))
+    monkeypatch.setattr(routes, "diagnosis_member_ids", lambda session, ctx: None)
     monkeypatch.setattr(routes.service, "status", lambda *args: {
         "available": True, "capabilities": [{"fields": ["user"]}],
     })
@@ -87,6 +88,34 @@ def test_collaborator_options_require_a_permitted_user_action(monkeypatch):
     with pytest.raises(HTTPException) as caught:
         routes.adam_collaborators(None)
     assert caught.value.status_code == 403
+
+def test_leader_sees_only_led_teams_even_without_scope_param(monkeypatch):
+    import json
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    class Rows:
+        def all(self):
+            return [(17, "Ana Silva", 170), (19, "Bruno Costa", 190)]
+
+    class Session:
+        def execute(self, statement):
+            return Rows()
+
+    monkeypatch.setattr(routes, "SessionLocal", lambda: nullcontext(Session()))
+    monkeypatch.setattr(routes, "load_context", lambda *args: SimpleNamespace(entity_id=1001, admin=False))
+    monkeypatch.setattr(routes.service, "status", lambda *args: {
+        "available": True, "capabilities": [{"fields": ["user"]}],
+    })
+    monkeypatch.setattr(routes, "diagnosis_member_ids", lambda session, ctx: {190})
+    monkeypatch.setattr(routes, "list_member_departments",
+                        lambda session, *, entity_id, entity_member_id: [("Crianças", "Colaborador")])
+
+    response = routes.adam_collaborators(None)
+    assert json.loads(response.body) == {"collaborators": [{"id": "19", "label": "Bruno Costa (#19)"}]}
+    response = routes.adam_collaborators(None, scope="todos")
+    assert json.loads(response.body) == {"collaborators": [{"id": "19", "label": "Bruno Costa (#19)"}]}
+
 
 def test_unknown_commit_and_technical_error_are_structured(monkeypatch, caplog):
     import json
@@ -147,6 +176,7 @@ def test_collaborator_options_filter_by_department_when_asked(monkeypatch):
     })
     monkeypatch.setattr(routes, "list_member_departments",
                         lambda session, *, entity_id, entity_member_id: links[entity_member_id])
+    monkeypatch.setattr(routes, "diagnosis_member_ids", lambda session, ctx: None)
 
     response = routes.adam_collaborators(None, department="louvor")
     assert json.loads(response.body) == {"collaborators": [{"id": "17", "label": "Ana Silva (#17)"}]}
