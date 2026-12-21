@@ -405,6 +405,47 @@ def hidden_tab_keys_v1(
     return frozenset(hidden or ())
 
 
+@memo("administrativo_allowed_tabs_v1")
+def administrativo_allowed_tabs_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> frozenset[str] | None:
+    """Abas do Administrativo que o utilizador pode ver pelos perfis aplicaveis com Exibir.
+
+    Perfil com Cabecalho (aba) concreto mostra so essa aba (ex.: Adam). Perfil "Todos os cabecalhos",
+    funcao com todos os menus ou sem perfis aplicaveis: None = sem restricao (comportamento anterior).
+    """
+    if entity_id is None or user_id is None:
+        return None
+    system_type = user_system_type_v1(session, user_id)
+    all_menus, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
+    )
+    if all_menus or (not all_profiles and not profile_keys):
+        return None
+    entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
+    profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
+        session,
+        context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
+    )
+    allowed: set[str] = set()
+    applicable = False
+    for profile_row in profile_rows:
+        if profile_row.get("status") != "ativo":
+            continue
+        if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
+            continue
+        if ACTION_EXIBIR not in normalize_actions(profile_row.get("authorization_level")):
+            continue
+        if str(profile_row.get("menu_origin") or "").strip().lower() != "administrativo":
+            continue
+        applicable = True
+        tab = str(profile_row.get("tab_origin") or "").strip().lower().partition(":")[2]
+        if not tab or tab == "todos":
+            return None
+        allowed.add(tab)
+    if not applicable:
+        return None
+    return frozenset(allowed)
+
+
 def hide_process_tabs_v1(setting: dict[str, Any], hidden: frozenset[str]) -> None:
     """Retira do processo as abas ocultas; a lista completa fica em _objeto_full (telas administrativas)."""
     if not hidden:
