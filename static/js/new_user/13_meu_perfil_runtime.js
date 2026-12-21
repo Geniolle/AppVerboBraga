@@ -577,6 +577,7 @@ function applySubsequentToNewMultiplyHostsV1() {
     host.style.order = "300";
     host.dataset.profileSectionPane = rule.headerKey || "";
     host.dataset.profileMultiplyFieldKeys = rule.repeatedFieldKeys.join(" ");
+    host.dataset.profileMultiplyColumnRulesV1 = "1";
 
     let payloadInput = host.querySelector("input[name='process_quantity_payload__" + rule.key + "']");
     if (!payloadInput) {
@@ -622,6 +623,7 @@ function applySubsequentToNewMultiplyHostsV1() {
           const fieldMeta = fieldMetaMap.get(fieldKey) || { key: fieldKey, label: fieldKey, fieldType: "text", listOptionItems: [], listOptions: [] };
           const cellEl = document.createElement("div");
           cellEl.className = "dynamic-process-row-cell-v1";
+          cellEl.dataset.profileMultiplyCellKey = fieldKey;
           const labelEl = document.createElement("span");
           labelEl.className = "dynamic-process-row-cell-label-v1";
           labelEl.textContent = fieldMeta.label;
@@ -656,7 +658,10 @@ function applySubsequentToNewMultiplyHostsV1() {
     }
 
     renderDepartmentRowsV1();
-    form.addEventListener("reset", () => window.setTimeout(renderDepartmentRowsV1, 0));
+    form.addEventListener("reset", () => window.setTimeout(() => {
+      renderDepartmentRowsV1();
+      applySubsequentToNewMultiplyHostsV1();
+    }, 0));
   }
 
   function setupMeuPerfilQuantityRulesV1() {
@@ -852,6 +857,9 @@ function applySubsequentToNewMultiplyHostsV1() {
     host.dataset.profileQuantityReadonlyRuleKey = rule.key;
     host.dataset.profileSectionPane = rule.headerKey || "";
     host.dataset.profileMultiplyFieldKeys = rule.repeatedFieldKeys.join(" ");
+    if (rule.readOnlySource) {
+      host.dataset.profileMultiplyColumnRulesV1 = "1";
+    }
     // O bloco e recriado a cada render: mantem o estado "oculto por campo subsequente".
     if (subsequentHiddenRuleKeys && subsequentHiddenRuleKeys.has(rule.key)) {
       host.dataset.profileSubsequentHiddenV1 = "1";
@@ -875,6 +883,7 @@ function applySubsequentToNewMultiplyHostsV1() {
       rowFieldMetas.forEach((entry) => {
         const cellEl = document.createElement("div");
         cellEl.className = "dynamic-process-row-cell-v1";
+        cellEl.dataset.profileMultiplyCellKey = entry.fieldKey;
 
         const labelEl = document.createElement("span");
         labelEl.className = "dynamic-process-row-cell-label-v1";

@@ -492,9 +492,16 @@
     });
 
     // Bloco Multiplicar (leitura e edicao) que repete este campo: segue a mesma regra que um campo simples.
+    // Bloco de departamentos: so o 1.o campo esconde o bloco; os outros escondem a coluna (bloco 4b).
     document.querySelectorAll(
       "#perfil-pessoal-card [data-profile-multiply-field-keys~='" + cleanKey + "']"
     ).forEach((element) => {
+      if (
+        element.dataset.profileMultiplyColumnRulesV1 === "1"
+        && element.dataset.profileMultiplyFieldKeys.split(" ")[0] !== cleanKey
+      ) {
+        return;
+      }
       if (!wrappers.includes(element)) {
         wrappers.push(element);
       }
@@ -555,6 +562,46 @@
         control.disabled = false;
         delete control.dataset.profileSubsequentDisabledV1;
       }
+    });
+  }
+
+  //###################################################################################
+  // (4b) BLOCO DE DEPARTAMENTOS: OCULTAR SO A COLUNA DO CAMPO
+  //###################################################################################
+
+  function applyMultiplyColumnVisibilityV1(hiddenTargets) {
+    document.querySelectorAll(
+      "#perfil-pessoal-card [data-profile-multiply-column-rules-v1='1']"
+    ).forEach((host) => {
+      // Bloco todo oculto: as colunas acertam-se quando ele voltar a aparecer.
+      if (host.dataset.profileSubsequentHiddenV1 === "1") {
+        return;
+      }
+
+      const rows = new Set();
+
+      host.querySelectorAll("[data-profile-multiply-cell-key]").forEach((cell) => {
+        const shouldHide = hiddenTargets.has(normalizeSubsequentKeyV1(cell.dataset.profileMultiplyCellKey));
+
+        cell.hidden = shouldHide;
+        // O CSS da celula usa display: flex, que ganha ao atributo hidden.
+        cell.style.display = shouldHide ? "none" : "";
+        cell.querySelectorAll("input, select, textarea, button").forEach((control) => {
+          if (shouldHide && !control.disabled) {
+            control.dataset.profileMultiplyColumnDisabledV1 = "1";
+            control.disabled = true;
+          } else if (!shouldHide && control.dataset.profileMultiplyColumnDisabledV1 === "1") {
+            control.disabled = false;
+            delete control.dataset.profileMultiplyColumnDisabledV1;
+          }
+        });
+        rows.add(cell.parentElement);
+      });
+
+      rows.forEach((row) => {
+        const visibleCount = row.querySelectorAll("[data-profile-multiply-cell-key]:not([hidden])").length;
+        row.style.gridTemplateColumns = "repeat(" + Math.max(visibleCount, 1) + ", minmax(0, 1fr))";
+      });
     });
   }
 
@@ -664,6 +711,8 @@
         }
       });
     });
+
+    applyMultiplyColumnVisibilityV1(hiddenTargets);
   }
 
   // 13_meu_perfil_runtime.js chama ao criar os blocos Multiplicar: nascem ja com a regra aplicada (sem frame visivel).

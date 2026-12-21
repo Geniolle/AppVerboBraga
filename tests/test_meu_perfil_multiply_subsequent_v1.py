@@ -40,7 +40,23 @@ def test_new_multiply_hosts_apply_subsequent_rules_immediately() -> None:
     runtime_text = (JS_DIR / "13_meu_perfil_runtime.js").read_text(encoding="utf-8")
     sections_text = (JS_DIR / "15_meu_perfil_sections.js").read_text(encoding="utf-8")
 
-    # Sem frame com o bloco visivel: leitura e edicao aplicam a regra logo apos criar o bloco.
+    # Sem frame com o bloco visivel: leitura, edicao e Cancelar (bloco de departamentos) aplicam a regra logo apos criar o bloco.
     assert "window.applyMeuPerfilSubsequentVisibilityV1 = applyMeuPerfilSubsequentVisibilityV1;" in sections_text
-    assert runtime_text.count("applySubsequentToNewMultiplyHostsV1();") == 2
+    assert runtime_text.count("applySubsequentToNewMultiplyHostsV1();") == 3
 
+
+
+####################################################################################
+# (2) BLOCO DE DEPARTAMENTOS: UM CAMPO OCULTO ESCONDE SO A SUA COLUNA
+####################################################################################
+
+def test_department_block_hides_only_the_column_of_a_hidden_field() -> None:
+    runtime_text = (JS_DIR / "13_meu_perfil_runtime.js").read_text(encoding="utf-8")
+    sections_text = (JS_DIR / "15_meu_perfil_sections.js").read_text(encoding="utf-8")
+
+    # Leitura e edicao marcam o bloco e as celulas.
+    assert runtime_text.count('host.dataset.profileMultiplyColumnRulesV1 = "1";') == 2
+    assert runtime_text.count("cellEl.dataset.profileMultiplyCellKey = ") == 2
+    # So o 1.o campo do bloco esconde o bloco inteiro; os outros passam pela funcao das colunas.
+    assert 'element.dataset.profileMultiplyFieldKeys.split(" ")[0] !== cleanKey' in sections_text
+    assert "applyMultiplyColumnVisibilityV1(hiddenTargets);" in sections_text
