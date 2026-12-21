@@ -1,14 +1,602 @@
 [
-  {"frase": "Crie um departamento Música.", "capacidade": "department.create"},
-  {"frase": "Elimine o departamento Crianças.", "capacidade": "department.delete"},
-  {"frase": "Quero criar um departamento", "capacidade": "department.create"},
-  {"frase": "Altere a descrição do departamento Louvor", "capacidade": "department.update_description"},
-  {"frase": "Ative o departamento Crianças", "capacidade": "department.set_status"},
-  {"frase": "Liste os menus disponíveis", "capacidade": "menu.list"},
-  {"frase": "Quais sessões eu tenho?", "capacidade": "session.list"},
-  {"frase": "Liste os perfis de autorização", "capacidade": "profile.list"},
-  {"frase": "Verifique o meu menu", "capacidade": "menu.check_visibility"},
-  {"frase": "Como funciona o Adam?", "capacidade": "knowledge.explain"},
-  {"frase": "Liste as minhas requests", "capacidade": "transport.list"},
-  {"frase": "Explode o servidor", "capacidade": null}
+  {
+    "frase": "Como funciona o Adam?",
+    "capacidade": "knowledge.explain"
+  },
+  {
+    "frase": "Preciso de ajuda",
+    "capacidade": "knowledge.explain"
+  },
+  {
+    "frase": "Como funciona isto?",
+    "capacidade": "knowledge.explain"
+  },
+  {
+    "frase": "ajuda",
+    "capacidade": "knowledge.explain"
+  },
+  {
+    "frase": "Como funciona o sistema de perfis?",
+    "capacidade": "knowledge.explain"
+  },
+  {
+    "frase": "Listar departamentos",
+    "capacidade": "department.list"
+  },
+  {
+    "frase": "Quais departamentos existem?",
+    "capacidade": "department.list"
+  },
+  {
+    "frase": "Liste os departamentos",
+    "capacidade": "department.list"
+  },
+  {
+    "frase": "Quais são os departamentos?",
+    "capacidade": "department.list"
+  },
+  {
+    "frase": "listar departamentos",
+    "capacidade": "department.list"
+  },
+  {
+    "frase": "Exibir departamento Crianças",
+    "capacidade": "department.diagnose"
+  },
+  {
+    "frase": "Mostre o departamento Louvor",
+    "capacidade": "department.diagnose"
+  },
+  {
+    "frase": "Verifique o departamento Diaconato",
+    "capacidade": "department.diagnose"
+  },
+  {
+    "frase": "Diagnostique o departamento Crianças",
+    "capacidade": "department.diagnose"
+  },
+  {
+    "frase": "mostrar departamento Jovens",
+    "capacidade": "department.diagnose"
+  },
+  {
+    "frase": "Exibir vínculos do departamento Crianças",
+    "capacidade": "department.memberships"
+  },
+  {
+    "frase": "Mostre os vínculos do Louvor",
+    "capacidade": "department.memberships"
+  },
+  {
+    "frase": "exibir vinculos",
+    "capacidade": "department.memberships"
+  },
+  {
+    "frase": "Listar cargos",
+    "capacidade": "role.list"
+  },
+  {
+    "frase": "Quais cargos existem?",
+    "capacidade": "role.list"
+  },
+  {
+    "frase": "Liste os cargos",
+    "capacidade": "role.list"
+  },
+  {
+    "frase": "Diagnostique o cargo Líder",
+    "capacidade": "role.diagnose"
+  },
+  {
+    "frase": "Verifique o cargo Colaborador",
+    "capacidade": "role.diagnose"
+  },
+  {
+    "frase": "Mostre o cargo Líder",
+    "capacidade": "role.diagnose"
+  },
+  {
+    "frase": "Diagnostique o colaborador Ana Silva",
+    "capacidade": "user.diagnose"
+  },
+  {
+    "frase": "Verifique o utilizador 17",
+    "capacidade": "user.diagnose"
+  },
+  {
+    "frase": "Mostre o colaborador #17",
+    "capacidade": "user.diagnose"
+  },
+  {
+    "frase": "Quais autorizações existem?",
+    "capacidade": "authorization.list"
+  },
+  {
+    "frase": "Liste as autorizações",
+    "capacidade": "authorization.list"
+  },
+  {
+    "frase": "Diagnostique o acesso da Ana Silva",
+    "capacidade": "authorization.diagnose"
+  },
+  {
+    "frase": "A Ana não consegue ver o Reporte Infantil",
+    "capacidade": "authorization.diagnose"
+  },
+  {
+    "frase": "Porque é que não consigo ver o menu?",
+    "capacidade": "authorization.diagnose"
+  },
+  {
+    "frase": "Liste os menus",
+    "capacidade": "menu.list"
+  },
+  {
+    "frase": "Quais menus eu tenho?",
+    "capacidade": "menu.list"
+  },
+  {
+    "frase": "listar menus",
+    "capacidade": "menu.list"
+  },
+  {
+    "frase": "Liste as minhas sessões",
+    "capacidade": "session.list"
+  },
+  {
+    "frase": "Quais sessões estão abertas?",
+    "capacidade": "session.list"
+  },
+  {
+    "frase": "listar sessoes",
+    "capacidade": "session.list"
+  },
+  {
+    "frase": "Diagnostique o módulo Tesouraria",
+    "capacidade": "module.diagnose"
+  },
+  {
+    "frase": "O módulo Tesouraria está indisponível",
+    "capacidade": "module.diagnose"
+  },
+  {
+    "frase": "Crie um menu chamado Escalas",
+    "capacidade": "menu.create"
+  },
+  {
+    "frase": "Criar menu Eventos",
+    "capacidade": "menu.create"
+  },
+  {
+    "frase": "Crie uma pasta Eventos",
+    "capacidade": "menu.create"
+  },
+  {
+    "frase": "Crie um campo de texto Observações",
+    "capacidade": "field.create_text"
+  },
+  {
+    "frase": "Adicione um campo de texto Nota",
+    "capacidade": "field.create_text"
+  },
+  {
+    "frase": "Crie uma condição de só leitura",
+    "capacidade": "condition.create_readonly"
+  },
+  {
+    "frase": "Crie uma lista manual Salas",
+    "capacidade": "list.create_manual"
+  },
+  {
+    "frase": "Nova lista manual Cores",
+    "capacidade": null
+  },
+  {
+    "frase": "Adicione a opção Sala 3 à lista Salas",
+    "capacidade": "list.add_option"
+  },
+  {
+    "frase": "Acrescente uma opção à lista Salas",
+    "capacidade": "list.add_option"
+  },
+  {
+    "frase": "Diagnostique a lista Salas",
+    "capacidade": "list.diagnose"
+  },
+  {
+    "frase": "Verifique a opção Sala 3 da lista",
+    "capacidade": "list.diagnose"
+  },
+  {
+    "frase": "Verifique o meu menu",
+    "capacidade": "menu.check_visibility"
+  },
+  {
+    "frase": "Verifique o menu Reporte Infantil",
+    "capacidade": "menu.check_visibility"
+  },
+  {
+    "frase": "Liste as funções",
+    "capacidade": "function.list"
+  },
+  {
+    "frase": "Quais funções existem?",
+    "capacidade": "function.list"
+  },
+  {
+    "frase": "listar funcoes",
+    "capacidade": "function.list"
+  },
+  {
+    "frase": "Diagnostique o campo Sala no registo 16/12",
+    "capacidade": "field.diagnose_record"
+  },
+  {
+    "frase": "Verifique o campo Responsável neste registo",
+    "capacidade": "field.diagnose_record"
+  },
+  {
+    "frase": "Diagnostique o campo Data",
+    "capacidade": "field.diagnose"
+  },
+  {
+    "frase": "Verifique o campo Resumo",
+    "capacidade": "field.diagnose"
+  },
+  {
+    "frase": "Diagnostique o processo Reporte Infantil",
+    "capacidade": "process.diagnose"
+  },
+  {
+    "frase": "Verifique o processo Escalas",
+    "capacidade": "process.diagnose"
+  },
+  {
+    "frase": "Liste as minhas requests",
+    "capacidade": "transport.list"
+  },
+  {
+    "frase": "Quais são as minhas requests?",
+    "capacidade": "transport.list"
+  },
+  {
+    "frase": "Crie uma request",
+    "capacidade": "transport.create"
+  },
+  {
+    "frase": "Nova request para o Louvor",
+    "capacidade": null
+  },
+  {
+    "frase": "Crie uma nova request",
+    "capacidade": "transport.create"
+  },
+  {
+    "frase": "Selecione a request 12",
+    "capacidade": "transport.select"
+  },
+  {
+    "frase": "Escolha a request 12",
+    "capacidade": "transport.select"
+  },
+  {
+    "frase": "Verifique as configurações",
+    "capacidade": "configuration.check"
+  },
+  {
+    "frase": "Faça a monitorização preventiva",
+    "capacidade": "configuration.check"
+  },
+  {
+    "frase": "Ative o departamento Crianças",
+    "capacidade": "department.set_status"
+  },
+  {
+    "frase": "Inative o departamento Louvor",
+    "capacidade": "department.set_status"
+  },
+  {
+    "frase": "Altere o estado do departamento Jovens",
+    "capacidade": "department.set_status"
+  },
+  {
+    "frase": "Altere a descrição do departamento Louvor",
+    "capacidade": "department.update_description"
+  },
+  {
+    "frase": "Atualize a descrição do departamento Crianças",
+    "capacidade": "department.update_description"
+  },
+  {
+    "frase": "Liste os perfis",
+    "capacidade": "profile.list"
+  },
+  {
+    "frase": "Quais perfis de autorização existem?",
+    "capacidade": "profile.list"
+  },
+  {
+    "frase": "listar perfis",
+    "capacidade": "profile.list"
+  },
+  {
+    "frase": "Diagnostique o perfil adam_lider",
+    "capacidade": "profile.diagnose"
+  },
+  {
+    "frase": "Verifique o perfil de Líder",
+    "capacidade": "profile.diagnose"
+  },
+  {
+    "frase": "Inative o perfil adam_lider",
+    "capacidade": "profile.set_status"
+  },
+  {
+    "frase": "Altere o estado do perfil Líder",
+    "capacidade": "profile.set_status"
+  },
+  {
+    "frase": "Crie um perfil de consulta",
+    "capacidade": "profile.create"
+  },
+  {
+    "frase": "Crie um perfil novo",
+    "capacidade": "profile.create"
+  },
+  {
+    "frase": "Crie um departamento Música",
+    "capacidade": "department.create"
+  },
+  {
+    "frase": "Crie um departamento chamado Jovens",
+    "capacidade": "department.create"
+  },
+  {
+    "frase": "Quero criar um departamento",
+    "capacidade": "department.create"
+  },
+  {
+    "frase": "Elimine o departamento Crianças",
+    "capacidade": "department.delete"
+  },
+  {
+    "frase": "Apague o departamento Jovens",
+    "capacidade": "department.delete"
+  },
+  {
+    "frase": "Quero eliminar o departamento Louvor",
+    "capacidade": "department.delete"
+  },
+  {
+    "frase": "Crie um colaborador novo",
+    "capacidade": "user.create"
+  },
+  {
+    "frase": "Crie um utilizador chamado Pedro",
+    "capacidade": "user.create"
+  },
+  {
+    "frase": "Retire o vínculo da Ana ao Louvor",
+    "capacidade": "user.remove_department"
+  },
+  {
+    "frase": "Vincule a Ana ao departamento Crianças",
+    "capacidade": "user.assign_department"
+  },
+  {
+    "frase": "Associe o colaborador Pedro ao departamento Louvor",
+    "capacidade": "user.assign_department"
+  },
+  {
+    "frase": "Alterar o estado da função Líder",
+    "capacidade": "function.set_status"
+  },
+  {
+    "frase": "Ative a função Líder de Crianças",
+    "capacidade": "function.set_status"
+  },
+  {
+    "frase": "Retire a associação automática da função",
+    "capacidade": "function.clear_binding"
+  },
+  {
+    "frase": "Remova a regra de vínculo da função",
+    "capacidade": "function.clear_binding"
+  },
+  {
+    "frase": "Associe a função Líder ao departamento Crianças",
+    "capacidade": "function.bind_department_role"
+  },
+  {
+    "frase": "Associe a função ao departamento",
+    "capacidade": "function.bind_department_role"
+  },
+  {
+    "frase": "Retire o perfil da função Líder",
+    "capacidade": "function.remove_profile"
+  },
+  {
+    "frase": "Remova o perfil da função Líder",
+    "capacidade": "function.remove_profile"
+  },
+  {
+    "frase": "Retire a função do utilizador Ana",
+    "capacidade": "function.remove_user"
+  },
+  {
+    "frase": "Remova a função do utilizador Pedro",
+    "capacidade": "function.remove_user"
+  },
+  {
+    "frase": "Atribua a função Líder ao utilizador Ana",
+    "capacidade": "function.assign_user"
+  },
+  {
+    "frase": "Associe a função Líder ao utilizador Pedro",
+    "capacidade": "function.assign_user"
+  },
+  {
+    "frase": "Associe o perfil adam_lider à função Líder",
+    "capacidade": "function.assign_profile"
+  },
+  {
+    "frase": "Atribua o perfil à função Líder",
+    "capacidade": "function.assign_profile"
+  },
+  {
+    "frase": "Crie uma função nova",
+    "capacidade": "function.create"
+  },
+  {
+    "frase": "Crie uma função Líder de Crianças",
+    "capacidade": "function.create"
+  },
+  {
+    "frase": "Liste as requests da minha entidade",
+    "capacidade": "transport.list"
+  },
+  {
+    "frase": "listar minhas requests",
+    "capacidade": "transport.list"
+  },
+  {
+    "frase": "crie um departamento musica",
+    "capacidade": "department.create"
+  },
+  {
+    "frase": "elimine o departamento criancas",
+    "capacidade": "department.delete"
+  },
+  {
+    "frase": "liste os departamentos",
+    "capacidade": "department.list"
+  },
+  {
+    "frase": "Diagnostique o colaborador Ana Silva",
+    "capacidade": "user.diagnose"
+  },
+  {
+    "frase": "Qual é a previsão do tempo?",
+    "capacidade": null
+  },
+  {
+    "frase": "Explode o servidor",
+    "capacidade": null
+  },
+  {
+    "frase": "Conte uma piada",
+    "capacidade": null
+  },
+  {
+    "frase": "Quanto custa o plano?",
+    "capacidade": null
+  },
+  {
+    "frase": "Mostre o departamento",
+    "capacidade": "department.diagnose"
+  },
+  {
+    "frase": "Crie",
+    "capacidade": null
+  },
+  {
+    "frase": "Elimine",
+    "capacidade": null
+  },
+  {
+    "frase": "departamento Música",
+    "capacidade": null
+  },
+  {
+    "frase": "Ana Silva",
+    "capacidade": null
+  },
+  {
+    "frase": "Crianças",
+    "capacidade": null
+  },
+  {
+    "frase": "Atualize o departamento",
+    "capacidade": null
+  },
+  {
+    "frase": "Vincule o colaborador",
+    "capacidade": "user.assign_department"
+  },
+  {
+    "frase": "Ative a função",
+    "capacidade": "function.set_status"
+  },
+  {
+    "frase": "Altere o perfil",
+    "capacidade": null
+  },
+  {
+    "frase": "Retire a função",
+    "capacidade": null
+  },
+  {
+    "frase": "Quero mudar uma coisa",
+    "capacidade": null
+  },
+  {
+    "frase": "Faz isso",
+    "capacidade": null
+  },
+  {
+    "frase": "Sim",
+    "capacidade": null
+  },
+  {
+    "frase": "Não",
+    "capacidade": null
+  },
+  {
+    "frase": "Pode ser",
+    "capacidade": null
+  },
+  {
+    "frase": "Mostre as funções do Louvor",
+    "capacidade": "function.list"
+  },
+  {
+    "frase": "Quais são os cargos disponíveis?",
+    "capacidade": "role.list"
+  },
+  {
+    "frase": "Verifique a configuração de menus",
+    "capacidade": "configuration.check"
+  },
+  {
+    "frase": "Diagnostique a função Líder",
+    "capacidade": null
+  },
+  {
+    "frase": "Liste os departamentos ativos",
+    "capacidade": "department.list"
+  },
+  {
+    "frase": "Exiba os vínculos da Ana",
+    "capacidade": "department.memberships"
+  },
+  {
+    "frase": "Quero criar uma função de líder",
+    "capacidade": "function.create"
+  },
+  {
+    "frase": "Preciso de ver as sessões",
+    "capacidade": "session.list"
+  },
+  {
+    "frase": "Mostre as autorizações do perfil",
+    "capacidade": "authorization.list"
+  },
+  {
+    "frase": "Crie uma nova lista manual",
+    "capacidade": "list.create_manual"
+  },
+  {
+    "frase": "Elimine a função Líder",
+    "capacidade": null
+  }
 ]

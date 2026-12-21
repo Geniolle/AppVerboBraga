@@ -20,14 +20,14 @@ CAPABILITIES = (
     Capability("knowledge.explain", "Consultar ajuda funcional", ("ajuda", "como funciona", "consultar ajuda"), "", inputs=("topic",)),
     Capability("department.list", "Listar departamentos", ("listar departamentos", "quais departamentos"), "sessoes"),
     Capability("department.diagnose", "Exibir departamento", ("exibir departamento", "mostrar departamento", "dados do departamento", "diagnosticar departamento", "departamento nao aparece", "verificar departamento"), "sessoes", inputs=("department",)),
-    Capability("department.memberships", "Exibir vínculos do departamento", ("exibir vinculo", "exibir vinculos", "vinculos do departamento", "quem esta no departamento", "membros do departamento"), "sessoes", inputs=("department",)),
+    Capability("department.memberships", "Exibir vínculos do departamento", ("exibir vinculo", "exibir vinculos", "exibir vinculos departamento", "mostrar vinculos", "vinculos do departamento", "quem esta no departamento", "membros do departamento"), "sessoes", inputs=("department",)),
     Capability("role.list", "Listar cargos", ("listar cargos", "cargo nao esta disponivel", "quais cargos"), "sessoes"),
-    Capability("role.diagnose", "Diagnosticar cargo", ("diagnosticar cargo", "verificar cargo", "nao consigo selecionar um cargo", "cargo nao aparece"), "sessoes", inputs=("role",)),
-    Capability("user.diagnose", "Diagnosticar colaborador", ("diagnosticar colaborador", "verificar utilizador", "colaborador nao aparece", "nao aparece nas escalas"), "administrativo", inputs=("user",)),
-    Capability("authorization.list", "Consultar autorizações do utilizador", ("que autorizacoes", "listar autorizacoes", "autorizacoes deste utilizador"), "administrativo", inputs=("user",)),
-    Capability("authorization.diagnose", "Diagnosticar acesso", ("diagnosticar acesso", "nao consegue ver", "nao aparece o menu", "verificar acesso", "nao consegue eliminar", "nao consegue alterar", "nao consegue editar", "nao consegue criar", "porque nao consegue", "por que nao consegue", "nao pode eliminar", "nao pode alterar"), "", inputs=("user", "menu")),
+    Capability("role.diagnose", "Diagnosticar cargo", ("diagnosticar cargo", "verificar cargo", "mostrar cargo", "exibir cargo", "nao consigo selecionar um cargo", "cargo nao aparece"), "sessoes", inputs=("role",)),
+    Capability("user.diagnose", "Diagnosticar colaborador", ("diagnosticar colaborador", "verificar utilizador", "mostrar colaborador", "exibir colaborador", "colaborador nao aparece", "nao aparece nas escalas"), "administrativo", inputs=("user",)),
+    Capability("authorization.list", "Consultar autorizações do utilizador", ("que autorizacoes", "quais autorizacoes", "listar autorizacoes", "mostrar autorizacoes", "autorizacoes deste utilizador"), "administrativo", inputs=("user",)),
+    Capability("authorization.diagnose", "Diagnosticar acesso", ("diagnosticar acesso", "nao consegue ver", "nao consigo ver", "porque nao consigo ver", "nao aparece o menu", "verificar acesso", "nao consegue eliminar", "nao consegue alterar", "nao consegue editar", "nao consegue criar", "porque nao consegue", "por que nao consegue", "nao pode eliminar", "nao pode alterar"), "", inputs=("user", "menu")),
     Capability("menu.list", "Listar menus disponíveis", ("listar menus", "quais menus"), ""),
-    Capability("session.list", "Listar sessões disponíveis", ("listar sessoes", "quais sessoes"), ""),
+    Capability("session.list", "Listar sessões disponíveis", ("listar sessoes", "quais sessoes", "minhas sessoes", "ver sessoes", "mostrar sessoes"), ""),
     Capability("module.diagnose", "Diagnosticar módulo", ("diagnosticar modulo", "modulo indisponivel", "verificar modulo"), "administrativo", inputs=("module",)),
     Capability("menu.create", "Criar menu de âmbito Owner", ("criar menu", "criar pasta", "novo menu"), "sessoes", "criar", ("name",), True),
     Capability("field.create_text", "Criar campo de texto opcional", ("criar campo de texto", "adicionar campo de texto"), "sessoes", "editar", ("menu", "name"), True),
@@ -36,16 +36,16 @@ CAPABILITIES = (
     Capability("list.add_option", "Adicionar opção a lista manual", ("adicionar opcao a lista", "acrescentar opcao a lista"), "sessoes", "editar", ("menu", "list", "value"), True),
     Capability("list.diagnose", "Verificar opção de lista", ("diagnosticar lista", "verificar opcao de lista", "opcao nao aparece"), "sessoes", inputs=("menu","field","value")),
     Capability("menu.check_visibility", "Verificar o meu menu", ("verificar menu", "meu menu", "nao vejo o menu"), "", inputs=("menu",)),
-    Capability("function.list", "Listar funções", ("listar funcoes", "quais funcoes"), "administrativo"),
-    Capability("field.diagnose_record", "Diagnosticar campo num registo", ("diagnosticar campo num registo", "verificar campo no registo"), "", inputs=("menu", "record", "field")),
+    Capability("function.list", "Listar funções", ("listar funcoes", "quais funcoes", "mostrar funcoes", "exibir funcoes"), "administrativo"),
+    Capability("field.diagnose_record", "Diagnosticar campo num registo", ("diagnosticar campo num registo", "verificar campo no registo", "diagnosticar campo registo", "verificar campo registo"), "", inputs=("menu", "record", "field")),
     Capability("field.diagnose", "Diagnosticar campo", ("diagnosticar campo", "verificar campo", "porque nao aparece este campo"), "sessoes", inputs=("menu", "field")),
     Capability("process.diagnose", "Consultar processo", ("diagnosticar processo", "verificar processo", "campos do processo"), "sessoes", inputs=("menu",)),
-    Capability("transport.list", "Consultar requests próprias", ("listar requests", "listar minhas requests", "consultar transportes"), "administrativo"),
+    Capability("transport.list", "Consultar requests próprias", ("listar requests", "listar minhas requests", "quais requests", "minhas requests", "consultar transportes"), "administrativo"),
     Capability("transport.create", "Criar request de configuração", ("criar request", "nova request"), "administrativo", "criar", ("description",), True),
     Capability("transport.select", "Selecionar request de configuração", ("selecionar request", "escolher request"), "administrativo", "editar", ("request",), True),
-    Capability("configuration.check", "Verificar configurações", ("verificar configuracoes", "monitorizacao preventiva", "alertas"), "administrativo"),
+    Capability("configuration.check", "Verificar configurações", ("verificar configuracoes", "verificar configuracao", "monitorizacao preventiva", "alertas"), "administrativo"),
     Capability("department.set_status", "Alterar estado do departamento", ("alterar estado do departamento", "ativar departamento", "inativar departamento"), "sessoes", "editar", ("department","status"), True),
-    Capability("department.update_description", "Alterar descrição do departamento", ("alterar descricao do departamento", "atualizar descricao do departamento", "atualizar departamento"), "sessoes", "editar", ("department", "description"), True),
+    Capability("department.update_description", "Alterar descrição do departamento", ("alterar descricao do departamento", "atualizar descricao do departamento"), "sessoes", "editar", ("department", "description"), True),
     Capability("profile.list", "Listar perfis de autorização", ("listar perfis", "quais perfis"), "administrativo"),
     Capability("profile.diagnose", "Diagnosticar perfil", ("diagnosticar perfil", "verificar perfil"), "administrativo", inputs=("profile",)),
     Capability("profile.set_status", "Alterar estado de perfil local", ("alterar estado do perfil", "inativar perfil", "ativar perfil"), "administrativo", "editar", ("profile","status"), True),
@@ -89,11 +89,13 @@ VERB_FORMS = {
     "vincule": "vincular", "vincula": "vincular",
     "ative": "ativar", "inative": "inativar",
     "remova": "remover", "retire": "retirar", "atribua": "atribuir",
+    "adicione": "adicionar", "acrescente": "acrescentar", "associe": "associar",
+    "selecione": "selecionar", "escolha": "escolher", "exiba": "exibir", "atualize": "atualizar",
 }
 
 
 # Artigos e preposições não mudam a ação: "elimine o departamento" = "eliminar departamento".
-STOP_TOKENS = frozenset({"o", "a", "os", "as", "um", "uma", "uns", "umas", "de", "do", "da", "dos", "das", "eu", "me"})
+STOP_TOKENS = frozenset({"o", "a", "os", "as", "um", "uma", "uns", "umas", "de", "do", "da", "dos", "das", "eu", "me", "no", "na", "nos", "nas", "num", "numa", "neste", "nesta", "em"})
 
 
 def _canonical(text: str) -> str:
@@ -105,3 +107,36 @@ def identify(message: str) -> list[Capability]:
     return [item for item in CAPABILITIES if any(
         f" {_canonical(normalize(phrase))} " in text for phrase in item.phrases
     )]
+
+
+# Verbos que autorizam uma escrita (E4, plano §8.2 passos 7-8): sem eles nunca se escolhe uma escrita.
+WRITE_VERBS = frozenset({
+    "criar", "eliminar", "apagar", "alterar", "editar", "ativar", "inativar", "vincular", "desvincular",
+    "retirar", "remover", "atribuir", "associar", "adicionar", "acrescentar", "selecionar", "escolher",
+    "atualizar",
+})
+MAX_OPTIONS = 3
+
+
+def interpret(message: str) -> tuple[Capability | None, list[Capability]]:
+    """Devolve (capacidade escolhida ou None, opções até três). Nunca escolhe escrita sem verbo de ação."""
+    words = set(_canonical(normalize(message)).split())
+    ranked = []
+    for item in CAPABILITIES:
+        best = 0
+        for phrase in item.phrases:
+            tokens = set(_canonical(normalize(phrase)).split())
+            if tokens and tokens <= words:
+                best = max(best, len(tokens))
+        if best:
+            ranked.append((best, item))
+    if not ranked:
+        return None, []
+    ranked.sort(key=lambda pair: -pair[0])
+    top = ranked[0][0]
+    leaders = [item for score, item in ranked if score == top]
+    if len(leaders) == 1:
+        item = leaders[0]
+        if not item.writes or words & WRITE_VERBS:
+            return item, [item]
+    return None, [item for _, item in ranked][:MAX_OPTIONS]
