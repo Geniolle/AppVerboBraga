@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import unicodedata
 from typing import Any
 
@@ -29,6 +31,7 @@ def sort_menu_rows_az_v1(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     )
 
 
+@memo("_entity_id_for_number_v1")
 def _entity_id_for_number_v1(session: Any, entity_number: Any) -> int | None:
     from sqlalchemy import text
 
