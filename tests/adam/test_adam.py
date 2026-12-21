@@ -353,7 +353,6 @@ def test_menu_and_session_inventory_uses_authorized_menus(actor, monkeypatch):
 def test_authorization_diagnosis_proves_absence_of_grant(actor, monkeypatch):
     from appgenesis.domains.adam import diagnostics as diag
     menu={"key":"report","label":"Reporte","config":{}}
-    monkeypatch.setattr(diag,"record_scope_for_menu_v1",lambda *a,**k:"todos")
     monkeypatch.setattr(diag,"_user",lambda *a:((2,"target@example.invalid","active",19,"Pessoa",{},81,"default",
                                                "target@example.invalid","active",True),None))
     monkeypatch.setattr(diag,"_menu",lambda *a:(menu,None))
@@ -379,7 +378,6 @@ def test_authorization_diagnosis_proves_absence_of_grant(actor, monkeypatch):
 def _leader_diagnosis_setup(monkeypatch, *, full_scope, led, target_departments):
     from appgenesis.domains.adam import diagnostics as diag
     menu={"key":"report","label":"Reporte","config":{}}
-    monkeypatch.setattr(diag,"record_scope_for_menu_v1",lambda *a,**k:"todos" if full_scope else "proprio")
     monkeypatch.setattr(diag,"_actor_member_id",lambda *a:3)
     monkeypatch.setattr(diag,"led_department_ids",lambda *a,**k:set(led))
     monkeypatch.setattr(diag,"_member_department_ids",lambda *a:set(target_departments))
@@ -423,7 +421,6 @@ def test_diagnosis_message_names_missing_actions(actor, monkeypatch):
 
 def test_collaborator_list_for_diagnosis_is_limited_to_led_departments(monkeypatch):
     from appgenesis.domains.adam import diagnostics as diag
-    monkeypatch.setattr(diag, "record_scope_for_menu_v1", lambda *a, **k: "proprio")
     monkeypatch.setattr(diag, "_actor_member_id", lambda *a: 3)
     monkeypatch.setattr(diag, "led_department_ids", lambda *a, **k: {5})
 
@@ -437,8 +434,8 @@ def test_collaborator_list_for_diagnosis_is_limited_to_led_departments(monkeypat
     from appgenesis.domains.adam import context
     leader = context.Context(7, 10, "lider@example.invalid", set(), False, False, {"enabled": True})
     assert diag.diagnosis_member_ids(FakeSession(), leader) == {11, 12}
-    monkeypatch.setattr(diag, "record_scope_for_menu_v1", lambda *a, **k: "todos")
-    assert diag.diagnosis_member_ids(FakeSession(), leader) is None
+    admin = context.Context(7, 10, "admin@example.invalid", set(), True, False, {"enabled": True})
+    assert diag.diagnosis_member_ids(FakeSession(), admin) is None
 
 
 def test_non_leader_non_admin_cannot_diagnose_others(actor, monkeypatch):
