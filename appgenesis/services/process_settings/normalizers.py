@@ -792,6 +792,7 @@ def _build_admin_subprocess_sidebar_metadata(menu_key: str) -> dict[str, Any]:
     }
 
 
+@memo("ensure_sidebar_menu_settings_defaults")
 def ensure_sidebar_menu_settings_defaults(session: Session) -> None:
     existing_rows = session.execute(
         text("SELECT menu_key FROM sidebar_menu_settings")
