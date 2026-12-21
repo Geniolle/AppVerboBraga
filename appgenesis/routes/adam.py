@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from appgenesis.db.session import SessionLocal
+from appgenesis.services.request_cache import bypass_request_cache, clear_request_cache, request_cache
 from appgenesis.models import EntityMember, EntityUser, MemberEntity, User
 from appgenesis.services.i18n import load_translations, resolve_request_language
 from appgenesis.domains.adam.context import load_context
@@ -42,7 +43,10 @@ class Settings(BaseModel):
 def _transaction_context(request, session):
     ctx = load_context(request, session)
     service._lock(session, ctx)
-    fresh = load_context(request, session)
+    # Leituras feitas antes do bloqueio podem estar desatualizadas: esvazia-se e relê-se sem memoria.
+    clear_request_cache()
+    with bypass_request_cache():
+        fresh = load_context(request, session)
     if (fresh.entity_id, fresh.user_id) != (ctx.entity_id, ctx.user_id):
         raise HTTPException(403, "Sessão ou entidade alterada.")
     return fresh
@@ -62,7 +66,7 @@ def _problem(exc, state):
 
 
 def _mutation(request, operation):
-    with SessionLocal() as session:
+    with request_cache(), SessionLocal() as session:
         try:
             response = operation(session, _transaction_context(request, session))
         except HTTPException:
@@ -81,7 +85,7 @@ def _mutation(request, operation):
 
 @router.get("/status")
 def adam_status(request: Request):
-    with SessionLocal() as session:
+    with request_cache(), SessionLocal() as session:
         response = service.status(session, load_context(request, session))
         response["strings"] = load_translations(resolve_request_language(request)).get("adam", {})
         return _response(response)
@@ -89,7 +93,7 @@ def adam_status(request: Request):
 
 @router.get("/departments")
 def adam_departments(request: Request, include_inactive: bool = False, only_inactive: bool = False):
-    with SessionLocal() as session:
+    with request_cache(), SessionLocal() as session:
         ctx = load_context(request, session)
         current = service.status(session, ctx)
         if not current["available"] or not any(
@@ -106,7 +110,7 @@ def adam_departments(request: Request, include_inactive: bool = False, only_inac
 
 @router.get("/roles")
 def adam_roles(request: Request):
-    with SessionLocal() as session:
+    with request_cache(), SessionLocal() as session:
         ctx = load_context(request, session)
         current = service.status(session, ctx)
         if not current["available"] or not any(
@@ -120,7 +124,7 @@ def adam_roles(request: Request):
 
 @router.get("/collaborators")
 def adam_collaborators(request: Request, department: str | None = None, scope: str | None = None):
-    with SessionLocal() as session:
+    with request_cache(), SessionLocal() as session:
         ctx = load_context(request, session)
         current = service.status(session, ctx)
         if not current["available"] or not any(

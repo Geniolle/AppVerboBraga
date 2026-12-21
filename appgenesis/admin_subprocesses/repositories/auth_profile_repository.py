@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import re
 import unicodedata
 from datetime import datetime, timezone
@@ -497,6 +499,7 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
 
         return rows
 
+    @memo("auth_profile_rows")
     def list_rows(self, session: Any, context: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         # Menus lidos uma vez (corre em cada pedido via filtro de acesso; cada leitura e cara).
         menu_settings = get_sidebar_menu_settings(session)

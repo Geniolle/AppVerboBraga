@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import json
 from typing import Any
 
@@ -120,6 +122,7 @@ def _normalize_system_menu_label(menu_key: Any, menu_label: Any) -> str:
     return clean_menu_label
 
 
+@memo("menu_rows_for_entity")
 def _menu_rows_for_entity(session: Session, entity_id: int | None) -> list[Any]:
     """Linhas de sidebar_menu_settings da entidade; menus 'Default' criados pelo owner aplicam-se a todas."""
     rows = list(

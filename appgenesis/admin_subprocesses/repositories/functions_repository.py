@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import json
 import re
 from datetime import datetime, timezone
@@ -305,6 +307,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             },
         }
 
+    @memo("functions_rows")
     def list_rows(
         self, session: Any, context: dict[str, Any] | None = None, *, with_labels: bool = True
     ) -> list[dict[str, Any]]:
