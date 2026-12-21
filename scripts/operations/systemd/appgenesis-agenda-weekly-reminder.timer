@@ -2,8 +2,7 @@
 Description=AppGenesis - verifica o resumo semanal às 09:00 de domingo em Lisboa
 
 [Timer]
-OnCalendar=Sun *-*-* 08:00:00 UTC
-OnCalendar=Sun *-*-* 09:00:00 UTC
+OnCalendar=Sun *-*-* 09:00:00 Europe/Lisbon
 Persistent=false
 
 [Install]
