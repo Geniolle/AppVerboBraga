@@ -330,18 +330,15 @@ def _actor_leader_for_values_v1(session: Session, user_id: int, entity_id: int, 
     return _actor_entity_member_id_v1(session, user_id, entity_id)
 
 
-def _record_delete_reasons_v1(
-    session: Session, *, entity_id: int, user_id: int, menu_key: str, record: dict[str, Any]
+def _record_action_reasons_v1(
+    session: Session, *, action: str, entity_id: int, user_id: int, menu_key: str, record: dict[str, Any]
 ) -> list[Reason]:
-    """Motivos (E2) que impedem eliminar este registo. A rota recusa pelos motivos REGISTO_DE_OUTRO e REGISTO_ATIVO.
-
-    A permissao "eliminar" no menu ja foi validada pelo guarda _menu_action_denied_v1 antes desta chamada.
-    """
+    """Motivos (E2) que impedem `action` neste registo. A permissao no menu ja foi validada pelo guarda _menu_action_denied_v1."""
     return record_action_reasons_v1(
-        action="eliminar",
+        action=action,
         menu_key=menu_key,
         menu_visible=True,
-        granted_actions=frozenset({"eliminar"}),
+        granted_actions=frozenset({action}),
         record_scope=record_scope_for_menu_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key),
         record_owner_id=record.get("created_by_user_id"),
         user_id=user_id,
@@ -380,8 +377,8 @@ def _save_entity_process_record(
     if history_action == "delete" and record_id:
         delete_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
         if delete_record:
-            codes = {reason.code for reason in _record_delete_reasons_v1(
-                session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, record=delete_record,
+            codes = {reason.code for reason in _record_action_reasons_v1(
+                session, action="eliminar", entity_id=entity_id, user_id=user_id, menu_key=menu_key, record=delete_record,
             )}
             if "REGISTO_DE_OUTRO" in codes:
                 return RedirectResponse(
@@ -397,13 +394,14 @@ def _save_entity_process_record(
                     ),
                     status_code=status.HTTP_303_SEE_OTHER,
                 )
-    # Condicao "Registo do utilizador": so se mexe no que o proprio criou.
+    # Condicao "Registo do utilizador" (E2): editar/mudar estado so o que o proprio criou.
     if history_action in {"update", "toggle_status"} and record_id:
-        record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
-        if (
-            record
-            and record.get("created_by_user_id") != user_id
-            and record_scope_for_menu_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key) == "proprio"
+        edit_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+        if edit_record and any(
+            reason.code == "REGISTO_DE_OUTRO"
+            for reason in _record_action_reasons_v1(
+                session, action="editar", entity_id=entity_id, user_id=user_id, menu_key=menu_key, record=edit_record,
+            )
         ):
             return RedirectResponse(
                 url=_build_post_save_redirect_url_v6(
