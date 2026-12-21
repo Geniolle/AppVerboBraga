@@ -11,6 +11,8 @@ Sem funcao/perfil, nao ha menus (nem Home).
 
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 from typing import Any
 
 from sqlalchemy import select
@@ -66,6 +68,7 @@ def functions_for_user_v1(
     ]
 
 
+@memo("membership_pairs")
 def _membership_pairs(session: Any, entity_id: int, user_id: int) -> frozenset[tuple[str, str]]:
     from appgenesis.models.department import Department
     from appgenesis.models.entity_scoped import EntityDepartmentMembership as Link, EntityMember

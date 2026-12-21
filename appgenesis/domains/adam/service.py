@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import select, text
 from appgenesis.models import Entity
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
+from appgenesis.services.request_cache import bypass_request_cache
 from .catalog import REGISTRY, identify
 from .context import can_administer, can_use, permitted
 from .diagnostics import diagnose, result
@@ -156,7 +157,8 @@ def confirm(session, ctx, nonce, cancel=False):
         if _digest(fresh) != plan["digest"]:
             response = result("A configuração mudou. Prepare uma nova simulação.", state="BLOQUEADO")
         else:
-            response = execute(session, ctx, capability.key, fresh["payload"])
+            with bypass_request_cache():
+                response = execute(session, ctx, capability.key, fresh["payload"])
     _log(data, plan["key"], response, nonce, plan["digest"])
     _save(session, ctx, data)
     return response

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import json
 import re
 import unicodedata
@@ -941,6 +943,7 @@ def ensure_sidebar_menu_settings_defaults(session: Session) -> None:
         session.commit()
 
 
+@memo("load_menu_config")
 def _load_menu_config(session: Session, menu_key: str) -> dict[str, Any]:
     clean_menu_key = _resolve_legacy_menu_alias(menu_key)
     raw_menu_config = session.execute(
