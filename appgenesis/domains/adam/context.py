@@ -4,11 +4,11 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 from sqlalchemy import select
-from appgenesis.models import MemberEntity, User
+
 from appgenesis.models.modules.sidebar_menu_item import SidebarMenuItem
 from appgenesis.domains.modules.permissions import ModuleAccessGranted, resolve_module_access
 from appgenesis.services.session import get_current_user, get_session_entity_id
-from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
+from appgenesis.services.permissions import _get_user_linked_entity_ids, get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.page import resolve_visible_menu_keys_v1
 from appgenesis.services.access_filter import can_act_on_menu_v1
 from appgenesis.services.entity_menu_data import get_entity_menu_data
@@ -36,9 +36,8 @@ def load_context(request: Request, session) -> Context:
     if (entity_id is None or permissions["selected_entity_id"] != entity_id
             or entity_id not in permissions["allowed_data_entity_ids"]):
         raise HTTPException(403, "Entidade indisponível.")
-    if not session.scalar(select(MemberEntity.id).join(User, User.member_id == MemberEntity.member_id)
-                          .where(User.id == user["id"], MemberEntity.entity_id == entity_id,
-                                 MemberEntity.status == "active").limit(1)):
+    # Mesma consulta memorizada de get_user_entity_permissions (vínculos ativos da pessoa).
+    if entity_id not in _get_user_linked_entity_ids(session, user["id"], require_active_entity=True):
         raise HTTPException(403, "Vínculo ativo necessário.")
     visible = resolve_visible_menu_keys_v1(session, user["id"], user["login_email"], entity_id)
     mappings = session.execute(select(SidebarMenuItem.item_key, SidebarMenuItem.module_key, SidebarMenuItem.is_active)
