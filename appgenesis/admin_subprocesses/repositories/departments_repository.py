@@ -201,6 +201,12 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
         ).first()
         if in_use is not None:
             return False, "in_use"
+        # Funções ligadas ao departamento (entity_menu_data): não pode ficar referência órfã (D11).
+        from appgenesis.admin_subprocesses.repositories.functions_repository import functions_using_department_v1
+
+        function_names = functions_using_department_v1(session, context, department.id)
+        if function_names:
+            return False, f"in_function:{function_names[0]}"
         session.delete(department)
         session.flush()
         return True, "deleted"

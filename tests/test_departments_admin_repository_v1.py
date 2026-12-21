@@ -29,6 +29,14 @@ def _payload(name: str = "Louvor", status: str = "ativo", description: str = "Mi
     return {"label": name, "description": description, "status": status}
 
 
+@pytest.fixture(autouse=True)
+def _sem_funcoes_ligadas(monkeypatch):
+    # Os testes deste ficheiro não têm tabela entities; a regra de funções (D11) é testada à parte.
+    from appgenesis.admin_subprocesses.repositories import functions_repository
+
+    monkeypatch.setattr(functions_repository, "functions_using_department_v1", lambda *a, **k: [])
+
+
 def test_create_and_list_for_entity(session):
     ok, reason, key = _repo().save_row(session, _payload(), context={"entity_id": 1})
     session.commit()
@@ -120,3 +128,21 @@ def test_departamentos_eliminar_pede_confirmacao_de_departamento():
     # Perfil de autorização continua com o seu texto.
     profile = [a for a in AUTHORIZATION_PROFILE_CONFIG.actions if a.key == "delete"]
     assert profile[0].confirmation_message == "Tem a certeza que pretende eliminar este perfil?"
+
+
+def test_delete_refused_when_authorization_function_uses_department(session, monkeypatch):
+    # D11: função ligada ao departamento bloqueia a eliminação, também fora do Adam, e mostra o nome.
+    from appgenesis.admin_subprocesses.repositories import functions_repository
+
+    _, _, key = _repo().save_row(session, _payload("Crianças", status="inativo"), context={"entity_id": 1})
+    session.commit()
+    monkeypatch.setattr(
+        functions_repository, "functions_using_department_v1",
+        lambda session, context, department_id: ["Reporte Infantil (Líder)"],
+    )
+    assert _repo().delete_row(session, key, {"entity_id": 1}) == (False, "in_function:Reporte Infantil (Líder)")
+    monkeypatch.setattr(
+        functions_repository, "functions_using_department_v1",
+        lambda session, context, department_id: [],
+    )
+    assert _repo().delete_row(session, key, {"entity_id": 1}) == (True, "deleted")
