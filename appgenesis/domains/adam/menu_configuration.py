@@ -2,6 +2,7 @@
 from sqlalchemy import func, select
 
 from appgenesis.models import Entity, SidebarMenuSetting
+from appgenesis.services.request_cache import memo
 from appgenesis.menu_settings import create_sidebar_menu_setting, update_sidebar_menu_process_lists, get_sidebar_menu_settings
 from appgenesis.services.permissions import get_user_entity_permissions
 from appgenesis.services.process_settings.normalizers import (
@@ -25,6 +26,7 @@ MENU_OPERATIONS = {"menu.create", "list.create_manual", "list.add_option",
                    "field.create_text", "condition.create_readonly"}
 
 
+@memo("owner_settings_allowed")
 def owner_settings_allowed(session, ctx):
     entity = session.get(Entity, ctx.entity_id)
     return bool(ctx.admin and not ctx.read_only and entity and entity.profile_scope == "owner"

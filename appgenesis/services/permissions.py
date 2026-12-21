@@ -82,6 +82,7 @@ def support_link_entity_ids_for_user(session: Session, user_id: int) -> set[int]
     return active_link_entity_ids(session)
 
 
+@memo("get_user_entity_permissions")
 def get_user_entity_permissions(
     session: Session,
     user_id: int,
