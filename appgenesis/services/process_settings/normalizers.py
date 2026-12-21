@@ -326,6 +326,7 @@ def _menu_exists(session: Session, menu_key: str) -> bool:
     )
 
 
+@memo("_resolve_sidebar_menu_settings_entity_id")
 def _resolve_sidebar_menu_settings_entity_id(session: Session) -> int | None:
     # Menus Default pertencem a entidade owner (1000); sem ela, cai na regra antiga.
     owner_entity_id = session.execute(
@@ -389,6 +390,7 @@ def set_menu_request_entity_id_v1(entity_id: int | None):
     return _MENU_REQUEST_ENTITY_ID_V1.set(int(entity_id) if entity_id else None)
 
 
+@memo("menu_row_entity_id_v1")
 def menu_row_entity_id_v1(session: Session, menu_key: Any) -> int | None:
     """entity_id da linha de sidebar_menu_settings servida a entidade ativa (regra de _menu_rows_for_entity):
     menu Default (todos) do owner > linha da propria entidade > linha do owner > primeira por entity_id."""
