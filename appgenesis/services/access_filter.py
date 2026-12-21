@@ -12,6 +12,7 @@ Sem funcao/perfil, nao ha menus (nem Home).
 from __future__ import annotations
 
 from appgenesis.services.request_cache import memo
+from appgenesis.services.user_system_type import user_system_type_v1
 
 from typing import Any
 
@@ -168,7 +169,7 @@ def sees_all_menus_v1(session: Any, *, entity_id: int | None, user_id: int | Non
     """True se alguma funcao do utilizador na entidade da acesso a todos os menus."""
     if entity_id is None or user_id is None:
         return False
-    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    system_type = user_system_type_v1(session, user_id)
     return _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
     )[0]
@@ -310,7 +311,7 @@ def record_scope_for_menu_v1(
     """
     if entity_id is None or user_id is None:
         return ""
-    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    system_type = user_system_type_v1(session, user_id)
     clean_system_type = str(system_type or "").strip().lower()
     all_menus, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
@@ -365,7 +366,7 @@ def hidden_tab_keys_v1(
     """
     if entity_id is None or user_id is None:
         return frozenset()
-    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    system_type = user_system_type_v1(session, user_id)
     all_menus, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
     )
@@ -449,7 +450,7 @@ def object_field_modes_v1(
     """
     if entity_id is None or user_id is None:
         return None
-    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    system_type = user_system_type_v1(session, user_id)
     clean_system_type = str(system_type or "").strip().lower()
     all_menus, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
@@ -522,7 +523,7 @@ def granted_object_fields_v1(
     """
     if entity_id is None or user_id is None:
         return set()
-    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    system_type = user_system_type_v1(session, user_id)
     _, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
     )
@@ -569,7 +570,7 @@ def can_act_on_menu_v1(session: Any, *, user_id: int | None, entity_id: int | No
     """Permissao por funcao: True se alguma funcao atribuida da entidade da a acao no menu. Sem fixos por tipo."""
     if user_id is None:
         return False
-    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    system_type = user_system_type_v1(session, user_id)
     return action in resolve_menu_actions_v1(
         session, entity_id=entity_id, user_system_type=system_type, menu_key=menu_key, user_id=user_id
     )
