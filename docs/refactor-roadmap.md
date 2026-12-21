@@ -853,3 +853,22 @@ Só configuração, sem código.
 - **Staging (`ee615bfa`):** líder em Contactos vê Dados departamentais fechado; linhas Multiplicar ocultas até abrir o chevron.
 - **Produção (`d869c930`):** backup `~/backups/appgenesis-prod-pre-d869c930-20261215-151246.sql.gz` (36 CREATE TABLE); `/health`, `/login` e site 200; contentor healthy; 0 Tracebacks.
 - **PR:** #879 (fix), merge em master `d869c930`.
+
+## 2026-12-21 — Adam: desempenho (E1) e alteração de configuração de produção
+
+- **Alteração de configuração em produção (autorizada):** `pg_stat_statements` ativado na base `app_igreja` (`ALTER SYSTEM SET shared_preload_libraries='pg_stat_statements'`, reinício só do contentor `db`, `CREATE EXTENSION`). Mudança permanente de configuração. Backup antes: `~/backups/appgenesis-prod-pre-pgstat-20261221-081720.sql.gz` (`gzip -t` OK). `/health` 200 depois.
+- **Medição:** consultas SQL por `/api/adam/status` (um pedido limpo, `pg_stat_statements`): 1514 → 558 → 123 → 79 → 55 → 49 → 43 → 38 → 32. Meta do plano (`docs/adam/PLANO-AGENTE-LOCAL.md`, E1): ≤ 30. Ainda não atingida.
+- **Iterações (PRs, todas com CI sem Selenium verde, 1410 passed):**
+  - #958: memória por pedido (`services/request_cache.py`), ativa só nas rotas do Adam.
+  - #959: leituras de permissão (menus, funções, vínculos, admin).
+  - #960: `User.system_type` por pedido (`services/user_system_type.py`).
+  - #961: dono, entidade modelo, departamentos.
+  - #962: `profile_scope` e vínculos de membro.
+  - #963: `get_user_entity_permissions` e `owner_settings_allowed`.
+  - #964: configuração de menus (`get_sidebar_menu_settings`, defaults).
+  - #965: idioma do pedido.
+  - #966: sessão extra do idioma removida, linhas de menu numa consulta.
+  - #967: vínculo ativo do contexto reutiliza a consulta memorizada.
+- **Deploy:** cada PR com backup da base antes (`~/backups/appgenesis-prod-pre-<commit>-*.sql.gz`), `web` healthy, `/health` 200, `/login` 200, 0 Tracebacks.
+- **Pendente:** 2 consultas para ≤ 30 (leituras de `entity_menu_data` e de `sidebar_menu_settings` por menu; fonte de uma leitura de `entities` ainda não identificada).
+- **Risco:** a memória por pedido só existe dentro de `request_cache()` (rotas do Adam). Escritas e a releitura após bloqueio correm com `bypass_request_cache()`.
