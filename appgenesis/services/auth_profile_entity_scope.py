@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from appgenesis.admin_subprocesses.models import AdminFieldConfig, AdminSubprocessConfig
 from appgenesis.config.settings import settings
 from appgenesis.models import Entity
+from appgenesis.services.request_cache import memo
 
 AUTH_PROFILE_ENTITY_NUMBER_FIELD_KEY = "entity_number"
 
@@ -144,6 +145,7 @@ VISIBILITY_SCOPE_INPUTS_V1 = (
 )
 
 
+@memo("get_entity_profile_scope_v1")
 def get_entity_profile_scope_v1(session: Session, entity_id: int | None) -> str:
     if entity_id is None:
         return settings.ENTITY_PROFILE_SCOPE_LEGADO
