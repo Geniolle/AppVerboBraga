@@ -12,6 +12,8 @@ from typing import Any
 
 from sqlalchemy import text
 
+from appgenesis.services.request_cache import clear_request_cache, memo
+
 ENTITY_MENU_DATA_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS entity_menu_data (
     entity_id INTEGER NOT NULL,
@@ -24,6 +26,7 @@ CREATE TABLE IF NOT EXISTS entity_menu_data (
 """
 
 
+@memo("get_entity_menu_data")
 def get_entity_menu_data(
     session: Any,
     entity_id: int,
@@ -58,6 +61,8 @@ def set_entity_menu_data(
     data_key: str,
     value: Any,
 ) -> None:
+    # Escrita: leituras memorizadas neste pedido ficam desatualizadas.
+    clear_request_cache()
     session.execute(
         text(
             """

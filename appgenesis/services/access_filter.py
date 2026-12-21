@@ -163,6 +163,7 @@ def _user_functions_v1(
     return all_menus, all_profiles, profile_keys
 
 
+@memo("sees_all_menus_v1")
 def sees_all_menus_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> bool:
     """True se alguma funcao do utilizador na entidade da acesso a todos os menus."""
     if entity_id is None or user_id is None:
@@ -178,6 +179,7 @@ def access_filter_enabled() -> bool:
     return True
 
 
+@memo("resolve_allowed_menu_keys_v1")
 def resolve_allowed_menu_keys_v1(
     session: Any,
     *,
@@ -229,6 +231,7 @@ def resolve_allowed_menu_keys_v1(
     return allowed
 
 
+@memo("resolve_menu_actions_map_v1")
 def resolve_menu_actions_map_v1(
     session: Any,
     *,
@@ -295,6 +298,7 @@ def resolve_menu_actions_map_v1(
 MENU_SESSOES_KEY_V1 = "sessoes"
 
 
+@memo("record_scope_for_menu_v1")
 def record_scope_for_menu_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> str:
@@ -351,6 +355,7 @@ def record_scope_for_menu_v1(
 HIDDEN_INACTIVE_RECORDS_KEY_V1 = "__inativos"
 
 
+@memo("hidden_tab_keys_v1")
 def hidden_tab_keys_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> frozenset[str]:
@@ -432,6 +437,7 @@ def allowed_object_fields_v1(
     return None if levels is None else set(levels)
 
 
+@memo("object_field_modes_v1")
 def object_field_modes_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> dict[str, frozenset[str]] | None:
@@ -505,6 +511,7 @@ def object_field_modes_v1(
     return {field: frozenset(field_modes) for field, field_modes in modes.items()}
 
 
+@memo("granted_object_fields_v1")
 def granted_object_fields_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> set[str]:
@@ -557,6 +564,7 @@ def object_field_levels_v1(
     return {field: "edit" in field_modes for field, field_modes in modes.items()}
 
 
+@memo("can_act_on_menu_v1")
 def can_act_on_menu_v1(session: Any, *, user_id: int | None, entity_id: int | None, menu_key: str, action: str) -> bool:
     """Permissao por funcao: True se alguma funcao atribuida da entidade da a acao no menu. Sem fixos por tipo."""
     if user_id is None:
@@ -567,6 +575,7 @@ def can_act_on_menu_v1(session: Any, *, user_id: int | None, entity_id: int | No
     )
 
 
+@memo("resolve_menu_actions_v1")
 def resolve_menu_actions_v1(
     session: Any,
     *,

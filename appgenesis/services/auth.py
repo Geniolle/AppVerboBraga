@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import base64
 import hmac
 import hashlib
@@ -544,6 +546,7 @@ def resolve_active_entity_by_email(
 
     return None, "Não foi possível determinar automaticamente a entidade pelo email."
 
+@memo("is_admin_user")
 def is_admin_user(session: Session, user_id: int, login_email: str) -> bool:
     from appgenesis.services.user_system import is_owner_system_v1
     clean_email = (login_email or "").strip().lower()
