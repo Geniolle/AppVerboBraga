@@ -328,11 +328,9 @@ def _resolve_actor_page_context(
 
     current_entity_scope = ""
     if selected_entity_id is not None:
-        raw_entity_scope = session.execute(
-            select(Entity.profile_scope)
-           .where(Entity.id == selected_entity_id)
-           .limit(1)
-        ).scalar_one_or_none()
+        # session.get usa o identity map: a entidade já foi lida por get_user_entity_permissions no mesmo pedido.
+        selected_entity = session.get(Entity, selected_entity_id)
+        raw_entity_scope = selected_entity.profile_scope if selected_entity is not None else None
         current_entity_scope = str(raw_entity_scope or "").strip().lower()
 
     return {
