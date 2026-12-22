@@ -915,3 +915,12 @@ Só configuração, sem código.
 - **Deploy:** backup `~/backups/appgenesis-prod-pre-d11-20261221-184807.sql.gz` (`gzip -t` OK). `web` healthy, `/health` 200, `/login` 200, 0 tracebacks.
 - **Reativação:** `adam_l_der` → `ativo`. Backup `~/backups/appgenesis-prod-pre-desativa-adam-lider-2-20261221-184830.sql.gz` (conteúdo: estado com função `inativo`; o nome do ficheiro herdou o sufixo do script).
 - **Validação como líder (browser):** `available: true`, `can_administer: false`, 7 capacidades; `/collaborators` devolve 3 (Crianças). Perguntas ao Adam ainda não validadas.
+
+## 2026-12-22 — Adam: frase livre, nomes e consultas de equipa (E4 e A1)
+
+- **Já em produção** (`f9db3959`): motivos de recusa na rota de editar (#992), catálogo com formas de tratamento (#994), interpretação com opções (#996), estado da conversa em memória durante 10 minutos (#998) e ligação ao chat (#999). Backup antes do deploy: `~/backups/appgenesis-prod-pre-adam-20261222-074211.sql.gz` (`gzip -t` OK). `web` healthy, `/health` 200, `/login` 200, 0 tracebacks.
+- **Fuga de nomes corrigida (#1000):** no diagnóstico de acesso, um nome parcial devolvia ao líder sugestões de pessoas fora dos seus departamentos. O alcance passa a estar na consulta. Corrige também `authorization.list`, que falhava sempre.
+- **A1:** nomes lidos na frase, dentro do alcance; consultas `team.list`, `department.leader` e `collaborator.count`; `department.memberships` disponível ao líder só para os departamentos que lidera; "não consigo…" passa a responder sobre o próprio utilizador.
+- **Medição:** 28 frases através da conversa, com dados fictícios: 16 entendidas (antes, 5 pelo interpretador). O conjunto serviu para desenhar a A1, por isso não é uma avaliação cega.
+- **Fora desta entrega:** "quem tem acesso a um menu", que exige avaliar cada pessoa sem repetir consultas.
+- **Riscos:** o estado da conversa perde-se ao reiniciar o servidor. Sem migration nem alteração de configuração.

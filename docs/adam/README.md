@@ -6,7 +6,7 @@ Assistente funcional nativo do AppGenesis. O motor determina intenções por reg
 
 1. Abrir Administrativo → Adam com uma conta administradora da entidade.
 2. Ativar o assistente nessa entidade. A execução de configurações e a monitorização preventiva são opções independentes. Depois de guardar, o botão Adam aparece no canto inferior direito.
-3. Escrever um pedido conhecido, por exemplo «Quero criar um departamento», ou abrir Ações para pesquisar as capacidades disponíveis.
+3. Escrever um pedido conhecido, por exemplo «Quero criar um departamento», ou abrir Ações para pesquisar as capacidades disponíveis. Os nomes de pessoas, departamentos e menus são lidos na própria frase, só entre os que o utilizador já pode ver na entidade ativa; o Adam pede apenas o que falta. Uma escrita exige o nome completo ou o ID e mantém a confirmação.
 4. Preencher os dados solicitados. Uma referência ambígua apresenta opções. Os nomes de utilizadores incluem o ID local da entidade.
 5. Rever as evidências do diagnóstico ou o plano de configuração. Em operações de escrita, confirmar explicitamente. A associação de departamentos pode alterar as permissões efetivas do colaborador.
 6. Consultar o histórico recente. Pode cancelar ou recomeçar uma conversa.
@@ -24,6 +24,7 @@ A ativação e o histórico são guardados no armazenamento por entidade existen
 - `domains/adam/catalog.py` contém o catálogo fechado, sinónimos, parâmetros e tipo de operação.
 - `context.py` resolve autenticação, entidade, módulos e autorização existente.
 - `diagnostics.py` consulta dados atuais, incluindo departamentos, cargos, funções efetivas e acessos. `record_diagnostics.py` avalia as condições de visibilidade e leitura oficiais para um registo autorizado, sem devolver seus valores.
+- `names.py` reconhece os nomes na frase e `teams.py` responde sobre equipas, líderes e contagens, no alcance de quem pergunta.
 - `knowledge.py` contém orientação funcional e relações entre capacidades e dependências.
 - `execution.py` prepara e verifica as configurações. Reutiliza os repositórios oficiais de departamentos, perfis e funções e a infraestrutura de transportes, quando ativa.
 - `user_creation.py` reutiliza o caso de uso de utilizadores em modo de criação pendente, com transação controlada pelo Adam e sem envio de convite.

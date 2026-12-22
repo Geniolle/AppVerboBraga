@@ -5,10 +5,10 @@ Inventário funcional baseado no código da aplicação em master, commit b48866
 | Área | Fonte oficial | Capacidades implementadas | Limites |
 |---|---|---|---|
 | Entidade e sessão | services/session.py, permissions.py | Contexto backend | Sem criação/edição de entidades |
-| Utilizadores e colaboradores | models/entity_scoped.py, services/contactos_view.py | user.diagnose, user.create, function.assign_user, function.remove_user, authorization.list | Criação pendente sem envio de convite; consulta e atribuição para utilizadores comuns vinculados |
+| Utilizadores e colaboradores | models/entity_scoped.py, services/contactos_view.py | user.diagnose, user.create, collaborator.count, function.assign_user, function.remove_user, authorization.list | Criação pendente sem envio de convite; consulta e atribuição para utilizadores comuns vinculados |
 | Departamentos | DepartmentsAdminRepository | department.list, .diagnose, .create, .update_description, .delete | Inclui department.set_status e eliminação (só inativos, sem vínculos) |
 | Cargos | organization_options, active_role_values | role.list, .diagnose | Sem alteração da lista de cargos |
-| Vínculos | services/department_memberships.py | user.assign_department, user.remove_department | Configuração simples e autorização integral; preserva os restantes vínculos |
+| Vínculos | services/department_memberships.py | user.assign_department, user.remove_department, team.list, department.leader, department.memberships | Configuração simples e autorização integral; preserva os restantes vínculos. Nas consultas, o administrador vê a entidade e o líder só os departamentos que lidera |
 | Funções | FunctionsAdminRepository | function.list, .create, .assign_profile, .remove_profile, .assign_user, .remove_user, .set_status, .bind_department_role, .clear_binding | Funções locais comuns, sem alterar funções protegidas ou acesso do ator |
 | Perfis de autorização | AuthorizationProfileAdminRepository | profile.list, .diagnose, .create, .set_status, authorization.diagnose, configuration.check | Cria perfil de consulta de registos próprios e altera estado de perfil local; sem eliminação ou escalada |
 | Menus e sessões | menu_settings.py, services/page.py | menu.list, menu.create, session.list, menu.check_visibility, authorization.diagnose | Cria pasta configurável Owner; sem editar/eliminar menus ou sessões |
@@ -24,7 +24,7 @@ Inventário funcional baseado no código da aplicação em master, commit b48866
 
 ## Cobertura quantitativa
 
-O catálogo contém 46 capacidades registadas, incluindo 24 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 54 superfícies administrativas de escrita e mede a cobertura parcial de 12 (22.2%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
+O catálogo contém 49 capacidades registadas, incluindo 24 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 54 superfícies administrativas de escrita e mede a cobertura parcial de 12 (22.2%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
 
 ## Dependências
 

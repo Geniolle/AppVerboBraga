@@ -32,6 +32,7 @@ def test_widget_confirmation_and_cancel(size):
     capabilities = [
         {"key":"department.create", "label":"Criar departamento", "fields":["name"], "writes":True},
         {"key":"user.diagnose", "label":"Diagnosticar colaborador", "fields":["user"], "writes":False},
+        {"key":"authorization.diagnose", "label":"Diagnosticar acesso", "fields":["user", "menu"], "writes":False},
     ]
     capabilities += [{"key":f"test.{index}", "label":f"Consulta {index}", "fields":[], "writes":False}
                      for index in range(38)]
@@ -63,7 +64,19 @@ def test_widget_confirmation_and_cancel(size):
 
         def do_POST(self):
             payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            if self.path.endswith("/ask"):
+            if self.path.endswith("/ask") and payload["message"].startswith("Porque"):
+                assert payload["capability"] is None
+                self.json({"state":"INCONCLUSIVO", "message":"Qual destas opções?", "capability":"authorization.diagnose",
+                           "option_field":"user", "options":["Ana Dentro (#2)", "Ana Fora (#3)"]})
+            elif self.path.endswith("/ask") and payload["capability"] == "authorization.diagnose":
+                if "user" in payload["params"]:
+                    assert payload["params"] == {"user":"Ana Fora (#3)"}
+                    self.json({"state":"INCONCLUSIVO", "message":"Indique os dados necessários.",
+                               "capability":"authorization.diagnose", "fields":["menu"]})
+                else:
+                    assert payload["params"] == {"menu":"Agenda"}
+                    self.json({"state":"VALIDADO", "message":"Resposta final", "evidence":[{"people":["Ana Fora"]}]})
+            elif self.path.endswith("/ask"):
                 assert payload["params"]["name"] == "Crianças"
                 self.json({"state":"AGUARDANDO_CONFIRMACAO", "message":"Confirme a operação",
                            "evidence":[{"name":"Crianças"}], "confirmation":"fictitious"})
@@ -168,6 +181,18 @@ def test_widget_confirmation_and_cancel(size):
         driver.find_element(By.XPATH, "//button[text()='Confirmar']").click()
         wait.until(lambda d: "Configuração criada" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
         assert not driver.find_elements(By.XPATH, "//button[text()='Confirmar']")
+        # Frase livre: escolher uma opção continua o pedido e só se pede o campo que falta.
+        driver.find_element(By.CSS_SELECTOR, ".adam-message").send_keys("Porque é que a Ana não consegue ver?")
+        driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
+        choice = wait.until(lambda d: d.find_element(By.XPATH, "//button[text()='Ana Fora (#3)']"))
+        driver.execute_script("arguments[0].click()", choice)
+        menu = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-fields input[name=menu]"))
+        assert not driver.find_elements(By.CSS_SELECTOR, ".adam-fields [name=user]")
+        assert not driver.find_elements(By.XPATH, "//button[text()='Ana Dentro (#2)']")
+        menu.send_keys("Agenda")
+        driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
+        wait.until(lambda d: "Resposta final" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
+        assert "Pessoas: Ana Fora" in driver.find_element(By.CSS_SELECTOR, ".adam-log").text
         driver.find_element(By.CSS_SELECTOR, ".adam-close").click()
         assert not driver.find_element(By.CSS_SELECTOR, ".adam-panel").is_displayed()
         card = driver.find_element(By.ID, "adam-settings-card")

@@ -9,7 +9,7 @@ from sqlalchemy import select, text
 from appgenesis.models import Entity
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
 from appgenesis.services.request_cache import bypass_request_cache
-from . import dialogue
+from . import dialogue, names
 from .catalog import REGISTRY, interpret, normalize
 from .context import can_administer, can_use, permitted
 from .diagnostics import diagnose, result
@@ -81,6 +81,13 @@ CANCEL_WORDS = frozenset({"cancelar", "cancela", "cancele", "sair", "esquece", "
 MAX_PARAM_LENGTH = 300
 
 
+def _ask_choice(ctx, capability, params, field, options):
+    """Pergunta qual e guarda o que já se sabe, para a escolha seguinte continuar o pedido."""
+    missing = [field, *(item for item in capability.inputs if item != field and not params.get(item, "").strip())]
+    dialogue.put(ctx.entity_id, ctx.user_id, dialogue.DialogueState(capability.key, params, missing))
+    return result("Qual destas opções?", state="INCONCLUSIVO", capability=capability.key, options=options, option_field=field)
+
+
 def _understand(session, ctx, message, params, current):
     """Frase livre: devolve (capacidade, parâmetros, resposta). Com resposta, a conversa para aí."""
     text_value = message.strip()
@@ -90,10 +97,19 @@ def _understand(session, ctx, message, params, current):
     chosen, options = interpret(message)
     if chosen:
         if permitted(session, ctx, chosen):
+            params, choices = names.fill(session, ctx, chosen, message, params)
+            if choices:
+                return None, params, _ask_choice(ctx, chosen, params, *next(iter(choices.items())))
             return chosen.key, params, None
         return None, params, result("Sem autorização para esta ação.", state="SEM_PERMISSAO")
     if not options and current and text_value and len(text_value) <= MAX_PARAM_LENGTH:
-        return current.capability, {current.missing[0]: text_value, **params}, None
+        field, capability = current.missing[0], REGISTRY[current.capability]
+        if not permitted(session, ctx, capability):
+            return None, params, result("Sem autorização para esta ação.", state="SEM_PERMISSAO")
+        value, choices = names.answer(session, ctx, capability, field, text_value)
+        if choices:
+            return None, params, _ask_choice(ctx, capability, {**current.params, **params}, field, choices)
+        return capability.key, {field: value, **params}, None
     keys = {item.key for item in options}
     available = describe(session, ctx)
     suggested = [item for item in available if item["key"] in keys]
@@ -111,7 +127,7 @@ def converse(session, ctx, message, capability_key, params):
     capability = REGISTRY.get(capability_key)
     if capability is None or not permitted(session, ctx, capability):
         raise HTTPException(403, "Capacidade indisponível ou sem autorização.")
-    if set(params) - set(capability.inputs):
+    if set(params) - {*capability.inputs, *capability.optional}:
         raise HTTPException(422, "Parâmetros desconhecidos.")
     if current and current.capability == capability.key:
         params = {**current.params, **params}
@@ -140,6 +156,14 @@ def converse(session, ctx, message, capability_key, params):
             response.pop("payload")
     else:
         response = diagnose(session, ctx, capability.key, params)
+    field = response.get("option_field")
+    if field in capability.inputs or field in capability.optional:
+        # Referência por esclarecer: a resposta seguinte completa este pedido, sem repetir o resto.
+        known = {name: value for name, value in params.items() if name != field}
+        dialogue.put(ctx.entity_id, ctx.user_id, dialogue.DialogueState(capability.key, known, [field]))
+        response["capability"] = capability.key
+        if not response.get("options"):
+            response["fields"] = [field]
     _log(data, capability.key, response)
     _save(session, ctx, data)
     return response

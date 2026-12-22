@@ -157,7 +157,9 @@
     }
   }
 
-  async function selectCapability(cap, turn = null) {
+  // only: campos que ainda faltam, quando o Adam já percebeu os restantes na frase.
+  async function selectCapability(cap, turn = null, only = null) {
+    const fields = only || cap.fields;
     if (busy || pending || loadingCapability) return;
     if (activeFields && !turn) {
       activeUserTurn?.remove();
@@ -168,12 +170,13 @@
     let collaborators = [];
     let departmentOptions = [];
     let roleOptions = [];
-    const roleList = cap.key === "user.assign_department" || cap.key === "user.remove_department";
-    if (cap.fields.includes("user") || cap.fields.includes("department") || roleList) {
+    const roleList = fields.includes("role") && (cap.key === "user.assign_department" || cap.key === "user.remove_department");
+    const membersByDepartment = cap.key === "user.remove_department" && fields.includes("user") && fields.includes("department");
+    if (fields.includes("user") || fields.includes("department") || roleList) {
       loadingCapability = true;
       try {
-        if (cap.fields.includes("user") && cap.key !== "user.remove_department") collaborators = (await api("collaborators" + (cap.key === "authorization.diagnose" ? "?scope=diagnostico" : ""))).collaborators || [];
-        if (cap.fields.includes("department")) {
+        if (fields.includes("user") && !membersByDepartment) collaborators = (await api("collaborators" + (cap.key === "authorization.diagnose" ? "?scope=diagnostico" : ""))).collaborators || [];
+        if (fields.includes("department")) {
           const withInactive = ["department.set_status", "department.update_description", "department.memberships", "user.remove_department"].includes(cap.key);
           const query = cap.key === "department.delete" ? "?only_inactive=1" : (withInactive ? "?include_inactive=1" : "");
           departmentOptions = (await api("departments" + query)).departments || [];
@@ -192,7 +195,7 @@
     activeFields.className = "adam-fields";
     activeUserTurn = turn ? null : add(cap.label, "user");
     message.value = cap.label;
-    for (const field of cap.fields) {
+    for (const field of fields) {
       const label = document.createElement("label");
       label.textContent = {name:"Nome", department:"Departamento", email:"Email", phone:"Telefone", role:"Cargo", function:"Função", field:"Campo", record:"ID do registo", module:"Módulo", value:"Opção", description:"Descrição", status:"Estado", request:"Request", list:"Lista", trigger:"Campo acionador", tab:"Cabeçalho", topic:"Assunto", profile:"Perfil de autorização",
         user:"Colaborador", menu:"Menu"}[field] || field;
@@ -243,7 +246,7 @@
       label.append(input);
       activeFields.append(label);
     }
-    if (cap.key === "user.remove_department") {
+    if (membersByDepartment) {
       const userSelect = activeFields.querySelector('select[name="user"]');
       let departmentSelect = activeFields.querySelector('select[name="department"]');
       const fromConversation = conversationDepartment && [...departmentSelect.options].some(option => option.value === conversationDepartment);
@@ -303,7 +306,7 @@
       const names = {name:"Nome", department:"Departamento", role:"Cargo", function:"Função",
         status:"Estado", user:"Utilizador", active:"Ativo", memberships:"Vínculos", effective_functions:"Funções efetivas",
         menu:"Menu", visible:"Visível", actions:"Ações", hidden_tabs:"Abas ocultas", profile:"Perfil",
-        origin:"Origem", profiles:"Perfis", member:"Pessoa",
+        origin:"Origem", profiles:"Perfis", member:"Pessoa", people:"Pessoas", leaders:"Líderes",
         authorization_profiles:"Perfis de autorização", configured_fields:"Campos configurados", conditions:"Condições",
         field:"Campo", configured_visible:"Visibilidade", tab_hidden:"Aba oculta", manual_users:"Utilizadores manuais"};
       const present = value => Array.isArray(value) ? value.map(present).join(" · ") || "—" :
@@ -331,11 +334,21 @@
       const cap = session.capabilities.find(item => item.key === response.capability);
       if (cap) {
         busy = false;
-        selectCapability(cap, turn);
+        selectCapability(cap, turn, response.fields);
       }
     }
     if (response.options) {
       for (const choice of response.options) options.append(button(choice, () => {
+        if (response.capability && response.option_field) {
+          // O servidor guarda o resto do pedido: basta enviar a escolha.
+          if (pending || busy) return;
+          options.remove();
+          add(choice, "user");
+          perform(async () => display(await api("ask", {
+            message: choice, capability: response.capability, params: {[response.option_field]: choice}
+          })));
+          return;
+        }
         const inputs = Array.from(activeFields?.querySelectorAll("input[name]") || []);
         const input = inputs.find(element => element.name === response.option_field) || (inputs.length === 1 ? inputs[0] : null);
         if (input) {input.value = choice; input.focus();}

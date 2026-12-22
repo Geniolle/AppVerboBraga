@@ -6,7 +6,7 @@ TOPICS = {
     "departamentos": {
         "guide": "Consulte Definições e confirme o estado do departamento e os cargos disponíveis. A criação e associação exigem permissões e confirmação.",
         "edges": [("Departamento", "Cargo"), ("Departamento + Cargo", "Vínculo")],
-        "capabilities": ["department.list", "department.diagnose", "department.memberships", "role.list", "role.diagnose", "department.create", "department.update_description", "department.set_status", "department.delete", "user.assign_department", "user.remove_department"],
+        "capabilities": ["department.list", "department.diagnose", "department.memberships", "department.leader", "team.list", "collaborator.count", "role.list", "role.diagnose", "department.create", "department.update_description", "department.set_status", "department.delete", "user.assign_department", "user.remove_department"],
     },
     "autorizações": {
         "guide": "As funções efetivas reúnem atribuições base, manuais e por vínculo quando suportado. Perfis ativos determinam menus, ações, condições e objetos.",
@@ -24,7 +24,7 @@ TOPICS = {
 def explain(session, ctx, topic):
     candidates = [(name, data) for name, data in TOPICS.items() if normalize(topic) == normalize(name)]
     if not candidates:
-        return {"state":"INCONCLUSIVO", "message":"Escolha um assunto.", "options": list(TOPICS)}
+        return {"state":"INCONCLUSIVO", "message":"Escolha um assunto.", "options": list(TOPICS), "option_field": "topic"}
     _, data = candidates[0]
     available = [REGISTRY[key] for key in data["capabilities"] if permitted(session, ctx, REGISTRY[key])]
     return {"state":"VALIDADO", "message":data["guide"], "evidence":[{"dependencies": data["edges"]}],
