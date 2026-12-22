@@ -68,6 +68,13 @@ def test_widget_confirmation_and_cancel(size):
             if self.path.endswith("/ask") and payload["message"] == "cancelar":
                 resets.append(payload)
                 self.json({"state":"CANCELADO", "message":"Pedido abandonado."})
+            elif self.path.endswith("/ask") and payload["message"].startswith("Tira"):
+                if payload["capability"] is None:
+                    self.json({"state":"INCONCLUSIVO", "message":"Não tenho a certeza. Quis dizer…?", "suggested":True,
+                               "capabilities":[{"key":"authorization.diagnose", "label":"Sugestão da IA", "fields":["user","menu"]}]})
+                else:
+                    assert payload == {"message":"Tira a Ana", "capability":"authorization.diagnose", "params":{}, "suggested":True}
+                    self.json({"state":"VALIDADO", "message":"Sugestão aceite"})
             elif self.path.endswith("/ask") and payload["message"].startswith("Porque"):
                 assert payload["capability"] is None
                 self.json({"state":"INCONCLUSIVO", "message":"Qual destas opções?", "capability":"authorization.diagnose",
@@ -199,6 +206,14 @@ def test_widget_confirmation_and_cancel(size):
         driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
         wait.until(lambda d: "Resposta final" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
         assert "Pessoas: Ana Fora" in driver.find_element(By.CSS_SELECTOR, ".adam-log").text
+        # Sugestão da IA: escolher reenvia a frase original e as opções desaparecem.
+        driver.find_element(By.CSS_SELECTOR, ".adam-message").send_keys("Tira a Ana")
+        driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
+        suggestion = wait.until(lambda d: d.find_element(By.XPATH, "//button[text()='Sugestão da IA']"))
+        assert suggestion.find_element(By.XPATH, "../button[text()='Ver ações disponíveis']")
+        driver.execute_script("arguments[0].click()", suggestion)
+        wait.until(lambda d: "Sugestão aceite" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
+        assert not driver.find_elements(By.XPATH, "//button[text()='Sugestão da IA']")
         driver.find_element(By.CSS_SELECTOR, ".adam-close").click()
         assert not driver.find_element(By.CSS_SELECTOR, ".adam-panel").is_displayed()
         card = driver.find_element(By.ID, "adam-settings-card")

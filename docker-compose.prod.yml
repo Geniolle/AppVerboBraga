@@ -34,6 +34,8 @@ services:
     environment:
       PRODUCTION: "true"
       APP_ENVIRONMENT: production
+      # IA de semelhança do Adam. Para a desligar sem novo build: ADAM_SIMILARITY_MODEL_DIR= no .env.
+      ADAM_SIMILARITY_MODEL_DIR: ${ADAM_SIMILARITY_MODEL_DIR-/opt/adam-model}
       TRANSPORT_SHARED_SECRET: ${TRANSPORT_SHARED_SECRET:-}
       TRANSPORT_PEER_URL_STAGING: ${TRANSPORT_PEER_URL_STAGING:-https://staging.verbodavidabraga.pt}
       TRANSPORT_PEER_URL_PRODUCTION: ${TRANSPORT_PEER_URL_PRODUCTION:-https://verbodavidabraga.pt}

@@ -38,6 +38,11 @@ def app_environment() -> str | None:
     return value if value in APP_ENVIRONMENTS_V1 else None
 
 
+def adam_similarity_model_dir() -> str:
+    """Pasta do modelo da IA de semelhança do Adam. Vazio: IA desligada, só regras."""
+    return (os.getenv("ADAM_SIMILARITY_MODEL_DIR", "") or "").strip()
+
+
 def _validate_app_secret_key() -> str:
     """Validate APP_SECRET_KEY. In production, it must be explicitly set."""
     secret_key = os.getenv("APP_SECRET_KEY", "").strip()
