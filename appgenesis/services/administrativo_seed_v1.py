@@ -121,30 +121,38 @@ def apply_agenda_department_target_seed_v1(menu_config: dict[str, Any]) -> dict[
         })
     result["additional_fields"] = fields
 
-    visible = list(result.get("process_visible_fields") or [])
-    if field_key not in visible:
-        visible.append(field_key)
-    result["process_visible_fields"] = visible
+    return bind_agenda_target(result, "Reunião")
 
-    rows = list(result.get("process_visible_field_rows") or [])
-    if not any(
-        isinstance(item, dict) and str(item.get("field_key") or "").strip().lower() == field_key
-        for item in rows
-    ):
-        rows.append({"field_key": field_key, "header_key": ""})
+
+def bind_agenda_target(config: dict[str, Any], meeting_type: str) -> dict[str, Any]:
+    """Usa a mesma aba do tipo de agendamento sem alterar a definição partilhada."""
+    target = "custom_departamento_alvo"
+    trigger = "custom_tipo_de_agendamento"
+    rows = config.get("process_visible_field_rows") or []
+    source = next((r for r in rows if isinstance(r, dict) and r.get("field_key") == trigger), None)
+    if not source or not any(f.get("key") == target for f in config["additional_fields"] if isinstance(f, dict)):
+        return config
+
+    result = dict(config)
+    header = source.get("header_key", "")
+    target_row = next((r for r in rows if isinstance(r, dict) and r.get("field_key") == target), {})
+    rows = [r for r in rows if not isinstance(r, dict) or r.get("field_key") != target]
+    rows.insert(rows.index(source) + 1, {**target_row, "field_key": target, "header_key": header})
     result["process_visible_field_rows"] = rows
-
-    rules = list(result.get("process_subsequent_fields") or [])
-    rule_key = "subseq_custom_tipo_de_agendamento_custom_departamento_alvo_not_equals_evento"
-    if not any(isinstance(item, dict) and str(item.get("key") or "") == rule_key for item in rules):
+    for key in ("process_visible_fields", "visible_fields"):
+        visible = [v for v in (config.get(key) or config.get("process_visible_fields") or []) if v != target]
+        visible.insert(visible.index(trigger) + 1 if trigger in visible else len(visible), target)
+        result[key] = visible
+    for key in ("process_visible_field_header_map", "visible_field_headers"):
+        result[key] = {**(config.get(key) or {}), target: header}
+    rules = list(config.get("subsequent_fields") or [])
+    if not any(r.get("field_key") == target and r.get("trigger_field") == trigger for r in rules):
         rules.append({
-            "key": rule_key,
-            "trigger_field": "custom_tipo_de_agendamento",
-            "field_key": field_key,
-            "operator": "not_equals",
-            "trigger_value": "REUNIÃO",
-            "effect": "hide",
+            "key": "sub_agenda_departamento_alvo", "trigger_field": trigger,
+            "field_key": target, "target_type": "field", "operator": "equals",
+            "trigger_value": meeting_type, "effect": "show",
         })
+    result["subsequent_fields"] = rules
     result["process_subsequent_fields"] = rules
     return result
 

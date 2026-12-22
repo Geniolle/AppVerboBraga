@@ -4,6 +4,8 @@ import base64
 import hmac
 import os
 import re
+from datetime import time
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Any
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -55,6 +57,13 @@ def public_whatsapp_settings(session: Any, entity_id: int) -> dict[str, Any]:
     stored = _stored_settings(session, entity_id)
     return {
         "enabled": bool(stored.get("enabled")),
+        "scheduled_enabled": bool(stored.get("scheduled_enabled")),
+        "scheduled_recipient": str(stored.get("scheduled_recipient") or ""),
+        "weekday": int(stored.get("weekday", 6)),
+        "send_time": stored.get("send_time", "09:00"),
+        "timezone": stored.get("timezone", "Europe/Lisbon"),
+        "preview_limit": int(stored.get("preview_limit", 3)),
+        "meeting_type": stored.get("meeting_type", "Reunião"),
         "department_name": str(stored.get("department_name") or ""),
         "phone_number_id": str(stored.get("phone_number_id") or ""),
         "graph_api_version": str(stored.get("graph_api_version") or settings.WHATSAPP_GRAPH_API_VERSION),
@@ -119,6 +128,12 @@ def save_whatsapp_settings(
     intro_text: str,
     access_token: str,
     clear_access_token: bool,
+    weekday: int = 6,
+    send_time: str = "09:00",
+    timezone: str = "Europe/Lisbon",
+    preview_limit: int = 3,
+    scheduled_enabled: bool = False,
+    scheduled_recipient: str = "",
 ) -> dict[str, Any]:
     if session.get_bind().dialect.name == "postgresql":
         session.execute(
@@ -174,7 +189,25 @@ def save_whatsapp_settings(
     ):
         raise HTTPException(422, "Para ativar, preencha departamento, Phone Number ID, modelo aprovado, idioma, token e número de teste.")
 
+    try:
+        ZoneInfo(timezone)
+        if time.fromisoformat(send_time).strftime("%H:%M") != send_time:
+            raise ValueError
+        if weekday not in range(7) or not 1 <= preview_limit <= 20:
+            raise ValueError
+    except (ValueError, ZoneInfoNotFoundError) as exc:
+        raise HTTPException(422, "Verifique dia, hora, fuso e quantidade de reuniões.") from exc
+    from appgenesis.services.whatsapp import normalize_whatsapp_recipient
+    destination = normalize_whatsapp_recipient(scheduled_recipient) if scheduled_recipient else ""
+    if scheduled_recipient and not destination:
+        raise HTTPException(422, "Destino semanal inválido.")
+    if scheduled_enabled and not (department and phone_id and version and clean_template_name
+                                  and clean_template_language and encrypted_token and destination):
+        raise HTTPException(422, "Complete a configuração e o destino semanal para ativar.")
     updated = {
+        "weekday": weekday, "send_time": send_time, "timezone": timezone,
+        "preview_limit": preview_limit, "scheduled_enabled": scheduled_enabled,
+        "scheduled_recipient": destination, "meeting_type": "Reunião",
         "enabled": bool(enabled),
         "department_name": department,
         "phone_number_id": phone_id,

@@ -407,6 +407,9 @@ def menu_row_entity_id_v1(session: Session, menu_key: Any) -> int | None:
     by_entity = {int(row.entity_id): row for row in rows}
     owner_entity_id = _resolve_sidebar_menu_settings_entity_id(session)
     owner_row = by_entity.get(owner_entity_id)
+    current = _MENU_REQUEST_ENTITY_ID_V1.get()
+    if current in by_entity and _parse_menu_config(by_entity[current].menu_config).get("local_process_fields") is True:
+        return int(current)
     if owner_row is not None and get_menu_visibility_scope_mode(
         _parse_menu_config(owner_row.menu_config)
     ) == MENU_VISIBILITY_SCOPE_ALL:

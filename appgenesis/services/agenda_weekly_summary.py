@@ -91,11 +91,16 @@ def select_department_meetings(
         meeting = _meeting_details(record)
         if meeting is None:
             continue
-        if _normalized_text(meeting["department"]) != wanted_department:
+        if meeting["department"].casefold() != department_name.strip().casefold():
             continue
         if start_date <= meeting["date"] <= end_date:
             selected.append(meeting)
     return sorted(selected, key=lambda meeting: (meeting["date"], meeting["time"], meeting["title"].casefold()))
+
+
+def scheduled_now(settings, now):
+    return (settings.get("scheduled_enabled") and settings.get("scheduled_recipient")
+            and now.weekday() == settings["weekday"] and now.strftime("%H:%M") == settings["send_time"])
 
 
 def next_calendar_week(today: date) -> tuple[date, date]:
@@ -113,18 +118,26 @@ def select_next_department_meetings(
     department_name: str,
     today: date,
     limit: int = 3,
+    current_time: time | None = None,
 ) -> list[dict[str, Any]]:
     """Select the next meetings for a test preview, without the weekly date window."""
     if limit <= 0:
         return []
     selected: list[dict[str, Any]] = []
-    wanted_department = _normalized_text(department_name)
+    if not department_name:
+        return []
     for record in records:
         if not _record_is_active(record):
             continue
         meeting = _meeting_details(record)
-        if meeting is None or _normalized_text(meeting["department"]) != wanted_department:
+        if meeting is None or meeting["department"].casefold() != department_name.strip().casefold():
             continue
+        if current_time is not None and meeting["date"] == today:
+            try:
+                if time.fromisoformat(meeting["time"]) <= current_time:
+                    continue
+            except ValueError:
+                continue
         if meeting["date"] >= today:
             selected.append(meeting)
     return sorted(selected, key=lambda meeting: (meeting["date"], meeting["time"], meeting["title"].casefold()))[:limit]
@@ -146,6 +159,8 @@ def build_department_weekly_message(
     lines = [intro] if intro else []
     if weekly_window:
         heading = f"Na próxima semana teremos {count} {count_label} para {department_name}:"
+    elif count == 1:
+        heading = f"A próxima reunião de {department_name} é:"
     else:
         heading = f"As próximas {count} {count_label} de {department_name} são:"
     lines.extend((heading, ""))
@@ -164,6 +179,7 @@ def build_department_weekly_message(
 __all__ = [
     "build_department_weekly_message",
     "next_calendar_week",
+    "scheduled_now",
     "select_department_meetings",
     "select_next_department_meetings",
 ]

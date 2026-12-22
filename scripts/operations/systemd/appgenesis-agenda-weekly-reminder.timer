@@ -1,8 +1,9 @@
 [Unit]
-Description=AppGenesis - verifica o resumo semanal às 09:00 de domingo em Lisboa
+Description=AppGenesis - verifica o resumo semanal por horário configurado na entidade
 
 [Timer]
-OnCalendar=Sun *-*-* 09:00:00 Europe/Lisbon
+OnCalendar=*-*-* *:*:00 UTC
+AccuracySec=1s
 Persistent=false
 
 [Install]

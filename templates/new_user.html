@@ -80,9 +80,9 @@
           {{ render_admin_subprocess_state(departamentos_subprocess_state) }}
         {% endif %}
 
-        {% set mensagens_settings_tab = (initial_menu_tabs|selectattr("key", "equalto", "mensagens")|first) if initial_menu_tabs else none %}
+        {% set mensagens_settings_tab = messages_tab|default(none) %}
         {% if mensagens_settings_tab %}
-        <section id="mensagens-settings-card" class="card appgenesis-process-action-card-v1" data-menu-scope="sessoes" {% if initial_menu != 'sessoes' or initial_menu_target != '#mensagens-settings-card' %}style="display: none;"{% endif %}>
+        <section id="mensagens-settings-card" data-admin-subprocess="mensagens" class="card appgenesis-process-action-card-v1" data-menu-scope="sessoes" {% if initial_menu != 'sessoes' or initial_menu_target != '#mensagens-settings-card' %}style="display: none;"{% endif %}>
           <h2>{{ mensagens_settings_tab.label }}</h2>
           {% set _messages_result = request.query_params.get('mensagens_result', '') %}
           {% if _messages_result == 'saved' %}<p role="status">Configuração guardada para esta entidade.</p>
@@ -90,61 +90,53 @@
           {% elif _messages_result == 'no_meetings' %}<p role="status">Não há reuniões futuras elegíveis para este departamento.</p>
           {% elif _messages_result == 'incomplete' %}<p role="alert">Complete e guarde a configuração antes de enviar o teste.</p>
           {% elif _messages_result == 'send_failed' %}<p role="alert">O serviço de mensagens não confirmou o envio. Verifique a configuração e tente novamente.</p>{% endif %}
-          {% if current_user_can_edit_sessoes %}
+          {% if messages_fields %}
           <form method="post" action="/settings/mensagens/save">
             <div class="entity-config-fields-grid-v1">
+              {% for field in messages_fields %}
               <div class="field">
-                <label for="messages_department_name">Departamento que gera o resumo</label>
-                <select id="messages_department_name" name="department_name">
-                  <option value="">Selecione um departamento</option>
-                  {% for department in messages_departments %}
-                  <option value="{{ department.value }}" {% if messages_settings.department_name == department.value %}selected{% endif %}>{{ department.label }}</option>
+                <label for="messages_{{ field.key }}">{{ field.label }}</label>
+                {% if field.kind == "list" %}
+                <select id="messages_{{ field.key }}" name="{{ field.key }}">
+                  {% if field.value == "" %}<option value="">Selecione</option>{% endif %}
+                  {% for option in field.options %}
+                  <option value="{{ option.value }}" {% if option.value == field.value %}selected{% endif %}>{{ option.label }}</option>
                   {% endfor %}
                 </select>
+                {% elif field.kind == "longtext" %}
+                <textarea id="messages_{{ field.key }}" name="{{ field.key }}" maxlength="500" rows="3">{{ field.value }}</textarea>
+                {% elif field.kind == "password" %}
+                <input id="messages_{{ field.key }}" name="{{ field.key }}" type="password" autocomplete="new-password">
+                {% if messages_settings.token_configured %}
+                <label><input type="checkbox" name="clear_access_token" value="true"> Remover token guardado</label>
+                {% endif %}
+                {% elif field.kind == "flag" %}
+                <input id="messages_{{ field.key }}" name="{{ field.key }}" type="checkbox" value="true" {% if field.value %}checked{% endif %}>
+                {% else %}
+                <input id="messages_{{ field.key }}" name="{{ field.key }}" type="{{ 'tel' if field.kind == 'phone' else field.kind }}" value="{{ field.value }}" {% if field.kind == "number" %}min="1" max="20"{% endif %}>
+                {% endif %}
               </div>
-              <div class="field">
-                <label for="messages_phone_number_id">Phone Number ID</label>
-                <input id="messages_phone_number_id" name="phone_number_id" inputmode="numeric" autocomplete="off" value="{{ messages_settings.phone_number_id or '' }}">
-              </div>
-              <div class="field">
-                <label for="messages_graph_api_version">Versão da Graph API</label>
-                <input id="messages_graph_api_version" name="graph_api_version" autocomplete="off" value="{{ messages_settings.graph_api_version or '' }}">
-              </div>
-              <div class="field">
-                <label for="messages_template_name">Nome do modelo aprovado na Meta</label>
-                <input id="messages_template_name" name="template_name" autocomplete="off" value="{{ messages_settings.template_name or '' }}">
-              </div>
-              <div class="field">
-                <label for="messages_template_language">Idioma do modelo</label>
-                <input id="messages_template_language" name="template_language" autocomplete="off" value="{{ messages_settings.template_language or 'pt_PT' }}">
-              </div>
-              <div class="field">
-                <label for="messages_test_recipient_phone">Número individual de teste, com indicativo do país</label>
-                <input id="messages_test_recipient_phone" name="test_recipient_phone" inputmode="tel" autocomplete="tel" value="{{ messages_settings.test_recipient_phone or '' }}">
-              </div>
-              <div class="field">
-                <label for="messages_access_token">Access Token</label>
-                <input id="messages_access_token" name="access_token" type="password" autocomplete="new-password" placeholder="{{ 'Token já guardado; deixe vazio para manter' if messages_settings.token_configured else 'Introduza o token da Meta' }}">
-                {% if messages_settings.token_configured %}<label><input type="checkbox" name="clear_access_token" value="true"> Remover o token guardado</label>{% endif %}
-              </div>
-              <div class="field">
-                <label for="messages_intro_text">Texto inicial do resumo</label>
-                <textarea id="messages_intro_text" name="intro_text" maxlength="500" rows="3">{{ messages_settings.intro_text or '' }}</textarea>
-              </div>
-              <div class="field">
-                <label><input type="checkbox" name="enabled" value="true" {% if messages_settings.enabled %}checked{% endif %}> Ativar configuração para teste individual</label>
-              </div>
+              {% endfor %}
             </div>
-            <div class="form-actions">
-              <button type="submit" class="action-btn-primary">Guardar</button>
-            </div>
+            <div class="form-actions"><button type="submit" class="action-btn-primary">Guardar</button></div>
           </form>
+          {% if messages_can_preview %}
+          <p>A pré-visualização usa a última configuração guardada.</p>
+          <a class="action-btn-secondary" href="/users/new?menu=sessoes&amp;admin_tab=mensagens&amp;preview=1#messages-preview">Pré-visualizar mensagem</a>
+          {% if messages_preview is defined %}
+          <div id="messages-preview">
+            {% if messages_preview %}
+            <p>{% for line in messages_preview.splitlines() %}{{ line }}<br>{% endfor %}</p>
+            {% if messages_preview|length > 1024 %}<p role="alert">O resumo excede 1024 caracteres. Reduza o texto ou a quantidade de reuniões.</p>{% endif %}
+            {% else %}<p>Não há reuniões futuras elegíveis para este departamento.</p>{% endif %}
+          </div>
+          {% endif %}
           <form method="post" action="/settings/mensagens/send-test">
-            <button type="submit" class="action-btn-secondary" {% if not messages_settings.enabled %}disabled{% endif %}>Enviar teste com as próximas três reuniões</button>
+            <button type="submit" class="action-btn-secondary" {% if not messages_settings.enabled or (messages_preview is defined and (not messages_preview or messages_preview|length > 1024)) %}disabled{% endif %}>Enviar teste individual</button>
           </form>
-          <p>Use um modelo aprovado cujo corpo receba um parâmetro de texto; o resumo completo da Agenda será enviado nesse parâmetro. O teste envia uma única mensagem ao número individual configurado. Os grupos ficam para uma etapa posterior.</p>
+          {% endif %}
           {% else %}
-          <p>Esta configuração só pode ser alterada por alguém com permissão de edição em Definições.</p>
+          <p>Associe os campos adicionais ao cabeçalho Mensagens em Definições → Menu.</p>
           {% endif %}
         </section>
         {% endif %}

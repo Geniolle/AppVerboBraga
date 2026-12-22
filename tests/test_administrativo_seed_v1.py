@@ -114,7 +114,7 @@ def test_seed_agenda_cria_lista_de_departamentos_e_regra_condicional_sem_duplica
     assert target["field_type"] == "list"
     assert target["list_source_type"] == "active_departments"
     assert "custom_departamento_alvo" in seeded["process_visible_fields"]
-    assert seeded["process_subsequent_fields"][0]["trigger_value"] == "REUNIÃO"
+    assert seeded["process_subsequent_fields"][0]["trigger_value"] == "Reunião"
     assert apply_agenda_department_target_seed_v1(seeded) == seeded
 
     from appgenesis.services.profile import get_hidden_process_targets_from_rules
