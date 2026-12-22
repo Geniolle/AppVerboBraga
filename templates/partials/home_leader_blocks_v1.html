@@ -1,0 +1,25 @@
+{# Blocos do líder de departamento (docs/specs/home-lider-v1.md). #}
+<div class="home-process-grid-v1">
+  {% for block in leader_home.blocks %}
+  <article class="home-process-card-v1" data-leader-block="{{ block.key }}">
+    {% if block.key == "equipa" %}
+    <h2>A minha equipa</h2>
+    <p class="home-process-last-v1">{{ leader_home.departments|join(", ") }}</p>
+    <p class="home-process-count-v1">{{ block.total }}</p>
+    <p class="home-process-last-v1">{{ "liderado" if block.total == 1 else "liderados" }}</p>
+    {% if block.missing %}
+    <p class="home-process-last-v1">Sem disponibilidade mensal preenchida ({{ block.missing|length }}):</p>
+    <ul>
+      {% for person in block.missing %}
+      <li>{{ person.name }}{% if person.departments %} · {{ person.departments }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% elif block.total %}
+    <p class="home-process-last-v1">Todos preencheram a disponibilidade mensal.</p>
+    {% else %}
+    <p class="home-process-empty-v1">Ainda não há liderados.</p>
+    {% endif %}
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>

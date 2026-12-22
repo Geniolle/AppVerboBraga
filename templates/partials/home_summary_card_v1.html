@@ -10,6 +10,7 @@
     </ul>
   </div>
   {% endif %}
+  {% if leader_home|default(none) %}{% include "partials/home_leader_blocks_v1.html" %}{% endif %}
   {# Um card por processo com pendências; o resumo só para quem vê o Administrativo. #}
   {% from "macros/sidebar_icons.html" import sidebar_icon %}
   {% set transport_home = transport_state is defined and transport_state.enabled %}
@@ -87,7 +88,7 @@
     </article>
     {% endif %}
   </div>
-  {% elif not show_system_summary %}
+  {% elif not show_system_summary and not leader_home|default(none) %}
   <div class="home-process-card-v1"><p class="home-process-empty-v1">Sem pendências.</p></div>
   {% endif %}
   {% if show_system_summary %}
