@@ -6,7 +6,8 @@ Fonte unica: entity_department_memberships. Quem grava e o lider do departamento
 
 from __future__ import annotations
 
-from typing import Iterable, Optional
+import json
+from typing import Any, Iterable, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,7 +22,133 @@ LEADER_ROLE = "Líder"
 # o grupo Multiplicar de Meus dados mostra os departamentos da pessoa, sem edição.
 READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS = "contactos_departamentos"
 
+# Fonte de lista "Cargos do departamento": opcoes = cargos registados em Definicoes > Departamentos.
+DEPARTMENT_ROLES_LIST_SOURCE = "department_roles"
+# Varios cargos num so valor de texto (formulario, lista e Meus dados).
+POSITIONS_SEPARATOR = " · "
 
+
+# ###################################################################################
+# (1) CARGOS DO DEPARTAMENTO (POSICOES DA PESSOA)
+# ###################################################################################
+def split_department_rule_keys(repeated: list[str], fields: Any) -> tuple[list[str], str]:
+    """(campos por ordem do contrato, campo dos cargos do departamento).
+
+    O campo com a fonte "Cargos do departamento" reconhece-se pela fonte e nao conta para a ordem
+    departamento, cargo, disponibilidade, ligacao.
+    """
+    sources = {
+        str(item.get("key") or "").strip().lower(): str(item.get("list_source_type") or "").strip().lower()
+        for item in (fields if isinstance(fields, list) else [])
+        if isinstance(item, dict)
+    }
+    positions_key = next((key for key in repeated if sources.get(key) == DEPARTMENT_ROLES_LIST_SOURCE), "")
+    return [key for key in repeated if key != positions_key], positions_key
+
+
+def split_positions(raw: Any) -> list[str]:
+    """Nomes sem vazios nem repetidos, a partir da lista gravada ou do texto do formulario."""
+    values = raw if isinstance(raw, list) else str(raw or "").split(POSITIONS_SEPARATOR.strip())
+    return list(dict.fromkeys(clean for clean in (str(value or "").strip() for value in values) if clean))
+
+
+def list_department_roles(session: Session, *, entity_id: int) -> dict[str, list[str]]:
+    """{nome do departamento ativo: cargos}, lidos do Multiplicar do cabecalho Departamentos (Definicoes)."""
+    from appgenesis.menu_settings import _menu_rows_for_entity, _parse_menu_config
+
+    config = next(
+        (
+            _parse_menu_config(row.menu_config)
+            for row in _menu_rows_for_entity(session, int(entity_id))
+            if row.menu_key == "sessoes"
+        ),
+        {},
+    )
+    rule = next(
+        (
+            rule for rule in config.get("process_quantity_fields") or []
+            if isinstance(rule, dict) and rule.get("header_key") == "custom_departamentos" and rule.get("repeated_field_keys")
+        ),
+        None,
+    )
+    if rule is None:
+        return {}
+    storage_key, field_key = f"quantity__sessoes__{rule['key']}", rule["repeated_field_keys"][0]
+    result: dict[str, list[str]] = {}
+    for name, raw_values in session.execute(
+        select(Department.name, Department.dynamic_values)
+        .where(Department.entity_id == int(entity_id), Department.is_active.is_(True))
+        .order_by(Department.name)
+    ).all():
+        try:
+            items = json.loads(json.loads(raw_values or "{}").get(storage_key) or "[]")
+        except (AttributeError, TypeError, ValueError):
+            items = []
+        roles = split_positions([item.get(field_key) for item in items if isinstance(item, dict)])
+        if roles:
+            result[str(name).strip()] = roles
+    return result
+
+
+def save_member_positions(
+    session: Session,
+    *,
+    entity_id: int,
+    entity_member_id: int,
+    rows: Iterable[tuple[str, str, Any]],
+    actor_entity_member_id: Optional[int],
+    can_manage_all: bool = False,
+) -> None:
+    """Grava os cargos do departamento por linha (departamento, cargo, posicoes), depois dos vinculos.
+
+    So aceita cargos registados no departamento; um cargo ja gravado que saiu da lista pode manter-se.
+    Raises PermissionError (nao lidera o departamento) ou ValueError (cargo que nao existe).
+    """
+    memberships = {
+        (str(name).strip().lower(), membership.role_name): membership
+        for membership, name in session.execute(
+            select(EntityDepartmentMembership, Department.name)
+            .join(
+                Department,
+                (Department.entity_id == EntityDepartmentMembership.entity_id)
+                & (Department.id == EntityDepartmentMembership.department_id),
+            )
+            .where(
+                EntityDepartmentMembership.entity_id == int(entity_id),
+                EntityDepartmentMembership.entity_member_id == int(entity_member_id),
+                EntityDepartmentMembership.is_active.is_(True),
+            )
+        ).all()
+    }
+    roles: dict[str, list[str]] | None = None
+    led: set[int] | None = None
+    for department_name, role_name, raw_positions in rows:
+        membership = memberships.get((str(department_name or "").strip().lower(), str(role_name or "").strip()))
+        if membership is None:
+            continue
+        stored, wanted = split_positions(membership.positions or []), split_positions(raw_positions)
+        if set(wanted) == set(stored):
+            continue
+        if not can_manage_all:
+            if led is None:
+                led = led_department_ids(session, entity_id=entity_id, entity_member_id=actor_entity_member_id)
+            if int(membership.department_id) not in led:
+                raise PermissionError("so o lider do departamento pode atribuir os cargos do departamento")
+        if roles is None:
+            roles = {
+                name.lower(): names for name, names in list_department_roles(session, entity_id=entity_id).items()
+            }
+        allowed = {*roles.get(str(department_name).strip().lower(), []), *stored}
+        invalid = [name for name in wanted if name not in allowed]
+        if invalid:
+            raise ValueError(f"{', '.join(invalid)} não existe nos cargos do departamento {department_name}.")
+        membership.positions = wanted or None
+    session.flush()
+
+
+# ###################################################################################
+# (2) VINCULOS DA PESSOA
+# ###################################################################################
 def list_member_departments(session: Session, *, entity_id: int, entity_member_id: int) -> list[tuple[str, str]]:
     """Pares (departamento, cargo) ativos da pessoa, por nome de departamento."""
     rows = session.execute(
@@ -86,6 +213,7 @@ def list_member_department_rows(session: Session, *, entity_id: int, entity_memb
             EntityDepartmentMembership.availability,
             EntityDepartmentMembership.scale_link_entity_member_id,
             EntityDepartmentMembership.department_id,
+            EntityDepartmentMembership.positions,
         )
         .join(
             Department,
@@ -117,6 +245,7 @@ def list_member_department_rows(session: Session, *, entity_id: int, entity_memb
             "role_name": str(row.role_name),
             "department_id": int(row.department_id),
             "availability": str(row.availability or ""),
+            "positions": split_positions(row.positions or []),
             "scale_link_entity_member_id": int(row.scale_link_entity_member_id or 0),
             "scale_link_name": link_names.get(int(row.scale_link_entity_member_id or 0), ""),
         }
@@ -130,6 +259,7 @@ def build_department_rule_items(
     entity_id: int,
     entity_member_id: Optional[int],
     repeated_field_keys: list[str],
+    positions_field: str = "",
 ) -> list[dict]:
     """Itens de um grupo Multiplicar de leitura: 1 item por linha (departamento + cargo).
     Contrato de campos: 1.o = departamento, 2.o = cargo; 3.o (opcional) = disponibilidade; 4.o (opcional) = ligacao.
@@ -153,6 +283,8 @@ def build_department_rule_items(
             item[availability_field] = row["availability"]
         if link_field:
             item[link_field] = row["scale_link_name"]
+        if positions_field:
+            item[positions_field] = POSITIONS_SEPARATOR.join(row["positions"])
         items.append(item)
     return items
 
@@ -302,6 +434,7 @@ def replace_member_departments(
         )
         if existing is not None:
             existing.is_active = True
+            existing.positions = None  # vinculo novo: os cargos antigos nao voltam sozinhos
             continue
         session.add(
             EntityDepartmentMembership(

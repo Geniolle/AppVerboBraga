@@ -123,7 +123,9 @@ function applySubsequentToNewMultiplyHostsV1() {
         listOptions: resolvedListOptions.length
           ? resolvedListOptions
           : listOptionsByKey.get(listKey) || [],
-        listOptionItems
+        listOptionItems,
+        // Cargos do departamento: so o lider os atribui, em Contactos.
+        isDepartmentRoles: option.list_source_type === "department_roles"
       });
     });
 
@@ -565,6 +567,9 @@ function applySubsequentToNewMultiplyHostsV1() {
 
   function setupDepartmentSourceRuleEditV1(form, setting, rule, fieldMetaMap) {
     const readOnlyKeys = new Set(rule.readOnlyFields || []);
+    rule.repeatedFieldKeys
+      .filter((key) => (fieldMetaMap.get(key) || {}).isDepartmentRoles)
+      .forEach((key) => readOnlyKeys.add(key));
     const personalGrid = form.querySelector(".personal-grid") || form;
     let host = form.querySelector("[data-profile-quantity-rule-key='" + rule.key + "']");
 
@@ -619,7 +624,9 @@ function applySubsequentToNewMultiplyHostsV1() {
         idInput.dataset.processQuantityFieldKey = "membership_id";
         rowEl.appendChild(idInput);
 
-        rule.repeatedFieldKeys.forEach((fieldKey, position) => {
+        // 4.o campo do contrato = ligacao de escala; os cargos do departamento nao contam para a ordem.
+        const linkFieldKey = rule.repeatedFieldKeys.filter((key) => !(fieldMetaMap.get(key) || {}).isDepartmentRoles)[3];
+        rule.repeatedFieldKeys.forEach((fieldKey) => {
           const fieldMeta = fieldMetaMap.get(fieldKey) || { key: fieldKey, label: fieldKey, fieldType: "text", listOptionItems: [], listOptions: [] };
           const cellEl = document.createElement("div");
           cellEl.className = "dynamic-process-row-cell-v1";
@@ -640,7 +647,7 @@ function applySubsequentToNewMultiplyHostsV1() {
             readOnlyEl.defaultValue = readOnlyEl.value;
             cellEl.appendChild(readOnlyEl);
           } else {
-            const control = position === 3
+            const control = fieldKey === linkFieldKey
               ? departmentSourceLinkSelectV1(rule, itemIndex, fieldMeta, itemValues)
               : createQuantityFieldControlV1(rule, itemIndex, fieldMeta, itemValues[fieldKey] || "");
             control.dataset.processQuantityFieldType = fieldMeta.fieldType;

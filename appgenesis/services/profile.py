@@ -522,7 +522,7 @@ def serialize_menu_process_records(values: list[dict[str, Any]] | tuple[dict[str
 
 def normalize_process_list_source_type_v1(raw_value: Any) -> str:
     clean_value = str(raw_value or "").strip().lower()
-    if clean_value in {"automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "user_departments", "department_members", "profile_menu_tabs"}:
+    if clean_value in {"automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "user_departments", "department_members", "department_roles", "profile_menu_tabs"}:
         return clean_value
     return "manual"
 
@@ -1379,6 +1379,10 @@ def resolve_field_list_options_v1(
     if list_source_type == "department_members":
         # Pessoas que servem em departamentos (value = id do membro); cada opcao traz "departments" (ids) para filtrar por linha.
         return [dict(option) for option in (department_member_options or [])]
+
+    if list_source_type == "department_roles":
+        # Dependem do departamento de cada linha: a pagina entrega-os por departamento (department_role_options).
+        return []
 
     if list_source_type == "active_departments":
         return [dict(option) for option in (department_options or [])]

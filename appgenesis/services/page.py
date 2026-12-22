@@ -31,9 +31,12 @@ from appgenesis.services.access_filter import (
     resolve_allowed_menu_keys_v1,
 )
 from appgenesis.services.department_memberships import (
+    DEPARTMENT_ROLES_LIST_SOURCE,
     build_department_rule_items,
     list_department_member_options,
     list_member_department_rows,
+    list_department_roles,
+    split_department_rule_keys,
 )
 from appgenesis.services.profile import PERSONAL_GENDER_OPTIONS
 from appgenesis.config.settings import settings
@@ -196,6 +199,7 @@ def _decorate_sidebar_list_field_options_v1(
     user_department_options: list[dict[str, str]] | None = None,
     department_member_options: list[dict[str, Any]] | None = None,
 ) -> None:
+    department_roles: dict[str, list[str]] | None = None
     for sidebar_item in sidebar_menu_settings:
         if not isinstance(sidebar_item, dict):
             continue
@@ -271,6 +275,15 @@ def _decorate_sidebar_list_field_options_v1(
                             }
                             for option in resolved_options
                         ]
+                    if (
+                        str(field_definition.get("list_source_type") or "").strip().lower() == DEPARTMENT_ROLES_LIST_SOURCE
+                        and session is not None
+                        and selected_entity_id is not None
+                    ):
+                        if department_roles is None:
+                            department_roles = list_department_roles(session, entity_id=int(selected_entity_id))
+                        # Cargos por departamento: o formulario mostra so os do departamento da linha.
+                        field_definition["department_role_options"] = department_roles
 
                 decorated_fields.append(field_definition)
 
@@ -468,14 +481,16 @@ def _resolve_actor_menu_process_maps(
                 continue
             if quantity_rule.get("read_only_source") and actor_entity_id is not None:
                 # Somente leitura: itens vindos de entity_department_memberships (1 linha por departamento).
+                contract_keys, positions_field = split_department_rule_keys(
+                    [str(key or "").strip().lower() for key in (quantity_rule.get("repeated_field_keys") or [])],
+                    sidebar_item.get("process_additional_fields"),
+                )
                 quantity_values = build_department_rule_items(
                     session,
                     entity_id=int(actor_entity_id),
                     entity_member_id=int(actor_entity_member.id) if actor_entity_member is not None else None,
-                    repeated_field_keys=[
-                        str(field_key or "").strip().lower()
-                        for field_key in (quantity_rule.get("repeated_field_keys") or [])
-                    ],
+                    repeated_field_keys=contract_keys,
+                    positions_field=positions_field,
                 )
             else:
                 quantity_values = parse_menu_process_quantity_values(
