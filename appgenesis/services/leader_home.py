@@ -11,15 +11,16 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
-from appgenesis.models import EntityMember, SidebarMenuSetting, User
+from appgenesis.models import EntityMember, User
 from appgenesis.models.department import Department
 from appgenesis.models.entity_scoped import EntityDepartmentMembership
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services import agenda_weekly_summary as agenda
 from appgenesis.services.contactos_view import STATE_STORAGE_KEY
 from appgenesis.services.department_memberships import led_department_ids
+from appgenesis.services.expiry_records import _menu_configs_v1
 from appgenesis.services.pending_records import (
     PENDING_RULE_KEY,
     _is_recipient,
@@ -55,21 +56,18 @@ def normalize_leader_blocks_v1(menu_config: Any) -> list[dict[str, Any]]:
 
 def update_leader_blocks_v1(session: Any, rows: list[dict[str, Any]]) -> tuple[bool, str]:
     """Grava a ordem (campo order), o título e o estado de cada bloco no menu Home."""
-    menu = session.execute(
-        select(SidebarMenuSetting).where(func.lower(func.trim(SidebarMenuSetting.menu_key)) == "home")
-    ).scalars().first()
-    if menu is None:
+    # Há uma linha por entidade e a lida é a do owner: grava em todas, como os registos vencidos.
+    menus = _menu_configs_v1(session, "home")
+    if not menus:
         return False, "Menu não encontrado."
-    try:
-        config = json.loads(menu.menu_config or "{}")
-    except json.JSONDecodeError:
-        return False, "A configuração do menu está inválida."
     ordered = sorted(rows, key=lambda row: int(row["order"]) if str(row.get("order") or "").isdigit() else 99)
-    config[BLOCKS_CONFIG_KEY] = [
+    blocks = [
         {key: block[key] for key in ("key", "title", "enabled")}
         for block in normalize_leader_blocks_v1({BLOCKS_CONFIG_KEY: ordered})
     ]
-    menu.menu_config = json.dumps(config, ensure_ascii=False)
+    for menu, config in menus:
+        config[BLOCKS_CONFIG_KEY] = blocks
+        menu.menu_config = json.dumps(config, ensure_ascii=False)
     session.commit()
     return True, ""
 
@@ -176,8 +174,8 @@ def _date(value: Any) -> date | None:
 
 def _absences(
     session: Any, entity_id: int, team: dict[str, Any], menu_settings: Any, today: date
-) -> list[dict[str, str]]:
-    """Ausências em curso ou a começar em AHEAD_DAYS dias. Só sai nome e período."""
+) -> list[dict[str, str]] | None:
+    """Ausências em curso ou a começar em AHEAD_DAYS dias. Só sai nome e período. None = datas não configuradas."""
     people = {p["user_id"]: p for p in team["people"] if p["user_id"]}
     # shortcut: início e fim = os dois primeiros campos de data do processo Ausências.
     date_keys = [
@@ -187,7 +185,9 @@ def _absences(
         for field in item.get("process_field_options") or []
         if str(field.get("field_type") or "").lower() == "date"
     ]
-    if not people or not date_keys:
+    if not date_keys:
+        return None
+    if not people:
         return []
     # Estado gravado, não o calculado: a regra de vencidos esconderia ausências em curso.
     rows = session.execute(
@@ -269,6 +269,24 @@ def _pending(
                 "can_open": can_open,
             })
     return found
+
+
+def dedupe_pending_blocks_v1(
+    pending_blocks: list[dict[str, Any]], leader_home: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """Cards de pendências do Home sem os registos já listados no bloco do líder (o sino não muda)."""
+    shown = {
+        (row["menu_key"], row["record_id"])
+        for block in (leader_home or {}).get("blocks", [])
+        if block["key"] == "pendencias"
+        for row in block["rows"]
+    }
+    result = []
+    for block in pending_blocks:
+        rows = [row for row in block["rows"] if (block["menu_key"], row["record_id"]) not in shown]
+        if rows:
+            result.append({**block, "rows": rows})
+    return result
 
 
 def build_leader_home_v1(

@@ -18,7 +18,9 @@
     {% elif block.key == "a_seguir" %}
     <h2>{{ block.title }}</h2>
     <p class="home-process-last-v1"><strong>Ausências</strong></p>
-    {% if block.absences %}
+    {% if block.absences is none %}
+    <p class="home-process-empty-v1">Ausências não configuradas.</p>
+    {% elif block.absences %}
     <ul>
       {% for item in block.absences %}
       <li>{{ item.name }} · {{ item.period }}{% if item.departments %} · {{ item.departments }}{% endif %}</li>

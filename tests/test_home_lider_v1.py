@@ -220,3 +220,16 @@ def test_rota_grava_os_blocos_so_com_permissao(monkeypatch, allowed):
     )
     assert response.status_code == 303
     assert [(r["key"], r["enabled"]) for r in saved] == ([("equipa", True), ("a_seguir", False)] if allowed else [])
+
+
+def test_card_do_processo_nao_repete_o_que_o_bloco_do_lider_mostra():
+    blocks = [{"menu_key": "app_reporte", "rows": [{"record_id": "a"}, {"record_id": "b"}]}]
+    home = {"blocks": [{"key": "pendencias", "rows": [{"menu_key": "app_reporte", "record_id": "a"}]}]}
+    assert lh.dedupe_pending_blocks_v1(blocks, home) == [{"menu_key": "app_reporte", "rows": [{"record_id": "b"}]}]
+    assert lh.dedupe_pending_blocks_v1(blocks, None) == blocks
+    assert len(blocks[0]["rows"]) == 2
+
+
+def test_sem_campos_de_data_nao_diz_que_ninguem_esta_ausente(db):
+    home = lh.build_leader_home_v1(db, entity_id=1, user_id=101, today=TODAY)
+    assert _block(home, "a_seguir")["absences"] is None

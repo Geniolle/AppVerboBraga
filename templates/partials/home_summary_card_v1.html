@@ -15,9 +15,10 @@
   {% from "macros/sidebar_icons.html" import sidebar_icon %}
   {% set transport_home = transport_state is defined and transport_state.enabled %}
   {% set transport_pending_imports = transport_imports|default([])|selectattr("status", "in", ["pendente", "recebida"])|list|length %}
-  {% if pending_blocks|default([]) or support_home_menu|default(none) or transport_home %}
+  {% set cards = home_pending_blocks if home_pending_blocks is defined else pending_blocks|default([]) %}
+  {% if cards or support_home_menu|default(none) or transport_home %}
   <div class="home-process-grid-v1">
-    {% for block in pending_blocks|default([]) %}
+    {% for block in cards %}
     {% set total = block.rows|length %}
     {% set latest = block.rows[0] %}
     <article class="home-process-card-v1">
