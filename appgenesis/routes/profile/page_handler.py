@@ -87,6 +87,7 @@ from appgenesis.services.access_filter import (
 )
 from appgenesis.services.support_tickets import build_support_context
 from appgenesis.services.pending_records import build_pending_blocks_v1
+from appgenesis.services.leader_home import build_leader_home_v1, dedupe_pending_blocks_v1, normalize_leader_blocks_v1
 from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
@@ -1629,6 +1630,14 @@ def new_user_page(
         visible_menu_keys=visible_menu_keys,
         history_map=dict(page_data.get("menu_process_history_map") or {}),
     )
+    leader_home = build_leader_home_v1(
+        session,
+        entity_id=selected_entity_id,
+        user_id=current_user["id"],
+        visible_menu_keys=visible_menu_keys,
+        sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
+        history_map=dict(page_data.get("menu_process_history_map") or {}),
+    )
     # Card de suporte no Home, para quem tem o menu (nome e icone seguem a configuracao).
     support_home_menu = None
     if "servicos_e_suporte" in visible_menu_keys:
@@ -1643,6 +1652,9 @@ def new_user_page(
         "request": request,
         "support_home_menu": support_home_menu,
         "pending_blocks": pending_blocks,
+        "leader_home": leader_home,
+        "home_pending_blocks": dedupe_pending_blocks_v1(pending_blocks, leader_home),
+        "leader_block_settings": normalize_leader_blocks_v1((settings_edit_data or {}).get("menu_config")),
         "show_system_summary": "administrativo" in visible_menu_keys,
         "pending_total": sum(len(block["rows"]) for block in pending_blocks),
         "initial_menu_tabs": initial_menu_tabs,

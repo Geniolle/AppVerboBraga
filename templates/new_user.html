@@ -1717,6 +1717,36 @@
               {% endif %}
             </section>
             {% endif %}
+            {% if settings_edit_data.key == "home" %}
+            <form method="post" action="/settings/menu/leader-blocks" class="admin-subsection">
+              <input type="hidden" name="menu_key" value="home">
+              <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+              <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+              <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+              <h3>Blocos do líder de departamento</h3>
+              <p class="field-hint">Aparecem no Home de quem tem o cargo Líder num departamento.</p>
+              {% for block in leader_block_settings %}
+              <input type="hidden" name="block_key" value="{{ block.key }}">
+              <div class="entity-config-fields-grid-v1">
+                <div class="field">
+                  <label for="leader-title-{{ block.key }}">Título</label>
+                  <input id="leader-title-{{ block.key }}" name="block_title" maxlength="80" value="{{ block.title }}">
+                </div>
+                <div class="field">
+                  <label for="leader-order-{{ block.key }}">Ordem</label>
+                  <input id="leader-order-{{ block.key }}" name="block_order" type="number" min="1" max="9" value="{{ loop.index }}">
+                </div>
+                <div class="field entity-calendar-toggle-field-v1">
+                  <label class="profile-custom-flag-control"><input type="checkbox" name="block_enabled" value="{{ block.key }}" {% if block.enabled %}checked{% endif %}> <span>Mostrar</span></label>
+                </div>
+              </div>
+              {% endfor %}
+              <div class="form-action-row">
+                <button type="submit" class="action-btn">Guardar</button>
+                <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+              </div>
+            </form>
+            {% endif %}
           </div>
           {% if settings_has_process_fields %}
 

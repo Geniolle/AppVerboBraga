@@ -11,6 +11,7 @@ from appgenesis.menu_settings import (
 )
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.pending_records import update_sidebar_menu_pending_rule_v1
+from appgenesis.services.leader_home import update_leader_blocks_v1
 from appgenesis.services.list_actions import update_sidebar_menu_list_actions_v1
 from appgenesis.services.query_tabs import update_sidebar_menu_query_tab_v1
 from appgenesis.services.expiry_records import update_sidebar_menu_expiry_field_v1
@@ -414,6 +415,59 @@ def edit_sidebar_menu_list_actions_handler(
                 redirect_menu=redirect_menu,
                 settings_edit_key=clean_menu_key,
                 settings_tab="campos-subsequentes",
+                return_url=return_url,
+            ),
+            status_code=HTTP_303_SEE_OTHER,
+        )
+
+
+@router.post("/settings/menu/leader-blocks", response_class=HTMLResponse)
+@track_config_transport_v1
+def edit_sidebar_menu_leader_blocks_handler(
+    request: Request,
+    menu_key: str = Form("home"),
+    block_key: list[str] = Form([]),
+    block_title: list[str] = Form([]),
+    block_order: list[str] = Form([]),
+    block_enabled: list[str] = Form([]),
+    redirect_menu: str = Form("administrativo"),
+    redirect_target: str = Form("#settings-menu-edit-card"),
+    return_url: str = Form(""),
+) -> RedirectResponse:
+    with open_settings_session_v1(SessionLocal) as session:
+        current_user = get_current_user(request, session)
+        if current_user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=HTTP_302_FOUND)
+
+        if can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
+            rows = [
+                {"key": key, "title": title, "order": order, "enabled": key in block_enabled}
+                for key, title, order in zip(block_key, block_title, block_order)
+            ]
+            ok, error_message = update_leader_blocks_v1(session, rows)
+        else:
+            ok, error_message = False, "Sem permissão para configurar os blocos do Home."
+
+        if not ok:
+            return RedirectResponse(
+                url=_build_settings_redirect_url(
+                    error_message=error_message,
+                    redirect_menu=redirect_menu,
+                    redirect_target=redirect_target,
+                    settings_edit_key="home",
+                    settings_action="edit",
+                    settings_tab="geral",
+                    return_url=return_url,
+                ),
+                status_code=HTTP_303_SEE_OTHER,
+            )
+
+        return RedirectResponse(
+            url=_build_settings_editor_stay_redirect_url_v1(
+                success_message="Blocos do líder atualizados com sucesso.",
+                redirect_menu=redirect_menu,
+                settings_edit_key="home",
+                settings_tab="geral",
                 return_url=return_url,
             ),
             status_code=HTTP_303_SEE_OTHER,

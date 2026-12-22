@@ -1,0 +1,329 @@
+"""Blocos do Home para o líder de departamento (docs/specs/home-lider-v1.md).
+
+O cargo "Líder" diz quem são os liderados; tudo é filtrado no servidor, por entidade ativa e
+departamentos liderados.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+
+from appgenesis.models import EntityMember, User
+from appgenesis.models.department import Department
+from appgenesis.models.entity_scoped import EntityDepartmentMembership
+from appgenesis.models.process_record import ProcessRecord
+from appgenesis.services import agenda_weekly_summary as agenda
+from appgenesis.services.contactos_view import STATE_STORAGE_KEY
+from appgenesis.services.department_memberships import led_department_ids
+from appgenesis.services.expiry_records import _menu_configs_v1
+from appgenesis.services.pending_records import (
+    PENDING_RULE_KEY,
+    _is_recipient,
+    is_record_pending_v1,
+    normalize_pending_rule_v1,
+)
+from appgenesis.services.process_records_service import list_process_records
+from appgenesis.services.support_account import is_support_account_email
+
+ABSENCE_MENU_KEY = "ausencias"
+AHEAD_DAYS = 14
+MAX_EVENTS = 5
+BLOCKS_CONFIG_KEY = "leader_blocks"
+DEFAULT_TITLES = {"pendencias": "Para resolver", "a_seguir": "A seguir (14 dias)", "equipa": "A minha equipa"}
+
+
+# ###################################################################################
+# (0) CONFIGURAÇÃO DOS BLOCOS (menu Home: ligar/desligar, título e ordem)
+# ###################################################################################
+def normalize_leader_blocks_v1(menu_config: Any) -> list[dict[str, Any]]:
+    """Blocos pela ordem gravada. Chaves desconhecidas saem; blocos em falta entram ligados no fim."""
+    raw = (menu_config or {}).get(BLOCKS_CONFIG_KEY) if isinstance(menu_config, dict) else None
+    blocks: dict[str, dict[str, Any]] = {}
+    for item in raw if isinstance(raw, list) else []:
+        key = str(item.get("key") or "") if isinstance(item, dict) else ""
+        if key in DEFAULT_TITLES and key not in blocks:
+            title = str(item.get("title") or "").strip() or DEFAULT_TITLES[key]
+            blocks[key] = {"key": key, "title": title, "enabled": bool(item.get("enabled", True))}
+    for key, title in DEFAULT_TITLES.items():
+        blocks.setdefault(key, {"key": key, "title": title, "enabled": True})
+    return list(blocks.values())
+
+
+def update_leader_blocks_v1(session: Any, rows: list[dict[str, Any]]) -> tuple[bool, str]:
+    """Grava a ordem (campo order), o título e o estado de cada bloco no menu Home."""
+    # Há uma linha por entidade e a lida é a do owner: grava em todas, como os registos vencidos.
+    menus = _menu_configs_v1(session, "home")
+    if not menus:
+        return False, "Menu não encontrado."
+    ordered = sorted(rows, key=lambda row: int(row["order"]) if str(row.get("order") or "").isdigit() else 99)
+    blocks = [
+        {key: block[key] for key in ("key", "title", "enabled")}
+        for block in normalize_leader_blocks_v1({BLOCKS_CONFIG_KEY: ordered})
+    ]
+    for menu, config in menus:
+        config[BLOCKS_CONFIG_KEY] = blocks
+        menu.menu_config = json.dumps(config, ensure_ascii=False)
+    session.commit()
+    return True, ""
+
+
+# ###################################################################################
+# (1) LIDERADOS
+# ###################################################################################
+def load_leader_team_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> dict[str, Any] | None:
+    """Departamentos liderados e respetivos liderados. None quando o utilizador não lidera nada.
+
+    Uma pessoa em dois departamentos conta uma vez. Ficam de fora o próprio líder, a conta de
+    suporte, pessoas eliminadas ou inativas em Contactos e vínculos ou departamentos inativos.
+    """
+    if entity_id is None or user_id is None:
+        return None
+    actor_id = session.scalar(
+        select(EntityMember.id)
+        .join(User, User.member_id == EntityMember.legacy_member_id)
+        .where(User.id == int(user_id), EntityMember.entity_id == int(entity_id))
+        .limit(1)
+    )
+    led = led_department_ids(session, entity_id=entity_id, entity_member_id=actor_id)
+    if not led:
+        return None
+    departments = dict(
+        session.execute(
+            select(Department.id, Department.name).where(
+                Department.entity_id == int(entity_id),
+                Department.id.in_(led),
+                Department.is_active.is_(True),
+            )
+        ).all()
+    )
+    if not departments:
+        return None
+    link = EntityDepartmentMembership
+    rows = session.execute(
+        select(link.department_id, link.availability, EntityMember)
+        .join(EntityMember, (EntityMember.entity_id == link.entity_id) & (EntityMember.id == link.entity_member_id))
+        .where(
+            link.entity_id == int(entity_id),
+            link.department_id.in_(departments),
+            link.is_active.is_(True),
+            link.entity_member_id != actor_id,
+            EntityMember.deleted_at.is_(None),
+        )
+        .order_by(EntityMember.full_name, EntityMember.id)
+    ).all()
+    people: dict[int, dict[str, Any]] = {}
+    for department_id, availability, member in rows:
+        fields = member.profile_custom_fields or {}
+        if is_support_account_email(member.email) or str(fields.get(STATE_STORAGE_KEY) or "") == "inativo":
+            continue
+        person = people.setdefault(
+            int(member.id),
+            {
+                "name": str(member.full_name or ""),
+                "legacy_member_id": member.legacy_member_id,
+                "departments": set(),
+                "missing_availability": False,
+            },
+        )
+        person["departments"].add(str(departments[department_id]))
+        if not str(availability or "").strip():
+            person["missing_availability"] = True
+    user_ids = {
+        int(member_id): int(found_user_id)
+        for found_user_id, member_id in session.execute(
+            select(User.id, User.member_id).where(
+                User.member_id.in_([p["legacy_member_id"] for p in people.values() if p["legacy_member_id"]])
+            )
+        ).all()
+    }
+    for person in people.values():
+        person["user_id"] = user_ids.get(person["legacy_member_id"])
+    return {"departments": sorted(str(name) for name in departments.values()), "people": list(people.values())}
+
+
+# ###################################################################################
+# (2) BLOCOS
+# ###################################################################################
+def _department_label(team: dict[str, Any], person: dict[str, Any]) -> str:
+    """Nome do departamento só quando o líder tem mais do que um."""
+    return ", ".join(sorted(person["departments"])) if len(team["departments"]) > 1 else ""
+
+
+def _team_block(team: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "total": len(team["people"]),
+        "missing": [
+            {"name": p["name"], "departments": _department_label(team, p)}
+            for p in team["people"]
+            if p["missing_availability"]
+        ],
+    }
+
+
+def _date(value: Any) -> date | None:
+    try:
+        return date.fromisoformat(str(value or "").strip()[:10])
+    except ValueError:
+        return None
+
+
+def _absences(
+    session: Any, entity_id: int, team: dict[str, Any], menu_settings: Any, today: date
+) -> list[dict[str, str]] | None:
+    """Ausências em curso ou a começar em AHEAD_DAYS dias. Só sai nome e período. None = datas não configuradas."""
+    people = {p["user_id"]: p for p in team["people"] if p["user_id"]}
+    # shortcut: início e fim = os dois primeiros campos de data do processo Ausências.
+    date_keys = [
+        str(field.get("key") or "").strip().lower()
+        for item in menu_settings
+        if str(item.get("key") or "").strip().lower() == ABSENCE_MENU_KEY
+        for field in item.get("process_field_options") or []
+        if str(field.get("field_type") or "").lower() == "date"
+    ]
+    if not date_keys:
+        return None
+    if not people:
+        return []
+    # Estado gravado, não o calculado: a regra de vencidos esconderia ausências em curso.
+    rows = session.execute(
+        select(ProcessRecord.created_by_user_id, ProcessRecord.values_json).where(
+            ProcessRecord.entity_id == int(entity_id),
+            ProcessRecord.menu_key == ABSENCE_MENU_KEY,
+            ProcessRecord.state == "ativo",
+            ProcessRecord.created_by_user_id.in_(people),
+        )
+    ).all()
+    found = []
+    for author_id, raw_values in rows:
+        values = json.loads(raw_values or "{}")
+        start = _date(values.get(date_keys[0]))
+        if start is None:
+            continue
+        end = (_date(values.get(date_keys[1])) if len(date_keys) > 1 else None) or start
+        if start > today + timedelta(days=AHEAD_DAYS) or end < today:
+            continue
+        person = people[author_id]
+        period = f"{start:%d/%m}" if start == end else f"{start:%d/%m} a {end:%d/%m}"
+        found.append((start, person["name"], period, _department_label(team, person)))
+    return [{"name": name, "period": period, "departments": dept} for _, name, period, dept in sorted(found)]
+
+
+def _events(records: list[dict[str, Any]], departments: list[str], today: date) -> list[dict[str, str]]:
+    """Reuniões dos departamentos liderados e eventos sem departamento-alvo."""
+    led = {name.strip().casefold() for name in departments}
+    found = []
+    for record in records:
+        values = record.get("values") or {}
+        if not agenda._record_is_active(record):
+            continue
+        when = agenda._parse_agenda_date(values.get(agenda.AGENDA_DATE_FIELD))
+        title = str(values.get(agenda.AGENDA_TITLE_FIELD) or "").strip()
+        target = str(values.get(agenda.AGENDA_TARGET_DEPARTMENT_FIELD) or "").strip()
+        if not title or when is None or not today <= when <= today + timedelta(days=AHEAD_DAYS):
+            continue
+        if target and target.casefold() not in led:
+            continue
+        time_text = agenda._format_agenda_time(values.get(agenda.AGENDA_START_TIME_FIELD))
+        found.append((when, time_text, title, target))
+    return [
+        {"date": f"{when:%d/%m}", "time": time_text, "title": title, "department": target}
+        for when, time_text, title, target in sorted(found)[:MAX_EVENTS]
+    ]
+
+
+def _pending(
+    session: Any, entity_id: int, user_id: int, team: dict[str, Any], menu_settings: Any, visible: set[str]
+) -> list[dict[str, Any]]:
+    """Pendências abertas criadas por liderados. Sem permissão de resolver: só processo, autor e data."""
+    names = {p["user_id"]: p["name"] for p in team["people"] if p["user_id"]}
+    found = []
+    for item in menu_settings:
+        menu_key = str(item.get("key") or "").strip().lower()
+        rule = normalize_pending_rule_v1((item.get("menu_config") or {}).get(PENDING_RULE_KEY))
+        if not names or not rule or menu_key not in visible:
+            continue
+        records = [
+            record
+            for record in list_process_records(session, entity_id=entity_id, menu_key=menu_key)
+            if record.get("created_by_user_id") in names and is_record_pending_v1(rule, record)
+        ]
+        if not records:
+            continue
+        can_open = _is_recipient(
+            session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, done_field=rule["done_field_key"]
+        )
+        for record in records:
+            created = _date(record.get("created_at"))
+            found.append({
+                "menu_key": menu_key,
+                "label": str(item.get("label") or menu_key),
+                "name": names[record["created_by_user_id"]],
+                "date": f"{created:%d/%m}" if created else "",
+                "record_id": record["record_id"],
+                "section_key": record.get("section_key") or "",
+                "can_open": can_open,
+            })
+    return found
+
+
+def dedupe_pending_blocks_v1(
+    pending_blocks: list[dict[str, Any]], leader_home: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """Cards de pendências do Home sem os registos já listados no bloco do líder (o sino não muda)."""
+    shown = {
+        (row["menu_key"], row["record_id"])
+        for block in (leader_home or {}).get("blocks", [])
+        if block["key"] == "pendencias"
+        for row in block["rows"]
+    }
+    result = []
+    for block in pending_blocks:
+        rows = [row for row in block["rows"] if (block["menu_key"], row["record_id"]) not in shown]
+        if rows:
+            result.append({**block, "rows": rows})
+    return result
+
+
+def build_leader_home_v1(
+    session: Any,
+    *,
+    entity_id: int | None,
+    user_id: int | None,
+    visible_menu_keys: Any = (),
+    sidebar_menu_settings: Any = (),
+    history_map: dict[str, list[dict[str, Any]]] | None = None,
+    today: date | None = None,
+) -> dict[str, Any] | None:
+    team = load_leader_team_v1(session, entity_id=entity_id, user_id=user_id)
+    if team is None:
+        return None
+    today = today or datetime.now(ZoneInfo("Europe/Lisbon")).date()
+    visible = set(visible_menu_keys or ())
+    home_config = next(
+        (item.get("menu_config") for item in sidebar_menu_settings
+         if str(item.get("key") or "").strip().lower() == "home"),
+        None,
+    )
+    blocks = []
+    for block in normalize_leader_blocks_v1(home_config):
+        if not block["enabled"]:
+            continue
+        key = block["key"]
+        if key == "pendencias":
+            data = {"rows": _pending(session, entity_id, user_id, team, sidebar_menu_settings, visible)}
+        elif key == "equipa":
+            data = _team_block(team)
+        else:
+            # history_map já vem filtrado pela Condição do perfil.
+            records = (history_map or {}).get("agenda") or [] if "agenda" in visible else []
+            data = {
+                "absences": _absences(session, entity_id, team, sidebar_menu_settings, today),
+                "events": _events(records, team["departments"], today),
+            }
+        blocks.append({"key": key, "title": block["title"], **data})
+    return {"departments": team["departments"], "blocks": blocks} if blocks else None
