@@ -990,3 +990,15 @@ Só configuração, sem código.
 - **Testes:** os 5 casos novos da troca falhavam antes da correção. Em 793 comparações com as frases de teste existentes, 6 passam a pedir confirmação da pessoa.
 - **Por fazer:** validar em staging com um líder de teste, depois deploy em produção.
 - Sem migration nem alteração de configuração.
+
+## 2026-12-22 — Adam: deploy da correção do nome parecido
+
+- **Deploy do #1012:** `0fa9fe09`, ativo desde as 19:47 UTC. Backup `~/backups/appgenesis-prod-pre-0fa9fe09-20261222-194342.sql.gz` (`gzip -t` OK, 40 tabelas no dump e 40 na BD). `web` healthy, `/health` 200, `/login` 200, 0 erros nos logs, também depois da validação. Imagem anterior guardada como `app-web:rollback-5f678cfe-20261222-194733`.
+- **Sem staging:** não passou por staging antes da produção, por decisão do utilizador.
+- **Medição no servidor**, ação certa entre três sugestões: administrador 54 de 72 e líder 19 de 22, igual à A3. Cerca de 518 MB de memória.
+- **Validação como líder em produção**, só consultas:
+  - "Como funciona o Reporte Financeiro?" (menu sem acesso) e "Como funciona o Reporte Inexistente?": a mesma resposta, "Não encontrei exatamente esse nome", com o Reporte Infantil como opção.
+  - Escolher essa opção explica o Reporte Infantil.
+  - "Como faço para lançar um reporte?" e "Como funciona a Agenda?": respondem logo, como antes.
+- **Por decidir:** se o líder deve lançar reportes. A ajuda continua a mandar preencher campos Só leitura.
+- Sem migration nem alteração de configuração ou de dados.
