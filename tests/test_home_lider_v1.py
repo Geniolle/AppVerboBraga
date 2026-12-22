@@ -12,7 +12,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 
-from appgenesis.models import EntityMember, User
+from appgenesis.models import EntityMember, SidebarMenuSetting, User
 from appgenesis.models.department import Department
 from appgenesis.models.entity_scoped import EntityDepartmentMembership
 from appgenesis.models.process_record import ProcessRecord
@@ -41,7 +41,7 @@ def _link(db, person, department, *, role="Colaborador", entity_id=1, active=Tru
 def db():
     engine = create_engine("sqlite+pysqlite:///:memory:")
     for table in (User.__table__, Department.__table__, EntityMember.__table__, EntityDepartmentMembership.__table__,
-                  ProcessRecord.__table__):
+                  ProcessRecord.__table__, SidebarMenuSetting.__table__):
         table.create(engine)
     with sessionmaker(bind=engine)() as session:
         session.add_all([
@@ -147,3 +147,34 @@ def test_agenda_so_departamentos_liderados_e_eventos_gerais(db):
     events = _block(lh.build_leader_home_v1(db, visible_menu_keys=["agenda"], **kwargs), "a_seguir")["events"]
     assert [e["title"] for e in events][:2] == ["Reunião Louvor", "Culto"] and len(events) == 5
     assert _block(lh.build_leader_home_v1(db, **kwargs), "a_seguir")["events"] == []
+
+
+PENDING_MENU = [{"key": "app_reporte", "label": "Reporte Infantil", "menu_config": {"pending_rule": {
+    "field_key": "custom_incidente", "value": "Sim", "done_field_key": "custom_status", "done_value": "Concluído"}}}]
+
+
+def _report(db, record_id, author, *, status="", entity_id=1):
+    db.add(ProcessRecord(
+        entity_id=entity_id, menu_key="app_reporte", record_id=record_id, state="ativo", created_by_user_id=author,
+        values_json=json.dumps({"custom_incidente": "1", "custom_status": status, "custom_nota": "Dado de criança"}),
+    ))
+    db.flush()
+
+
+@pytest.mark.parametrize("can_open", [True, False])
+def test_pendencias_so_dos_liderados_e_abrir_so_com_permissao(db, monkeypatch, can_open):
+    monkeypatch.setattr(lh, "_is_recipient", lambda *a, **k: can_open)
+    _report(db, "a", 201)
+    _report(db, "resolvida", 201, status="Concluído")
+    _report(db, "alheia", 401)
+    _report(db, "outra_entidade", 201, entity_id=2)
+    home = lh.build_leader_home_v1(db, entity_id=1, user_id=101, today=TODAY,
+                                   visible_menu_keys=["app_reporte"], sidebar_menu_settings=PENDING_MENU)
+    rows = _block(home, "pendencias")["rows"]
+    assert [(r["record_id"], r["name"], r["can_open"]) for r in rows] == [("a", "Ana", can_open)]
+    assert "Dado de criança" not in str(home)
+    env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    html = env.get_template("partials/home_leader_blocks_v1.html").render(leader_home=home)
+    assert ("open_record=a" in html) is can_open
+    hidden = lh.build_leader_home_v1(db, entity_id=1, user_id=101, sidebar_menu_settings=PENDING_MENU)
+    assert _block(hidden, "pendencias")["rows"] == []

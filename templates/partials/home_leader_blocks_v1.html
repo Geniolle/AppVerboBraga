@@ -2,7 +2,20 @@
 <div class="home-process-grid-v1">
   {% for block in leader_home.blocks %}
   <article class="home-process-card-v1" data-leader-block="{{ block.key }}">
-    {% if block.key == "a_seguir" %}
+    {% if block.key == "pendencias" %}
+    <h2>Para resolver</h2>
+    <p class="home-process-count-v1">{{ block.rows|length }}</p>
+    {% if block.rows %}
+    <ul>
+      {% for row in block.rows %}
+      <li>{{ row.label }} · {{ row.name }}{% if row.date %} · {{ row.date }}{% endif %}
+        {% if row.can_open %}<a href="/users/new?menu={{ row.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Abrir</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="home-process-empty-v1">Nada pendente da sua equipa.</p>
+    {% endif %}
+    {% elif block.key == "a_seguir" %}
     <h2>A seguir (14 dias)</h2>
     <p class="home-process-last-v1"><strong>Ausências</strong></p>
     {% if block.absences %}

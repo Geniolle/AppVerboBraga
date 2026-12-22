@@ -20,6 +20,13 @@ from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services import agenda_weekly_summary as agenda
 from appgenesis.services.contactos_view import STATE_STORAGE_KEY
 from appgenesis.services.department_memberships import led_department_ids
+from appgenesis.services.pending_records import (
+    PENDING_RULE_KEY,
+    _is_recipient,
+    is_record_pending_v1,
+    normalize_pending_rule_v1,
+)
+from appgenesis.services.process_records_service import list_process_records
 from appgenesis.services.support_account import is_support_account_email
 
 ABSENCE_MENU_KEY = "ausencias"
@@ -189,6 +196,41 @@ def _events(records: list[dict[str, Any]], departments: list[str], today: date) 
     ]
 
 
+def _pending(
+    session: Any, entity_id: int, user_id: int, team: dict[str, Any], menu_settings: Any, visible: set[str]
+) -> list[dict[str, Any]]:
+    """Pendências abertas criadas por liderados. Sem permissão de resolver: só processo, autor e data."""
+    names = {p["user_id"]: p["name"] for p in team["people"] if p["user_id"]}
+    found = []
+    for item in menu_settings:
+        menu_key = str(item.get("key") or "").strip().lower()
+        rule = normalize_pending_rule_v1((item.get("menu_config") or {}).get(PENDING_RULE_KEY))
+        if not names or not rule or menu_key not in visible:
+            continue
+        records = [
+            record
+            for record in list_process_records(session, entity_id=entity_id, menu_key=menu_key)
+            if record.get("created_by_user_id") in names and is_record_pending_v1(rule, record)
+        ]
+        if not records:
+            continue
+        can_open = _is_recipient(
+            session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, done_field=rule["done_field_key"]
+        )
+        for record in records:
+            created = _date(record.get("created_at"))
+            found.append({
+                "menu_key": menu_key,
+                "label": str(item.get("label") or menu_key),
+                "name": names[record["created_by_user_id"]],
+                "date": f"{created:%d/%m}" if created else "",
+                "record_id": record["record_id"],
+                "section_key": record.get("section_key") or "",
+                "can_open": can_open,
+            })
+    return found
+
+
 def build_leader_home_v1(
     session: Any,
     *,
@@ -203,11 +245,13 @@ def build_leader_home_v1(
     if team is None:
         return None
     today = today or datetime.now(ZoneInfo("Europe/Lisbon")).date()
+    visible = set(visible_menu_keys or ())
     events = []
-    if "agenda" in set(visible_menu_keys or ()):
+    if "agenda" in visible:
         # history_map já vem filtrado pela Condição do perfil.
         events = _events((history_map or {}).get("agenda") or [], team["departments"], today)
     blocks = [
+        {"key": "pendencias", "rows": _pending(session, entity_id, user_id, team, sidebar_menu_settings, visible)},
         {"key": "a_seguir", "absences": _absences(session, entity_id, team, sidebar_menu_settings, today), "events": events},
         {"key": "equipa", **_team_block(team)},
     ]
