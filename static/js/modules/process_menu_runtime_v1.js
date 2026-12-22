@@ -322,6 +322,7 @@
       "#funcoes-administrativas-form-card": "administrativo",
       "#funcoes-administrativas-active-card": "administrativo",
       "#funcoes-administrativas-inactive-card": "administrativo",
+      "#mensagens-settings-card": "sessoes",
       "#departamentos-card": "sessoes",
       "#departamentos-form-card": "sessoes",
       "#departamentos-active-card": "sessoes",

@@ -149,9 +149,27 @@ def _menu_rows_for_entity(session: Session, entity_id: int | None) -> list[Any]:
         if int(row.entity_id) == int(owner_id)
         and get_menu_visibility_scope_mode(_parse_menu_config(row.menu_config)) == MENU_VISIBILITY_SCOPE_ALL
     ]
+    # Definições locais alteram apenas campos, nunca o acesso ao menu partilhado.
+    from types import SimpleNamespace
+    local = {row.menu_key: _parse_menu_config(row.menu_config) for row in rows}
+    effective = []
+    for row in default_owner_rows:
+        fields = local.get(row.menu_key) or {}
+        if fields.get("local_process_fields") is True:
+            config = _parse_menu_config(row.menu_config)
+            for key in ("additional_fields", "visible_fields", "visible_field_headers",
+                        "process_visible_fields", "process_visible_headers", "process_visible_field_rows",
+                        "process_visible_field_header_map", "process_visible_fields_configured",
+                        "subsequent_fields", "process_lists", "process_quantity_fields",
+                        "process_additional_fields_refresh_version", "process_visible_fields_refresh_version",
+                        "sidebar_global_refresh_version"):
+                if key in fields:
+                    config[key] = fields[key]
+            row = SimpleNamespace(**{**row._mapping, "menu_config": json.dumps(config, ensure_ascii=False)})
+        effective.append(row)
     default_keys = {_normalize_menu_key(row.menu_key) for row in default_owner_rows}
     kept = [row for row in rows if _normalize_menu_key(row.menu_key) not in default_keys]
-    return kept + default_owner_rows
+    return kept + effective
 
 
 @memo("get_sidebar_menu_settings")
