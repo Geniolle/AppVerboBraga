@@ -916,6 +916,14 @@ Só configuração, sem código.
 - **Reativação:** `adam_l_der` → `ativo`. Backup `~/backups/appgenesis-prod-pre-desativa-adam-lider-2-20261221-184830.sql.gz` (conteúdo: estado com função `inativo`; o nome do ficheiro herdou o sufixo do script).
 - **Validação como líder (browser):** `available: true`, `can_administer: false`, 7 capacidades; `/collaborators` devolve 3 (Crianças). Perguntas ao Adam ainda não validadas.
 
+## 2026-12-22 — Agenda e Mensagens da entidade 1001
+
+- Ramo `fix/agenda-mensagens-1001`. Agenda recebeu o campo adicional de destino na aba do tipo de agendamento e a condição Mostrar campo para Reunião. Definições recebeu os campos associados a Mensagens. A navegação regista o formulário também ao entrar por outra página.
+- Produção, com autorização para a 1001 e backup `appgenesis-prod-pre-agenda1001-20261222-075637.sql.gz` verificado. Configurações próprias dos dois menus de 0 para 2. Foram atribuídos 16 campos a Mensagens e o número de campos sem aba na Agenda passou de 1 para 0 na configuração local. Os menus da 1000 mantêm os valores anteriores. Sem mudança de esquema.
+- Na 1001, departamentos ativos de 4 para 5 e registos da Agenda de 3 para 6. Foram criadas três reuniões de teste identificadas e uma configuração individual desativada. Pré-visualização pelo servidor confirmou os três itens. O envio semanal exige ativação e destino independentes. Temporizador desligado.
+- Validação da configuração em ambiente isolado, com as duas entidades, sem dados de reuniões nem credenciais. PR #1002. Suíte no servidor com 1471 aprovados e 12 ignorados. O primeiro CI detetou uma importação de scripts indisponível na instalação editável. A regra de horário passou para o serviço da Agenda. A entrega depende do CI, da aprovação de merge e da validação no browser em produção. A confirmação de entrega individual depende de credenciais, modelo e destino.
+- Reversão antes de edições posteriores: repor a versão anterior e restaurar apenas a configuração afetada da 1001 a partir do backup. Conservar agendamentos e alterações administrativas posteriores.
+
 ## 2026-12-22 — Adam: frase livre, nomes e consultas de equipa (E4 e A1)
 
 - **Já em produção** (`f9db3959`): motivos de recusa na rota de editar (#992), catálogo com formas de tratamento (#994), interpretação com opções (#996), estado da conversa em memória durante 10 minutos (#998) e ligação ao chat (#999). Backup antes do deploy: `~/backups/appgenesis-prod-pre-adam-20261222-074211.sql.gz` (`gzip -t` OK). `web` healthy, `/health` 200, `/login` 200, 0 tracebacks.

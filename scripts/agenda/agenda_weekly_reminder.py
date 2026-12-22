@@ -9,22 +9,22 @@ from sqlalchemy import select
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.models.entity import Entity
+from appgenesis.models import Department
 from appgenesis.services.process_records_service import list_process_records
 from appgenesis.services.whatsapp import send_whatsapp_template_message
 from appgenesis.services.whatsapp_settings import (
     claim_weekly_message_slot,
     finish_weekly_message_slot,
     whatsapp_credentials_for_entity,
+    public_whatsapp_settings,
 )
 from appgenesis.services.agenda_weekly_summary import (
     build_department_weekly_message,
     next_calendar_week,
+    scheduled_now,
     select_department_meetings,
     select_next_department_meetings,
 )
-
-
-TIMEZONE = ZoneInfo("Europe/Lisbon")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -38,10 +38,8 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    now = datetime.now(TIMEZONE)
-    today = now.date()
-    if args.scheduled and (today.weekday() != 6 or now.hour != 9):
-        return 0
+    if args.scheduled and (args.next is not None or args.send_test or args.entity_number is not None):
+        return 2
     if not args.scheduled and args.entity_number is None:
         print("Indique --entity-number ou use --scheduled.")
         return 2
@@ -58,13 +56,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not entity_ids:
             print("Entidade ativa não encontrada para o Nº indicado.")
             return 0 if args.scheduled else 2
-    week_start, week_end = next_calendar_week(today)
-    week_key = week_start.isoformat()
     overall_status = 0
     for selected_entity_id in entity_ids:
         with SessionLocal() as session:
+            configuration = public_whatsapp_settings(session, selected_entity_id)
+            now = datetime.now(ZoneInfo(configuration["timezone"]))
+            today = now.date()
+            if args.scheduled and not scheduled_now(configuration, now):
+                continue
+            week_start, week_end = next_calendar_week(today)
+            week_key = week_start.isoformat()
+            if not session.scalar(select(Department.id).where(
+                Department.entity_id == selected_entity_id, Department.is_active.is_(True),
+                Department.name == configuration["department_name"],
+            )):
+                if args.scheduled:
+                    continue
+                return 2
             records = list_process_records(session, entity_id=selected_entity_id, menu_key="agenda", state="ativo")
-            configuration = whatsapp_credentials_for_entity(session, selected_entity_id)
+            if args.send_test or args.scheduled:
+                configuration = whatsapp_credentials_for_entity(session, selected_entity_id)
         department = str(configuration.get("department_name") or "").strip()
         if not department:
             if not args.scheduled:
@@ -73,7 +84,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             continue
         if args.next:
             meetings = select_next_department_meetings(
-                records, department_name=department, today=today, limit=args.next
+                records, department_name=department, today=today, limit=args.next, current_time=now.time()
             )
         else:
             meetings = select_department_meetings(
@@ -90,9 +101,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print("Sem reuniões elegíveis; nenhuma mensagem preparada.")
             continue
         if args.scheduled:
-            if not configuration.get("enabled") or not all(
+            if not configuration.get("scheduled_enabled") or not all(
                 configuration.get(key) for key in (
-                    "test_recipient_phone", "access_token", "phone_number_id", "template_name", "template_language"
+                    "scheduled_recipient", "access_token", "phone_number_id", "template_name", "template_language"
                 )
             ):
                 continue
@@ -100,7 +111,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if not claim_weekly_message_slot(session, selected_entity_id, week_key):
                     continue
             success, _, _ = send_whatsapp_template_message(
-                configuration["test_recipient_phone"], message,
+                configuration["scheduled_recipient"], message,
                 access_token=configuration["access_token"],
                 phone_number_id=configuration["phone_number_id"],
                 graph_api_version=configuration["graph_api_version"],

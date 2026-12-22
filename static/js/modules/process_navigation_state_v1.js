@@ -116,6 +116,9 @@
     if (cleanTab === "ligacoes") {
       return "#suporte-ligacoes-card";
     }
+    if (cleanTab === "mensagens") {
+      return "#mensagens-settings-card";
+    }
     if (cleanTab === "departamentos") {
       return "#departamentos-card";
     }

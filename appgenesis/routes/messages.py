@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
 from urllib.parse import urlencode
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -10,11 +8,7 @@ from fastapi.responses import RedirectResponse
 from appgenesis.db.session import SessionLocal
 from appgenesis.domains.adam.context import load_context
 from appgenesis.services.access_filter import can_act_on_menu_v1
-from appgenesis.services.agenda_weekly_summary import (
-    build_department_weekly_message,
-    select_next_department_meetings,
-)
-from appgenesis.services.process_records_service import list_process_records
+from appgenesis.services.message_form import preview_message
 from appgenesis.services.whatsapp import send_whatsapp_template_message
 from appgenesis.services.whatsapp_settings import (
     public_whatsapp_settings,
@@ -24,7 +18,7 @@ from appgenesis.services.whatsapp_settings import (
 
 
 router = APIRouter(tags=["mensagens"])
-_TIMEZONE = ZoneInfo("Europe/Lisbon")
+
 
 
 def _require_messages_admin(request: Request, session):
@@ -62,6 +56,12 @@ async def save_messages_settings(
     intro_text: str = Form(""),
     access_token: str = Form(""),
     clear_access_token: str = Form(""),
+    weekday: int = Form(6),
+    send_time: str = Form("09:00"),
+    timezone: str = Form("Europe/Lisbon"),
+    preview_limit: int = Form(3),
+    scheduled_enabled: str = Form(""),
+    scheduled_recipient: str = Form(""),
 ):
     with SessionLocal() as session:
         context = _require_messages_admin(request, session)
@@ -71,6 +71,9 @@ async def save_messages_settings(
                 entity_id=context.entity_id,
                 enabled=enabled.casefold() in {"1", "true", "on", "yes"},
                 department_name=department_name,
+                weekday=weekday, send_time=send_time, timezone=timezone,
+                preview_limit=preview_limit, scheduled_recipient=scheduled_recipient,
+                scheduled_enabled=scheduled_enabled == "true",
                 phone_number_id=phone_number_id,
                 graph_api_version=graph_api_version,
                 template_name=template_name,
@@ -100,25 +103,11 @@ def send_messages_test(request: Request):
             )
         ):
             return _redirect("incomplete")
-        records = list_process_records(
-            session,
-            entity_id=context.entity_id,
-            menu_key="agenda",
-            state="ativo",
-        )
-
-    meetings = select_next_department_meetings(
-        records,
-        department_name=configuration["department_name"],
-        today=datetime.now(_TIMEZONE).date(),
-        limit=3,
-    )
-    message = build_department_weekly_message(
-        meetings,
-        department_name=configuration["department_name"],
-        intro_text=configuration["intro_text"],
-        weekly_window=False,
-    )
+        if "agenda" not in context.visible or not can_act_on_menu_v1(
+            session, user_id=context.user_id, entity_id=context.entity_id, menu_key="agenda", action="exibir"
+        ):
+            raise HTTPException(403, "Sem acesso à Agenda.")
+        message = preview_message(session, context.entity_id, configuration)
     if not message:
         return _redirect("no_meetings")
 

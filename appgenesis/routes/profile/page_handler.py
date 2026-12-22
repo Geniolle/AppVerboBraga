@@ -1753,13 +1753,28 @@ def new_user_page(
         "support_error": support_error,
     }
 
-    _messages_entity_id_v1 = get_session_entity_id(request)
-    context["messages_settings"] = (
-        public_whatsapp_settings(session, int(_messages_entity_id_v1))
-        if _messages_entity_id_v1 is not None
-        else {}
-    )
-    context["messages_departments"] = _active_department_options_v1(session, _messages_entity_id_v1)
+    if "sessoes" in visible_menu_keys and context["current_user_can_edit_sessoes"]:
+        from appgenesis.services.message_form import message_fields, preview_message
+
+        entity_id = get_session_entity_id(request)
+        if entity_id and can_act_on_menu_v1(
+            session, user_id=current_user["id"], entity_id=entity_id, menu_key="sessoes", action="editar"
+        ):
+            settings_for_messages = public_whatsapp_settings(session, int(entity_id))
+            context["messages_settings"] = settings_for_messages
+            context["messages_fields"] = message_fields(
+                sidebar_menu_settings, entity_id, settings_for_messages,
+                _active_department_options_v1(session, entity_id),
+            )
+            context["messages_tab"] = next((
+                tab for tab in resolve_process_tabs_v1("sessoes", sidebar_menu_settings)
+                if tab.key == "mensagens"
+            ), None)
+            context["messages_can_preview"] = can_act_on_menu_v1(
+                session, user_id=current_user["id"], entity_id=entity_id, menu_key="agenda", action="exibir"
+            )
+            if resolved_menu == "sessoes" and context["messages_can_preview"] and request.query_params.get("preview") == "1":
+                context["messages_preview"] = preview_message(session, int(entity_id), settings_for_messages)
 
     return templates.TemplateResponse(request, "new_user.html", context)
 

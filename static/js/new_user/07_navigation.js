@@ -52,6 +52,7 @@ function getAdminSubprocessKeyByTargetV1(target) {
     "#funcoes-administrativas-form-card": "funcoes_administrativas",
     "#funcoes-administrativas-active-card": "funcoes_administrativas",
     "#funcoes-administrativas-inactive-card": "funcoes_administrativas",
+    "#mensagens-settings-card": "mensagens",
     "#departamentos-card": "departamentos",
     "#departamentos-form-card": "departamentos",
     "#departamentos-active-card": "departamentos",
