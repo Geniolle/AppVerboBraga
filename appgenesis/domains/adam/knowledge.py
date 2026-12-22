@@ -16,7 +16,7 @@ TOPICS = {
     "processos": {
         "guide": "O processo usa a configuração atual do menu, os campos, as condições e os objetos de autorização. A visibilidade e as ações dependem das autorizações efetivas.",
         "edges": [("Menu", "Processo"), ("Processo", "Campos"), ("Condições", "Visibilidade")],
-        "capabilities": ["menu.list", "menu.create", "field.create_text", "condition.create_readonly", "list.create_manual", "list.add_option", "session.list", "module.diagnose", "list.diagnose", "process.diagnose", "field.diagnose", "field.diagnose_record", "menu.check_visibility", "configuration.check"],
+        "capabilities": ["menu.list", "menu.create", "field.create_text", "condition.create_readonly", "list.create_manual", "list.add_option", "session.list", "module.diagnose", "list.diagnose", "process.guide", "process.diagnose", "field.diagnose", "field.diagnose_record", "menu.check_visibility", "configuration.check"],
     },
 }
 

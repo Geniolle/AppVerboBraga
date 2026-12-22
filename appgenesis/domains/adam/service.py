@@ -10,10 +10,11 @@ from appgenesis.models import Entity
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
 from appgenesis.services.request_cache import bypass_request_cache
 from . import dialogue, names, similarity
-from .catalog import REGISTRY, interpret, normalize
+from .catalog import GUIDE_KEY, REGISTRY, interpret, normalize
 from .context import can_administer, can_use, permitted
 from .diagnostics import diagnose, result
 from .execution import prepare, execute
+from .membership import only_role
 
 
 def _digest(value):
@@ -102,6 +103,16 @@ def _with_names(session, ctx, chosen, message, params):
     return params, None
 
 
+def _explained_process(session, ctx, chosen, message):
+    """"Como funciona o Reporte Infantil?" pede o processo, não um assunto geral da ajuda."""
+    guide = REGISTRY[GUIDE_KEY]
+    if chosen.key != "knowledge.explain" or not permitted(session, ctx, guide):
+        return chosen
+    if any(names.fill(session, ctx, chosen, message, {})):
+        return chosen
+    return guide if any(names.fill(session, ctx, guide, message, {})) else chosen
+
+
 def _suggest(session, ctx, message, available):
     """Sugestões da IA de semelhança, só entre as capacidades que o utilizador já pode usar."""
     if not similarity.ready() or not message.strip():
@@ -120,6 +131,7 @@ def _understand(session, ctx, message, params, current):
     chosen, options = interpret(message)
     if chosen:
         if permitted(session, ctx, chosen):
+            chosen = _explained_process(session, ctx, chosen, message)
             params, response = _with_names(session, ctx, chosen, message, params)
             return (None, params, response) if response else (chosen.key, params, None)
         return None, params, result("Sem autorização para esta ação.", state="SEM_PERMISSAO")
@@ -165,6 +177,11 @@ def converse(session, ctx, message, capability_key, params, suggested=False):
     if current and current.capability == capability.key:
         params = {**current.params, **params}
     missing = [field for field in capability.inputs if not params.get(field, "").strip()]
+    if capability.key == "user.remove_department" and missing == ["role"]:
+        # Só há um vínculo a retirar: não é preciso perguntar o cargo. A confirmação mostra-o.
+        role = only_role(session, ctx, params)
+        if role:
+            params, missing = {**params, "role": role}, []
     if missing:
         known = {field: value for field, value in params.items() if value.strip()}
         dialogue.put(ctx.entity_id, ctx.user_id, dialogue.DialogueState(capability.key, known, missing))

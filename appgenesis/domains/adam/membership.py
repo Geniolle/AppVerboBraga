@@ -32,6 +32,16 @@ def _simple_edit_rule(session, ctx):
     return rule, [fields.get(key, {}) for key in keys[:2]]
 
 
+def only_role(session, ctx, params):
+    """Cargo do único vínculo ativo da pessoa no departamento; None se houver vários, nenhum ou dúvida."""
+    row, error = _user(session, ctx, params["user"])
+    if error:
+        return None
+    pairs = list_member_departments(session, entity_id=ctx.entity_id, entity_member_id=row[3])
+    roles = [role for department, role in pairs if normalize(department) == normalize(params["department"])]
+    return roles[0] if len(roles) == 1 else None
+
+
 def prepare_membership(session, ctx, params, *, remove=False):
     editing = _simple_edit_rule(session, ctx)
     if not editing:

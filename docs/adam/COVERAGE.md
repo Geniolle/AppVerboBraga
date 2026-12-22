@@ -12,7 +12,7 @@ Inventário funcional baseado no código da aplicação em master, commit b48866
 | Funções | FunctionsAdminRepository | function.list, .create, .assign_profile, .remove_profile, .assign_user, .remove_user, .set_status, .bind_department_role, .clear_binding | Funções locais comuns, sem alterar funções protegidas ou acesso do ator |
 | Perfis de autorização | AuthorizationProfileAdminRepository | profile.list, .diagnose, .create, .set_status, authorization.diagnose, configuration.check | Cria perfil de consulta de registos próprios e altera estado de perfil local; sem eliminação ou escalada |
 | Menus e sessões | menu_settings.py, services/page.py | menu.list, menu.create, session.list, menu.check_visibility, authorization.diagnose | Cria pasta configurável Owner; sem editar/eliminar menus ou sessões |
-| Processos e subprocessos | menu_settings.py, services/process_records_service.py | process.diagnose | Contagem de campos e condições; edição permanece na interface |
+| Processos e subprocessos | menu_settings.py, services/process_records_service.py | process.guide, process.diagnose | Passos, abas e campos que a pessoa vê, com condições; contagem de campos e condições. Sem ler registos; edição permanece na interface |
 | Campos, listas e grupos | services/process_settings/ | process.diagnose, field.diagnose, field.diagnose_record, field.create_text, list.diagnose, list.create_manual, list.add_option | Campo de texto opcional e lista manual em menus Owner; restantes tipos pela interface |
 | Condições e objetos | services/access_filter.py, services/profile.py | authorization.diagnose, menu.check_visibility, condition.create_readonly | Condição de igualdade com efeito só leitura em dois campos de texto visíveis Owner; condições de ocultação continuam manuais |
 | Módulos | domains/modules/permissions.py | module.diagnose e filtro de disponibilidade | Sem configurar entitlements |
@@ -24,7 +24,7 @@ Inventário funcional baseado no código da aplicação em master, commit b48866
 
 ## Cobertura quantitativa
 
-O catálogo contém 49 capacidades registadas, incluindo 24 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 54 superfícies administrativas de escrita e mede a cobertura parcial de 12 (22.2%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
+O catálogo contém 50 capacidades registadas, incluindo 24 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 54 superfícies administrativas de escrita e mede a cobertura parcial de 12 (22.2%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
 
 ## Dependências
 

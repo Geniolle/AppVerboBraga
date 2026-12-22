@@ -16,7 +16,7 @@ from appgenesis.domains.adam.catalog import CAPABILITIES, REGISTRY  # noqa: E402
 
 LEADER = {"knowledge.explain", "department.memberships", "department.leader", "team.list", "collaborator.count",
           "authorization.diagnose", "menu.list", "session.list", "menu.check_visibility", "field.diagnose_record",
-          "transport.list"}
+          "transport.list", "process.guide"}
 NAMES = {
     "user": ["Pedro Santos", "Rui Costa", "Marta Dias", "Joana Reis", "Tiago Lima"],
     "department": ["Louvor", "Receção", "Jovens", "Crianças", "Teatro"],

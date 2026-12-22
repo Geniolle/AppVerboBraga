@@ -955,3 +955,13 @@ Só configuração, sem código.
 - **Exposição nova:** o líder vê nome e período das ausências dos liderados.
 - **Validação:** suíte CI local; aplicação real com Postgres descartável (Home com os blocos, gravar ordem e ocultar bloco). Sem migration.
 - **Por fazer:** staging com um líder de teste, merge, produção, integração com o Adam. Por confirmar com dados reais: as datas de Ausências são os dois primeiros campos de data do processo.
+
+## 2026-12-22 — Adam A3: ajuda sobre os processos de cada entidade
+
+- Ramo `feat/adam-a3-ajuda-processos`. Nova consulta `process.guide`: botão, abas, campos e condições do processo, com o filtro oficial da página. Detalhe em `docs/adam/README.md`.
+- Ao retirar um vínculo, o cargo só é pedido se houver mais do que um.
+- **Validação:** suíte do CI sem Selenium em 4 partes e widget em Chrome (desktop e mobile). Aplicação real com Postgres descartável e dados fictícios: quatro perguntas como administrador, 0 tracebacks. Perfil restrito simulado sobre o código oficial de permissões.
+- **Por fazer:** validar com um líder em produção e repetir `scripts/adam/avaliar_sugestoes.py` com o modelo (os 5 exemplos novos podem alterar as sugestões da A2).
+- **Deploy da A2 (#1004):** `77fc4737`, backup `~/backups/appgenesis-prod-pre-adam-20261222-094101.sql.gz` (`gzip -t` OK). No servidor, ação certa entre três sugestões em 54 de 72 como administrador, mediana de 11 ms e cerca de 520 MB de memória.
+- **A4, teste isolado no servidor:** em 72 frases, Qwen3 0.6B acertou 28 (1,5 s) e Qwen2.5 1.5B acertou 35 (5,7 s), contra 33 da IA de semelhança. Não ligados ao Adam. Ficheiros de teste apagados.
+- Sem migration nem alteração de configuração.
