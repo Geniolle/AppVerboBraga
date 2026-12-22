@@ -932,3 +932,11 @@ Só configuração, sem código.
 - **Medição:** 28 frases através da conversa, com dados fictícios: 16 entendidas (antes, 5 pelo interpretador). O conjunto serviu para desenhar a A1, por isso não é uma avaliação cega.
 - **Fora desta entrega:** "quem tem acesso a um menu", que exige avaliar cada pessoa sem repetir consultas.
 - **Riscos:** o estado da conversa perde-se ao reiniciar o servidor. Sem migration nem alteração de configuração.
+
+## 2026-12-22 — Adam: deploy da A1, validação do líder e consultas por pergunta
+
+- **Deploy:** `903a2518` (#1000 e #1001). Backup `~/backups/appgenesis-prod-pre-adam-20261222-083024.sql.gz` (`gzip -t` OK). `web` healthy, `/health` 200, `/login` 200, 0 tracebacks.
+- **Ocorrência:** o deploy anterior, `5ded2981` (backup `~/backups/appgenesis-prod-pre-adam-20261222-082338.sql.gz`), levou o #1002 (Agenda e Mensagens), que entrou em `master` durante a operação e não estava previsto. O deploy passou a exigir que `master` seja igual ao código testado.
+- **Validação como líder (entidade 1001):** 11 capacidades, 3 colaboradores e só o departamento Crianças. Nomes parciais não sugerem ninguém de fora. IDs fora do alcance e pessoa inexistente recebem a mesma resposta.
+- **Validação como administrador:** 44 capacidades; nome ambíguo, continuação da conversa e autorizações de um utilizador respondem.
+- **Lentidão encontrada:** cada pergunta do líder fazia 1743 consultas SQL e demorava cerca de 3,6 s (administrador: cerca de 0,8 s). As permissões eram relidas depois do bloqueio com a memória do pedido desligada. Passam a ser relidas com a memória vazia, mas ligada.

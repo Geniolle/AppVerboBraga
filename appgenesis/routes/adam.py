@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from appgenesis.db.session import SessionLocal
-from appgenesis.services.request_cache import bypass_request_cache, clear_request_cache, request_cache
+from appgenesis.services.request_cache import clear_request_cache, request_cache
 from appgenesis.services.i18n import load_translations, resolve_request_language
 from appgenesis.domains.adam.context import load_context
 from appgenesis.domains.adam import service
@@ -41,10 +41,10 @@ class Settings(BaseModel):
 def _transaction_context(request, session):
     ctx = load_context(request, session)
     service._lock(session, ctx)
-    # Leituras feitas antes do bloqueio podem estar desatualizadas: esvazia-se e relê-se sem memoria.
+    # Leituras feitas antes do bloqueio podem estar desatualizadas: esvazia-se e relê-se da base de dados.
+    # A memória fica ligada: sem ela, as permissões de um não administrador custam mais de mil consultas.
     clear_request_cache()
-    with bypass_request_cache():
-        fresh = load_context(request, session)
+    fresh = load_context(request, session)
     if (fresh.entity_id, fresh.user_id) != (ctx.entity_id, ctx.user_id):
         raise HTTPException(403, "Sessão ou entidade alterada.")
     return fresh
