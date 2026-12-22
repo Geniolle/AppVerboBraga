@@ -1002,3 +1002,15 @@ Só configuração, sem código.
   - "Como faço para lançar um reporte?" e "Como funciona a Agenda?": respondem logo, como antes.
 - **Por decidir:** se o líder deve lançar reportes. A ajuda continua a mandar preencher campos Só leitura.
 - Sem migration nem alteração de configuração ou de dados.
+
+## 2026-12-22 — Adam A4: compreensão da pergunta, só no servidor
+
+- **Pedido:** o Adam deixar de ficar preso às ações e perceber melhor a pergunta, sem IA externa.
+- **Novo `understanding.py`:** conversa, recusas ("não quero eliminar"), perguntas sobre efeitos, desistências e dúvidas a meio de um pedido. As recusas e as perguntas sobre efeitos não preparam alterações; as desistências e as dúvidas não preenchem campos.
+- **Assunto anterior:** "E a Agenda?" e "Que permissões tem?" continuam a última consulta. Só na memória, por pessoa e entidade, dez minutos. Nunca em escritas, e o acesso é verificado de novo.
+- **IA de semelhança:** diz "Isso ainda não sei fazer" para pedidos fora do alcance (`data/fora.json`) e responde logo a uma consulta muito parecida com um exemplo. Nunca escolhe uma escrita.
+- **Prova com conversas**, numa entidade fictícia e com o modelo real, resposta certa à primeira: 78 conversas de diagnóstico, de 13 para 56; 60 de controlo, escritas antes da correção, de 10 para 47, e respostas erradas de 8 para 0. As frases são exigentes de propósito: não medem o uso real.
+- **Medição das sugestões:** administrador 54 de 72 (igual), líder 20 de 22 (antes 19).
+- **Testes:** `tests/adam/test_understanding_a4.py`.
+- **Limites:** duas perguntas numa frase, dois menus numa frase e "Como posso fazer um bolo?", que ainda pede o menu.
+- **Por fazer:** deploy em produção e validação. Sem migration nem alteração de configuração ou de permissões.
