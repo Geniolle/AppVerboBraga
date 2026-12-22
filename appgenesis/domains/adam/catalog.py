@@ -23,15 +23,15 @@ CAPABILITIES = (
     Capability("department.list", "Listar departamentos", ("listar departamentos", "quais departamentos"), "sessoes"),
     Capability("department.diagnose", "Exibir departamento", ("exibir departamento", "mostrar departamento", "dados do departamento", "diagnosticar departamento", "departamento nao aparece", "verificar departamento"), "sessoes", inputs=("department",)),
     Capability("department.memberships", "Exibir vínculos do departamento", ("exibir vinculo", "exibir vinculos", "exibir vinculos departamento", "mostrar vinculos", "vinculos do departamento", "quem esta no departamento", "membros do departamento", "pessoas do departamento", "colaboradores do departamento"), "sessoes", inputs=("department",)),
-    Capability("department.leader", "Consultar líder do departamento", ("quem lidera", "quem lider", "qual lider"), "", inputs=("department",)),
-    Capability("team.list", "Consultar a minha equipa", ("pessoas da minha equipa", "quem faz parte da minha equipa", "listar a minha equipa", "mostrar a minha equipa", "exibir a minha equipa", "meus liderados"), ""),
-    Capability("collaborator.count", "Contar colaboradores", ("quantos colaboradores", "quantas pessoas", "numero de colaboradores", "quantos colaboradores tem o departamento", "quantas pessoas tem o departamento"), "", optional=("department",)),
+    Capability("department.leader", "Consultar líder do departamento", ("quem lidera", "quem lider", "qual lider", "quem responsavel", "quem manda"), "", inputs=("department",)),
+    Capability("team.list", "Consultar a minha equipa", ("pessoas da minha equipa", "quem faz parte da minha equipa", "listar a minha equipa", "mostrar a minha equipa", "exibir a minha equipa", "meus liderados", "quem minha equipa", "ver a minha equipa", "pessoas lidero", "quem lidero"), ""),
+    Capability("collaborator.count", "Contar colaboradores", ("quantos colaboradores", "quantas pessoas", "quantos somos", "numero de colaboradores", "numero de pessoas", "quantos colaboradores tem o departamento", "quantas pessoas tem o departamento"), "", optional=("department",)),
     Capability("role.list", "Listar cargos", ("listar cargos", "cargo nao esta disponivel", "quais cargos"), "sessoes"),
     Capability("role.diagnose", "Diagnosticar cargo", ("diagnosticar cargo", "verificar cargo", "mostrar cargo", "exibir cargo", "nao consigo selecionar um cargo", "cargo nao aparece"), "sessoes", inputs=("role",)),
     Capability("user.diagnose", "Diagnosticar colaborador", ("diagnosticar colaborador", "verificar utilizador", "mostrar colaborador", "exibir colaborador", "colaborador nao aparece", "nao aparece nas escalas"), "administrativo", inputs=("user",)),
     Capability("authorization.list", "Consultar autorizações do utilizador", ("que autorizacoes", "quais autorizacoes", "listar autorizacoes", "mostrar autorizacoes", "autorizacoes deste utilizador", "que permissoes", "quais permissoes", "listar permissoes", "mostrar permissoes", "que funcoes tem"), "administrativo", inputs=("user",)),
     Capability("authorization.diagnose", "Diagnosticar acesso", ("diagnosticar acesso", "nao consegue ver", "nao aparece o menu", "verificar acesso", "nao consegue eliminar", "nao consegue alterar", "nao consegue editar", "nao consegue criar", "porque nao consegue", "por que nao consegue", "nao pode eliminar", "nao pode alterar"), "", inputs=("user", "menu")),
-    Capability("process.guide", "Explicar como usar um processo", ("como faco", "como posso", "como criar", "como registar", "como registo", "como lancar", "como preencher", "como editar", "como alterar", "como eliminar", "como apagar", "como usar", "explicar processo", "que campos tenho"), "", inputs=("menu",)),
+    Capability("process.guide", "Explicar como usar um processo", ("como faco", "como posso", "como criar", "como registar", "como registo", "como lancar", "como preencher", "como editar", "como alterar", "como eliminar", "como apagar", "como usar", "explicar processo", "que campos tenho", "para que serve", "quero lancar", "preciso lancar", "onde lancar"), "", inputs=("menu",)),
     Capability("menu.list", "Listar menus disponíveis", ("listar menus", "quais menus", "mostrar menus", "que menus"), ""),
     Capability("session.list", "Listar sessões disponíveis", ("listar sessoes", "quais sessoes", "minhas sessoes", "ver sessoes", "mostrar sessoes"), ""),
     Capability("module.diagnose", "Diagnosticar módulo", ("diagnosticar modulo", "modulo indisponivel", "verificar modulo"), "administrativo", inputs=("module",)),
@@ -41,7 +41,7 @@ CAPABILITIES = (
     Capability("list.create_manual", "Criar lista manual", ("criar lista manual", "nova lista manual"), "sessoes", "editar", ("menu", "name", "value"), True),
     Capability("list.add_option", "Adicionar opção a lista manual", ("adicionar opcao a lista", "acrescentar opcao a lista"), "sessoes", "editar", ("menu", "list", "value"), True),
     Capability("list.diagnose", "Verificar opção de lista", ("diagnosticar lista", "verificar opcao de lista", "opcao nao aparece"), "sessoes", inputs=("menu","field","value")),
-    Capability("menu.check_visibility", "Verificar o meu menu", ("verificar menu", "meu menu", "nao vejo o menu", "nao consigo ver", "nao consigo criar", "nao consigo editar", "nao consigo alterar", "nao consigo eliminar", "nao consigo apagar", "nao consigo abrir", "posso fazer"), "", inputs=("menu",)),
+    Capability("menu.check_visibility", "Verificar o meu menu", ("verificar menu", "meu menu", "nao vejo o menu", "nao consigo ver", "nao consigo criar", "nao consigo editar", "nao consigo alterar", "nao consigo eliminar", "nao consigo apagar", "nao consigo abrir", "posso fazer", "nao posso ver", "nao posso criar", "nao posso editar", "nao posso alterar", "nao posso eliminar", "nao posso apagar", "posso editar", "posso alterar"), "", inputs=("menu",)),
     Capability("function.list", "Listar funções", ("listar funcoes", "quais funcoes", "mostrar funcoes", "exibir funcoes", "funcoes existem"), "administrativo"),
     Capability("field.diagnose_record", "Diagnosticar campo num registo", ("diagnosticar campo num registo", "verificar campo no registo", "diagnosticar campo registo", "verificar campo registo"), "", inputs=("menu", "record", "field")),
     Capability("field.diagnose", "Diagnosticar campo", ("diagnosticar campo", "verificar campo", "porque nao aparece este campo"), "sessoes", inputs=("menu", "field")),
@@ -102,6 +102,7 @@ VERB_FORMS = {
     "selecione": "selecionar", "escolha": "escolher", "exiba": "exibir", "atualize": "atualizar",
     "adiciona": "adicionar", "acrescenta": "acrescentar", "associa": "associar", "atribui": "atribuir",
     "remove": "remover", "retira": "retirar", "tira": "retirar", "tire": "retirar", "tirar": "retirar",
+    "corrigir": "editar", "corrijo": "editar",
     "apaga": "apagar", "desativar": "inativar", "desative": "inativar", "desativa": "inativar",
 }
 
@@ -139,6 +140,9 @@ def interpret(message: str) -> tuple[Capability | None, list[Capability]]:
     if not ranked:
         return None, []
     # A ajuda sobre um processo cede sempre a um pedido concreto: "como faço para criar um departamento".
+    # "Como posso fazer/editar" pede os passos; só com "não" se pergunta pelo acesso.
+    if "como" in words and "nao" not in words and any(item.key == GUIDE_KEY for _, item in ranked):
+        ranked = [pair for pair in ranked if pair[1].key != "menu.check_visibility"]
     ranked = [pair for pair in ranked if pair[1].key != GUIDE_KEY] or ranked
     ranked.sort(key=lambda pair: -pair[0])
     top = ranked[0][0]

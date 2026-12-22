@@ -18,6 +18,8 @@ TTL_SECONDS = 600
 
 _LOCK = threading.Lock()
 _STATE: dict[tuple[int, int], "DialogueState"] = {}
+# Última consulta respondida, para perceber "E a Agenda?". Só guarda a capacidade e os nomes usados.
+_RECENT: dict[tuple[int, int], "DialogueState"] = {}
 
 
 @dataclass
@@ -57,5 +59,23 @@ def put(entity_id: int, user_id: int, state: DialogueState, clock: Callable[[], 
 
 
 def clear(entity_id: int, user_id: int) -> None:
+    """Esquece o pedido em curso e o assunto anterior."""
     with _LOCK:
         _STATE.pop(_key(entity_id, user_id), None)
+        _RECENT.pop(_key(entity_id, user_id), None)
+
+
+def remember(entity_id: int, user_id: int, capability: str, params: dict[str, Any],
+             clock: Callable[[], float] = time.monotonic) -> None:
+    """Guarda o assunto da última consulta, com o mesmo prazo do pedido em curso."""
+    now = clock()
+    with _LOCK:
+        for key in [key for key, item in _RECENT.items() if now >= item.expires_at]:
+            del _RECENT[key]
+        _RECENT[_key(entity_id, user_id)] = DialogueState(capability, dict(params), expires_at=now + TTL_SECONDS)
+
+
+def recall(entity_id: int, user_id: int, clock: Callable[[], float] = time.monotonic) -> DialogueState | None:
+    with _LOCK:
+        state = _RECENT.get(_key(entity_id, user_id))
+        return state if state is not None and clock() < state.expires_at else None
