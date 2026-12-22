@@ -176,10 +176,56 @@
 {% endmacro %}
 
 
+{% macro render_admin_subprocess_multiply_row(block, row) %}
+  <div class="admin-multiply-row-v1" data-admin-multiply-row>
+    {% for field in block.fields %}
+      {% set _value = row.get(field.key, "") %}
+      {% set _required = field.required and loop.first %}
+      {% if field.input_type in ["select", "checkbox"] %}
+        <select name="{{ field.input_name }}" aria-label="{{ field.label }}" {% if _required %}required{% endif %}>
+          <option value="">{{ field.label if block.fields|length > 1 else "Selecione" }}</option>
+          {% if field.input_type == "checkbox" %}
+          <option value="1" {% if _value == "1" %}selected{% endif %}>Sim</option>
+          {% endif %}
+          {% for option in field.options|default([]) %}
+          <option value="{{ option.value }}" {% if _value|string == option.value|string %}selected{% endif %}>{{ option.label or option.value }}</option>
+          {% endfor %}
+          {% if _value and field.input_type == "select" and _value not in (field.options|default([])|map(attribute="value")|map("string")|list) %}
+          {# Valor gravado que saiu da lista: mantem-se visivel, sem se perder ao guardar. #}
+          <option value="{{ _value }}" selected>{{ _value }}</option>
+          {% endif %}
+        </select>
+      {% else %}
+        <input name="{{ field.input_name }}" type="{{ field.input_type|default('text') }}" value="{{ _value }}" aria-label="{{ field.label }}"
+          {% if block.fields|length > 1 %}placeholder="{{ field.label }}"{% endif %}
+          {% if _required %}required{% endif %}
+          {% if field.size %}maxlength="{{ field.size }}"{% endif %}>
+      {% endif %}
+    {% endfor %}
+    <button type="button" class="admin-subprocess-action-btn-v1" data-admin-multiply-remove title="Remover {{ block.label }}" aria-label="Remover {{ block.label }}">&minus;</button>
+  </div>
+{% endmacro %}
+
+
+{# Campo com Ocupacao = Multiplicar (Configuracao dos campos): linhas com "-" e um "+" por baixo. #}
+{% macro render_admin_subprocess_multiply(block) %}
+  <div class="field admin-subprocess-field-v1 admin-multiply-field-v1" data-admin-subprocess-field-key="{{ block.key }}" data-admin-multiply data-admin-multiply-max="{{ block.rule.max_items }}">
+    <label>{{ block.label }}{% if block.fields[0].required %} *{% endif %}</label>
+    <div class="admin-profile-multi-rows-v1" data-admin-multiply-rows>
+      {% for row in block.rows %}{{ render_admin_subprocess_multiply_row(block, row) }}{% endfor %}
+    </div>
+    <button type="button" class="admin-subprocess-action-btn-v1 admin-profile-multi-add-v1" data-admin-multiply-add title="Adicionar {{ block.label }}" aria-label="Adicionar {{ block.label }}">+</button>
+    <template data-admin-multiply-template>{{ render_admin_subprocess_multiply_row(block, {}) }}</template>
+  </div>
+{% endmacro %}
+
+
 {% macro render_admin_subprocess_dynamic_field(field, value="", id_prefix="admin_subprocess_dyn") %}
   {% set _field_type = field.field_type|default("text") %}
   {% set _input_type = field.input_type|default("text") %}
-  {% if _field_type != "header" %}
+  {% if _field_type == "multiply" %}
+    {{ render_admin_subprocess_multiply(field) }}
+  {% elif _field_type != "header" %}
     <div class="field admin-subprocess-field-v1" data-admin-subprocess-field-key="{{ field.key }}">
       <label for="{{ id_prefix }}_{{ field.key }}">{{ field.label }}{% if field.required %} *{% endif %}</label>
 

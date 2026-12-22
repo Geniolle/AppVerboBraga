@@ -128,6 +128,21 @@ def build_admin_subprocess_state(
             active_entity_id=active_entity_id,
             current_field_values=edit_values,
         )
+        if config.supports_multiply_fields:
+            from appgenesis.admin_subprocesses.multiply_fields import group_multiply_fields_v1
+            resolved_dynamic_fields = group_multiply_fields_v1(
+                resolved_dynamic_fields,
+                next(
+                    (
+                        setting.get("process_quantity_fields")
+                        for setting in sidebar_menu_settings
+                        if setting.get("key") == config.dynamic_fields_menu_key
+                    ),
+                    None,
+                ),
+                config.dynamic_fields_menu_key,
+                edit_values,
+            )
 
     # Cabecalhos de coluna lidos do rotulo do campo adicional configurado.
     column_field_keys = _DYNAMIC_COLUMN_LABEL_FIELDS.get(config.key, {})
