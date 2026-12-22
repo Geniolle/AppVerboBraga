@@ -965,3 +965,11 @@ Só configuração, sem código.
 - **Deploy da A2 (#1004):** `77fc4737`, backup `~/backups/appgenesis-prod-pre-adam-20261222-094101.sql.gz` (`gzip -t` OK). No servidor, ação certa entre três sugestões em 54 de 72 como administrador, mediana de 11 ms e cerca de 520 MB de memória.
 - **A4, teste isolado no servidor:** em 72 frases, Qwen3 0.6B acertou 28 (1,5 s) e Qwen2.5 1.5B acertou 35 (5,7 s), contra 33 da IA de semelhança. Não ligados ao Adam. Ficheiros de teste apagados.
 - Sem migration nem alteração de configuração.
+
+## 2026-12-22 — Home do líder: deploy em produção
+
+- Merge #1008 (inclui #1005 a #1007), sem staging, por autorização do utilizador. Deploy `1477e581`; antes estava `77fc4737`. Backup `~/backups/appgenesis-prod-pre-1477e581-20261222-104450.sql.gz`. `web` healthy, `/health` 200, `/login` 200, 0 tracebacks. Sem migration.
+- **Validação em produção, só leitura:** 2 líderes, ambos com conta; cada um com 1 departamento, 2 liderados, 1 pendência e 0 ausências. Os campos de data de Ausências são `custom_data_inicio` e `custom_data_fim`, como previsto.
+- **Validação local com conta de líder não administradora** (Postgres descartável, desktop e mobile): os três blocos aparecem, sem pessoas de outros departamentos; um colaborador não vê os blocos.
+- **Requisito:** os blocos só aparecem no ecrã a quem tem o menu Home por função. Um líder sem esse acesso entra em Meus dados.
+- **Por fazer:** confirmar que os 2 líderes de produção têm acesso ao Home; decidir se outro líder do mesmo departamento conta como liderado; integração com o Adam.
