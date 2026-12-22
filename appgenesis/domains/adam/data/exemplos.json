@@ -121,5 +121,10 @@
   {"frase": "quero criar uma funcao de lider", "capacidade": "function.create"},
   {"frase": "preciso de ver as sessoes", "capacidade": "session.list"},
   {"frase": "mostre as autorizacoes do perfil", "capacidade": "authorization.list"},
-  {"frase": "crie uma nova lista manual", "capacidade": "list.create_manual"}
+  {"frase": "crie uma nova lista manual", "capacidade": "list.create_manual"},
+  {"frase": "como faco para lancar um menu", "capacidade": "process.guide"},
+  {"frase": "que dados tenho de preencher no menu", "capacidade": "process.guide"},
+  {"frase": "ensina me a usar o menu", "capacidade": "process.guide"},
+  {"frase": "quais sao os passos para registar no menu", "capacidade": "process.guide"},
+  {"frase": "onde carrego para criar um registo no menu", "capacidade": "process.guide"}
 ]

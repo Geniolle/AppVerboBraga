@@ -283,10 +283,13 @@ def diagnose(session, ctx, key, params):
                          {"menus":[{"menu":labels.get(k,k), "actions":sorted(actions.get(k,[]))} for k in sorted(visible)]}])
         return result("Autorizações do utilizador dentro dos menus disponíveis ao ator.", evidence)
     menu, error = _menu(session, ctx, params["menu"])
-    if error and key == "menu.check_visibility" and not error["options"]:
+    if error and key in {"menu.check_visibility", "process.guide"} and not error["options"]:
         return result("Não tem acesso a esse menu, ou ele não existe. Peça a um administrador da entidade.", state="SEM_PERMISSAO")
     if error:
         return error
+    if key == "process.guide":
+        from .process_guide import guide
+        return guide(session, ctx, menu)
     if key == "authorization.diagnose":
         visible = resolve_visible_menu_keys_v1(session, user, email, ctx.entity_id) if target_active else set()
         effective = effective_functions_v1(session, functions(session, ctx), entity_id=ctx.entity_id,

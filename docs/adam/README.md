@@ -25,6 +25,7 @@ A ativação e o histórico são guardados no armazenamento por entidade existen
 - `context.py` resolve autenticação, entidade, módulos e autorização existente.
 - `diagnostics.py` consulta dados atuais, incluindo departamentos, cargos, funções efetivas e acessos. `record_diagnostics.py` avalia as condições de visibilidade e leitura oficiais para um registo autorizado, sem devolver seus valores.
 - `names.py` reconhece os nomes na frase e `teams.py` responde sobre equipas, líderes e contagens, no alcance de quem pergunta.
+- `process_guide.py` explica como usar um processo (A3), a partir da configuração da entidade.
 - `knowledge.py` contém orientação funcional e relações entre capacidades e dependências.
 - `execution.py` prepara e verifica as configurações. Reutiliza os repositórios oficiais de departamentos, perfis e funções e a infraestrutura de transportes, quando ativa.
 - `user_creation.py` reutiliza o caso de uso de utilizadores em modo de criação pendente, com transação controlada pelo Adam e sem envio de convite.
@@ -39,6 +40,18 @@ A ativação e o histórico são guardados no armazenamento por entidade existen
 - O widget é incluído em `templates/new_user.html`. Recursos visuais, JavaScript e CSS são locais.
 
 O vocabulário de pedidos é limitado ao catálogo. Os textos estáticos da interface integram os recursos de idioma português, inglês, espanhol e francês. Os resultados de diagnóstico e os rótulos funcionais permanecem em português nesta versão. Pedidos ambíguos recebem opções; os desconhecidos recebem sugestões da IA de semelhança ou, sem ela, a lista de ações. O Adam não executa código, SQL arbitrário, chamadas de endpoints livres nem alterações de infraestrutura.
+
+## Ajuda sobre um processo (A3)
+
+"Como faço para lançar um reporte?" responde com o botão, as abas e os campos reais desse processo na entidade ativa: obrigatórios, opcionais, repetidos, automáticos e só de leitura.
+
+- **Só o que a pessoa vê.** A configuração passa pelo mesmo filtro da página (Objeto do perfil, abas ocultas e regras das funções). Um campo ou uma aba fora do alcance não é nomeado, e uma condição com acionador oculto diz apenas "consoante outros dados".
+- **Permissões.** Sem Criar, diz que não pode criar e não mostra o formulário. Um menu sem acesso é tratado como um menu que não existe.
+- **Sem dados.** Nunca lê registos nem valores gravados.
+- **Ecrãs próprios** (Home, Administrativo, Empresa, Meus dados, Definições e Suporte): indica só as abas e as ações.
+- **Prioridade.** Um pedido concreto ganha à ajuda: "Como faço para criar um departamento?" começa a criação, com confirmação.
+
+Ao retirar um vínculo, o Adam só pergunta o cargo se a pessoa tiver mais do que um nesse departamento. A confirmação mostra sempre o cargo.
 
 ## IA de semelhança (A2)
 

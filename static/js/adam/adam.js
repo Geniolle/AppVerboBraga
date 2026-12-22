@@ -309,7 +309,9 @@
         menu:"Menu", visible:"Visível", actions:"Ações", hidden_tabs:"Abas ocultas", profile:"Perfil",
         origin:"Origem", profiles:"Perfis", member:"Pessoa", people:"Pessoas", leaders:"Líderes",
         authorization_profiles:"Perfis de autorização", configured_fields:"Campos configurados", conditions:"Condições",
-        field:"Campo", configured_visible:"Visibilidade", tab_hidden:"Aba oculta", manual_users:"Utilizadores manuais"};
+        field:"Campo", configured_visible:"Visibilidade", tab_hidden:"Aba oculta", manual_users:"Utilizadores manuais",
+        tab:"Aba", tabs:"Abas", required:"Obrigatórios", optional:"Opcionais", repeated:"Pode repetir", automatic:"Automáticos",
+        view_only:"Só leitura", change:"Alterar", remove:"Eliminar"};
       const present = value => Array.isArray(value) ? value.map(present).join(" · ") || "—" :
         typeof value === "boolean" ? (value ? "Sim" : "Não") : value && typeof value === "object" ?
         Object.entries(value).map(([k,v]) => (names[k] || k) + ": " + present(v)).join(" · ") : String(value ?? "—");

@@ -121,7 +121,7 @@ def test_names_match_whole_words_only(talk, church):
 def test_unrelated_question_leaves_the_pending_request(talk):
     talk(talk.admin, "Porque é que o Xavier não consegue ver a Agenda?")
     talk(talk.admin, "Xavier")
-    out = talk(talk.admin, "Como faço para lançar um reporte?")
+    out = talk(talk.admin, "Vai chover amanhã de manhã em Braga?")
     assert out["message"] == "Escolha uma capacidade disponível." and out["capabilities"]
     assert service.dialogue.get(10, talk.admin.user_id) is None
     # Campo de texto livre: uma pergunta nunca passa a ser o nome do departamento.

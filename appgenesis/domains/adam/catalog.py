@@ -31,6 +31,7 @@ CAPABILITIES = (
     Capability("user.diagnose", "Diagnosticar colaborador", ("diagnosticar colaborador", "verificar utilizador", "mostrar colaborador", "exibir colaborador", "colaborador nao aparece", "nao aparece nas escalas"), "administrativo", inputs=("user",)),
     Capability("authorization.list", "Consultar autorizações do utilizador", ("que autorizacoes", "quais autorizacoes", "listar autorizacoes", "mostrar autorizacoes", "autorizacoes deste utilizador", "que permissoes", "quais permissoes", "listar permissoes", "mostrar permissoes", "que funcoes tem"), "administrativo", inputs=("user",)),
     Capability("authorization.diagnose", "Diagnosticar acesso", ("diagnosticar acesso", "nao consegue ver", "nao aparece o menu", "verificar acesso", "nao consegue eliminar", "nao consegue alterar", "nao consegue editar", "nao consegue criar", "porque nao consegue", "por que nao consegue", "nao pode eliminar", "nao pode alterar"), "", inputs=("user", "menu")),
+    Capability("process.guide", "Explicar como usar um processo", ("como faco", "como posso", "como criar", "como registar", "como registo", "como lancar", "como preencher", "como editar", "como alterar", "como eliminar", "como apagar", "como usar", "explicar processo", "que campos tenho"), "", inputs=("menu",)),
     Capability("menu.list", "Listar menus disponíveis", ("listar menus", "quais menus", "mostrar menus", "que menus"), ""),
     Capability("session.list", "Listar sessões disponíveis", ("listar sessoes", "quais sessoes", "minhas sessoes", "ver sessoes", "mostrar sessoes"), ""),
     Capability("module.diagnose", "Diagnosticar módulo", ("diagnosticar modulo", "modulo indisponivel", "verificar modulo"), "administrativo", inputs=("module",)),
@@ -84,6 +85,9 @@ def normalize(value: str) -> str:
 # Formas de tratamento e imperativos: "crie", "elimine", "diagnostique", "liste" (E4, catálogo).
 VERB_FORMS = {
     "crie": "criar", "crio": "criar", "cria": "criar",
+    "registe": "registar", "regista": "registar", "lanco": "lancar", "lance": "lancar", "lanca": "lancar",
+    "preencho": "preencher", "preencha": "preencher", "preenche": "preencher", "uso": "usar", "utilizo": "usar", "utilizar": "usar",
+    "explique": "explicar", "explica": "explicar",
     "elimine": "eliminar", "elimina": "eliminar", "apague": "apagar",
     "diagnostique": "diagnosticar", "diagnostico": "diagnosticar",
     "liste": "listar", "lista": "listar",
@@ -117,6 +121,7 @@ WRITE_VERBS = frozenset({
     "atualizar",
 })
 MAX_OPTIONS = 3
+GUIDE_KEY = "process.guide"
 
 
 def interpret(message: str) -> tuple[Capability | None, list[Capability]]:
@@ -133,6 +138,8 @@ def interpret(message: str) -> tuple[Capability | None, list[Capability]]:
             ranked.append((best, item))
     if not ranked:
         return None, []
+    # A ajuda sobre um processo cede sempre a um pedido concreto: "como faço para criar um departamento".
+    ranked = [pair for pair in ranked if pair[1].key != GUIDE_KEY] or ranked
     ranked.sort(key=lambda pair: -pair[0])
     top = ranked[0][0]
     leaders = [item for score, item in ranked if score == top]
