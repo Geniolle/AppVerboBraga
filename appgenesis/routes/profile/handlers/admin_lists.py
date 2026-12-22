@@ -8,15 +8,18 @@ from fastapi import (
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from appgenesis.services.transport_requests import track_config_transport_v1
+from appgenesis.admin_subprocesses.multiply_fields import group_multiply_fields_v1, read_multiply_rows_v1
 from appgenesis.admin_subprocesses.registry import get_admin_subprocess_config
 from appgenesis.admin_subprocesses.repositories.functions_repository import actor_manages_only_member_functions_v1
 from appgenesis.db.session import SessionLocal
+from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.services.auth_profile_entity_scope import (
     build_auth_profile_entity_context_v1,
     get_entity_profile_scope_v1,
     resolve_visibility_scope_for_entity_v1,
 )
 from appgenesis.services.page import resolve_visible_menu_keys_v1
+from appgenesis.services.process_tabs import resolve_subprocess_section_fields_v1
 from appgenesis.services.permissions import get_user_entity_permissions
 from appgenesis.services.session import (
     get_current_user,
@@ -239,7 +242,20 @@ async def save_department(request: Request) -> RedirectResponse:
         current_user = _departments_actor_allowed(request, session)
         if current_user is None:
             return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=status.HTTP_302_FOUND)
-        repo = DepartmentsAdminRepository(get_admin_subprocess_config("departamentos"))
+        config = get_admin_subprocess_config("departamentos")
+        menu_key = config.dynamic_fields_menu_key
+        settings = get_sidebar_menu_settings(session, active_entity_id=get_session_entity_id(request))
+        rules = next((item.get("process_quantity_fields") for item in settings if item.get("key") == menu_key), None)
+        multiply_blocks = group_multiply_fields_v1(
+            resolve_subprocess_section_fields_v1(menu_key, config.dynamic_fields_section_header_key, settings),
+            rules,
+            menu_key,
+        )
+        multiply_values, multiply_error = read_multiply_rows_v1(submitted_form, multiply_blocks)
+        if multiply_error:
+            return _departments_redirect(return_url, {"profile_error": multiply_error})
+        dynamic_values.update(multiply_values)
+        repo = DepartmentsAdminRepository(config)
         ok, reason, _saved_key = repo.save_row(
             session,
             {

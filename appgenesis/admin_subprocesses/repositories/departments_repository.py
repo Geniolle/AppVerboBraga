@@ -155,7 +155,13 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
             department.description = description or None
             if has_status:
                 department.is_active = is_active
-            department.dynamic_values = extra_json
+            # Linhas Multiplicar que o pedido nao trouxe mantem-se (vazio enviado = limpar).
+            kept_rows = {
+                k: v for k, v in _parse_dynamic_values(department.dynamic_values).items()
+                if k.startswith("quantity__") and k not in dynamic_values
+            }
+            merged_values = {**extra_values, **kept_rows}
+            department.dynamic_values = json.dumps(merged_values, ensure_ascii=False) if merged_values else None
             session.flush()
             return True, "saved", str(department.id)
 

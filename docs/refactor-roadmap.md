@@ -1014,3 +1014,10 @@ Só configuração, sem código.
 - **Testes:** `tests/adam/test_understanding_a4.py`.
 - **Limites:** duas perguntas numa frase, dois menus numa frase e "Como posso fazer um bolo?", que ainda pede o menu.
 - **Por fazer:** deploy em produção e validação. Sem migration nem alteração de configuração ou de permissões.
+
+## 2026-12-22 — Departamentos: campo Multiplicar (cargos por departamento)
+
+- Definições > Departamentos passa a respeitar Ocupação = Multiplicar (linhas `−` / `+`). Spec: `docs/specs/campo-multiplicar-v1.md`. Sem migration: usa `departments.dynamic_values`.
+- Adam: sem capacidade nova; mudar descrição ou estado de um departamento mantém os cargos (teste).
+- Testes: suíte do CI sem Selenium verde (1555 passaram, 12 ignorados). Validado no browser com BD local descartável: configurar o campo, criar, editar, remover e recusar cargo repetido.
+- **Pendente:** staging, deploy, criar o campo Cargo em produção (Definições > Menu > Definições) e preencher os cargos de cada departamento.

@@ -130,6 +130,8 @@ class AdminSubprocessConfig:
     uses_dynamic_fields: bool = False
     dynamic_fields_menu_key: str = ""
     dynamic_fields_section_header_key: str = ""
+    # O repositorio grava linhas quantity__*: campos com Ocupacao = Multiplicar abrem com + e -.
+    supports_multiply_fields: bool = False
     create_toggle_in_active_header: bool = False
     form_grid_css_class: str = ""
     copy_param: str = ""
