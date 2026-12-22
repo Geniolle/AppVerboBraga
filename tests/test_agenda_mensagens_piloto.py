@@ -16,7 +16,7 @@ from appgenesis.services.process_settings.normalizers import (
 )
 from appgenesis.services.process_tabs import resolve_process_tabs_v1
 from appgenesis.services.profile import get_hidden_process_targets_from_rules
-from scripts.agenda.agenda_weekly_reminder import scheduled_now
+from appgenesis.services.agenda_weekly_summary import scheduled_now
 
 
 def test_fields_follow_entity_header_and_configured_labels():

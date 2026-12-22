@@ -21,12 +21,10 @@ from appgenesis.services.whatsapp_settings import (
 from appgenesis.services.agenda_weekly_summary import (
     build_department_weekly_message,
     next_calendar_week,
+    scheduled_now,
     select_department_meetings,
     select_next_department_meetings,
 )
-
-
-TIMEZONE = ZoneInfo("Europe/Lisbon")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -36,11 +34,6 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--send-test", action="store_true", help="Envia o resumo ao número individual configurado na aba Mensagens.")
     parser.add_argument("--scheduled", action="store_true", help="Executa o resumo semanal de domingo para todas as entidades ativas.")
     return parser
-
-
-def scheduled_now(settings, now):
-    return (settings.get("scheduled_enabled") and settings.get("scheduled_recipient")
-            and now.weekday() == settings["weekday"] and now.strftime("%H:%M") == settings["send_time"])
 
 
 def main(argv: Sequence[str] | None = None) -> int:

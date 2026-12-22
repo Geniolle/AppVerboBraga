@@ -98,6 +98,11 @@ def select_department_meetings(
     return sorted(selected, key=lambda meeting: (meeting["date"], meeting["time"], meeting["title"].casefold()))
 
 
+def scheduled_now(settings, now):
+    return (settings.get("scheduled_enabled") and settings.get("scheduled_recipient")
+            and now.weekday() == settings["weekday"] and now.strftime("%H:%M") == settings["send_time"])
+
+
 def next_calendar_week(today: date) -> tuple[date, date]:
     """Return next Monday through Sunday, inclusive, for a Sunday announcement."""
     days_until_monday = (7 - today.weekday()) % 7
@@ -174,6 +179,7 @@ def build_department_weekly_message(
 __all__ = [
     "build_department_weekly_message",
     "next_calendar_week",
+    "scheduled_now",
     "select_department_meetings",
     "select_next_department_meetings",
 ]
