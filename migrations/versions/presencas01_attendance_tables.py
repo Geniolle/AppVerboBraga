@@ -3,7 +3,7 @@
 Aditiva e idempotente.
 
 Revision ID: presencas01
-Revises: mtfase0_10
+Revises: agenda_mensagens01
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import context, op
 
 revision = "presencas01"
-down_revision = "mtfase0_10"
+down_revision = "agenda_mensagens01"
 branch_labels = None
 depends_on = None
 

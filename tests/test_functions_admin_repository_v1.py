@@ -1,16 +1,199 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import json
 
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from appgenesis.models.department import Department
+from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
+
 from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
+from appgenesis.admin_subprocesses.rotulos import (
+    ALL_DEPARTMENTS_LABEL_KEY, ALL_ROLES_LABEL_KEY, PROFILE_GROUP_KEY, ROTULOS_KEY, parse_rotulos_form_v1, save_rotulos_v1,
+)
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
+    ALL_DEPARTMENTS_VALUE,
+    ALL_ROLES_VALUE,
     FunctionsAdminRepository,
     build_function_key,
     normalize_profile_keys,
+    organization_options,
 )
 
 ALLOWED = ["teste_autorizacao", "teste_menu_origem"]
 CONTEXT = {"entity_id": 1, "entity_number": "1000", "allowed_profile_keys": ALLOWED}
+
+
+# ###################################################################################
+# (1) Catálogos reais com armazenamento de perfis isolado
+# ###################################################################################
+@pytest.fixture
+def organization():
+    engine = create_engine("sqlite://")
+    with Session(engine) as db:
+        Department.__table__.create(engine)
+        SidebarMenuSetting.__table__.create(engine)
+        for identifier in range(1, 5):
+            db.add(Department(id=identifier, name=f"Departamento {identifier}",
+                              entity_id=2 if identifier == 3 else 1, is_active=identifier != 4))
+        for entity in (1, 2):
+            db.add(SidebarMenuSetting(id=entity, entity_id=entity, menu_key="membresia", menu_label="Contactos",
+                                      menu_config=json.dumps({
+                "process_quantity_fields": [{"key": "departamento_cargo", "repeated_field_keys": ["a", "b"]}],
+                "additional_fields": [{"key": "b", "field_type": "list", "manual_list_key": "funcao",
+                                       "manual_list_items": ["Beta", "Alfa"]}],
+            })))
+        config = {ROTULOS_KEY: {PROFILE_GROUP_KEY: {ALL_ROLES_LABEL_KEY: "Todos", ALL_DEPARTMENTS_LABEL_KEY: "Todos os departamentos"}}}
+        db.add(SidebarMenuSetting(entity_id=1, menu_key="administrativo", menu_label="Admin",
+                                  menu_config=json.dumps(config)))
+        db.flush()
+        session = _FakeSession({1: config})
+        session.scalar = db.scalar
+        yield db, session
+
+
+def test_profile_organization_round_trip(organization):
+    db, session = organization
+    repo = _repo()
+    assert organization_options(db, 1)["department_id"] == (
+        ("", "—"), (ALL_DEPARTMENTS_VALUE, "Todos os departamentos"),
+        ("1", "Departamento 1"), ("2", "Departamento 2"),
+    )
+    db.add(Department(id=5, entity_id=1, name="Novo", is_active=True))
+    assert ("5", "Novo") in organization_options(db, 1)["department_id"]
+    _, (first, a), (second, b), wildcard = organization_options(db, 1)["role_id"]
+    assert wildcard == (ALL_ROLES_VALUE, "Todos")
+    assert (a, b) == ("Alfa", "Beta")
+    payload = dict(_payload(), department_id="1", role_id=second)
+    ok, _, key = repo.save_row(session, payload, context=CONTEXT)
+    assert ok
+    rows = _stored(session)
+    assert (rows[0]["department_id"], rows[0]["role_id"]) == (1, second)
+    rows[0]["user_ids"] = [7]
+    session.data[(1, "administrativo", "authorization_functions")] = json.dumps(rows)
+    for department, role in (("5", ALL_ROLES_VALUE), ("5", first), ("", second), ("", "")):
+        payload.update(department_id=department, role_id=role)
+        assert repo.save_row(session, payload, context=CONTEXT, edit_key=key)[0]
+        row = _repo().get_for_edit(session, key, CONTEXT)
+        assert row["user_ids"] == [7]
+        assert (row["department_id"], row["role_id"]) == (department, role)
+        assert (row["values"]["department_id"], row["values"]["role_id"]) == (department, role)
+
+
+def test_all_roles_is_configured_per_entity_and_revalidated_on_save(organization):
+    db, session = organization
+    name = f"rotulo::{PROFILE_GROUP_KEY}::{ALL_ROLES_LABEL_KEY}"
+    assert ALL_ROLES_VALUE not in dict(organization_options(db, 2)["role_id"])
+    payload = dict(_payload(), department_id="1", role_id=ALL_ROLES_VALUE)
+    for label in ("Qualquer cargo", "   "):
+        labels = parse_rotulos_form_v1({name: label}, [FUNCTIONS_ADMIN_CONFIG])
+        save_rotulos_v1(db, 1, labels)
+        save_rotulos_v1(session, 1, labels)
+        assert dict(organization_options(db, 1)["role_id"]).get(ALL_ROLES_VALUE, "") == label.strip()
+        assert _repo().save_row(session, payload, context=CONTEXT)[0] == bool(label.strip())
+    assert len(_stored(session)) == 1
+
+
+def test_all_roles_requires_an_active_department_of_the_same_entity(organization):
+    _, session = organization
+    repo = _repo()
+    payload = dict(_payload(), role_id=ALL_ROLES_VALUE)
+    for department in ("", "3", "4"):
+        assert not repo.save_row(session, dict(payload, department_id=department), context=CONTEXT)[0]
+    assert not session.data
+    ok, _, key = repo.save_row(session, dict(payload, department_id="1"), context=CONTEXT)
+    assert ok
+    before = _stored(session)
+    assert before[0]["role_id"] == ALL_ROLES_VALUE
+    assert not before[0].get("user_ids")
+    assert not repo.save_row(session, dict(_payload(), department_id=""), context=CONTEXT, edit_key=key)[0]
+    assert _stored(session) == before
+
+
+def test_rename_keeps_existing_profile_and_never_reuses_removed_id(organization, monkeypatch):
+    from appgenesis.services.process_settings import additional_field_service as service
+
+    db, session = organization
+    monkeypatch.setattr(service, "ensure_sidebar_menu_settings_defaults", lambda _: None)
+    monkeypatch.setattr(service, "_menu_exists", lambda *_: True)
+    monkeypatch.setattr(service, "menu_row_entity_id_v1", lambda *_: 1)
+    monkeypatch.setattr(service, "_load_menu_config", lambda *_: json.loads(db.get(SidebarMenuSetting, 1).menu_config))
+    setting = db.get(SidebarMenuSetting, 1)
+    setting.menu_config = setting.menu_config.replace('"b"', '"custom_funcao"')
+    config = json.loads(setting.menu_config)
+    config["additional_fields"][0]["label"] = "Cargo"
+    setting.menu_config = json.dumps(config)
+    original = organization_options(db, 1)["role_id"][1][0]
+    ok, _, key = _repo().save_row(session, dict(_payload(), role_id=original), context=CONTEXT)
+    assert ok
+    before = _stored(session)
+
+    def save(csv):
+        return service.update_sidebar_menu_additional_fields_v4(db, "membresia", [{
+            "key": "custom_funcao", "label": "Cargo", "field_type": "list",
+            "manual_list_key": "", "manual_list_items": csv,
+        }])[0]
+
+    assert save("Beta, Novo")
+    assert save("Outro, Beta")
+    assert (original, "Outro") in organization_options(db, 1)["role_id"]
+    assert _repo().get_for_edit(session, key, CONTEXT)["role_id"] == original
+    assert _stored(session) == before
+    assert not save("Dois, Três")
+    assert save("Beta")
+    assert save("Beta, Alfa")
+    assert original not in dict(organization_options(db, 1)["role_id"])
+
+
+def test_shared_role_list_rename_keeps_identity():
+    from appgenesis.services.process_settings.role_choices import preserve_role_choices, role_options
+
+    config = {
+        "process_quantity_fields": [{"read_only_source": "contactos_departamentos", "repeated_field_keys": ["a", "b"]}],
+        "additional_fields": [{"key": "b", "field_type": "list", "list_key": "origem"}],
+        "process_lists": [{"key": "origem", "items": ["Inicial"]}],
+    }
+    original = next(iter(role_options("meu_perfil", config, 1)))
+    lists = [{"key": "origem", "items": ["Final"]}]
+    assert preserve_role_choices("meu_perfil", config, process_lists=lists)
+    config["process_lists"] = lists
+    assert role_options("meu_perfil", config, 1) == {original: "Final"}
+    assert original not in role_options("meu_perfil", config, 2)
+
+
+def test_role_choices_follow_current_entity_and_manual_list(organization):
+    db, session = organization
+    original = organization_options(db, 1)["role_id"]
+    foreign = organization_options(db, 2)["role_id"][1][0]
+    setting = db.get(SidebarMenuSetting, 1)
+    config = json.loads(setting.menu_config)
+    field = config["additional_fields"][0]
+    del field["manual_list_items"]
+    field["manual_list_key"] = "outra"
+    config["process_lists"] = [{"key": "outra", "items": ["Alfa", "Novo"]}]
+    setting.menu_config = json.dumps(config)
+    assert [label for _, label in organization_options(db, 1)["role_id"]] == ["—", "Alfa", "Novo", "Todos"]
+    field["manual_list_key"] = "funcao"
+    field["manual_list_items"] = ["Alfa", "Novo"]
+    setting.menu_config = json.dumps(config)
+    assert organization_options(db, 1)["role_id"][1] == original[1]
+    for value in (foreign, original[2][0], "Alfa"):
+        assert _repo().save_row(session, dict(_payload(), role_id=value), context=CONTEXT)[1] == "invalid_organization"
+    setting.is_active = False
+    assert organization_options(db, 1)["role_id"] == (("", "—"), (ALL_ROLES_VALUE, "Todos"))
+
+
+@pytest.mark.parametrize("field", ["department_id", "role_id"])
+@pytest.mark.parametrize("invalid", ["3", "4", "999", "0", "abc", "999999999999"])
+def test_reject_invalid_inactive_or_foreign_option(organization, field, invalid):
+    _, session = organization
+    result = _repo().save_row(session, {**_payload(), field: invalid}, context=CONTEXT)
+    assert result == (False, "invalid_organization", "")
+    assert not session.data
 
 
 class _Result:
@@ -24,6 +207,9 @@ class _Result:
     def scalar_one_or_none(self):
         return self._row[0] if self._row else None
 
+    def all(self):
+        return list(self._row or [])
+
 
 class _FakeSession:
     """Simula sidebar_menu_settings (linha 'administrativo' por entity_id) e entity_menu_data."""
@@ -36,6 +222,14 @@ class _FakeSession:
         sql = str(statement)
         params = params or {}
         entity_id = params.get("entity_id")
+        if "entity_menu_data" in sql and "entity_ids" in sql:
+            # Leitura em lote (entidade ativa + owner): uma linha por entidade gravada.
+            rows = []
+            for eid in params.get("entity_ids", []):
+                key = (eid, params.get("menu_key"), params.get("data_key"))
+                if key in self.data:
+                    rows.append(SimpleNamespace(entity_id=eid, data=self.data[key]))
+            return _Result(rows)
         if "entity_menu_data" in sql:
             key = (entity_id, params.get("menu_key"), params.get("data_key"))
             if sql.strip().upper().startswith(("INSERT", "UPDATE")):
@@ -563,3 +757,39 @@ def test_functions_delete_form_sends_the_key_the_handler_reads():
 
     assert FUNCTIONS_ADMIN_CONFIG.action_form_key_field == "functions_key"
     assert 'submitted_form.get("functions_key")' in inspect.getsource(admin_lists.delete_authorization_function)
+
+
+def test_lista_mostra_nome_de_departamento_e_cargo(monkeypatch):
+    import appgenesis.admin_subprocesses.repositories.functions_repository as functions_repository
+
+    monkeypatch.setattr(
+        functions_repository,
+        "organization_options",
+        lambda _session, _entity_id: {
+            "department_id": (("", "—"), ("7", "Crianças")),
+            "role_id": (("", "—"), ("f1", "Líder")),
+        },
+    )
+    rows = [{"key": "a", "department_id": "7", "role_id": "f1"}, {"key": "b"}]
+    functions_repository._add_organization_labels_v1(object(), CONTEXT, rows)
+    assert (rows[0]["department_label"], rows[0]["role_label"]) == ("Crianças", "Líder")
+    assert (rows[1]["department_label"], rows[1]["role_label"]) == ("—", "—")
+
+
+def test_registry_lista_tem_colunas_departamento_e_cargo():
+    from appgenesis.admin_subprocesses.registry import _FUNCTIONS_ADMIN_COLUMNS
+
+    labels = [(column.label, column.source) for column in _FUNCTIONS_ADMIN_COLUMNS]
+    assert ("DEPARTAMENTO", "department_label") in labels
+    assert ("CARGO", "role_label") in labels
+
+
+def test_todos_os_departamentos_e_todos_os_cargos_gravam_sem_filtro(organization):
+    db, session = organization
+    db.add(SidebarMenuSetting(entity_id=1, menu_key="administrativo", menu_label="Admin", menu_config="{}"))
+    repo = _repo()
+    payload = dict(_payload(), department_id=ALL_DEPARTMENTS_VALUE, role_id=ALL_ROLES_VALUE)
+    ok, _, key = repo.save_row(session, payload, context=CONTEXT)
+    assert ok is True
+    row = repo.get_for_edit(session, key, CONTEXT)
+    assert (row["department_id"], row["role_id"]) == (ALL_DEPARTMENTS_VALUE, ALL_ROLES_VALUE)

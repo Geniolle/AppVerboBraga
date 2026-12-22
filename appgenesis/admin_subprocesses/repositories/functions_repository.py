@@ -1,19 +1,26 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
+import json
 import re
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import select, text
+
+from appgenesis.models.department import Department
+from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
+from appgenesis.admin_subprocesses.rotulos import all_departments_label, all_roles_label, load_rotulos_v1
 from appgenesis.services.user_system import (
     ALLOWED_USER_SYSTEM_TYPES,
     get_user_system_type_label_v1,
     normalize_user_system_type_v1,
 )
 
-from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
+from appgenesis.services.entity_menu_data import get_entity_menu_data, get_entity_menu_data_pair, set_entity_menu_data
 from appgenesis.services.owner_scope import owner_entity_id_v1
 
 # Funcao automatica: aplica-se a todos os utilizadores (nao depende de atribuicao).
@@ -52,6 +59,54 @@ def normalize_profile_keys(raw_value: Any) -> list[str]:
         if clean_key:
             keys.append(clean_key)
     return keys
+
+
+ALLOWED_HIDDEN_RULE_OPERATORS = {"equals", "not_equals", "is_empty", "is_not_empty"}
+
+
+def normalize_hidden_field_rules(raw_value: Any) -> list[dict[str, str]]:
+    """Regras "ocultar campo" da funcao: processo, campo gatilho, operador, valor e campo a ocultar."""
+    if isinstance(raw_value, str):
+        try:
+            raw_value = json.loads(raw_value or "[]")
+        except ValueError:
+            return []
+    rules: list[dict[str, str]] = []
+    for item in raw_value if isinstance(raw_value, list) else []:
+        if not isinstance(item, dict):
+            continue
+        operator = str(item.get("operator") or "equals").strip().lower()
+        if operator not in ALLOWED_HIDDEN_RULE_OPERATORS:
+            operator = "equals"
+        rule = {
+            "menu_key": str(item.get("menu_key") or "").strip().lower(),
+            "trigger_field_key": str(item.get("trigger_field_key") or "").strip().lower(),
+            "operator": operator,
+            "trigger_value": "" if operator in {"is_empty", "is_not_empty"} else str(item.get("trigger_value") or "").strip(),
+            "field_key": str(item.get("field_key") or "").strip().lower(),
+        }
+        if rule["menu_key"] and rule["trigger_field_key"] and rule["field_key"]:
+            rules.append(rule)
+    return rules
+
+
+def build_hidden_rules_source_v1(menu_rows: Any) -> str:
+    """JSON do editor de Campos ocultos: processos e os seus campos (sem cabecalhos nem grupos)."""
+    menus: list[dict[str, Any]] = []
+    for row in menu_rows or []:
+        if not isinstance(row, dict):
+            continue
+        menu_key = str(row.get("key") or "").strip().lower()
+        fields = [
+            {"key": str(field.get("key") or "").strip().lower(), "label": str(field.get("label") or field.get("key") or "")}
+            for field in (row.get("process_additional_fields") or row.get("additional_fields") or [])
+            if isinstance(field, dict)
+            and str(field.get("key") or "").strip()
+            and str(field.get("field_type") or "").strip().lower() not in {"header", "group"}
+        ]
+        if menu_key and fields:
+            menus.append({"key": menu_key, "label": str(row.get("label") or row.get("menu_label") or menu_key), "fields": fields})
+    return json.dumps(menus, ensure_ascii=False)
 
 
 def normalize_user_ids(raw_value: Any) -> list[int]:
@@ -95,20 +150,74 @@ def _entity_id_from_context(context: dict[str, Any] | None) -> int | None:
         return None
 
 
+# ###################################################################################
+# (1) Destinatários do perfil na entidade
+# ###################################################################################
+ORGANIZATION_FIELDS = ("department_id", "role_id")
+ALL_ROLES_VALUE = "__all_roles__"
+ALL_DEPARTMENTS_VALUE = "__all_departments__"
+
+
+def _role_options(session: Any, entity_id: int) -> dict[str, str]:
+    return {key: label for key, (_, label) in active_role_values(session, entity_id).items()}
+
+
+def active_role_values(session: Any, entity_id: int) -> dict[str, tuple[str, str]]:
+    from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, MEU_PERFIL_MENU_KEY
+    from appgenesis.services.process_settings.normalizers import _parse_menu_config
+    from appgenesis.services.process_settings.role_choices import role_values
+
+    # Contactos define o vínculo. Sem esse menu, usar Meus dados da própria entidade.
+    for menu in (CONTACTOS_VIEW_MENU_KEY, MEU_PERFIL_MENU_KEY):
+        setting = session.scalar(select(SidebarMenuSetting).where(
+            SidebarMenuSetting.entity_id == entity_id, SidebarMenuSetting.menu_key == menu
+        ))
+        if setting is not None:
+            break
+    if not setting or setting.is_deleted or not setting.is_active:
+        return {}
+    config = _parse_menu_config(setting.menu_config)
+    return role_values(menu, config, entity_id)
+
+
+@memo("organization_options")
+def organization_options(session: Any, entity_id: int | None) -> dict:
+    rows = session.execute(
+        select(Department.id, Department.name)
+        .where(Department.entity_id == entity_id, Department.is_active.is_(True))
+        .order_by(Department.name)
+    ) if entity_id else []
+    roles = _role_options(session, entity_id) if entity_id else {}
+    rotulos = load_rotulos_v1(session, entity_id) if entity_id else {}
+    label = all_roles_label(rotulos) if entity_id else ""
+    if label:
+        roles[ALL_ROLES_VALUE] = label
+    department_label = all_departments_label(rotulos) if entity_id else ""
+    department_rows = [(ALL_DEPARTMENTS_VALUE, department_label)] if department_label else []
+    return {
+        "department_id": (("", "—"), *department_rows, *((str(identifier), name) for identifier, name in rows)),
+        "role_id": (("", "—"), *sorted(roles.items(), key=lambda pair: pair[1].casefold())),
+    }
+
+
 def _load_functions(session: Any, context: dict[str, Any] | None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     # Dados por entidade (entity_menu_data): sem entidade nao ha funcoes.
     entity_id = _entity_id_from_context(context)
     if entity_id is None:
         return {}, []
-    raw_items = get_entity_menu_data(
-        session, entity_id, FUNCTIONS_MENU_KEY, FUNCTIONS_MENU_CONFIG_KEY, []
-    )
-    items = [dict(item) for item in (raw_items or []) if isinstance(item, dict)]
     owner_id = owner_entity_id_v1(session)
+    # Entidade ativa e owner na mesma consulta (uma só ida à base de dados).
+    by_entity = get_entity_menu_data_pair(
+        session,
+        [entity_id] + ([owner_id] if owner_id is not None else []),
+        FUNCTIONS_MENU_KEY,
+        FUNCTIONS_MENU_CONFIG_KEY,
+        [],
+    )
+    raw_items = by_entity.get(entity_id, [])
+    items = [dict(item) for item in (raw_items or []) if isinstance(item, dict)]
     if owner_id is not None and owner_id != entity_id:
-        owner_items = get_entity_menu_data(
-            session, owner_id, FUNCTIONS_MENU_KEY, FUNCTIONS_MENU_CONFIG_KEY, []
-        )
+        owner_items = by_entity.get(owner_id, [])
         own_keys = {str(item.get("key") or "").strip().lower() for item in items}
         for item in owner_items or []:
             if not isinstance(item, dict) or not str(item.get("key") or "").strip():
@@ -119,6 +228,17 @@ def _load_functions(session: Any, context: dict[str, Any] | None) -> tuple[dict[
                 continue
             items.append({**dict(item), "inherited": True})
     return {}, items
+
+
+def functions_using_department_v1(session: Any, context: dict[str, Any] | None, department_id: int) -> list[str]:
+    """Nomes das funções da entidade ativa que usam o departamento (P9: não pode ficar referência órfã)."""
+    wanted = str(int(department_id))
+    _, rows = _load_functions(session, context)
+    return [
+        str(row.get("label") or row.get("key") or "").strip()
+        for row in rows
+        if not row.get("inherited") and str(row.get("department_id") or "").strip() == wanted
+    ]
 
 
 def _store_functions(
@@ -143,6 +263,22 @@ def _store_functions(
     return True
 
 
+def _add_organization_labels_v1(session: Any, context: dict[str, Any] | None, rows: list[dict[str, Any]]) -> None:
+    # Nomes de Departamento e Cargo para a lista (so consulta a BD se alguma funcao tiver valor).
+    for row in rows:
+        row["department_label"] = "—"
+        row["role_label"] = "—"
+    entity_id = _entity_id_from_context(context)
+    if entity_id is None or not any(row.get("department_id") or row.get("role_id") for row in rows):
+        return
+    options = organization_options(session, entity_id)
+    department_names = dict(options["department_id"])
+    role_names = dict(options["role_id"])
+    for row in rows:
+        row["department_label"] = department_names.get(row.get("department_id") or "", "—") or "—"
+        row["role_label"] = role_names.get(row.get("role_id") or "", "—") or "—"
+
+
 class FunctionsAdminRepository(BaseAdminSubprocessRepository):
     def _build_row(self, item: dict[str, Any]) -> dict[str, Any]:
         status_value = _normalize_status(item.get("status"))
@@ -150,7 +286,11 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         label = str(item.get("label") or "").strip()
         profile_keys = normalize_profile_keys(item.get("authorization_profiles"))
         system_profile = normalize_user_system_type_v1(item.get("system_profile"))
+        organization = {
+            key: str(item.get(key) or "") for key in ORGANIZATION_FIELDS if not item.get("inherited")
+        }
         return {
+            **organization,
             "key": str(item.get("key") or ""),
             "label": label,
             "system_profile": system_profile,
@@ -162,6 +302,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             "entity_number": str(item.get("entity_number") or ""),
             "created_at": str(item.get("created_at") or ""),
             "authorization_profiles": profile_keys,
+            "hidden_field_rules": normalize_hidden_field_rules(item.get("hidden_field_rules")),
             # Utilizadores a quem a funcao foi atribuida diretamente (ficha do utilizador).
             "user_ids": normalize_user_ids(item.get("user_ids")),
             # Funcao do Owner (herdada, so leitura) e funcao automatica (Dados Basicos).
@@ -172,17 +313,25 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             "can_manage": not item.get("inherited"),
             "can_delete": not (item.get("inherited") or item.get("base") or item.get("all_menus")),
             "values": {
+                **organization,
                 "label": label,
                 "visibility_scope_mode": scope_mode,
                 "status": status_value,
                 "entity_number": str(item.get("entity_number") or ""),
                 "authorization_profiles": profile_keys,
+                "hidden_field_rules": normalize_hidden_field_rules(item.get("hidden_field_rules")),
             },
         }
 
-    def list_rows(self, session: Any, context: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    @memo("functions_rows")
+    def list_rows(
+        self, session: Any, context: dict[str, Any] | None = None, *, with_labels: bool = True
+    ) -> list[dict[str, Any]]:
         _menu_config, items = _load_functions(session, context)
-        return [self._build_row(item) for item in items if str(item.get("key") or "").strip()]
+        rows = [self._build_row(item) for item in items if str(item.get("key") or "").strip()]
+        if with_labels:
+            _add_organization_labels_v1(session, context, rows)
+        return rows
 
     def get_for_edit(
         self,
@@ -191,7 +340,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         context: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         clean_key = str(edit_key or "").strip().lower()
-        for row in self.list_rows(session, context):
+        for row in self.list_rows(session, context, with_labels=False):
             if str(row.get("key") or "").lower() == clean_key:
                 return row
         return None
@@ -233,6 +382,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         profile_keys = normalize_profile_keys(payload.get("authorization_profiles"))
         if not profile_keys:
             return False, "profile_required", ""
+        hidden_rules = normalize_hidden_field_rules(payload.get("hidden_field_rules")) if "hidden_field_rules" in payload else None
         if ALL_PROFILES_VALUE in profile_keys:
             # "Todos os perfis" e exclusivo: guarda o marcador, que vale para todos os perfis ativos.
             if len(profile_keys) > 1:
@@ -252,12 +402,52 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         status_value = _normalize_status(payload.get("status"))
         entity_number = str((context or {}).get("entity_number") or "").strip()
 
+        organization = {}
+        entity_id = _entity_id_from_context(context)
+        for key in ORGANIZATION_FIELDS:
+            if key not in payload:
+                continue
+            value = str(payload[key]).strip()
+            if not value:
+                organization[key] = None
+                continue
+            if key == "role_id":
+                if not entity_id:
+                    return False, "invalid_organization", ""
+                if value == ALL_ROLES_VALUE:
+                    if not all_roles_label(load_rotulos_v1(session, entity_id)):
+                        return False, "invalid_organization", ""
+                elif value not in _role_options(session, entity_id):
+                    return False, "invalid_organization", ""
+                organization[key] = value
+                continue
+            if value == ALL_DEPARTMENTS_VALUE:
+                if not entity_id or not all_departments_label(load_rotulos_v1(session, entity_id)):
+                    return False, "invalid_organization", ""
+                organization[key] = ALL_DEPARTMENTS_VALUE
+                continue
+            if not entity_id or not re.fullmatch(r"[1-9][0-9]{0,9}", value) or int(value) > 2147483647:
+                return False, "invalid_organization", ""
+            identifier = session.scalar(select(Department.id).where(
+                Department.entity_id == entity_id, Department.id == int(value), Department.is_active.is_(True)
+            ))
+            if identifier is None:
+                return False, "invalid_organization", ""
+            organization[key] = identifier
+
+        # A opção sem restrição só abrange o departamento validado.
+        if organization.get("role_id") == ALL_ROLES_VALUE and not organization.get("department_id"):
+            return False, "department_required_for_all_roles", ""
+
         if clean_edit_key:
             target = next((item for item in items if str(item.get("key") or "").lower() == clean_edit_key), None)
             if target is None:
                 return False, "not_found", ""
             if target.get("inherited"):
                 return False, "owner_managed", ""
+            if (target.get("role_id") == ALL_ROLES_VALUE and "role_id" not in organization
+                    and organization.get("department_id", target.get("department_id")) is None):
+                return False, "department_required_for_all_roles", ""
             if member_profiles_only and normalize_user_system_type_v1(target.get("system_profile")) != "default":
                 current_profiles = set(normalize_profile_keys(target.get("authorization_profiles")))
                 if not set(profile_keys) <= current_profiles or system_profile != normalize_user_system_type_v1(
@@ -271,6 +461,8 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                     "visibility_scope_mode": scope_mode,
                     "status": status_value,
                     "authorization_profiles": profile_keys,
+                    **organization,
+                    **({"hidden_field_rules": hidden_rules} if hidden_rules is not None else {}),
                 }
             )
             saved_key = str(target.get("key") or clean_edit_key)
@@ -291,6 +483,8 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                     "status": status_value,
                     "entity_number": entity_number,
                     "authorization_profiles": profile_keys,
+                    "hidden_field_rules": hidden_rules or [],
+                    **organization,
                     "created_at": now,
                 }
             )

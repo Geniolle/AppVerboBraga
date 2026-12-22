@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_auto_fill_is_kept_for_text_fields_only():
     fields = normalize_menu_process_additional_fields([
-        {"key": "custom_nome_colaborador", "label": "Nome do colaborador", "field_type": "text", "auto_fill": "utilizador_logado"},
+        {"key": "custom_nome_colaborador", "label": "Nome do colaborador", "field_type": "nome", "auto_fill": "utilizador_logado"},
         {"key": "custom_data", "label": "Data", "field_type": "date", "auto_fill": "utilizador_logado"},
         {"key": "custom_outro", "label": "Outro", "field_type": "text", "auto_fill": "qualquer"},
     ])
@@ -24,4 +24,4 @@ def test_server_ignores_submitted_value_and_form_locks_field():
     assert 'current_process_values_by_field[field_key] = str(member.full_name or "").strip()' in handler
     assert "raw_value = _logged_user_full_name_v1(session, user_id)" in handler
     js = (ROOT / "static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
-    assert "applyAutoFillLoggedUserV1(formEl);" in js and "inputEl.readOnly = true;" in js
+    assert "applyAutoFillLoggedUserV2(formEl);" in js and "inputEl.readOnly = true;" in js

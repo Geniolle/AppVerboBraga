@@ -2,7 +2,9 @@ import json
 
 from fastapi import Request, Form, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
+from appgenesis.services.transport_requests import track_config_transport_v1
 from appgenesis.routes.profile.router import router
 
 from appgenesis.menu_settings import (
@@ -13,20 +15,27 @@ from appgenesis.menu_settings import (
 from appgenesis.services.process_settings.additional_field_service import (
     update_sidebar_menu_additional_field_layout_v1,
 )
+from appgenesis.admin_subprocesses.registry import list_admin_subprocess_configs
+from appgenesis.admin_subprocesses.rotulos import parse_rotulos_form_v1, save_rotulos_v1
+from appgenesis.services.dados_organizativos import parse_dados_empresa_config_form_v1, save_dados_empresa_config_v1
 from appgenesis.services.process_settings.field_service import (
     update_sidebar_menu_icon_v1,
     update_sidebar_menu_session_v1,
 )
-from appgenesis.db.session import SessionLocal
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 
+from appgenesis.db.session import SessionLocal
 from appgenesis.routes.profile.process_settings.common import (
+    open_settings_session_v1,
+    purge_hidden_data_after_save_v1,
     _build_settings_redirect_url,
     _build_settings_editor_stay_redirect_url_v1,
 )
 
 @router.post("/settings/menu/process-fields", response_class=HTMLResponse, response_model=None)
+@purge_hidden_data_after_save_v1
+@track_config_transport_v1
 def edit_sidebar_menu_process_fields_handler(
     request: Request,
     menu_key: str = Form(...),
@@ -38,17 +47,26 @@ def edit_sidebar_menu_process_fields_handler(
     return_url: str = Form(""),
     layout_field_key: str = Form(""),
     layout_occupation: str = Form(""),
+    layout_row_size: str = Form(""),
     layout_allow_negative: str = Form(""),
-    layout_auto_fill_editable: str = Form(""),
+    layout_use_entity_calendar: str = Form(""),
     layout_state_after: str = Form(""),
     layout_keep_order: str = Form(""),
     layout_auto_fill: str = Form(""),
+    layout_list_badge_rules: str | None = Form(None),
+    layout_field_group: str | None = Form(None),
+    layout_list_column: str | None = Form(None),
+    layout_multiply_group_fields: list[str] = Form(default=[]),
+    layout_multiply_quantity_field: str | None = Form(None),
+    layout_multiply_read_only: str | None = Form(None),
+    layout_multiply_readonly_fields: list[str] = Form(default=[]),
+    layout_multiply_unique_fields: list[str] = Form(default=[]),
 ) -> RedirectResponse | JSONResponse:
     clean_menu_key = resolve_menu_key_alias(menu_key)
     # Gravacao AJAX (JS): responde JSON, sem redirect nem recarregamento da pagina.
     is_ajax_save = request.headers.get("x-requested-with") == "appgenesis-ajax-save"
 
-    with SessionLocal() as session:
+    with open_settings_session_v1(SessionLocal) as session:
         current_user = get_current_user(request, session)
 
         if current_user is None:
@@ -183,10 +201,32 @@ def edit_sidebar_menu_process_fields_handler(
                 field_key=clean_layout_field_key,
                 layout={
                     "occupation": layout_occupation,
+                    "row_size": layout_row_size,
                     "keep_order": layout_keep_order == "1",
                     "allow_negative": layout_allow_negative == "1",
+                    "use_entity_calendar": layout_use_entity_calendar == "1",
                     "auto_fill": layout_auto_fill,
-                    "auto_fill_editable": layout_auto_fill_editable == "1",
+                    **(
+                        {"list_badge_rules": layout_list_badge_rules}
+                        if isinstance(layout_list_badge_rules, str)
+                        else {}
+                    ),
+                    "multiply_group_fields": layout_multiply_group_fields,
+                    **(
+                        {"multiply_quantity_field": layout_multiply_quantity_field}
+                        if isinstance(layout_multiply_quantity_field, str)
+                        else {}
+                    ),
+                    "multiply_readonly_fields": layout_multiply_readonly_fields,
+                    "multiply_unique_fields": layout_multiply_unique_fields,
+                    **(
+                        {"multiply_read_only": layout_multiply_read_only == "1"}
+                        if isinstance(layout_multiply_read_only, str)
+                        else {}
+                    ),
+                    # Sem o campo no pedido (editor antigo) preserva o grupo gravado.
+                    **({"field_group": layout_field_group} if isinstance(layout_field_group, str) else {}),
+                    **({"list_column": layout_list_column == "1"} if isinstance(layout_list_column, str) else {}),
                 },
             )
 
@@ -228,6 +268,7 @@ def edit_sidebar_menu_process_fields_handler(
 
 
 @router.post("/settings/menu/session", response_class=HTMLResponse, response_model=None)
+@track_config_transport_v1
 def edit_sidebar_menu_session_handler(
     request: Request,
     menu_key: str = Form(...),
@@ -240,7 +281,7 @@ def edit_sidebar_menu_session_handler(
 ) -> RedirectResponse:
     clean_menu_key = resolve_menu_key_alias(menu_key)
 
-    with SessionLocal() as session:
+    with open_settings_session_v1(SessionLocal) as session:
         current_user = get_current_user(request, session)
         if current_user is None:
             return RedirectResponse(
@@ -307,3 +348,103 @@ def edit_sidebar_menu_session_handler(
             ),
             status_code=status.HTTP_303_SEE_OTHER,
         )
+
+
+@router.post("/settings/menu/dados-empresa-config", response_class=HTMLResponse, response_model=None)
+@track_config_transport_v1
+async def edit_dados_empresa_config_handler(request: Request) -> RedirectResponse:
+    # Configuracao da aba Dados da empresa (grupos, dias, calendario) do menu administrativo da entidade.
+    form = await request.form()
+    redirect_menu = str(form.get("redirect_menu") or "administrativo")
+    redirect_target = str(form.get("redirect_target") or "#settings-menu-edit-card")
+    return_url = str(form.get("return_url") or "")
+
+    def _save() -> RedirectResponse:
+        with open_settings_session_v1(SessionLocal) as session:
+            current_user = get_current_user(request, session)
+            if current_user is None:
+                return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=status.HTTP_302_FOUND)
+            entity_id = get_session_entity_id(request)
+            if not entity_id or not can_act_on_menu_v1(
+                session, user_id=current_user["id"], entity_id=entity_id, menu_key="administrativo", action="editar"
+            ):
+                error_message = "Sem permissão para alterar Dados da empresa."
+            else:
+                save_dados_empresa_config_v1(session, entity_id, parse_dados_empresa_config_form_v1(form))
+                session.commit()
+                error_message = ""
+            if error_message:
+                return RedirectResponse(
+                    url=_build_settings_redirect_url(
+                        error_message=error_message,
+                        redirect_menu=redirect_menu,
+                        redirect_target=redirect_target,
+                        settings_edit_key="administrativo",
+                        settings_action="edit",
+                        settings_tab="campos-config",
+                        return_url=return_url,
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
+            return RedirectResponse(
+                url=_build_settings_editor_stay_redirect_url_v1(
+                    success_message="Dados da empresa atualizados com sucesso.",
+                    redirect_menu=redirect_menu,
+                    settings_edit_key="administrativo",
+                    settings_tab="campos-config",
+                    return_url=return_url,
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+
+    return await run_in_threadpool(_save)
+
+
+@router.post("/settings/menu/rotulos-subprocessos-config", response_class=HTMLResponse, response_model=None)
+@track_config_transport_v1
+async def edit_rotulos_subprocessos_config_handler(request: Request) -> RedirectResponse:
+    # Rotulos dos subprocessos administrativos da entidade.
+    form = await request.form()
+    redirect_menu = str(form.get("redirect_menu") or "administrativo")
+    redirect_target = str(form.get("redirect_target") or "#settings-menu-edit-card")
+    return_url = str(form.get("return_url") or "")
+
+    def _save() -> RedirectResponse:
+        with open_settings_session_v1(SessionLocal) as session:
+            current_user = get_current_user(request, session)
+            if current_user is None:
+                return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=status.HTTP_302_FOUND)
+            entity_id = get_session_entity_id(request)
+            if not entity_id or not can_act_on_menu_v1(
+                session, user_id=current_user["id"], entity_id=entity_id, menu_key="administrativo", action="editar"
+            ):
+                error_message = "Sem permissão para alterar os rótulos."
+            else:
+                save_rotulos_v1(session, entity_id, parse_rotulos_form_v1(form, list_admin_subprocess_configs()))
+                session.commit()
+                error_message = ""
+            if error_message:
+                return RedirectResponse(
+                    url=_build_settings_redirect_url(
+                        error_message=error_message,
+                        redirect_menu=redirect_menu,
+                        redirect_target=redirect_target,
+                        settings_edit_key="administrativo",
+                        settings_action="edit",
+                        settings_tab="campos-config",
+                        return_url=return_url,
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
+            return RedirectResponse(
+                url=_build_settings_editor_stay_redirect_url_v1(
+                    success_message="Rótulos atualizados com sucesso.",
+                    redirect_menu=redirect_menu,
+                    settings_edit_key="administrativo",
+                    settings_tab="campos-config",
+                    return_url=return_url,
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+
+    return await run_in_threadpool(_save)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import json
 from typing import Any
 
@@ -10,7 +12,15 @@ from appgenesis.dynamic_process_layout import (
     resolve_dynamic_process_layout_config,
 )
 from appgenesis.services.sidebar_icon_catalog import sugerir_icone_por_tema
+from appgenesis.services.administrativo_seed_v1 import apply_administrativo_seed_v1, seed_tabs_if_empty_v1
+from appgenesis.services.process_tabs import resolve_process_tabs_v1
+from appgenesis.services.process_settings.menu_rename_sync import (
+    sync_menu_config_labels_v1,
+    sync_menu_rename_auth_profiles_v1,
+)
 from appgenesis.services.process_settings.normalizers import (
+    active_owner_entity_id_v1,
+    menu_row_entity_id_v1,
     ADDITIONAL_FIELD_BUTTON_STYLES,
     ADDITIONAL_FIELD_TYPES,
     MENU_CONFIG_DISPLAY_ORDER_KEY,
@@ -113,35 +123,56 @@ def _normalize_system_menu_label(menu_key: Any, menu_label: Any) -> str:
     return clean_menu_label
 
 
+_active_owner_entity_id = active_owner_entity_id_v1
+
+
+@memo("menu_rows_for_entity")
 def _menu_rows_for_entity(session: Session, entity_id: int | None) -> list[Any]:
     """Linhas de sidebar_menu_settings da entidade; menus 'Default' criados pelo owner aplicam-se a todas."""
-    rows = list(
-        session.execute(
-            text("SELECT * FROM sidebar_menu_settings WHERE entity_id = :entity_id"),
-            {"entity_id": entity_id},
-        ).all()
-    )
-    owner_id = session.execute(
-        text(
-            "SELECT id FROM entities WHERE profile_scope = 'owner' AND is_active IS TRUE "
-            "ORDER BY id LIMIT 1"
-        )
-    ).scalar()
+    owner_id = _active_owner_entity_id(session)
     if owner_id is None or entity_id is None or int(owner_id) == int(entity_id):
-        return rows
+        return list(
+            session.execute(
+                text("SELECT * FROM sidebar_menu_settings WHERE entity_id = :entity_id"),
+                {"entity_id": entity_id},
+            ).all()
+        )
+    # Uma consulta traz as linhas da entidade e as do owner; separa-se em Python.
+    all_rows = session.execute(
+        text("SELECT * FROM sidebar_menu_settings WHERE entity_id IN (:entity_id, :owner_id)"),
+        {"entity_id": entity_id, "owner_id": owner_id},
+    ).all()
+    rows = [row for row in all_rows if int(row.entity_id) == int(entity_id)]
     default_owner_rows = [
         row
-        for row in session.execute(
-            text("SELECT * FROM sidebar_menu_settings WHERE entity_id = :entity_id"),
-            {"entity_id": owner_id},
-        ).all()
-        if get_menu_visibility_scope_mode(_parse_menu_config(row.menu_config)) == MENU_VISIBILITY_SCOPE_ALL
+        for row in all_rows
+        if int(row.entity_id) == int(owner_id)
+        and get_menu_visibility_scope_mode(_parse_menu_config(row.menu_config)) == MENU_VISIBILITY_SCOPE_ALL
     ]
+    # Definições locais alteram apenas campos, nunca o acesso ao menu partilhado.
+    from types import SimpleNamespace
+    local = {row.menu_key: _parse_menu_config(row.menu_config) for row in rows}
+    effective = []
+    for row in default_owner_rows:
+        fields = local.get(row.menu_key) or {}
+        if fields.get("local_process_fields") is True:
+            config = _parse_menu_config(row.menu_config)
+            for key in ("additional_fields", "visible_fields", "visible_field_headers",
+                        "process_visible_fields", "process_visible_headers", "process_visible_field_rows",
+                        "process_visible_field_header_map", "process_visible_fields_configured",
+                        "subsequent_fields", "process_lists", "process_quantity_fields",
+                        "process_additional_fields_refresh_version", "process_visible_fields_refresh_version",
+                        "sidebar_global_refresh_version"):
+                if key in fields:
+                    config[key] = fields[key]
+            row = SimpleNamespace(**{**row._mapping, "menu_config": json.dumps(config, ensure_ascii=False)})
+        effective.append(row)
     default_keys = {_normalize_menu_key(row.menu_key) for row in default_owner_rows}
     kept = [row for row in rows if _normalize_menu_key(row.menu_key) not in default_keys]
-    return kept + default_owner_rows
+    return kept + effective
 
 
+@memo("get_sidebar_menu_settings")
 def get_sidebar_menu_settings(
     session: Session, active_entity_id: int | None = None
 ) -> list[dict[str, Any]]:
@@ -174,6 +205,10 @@ def get_sidebar_menu_settings(
             is_deleted = bool(row.is_deleted)
 
         menu_config = _parse_menu_config(None if row is None else row.menu_config)
+        if menu_key == "administrativo":
+            # Entidade sem cabecalhos/configuracao gravados: seed editavel (nao fixo no codigo de renderizacao).
+            menu_config = apply_administrativo_seed_v1(menu_config)
+        menu_config = seed_tabs_if_empty_v1(menu_key, menu_config)
         process_additional_fields = get_menu_process_additional_fields(menu_config)
         process_subsequent_fields = menu_config.get("subsequent_fields", [])
         explicit_display_order = _normalize_menu_display_order(
@@ -292,7 +327,7 @@ def get_sidebar_menu_settings(
         )
         is_active = bool(row.is_active)
         is_deleted = bool(row.is_deleted)
-        menu_config = _parse_menu_config(row.menu_config)
+        menu_config = seed_tabs_if_empty_v1(menu_key, _parse_menu_config(row.menu_config))
         requires_admin = bool(menu_config.get("requires_admin", True))
         process_additional_fields = get_menu_process_additional_fields(menu_config)
         fallback_order = len(SIDEBAR_MENU_DEFAULTS) + extra_index
@@ -474,6 +509,15 @@ def get_sidebar_menu_settings(
         setting_row["menu_section"] = configured_section_key
         setting_row["menu_section_label"] = setting_row["sidebar_section_label"]
 
+    # Abas configuradas de cada menu de sistema (o browser nao tem lista propria).
+    for setting_row in settings:
+        menu_key = str(setting_row.get("key") or "").strip().lower()
+        if menu_key in {"administrativo", "sessoes", "servicos_e_suporte", "presencas"}:
+            setting_row["process_tabs"] = [
+                {"label": tab.label, "target": tab.target}
+                for tab in resolve_process_tabs_v1(menu_key, settings)
+            ]
+
     return settings
 
 
@@ -498,11 +542,12 @@ def _persist_sidebar_menu_display_order(
                 """
                 UPDATE sidebar_menu_settings
                 SET menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = :menu_key
+                WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                 """
             ),
             {
                 "menu_key": clean_menu_key,
+                "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
                 "menu_config": json.dumps(menu_config, ensure_ascii=False),
             },
         )
@@ -598,11 +643,12 @@ def set_sidebar_menu_visibility(
             UPDATE sidebar_menu_settings
             SET is_active = :is_active,
                 is_deleted = :is_deleted
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "is_active": bool(make_visible),
             "is_deleted": False,
         },
@@ -675,6 +721,18 @@ def update_sidebar_menu_label(
     if entity_number is not None:
         menu_config["entity_number"] = int(entity_number)
 
+    # Nome mudou: textos visiveis iguais ao nome antigo acompanham (lista, cabecalhos, perfis).
+    old_menu_label = str(
+        session.execute(
+            text("SELECT menu_label FROM sidebar_menu_settings WHERE lower(trim(menu_key)) = :menu_key LIMIT 1"),
+            {"menu_key": clean_menu_key},
+        ).scalar_one_or_none()
+        or ""
+    ).strip()
+    if old_menu_label and old_menu_label != clean_menu_label:
+        sync_menu_config_labels_v1(menu_config, old_menu_label, clean_menu_label)
+        sync_menu_rename_auth_profiles_v1(session, clean_menu_key, old_menu_label, clean_menu_label)
+
     if clean_menu_key == "administrativo":
         menu_config[MENU_CONFIG_SIDEBAR_GLOBAL_REFRESH_VERSION_KEY] = (
             build_sidebar_global_refresh_version_v1()
@@ -686,11 +744,12 @@ def update_sidebar_menu_label(
             UPDATE sidebar_menu_settings
             SET menu_label = :menu_label,
                 menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_label": clean_menu_label,
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
@@ -705,11 +764,12 @@ def update_sidebar_menu_label(
                 """
                 UPDATE sidebar_menu_settings
                 SET menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = :menu_key
+                WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                 """
             ),
             {
                 "menu_key": "administrativo",
+                "menu_entity_id": menu_row_entity_id_v1(session, "administrativo"),
                 "menu_config": json.dumps(administrative_config, ensure_ascii=False),
             },
         )
@@ -759,10 +819,13 @@ def update_sidebar_menu_sidebar_sections(
                 """
                 UPDATE sidebar_menu_settings
                 SET menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = 'administrativo'
+                WHERE lower(trim(menu_key)) = 'administrativo' AND entity_id = :menu_entity_id
                 """
             ),
-            {"menu_config": json.dumps(administrativo_config, ensure_ascii=False)},
+            {
+                "menu_entity_id": menu_row_entity_id_v1(session, "administrativo"),
+                "menu_config": json.dumps(administrativo_config, ensure_ascii=False),
+            },
         )
         changed = True
 
@@ -800,11 +863,12 @@ def update_sidebar_menu_sidebar_sections(
                     """
                     UPDATE sidebar_menu_settings
                     SET menu_config = :menu_config
-                    WHERE lower(trim(menu_key)) = :menu_key
+                    WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                     """
                 ),
                 {
                     "menu_key": clean_menu_key,
+                    "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
                     "menu_config": json.dumps(menu_config, ensure_ascii=False),
                 },
             )
@@ -821,6 +885,7 @@ def update_sidebar_menu_process_lists(
     raw_lists: Any,
     raw_columns: Any = None,
     active_entity_id: int | None = None,
+    *, commit: bool = True,
 ) -> tuple[bool, str]:
     clean_menu_key = _resolve_legacy_menu_alias(menu_key)
 
@@ -913,6 +978,10 @@ def update_sidebar_menu_process_lists(
             if source_subprocess_key.lower() not in allowed_source_subprocess_keys:
                 return False, "O subprocesso selecionado não pertence ao menu de origem."
 
+    from appgenesis.services.process_settings.role_choices import ROLE_EDIT_ERROR, preserve_role_choices
+
+    if not preserve_role_choices(clean_menu_key, menu_config, process_lists=normalized_lists):
+        return False, ROLE_EDIT_ERROR
     menu_config["process_lists"] = normalized_lists
 
     if raw_columns is not None:
@@ -982,7 +1051,8 @@ def update_sidebar_menu_process_lists(
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
-    session.commit()
+    if commit:
+        session.commit()
     return True, ""
 
 
@@ -1013,10 +1083,10 @@ def delete_sidebar_menu_setting(session: Session, menu_key: str) -> tuple[bool, 
             UPDATE sidebar_menu_settings
             SET is_active = FALSE,
                 is_deleted = TRUE
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
-        {"menu_key": clean_menu_key},
+        {"menu_key": clean_menu_key, "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key)},
     )
     session.commit()
     return True, ""
@@ -1033,11 +1103,11 @@ def delete_sidebar_section(session: Session, section_key: str) -> tuple[bool, st
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": "administrativo"},
+        {"menu_key": "administrativo", "menu_entity_id": menu_row_entity_id_v1(session, "administrativo")},
     ).scalar_one_or_none()
 
     if administrativo_row is None:
@@ -1090,12 +1160,21 @@ def create_sidebar_menu_setting(
     entity_id: int,
     menu_label: str,
     visibility_scope_mode: str = "all",
+    dynamic_values: dict[str, str] | None = None,
+    *, commit: bool = True,
 ) -> tuple[bool, str, str]:
     ####################################################################################
     # (1) NORMALIZAR NOME E CHAVE DA PASTA
     ####################################################################################
 
-    clean_menu_label = _normalize_menu_label_preserve_case(menu_label)
+    clean_dynamic_values = {
+        str(k): str(v or "").strip()
+        for k, v in (dynamic_values or {}).items()
+        if str(k or "").strip() and str(v or "").strip()
+    }
+    clean_menu_label = _normalize_menu_label_preserve_case(
+        menu_label or clean_dynamic_values.get("custom_nome_no_menu_lateral", "")
+    )
     if not clean_menu_label:
         return False, "Informe o nome da pasta.", ""
 
@@ -1165,6 +1244,9 @@ def create_sidebar_menu_setting(
 
         if not isinstance(menu_config.get("visible_field_headers"), dict):
             menu_config["visible_field_headers"] = {}
+
+        if clean_dynamic_values:
+            menu_config["dynamic_values"] = dict(clean_dynamic_values)
 
         display_order = _normalize_menu_display_order(
             menu_config.get(MENU_CONFIG_DISPLAY_ORDER_KEY)
@@ -1239,11 +1321,12 @@ def create_sidebar_menu_setting(
                     is_active = :is_active,
                     is_deleted = :is_deleted,
                     menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = :menu_key
+                WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                 """
             ),
             {
                 "menu_key": existing_menu_key,
+                "menu_entity_id": menu_row_entity_id_v1(session, existing_menu_key),
                 "menu_label": clean_menu_label,
                 "is_active": True,
                 "is_deleted": False,
@@ -1260,16 +1343,18 @@ def create_sidebar_menu_setting(
                     """
                     UPDATE sidebar_menu_settings
                     SET menu_config = :menu_config
-                    WHERE lower(trim(menu_key)) = :menu_key
+                    WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                     """
                 ),
                 {
                     "menu_key": "administrativo",
+                    "menu_entity_id": menu_row_entity_id_v1(session, "administrativo"),
                     "menu_config": json.dumps(administrative_config, ensure_ascii=False),
                 },
             )
 
-        session.commit()
+        if commit:
+            session.commit()
         return True, "", existing_menu_key
 
     ####################################################################################
@@ -1309,16 +1394,18 @@ def create_sidebar_menu_setting(
                 """
                 UPDATE sidebar_menu_settings
                 SET menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = :menu_key
+                WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
                 """
             ),
             {
                 "menu_key": "administrativo",
+                "menu_entity_id": menu_row_entity_id_v1(session, "administrativo"),
                 "menu_config": json.dumps(administrative_config, ensure_ascii=False),
             },
         )
 
-    session.commit()
+    if commit:
+        session.commit()
 
     return True, "", clean_menu_key
 
@@ -1468,11 +1555,11 @@ def get_sidebar_global_refresh_version_v1(session: Session) -> str:
                 """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
             ),
-            {"menu_key": "administrativo"},
+            {"menu_key": "administrativo", "menu_entity_id": menu_row_entity_id_v1(session, "administrativo")},
         )
         .mappings()
         .one_or_none()
@@ -1560,6 +1647,7 @@ def update_sidebar_sections_v2(
                 clean_label,
                 _visibility_scope_mode_to_scopes(scope_mode),
                 raw_section.get("status"),
+                dynamic_values=raw_section.get("dynamic_values"),
             )
         )
 

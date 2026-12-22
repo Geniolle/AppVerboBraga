@@ -1,14 +1,40 @@
 from __future__ import annotations
 
+import hmac
 from typing import Any
 
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from appgenesis.config.settings import settings
 from appgenesis.models import Entity, Member, MemberEntity, MemberEntityStatus, User, UserAccountStatus
 from appgenesis.models.entity_scoped import EntityUser
 from appgenesis.services.permissions import get_user_entity_permissions, support_link_entity_ids_for_user
+
+
+def credential_version(password_hash: str | None) -> str:
+    message = f"session-credential-v1:{password_hash or ''}"
+    return hmac.digest(settings.APP_SECRET_KEY.encode(), message.encode(), "sha256").hex()
+
+
+def set_authenticated_session(
+    request: Request,
+    user: User,
+    full_name: str,
+    entity_credential: tuple[int, int, str] | None = None,
+) -> None:
+    request.session["user_id"] = user.id
+    request.session["user_name"] = full_name
+    request.session["user_email"] = user.login_email
+    request.session["credential_version"] = credential_version(user.password_hash)
+    request.session["session_version"] = user.session_version
+    request.session.pop("support_link_entity_id", None)
+    request.session.pop("entity_user_id", None)
+    request.session.pop("entity_credential", None)
+    if entity_credential is not None:
+        request.session["entity_user_id"] = entity_credential[1]
+        request.session["entity_credential"] = list(entity_credential)
 
 def get_session_user_id(request: Request) -> int | None:
     raw_user_id = request.session.get("user_id")
@@ -132,6 +158,18 @@ def get_entity_context_for_user(
 
     return None
 
+def get_entity_user_number(session: Session, entity_id: int | None, login_email: str | None) -> int | None:
+    """ID do utilizador dentro da entidade (entity_users.id, sequencial por entidade)."""
+    clean_email = str(login_email or "").strip().lower()
+    if entity_id is None or not clean_email:
+        return None
+    return session.execute(
+        select(EntityUser.id)
+        .where(EntityUser.entity_id == int(entity_id), EntityUser.login_email == clean_email)
+        .limit(1)
+    ).scalar_one_or_none()
+
+
 def _entity_user_matches_session(session: Session, request: Request, user_id: int, login_email: str) -> bool:
     """entity_user_id da sessao so vale se (entity_id, entity_user_id) existe, esta ativo, tem o mesmo e-mail
     e o utilizador legado tem vinculo ativo a essa entidade."""
@@ -165,14 +203,34 @@ def get_current_user(request: Request, session: Session) -> dict[str, Any] | Non
         return None
 
     row = session.execute(
-        select(User.id, User.login_email, User.account_status, Member.full_name)
+        select(User.id, User.login_email, User.account_status, User.password_hash, User.session_version, Member.full_name)
        .join(Member, Member.id == User.member_id)
        .where(User.id == user_id)
     ).one_or_none()
 
-    if row is None or row.account_status != UserAccountStatus.ACTIVE.value:
+    version = request.session.get("credential_version", "")
+    if (
+        row is None
+        or row.account_status != UserAccountStatus.ACTIVE.value
+        or request.session.get("session_version") != row.session_version
+        or not hmac.compare_digest(version, credential_version(row.password_hash))
+    ):
         request.session.clear()
         return None
+
+    # Validate the original login credential even after the active entity changes.
+    entity_credential = request.session.get("entity_credential")
+    if entity_credential is not None:
+        entity_id, entity_user_id, entity_version = entity_credential
+        entity_user = session.get(EntityUser, (entity_id, entity_user_id))
+        if (
+            entity_user is None
+            or not entity_user.is_active
+            or entity_user.account_status != UserAccountStatus.ACTIVE.value
+            or not hmac.compare_digest(entity_version, credential_version(entity_user.password_hash))
+        ):
+            request.session.clear()
+            return None
 
     linked_session_entity_id = get_support_link_session_entity_id(request)
     if linked_session_entity_id is not None and linked_session_entity_id not in support_link_entity_ids_for_user(
@@ -210,6 +268,9 @@ def get_current_user(request: Request, session: Session) -> dict[str, Any] | Non
         "id": row.id,
         "full_name": row.full_name,
         "login_email": row.login_email,
+        # ID que o utilizador ve: o da entidade ativa (repete-se entre entidades). users.id e so interno.
+        # Regra: docs/specs/id-utilizador-por-entidade-v1.md
+        "entity_user_id": get_entity_user_number(session, get_session_entity_id(request), row.login_email),
     }
 
 __all__ = [
@@ -218,4 +279,5 @@ __all__ = [
     "set_session_entity_context",
     "get_entity_context_for_user",
     "get_current_user",
+    "get_entity_user_number",
 ]

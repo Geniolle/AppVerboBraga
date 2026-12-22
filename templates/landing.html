@@ -3,6 +3,7 @@
 {% block title %}Verbo Braga | Igreja Evangélica em Braga{% endblock %}
 
 {% block head_extra %}
+{% include "partials/umami_tracker.html" %}
 <meta name="description" content="Igreja evangélica em Braga: Verbo da Vida Braga, na São Vicente. Junta-te a nós aos domingos às 10h e às quartas-feiras às 20h30.">
 <meta property="og:title" content="Verbo Braga | Igreja Evangélica em Braga">
 <meta property="og:description" content="Igreja evangélica em Braga. Praceta Beato Inácio de Azevedo, 7, São Vicente, Braga.">
@@ -36,6 +37,7 @@
     display: none;
   }
   .vb-evento {
+    cursor: pointer;
     flex: 0 0 240px;
     scroll-snap-align: start;
     border-radius: 20px;
@@ -71,6 +73,25 @@
     line-height: 1.3;
     color: var(--vb-ink);
   }
+  .vb-evento-dialog {
+    width: min(92vw, 460px);
+    border: 0;
+    border-radius: 20px;
+    padding: 0;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25);
+  }
+  .vb-evento-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+  .vb-evento-dialog__corpo { display: grid; gap: 10px; padding: 24px; }
+  .vb-evento-dialog__texto { white-space: pre-line; color: #55534e; margin: 0; }
+  .vb-evento-dialog__fechar {
+    justify-self: end;
+    padding: 8px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--vb-ink);
+    color: #fff;
+    cursor: pointer;
+  }
   @media (min-width: 768px) {
     .vb-evento { flex-basis: 280px; }
   }
@@ -85,6 +106,20 @@
     var vazio = document.getElementById('eventos-vazio');
     var seccao = document.getElementById('eventos');
     if (!lista || !seccao) return;
+    var detalhe = document.getElementById('evento-detalhe');
+    function abrirDetalheEvento(ev) {
+      var partes = String(ev.data || '').split('-');
+      var inicio = ev['HORA DE INÍCIO'] ? String(ev['HORA DE INÍCIO']).slice(0, 5) : '';
+      var fim = ev['HORA DE FIM'] ? String(ev['HORA DE FIM']).slice(0, 5) : '';
+      document.getElementById('evento-detalhe-titulo').textContent = ev['TÍTULO DA AGENDA'] || '';
+      document.getElementById('evento-detalhe-data').textContent = partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : '';
+      document.getElementById('evento-detalhe-hora').textContent = inicio && fim ? inicio + ' – ' + fim : inicio;
+      document.getElementById('evento-detalhe-local').textContent = ev['LOCALIZAÇÃO'] ? 'Local: ' + ev['LOCALIZAÇÃO'] : '';
+      document.getElementById('evento-detalhe-texto').textContent = ev['DETALHES DO AGENDAMENTO'] || '';
+      if (detalhe.showModal) detalhe.showModal(); else detalhe.setAttribute('open', '');
+    }
+    detalhe.addEventListener('click', function (e) { if (e.target === detalhe) detalhe.close(); });
+    document.getElementById('evento-detalhe-fechar').addEventListener('click', function () { detalhe.close(); });
     function iniciarRotacao(lista) {
       if (lista.children.length < 2) return;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -139,6 +174,13 @@
           corpo.appendChild(hora);
           corpo.appendChild(titulo);
           li.appendChild(corpo);
+          li.tabIndex = 0;
+          li.setAttribute('role', 'button');
+          li.setAttribute('aria-haspopup', 'dialog');
+          li.addEventListener('click', function () { abrirDetalheEvento(ev); });
+          li.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirDetalheEvento(ev); }
+          });
           lista.appendChild(li);
         });
         iniciarRotacao(lista);
@@ -213,7 +255,7 @@
       <h1 id="vb-hero-titulo">Há um lugar para ti aqui.</h1>
       <p class="vb-hero__texto">Somos uma família que vive a Palavra, cresce na fé e partilha o amor de Deus. Queremos conhecer-te.</p>
       <div class="vb-hero__acoes">
-        <a href="#visita" class="vb-btn vb-btn--primario">Planeia a tua visita</a>
+        <a href="#visita" class="vb-btn vb-btn--primario" data-umami-event="cta-planeia-visita">Planeia a tua visita</a>
         <a href="#quem-somos" class="vb-btn vb-btn--secundario">Conhece a nossa igreja</a>
       </div>
       <p class="vb-hero__info"><strong>Domingo às 10h00</strong> · <strong>Quarta-feira às 20h30</strong></p>
@@ -236,7 +278,7 @@
           <span class="vb-cartao__acao">Ver horários →</span>
         </a>
 
-        <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-cartao">
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-cartao" data-umami-event="como-chegar-cartao">
           <span class="vb-cartao__icone" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
           </span>
@@ -274,7 +316,7 @@
             <h3>{{ d.nome }}</h3>
           </div>
           <p>{{ d.resumo }}</p>
-          <a href="/departamentos/{{ d.slug }}" class="vb-cartao__acao">Saber mais →</a>
+          <a href="/departamentos/{{ d.slug }}" class="vb-cartao__acao" data-umami-event="depto-saber-mais" data-umami-event-slug="{{ d.slug }}">Saber mais →</a>
         </article>
         {% endfor %}
       </div>
@@ -348,12 +390,22 @@
       <h2 id="vb-eventos-titulo">Próximos eventos</h2>
       <ul id="eventos-agenda" class="vb-eventos-lista" tabindex="0" aria-label="Lista de eventos, deslize para ver mais"></ul>
       <p id="eventos-vazio" hidden>Novos encontros em breve. Fica atento às nossas novidades e acompanha-nos nas redes sociais.</p>
+      <dialog id="evento-detalhe" class="vb-evento-dialog" aria-labelledby="evento-detalhe-titulo">
+        <div class="vb-evento-dialog__corpo">
+          <h3 id="evento-detalhe-titulo" class="vb-evento-titulo"></h3>
+          <span id="evento-detalhe-data" class="vb-evento-data"></span>
+          <span id="evento-detalhe-hora" class="vb-evento-hora"></span>
+          <p id="evento-detalhe-local" class="vb-evento-hora"></p>
+          <p id="evento-detalhe-texto" class="vb-evento-dialog__texto"></p>
+          <button type="button" id="evento-detalhe-fechar" class="vb-evento-dialog__fechar">Fechar</button>
+        </div>
+      </dialog>
     </div>
   </section>
 
   <section class="vb-sec vb-sec--escuro" aria-labelledby="vb-mensagens">
     <div class="vb-wrap vb-video">
-      <a class="vb-video__capa" href="https://www.youtube.com/@verbobraga" target="_blank" rel="noopener">
+      <a class="vb-video__capa" href="https://www.youtube.com/@verbobraga" target="_blank" rel="noopener" data-umami-event="youtube-video">
         <span class="vb-video__play" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
         </span>
@@ -363,7 +415,7 @@
         <span class="vb-sec__rotulo">YouTube</span>
         <h2 id="vb-mensagens">Uma Palavra para a tua vida.</h2>
         <p class="vb-sec__intro">Assiste às nossas mensagens e continua a crescer na fé, onde quer que estejas.</p>
-        <a href="https://www.youtube.com/@verbobraga" target="_blank" rel="noopener" class="vb-btn vb-btn--primario">Ver canal no YouTube</a>
+        <a href="https://www.youtube.com/@verbobraga" target="_blank" rel="noopener" class="vb-btn vb-btn--primario" data-umami-event="youtube-canal">Ver canal no YouTube</a>
       </div>
     </div>
   </section>
@@ -374,7 +426,7 @@
       <h2 id="vb-instagram">A vida acontece em comunidade.</h2>
       <div class="vb-posts-embed">
         <blockquote class="instagram-media" data-instagram-permalink="https://www.instagram.com/p/DeWdFN8FvXb/" data-instagram-version="14">
-          <a href="https://www.instagram.com/p/DeWdFN8FvXb/" target="_blank" rel="noopener">Ver publicação no Instagram</a>
+          <a href="https://www.instagram.com/p/DeWdFN8FvXb/" target="_blank" rel="noopener" data-umami-event="instagram-post">Ver publicação no Instagram</a>
         </blockquote>
       </div>
     </div>
@@ -395,7 +447,7 @@
             <dd>Domingo às 10h00<br>Quarta-feira às 20h30</dd>
           </div>
         </dl>
-        <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-btn vb-btn--escuro">Como chegar</a>
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-btn vb-btn--escuro" data-umami-event="como-chegar-botao">Como chegar</a>
       </div>
       <div class="vb-visita__video">
         <video src="/static/video/como-chegar.mp4" poster="/static/img/como-chegar-poster.jpg" controls muted loop playsinline preload="none" aria-label="Vídeo: como chegar à Verbo da Vida Braga">
@@ -408,7 +460,7 @@
   <section class="vb-final" aria-label="Convite">
     <div class="vb-wrap">
       <p>Estamos à tua espera.</p>
-      <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-btn vb-btn--primario">Como chegar</a>
+      <a href="https://www.google.com/maps/search/?api=1&amp;query=Praceta+Beato+In%C3%A1cio+de+Azevedo+7+Braga" target="_blank" rel="noopener" class="vb-btn vb-btn--primario" data-umami-event="como-chegar-botao">Como chegar</a>
     </div>
   </section>
 

@@ -22,10 +22,9 @@ def test_inline_editor_listener_applies_subsequent_rules_instead_of_skipping() -
 
     inline_branch = (
         "if (dynamicProcessInlineHolderV1) {\n"
-        "          applyProcessSubsequentVisibilityToFormV1(\n"
-        "            dynamicProcessEditGridEl,\n"
-        "            getCurrentDynamicProcessHiddenTargetsV1(cleanMenuKey)\n"
-        "          );\n"
+        "          const inlineHiddenTargets = getCurrentDynamicProcessHiddenTargetsV1(cleanMenuKey);\n"
+        "          applyProcessSubsequentVisibilityToFormV1(dynamicProcessEditGridEl, inlineHiddenTargets);\n"
+        "          refreshDynamicProcessMultiplyBlocksV1(cleanMenuKey, inlineHiddenTargets);\n"
         "          return;\n"
         "        }"
     )

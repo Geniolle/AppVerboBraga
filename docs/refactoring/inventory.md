@@ -140,7 +140,7 @@ Ver detalhe completo em `current-architecture.md` secção "Bootstrap e scripts"
 - `templates/new_user.html` — template central da página `/users/new` (administração + meu perfil + menu). É o alvo de todas as regras de UI do `AGENTS.md`.
 - `templates/macros/admin_subprocess.html` — macro genérico do motor de subprocessos administrativos.
 - `static/js/new_user.js` — orquestrador principal do frontend (ficheiro aberto pelo utilizador nesta sessão).
-- `static/js/modules/*` — managers reutilizáveis (`appgenesis_cancel_controller_v1.js`, `process_lists_manager_v1.js`, `process_fields_config_manager_v7.js`, `process_subsequent_fields_manager_v1.js`, `process_quantity_fields_manager_v1.js`, `admin_subprocesses_v1.js`, `process_field_options_resolver_v1.js`, etc.)
+- `static/js/modules/*` — managers reutilizáveis (`appgenesis_cancel_controller_v1.js`, `process_fields_config_manager_v7.js`, `process_subsequent_fields_manager_v1.js`, `process_quantity_fields_manager_v1.js`, `admin_subprocesses_v1.js`, `process_field_options_resolver_v1.js`, etc.)
 - `static/css/ui-standards.css`, `static/css/modules/*`.
 
 ## 10. Dependências de `appgenesis.core`
@@ -178,4 +178,4 @@ Ver `risk-map.md` (documento dedicado).
 - `normalize_menu_process_additional_fields_v3` → `menu_settings.py` (definida duas vezes no ficheiro — ver risk-map)
 - `resolve_subprocess_section_fields_v1`, `is_system_hardcoded_process` → `services/process_tabs.py:330`/`:320`
 - `resolve_dynamic_process_layout_config` → `dynamic_process_layout.py:288`
-- Regras de negócio detalhadas (3 fontes de lista: manual/automatic/field_list, detecção de ciclo, proibição de hardcode) já documentadas em `AGENTS.md` secções 16 e "APPGENESIS_LIST_FIELD_RESOLUTION_RULE_V1".
+- Regras de negócio detalhadas (3 fontes de lista: manual/automatic/field_list, detecção de ciclo, proibição de hardcode) já documentadas em `docs/specs/campos-lista-e-campos-dinamicos.md`.

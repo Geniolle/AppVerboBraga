@@ -713,10 +713,15 @@ table[data-admin-responsive-table="1"] td.admin-col-main-v1 {
   }
 }
 
-/* Funcoes: Nome da funcao ocupa o espaco livre; Estado, Sistema e Entidade ocupam so o conteudo, na mesma linha. */
+/* Nome, departamento e cargo na primeira linha. Entidade e sistema na segunda. */
 form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 {
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: end;
+}
+
+@media (min-width: 721px) {
+  form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
 }
 
 form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="label"] {
@@ -755,7 +760,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 
 form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="authorization_profiles"] {
   grid-column: 1 / -1;
-  order: 4;
+  order: 5;
 }
 
 .admin-profile-multi-add-v1 {
@@ -872,7 +877,12 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 
 /* Objeto de autorizacao: por campo, Visualizar e Alterar (interruptores lado a lado). */
 .admin-object-levels-panel-v1 {
-  min-width: 320px;
+  min-width: 0;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: max-content;
 }
 .admin-object-level-head-v1,
@@ -880,7 +890,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   display: grid;
   width: 100%;
   box-sizing: border-box;
-  grid-template-columns: minmax(0, 1fr) 96px 96px;
+  grid-template-columns: minmax(96px, 1fr) 76px 76px;
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
@@ -892,7 +902,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   text-transform: uppercase;
   border-bottom: 1px solid #e3e7ef;
 }
-.admin-object-level-head-v1 span:not(:first-child) {
+.admin-object-level-head-v1 span {
   text-align: center;
 }
 .admin-object-level-name-v1 {
@@ -925,6 +935,131 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   margin: 0;
   flex: 0 0 auto;
 }
+@media (max-width: 520px) {
+  .admin-object-level-head-v1,
+  .admin-object-level-row-v1 {
+    grid-template-columns: minmax(80px, 1fr) repeat(2, minmax(64px, 72px));
+    gap: 4px;
+    padding: 6px;
+  }
+  .admin-object-level-name-v1 {
+    overflow-wrap: anywhere;
+    font-size: 12px;
+  }
+}
 .admin-object-level-row-v1 > .admin-object-level-name-v1 {
   justify-self: start;
+}
+
+/* Campos ocultos da funcao: ocupa a largura toda da grelha; uma regra por linha. */
+.admin-hidden-rules-field-v1 {
+  grid-column: 1 / -1;
+  order: 4;
+}
+
+.admin-hidden-rules-field-v1 [data-hidden-rules-rows] {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-hidden-rule-row-v1 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-hidden-rules-help-v1 {
+  margin: 4px 0 8px;
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 720px) {
+  .admin-hidden-rule-row-v1 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Badge configuravel de campo lista (Configuracao dos campos > Mostrar como badge). */
+.dynamic-process-badge-v1 {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dynamic-process-badge-amarelo-v1 {
+  border-color: #f5d76e;
+  background: #fff6cc;
+  color: #7a5c00;
+}
+
+.dynamic-process-badge-verde-v1 {
+  border-color: #badbcc;
+  background: #e9f7ef;
+  color: #0f5132;
+}
+
+.dynamic-process-badge-vermelho-v1 {
+  border-color: #f1b4b4;
+  background: #fdeaea;
+  color: #c0392b;
+}
+
+.dynamic-process-badge-cinza-v1 {
+  border-color: #d0d5dd;
+  background: #f2f4f7;
+  color: #475467;
+}
+
+.dynamic-process-badge-azul-v1 {
+  border-color: #b2ccff;
+  background: #eff4ff;
+  color: #1849a9;
+}
+
+.process-field-badge-rule-form-v1,
+.process-field-badge-rule-row-v1 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+/* Transportes de configuracao: lista de requests. */
+.transport-request-v1 {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 1px solid #e3e8ef;
+  border-radius: 10px;
+}
+.transport-request-v1 > summary {
+  cursor: pointer;
+}
+.transport-request-v1__meta {
+  display: block;
+  margin-top: 4px;
+  color: #5b6573;
+  font-size: 0.85rem;
+}
+.transport-request-v1__actions {
+  margin: 12px 0;
+}
+.transport-inline-form-v1 {
+  display: inline;
+  margin: 0;
+}
+
+.transport-warning-v1 {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #92400e;
 }

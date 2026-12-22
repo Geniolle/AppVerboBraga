@@ -3,14 +3,20 @@
 # ###################################################################################
 
 import json
+from typing import Annotated
 
 from fastapi import Request, Form, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import text
+from appgenesis.services.transport_requests import track_config_transport_v1
+from appgenesis.services.process_settings.normalizers import menu_row_entity_id_v1
 from starlette.status import HTTP_302_FOUND, HTTP_303_SEE_OTHER
 
 from appgenesis.routes.profile.router import router
+from appgenesis.db.session import SessionLocal
 from appgenesis.routes.profile.process_settings.common import (
+    open_settings_session_v1,
+    purge_hidden_data_after_save_v1,
     _build_settings_redirect_url,
     _build_settings_editor_stay_redirect_url_v1,
 )
@@ -19,7 +25,6 @@ from appgenesis.menu_settings import (
     resolve_menu_key_alias,
     update_sidebar_menu_additional_fields_v1,
 )
-from appgenesis.db.session import SessionLocal
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 
@@ -30,6 +35,7 @@ from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_me
 
 
 @router.post("/settings/menu/field-move", response_class=HTMLResponse)
+@track_config_transport_v1
 def move_sidebar_menu_additional_field_handler(
     request: Request,
     menu_key: str = Form(...),
@@ -41,7 +47,7 @@ def move_sidebar_menu_additional_field_handler(
 ) -> RedirectResponse:
     clean_menu_key = resolve_menu_key_alias(menu_key)
 
-    with SessionLocal() as session:
+    with open_settings_session_v1(SessionLocal) as session:
         current_user = get_current_user(request, session)
 
         if current_user is None:
@@ -133,11 +139,11 @@ def _read_sidebar_menu_config_v1(session, menu_key: str) -> dict:
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": clean_menu_key},
+        {"menu_key": clean_menu_key, "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key)},
     ).scalar_one_or_none()
 
     if not raw_config:
@@ -159,11 +165,12 @@ def _write_sidebar_menu_config_v1(session, menu_key: str, menu_config: dict) -> 
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
@@ -270,6 +277,17 @@ def _restore_menu_header_assignments_after_additional_fields_v1(
 
     current_header_keys = _get_header_keys_from_config_v1(current_config)
     current_visible_fields = _get_visible_fields_from_config_v1(current_config)
+    current_assignments = {
+        _normalize_menu_key_local_v1(field_key): _normalize_menu_key_local_v1(header_key)
+        for field_key, header_key in (current_config.get("process_visible_field_header_map") or {}).items()
+        if _normalize_menu_key_local_v1(field_key) and _normalize_menu_key_local_v1(header_key)
+    }
+    explicitly_automatic_fields = {
+        _normalize_menu_key_local_v1(field.get("key"))
+        for field in (current_config.get("additional_fields") or [])
+        if isinstance(field, dict)
+        and _normalize_menu_key_local_v1(field.get("header_key")) == "__auto__"
+    }
 
     if not current_visible_fields:
         return
@@ -281,7 +299,10 @@ def _restore_menu_header_assignments_after_additional_fields_v1(
         if field_key in current_header_keys:
             continue
 
-        header_key = old_assignments.get(field_key, "")
+        header_key = current_assignments.get(field_key)
+        if header_key is None and field_key not in explicitly_automatic_fields:
+            header_key = old_assignments.get(field_key, "")
+        header_key = header_key or ""
         if header_key not in current_header_keys:
             header_key = ""
 
@@ -372,12 +393,15 @@ def _update_sidebar_menu_additional_fields_preserve_headers_v1(
 
 
 @router.post("/settings/menu/process-additional-fields", response_class=HTMLResponse)
+@purge_hidden_data_after_save_v1
+@track_config_transport_v1
 def edit_sidebar_menu_process_additional_fields_v1(
     request: Request,
     menu_key: str = Form(...),
     additional_field_key: list[str] = Form(default=[]),
     additional_field_label: list[str] = Form(default=[]),
     additional_field_type: list[str] = Form(default=[]),
+        additional_field_header_key: Annotated[list[str] | None, Form()] = None,
     additional_field_button_style: list[str] = Form(default=[]),
     additional_field_required: list[str] = Form(default=[]),
     additional_field_size: list[str] = Form(default=[]),
@@ -389,13 +413,16 @@ def edit_sidebar_menu_process_additional_fields_v1(
     additional_field_automatic_source_section_key: list[str] = Form(default=[]),
     additional_field_automatic_source_field_key: list[str] = Form(default=[]),
     additional_field_automatic_only_active: list[str] = Form(default=[]),
+    additional_field_is_process_condition: Annotated[list[str] | None, Form()] = None,
+    additional_field_condition_mode: Annotated[list[str] | None, Form()] = None,
+    additional_field_condition_target_key: Annotated[list[str] | None, Form()] = None,
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
 ) -> RedirectResponse:
     clean_menu_key = resolve_menu_key_alias(menu_key)
 
-    with SessionLocal() as session:
+    with open_settings_session_v1(SessionLocal) as session:
         current_user = get_current_user(request, session)
 
         if current_user is None:
@@ -433,10 +460,12 @@ def edit_sidebar_menu_process_additional_fields_v1(
                 status_code=status.HTTP_303_SEE_OTHER,
             )
 
+        additional_field_header_key_values = additional_field_header_key or []
         rows_count = max(
             len(additional_field_key),
             len(additional_field_label),
             len(additional_field_type),
+            len(additional_field_header_key_values),
             len(additional_field_button_style),
             len(additional_field_required),
             len(additional_field_size),
@@ -448,9 +477,12 @@ def edit_sidebar_menu_process_additional_fields_v1(
             len(additional_field_automatic_source_section_key),
             len(additional_field_automatic_source_field_key),
             len(additional_field_automatic_only_active),
+            len(additional_field_is_process_condition or []),
+            len(additional_field_condition_mode or []),
+            len(additional_field_condition_target_key or []),
         )
 
-        payload_fields: list[dict[str, str]] = []
+        payload_fields: list[dict] = []
 
         for row_index in range(rows_count):
             payload_fields.append(
@@ -463,6 +495,9 @@ def edit_sidebar_menu_process_additional_fields_v1(
                     else "",
                     "field_type": additional_field_type[row_index]
                     if row_index < len(additional_field_type)
+                    else "",
+                    "header_key": additional_field_header_key_values[row_index]
+                    if row_index < len(additional_field_header_key_values)
                     else "",
                     "button_style": additional_field_button_style[row_index]
                     if row_index < len(additional_field_button_style)
@@ -504,6 +539,18 @@ def edit_sidebar_menu_process_additional_fields_v1(
                         row_index
                     ]
                     if row_index < len(additional_field_automatic_only_active)
+                    else "",
+                    "is_process_condition": (
+                        (additional_field_is_process_condition or [])[row_index]
+                        if row_index < len(additional_field_is_process_condition or [])
+                        else ""
+                    )
+                    == "1",
+                    "condition_mode": (additional_field_condition_mode or [])[row_index]
+                    if row_index < len(additional_field_condition_mode or [])
+                    else "",
+                    "condition_target_key": (additional_field_condition_target_key or [])[row_index]
+                    if row_index < len(additional_field_condition_target_key or [])
                     else "",
                 }
             )

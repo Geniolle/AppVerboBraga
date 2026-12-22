@@ -1,6 +1,14 @@
 // new_user/13_meu_perfil_runtime.js: Meu Perfil: renderizadores de quantidade, filtro de secoes e processo atual apos guardar.
 // Scripts classicos com escopo global partilhado; carregar pela ordem de templates/new_user.html.
 
+// Blocos Multiplicar acabados de criar: aplica ja os campos subsequentes (15_meu_perfil_sections.js),
+// para nao haver um frame com o bloco visivel antes de a regra o esconder.
+function applySubsequentToNewMultiplyHostsV1() {
+  if (typeof window.applyMeuPerfilSubsequentVisibilityV1 === "function") {
+    window.applyMeuPerfilSubsequentVisibilityV1();
+  }
+}
+
 // APPGENESIS_MEU_PERFIL_QUANTITY_RENDERER_V1_START
 //###################################################################################
 // (MEU_PERFIL_QUANTITY_RENDERER_V1) CAMPOS QUANTIDADE NO FORMULARIO MEU PERFIL
@@ -98,6 +106,8 @@
       const resolvedListOptions = Array.isArray(option.list_options)
         ? option.list_options.map((item) => toSafeStringMeuPerfilQuantityV1(item).trim()).filter(Boolean)
         : [];
+      // Lista com id (value) e departamentos por opcao (fonte "Pessoas do mesmo departamento").
+      const listOptionItems = Array.isArray(option.list_option_items) ? option.list_option_items : [];
 
       fieldMetaMap.set(fieldKey, {
         key: fieldKey,
@@ -112,7 +122,8 @@
         listKey,
         listOptions: resolvedListOptions.length
           ? resolvedListOptions
-          : listOptionsByKey.get(listKey) || []
+          : listOptionsByKey.get(listKey) || [],
+        listOptionItems
       });
     });
 
@@ -239,7 +250,8 @@
   }
 
   function syncQuantityPayloadV1(rule, host) {
-    const rows = Array.from(host.querySelectorAll("[data-process-quantity-item-index]"));
+    // So os blocos de item (os controlos tambem tem o indice e gerariam entradas vazias).
+    const rows = Array.from(host.querySelectorAll(".dynamic-process-quantity-item-edit[data-process-quantity-item-index]"));
     const payload = [];
 
     rows.forEach((row) => {
@@ -273,15 +285,35 @@
   //###################################################################################
 
   function setupMeuPerfilQuantityRuleV1(form, setting, rule, fieldMetaMap) {
-    const quantityControlName = resolveQuantityControlNameV1(rule.quantityFieldKey);
+    // Multiplicar: sem campo origem; ancora no primeiro campo repetido e conta pelos blocos (+ / -).
+    const isMultiplyRule = rule.mode === "multiply";
+    const anchorFieldKey = isMultiplyRule ? rule.repeatedFieldKeys[0] : rule.quantityFieldKey;
+    const quantityControlName = resolveQuantityControlNameV1(anchorFieldKey);
     const quantityControl = getFormControlByNameQuantityV1(form, quantityControlName);
 
-    if (!quantityControl) {
+    // Multiplicar pode nao ter controlo no formulario (campos repetidos nao sao renderizados na edicao).
+    if (!quantityControl && !isMultiplyRule) {
       return;
     }
+    let multiplyItems = null;
+    let multiplyPlusEl = null;
+    // Multiplicar alvo de um campo subsequente: quando aparece e para usar, a edicao abre ja com a 1.a linha.
+    const subsequentTargets = new Set(
+      normalizeProcessSubsequentRules(
+        setting.process_subsequent_rules || setting.process_subsequent_fields || setting.process_subsequent || []
+      ).map((subsequentRule) => subsequentRule.targetField)
+    );
+    // Campo de quantidade ligado: o numero indicado manda no numero de linhas (sem + nem -).
+    const linkedControl = isMultiplyRule && rule.quantityFieldKey
+      ? getFormControlByNameQuantityV1(form, resolveQuantityControlNameV1(rule.quantityFieldKey))
+      : null;
+    // Linhas ja escritas: ficam em memoria enquanto se reescreve o numero.
+    let linkedItems = null;
+    const requiresFirstRow = !linkedControl && isMultiplyRule
+      && rule.repeatedFieldKeys.some((fieldKey) => subsequentTargets.has(fieldKey));
 
-    const quantityFieldWrapper = quantityControl.closest(".field") || quantityControl.parentElement;
-    const personalGrid = quantityControl.closest(".personal-grid") || form.querySelector(".personal-grid") || form;
+    const quantityFieldWrapper = quantityControl ? (quantityControl.closest(".field") || quantityControl.parentElement) : null;
+    const personalGrid = (quantityControl && quantityControl.closest(".personal-grid")) || form.querySelector(".personal-grid") || form;
     const sectionPane = rule.headerKey
       || toSafeStringMeuPerfilQuantityV1(quantityFieldWrapper && quantityFieldWrapper.dataset.profileSectionPane)
       || "";
@@ -302,6 +334,8 @@
     }
     // Grupo repetido no fim da aba (depois dos campos fixos, ordem 190/200).
     host.style.order = "300";
+    // Campos subsequentes (15_meu_perfil_sections.js) acham o bloco pelos campos que ele repete.
+    host.dataset.profileMultiplyFieldKeys = rule.repeatedFieldKeys.join(" ");
 
     let payloadInput = host.querySelector("input[name='process_quantity_payload__" + rule.key + "']");
 
@@ -313,90 +347,178 @@
       host.appendChild(payloadInput);
     }
 
+    function placeMultiplyToolbarV1() {
+      // "+" fica sempre depois dos itens (igual ao Departamento na Agenda).
+      if (multiplyPlusEl) {
+        host.appendChild(multiplyPlusEl.parentElement);
+      }
+    }
+
     function renderQuantityBlocksV1() {
-      const existingItems = getMeuPerfilQuantityValuesV1(rule.key);
-      const requestedCount = parseQuantityCountV1(quantityControl.value, rule.maxItems);
-      const fallbackCount = requestedCount || existingItems.length;
-      const count = parseQuantityCountV1(String(fallbackCount), rule.maxItems);
+      let existingItems = multiplyItems || getMeuPerfilQuantityValuesV1(rule.key);
+      if (requiresFirstRow && !existingItems.length) {
+        existingItems = [{}];
+      }
+      let count = 0;
+      if (linkedControl) {
+        const typedItems = linkedItems ? JSON.parse(payloadInput.value || "[]") : existingItems;
+        linkedItems = mergeLinkedMultiplyItemsV1(typedItems, linkedItems);
+        existingItems = linkedItems;
+        count = linkedMultiplyCountV1(linkedControl.value, rule.maxItems);
+      } else if (isMultiplyRule) {
+        count = Math.min(existingItems.length, rule.maxItems);
+      } else {
+        const requestedCount = parseQuantityCountV1(quantityControl.value, rule.maxItems);
+        const fallbackCount = requestedCount || existingItems.length;
+        count = parseQuantityCountV1(String(fallbackCount), rule.maxItems);
+      }
+
+      if (multiplyPlusEl) {
+        multiplyPlusEl.disabled = count >= rule.maxItems;
+      }
 
       Array.from(host.querySelectorAll(".profile-quantity-items-wrap-v1")).forEach((element) => {
         element.remove();
       });
 
       if (!count) {
+        if (isMultiplyRule) {
+          const emptyEl = document.createElement("p");
+          emptyEl.className = "empty profile-quantity-items-wrap-v1";
+          const quantityMeta = fieldMetaMap.get(rule.quantityFieldKey);
+          emptyEl.textContent = linkedControl
+            ? "Preencha \"" + ((quantityMeta && quantityMeta.label) || "quantidade") + "\" para criar as linhas."
+            : "Nenhum item registado. Use + para adicionar.";
+          host.appendChild(emptyEl);
+        }
         payloadInput.value = "[]";
+        placeMultiplyToolbarV1();
         return;
       }
 
       const wrapper = document.createElement("div");
-      wrapper.className = "profile-quantity-items-wrap-v1";
+      wrapper.className = "profile-quantity-items-wrap-v1 dynamic-process-rows-list-v1";
       wrapper.dataset.processQuantityRuleKey = rule.key;
+
+      // Multiplicar: cada item e uma linha (campos lado a lado + "-" a direita), como o campo tipo linhas.
+      const rowFieldMetas = rule.repeatedFieldKeys
+        .map((fieldKey) => ({ fieldKey, fieldMeta: fieldMetaMap.get(fieldKey) }))
+        .filter((entry) => entry.fieldMeta);
 
       for (let itemIndex = 0; itemIndex < count; itemIndex += 1) {
         const itemValues = existingItems[itemIndex] || {};
-        const itemBlock = document.createElement("div");
-        itemBlock.className = "profile-quantity-item-v1";
-        itemBlock.dataset.processQuantityItemIndex = String(itemIndex);
+        const rowEl = document.createElement("div");
+        rowEl.dataset.processQuantityItemIndex = String(itemIndex);
 
-        const itemTitle = document.createElement("h4");
-        itemTitle.className = "profile-quantity-item-title-v1";
-        itemTitle.textContent = (rule.itemLabel || "Item") + " " + (itemIndex + 1);
-        itemBlock.appendChild(itemTitle);
-
-        const fieldsGrid = document.createElement("div");
-        fieldsGrid.className = "personal-grid profile-quantity-item-grid-v1";
-
-        rule.repeatedFieldKeys.forEach((fieldKey) => {
-          const fieldMeta = fieldMetaMap.get(fieldKey);
-
-          if (!fieldMeta) {
-            return;
+        if (isMultiplyRule) {
+          rowEl.className = "dynamic-process-row-v1 dynamic-process-quantity-item-edit";
+          rowEl.style.gridTemplateColumns = "repeat(" + Math.max(rowFieldMetas.length, 1) + ", minmax(0, 1fr)) 36px";
+          if (linkedControl) {
+            // Sem botao "-": nao reservar a coluna dele.
+            rowEl.style.gridTemplateColumns = "repeat(" + Math.max(rowFieldMetas.length, 1) + ", minmax(0, 1fr))";
           }
 
-          const fieldWrapper = document.createElement("div");
-          fieldWrapper.className = "field";
-          fieldWrapper.dataset.profileSectionPane = sectionPane;
-          fieldWrapper.dataset.profileFieldKey = fieldKey;
+          rowFieldMetas.forEach((entry) => {
+            const fieldMeta = entry.fieldMeta;
+            const cellEl = document.createElement("div");
+            cellEl.className = "dynamic-process-row-cell-v1";
 
-          const label = document.createElement("label");
-          label.textContent = fieldMeta.label + (fieldMeta.isRequired ? " *" : "");
+            const labelEl = document.createElement("span");
+            labelEl.className = "dynamic-process-row-cell-label-v1";
+            labelEl.textContent = fieldMeta.label + (fieldMeta.isRequired ? " *" : "");
+            cellEl.appendChild(labelEl);
 
-          const control = createQuantityFieldControlV1(
-            rule,
-            itemIndex,
-            fieldMeta,
-            itemValues[fieldKey] || ""
-          );
-
-          control.dataset.processQuantityFieldType = fieldMeta.fieldType;
-
-          control.addEventListener("input", function () {
-            syncQuantityPayloadV1(rule, host);
-          });
-          control.addEventListener("change", function () {
-            syncQuantityPayloadV1(rule, host);
+            const control = createQuantityFieldControlV1(rule, itemIndex, fieldMeta, itemValues[entry.fieldKey] || "");
+            control.dataset.processQuantityFieldType = fieldMeta.fieldType;
+            control.addEventListener("input", function () {
+              syncQuantityPayloadV1(rule, host);
+            });
+            control.addEventListener("change", function () {
+              syncQuantityPayloadV1(rule, host);
+            });
+            cellEl.appendChild(control);
+            rowEl.appendChild(cellEl);
           });
 
-          fieldWrapper.appendChild(label);
-          fieldWrapper.appendChild(control);
-          fieldsGrid.appendChild(fieldWrapper);
-        });
-
-        itemBlock.appendChild(fieldsGrid);
-        wrapper.appendChild(itemBlock);
+          const removeItemEl = document.createElement("button");
+          removeItemEl.type = "button";
+          removeItemEl.className = "dynamic-process-row-remove-v1";
+          removeItemEl.textContent = "−";
+          removeItemEl.title = "Remover " + (rule.itemLabel || "item") + " " + (itemIndex + 1);
+          removeItemEl.setAttribute("aria-label", removeItemEl.title);
+          removeItemEl.addEventListener("click", function () { changeCount(-1, itemIndex); });
+          // A 1.a linha obrigatoria nao se remove.
+          removeItemEl.hidden = requiresFirstRow && count === 1;
+          if (!linkedControl) {
+            rowEl.appendChild(removeItemEl);
+          }
+        }
+        wrapper.appendChild(rowEl);
       }
 
       host.appendChild(wrapper);
+      placeMultiplyToolbarV1();
       syncQuantityPayloadV1(rule, host);
     }
 
-    quantityControl.addEventListener("input", renderQuantityBlocksV1);
-    quantityControl.addEventListener("change", renderQuantityBlocksV1);
+    // Multiplicar: + adiciona no fim; - (por item) remove aquele item.
+    const changeCount = function (delta, removeIndex) {
+      let current = [];
+      try {
+        current = JSON.parse(payloadInput.value || "[]");
+      } catch (error) {
+        current = [];
+      }
+      if (!Array.isArray(current)) {
+        current = [];
+      }
+      if (delta > 0 && current.length < rule.maxItems) {
+        current.push({});
+      }
+      if (delta < 0 && current.length > 0) {
+        if (removeIndex >= 0 && removeIndex < current.length) {
+          current.splice(removeIndex, 1);
+        } else {
+          current.pop();
+        }
+      }
+      multiplyItems = current;
+      renderQuantityBlocksV1();
+    };
 
-    if (!toSafeStringMeuPerfilQuantityV1(quantityControl.value).trim()) {
-      const existingItems = getMeuPerfilQuantityValuesV1(rule.key);
-      if (existingItems.length) {
-        quantityControl.value = String(Math.min(existingItems.length, rule.maxItems || existingItems.length));
+    if (linkedControl) {
+      linkedControl.addEventListener("input", renderQuantityBlocksV1);
+      linkedControl.addEventListener("change", renderQuantityBlocksV1);
+      form.addEventListener("reset", function () {
+        linkedItems = null;
+        window.setTimeout(renderQuantityBlocksV1, 0);
+      });
+    } else if (isMultiplyRule) {
+      const toolbarEl = document.createElement("div");
+      toolbarEl.className = "dynamic-process-quantity-multiply-toolbar";
+      multiplyPlusEl = document.createElement("button");
+      multiplyPlusEl.type = "button";
+      multiplyPlusEl.className = "dynamic-process-row-add-v1";
+      multiplyPlusEl.textContent = "+";
+      multiplyPlusEl.title = "Adicionar " + (rule.itemLabel || "item");
+      multiplyPlusEl.setAttribute("aria-label", multiplyPlusEl.title);
+      multiplyPlusEl.addEventListener("click", function () { changeCount(1); });
+      toolbarEl.appendChild(multiplyPlusEl);
+      host.appendChild(toolbarEl);
+      // Cancelar (form.reset) volta aos itens guardados.
+      form.addEventListener("reset", function () {
+        multiplyItems = null;
+        window.setTimeout(renderQuantityBlocksV1, 0);
+      });
+    } else {
+      quantityControl.addEventListener("input", renderQuantityBlocksV1);
+      quantityControl.addEventListener("change", renderQuantityBlocksV1);
+
+      if (!toSafeStringMeuPerfilQuantityV1(quantityControl.value).trim()) {
+        const existingItems = getMeuPerfilQuantityValuesV1(rule.key);
+        if (existingItems.length) {
+          quantityControl.value = String(Math.min(existingItems.length, rule.maxItems || existingItems.length));
+        }
       }
     }
 
@@ -406,6 +528,141 @@
   //###################################################################################
   // (3) INICIALIZAR TODAS AS REGRAS
   //###################################################################################
+
+  //###################################################################################
+  // (2b) FONTE CONTACTOS: 1 linha por departamento (sem + nem -); so os campos
+  //      nao marcados "Só leitura" sao editaveis (disponibilidade e ligacao de escala)
+  //###################################################################################
+  function departmentSourceLinkSelectV1(rule, itemIndex, fieldMeta, itemValues) {
+    const select = document.createElement("select");
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = "Selecione";
+    select.appendChild(emptyOption);
+    const rowDepartment = toSafeStringMeuPerfilQuantityV1(itemValues.department_id);
+    const currentLink = toSafeStringMeuPerfilQuantityV1(itemValues.scale_link_id);
+    (Array.isArray(fieldMeta.listOptionItems) ? fieldMeta.listOptionItems : []).forEach((item) => {
+      // So pessoas que servem no mesmo departamento desta linha (o servidor volta a validar).
+      const departments = toSafeStringMeuPerfilQuantityV1(item.departments).split(",");
+      if (!departments.includes(rowDepartment)) {
+        return;
+      }
+      const option = document.createElement("option");
+      option.value = toSafeStringMeuPerfilQuantityV1(item.value);
+      option.textContent = toSafeStringMeuPerfilQuantityV1(item.label);
+      if (option.value === currentLink) {
+        option.selected = true;
+        option.defaultSelected = true;
+      }
+      select.appendChild(option);
+    });
+    select.name = "process_quantity_field__" + rule.key + "__" + itemIndex + "__" + fieldMeta.key;
+    select.dataset.processQuantityRuleKey = rule.key;
+    select.dataset.processQuantityItemIndex = String(itemIndex);
+    select.dataset.processQuantityFieldKey = fieldMeta.key;
+    return select;
+  }
+
+  function setupDepartmentSourceRuleEditV1(form, setting, rule, fieldMetaMap) {
+    const readOnlyKeys = new Set(rule.readOnlyFields || []);
+    const personalGrid = form.querySelector(".personal-grid") || form;
+    let host = form.querySelector("[data-profile-quantity-rule-key='" + rule.key + "']");
+
+    if (!host) {
+      host = document.createElement("div");
+      host.className = "field full profile-quantity-rule-v1";
+      host.dataset.profileQuantityRuleKey = rule.key;
+      personalGrid.appendChild(host);
+    }
+    host.style.order = "300";
+    host.dataset.profileSectionPane = rule.headerKey || "";
+    host.dataset.profileMultiplyFieldKeys = rule.repeatedFieldKeys.join(" ");
+    host.dataset.profileMultiplyColumnRulesV1 = "1";
+
+    let payloadInput = host.querySelector("input[name='process_quantity_payload__" + rule.key + "']");
+    if (!payloadInput) {
+      payloadInput = document.createElement("input");
+      payloadInput.type = "hidden";
+      payloadInput.name = "process_quantity_payload__" + rule.key;
+      payloadInput.value = "[]";
+      host.appendChild(payloadInput);
+    }
+
+    function renderDepartmentRowsV1() {
+      Array.from(host.querySelectorAll(".profile-quantity-items-wrap-v1")).forEach((element) => element.remove());
+      const rows = getMeuPerfilQuantityValuesV1(rule.key);
+      if (!rows.length) {
+        const emptyEl = document.createElement("p");
+        emptyEl.className = "empty profile-quantity-items-wrap-v1";
+        emptyEl.textContent = "Nenhum departamento atribuído em Contactos.";
+        host.appendChild(emptyEl);
+        payloadInput.value = "[]";
+        return;
+      }
+      const wrapper = document.createElement("div");
+      wrapper.className = "profile-quantity-items-wrap-v1 dynamic-process-rows-list-v1";
+      wrapper.dataset.processQuantityRuleKey = rule.key;
+
+      rows.forEach((itemValues, itemIndex) => {
+        const rowEl = document.createElement("div");
+        rowEl.className = "dynamic-process-row-v1 dynamic-process-quantity-item-edit";
+        rowEl.dataset.processQuantityItemIndex = String(itemIndex);
+        rowEl.style.gridTemplateColumns = "repeat(" + Math.max(rule.repeatedFieldKeys.length, 1) + ", minmax(0, 1fr))";
+
+        // Id da linha (Contactos): o servidor so grava linhas desta pessoa.
+        const idInput = document.createElement("input");
+        idInput.type = "hidden";
+        idInput.name = "process_quantity_field__" + rule.key + "__" + itemIndex + "__membership_id";
+        idInput.value = toSafeStringMeuPerfilQuantityV1(itemValues.membership_id);
+        idInput.dataset.processQuantityRuleKey = rule.key;
+        idInput.dataset.processQuantityItemIndex = String(itemIndex);
+        idInput.dataset.processQuantityFieldKey = "membership_id";
+        rowEl.appendChild(idInput);
+
+        rule.repeatedFieldKeys.forEach((fieldKey, position) => {
+          const fieldMeta = fieldMetaMap.get(fieldKey) || { key: fieldKey, label: fieldKey, fieldType: "text", listOptionItems: [], listOptions: [] };
+          const cellEl = document.createElement("div");
+          cellEl.className = "dynamic-process-row-cell-v1";
+          cellEl.dataset.profileMultiplyCellKey = fieldKey;
+          const labelEl = document.createElement("span");
+          labelEl.className = "dynamic-process-row-cell-label-v1";
+          labelEl.textContent = fieldMeta.label;
+          cellEl.appendChild(labelEl);
+
+          if (readOnlyKeys.has(fieldKey)) {
+            // So leitura: caixa cinza como os outros campos (readonly-field); sem name, nao entra no payload.
+            const readOnlyEl = document.createElement("input");
+            readOnlyEl.type = "text";
+            readOnlyEl.className = "readonly-field";
+            readOnlyEl.readOnly = true;
+            readOnlyEl.tabIndex = -1;
+            readOnlyEl.value = toSafeStringMeuPerfilQuantityV1(itemValues[fieldKey]) || "—";
+            readOnlyEl.defaultValue = readOnlyEl.value;
+            cellEl.appendChild(readOnlyEl);
+          } else {
+            const control = position === 3
+              ? departmentSourceLinkSelectV1(rule, itemIndex, fieldMeta, itemValues)
+              : createQuantityFieldControlV1(rule, itemIndex, fieldMeta, itemValues[fieldKey] || "");
+            control.dataset.processQuantityFieldType = fieldMeta.fieldType;
+            control.addEventListener("input", () => syncQuantityPayloadV1(rule, host));
+            control.addEventListener("change", () => syncQuantityPayloadV1(rule, host));
+            cellEl.appendChild(control);
+          }
+          rowEl.appendChild(cellEl);
+        });
+        wrapper.appendChild(rowEl);
+      });
+
+      host.appendChild(wrapper);
+      syncQuantityPayloadV1(rule, host);
+    }
+
+    renderDepartmentRowsV1();
+    form.addEventListener("reset", () => window.setTimeout(() => {
+      renderDepartmentRowsV1();
+      applySubsequentToNewMultiplyHostsV1();
+    }, 0));
+  }
 
   function setupMeuPerfilQuantityRulesV1() {
     const form = getMeuPerfilQuantityFormV1();
@@ -428,8 +685,13 @@
     syncMeuPerfilQuantityHiddenInputs({});
 
     rules.forEach((rule) => {
+      if (rule.readOnlySource) {
+        setupDepartmentSourceRuleEditV1(form, setting, rule, fieldMetaMap);
+        return;
+      }
       setupMeuPerfilQuantityRuleV1(form, setting, rule, fieldMetaMap);
     });
+    applySubsequentToNewMultiplyHostsV1();
 
     form.addEventListener("submit", function () {
       Array.from(form.querySelectorAll("[data-profile-quantity-rule-key]")).forEach((host) => {
@@ -537,7 +799,7 @@
         : "Não";
     }
 
-    return cleanValue;
+    return formatIsoDatePtV1(cleanValue);
   }
 
   function applyCurrentProfileSectionToQuantityReadonlyV1(host) {
@@ -548,6 +810,13 @@
     const sectionInput = document.querySelector("[data-meu-perfil-section-input]");
     const currentSection = normalizeMenuKey(sectionInput ? sectionInput.value : "");
     const hostSection = normalizeMenuKey(host.dataset.profileSectionPane);
+
+    // Oculto por campo subsequente: a troca de aba nao o reexibe.
+    if (host.dataset.profileSubsequentHiddenV1 === "1") {
+      host.hidden = true;
+      host.style.display = "none";
+      return;
+    }
 
     if (!currentSection || !hostSection) {
       return;
@@ -574,82 +843,66 @@
   // (2) RENDERIZAR REGRA READONLY
   //###################################################################################
 
-  function renderReadonlyRuleQuantityReadonlyV1(grid, setting, rule, fieldMetaMap) {
-    let values = getQuantityReadonlyValuesV1(rule.key);
-
-    if (!Array.isArray(values) || !values.length) {
-      // Sem itens gravados: mostra os itens previstos pela quantidade (igual ao modo de edicao).
-      const originEl = document.querySelector(
-        "#perfil-pessoal-card [data-profile-field-key='" + rule.quantityFieldKey + "'] .personal-value"
-      );
-      const originCount = parseInt(originEl ? originEl.textContent.trim() : "", 10);
-      if (!Number.isInteger(originCount) || originCount < 1) {
-        return;
-      }
-      values = Array.from({length: Math.min(originCount, 50)}, () => ({}));
-    }
+  function renderReadonlyRuleQuantityReadonlyV1(grid, setting, rule, fieldMetaMap, subsequentHiddenRuleKeys) {
+    // Sem itens: uma linha com "-" em cada campo, igual a um campo simples vazio (ex.: Nome do conjuge).
+    const storedValues = getQuantityReadonlyValuesV1(rule.key);
+    const values = storedValues.length ? storedValues : [{}];
 
     // Evita duplicados: cada render substitui o bloco de leitura anterior da regra.
     grid.querySelectorAll("[data-profile-quantity-readonly-rule-key='" + rule.key + "']").forEach((oldEl) => oldEl.remove());
 
+    // Multiplicar em leitura: uma linha por item, campos lado a lado (nome em cima do valor).
     const host = document.createElement("div");
-
-    host.className = "personal-item profile-quantity-readonly-v1";
-    host.style.gridColumn = "1 / -1";
+    host.className = "dynamic-process-quantity-group";
     host.dataset.profileQuantityReadonlyRuleKey = rule.key;
     host.dataset.profileSectionPane = rule.headerKey || "";
+    host.dataset.profileMultiplyFieldKeys = rule.repeatedFieldKeys.join(" ");
+    if (rule.readOnlySource) {
+      host.dataset.profileMultiplyColumnRulesV1 = "1";
+    }
+    // O bloco e recriado a cada render: mantem o estado "oculto por campo subsequente".
+    if (subsequentHiddenRuleKeys && subsequentHiddenRuleKeys.has(rule.key)) {
+      host.dataset.profileSubsequentHiddenV1 = "1";
+    }
 
-    const mainLabel = document.createElement("span");
-    mainLabel.className = "personal-label";
-    mainLabel.textContent = rule.label || rule.itemLabel || "Itens";
-    host.appendChild(mainLabel);
+    // Sem titulo do bloco: o rotulo de cada campo ja mostra o nome (igual ao modo edicao).
 
-    const listWrapper = document.createElement("div");
-    listWrapper.className = "profile-quantity-readonly-list-v1";
-
-    values.forEach((itemValues, itemIndex) => {
-      const itemBlock = document.createElement("div");
-      itemBlock.className = "profile-quantity-readonly-item-v1";
-
-      const itemTitle = document.createElement("strong");
-      itemTitle.className = "personal-value profile-quantity-readonly-title-v1";
-      itemTitle.textContent = (rule.itemLabel || "Item") + " " + (itemIndex + 1);
-      itemBlock.appendChild(itemTitle);
-
-      const fieldsList = document.createElement("div");
-      fieldsList.className = "profile-quantity-readonly-fields-v1";
-
-      rule.repeatedFieldKeys.forEach((fieldKey) => {
-        const cleanFieldKey = normalizeMenuKey(fieldKey);
-        const fieldMeta = fieldMetaMap.get(cleanFieldKey) || {
-          label: cleanFieldKey,
-          fieldType: "text"
-        };
-
-        const row = document.createElement("div");
-        row.className = "profile-quantity-readonly-field-v1";
-
-        const label = document.createElement("span");
-        label.className = "personal-label";
-        label.textContent = fieldMeta.label || cleanFieldKey;
-
-        const value = document.createElement("strong");
-        value.className = "personal-value";
-        value.textContent = formatReadonlyValueQuantityReadonlyV1(
-          itemValues ? itemValues[cleanFieldKey] : "",
-          fieldMeta.fieldType
-        );
-
-        row.appendChild(label);
-        row.appendChild(value);
-        fieldsList.appendChild(row);
-      });
-
-      itemBlock.appendChild(fieldsList);
-      listWrapper.appendChild(itemBlock);
+    const rowFieldMetas = rule.repeatedFieldKeys.map((fieldKey) => {
+      const cleanFieldKey = normalizeMenuKey(fieldKey);
+      return {
+        fieldKey: cleanFieldKey,
+        fieldMeta: fieldMetaMap.get(cleanFieldKey) || { label: cleanFieldKey, fieldType: "text" }
+      };
     });
 
-    host.appendChild(listWrapper);
+    values.forEach((itemValues) => {
+      const rowEl = document.createElement("div");
+      rowEl.className = "dynamic-process-quantity-readonly-row-v1";
+      rowEl.style.gridTemplateColumns = "repeat(" + Math.max(rowFieldMetas.length, 1) + ", minmax(0, 1fr))";
+
+      rowFieldMetas.forEach((entry) => {
+        const cellEl = document.createElement("div");
+        cellEl.className = "dynamic-process-row-cell-v1";
+        cellEl.dataset.profileMultiplyCellKey = entry.fieldKey;
+
+        const labelEl = document.createElement("span");
+        labelEl.className = "dynamic-process-row-cell-label-v1";
+        labelEl.textContent = entry.fieldMeta.label || entry.fieldKey;
+
+        const valueEl = document.createElement("strong");
+        valueEl.className = "personal-value";
+        valueEl.textContent = formatReadonlyValueQuantityReadonlyV1(
+          itemValues ? itemValues[entry.fieldKey] : "",
+          entry.fieldMeta.fieldType
+        );
+
+        cellEl.appendChild(labelEl);
+        cellEl.appendChild(valueEl);
+        rowEl.appendChild(cellEl);
+      });
+
+      host.appendChild(rowEl);
+    });
 
     const insertionPoint = findInsertionPointQuantityReadonlyV1(grid, rule);
 
@@ -674,7 +927,11 @@
       return;
     }
 
+    const subsequentHiddenRuleKeys = new Set();
     Array.from(grid.querySelectorAll("[data-profile-quantity-readonly-rule-key]")).forEach((element) => {
+      if (element.dataset.profileSubsequentHiddenV1 === "1") {
+        subsequentHiddenRuleKeys.add(element.dataset.profileQuantityReadonlyRuleKey);
+      }
       element.remove();
     });
 
@@ -687,8 +944,9 @@
     const fieldMetaMap = buildFieldMetaMapQuantityReadonlyV1(setting);
 
     rules.forEach((rule) => {
-      renderReadonlyRuleQuantityReadonlyV1(grid, setting, rule, fieldMetaMap);
+      renderReadonlyRuleQuantityReadonlyV1(grid, setting, rule, fieldMetaMap, subsequentHiddenRuleKeys);
     });
+    applySubsequentToNewMultiplyHostsV1();
   }
 
   //###################################################################################
@@ -943,7 +1201,7 @@
       return;
     }
 
-    const rules = normalizeProcessQuantityRules(setting.process_quantity_fields);
+    const rules = normalizeProcessQuantityRules(setting.process_quantity_fields).filter((rule) => !rule.readOnlySource);
 
     if (!rules.length) {
       return;
@@ -1135,7 +1393,7 @@
       (
         element.classList.contains("field") ||
         element.classList.contains("profile-quantity-rule-v1") ||
-        element.classList.contains("profile-quantity-readonly-v1")
+        element.classList.contains("dynamic-process-quantity-group")
       )
     ) {
       return element;
@@ -1196,7 +1454,7 @@
       return;
     }
 
-    const rules = normalizeProcessQuantityRules(setting.process_quantity_fields);
+    const rules = normalizeProcessQuantityRules(setting.process_quantity_fields).filter((rule) => !rule.readOnlySource);
 
     rules.forEach((rule) => {
       const ruleKey = normalizeEditSectionKeyV1(rule.key);

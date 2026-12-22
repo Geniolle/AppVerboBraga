@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import json
 import re
 from functools import lru_cache
@@ -127,16 +129,20 @@ def resolve_pre_auth_language(request: Request) -> str:
     return _resolve_session_cookie_fallback_language(request)
 
 
+@memo("get_user_preferred_language_state")
 def get_user_preferred_language_state(
     user_id: int | None,
+    session: Any = None,
 ) -> tuple[str, str | None]:
     if not isinstance(user_id, int) or user_id <= 0:
         return "missing", None
 
-    with SessionLocal() as session:
-        raw_language = session.execute(
-            select(User.preferred_language).where(User.id == user_id).limit(1)
-        ).scalar_one_or_none()
+    if session is None:
+        with SessionLocal() as own_session:
+            return get_user_preferred_language_state(user_id, own_session)
+    raw_language = session.execute(
+        select(User.preferred_language).where(User.id == user_id).limit(1)
+    ).scalar_one_or_none()
 
     if raw_language is None or not str(raw_language).strip():
         return "missing", None
@@ -148,12 +154,15 @@ def get_user_preferred_language_state(
     return "invalid", DEFAULT_LANGUAGE
 
 
-def resolve_request_language(request: Request) -> str:
+def resolve_request_language(request: Request, session: Any = None) -> str:
     user_id = _get_session_user_id(request)
     if user_id is None:
         return resolve_pre_auth_language(request)
 
-    profile_state, profile_language = get_user_preferred_language_state(user_id)
+    if session is None:
+        profile_state, profile_language = get_user_preferred_language_state(user_id)
+    else:
+        profile_state, profile_language = get_user_preferred_language_state(user_id, session)
     if profile_state == "valid" and profile_language is not None:
         request.session[LANGUAGE_SESSION_KEY] = profile_language
         return profile_language

@@ -1,13 +1,13 @@
 from typing import Any
 
 
-_SYSTEM_HARDCODED_PROCESS_KEYS: frozenset[str] = frozenset({"administrativo", "sessoes"})
+_SYSTEM_HARDCODED_PROCESS_KEYS: frozenset[str] = frozenset({"administrativo"})
 
 _SUPPORTED_RENDER_FIELD_TYPES_V1: frozenset[str] = frozenset(
-    {"text", "number", "email", "phone", "date", "time", "flag", "header", "list"}
+    {"text", "nome", "number", "email", "phone", "date", "time", "flag", "header", "list"}
 )
 _TEXTUAL_RENDER_FIELD_TYPES_V1: frozenset[str] = frozenset(
-    {"text", "number", "email", "phone"}
+    {"text", "nome", "number", "email", "phone"}
 )
 
 
@@ -45,7 +45,7 @@ def _normalize_process_tab_size_v1(raw_size: Any, field_type: str) -> int | None
 
 def _normalize_process_tab_list_source_type_v1(raw_value: Any, field_definition: dict[str, Any]) -> str:
     clean_source_type = _normalize_process_tab_lookup_v1(raw_value)
-    if clean_source_type in {"manual", "automatic", "field_list", "active_menus", "active_sessions", "active_departments", "profile_menu_tabs"}:
+    if clean_source_type in {"manual", "automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "user_departments", "department_members", "profile_menu_tabs"}:
         return clean_source_type
     if (
         field_definition.get("automatic_source_process_key")
@@ -496,36 +496,87 @@ class ProcessTabConfig:
         }
 
 
+# Cabecalho de Sessoes -> aba (tab key, card alvo). Nome e ordem da aba vem do cabecalho configurado.
+_SESSOES_HEADER_TABS_V1_TARGETS = {
+    "custom_sessao": ("sessoes", "#admin-sidebar-sections-card"),
+    "custom_menu": ("contas", "#menu-subprocess-card-active"),
+    "custom_departamentos": ("departamentos", "#departamentos-card"),
+    "custom_mensagens": ("mensagens", "#mensagens-settings-card"),
+}
+
+# Abas do Administrativo: cabecalho configurado (chave interna) -> (tab key, card alvo).
+# Rotulo vem sempre da configuracao (cabecalho do menu administrativo); seed em administrativo_seed_v1.
+_SUPORTE_HEADER_TABS_V1_TARGETS = {
+    "custom_aba_casos": ("casos", "#suporte-card"),
+    "custom_aba_discussao": ("discussao", "#suporte-discussao-card"),
+    "custom_aba_ligacoes": ("ligacoes", "#suporte-ligacoes-card"),
+}
+
+ADMINISTRATIVO_HEADER_TABS_V1 = {
+    "custom_entidade": ("entidade", "#create-entity-card"),
+    "custom_dados_empresa": ("dados_empresa", "#empresa-card"),
+    "custom_utilizador": ("utilizador", "#create-user-card"),
+    "custom_admin_sistema": ("admin_sistema", "#system-admins-card"),
+    "custom_funcoes_administrativas": ("perfil_de_autorizacao", "#auth-profile-card"),
+    "custom_perfil_de_autorizacao": ("funcoes_administrativas", "#funcoes-administrativas-card"),
+    "custom_transportes": ("transportes", "#transportes-card"),
+    "custom_adam": ("adam", "#adam-settings-card"),
+}
+ADMINISTRATIVO_TAB_TARGETS_V1 = {tab: target for tab, target in ADMINISTRATIVO_HEADER_TABS_V1.values()}
+
+
+def administrativo_tab_target_v1(tab_key: str) -> str:
+    # Card alvo de uma aba do Administrativo (vazio se a aba nao existe).
+    return ADMINISTRATIVO_TAB_TARGETS_V1.get(str(tab_key or "").strip().lower(), "")
+
+
+def _resolve_headers_tabs_v1(
+    menu_key: str, sidebar_menu_settings: list[dict[str, Any]], targets: dict[str, tuple[str, str]]
+) -> list[ProcessTabConfig]:
+    for setting in sidebar_menu_settings:
+        if not isinstance(setting, dict) or str(setting.get("key") or "").strip().lower() != menu_key:
+            continue
+        tabs = []
+        for field in setting.get("process_additional_fields") or []:
+            if not isinstance(field, dict) or str(field.get("field_type") or "").strip().lower() != "header":
+                continue
+            target = targets.get(str(field.get("key") or "").strip().lower())
+            label = str(field.get("label") or "").strip()
+            if target and label:
+                tabs.append(ProcessTabConfig(target[0], label, target[1], "custom"))
+        return tabs
+    return []
+
+
+def _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
+    return _resolve_headers_tabs_v1("sessoes", sidebar_menu_settings, _SESSOES_HEADER_TABS_V1_TARGETS)
+
+
+def _resolve_administrativo_tabs_v1(sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
+    from appgenesis.services.transport_requests import transport_enabled
+
+    tabs = _resolve_headers_tabs_v1("administrativo", sidebar_menu_settings, ADMINISTRATIVO_HEADER_TABS_V1)
+    # Transportes so existe com APP_ENVIRONMENT definido (staging/producao).
+    return tabs if transport_enabled() else [tab for tab in tabs if tab.key != "transportes"]
+
+
 def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
     clean_menu = str(menu_key or "").strip().lower()
     
     # 1. Base hardcoded configurations for core admin sub-processes
     if clean_menu == "administrativo":
-        return [
-            ProcessTabConfig("entidade", "Entidade", "#create-entity-card", "custom"),
-            ProcessTabConfig("dados_empresa", "Dados da empresa", "#empresa-card", "custom"),
-            ProcessTabConfig("utilizador", "Utilizador", "#create-user-card", "custom"),
-            ProcessTabConfig("admin_sistema", "Administradores do sistema", "#system-admins-card", "custom"),
-            ProcessTabConfig("perfil_de_autorizacao", "Funções administrativas", "#auth-profile-card", "custom"),
-            ProcessTabConfig("funcoes_administrativas", "Perfil de autorização", "#funcoes-administrativas-card", "custom"),
-            ProcessTabConfig("suporte", "Suporte", "#suporte-card", "custom"),
-        ]
+        return _resolve_administrativo_tabs_v1(sidebar_menu_settings)
     elif clean_menu == "sessoes":
-        return [
-            ProcessTabConfig("sessoes", "Sessões", "#admin-sidebar-sections-card", "custom"),
-            ProcessTabConfig("contas", "Menu", "#menu-subprocess-card-active", "custom"),
-            ProcessTabConfig("departamentos", "Departamentos", "#departamentos-card", "custom"),
-        ]
+        return _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings)
     elif clean_menu == "perfil_de_autorizacao":
+        # Sem menu proprio: usa o rotulo configurado em Administrativo para o mesmo card.
         return [
-            ProcessTabConfig("perfis", "Perfis", "#auth-profile-card", "list"),
+            ProcessTabConfig("perfis", tab.label, tab.target, "list")
+            for tab in _resolve_administrativo_tabs_v1(sidebar_menu_settings)
+            if tab.target == "#auth-profile-card"
         ]
     elif clean_menu == "servicos_e_suporte":
-        return [
-            ProcessTabConfig("casos", "Casos", "#suporte-card", "custom"),
-            ProcessTabConfig("discussao", "Discussão", "#suporte-discussao-card", "custom"),
-            ProcessTabConfig("ligacoes", "Ligações", "#suporte-ligacoes-card", "custom"),
-        ]
+        return _resolve_headers_tabs_v1("servicos_e_suporte", sidebar_menu_settings, _SUPORTE_HEADER_TABS_V1_TARGETS)
     elif clean_menu == "presencas":
         return [
             ProcessTabConfig("relatorio", "Relatório", "#presencas-relatorio-card", "custom"),
@@ -581,6 +632,11 @@ def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str,
                     for s_key in section_order:
                         layout = "list" if setting.get("is_list_process") else "form"
                         tabs.append(ProcessTabConfig(s_key, section_labels[s_key], "#dynamic-process-card", layout, s_key))
+                    # Abas de consulta: sem isto o servidor nao reabre a aba pelo endereco (ex.: apos Guardar).
+                    for query_tab in (setting.get("menu_config") or {}).get("query_tabs") or []:
+                        if str(query_tab.get("source_section") or "") in seen_sections:
+                            key = str(query_tab.get("key") or "")
+                            tabs.append(ProcessTabConfig(key, str(query_tab.get("label") or ""), "#dynamic-process-card", "list", key))
                     return tabs
             break
 

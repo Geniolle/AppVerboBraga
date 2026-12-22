@@ -242,6 +242,15 @@
     return baseMenuConfig;
   }
 
+  // Abas vem da configuracao gravada (process_tabs do servidor); nada fixo no browser.
+  function configuredTabItemsV1(menuKey) {
+    const rows = Array.isArray(state.sidebarMenuSettings) ? state.sidebarMenuSettings : [];
+    const row = rows.find((item) => item && String(item.key || "").trim().toLowerCase() === menuKey);
+    return row && Array.isArray(row.process_tabs)
+      ? row.process_tabs.map((tab) => ({ label: tab.label, target: tab.target }))
+      : [];
+  }
+
   function buildStructuredProcessMenuItemsV1(menuKey, dynamicItems) {
     const cleanMenuKey = state.normalizeMenuKey(menuKey);
     let baseItems = null;
@@ -250,40 +259,18 @@
       const canManageTenant = Boolean(
         window.__APPGENESIS_BOOTSTRAP__ && window.__APPGENESIS_BOOTSTRAP__.currentUserCanManageTenantStructure
       );
-      baseItems = [
-        ...(canManageTenant ? [{ label: "Entidade", target: "#recent-entities-card" }] : []),
-        { label: "Dados da empresa", target: "#empresa-card" },
-        { label: "Utilizador", target: "#create-user-card" },
-        ...(canManageTenant ? [{ label: "Administradores do sistema", target: "#system-admins-card" }] : []),
-        { label: "Funções administrativas", target: "#auth-profile-card" },
-        { label: "Perfil de autorização", target: "#funcoes-administrativas-card" },
-        { label: "Suporte", target: "#suporte-card" }
-      ];
+      const tenantOnlyTargets = ["#create-entity-card", "#system-admins-card"];
+      baseItems = configuredTabItemsV1("administrativo")
+        .filter((item) => canManageTenant || !tenantOnlyTargets.includes(item.target))
+        .map((item) => item.target === "#create-entity-card" ? { ...item, target: "#recent-entities-card" } : item);
     } else if (cleanMenuKey === state.ESTRUTURAS_MENU_KEY_V1) {
-      baseItems = [
-        { label: "Sessões", target: "#admin-sidebar-sections-card" },
-        { label: "Menu", target: "#menu-subprocess-card-active" },
-        { label: "Departamentos", target: "#departamentos-card" }
-      ];
+      baseItems = configuredTabItemsV1("sessoes");
     } else if (cleanMenuKey === "perfil_de_autorizacao") {
-      baseItems = [
-        { label: "Perfis", target: "#auth-profile-card" },
-      ];
+      baseItems = buildAuthorizationProfileItemsV1();
     } else if (cleanMenuKey === "servicos_e_suporte") {
-      baseItems = [
-        { label: "Casos", target: "#suporte-card" },
-        { label: "Discussão", target: "#suporte-discussao-card" },
-        { label: "Ligações", target: "#suporte-ligacoes-card" }
-      ];
+      baseItems = configuredTabItemsV1("servicos_e_suporte");
     } else if (cleanMenuKey === "presencas") {
-      baseItems = [
-        { label: "Relatório", target: "#presencas-relatorio-card" },
-        { label: "Rostos em aberto", target: "#presencas-rostos-card" },
-        { label: "Cultos", target: "#presencas-cultos-card" },
-        { label: "Consentimentos", target: "#presencas-consentimentos-card" },
-        { label: "Dispositivos", target: "#presencas-dispositivos-card" },
-        { label: "Configuração", target: "#presencas-configuracao-card" }
-      ];
+      baseItems = configuredTabItemsV1("presencas");
     }
 
     if (!Array.isArray(baseItems)) {
@@ -487,6 +474,10 @@
     return menuConfig;
   }
 
+  function buildAuthorizationProfileItemsV1() {
+    return configuredTabItemsV1("administrativo").filter((item) => item.target === "#auth-profile-card");
+  }
+
   function ensureAuthorizationProfileMenuConfig() {
     const documentRef = state.documentRef;
     if (
@@ -501,10 +492,10 @@
     }
 
     menuConfig.perfil_de_autorizacao = {
-      title: "Perfil de autorização",
+      title: (buildAuthorizationProfileItemsV1()[0] || {}).label || "",
       singleView: true,
       items: [
-        { label: "Perfis", target: "#auth-profile-card" },
+        ...buildAuthorizationProfileItemsV1()
       ]
     };
   }

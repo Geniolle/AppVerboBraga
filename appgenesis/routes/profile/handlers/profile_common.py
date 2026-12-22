@@ -59,7 +59,6 @@ def _normalize_process_quantity_rules(raw_rules: Any) -> list[dict[str, Any]]:
         if not isinstance(raw_rule, dict):
             continue
         rule_key = str(raw_rule.get("key") or "").strip().lower()
-        quantity_field_key = str(raw_rule.get("quantity_field_key") or "").strip().lower()
         header_key = str(raw_rule.get("header_key") or "").strip().lower()
         item_label = str(raw_rule.get("item_label") or "").strip() or "Item"
         try:
@@ -74,17 +73,31 @@ def _normalize_process_quantity_rules(raw_rules: Any) -> list[dict[str, Any]]:
                 continue
             seen_repeated_keys.add(clean_field_key)
             repeated_field_keys.append(clean_field_key)
-        if not rule_key or not quantity_field_key or not repeated_field_keys:
+        # Multiplicar: sem campo origem; o numero de blocos vem de + e -. Regras sem modo valido sao ignoradas.
+        rule_mode = str(raw_rule.get("mode") or "").strip().lower()
+        if rule_mode not in {"multiply", "multiply_unique"} or not rule_key or not repeated_field_keys:
             continue
         normalized_rules.append(
             {
                 "key": rule_key,
                 "label": str(raw_rule.get("label") or rule_key).strip() or rule_key,
-                "quantity_field_key": quantity_field_key,
+                "mode": rule_mode,
                 "repeated_field_keys": repeated_field_keys,
                 "header_key": header_key,
+                "quantity_field_key": str(raw_rule.get("quantity_field_key") or "").strip().lower(),
                 "max_items": max(1, min(max_items, 50)),
                 "item_label": item_label,
+                "read_only_source": str(raw_rule.get("read_only_source") or "").strip().lower(),
+                "read_only_fields": [
+                    str(key or "").strip().lower()
+                    for key in (raw_rule.get("read_only_fields") or [])
+                    if str(key or "").strip().lower() in repeated_field_keys
+                ],
+                "unique_fields": [
+                    str(key or "").strip().lower()
+                    for key in (raw_rule.get("unique_fields") or [])
+                    if str(key or "").strip().lower() in repeated_field_keys
+                ],
             }
         )
     return normalized_rules
@@ -114,7 +127,12 @@ def _sanitize_users_new_return_url_post_save_v6(
     if path != "/users/new":
         return ""
 
-    query_params = dict(parse_qsl(parsed_url.query, keep_blank_values=True))
+    # Mensagens de um pedido anterior nao passam para o seguinte (so valem as deste).
+    query_params = {
+        key: value
+        for key, value in parse_qsl(parsed_url.query, keep_blank_values=True)
+        if not (key in ("success", "error") or key.endswith(("_success", "_error")))
+    }
 
     for raw_key, raw_value in (extra_params or {}).items():
         clean_key = str(raw_key or "").strip()
@@ -178,7 +196,10 @@ def _build_post_save_redirect_url_v6(
 
     normalized_params = dict(params)
     if hasattr(submitted_form, "get"):
-        submitted_section = str(submitted_form.get("section_key") or "").strip()
+        # Gravar numa aba de consulta volta a essa aba; o registo continua na aba de origem.
+        submitted_section = str(
+            submitted_form.get("view_section_key") or submitted_form.get("section_key") or ""
+        ).strip()
         if submitted_section:
             normalized_params.setdefault("dynamic_process_section", submitted_section)
             normalized_params.setdefault("target", "#dynamic-process-card")

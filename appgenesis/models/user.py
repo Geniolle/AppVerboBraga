@@ -28,6 +28,7 @@ class User(Base, TimestampMixin):
     member_id: Mapped[int] = mapped_column(ForeignKey("members.id"), nullable=False, unique=True)
     login_email: Mapped[str] = mapped_column(String(150), nullable=False, index=True)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    session_version: Mapped[str] = mapped_column(String(32), nullable=False, default="0", server_default="0")
 
     account_status: Mapped[str] = mapped_column(
         String(20), nullable=False, default=UserAccountStatus.PENDING.value

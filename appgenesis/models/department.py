@@ -23,12 +23,16 @@ class Department(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # JSON texto: campos dinamicos extra (Configuracao dos campos, cabecalho custom_departamentos).
+    dynamic_values: Mapped[Optional[str]] = mapped_column(Text)
 
     entity: Mapped["Entity"] = relationship(back_populates="departments")
     memberships: Mapped[List["DepartmentMembership"]] = relationship(back_populates="department")
 
     __table_args__ = (
         UniqueConstraint("entity_id", "name", name="uq_departments_entity_name"),
+        # Alvo de FK composta (entity_id, id) em entity_department_memberships.
+        UniqueConstraint("entity_id", "id", name="uq_departments_entity_id"),
     )
 
 

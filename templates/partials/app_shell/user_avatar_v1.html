@@ -3,10 +3,39 @@
    incluido em templates/new_user.html) em vez de viver numa topbar global
    separada (ver new_user_topbar.html). #}
 <div id="user-menu" class="user-menu process-shell-user-v1" data-photo-url="{{ user_personal_data.photo_url if user_personal_data and user_personal_data.photo_url else '' }}">
-  <a class="support-alert-btn" href="/users/new?menu=servicos_e_suporte#suporte-card" aria-label="Novidades do suporte" title="Novidades do suporte">
+  {# Sino: abre um popup com o que ha por ver (docs/specs/pendencias-home-sino-v1.md). #}
+  {% set bell_pending = pending_total|default(0) %}
+  {% set bell_support = support_unread_total|default(0) %}
+  {% set bell_total = bell_pending + bell_support %}
+  <button class="support-alert-btn" type="button" popovertarget="bell-popup-v1" aria-label="Notificações" title="Notificações">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.91V4a1 1 0 0 0-2 0v1.09A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
-    {% if support_unread_total %}<span class="support-alert-badge">{{ support_unread_total }}</span>{% endif %}
-  </a>
+    {% if bell_total %}<span class="support-alert-badge">{{ bell_total }}</span>{% endif %}
+  </button>
+  <div id="bell-popup-v1" class="bell-popup-v1" popover role="dialog" aria-label="Notificações">
+    <h2>Notificações</h2>
+    {% if not bell_total %}<p class="bell-popup-empty-v1">Sem notificações.</p>{% endif %}
+    <ul>
+      {% set bell_shown = namespace(count=0) %}
+      {% for block in pending_blocks|default([]) %}
+        {% for row in block.rows %}
+          {% if bell_shown.count < 5 %}
+          {% set bell_shown.count = bell_shown.count + 1 %}
+          <li>
+            <span><strong>{{ block.title }}</strong>{{ row.cells[:-1][:3]|join(" · ") }}</span>
+            <a href="/users/new?menu={{ block.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Abrir</a>
+          </li>
+          {% endif %}
+        {% endfor %}
+      {% endfor %}
+      {% if bell_support %}
+      <li>
+        <span><strong>Suporte</strong>{{ bell_support }} novidade(s)</span>
+        <a href="/users/new?menu=servicos_e_suporte#suporte-card">Abrir</a>
+      </li>
+      {% endif %}
+    </ul>
+    {% if bell_pending > 5 %}<a class="bell-popup-all-v1" href="/users/new?menu=home#home-summary-card">Ver todas</a>{% endif %}
+  </div>
   <button id="user-menu-trigger" class="user-menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="user-dropdown" aria-label="Abrir menu do utilizador">
     <img id="user-avatar-image" class="avatar-img" alt="Foto do utilizador">
   </button>
@@ -14,7 +43,8 @@
     <div class="user-dropdown-header">
       <img id="dropdown-avatar-image" class="avatar-img dropdown-avatar" alt="Foto do utilizador">
       <p class="dropdown-name">{{ current_user.full_name }}</p>
-      <p class="dropdown-meta">ID {{ current_user.id }}</p>
+      {# ID por entidade (entity_users.id); users.id e so interno. docs/specs/id-utilizador-por-entidade-v1.md #}
+      {% if current_user.entity_user_id %}<p class="dropdown-meta">ID {{ current_user.entity_user_id }}</p>{% endif %}
       <p class="dropdown-email">{{ current_user.login_email }}</p>
       <p class="dropdown-entity">
         {{ user_personal_data.primary_entity_name if user_personal_data.primary_entity_name != '-' else user_personal_data.entities }}

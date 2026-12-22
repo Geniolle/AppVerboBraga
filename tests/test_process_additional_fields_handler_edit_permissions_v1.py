@@ -276,24 +276,10 @@ def test_regression_all_redirects_use_hyphenated_settings_tab_consistently():
     assert "settings_tab=campos-adicionais" in success_response.headers["location"]
 
 
-def test_regression_header_restore_after_additional_fields_save_locks_current_behavior():
+def test_header_assignment_for_new_fields_is_preserved_after_save():
     """
-    Comportamento existente unico desta aba (nao presente em Listas nem em Campos
-    Subsequentes): apos a gravacao principal, _restore_menu_header_assignments_
-    after_additional_fields_v1 executa uma SEGUNDA gravacao que substitui as
-    atribuicoes de cabecalho calculadas nesta submissao pelas atribuicoes
-    ANTIGAS (do estado antes desta gravacao), filtradas pelos cabecalhos e campos
-    ainda existentes.
-
-    Efeito colateral documentado (nao corrigido nesta fase, por instrucao
-    explicita da Fase 0): como o normalizador reordena SEMPRE os cabecalhos para
-    o inicio da lista antes da reconstrucao da hierarquia, quando dois ou mais
-    cabecalhos sao submetidos na MESMA gravacao, a reconstrucao "ingenua" atribui
-    erradamente TODOS os campos normais ao ULTIMO cabecalho da lista. A segunda
-    passagem (restore) corrige os campos que ja existiam antes desta gravacao
-    (usando a atribuicao antiga), mas um campo NOVO criado na mesma gravacao que
-    um cabecalho NOVO fica sem atribuicao de cabecalho (header_key vazio), e o
-    cabecalho novo desaparece de process_visible_fields/process_visible_headers.
+    A atribuicao escolhida para cada campo permanece na configuracao, inclusive
+    para um campo novo criado junto com um novo cabecalho na mesma gravacao.
     """
     SessionLocal = _build_session_factory()
     _seed_menu(SessionLocal, menu_config={"additional_fields": []})
@@ -329,22 +315,16 @@ def test_regression_header_restore_after_additional_fields_save_locks_current_be
 
     config_after_second_save = _load_config(SessionLocal)
 
-    # O campo pre-existente mantem a atribuicao ANTIGA (custom_secao_1), mesmo
-    # tendo sido submetido, nesta segunda gravacao, apos o cabecalho custom_secao_2.
+    # O campo pre-existente mantem a atribuicao antiga, e o campo novo recebe
+    # o cabecalho que o precede nesta gravacao.
     assert config_after_second_save["process_visible_field_header_map"].get(
         "custom_campo_a"
     ) == "custom_secao_1"
+    assert config_after_second_save["process_visible_field_header_map"].get(
+        "custom_campo_b"
+    ) == "custom_secao_2"
+    assert "custom_secao_2" in config_after_second_save.get("process_visible_headers", [])
 
-    # O campo novo (custom_campo_b), criado na mesma gravacao que o cabecalho novo
-    # (custom_secao_2), fica SEM atribuicao de cabecalho apos a segunda passagem.
-    assert "custom_campo_b" not in config_after_second_save["process_visible_field_header_map"]
-
-    # custom_secao_2 desaparece da lista de cabecalhos visiveis apos a segunda
-    # passagem, apesar de ter sido submetido nesta gravacao.
-    assert "custom_secao_2" not in config_after_second_save.get("process_visible_headers", [])
-
-    # A definicao do cabecalho custom_secao_2 continua presente em additional_fields
-    # (rule 7: nao remover); apenas a sua "visibilidade"/atribuicao e' que se perde.
     additional_field_keys = [
         item["key"] for item in config_after_second_save["additional_fields"]
     ]

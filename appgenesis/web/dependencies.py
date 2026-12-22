@@ -19,7 +19,6 @@ from appgenesis.services.permissions import get_user_entity_permissions
 from appgenesis.services.session import (
     get_current_user,
     get_session_entity_id,
-    get_session_user_id,
 )
 
 
@@ -56,12 +55,12 @@ def get_current_user_permissions(
     Returns None when there is no logged-in user in the session.
     """
 
-    user_id = get_session_user_id(request)
-    if user_id is None:
+    user = get_current_user(request, session)
+    if user is None:
         return None
     return get_user_entity_permissions(
         session,
-        user_id,
+        user["id"],
         login_email,
         get_session_entity_id(request),
     )

@@ -56,13 +56,16 @@
     "#funcoes-administrativas-form-card",
     "#funcoes-administrativas-active-card",
     "#funcoes-administrativas-inactive-card",
+    "#mensagens-settings-card",
     "#departamentos-card",
     "#departamentos-form-card",
     "#departamentos-active-card",
     "#departamentos-inactive-card",
     "#auth-profile-form-card",
     "#auth-profile-active-card",
-    "#auth-profile-inactive-card"
+    "#auth-profile-inactive-card",
+    "#transportes-card",
+    "#adam-settings-card"
   ]);
 
   const ESTRUTURAS_NATIVE_TARGETS_V1 = new Set([
@@ -72,6 +75,7 @@
     "#menu-subprocess-card-active",
     "#menu-subprocess-card-inactive",
     "#admin-sidebar-sections-card",
+    "#mensagens-settings-card",
     "#departamentos-card",
     "#departamentos-form-card",
     "#departamentos-active-card",
@@ -230,14 +234,16 @@
       "#auth-profile-active-card": "perfil_de_autorizacao",
       "#auth-profile-inactive-card": "perfil_de_autorizacao",
       "#funcoes-administrativas-card": "funcoes_administrativas",
-      "#suporte-card": "suporte",
       "#funcoes-administrativas-form-card": "funcoes_administrativas",
       "#funcoes-administrativas-active-card": "funcoes_administrativas",
       "#funcoes-administrativas-inactive-card": "funcoes_administrativas",
+      "#mensagens-settings-card": "mensagens",
       "#departamentos-card": "departamentos",
       "#departamentos-form-card": "departamentos",
       "#departamentos-active-card": "departamentos",
       "#departamentos-inactive-card": "departamentos",
+      "#transportes-card": "transportes",
+      "#adam-settings-card": "adam",
     };
     return targetMap[cleanTarget] || "";
   }
@@ -269,7 +275,8 @@
       "#inactive-entities-card": "#recent-entities-card",
       "#admin-account-create-card": "#menu-subprocess-card-active",
       "#settings-menu-edit-card": "#menu-subprocess-card-active",
-      "#admin-sidebar-sections-form-card": "#admin-sidebar-sections-card"
+      "#admin-sidebar-sections-form-card": "#admin-sidebar-sections-card",
+      "#departamentos-form-card": "#departamentos-card"
     };
     return targetAliasMap[cleanTarget] || cleanTarget;
   }

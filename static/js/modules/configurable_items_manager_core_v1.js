@@ -481,6 +481,68 @@
     return container;
   }
 
+  // Arrastar e largar: pega no inicio da linha; pointer events cobrem rato e toque.
+  // Ao largar usa moveItemRelative_v1 (o mesmo do Subir/Descer), que grava logo.
+  // shortcut: so reordena entre as linhas visiveis; para longe usa Subir/Descer ou mais entradas.
+  function createDragHandle_v1(manager, row, itemId) {
+    const handle = document.createElement("span");
+    handle.className = "configurable-items-drag-handle-v1";
+    handle.setAttribute("aria-hidden", "true");
+    handle.title = "Arrastar para mudar a ordem";
+    handle.textContent = "⠿";
+
+    // Nao deixa o clique da pega abrir a edicao da linha.
+    handle.addEventListener("click", (event) => event.stopPropagation());
+
+    handle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      handle.setPointerCapture(event.pointerId);
+
+      const tbody = row.parentNode;
+      let target = null;
+      let position = "before";
+      row.classList.add("configurable-items-dragging-v1");
+
+      const clearMarker = () => {
+        if (target) target.classList.remove("configurable-items-drop-before-v1", "configurable-items-drop-after-v1");
+      };
+
+      const onMove = (moveEvent) => {
+        const rows = Array.prototype.filter.call(tbody.children, (el) => el.dataset && el.dataset.configurableItemId);
+        const over = rows.find((el) => {
+          const box = el.getBoundingClientRect();
+          return moveEvent.clientY >= box.top && moveEvent.clientY <= box.bottom;
+        });
+        clearMarker();
+        target = null;
+        if (!over || over === row) return;
+        const box = over.getBoundingClientRect();
+        position = moveEvent.clientY < box.top + box.height / 2 ? "before" : "after";
+        target = over;
+        target.classList.add(position === "before" ? "configurable-items-drop-before-v1" : "configurable-items-drop-after-v1");
+      };
+
+      const onEnd = (endEvent) => {
+        handle.removeEventListener("pointermove", onMove);
+        handle.removeEventListener("pointerup", onEnd);
+        handle.removeEventListener("pointercancel", onEnd);
+        row.classList.remove("configurable-items-dragging-v1");
+        clearMarker();
+        if (endEvent.type === "pointerup" && target) {
+          moveItemRelative_v1(manager, itemId, target.dataset.configurableItemId, position);
+        }
+      };
+
+      handle.addEventListener("pointermove", onMove);
+      handle.addEventListener("pointerup", onEnd);
+      handle.addEventListener("pointercancel", onEnd);
+    });
+
+    return handle;
+  }
+
   function renderTableHeader_v1(manager) {
     if (!manager.elements.table || manager.elements.table.dataset.headerReadyV1 === "1") {
       return;
@@ -550,6 +612,10 @@
 
         row.appendChild(td);
       });
+
+      if (manager.config.actions.move && totalAllItems > 1 && row.firstChild) {
+        row.firstChild.insertBefore(createDragHandle_v1(manager, row, itemId), row.firstChild.firstChild);
+      }
 
       if (manager.config.inlineEditor) {
         row.style.cursor = "pointer";

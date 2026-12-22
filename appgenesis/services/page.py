@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-
 from datetime import date
 from typing import Any
 from urllib.parse import urlencode
@@ -9,15 +7,37 @@ from urllib.parse import urlencode
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from appgenesis.admin_subprocesses.registry import list_admin_subprocess_configs
+from appgenesis.admin_subprocesses.rotulos import load_rotulos_v1, rotulos_editor_v1
 from appgenesis.services.phone_country import list_phone_country_options
+from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, mark_contactos_readonly_fields
+from appgenesis.services.dados_organizativos import (
+    entity_work_days_v1,
+    get_dados_organizativos_v1,
+    grupos_ordenados_v1,
+    grupos_visiveis_ordenados_v1,
+    load_dados_empresa_config_v1,
+)
+from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
+from appgenesis.services.system_fields import apply_system_fields_v1
+from appgenesis.services.contactos_view import admin_storage_key
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
+    hidden_tab_keys_v1,
+    hide_process_tabs_v1,
+    HIDDEN_INACTIVE_RECORDS_KEY_V1,
+    sees_all_menus_v1,
     apply_access_filter_to_menu_keys_v1,
     resolve_allowed_menu_keys_v1,
 )
+from appgenesis.services.department_memberships import (
+    build_department_rule_items,
+    list_department_member_options,
+    list_member_department_rows,
+)
 from appgenesis.services.profile import PERSONAL_GENDER_OPTIONS
 from appgenesis.config.settings import settings
-from appgenesis.models.entity_scoped import EntityMember
+from appgenesis.models.entity_scoped import EntityMember, EntityUser
 from appgenesis.services.entity_scoped_sync import resolve_profile_entity_id
 from appgenesis.models import Department, Entity, Member, MemberEntity, MemberEntityStatus, User, UserAccountStatus
 from appgenesis.menu_settings import (
@@ -41,7 +61,7 @@ from appgenesis.services.user_entity_scope import (
     get_entities_for_user_edit_form_v1,
     get_legacy_entities_for_admin_form_v1,
 )
-from appgenesis.services.permissions import get_user_entity_permissions
+from appgenesis.services.permissions import get_user_entity_permissions, linked_entity_profile_scope_v1
 from appgenesis.services.user_status import (
     is_user_account_status_active_v1,
     is_user_account_status_inactive_v1,
@@ -53,6 +73,7 @@ from appgenesis.services.user_system import (
     normalize_user_system_type_v1,
 )
 from appgenesis.services.profile import (
+    read_entity_profile_fields,
     build_menu_process_records_storage_key,
     build_menu_process_field_storage_key,
     build_menu_process_quantity_storage_key,
@@ -62,7 +83,6 @@ from appgenesis.services.profile import (
     resolve_field_list_options_v1,
     parse_menu_process_records,
     parse_menu_process_quantity_values,
-    parse_member_profile_fields,
 )
 from appgenesis.domains.meu_perfil.visibility import apply_meu_perfil_subsequent_visibility_v2
 
@@ -107,6 +127,24 @@ def _active_department_options_v1(session: Session, entity_id: int | None) -> li
         for name in names
         if str(name or "").strip()
     ]
+
+
+def _user_department_options_v1(
+    options: list[dict[str, str]],
+    own_values: dict[str, str],
+    *,
+    sees_all: bool,
+    member_department_names: list[str] | None = None,
+) -> list[dict[str, str]]:
+    """Fonte "Departamentos do utilizador": os em que serve (Contactos) e os de Meus dados; quem ve todos os menus ve todos."""
+    if sees_all:
+        return options
+    # O administrador atribui o departamento em Contactos (chave propria); senao vale o de Meus dados.
+    values = own_values or {}
+    stored = values.get(admin_storage_key("custom_departamento")) or values.get("custom_departamento")
+    own = {name.strip().casefold() for name in str(stored or "").split(",")}
+    own |= {str(name or "").strip().casefold() for name in (member_department_names or [])}
+    return [option for option in options if option["value"].casefold() in own]
 
 
 def _record_value_options_v1(
@@ -154,6 +192,9 @@ def _decorate_sidebar_list_field_options_v1(
     selected_entity_id: int | None,
     department_options: list[dict[str, str]] | None = None,
     session: Session | None = None,
+    own_record_values: dict[str, str] | None = None,
+    user_department_options: list[dict[str, str]] | None = None,
+    department_member_options: list[dict[str, Any]] | None = None,
 ) -> None:
     for sidebar_item in sidebar_menu_settings:
         if not isinstance(sidebar_item, dict):
@@ -209,6 +250,9 @@ def _decorate_sidebar_list_field_options_v1(
                         visible_sidebar_menu_keys=visible_sidebar_menu_keys,
                         menu_process_history_map=menu_process_history_map,
                         department_options=department_options,
+                        own_record_values=own_record_values,
+                        user_department_options=user_department_options,
+                        department_member_options=department_member_options,
                     )
                     field_definition["resolved_list_options"] = [
                         dict(option)
@@ -217,6 +261,16 @@ def _decorate_sidebar_list_field_options_v1(
                     field_definition["list_options"] = _serialize_resolved_list_option_labels_v1(
                         resolved_options
                     )
+                    if str(field_definition.get("list_source_type") or "").strip().lower() == "department_members":
+                        # Opcoes com id (value) e departamentos (filtro por linha no editor de Meus dados).
+                        field_definition["list_option_items"] = [
+                            {
+                                "value": str(option.get("value") or ""),
+                                "label": str(option.get("label") or option.get("value") or ""),
+                                "departments": str(option.get("departments") or ""),
+                            }
+                            for option in resolved_options
+                        ]
 
                 decorated_fields.append(field_definition)
 
@@ -274,11 +328,9 @@ def _resolve_actor_page_context(
 
     current_entity_scope = ""
     if selected_entity_id is not None:
-        raw_entity_scope = session.execute(
-            select(Entity.profile_scope)
-           .where(Entity.id == selected_entity_id)
-           .limit(1)
-        ).scalar_one_or_none()
+        # session.get usa o identity map: a entidade já foi lida por get_user_entity_permissions no mesmo pedido.
+        selected_entity = session.get(Entity, selected_entity_id)
+        raw_entity_scope = selected_entity.profile_scope if selected_entity is not None else None
         current_entity_scope = str(raw_entity_scope or "").strip().lower()
 
     return {
@@ -355,7 +407,7 @@ def _resolve_actor_menu_process_maps(
 ) -> dict[str, Any]:
     actor_profile_fields: dict[str, str] = {}
     if actor_user_id is not None:
-        # Dados da pessoa na entidade selecionada (entity_members), com fallback legado.
+        # Dados da pessoa na entidade selecionada (entity_members).
         actor_legacy_member_id = session.scalar(
             select(User.member_id).where(User.id == actor_user_id).limit(1)
         )
@@ -374,18 +426,8 @@ def _resolve_actor_menu_process_maps(
             if actor_entity_id is not None
             else None
         )
-        if actor_entity_member is not None:
-            actor_profile_fields = parse_member_profile_fields(
-                json.dumps(actor_entity_member.profile_custom_fields or {})
-            )
-        else:
-            raw_profile_fields = session.execute(
-                select(Member.profile_custom_fields)
-               .join(User, User.member_id == Member.id)
-               .where(User.id == actor_user_id)
-               .limit(1)
-            ).scalar_one_or_none()
-            actor_profile_fields = parse_member_profile_fields(raw_profile_fields)
+        # Fonte unica: so a pessoa nesta entidade; sem linha, nada (nunca a linha global members).
+        actor_profile_fields = read_entity_profile_fields(actor_entity_member)
     menu_process_values_map: dict[str, dict[str, str]] = {}
     menu_process_history_map: dict[str, list[dict[str, Any]]] = {}
     menu_process_quantity_values_map: dict[str, dict[str, list[dict[str, str]]]] = {}
@@ -424,9 +466,21 @@ def _resolve_actor_menu_process_maps(
             quantity_storage_key = build_menu_process_quantity_storage_key(menu_key, rule_key)
             if not quantity_storage_key:
                 continue
-            quantity_values = parse_menu_process_quantity_values(
-                actor_profile_fields.get(quantity_storage_key)
-            )
+            if quantity_rule.get("read_only_source") and actor_entity_id is not None:
+                # Somente leitura: itens vindos de entity_department_memberships (1 linha por departamento).
+                quantity_values = build_department_rule_items(
+                    session,
+                    entity_id=int(actor_entity_id),
+                    entity_member_id=int(actor_entity_member.id) if actor_entity_member is not None else None,
+                    repeated_field_keys=[
+                        str(field_key or "").strip().lower()
+                        for field_key in (quantity_rule.get("repeated_field_keys") or [])
+                    ],
+                )
+            else:
+                quantity_values = parse_menu_process_quantity_values(
+                    actor_profile_fields.get(quantity_storage_key)
+                )
             if quantity_values:
                 quantity_values_by_rule[rule_key] = quantity_values
         if quantity_values_by_rule:
@@ -445,6 +499,19 @@ def _resolve_actor_menu_process_maps(
                 menu_history_rows = [
                     row for row in menu_history_rows if row.get("created_by_user_id") == actor_user_id
                 ]
+            # Registos inativos ou de uma aba oculta nao vao para o browser.
+            _hidden_tabs = hidden_tab_keys_v1(
+                session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
+            )
+            if _hidden_tabs:
+                menu_history_rows = [
+                    row for row in menu_history_rows
+                    if str(row.get("section_key") or "").strip().lower() not in _hidden_tabs
+                    and not (
+                        HIDDEN_INACTIVE_RECORDS_KEY_V1 in _hidden_tabs
+                        and str(row.get("state") or "").strip().lower() == "inativo"
+                    )
+                ]
             sort_field = str(
                 (sidebar_item.get("process_list_config") or {}).get("sort_field") or ""
             ).strip().lower()
@@ -460,13 +527,41 @@ def _resolve_actor_menu_process_maps(
             menu_history_rows = parse_menu_process_records(actor_profile_fields.get(history_storage_key))
             if menu_history_rows:
                 menu_process_history_map[menu_key] = menu_history_rows
+    department_options = _active_department_options_v1(session, selected_entity_id)
     _decorate_sidebar_list_field_options_v1(
         sidebar_menu_settings=sidebar_menu_settings,
         visible_sidebar_menu_keys=set(visible_sidebar_menu_keys),
         menu_process_history_map=menu_process_history_map,
         selected_entity_id=selected_entity_id,
-        department_options=_active_department_options_v1(session, selected_entity_id),
+        department_options=department_options,
+        user_department_options=_user_department_options_v1(
+            department_options,
+            actor_profile_fields,
+            sees_all=sees_all_menus_v1(session, entity_id=selected_entity_id, user_id=actor_user_id),
+            member_department_names=(
+                [
+                    str(row["department_name"])
+                    for row in list_member_department_rows(
+                        session,
+                        entity_id=int(actor_entity_id),
+                        entity_member_id=int(actor_entity_member.id),
+                    )
+                ]
+                if actor_entity_id is not None and actor_entity_member is not None
+                else []
+            ),
+        ),
         session=session,
+        own_record_values=actor_profile_fields,
+        department_member_options=(
+            list_department_member_options(
+                session,
+                entity_id=int(actor_entity_id),
+                exclude_member_id=int(actor_entity_member.id) if actor_entity_member is not None else None,
+            )
+            if actor_entity_id is not None
+            else []
+        ),
     )
     return {
         "actor_profile_fields": actor_profile_fields,
@@ -643,9 +738,28 @@ def _resolve_scoped_users(
                 entity_name_by_member_id[member_id_value] = row.name
                 entity_number_by_member_id[member_id_value] = row.entity_number
 
+    # ID que se mostra: o do utilizador na entidade (entity_users.id). docs/specs/id-utilizador-por-entidade-v1.md
+    entity_user_id_by_key: dict[tuple[int, str], int] = {}
+    shown_entity_ids = sorted(set(entity_id_by_member_id.values()))
+    if shown_entity_ids:
+        for entity_user_row in session.execute(
+            select(EntityUser.entity_id, EntityUser.login_email, EntityUser.id).where(
+                EntityUser.entity_id.in_(shown_entity_ids)
+            )
+        ).all():
+            entity_user_id_by_key[
+                (int(entity_user_row.entity_id), str(entity_user_row.login_email or "").strip().lower())
+            ] = int(entity_user_row.id)
+
     all_users = [
         {
             "id": row.id,
+            "entity_user_id": entity_user_id_by_key.get(
+                (
+                    entity_id_by_member_id.get(int(row.member_id), -1),
+                    str(row.login_email or "").strip().lower(),
+                )
+            ),
             "member_id": row.member_id,
             "full_name": row.full_name,
             "primary_phone": row.primary_phone or "-",
@@ -765,7 +879,8 @@ def _apply_actor_access_filter_v1(
             _row.setdefault("_objeto_full", {}).setdefault(_list_key, list(_items))
             _kept_items = []
             for _item in _items:
-                if not isinstance(_item, dict) or str(_item.get("field_type") or "").lower() == "header":
+                # Cabecalho e Grupo (dentro da aba) nao sao campos de dados: ficam sempre (titulos).
+                if not isinstance(_item, dict) or str(_item.get("field_type") or "").lower() in {"header", "group"}:
                     _kept_items.append(_item)
                     continue
                 _item_key = str(_item.get("field_key") or _item.get("key") or "").strip().lower()
@@ -774,6 +889,46 @@ def _apply_actor_access_filter_v1(
                 # Alterar desligado: campo so para visualizar (formulario bloqueia a edicao).
                 _kept_items.append(_item if _field_levels[_item_key] else {**_item, "object_readonly": True})
             _row[_list_key] = _kept_items
+        # Estado do registo: so aparece no formulario se o objeto dos perfis incluir o campo de estado.
+        _status_key = str(_row.get("process_record_status_field_key") or "").strip().lower()
+        if _status_key and _status_key not in _field_levels:
+            _row["process_record_state_field_hidden"] = True
+        elif _status_key and not _field_levels[_status_key]:
+            _row["process_record_state_field_readonly"] = True
+    # Abas ocultas pelos perfis ("Ocultar abas").
+    for _row in sidebar_menu_settings:
+        if isinstance(_row, dict):
+            hide_process_tabs_v1(_row, hidden_tab_keys_v1(
+                session,
+                entity_id=selected_entity_id,
+                user_id=actor_user_id,
+                menu_key=str(_row.get("key") or ""),
+            ))
+    # Campos ocultos por funcao: as regras "ocultar" do utilizador entram na configuracao do processo.
+    _fn_hide_rules = function_hide_rules_by_menu_v1(
+        session, entity_id=selected_entity_id, user_id=actor_user_id
+    )
+    for _row in sidebar_menu_settings:
+        _menu_rules = _fn_hide_rules.get(str(_row.get("key") or "").strip().lower()) if isinstance(_row, dict) else None
+        if _menu_rules:
+            # So em execucao: o editor de Campos subsequentes recebe a lista gravada (senao grava estas como "show").
+            _row.setdefault("_objeto_full", {})["process_subsequent_fields"] = list(_row.get("process_subsequent_fields") or [])
+            _row["process_subsequent_fields"] = list(_row.get("process_subsequent_fields") or []) + _menu_rules
+    # Contactos e view de Meus dados: so os campos que Meus dados nao tem (e o Estado) se alteram.
+    _meu_perfil_fields = next(
+        (
+            _row.get("process_additional_fields")
+            for _row in sidebar_menu_settings
+            if isinstance(_row, dict) and str(_row.get("key") or "").strip().lower() == "meu_perfil"
+        ),
+        None,
+    )
+    _contactos_levels = object_field_levels_v1(
+        session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=CONTACTOS_VIEW_MENU_KEY
+    )
+    for _row in sidebar_menu_settings:
+        if isinstance(_row, dict):
+            mark_contactos_readonly_fields(_row, _meu_perfil_fields, _contactos_levels)
     if allowed_menu_keys is None:
         return visible_sidebar_menu_keys
     # Com o filtro, a permissao vem da funcao (nao de requires_admin).
@@ -801,12 +956,16 @@ def resolve_visible_menu_keys_v1(
     resolved_entity_id = permissions["selected_entity_id"]
     current_entity_scope = ""
     if resolved_entity_id is not None:
-        current_entity_scope = str(
-            session.execute(
-                select(Entity.profile_scope).where(Entity.id == resolved_entity_id).limit(1)
-            ).scalar_one_or_none()
-            or ""
-        ).strip().lower()
+        linked_scope = linked_entity_profile_scope_v1(session, actor_user_id, resolved_entity_id)
+        if linked_scope is not None:
+            current_entity_scope = linked_scope
+        else:
+            current_entity_scope = str(
+                session.execute(
+                    select(Entity.profile_scope).where(Entity.id == resolved_entity_id).limit(1)
+                ).scalar_one_or_none()
+                or ""
+            ).strip().lower()
     sidebar_menu_settings = get_sidebar_menu_settings(session, active_entity_id=resolved_entity_id)
     visible = get_visible_sidebar_menu_keys(
         sidebar_menu_settings,
@@ -865,15 +1024,24 @@ def get_page_data(
     menu_process_values_map = process_maps["menu_process_values_map"]
     menu_process_history_map = process_maps["menu_process_history_map"]
     menu_process_quantity_values_map = process_maps["menu_process_quantity_values_map"]
+    # Criado por / Criado em: calculados na hora, so para quem os tem no Objeto.
+    apply_system_fields_v1(
+        session, sidebar_menu_settings, menu_process_history_map,
+        entity_id=selected_entity_id, user_id=actor_user_id,
+    )
 
     profile_personal_visible_fields = list(MENU_MEU_PERFIL_FIELDS_DEFAULT)
     profile_personal_field_labels = dict(MENU_MEU_PERFIL_FIELD_LABELS)
     profile_personal_field_types: dict[str, str] = {}
     profile_personal_field_header_map: dict[str, str] = {}
     profile_personal_custom_field_meta: dict[str, dict[str, Any]] = {}
+    profile_personal_subsequent_rules: list[dict[str, Any]] = []
+    profile_personal_group_labels: dict[str, str] = {}
     profile_personal_additional_order: dict[str, int] = {}
     profile_personal_duplicate_custom_keys: set[str] = set()
     profile_personal_effective_visible_rows: list[dict[str, str]] = []
+    # Cabecalhos dos grupos Multiplicar: a aba existe mesmo quando todos os campos dela estao no grupo.
+    profile_quantity_header_keys: list[str] = []
     meu_perfil_builtin_duplicate_labels = {
         **dict(MENU_MEU_PERFIL_FIELD_LABELS),
         "pais": "País",
@@ -881,9 +1049,20 @@ def get_page_data(
     for sidebar_item in sidebar_menu_settings:
         if resolve_menu_key_alias(sidebar_item.get("key")) != MENU_MEU_PERFIL_KEY:
             continue
+        # Campos subsequentes de Meus dados (ex.: Ligacao de escala so com Relacionamento Casado).
+        profile_personal_subsequent_rules = [
+            dict(rule)
+            for rule in (sidebar_item.get("process_subsequent_fields") or [])
+            if isinstance(rule, dict) and rule.get("field_key") and rule.get("trigger_field")
+        ]
         quantity_repeated_field_keys = get_menu_process_quantity_repeated_field_keys(
             sidebar_item.get("process_quantity_fields")
         )
+        profile_quantity_header_keys = [
+            str(rule.get("header_key") or "").strip().lower()
+            for rule in (sidebar_item.get("process_quantity_fields") or [])
+            if isinstance(rule, dict) and str(rule.get("header_key") or "").strip()
+        ]
         process_lists_by_key = {
             str(item.get("key") or "").strip().lower(): list(item.get("items") or [])
             for item in (sidebar_item.get("process_lists") or [])
@@ -969,13 +1148,17 @@ def get_page_data(
                 profile_personal_duplicate_custom_keys.add(clean_key)
                 continue
             field_type = str(custom_field.get("field_type") or "text").strip().lower()
-            if field_type not in {"text", "number", "email", "phone", "date", "time", "flag", "header", "list"}:
+            if field_type == "group":
+                # Grupo (dentro da aba): so titulo dos campos agrupados, nao e um campo de dados.
+                profile_personal_group_labels[clean_key] = str(custom_field.get("label") or clean_key).strip() or clean_key
+                continue
+            if field_type not in {"text", "nome", "number", "email", "phone", "date", "time", "flag", "header", "list"}:
                 field_type = "text"
             try:
                 parsed_size = int(str(custom_field.get("size") or "").strip())
             except (TypeError, ValueError):
                 parsed_size = 30
-            if field_type in {"text", "number", "email", "phone"}:
+            if field_type in {"text", "nome", "number", "email", "phone"}:
                 field_size: int | None = max(1, min(parsed_size, 255))
             else:
                 field_size = None
@@ -998,6 +1181,12 @@ def get_page_data(
                 "is_required": is_required,
                 "list_key": list_key,
                 "button_style": str(custom_field.get("button_style") or "").strip().lower(),
+                # Campo do administrador (Contactos) mostrado em Meus dados: so leitura.
+                "readonly": bool(custom_field.get("contactos_admin")),
+                # Layout do campo (regra de linhas igual a todos os processos: docs/specs/ocupacao-da-linha-v1.md).
+                "occupation": str(custom_field.get("occupation") or "normal").strip().lower(),
+                "row_size": int(custom_field.get("row_size") or 0) if str(custom_field.get("row_size") or "0").strip().isdigit() else 0,
+                "field_group": str(custom_field.get("field_group") or "").strip().lower(),
                 "list_source_type": str(custom_field.get("list_source_type") or "manual").strip().lower() or "manual",
                 "automatic_source_process_key": str(custom_field.get("automatic_source_process_key") or "").strip().lower(),
                 "automatic_source_section_key": str(custom_field.get("automatic_source_section_key") or "").strip().lower(),
@@ -1111,6 +1300,9 @@ def get_page_data(
         append_profile_header_section_v1(clean_field_key)
 
     for header_key in profile_personal_field_header_map.values():
+        append_profile_header_section_v1(header_key)
+
+    for header_key in profile_quantity_header_keys:
         append_profile_header_section_v1(header_key)
 
     profile_personal_sections.sort(
@@ -1228,6 +1420,14 @@ def get_page_data(
     company_profile_data = _resolve_company_profile_data(
         session, selected_entity_id, permissions
     )
+    dados_empresa_config = load_dados_empresa_config_v1(session, selected_entity_id)
+    # Rotulos da propria entidade (o menu "Default" do owner nao os substitui).
+    rotulos_subprocessos = load_rotulos_v1(session, selected_entity_id)
+    company_organizational_data = (
+        get_dados_organizativos_v1(session, selected_entity_id)
+        if company_profile_data is not None
+        else {"calendario_ativo": False, "dias_de_culto": []}
+    )
 
     return {
         "entities": [
@@ -1244,6 +1444,7 @@ def get_page_data(
         "recent_users": [
             {
                 "id": row["id"],
+                "entity_user_id": row.get("entity_user_id"),
                 "full_name": row["full_name"],
                 "login_email": row["login_email"],
                 "account_status": row["account_status"],
@@ -1261,6 +1462,13 @@ def get_page_data(
         "pending_users": pending_users,
         "entity_permissions": permissions,
         "company_profile_data": company_profile_data,
+        "company_organizational_data": company_organizational_data,
+        "entity_work_days": entity_work_days_v1(session, selected_entity_id),
+        "dados_empresa_config": dados_empresa_config,
+        "dados_empresa_grupos_visiveis": grupos_visiveis_ordenados_v1(dados_empresa_config),
+        "dados_empresa_grupos_todos": grupos_ordenados_v1(dados_empresa_config),
+        "rotulos_subprocessos": rotulos_subprocessos,
+        "rotulos_subprocessos_editor": rotulos_editor_v1(list_admin_subprocess_configs(), rotulos_subprocessos),
         "current_user_can_manage_tenant_structure": bool(permissions.get("can_manage_tenant_structure", permissions.get("can_manage_all_entities", False))),
         "current_user_can_manage_all_entities": bool(permissions.get("can_manage_all_entities", False)),
         "current_entity_scope": current_entity_scope,
@@ -1286,6 +1494,8 @@ def get_page_data(
         "profile_personal_field_section_map": profile_personal_field_section_map,
         "profile_personal_sections": profile_personal_sections,
         "profile_personal_custom_field_meta": profile_personal_custom_field_meta,
+        "profile_personal_subsequent_rules": profile_personal_subsequent_rules,
+        "profile_personal_group_labels": profile_personal_group_labels,
         "menu_meu_perfil_field_options": [dict(item) for item in MENU_MEU_PERFIL_FIELD_OPTIONS],
         "menu_meu_perfil_field_labels": dict(MENU_MEU_PERFIL_FIELD_LABELS),
         "dashboard_data": get_home_dashboard_data(

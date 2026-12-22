@@ -1,14 +1,36 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from sqlalchemy import func, select
 
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
-from appgenesis.models.department import Department, DepartmentMembership
+from appgenesis.models.department import Department
+from appgenesis.models.entity_scoped import EntityDepartmentMembership
 
 DEPARTMENT_STATUS_ACTIVE = "ativo"
 DEPARTMENT_STATUS_INACTIVE = "inativo"
+
+# Campos dinamicos (cabecalho custom_departamentos) que correspondem a colunas da tabela.
+DEPARTMENT_DYNAMIC_COLUMN_FIELDS = {
+    "custom_nome_do_departamento": "label",
+    "custom_descricao": "description",
+    "custom_estado": "status",
+}
+# Opcoes do campo custom_estado (lista manual). Valor gravado = rotulo; _normalize_status ignora maiusculas.
+DEPARTMENT_STATUS_LABEL_ACTIVE = "Ativo"
+DEPARTMENT_STATUS_LABEL_INACTIVE = "Inativo"
+
+
+def _parse_dynamic_values(raw_value: Any) -> dict[str, str]:
+    try:
+        parsed = json.loads(raw_value) if raw_value else {}
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    return {str(k): str(v or "") for k, v in parsed.items() if str(k or "").strip()}
 
 
 def _entity_id_from_context(context: dict[str, Any] | None) -> int | None:
@@ -33,6 +55,17 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
         status_value = DEPARTMENT_STATUS_ACTIVE if department.is_active else DEPARTMENT_STATUS_INACTIVE
         label = str(department.name or "").strip()
         description = str(department.description or "").strip()
+        dynamic_values = _parse_dynamic_values(department.dynamic_values)
+        values = {**dynamic_values}
+        values.update({
+            "custom_nome_do_departamento": label,
+            "custom_descricao": description,
+            "custom_estado": (
+                DEPARTMENT_STATUS_LABEL_ACTIVE
+                if status_value == DEPARTMENT_STATUS_ACTIVE
+                else DEPARTMENT_STATUS_LABEL_INACTIVE
+            ),
+        })
         return {
             "key": str(department.id),
             "label": label,
@@ -40,6 +73,7 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
             "status_label": "Ativo" if status_value == DEPARTMENT_STATUS_ACTIVE else "Inativo",
             "description": description,
             "values": {
+                **values,
                 "label": label,
                 "description": description,
                 "status": status_value,
@@ -80,11 +114,24 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
         entity_id = _entity_id_from_context(context)
         if entity_id is None:
             return False, "menu_not_found", ""
-        name = str(payload.get("label") or "").strip()
+        dynamic_values = {
+            str(k): str(v or "").strip()
+            for k, v in (payload.get("dynamic_values") or {}).items()
+            if str(k or "").strip()
+        }
+        name = str(payload.get("label") or "").strip() or dynamic_values.get("custom_nome_do_departamento", "")
         if not name:
             return False, "label_required", ""
-        description = str(payload.get("description") or "").strip()
-        is_active = _normalize_status(payload.get("status")) == DEPARTMENT_STATUS_ACTIVE
+        description = str(payload.get("description") or "").strip() or dynamic_values.get("custom_descricao", "")
+        extra_values = {
+            k: v for k, v in dynamic_values.items()
+            if v and k not in DEPARTMENT_DYNAMIC_COLUMN_FIELDS
+        }
+        extra_json = json.dumps(extra_values, ensure_ascii=False) if extra_values else None
+        # Estado vem do campo custom_estado; sem valor enviado, edicao mantem o estado atual.
+        raw_status = dynamic_values.get("custom_estado") or str(payload.get("status") or "").strip()
+        has_status = bool(raw_status)
+        is_active = _normalize_status(raw_status) == DEPARTMENT_STATUS_ACTIVE
 
         duplicate_query = select(Department.id).where(
             Department.entity_id == entity_id,
@@ -106,7 +153,9 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
                 return False, "duplicate_name", ""
             department.name = name
             department.description = description or None
-            department.is_active = is_active
+            if has_status:
+                department.is_active = is_active
+            department.dynamic_values = extra_json
             session.flush()
             return True, "saved", str(department.id)
 
@@ -117,6 +166,7 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
             name=name,
             description=description or None,
             is_active=is_active,
+            dynamic_values=extra_json,
         )
         session.add(department)
         session.flush()
@@ -142,11 +192,21 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
             return False, "not_found"
         if department.is_active:
             return False, "active_department"
+        # Vínculos reais estão em entity_department_memberships (mesma FK que impede o DELETE).
         in_use = session.execute(
-            select(DepartmentMembership.id).where(DepartmentMembership.department_id == department.id).limit(1)
+            select(EntityDepartmentMembership.id).where(
+                EntityDepartmentMembership.entity_id == entity_id,
+                EntityDepartmentMembership.department_id == department.id,
+            ).limit(1)
         ).first()
         if in_use is not None:
             return False, "in_use"
+        # Funções ligadas ao departamento (entity_menu_data): não pode ficar referência órfã (D11).
+        from appgenesis.admin_subprocesses.repositories.functions_repository import functions_using_department_v1
+
+        function_names = functions_using_department_v1(session, context, department.id)
+        if function_names:
+            return False, f"in_function:{function_names[0]}"
         session.delete(department)
         session.flush()
         return True, "deleted"

@@ -169,7 +169,6 @@
           "[data-process-fields-config-editor-block]",
           "[data-additional-field-editor-block]",
           "[data-process-additional-fields-manager-v3]",
-          "form[data-process-lists-manager-v1='1']",
           "form[data-process-quantity-fields-manager-v1='1']",
           "form[data-process-subsequent-fields-manager-v1='1']",
           ".appgenesis-create-entry-block-v1",

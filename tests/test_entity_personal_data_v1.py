@@ -75,3 +75,4 @@ def test_mirror_write_changes_only_selected_entity(db):
     assert two.full_name == "Nome Dois" and two.address == "Rua B"
     assert db.get(EntityUser, (1, 1)).login_email == "novo@x.pt"
     assert db.get(EntityUser, (2, 1)).login_email == "pessoa@x.pt"
+

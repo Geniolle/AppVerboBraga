@@ -191,18 +191,34 @@ if (document.readyState === "loading") {
   // Com profile_section na URL (retorno de Gravar), revela so depois do estado da secao aplicado.
   const hasProfileSectionInUrl = new URL(window.location.href).searchParams.has("profile_section");
   if (hasProfileSectionInUrl) {
-    // Espera o estado inicial assentar (leitura) antes de revelar: o HTML do servidor pode pintar em edicao por instantes.
-    document.addEventListener("appgenesis:profile-section-restored", () => {
-      window.setTimeout(() => window.requestAnimationFrame(markReady), 1000);
-    }, { once: true });
+    // Revela no frame seguinte a secao restaurada (a visibilidade dos campos corre no mesmo tick, em
+    // 15_meu_perfil_sections.js). O primeiro evento pode disparar antes deste script: usa a marca no <html>.
+    const revealAfterRestore = () => window.setTimeout(() => window.requestAnimationFrame(markReady), 0);
+    const waitRestore = () => {
+      if (document.documentElement.dataset.profileSectionRestoredV1 === "1") {
+        revealAfterRestore();
+      } else {
+        document.addEventListener("appgenesis:profile-section-restored", revealAfterRestore, { once: true });
+        // O restauro pode correr noutro ouvinte do mesmo DOMContentLoaded, depois deste.
+        window.setTimeout(() => {
+          if (document.documentElement.dataset.profileSectionRestoredV1 === "1") {
+            revealAfterRestore();
+          }
+        }, 0);
+      }
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", waitRestore, { once: true });
+    } else {
+      waitRestore();
+    }
   } else {
     window.setTimeout(markReady, 260);
   }
   window.setTimeout(markReady, 1500);
 })();
 
-// Enquanto Dados pessoais e gravado (POST + redirect), tapa o cartao com "A gravar..."
-// para nao se ver a tela anterior durante o pedido.
+// Enquanto Dados pessoais e gravado (POST + redirect), desativa os botoes de envio (o overlay global mostra o estado).
 (function bindProfileSavingOverlayV1() {
   const cardEl = document.getElementById("perfil-pessoal-card");
   const formEl = cardEl ? cardEl.querySelector(".profile-edit-form") : null;
@@ -210,7 +226,6 @@ if (document.readyState === "loading") {
     return;
   }
   formEl.addEventListener("submit", () => {
-    cardEl.classList.add("profile-saving");
     formEl.querySelectorAll("button[type=submit]").forEach((btnEl) => {
       btnEl.disabled = true;
     });
@@ -256,6 +271,36 @@ if (document.readyState === "loading") {
     });
   }
 
+  function positionMultiDropdownPanelV3(panelEl, triggerEl) {
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = window.innerHeight;
+
+    panelEl.style.width = "max-content";
+    panelEl.style.minWidth = "0px";
+    panelEl.hidden = false;
+    const naturalWidth = panelEl.getBoundingClientRect().width;
+    const panelWidth = Math.min(Math.max(triggerRect.width, naturalWidth), viewportWidth - 16);
+
+    panelEl.style.width = `${panelWidth}px`;
+    panelEl.style.left = `${Math.max(8, Math.min(triggerRect.left, viewportWidth - panelWidth - 8))}px`;
+    panelEl.style.maxHeight = `${Math.max(120, viewportHeight - 16)}px`;
+    panelEl.hidden = false;
+
+    const naturalHeight = panelEl.scrollHeight;
+    const availableBelow = Math.max(0, viewportHeight - triggerRect.bottom - 8);
+    const availableAbove = Math.max(0, triggerRect.top - 8);
+
+    if (naturalHeight <= availableBelow || availableBelow >= availableAbove) {
+      panelEl.style.top = `${Math.min(triggerRect.bottom + 4, viewportHeight - 8)}px`;
+      panelEl.style.maxHeight = `${Math.max(120, availableBelow)}px`;
+      return;
+    }
+
+    panelEl.style.maxHeight = `${Math.max(120, availableAbove)}px`;
+    panelEl.style.top = `${Math.max(8, triggerRect.top - Math.min(naturalHeight, availableAbove) - 4)}px`;
+  }
+
   document.addEventListener("click", (event) => {
     const triggerEl = event.target.closest ? event.target.closest("[data-multi-trigger]") : null;
     if (triggerEl) {
@@ -267,10 +312,14 @@ if (document.readyState === "loading") {
       const willOpen = panelEl.hidden;
       closeAllPanels();
       if (willOpen) {
-        const rect = triggerEl.getBoundingClientRect();
-        panelEl.style.top = `${rect.bottom + 4}px`;
-        panelEl.style.left = `${rect.left}px`;
-        panelEl.style.width = `${rect.width}px`;
+        if (panelEl.classList.contains("admin-object-levels-panel-v1")) {
+          positionMultiDropdownPanelV3(panelEl, triggerEl);
+        } else {
+          const rect = triggerEl.getBoundingClientRect();
+          panelEl.style.top = `${rect.bottom + 4}px`;
+          panelEl.style.left = `${rect.left}px`;
+          panelEl.style.width = `${rect.width}px`;
+        }
       }
       panelEl.hidden = !willOpen;
       triggerEl.setAttribute("aria-expanded", String(willOpen));
@@ -281,7 +330,13 @@ if (document.readyState === "loading") {
     }
   });
 
-  window.addEventListener("scroll", closeAllPanels, true);
+  window.addEventListener("scroll", (event) => {
+    const scrollTarget = event.target;
+    if (scrollTarget instanceof Element && scrollTarget.closest(".admin-subprocess-multi-panel-v1")) {
+      return;
+    }
+    closeAllPanels();
+  }, true);
   window.addEventListener("resize", closeAllPanels);
 
   document.addEventListener("change", (event) => {

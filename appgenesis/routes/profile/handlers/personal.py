@@ -11,6 +11,12 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.exc import IntegrityError
+from appgenesis.services.process_settings.multiply_link import (
+    apply_multiply_quantity_link_v1,
+    find_duplicate_unique_row_v1,
+    multiply_quantity_blocked_message_v1,
+    multiply_unique_duplicate_message_v1,
+)
 from appgenesis.db.session import SessionLocal
 from appgenesis.domains.meu_perfil.use_cases import (
     UpdateWhatsappVerificationFailure,
@@ -22,14 +28,20 @@ from appgenesis.menu_settings import (
     get_sidebar_menu_settings,
     resolve_menu_key_alias,
 )
+from appgenesis.services.contactos_view import is_contactos_admin_item
 from appgenesis.services.page import build_users_new_url
 from appgenesis.services.session import get_current_user
 from appgenesis.services.profile_photo import (
     delete_profile_photo_file,
     save_profile_photo_upload,
 )
-from appgenesis.services.entity_scoped_sync import mirror_member_to_entity, resolve_profile_entity_id
+from appgenesis.services.entity_scoped_sync import (
+    get_or_create_profile_entity_member,
+    mirror_member_to_entity,
+    resolve_profile_entity_id,
+)
 from appgenesis.services.session import get_session_entity_id
+from appgenesis.services.process_settings.hidden_data_purge import purge_hidden_process_data
 from appgenesis.services.profile import (
     mirror_meu_perfil_custom_fields_to_member_columns,
     build_menu_process_quantity_storage_key,
@@ -37,9 +49,9 @@ from appgenesis.services.profile import (
     get_hidden_process_targets_from_rules,
     get_menu_process_quantity_repeated_field_keys,
     is_meu_perfil_builtin_duplicate_field,
-    parse_member_profile_fields,
     parse_optional_date_pt,
-    serialize_member_profile_fields,
+    read_entity_profile_fields,
+    write_entity_profile_fields,
     parse_menu_process_quantity_values,
     serialize_menu_process_quantity_values,
 )
@@ -129,6 +141,52 @@ def _collect_process_quantity_items_from_form(
     ]
 
 
+def _save_department_source_rule_v1(
+    session,
+    entity_member,
+    quantity_rule: dict,
+    submitted_form,
+    hidden_targets: set[str] | frozenset[str] = frozenset(),
+) -> None:
+    """Grupo Multiplicar com fonte Contactos: campos 3.o/4.o (disponibilidade, ligacao) editaveis pela pessoa.
+    Departamento e cargo (1.o/2.o) e os campos marcados so leitura nunca entram no save.
+    Campo oculto por Campos subsequentes (hidden_targets) mantem o valor gravado: limpar a ligacao
+    alteraria tambem a linha da outra pessoa."""
+    from appgenesis.services.department_memberships import save_department_row_preferences
+
+    repeated = [str(key or "").strip().lower() for key in quantity_rule.get("repeated_field_keys") or []]
+    readonly = set(quantity_rule.get("read_only_fields") or [])
+    if repeated and repeated[0] in hidden_targets:
+        return  # 1.o campo oculto = bloco todo oculto
+    editable = [key for key in repeated[2:4] if key and key not in readonly and key not in hidden_targets]
+    if not editable or entity_member is None:
+        return
+    rule_key = str(quantity_rule.get("key") or "").strip().lower()
+    availability_key = repeated[2] if len(repeated) > 2 and repeated[2] in editable else ""
+    link_key = repeated[3] if len(repeated) > 3 and repeated[3] in editable else ""
+    rows: list[dict] = []
+    for item in _resolve_submitted_process_quantity_items(submitted_form, rule_key):
+        membership_text = str(item.get("membership_id") or "").strip()
+        if not membership_text.isdigit():
+            continue  # linha sem id de Contactos: nunca cria nem altera outra linha
+        row: dict = {"membership_id": int(membership_text)}
+        if availability_key:
+            row["availability"] = str(item.get(availability_key) or "")
+        if link_key:
+            link_text = str(item.get(link_key) or "").strip()
+            if link_text and not link_text.isdigit():
+                continue  # ligacao tem de ser o id do membro (o nome nao e aceite)
+            row["scale_link_entity_member_id"] = int(link_text) if link_text else None
+        rows.append(row)
+    if rows:
+        save_department_row_preferences(
+            session,
+            entity_id=int(entity_member.entity_id),
+            entity_member_id=int(entity_member.id),
+            rows=rows,
+        )
+
+
 def _resolve_submitted_process_quantity_items(
     submitted_form: Any,
     rule_key: str,
@@ -198,7 +256,10 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
     redirect_profile_section = str(submitted_form.get("profile_section") or "").strip().lower()
     # APPGENESIS_KEEP_CURRENT_PROCESS_AFTER_PROFILE_SAVE_V1_END
     clean_full_name = str(submitted_form.get("full_name") or "").strip()
+    # Telefone internacional sem espacos (formato gravado): o componente envia "+351 9..".
     clean_primary_phone = str(submitted_form.get("primary_phone") or "").strip()
+    if clean_primary_phone.startswith("+"):
+        clean_primary_phone = "".join(clean_primary_phone.split())
     clean_login_email = str(submitted_form.get("login_email") or submitted_form.get("email") or "").strip().lower()
     clean_country = str(submitted_form.get("country") or "").strip()
     clean_birth_date = str(submitted_form.get("birth_date") or "").strip()
@@ -381,6 +442,12 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             if not field_key:
                 continue
             visible_field_section_map[field_key] = str(raw_row.get("header_key") or "").strip().lower()
+        # Campos do administrador (Contactos) sao so exibicao aqui: nunca gravados por Meus dados.
+        contactos_admin_keys = {
+            str(item.get("key") or "").strip().lower()
+            for item in (meu_perfil_setting or {}).get("process_additional_fields", [])
+            if is_contactos_admin_item(item)
+        }
         visible_custom_keys = [
             clean_key
             for clean_key in (
@@ -390,6 +457,7 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             if clean_key.startswith("custom_")
             and clean_key in option_keys
             and clean_key in custom_field_meta
+            and clean_key not in contactos_admin_keys
             and clean_key not in quantity_repeated_field_keys
             and str((custom_field_meta.get(clean_key) or {}).get("field_type") or "") != "header"
         ]
@@ -435,7 +503,19 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
         )
         active_custom_keys_set = set(active_custom_keys)
 
-        existing_profile_fields = parse_member_profile_fields(member.profile_custom_fields)
+        # Fonte unica: a pessoa NA entidade da sessao (entity_members). A linha global members nao e
+        # lida nem gravada para estes campos: pode ter dados (ex.: agregado) de outra entidade.
+        write_entity_member = get_or_create_profile_entity_member(
+            session, member, get_session_entity_id(request)
+        )
+        if write_entity_member is None:
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(submitted_form, profile_error="Sem entidade associada ao utilizador.",
+                    profile_tab="pessoal",
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+        existing_profile_fields = read_entity_profile_fields(write_entity_member)
         existing_custom_fields = {
             key: value
             for key, value in existing_profile_fields.items()
@@ -501,19 +581,7 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
         active_quantity_rule_keys: set[str] = set()
         for quantity_rule in quantity_rules:
             rule_key = str(quantity_rule.get("key") or "").strip().lower()
-            quantity_field_key = str(quantity_rule.get("quantity_field_key") or "").strip().lower()
-            if not rule_key or not quantity_field_key:
-                continue
-
-            if (
-                quantity_field_key in hidden_meu_perfil_targets
-                or visible_field_section_map.get(quantity_field_key) in hidden_meu_perfil_targets
-            ):
-                storage_key = build_menu_process_quantity_storage_key(MENU_MEU_PERFIL_KEY, rule_key)
-
-                if storage_key:
-                    updated_quantity_values.pop(storage_key, None)
-
+            if not rule_key:
                 continue
 
             parsed_quantity_items = _resolve_submitted_process_quantity_items(
@@ -529,32 +597,9 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             serialized_quantity_items = serialize_menu_process_quantity_values(parsed_quantity_items)
             if serialized_quantity_items:
                 updated_quantity_values[storage_key] = serialized_quantity_items
-            else:
+            elif f"process_quantity_payload__{rule_key}" in submitted_form:
+                # Bloco enviado vazio: apaga. Bloco ausente do formulario: mantem os itens.
                 updated_quantity_values.pop(storage_key, None)
-
-        # Campos origem de quantidade sao contagens: so inteiros nao negativos.
-        quantity_origin_keys = {
-            str(quantity_rule.get("quantity_field_key") or "").strip().lower()
-            for quantity_rule in quantity_rules
-        }
-        invalid_quantity_labels: list[str] = []
-        for custom_key in active_custom_keys:
-            if custom_key not in quantity_origin_keys:
-                continue
-            origin_value = str(current_meu_perfil_values.get(custom_key) or "").strip()
-            if origin_value and not (origin_value.isascii() and origin_value.isdigit()):
-                origin_label = option_labels_by_key.get(custom_key) or custom_key
-                if origin_label not in invalid_quantity_labels:
-                    invalid_quantity_labels.append(origin_label)
-        if invalid_quantity_labels:
-            return RedirectResponse(
-                url=_build_post_save_redirect_url_v6(
-                    submitted_form,
-                    profile_error=" ".join(f"{label} só aceita números inteiros não negativos." for label in invalid_quantity_labels),
-                    profile_tab="pessoal",
-                ),
-                status_code=status.HTTP_303_SEE_OTHER,
-            )
 
         if missing_required_custom_labels:
             return RedirectResponse(
@@ -565,56 +610,13 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             )
 
 
-        # Validacao: nao diminuir a quantidade enquanto os itens que deixam de existir tiverem dados gravados.
-        # O utilizador limpa esses itens, grava, e so depois diminui a quantidade.
-        for quantity_rule in quantity_rules:
-            rule_key = str(quantity_rule.get("key") or "").strip().lower()
-            quantity_field_key = str(quantity_rule.get("quantity_field_key") or "").strip().lower()
-            if not rule_key or not quantity_field_key:
-                continue
-            if (
-                quantity_field_key in hidden_meu_perfil_targets
-                or visible_field_section_map.get(quantity_field_key) in hidden_meu_perfil_targets
-            ):
-                continue
-            try:
-                new_quantity_count = int(str(current_meu_perfil_values.get(quantity_field_key) or "").strip())
-            except ValueError:
-                continue
-
-            validation_storage_key = build_menu_process_quantity_storage_key(MENU_MEU_PERFIL_KEY, rule_key)
-            stored_quantity_items = parse_menu_process_quantity_values(
-                existing_profile_fields.get(validation_storage_key)
-            )
-            blocked_item_numbers = [
-                str(item_index + 1)
-                for item_index, stored_item in enumerate(stored_quantity_items)
-                if item_index >= new_quantity_count
-                and any(str(stored_value or "").strip() for stored_value in stored_item.values())
-            ]
-            if blocked_item_numbers:
-                origin_label = option_labels_by_key.get(quantity_field_key) or quantity_field_key
-                rule_label = quantity_rule.get("label") or rule_key
-                return RedirectResponse(
-                    url=_build_post_save_redirect_url_v6(
-                        submitted_form,
-                        profile_error=(
-                            f"Antes de diminuir '{origin_label}' para {new_quantity_count}, "
-                            f"limpe os dados do(s) Item(ns) {', '.join(blocked_item_numbers)} "
-                            f"em '{rule_label}' e grave."
-                        ),
-                        profile_tab="pessoal",
-                    ),
-                    status_code=status.HTTP_303_SEE_OTHER,
-                )
-
         # APPGENESIS_MEU_PERFIL_QUANTITY_PERSISTENCE_V1_START
         # Reforco de persistencia dos Campos Quantidade do Meu perfil.
         #
         # O frontend envia:
         #   process_quantity_payload__<rule_key> = JSON array
         #
-        # O valor deve ficar em Member.profile_custom_fields com a chave:
+        # O valor fica em entity_members.profile_custom_fields (entidade da sessao) com a chave:
         #   quantity__meu_perfil__<rule_key>
         #
         # Este bloco e intencionalmente executado imediatamente antes de regravar
@@ -632,15 +634,12 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             if not storage_key:
                 continue
 
-            quantity_field_key_hidden = str(quantity_rule.get("quantity_field_key") or "").strip().lower()
-            if (
-                quantity_field_key_hidden in hidden_meu_perfil_targets
-                or visible_field_section_map.get(quantity_field_key_hidden) in hidden_meu_perfil_targets
-            ):
-                # Campo origem oculto por regra: os itens do grupo nao podem ficar guardados.
-                updated_quantity_values.pop(storage_key, None)
+            # Fonte Contactos: so grava disponibilidade e ligacao das proprias linhas (campos nao so leitura).
+            if quantity_rule.get("read_only_source"):
+                _save_department_source_rule_v1(
+                    session, write_entity_member, quantity_rule, submitted_form, hidden_meu_perfil_targets
+                )
                 continue
-
             payload_field_name = f"process_quantity_payload__{rule_key}"
             payload_was_submitted = payload_field_name in submitted_form
 
@@ -654,6 +653,12 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
                 for field_key in quantity_rule.get("repeated_field_keys", [])
                 if str(field_key or "").strip()
             }
+
+            # Bloco Multiplicar oculto por Campos Subsequentes (ex.: Tem filhos = Nao): apaga os itens,
+            # como os campos simples ocultos (conjuge).
+            if allowed_repeated_fields & hidden_meu_perfil_targets:
+                updated_quantity_values.pop(storage_key, None)
+                continue
 
             try:
                 max_quantity_items = int(str(quantity_rule.get("max_items") or "1").strip())
@@ -684,6 +689,47 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
 
                 if clean_item:
                     cleaned_quantity_items.append(clean_item)
+
+            duplicate_row = find_duplicate_unique_row_v1(cleaned_quantity_items, quantity_rule.get("unique_fields") or [])
+            if duplicate_row:
+                return RedirectResponse(
+                    url=_build_post_save_redirect_url_v6(
+                        submitted_form,
+                        profile_error=multiply_unique_duplicate_message_v1(
+                            str(quantity_rule.get("label") or rule_key),
+                            [option_labels_by_key.get(key) or key for key in quantity_rule.get("unique_fields") or []],
+                            duplicate_row,
+                        ),
+                        profile_tab="pessoal",
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
+            # Campo de quantidade: o numero manda no numero de linhas (oculto por regra = sem ligacao).
+            quantity_key = str(quantity_rule.get("quantity_field_key") or "")
+            if quantity_key in custom_field_meta and quantity_key in active_custom_keys_set:
+                stored_items = parse_menu_process_quantity_values(existing_quantity_values.get(storage_key))
+                field_name = f"custom_field__{quantity_key}"
+                old_value = existing_profile_fields.get(quantity_key)
+                cleaned_quantity_items, blocked = apply_multiply_quantity_link_v1(
+                    cleaned_quantity_items,
+                    stored_items,
+                    submitted_form.get(field_name) if field_name in submitted_form else old_value,
+                    old_value,
+                    max_quantity_items,
+                )
+                if blocked:
+                    return RedirectResponse(
+                        url=_build_post_save_redirect_url_v6(
+                            submitted_form,
+                            profile_error=multiply_quantity_blocked_message_v1(
+                                option_labels_by_key.get(quantity_key) or quantity_key,
+                                str(quantity_rule.get("label") or rule_key),
+                                len(stored_items),
+                            ),
+                            profile_tab="pessoal",
+                        ),
+                        status_code=status.HTTP_303_SEE_OTHER,
+                    )
 
             serialized_quantity_items = serialize_menu_process_quantity_values(
                 cleaned_quantity_items
@@ -726,7 +772,6 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
                 existing_profile_fields.pop(existing_key, None)
         existing_profile_fields.update(updated_custom_fields)
         existing_profile_fields.update(updated_quantity_values)
-        member.profile_custom_fields = serialize_member_profile_fields(existing_profile_fields)
         mirror_meu_perfil_custom_fields_to_member_columns(member, existing_profile_fields)
         if previous_phone != clean_primary_phone:
             member.whatsapp_verification_status = "unknown"
@@ -735,10 +780,15 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             member.whatsapp_last_wa_id = None
             member.whatsapp_last_message_id = None
 
-        # Dupla escrita (transicao): a entidade lida pelo Meus dados recebe os mesmos dados.
-        write_entity_id = resolve_profile_entity_id(session, int(member.id), get_session_entity_id(request))
-        if write_entity_id is not None:
-            mirror_member_to_entity(session, member, write_entity_id, previous_login_email, clean_login_email)
+        # Colunas basicas: dupla escrita (transicao). Campos de Meus dados: so na entidade.
+        mirror_member_to_entity(
+            session, member, int(write_entity_member.entity_id), previous_login_email, clean_login_email
+        )
+        write_entity_profile_fields(write_entity_member, existing_profile_fields)
+        # Dados que a configuracao atual nao mostra (campo removido/oculto) nao ficam gravados.
+        purge_hidden_process_data(
+            session, "meu_perfil", apply=True, member=write_entity_member, setting=meu_perfil_setting
+        )
 
         try:
             session.commit()
@@ -755,7 +805,7 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
     request.session["login_email"] = clean_login_email
     request.session["user_email"] = clean_login_email
     return RedirectResponse(
-        url=_build_post_save_redirect_url_v6(submitted_form, profile_success="Dados pessoais atualizados com sucesso.",
+        url=_build_post_save_redirect_url_v6(submitted_form, profile_success="Dados atualizados com sucesso.",
             profile_tab="pessoal",
             menu=redirect_menu,
             target=redirect_target,

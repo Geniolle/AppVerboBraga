@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import base64
 import hmac
 import hashlib
@@ -261,12 +263,12 @@ def build_password_reset_token(
     return _sign_token_payload(payload)
 
 
-def build_entity_login_choice_token(login_email: str, options: list[tuple[int, int]]) -> str:
-    """Token curto que lista (entity_id, entity_user_id) confirmados pela senha, para escolha de entidade."""
+def build_entity_login_choice_token(login_email: str, options: list[tuple[int, int, str]]) -> str:
+    """Token curto com as contas e versões de credenciais validadas no login."""
     payload = {
         "purpose": "entity_login_choice",
         "email": (login_email or "").strip().lower(),
-        "opts": [[int(eid), int(eu)] for eid, eu in options],
+        "opts": options,
         "iat": int(time.time()),
     }
     return _sign_token_payload(payload)
@@ -284,11 +286,17 @@ def parse_entity_login_choice_token(token: str) -> dict[str, Any] | None:
     options_raw = payload.get("opts")
     if not isinstance(options_raw, list) or not options_raw:
         return None
-    options: list[tuple[int, int]] = []
+    options: dict[tuple[int, int], str] = {}
     for item in options_raw:
-        if not (isinstance(item, list) and len(item) == 2 and all(isinstance(v, int) for v in item)):
+        if not (
+            isinstance(item, list)
+            and len(item) == 3
+            and isinstance(item[0], int)
+            and isinstance(item[1], int)
+            and isinstance(item[2], str)
+        ):
             return None
-        options.append((item[0], item[1]))
+        options[(item[0], item[1])] = item[2]
     return {"email": str(payload.get("email") or ""), "opts": options}
 
 
@@ -366,8 +374,8 @@ def is_password_reset_token_valid_for_user(token_payload: dict[str, Any], passwo
     return hmac.compare_digest(expected_fingerprint, received_fingerprint)
 
 
-def build_password_reset_link(request: Request, token: str) -> str:
-    base_url = settings.APP_PUBLIC_URL or str(request.base_url).rstrip("/")
+def build_password_reset_link(base_url: str, token: str) -> str:
+    base_url = (settings.APP_PUBLIC_URL or base_url).rstrip("/")
     return f"{base_url}/password/reset?token={quote(token, safe='')}"
 
 
@@ -538,15 +546,14 @@ def resolve_active_entity_by_email(
 
     return None, "Não foi possível determinar automaticamente a entidade pelo email."
 
+@memo("is_admin_user")
 def is_admin_user(session: Session, user_id: int, login_email: str) -> bool:
     from appgenesis.services.user_system import is_owner_system_v1
     clean_email = (login_email or "").strip().lower()
     if settings.ADMIN_LOGIN_EMAIL and clean_email == settings.ADMIN_LOGIN_EMAIL:
         return True
-    system_type = session.execute(
-        select(User.system_type).where(User.id == user_id)
-    ).scalar_one_or_none()
-    return is_owner_system_v1(system_type)
+    from appgenesis.services.user_system_type import user_system_type_v1
+    return is_owner_system_v1(user_system_type_v1(session, user_id))
 
 
 def verify_login_password_v1(login_email: str, raw_password: str, stored_hash: str) -> bool:

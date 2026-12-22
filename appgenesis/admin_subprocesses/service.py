@@ -1,9 +1,16 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Iterable
 
+from .rotulos import apply_rotulos_v1
 from .models import AdminSubprocessConfig, AdminSubprocessState
+
+# Coluna (chave) -> campo adicional cujo rotulo vira o cabecalho da coluna.
+_DYNAMIC_COLUMN_LABEL_FIELDS: dict[str, dict[str, str]] = {
+    "departamentos": {"label": "custom_nome_do_departamento", "status": "custom_estado"},
+}
 
 
 INACTIVE_STATUS_VALUES = {
@@ -95,7 +102,9 @@ def build_admin_subprocess_state(
     visible_sidebar_menu_keys: set[str] | list[str] | tuple[str, ...] | None = None,
     menu_process_history_map: dict[str, list[dict[str, Any]]] | None = None,
     active_entity_id: int | None = None,
+    rotulos: dict[str, Any] | None = None,
 ) -> AdminSubprocessState:
+    config = apply_rotulos_v1(config, rotulos)
     row_list = [dict(row) for row in rows]
     active_rows, inactive_rows = split_admin_subprocess_rows(row_list, config)
     edit_data = find_admin_subprocess_row(row_list, config, edit_key)
@@ -118,6 +127,20 @@ def build_admin_subprocess_state(
             menu_process_history_map=menu_process_history_map,
             active_entity_id=active_entity_id,
             current_field_values=edit_values,
+        )
+
+    # Cabecalhos de coluna lidos do rotulo do campo adicional configurado.
+    column_field_keys = _DYNAMIC_COLUMN_LABEL_FIELDS.get(config.key, {})
+    if column_field_keys and resolved_dynamic_fields:
+        field_label_by_key = {str(f.get("key") or ""): str(f.get("label") or "") for f in resolved_dynamic_fields}
+        config = replace(
+            config,
+            columns=tuple(
+                replace(column, label=field_label_by_key[column_field_keys[column.key]].upper())
+                if column.key in column_field_keys and field_label_by_key.get(column_field_keys[column.key])
+                else column
+                for column in config.columns
+            ),
         )
 
     return AdminSubprocessState(

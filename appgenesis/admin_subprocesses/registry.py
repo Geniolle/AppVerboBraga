@@ -36,15 +36,6 @@ ENTITY_FIELDS = (
 
 SIDEBAR_SECTION_FIELDS = (
     AdminFieldConfig(
-        key="label",
-        label="Nome da sessão",
-        input_name="section_label",
-        field_type="text",
-        required=True,
-        max_length=80,
-        placeholder="Informe o nome da sessão",
-    ),
-    AdminFieldConfig(
         key="status",
         label="Estado",
         input_name="section_status",
@@ -302,6 +293,9 @@ SESSOES_CONFIG = AdminSubprocessConfig(
     empty_inactive_message="Sem sessões inativas.",
     edit_url_extra_params="admin_tab=sessoes&sidebar_sections_tab=sessoes",
     create_toggle_in_active_header=True,
+    uses_dynamic_fields=True,
+    dynamic_fields_menu_key="sessoes",
+    dynamic_fields_section_header_key="custom_sessao",
 )
 
 
@@ -374,6 +368,16 @@ AUTHORIZATION_PROFILE_TECHNICAL_FIELDS = (
         multiple=True,
         default_all=True,
         object_levels=True,
+    ),
+    AdminFieldConfig(
+        key="abas_ocultas",
+        label="Ocultar",
+        input_name="auth_profile_abas_ocultas",
+        field_type="select",
+        required=False,
+        options=(),
+        depends_on_input="auth_profile_tab_origin",
+        multiple=True,
     ),
     AdminFieldConfig(
         key="visibility_scope_mode",
@@ -682,15 +686,6 @@ ADMIN_SISTEMA_CONFIG = replace(
 
 MENU_FIELDS = (
     AdminFieldConfig(
-        key="menu_label",
-        label="Nome no menu lateral",
-        input_name="menu_label",
-        field_type="text",
-        required=True,
-        max_length=100,
-        placeholder="Ex.: Assiduidade",
-    ),
-    AdminFieldConfig(
         key="menu_visibility_scope",
         label="Sistema",
         input_name="menu_visibility_scope",
@@ -781,6 +776,9 @@ MENU_CONFIG = AdminSubprocessConfig(
     return_url_field="subprocess_return_url",
     enabled=True,
     migration_status="native",
+    uses_dynamic_fields=True,
+    dynamic_fields_menu_key="sessoes",
+    dynamic_fields_section_header_key="custom_menu",
     fields=MENU_FIELDS,
     columns=(
         AdminColumnConfig(key="label", label="MENU LATERAL", source="label", css_class="admin-col-main-v1", always_visible=True),
@@ -865,11 +863,31 @@ FUNCTIONS_ADMIN_TECHNICAL_FIELDS = (
         field_type="readonly",
     ),
     AdminFieldConfig(
+        key="department_id",
+        label="Departamento",
+        input_name="functions_department_id",
+        field_type="select",
+        required=False,
+    ),
+    AdminFieldConfig(
+        key="role_id",
+        label="Cargo",
+        input_name="functions_role_id",
+        field_type="select",
+        required=False,
+    ),
+    AdminFieldConfig(
         key="authorization_profiles",
         label="Perfil de autorização",
         input_name="functions_authorization_profiles",
         field_type="profile_multi",
         required=True,
+    ),
+    AdminFieldConfig(
+        key="hidden_field_rules",
+        label="Campos ocultos",
+        input_name="functions_hidden_field_rules",
+        field_type="hidden_rules",
     ),
 )
 
@@ -888,6 +906,18 @@ _FUNCTIONS_ADMIN_COLUMNS = (
         key="system_profile",
         label="PERFIL NO SISTEMA",
         source="system_profile_label",
+        css_class="admin-col-text-v1",
+    ),
+    AdminColumnConfig(
+        key="department_id",
+        label="DEPARTAMENTO",
+        source="department_label",
+        css_class="admin-col-text-v1",
+    ),
+    AdminColumnConfig(
+        key="role_id",
+        label="CARGO",
+        source="role_label",
         css_class="admin-col-text-v1",
     ),
     AdminColumnConfig(
@@ -951,39 +981,21 @@ FUNCTIONS_ADMIN_CONFIG = AdminSubprocessConfig(
 )
 
 
-DEPARTAMENTOS_ADMIN_TECHNICAL_FIELDS = (
-    AdminFieldConfig(
-        key="label",
-        label="Nome do departamento",
-        input_name="departments_label",
-        field_type="text",
-        required=True,
-        max_length=150,
-    ),
-    AdminFieldConfig(
-        key="description",
-        label="Descrição",
-        input_name="departments_description",
-        field_type="text",
-        max_length=500,
-    ),
-    AdminFieldConfig(
-        key="status",
-        label="Estado",
-        input_name="departments_status",
-        field_type="select",
-        required=True,
-        options=(
-            ("ativo", "Ativo"),
-            ("inativo", "Inativo"),
-        ),
-    ),
-)
+# Estado e nome do departamento vem dos campos adicionais (custom_estado, custom_nome_do_departamento).
+DEPARTAMENTOS_ADMIN_TECHNICAL_FIELDS: tuple[AdminFieldConfig, ...] = ()
 
 _DEPARTAMENTOS_ADMIN_COLUMNS = tuple(
     replace(column, label="DEPARTAMENTO") if column.key == "label" else column
     for column in AUTHORIZATION_PROFILE_CONFIG.columns
     if column.key in {"label", "status"}
+)
+
+# Eliminar departamento usa o texto do departamento, não o do perfil de autorização.
+DEPARTAMENTOS_ADMIN_ACTIONS: tuple[AdminActionConfig, ...] = tuple(
+    replace(action, confirmation_message="Tem a certeza que pretende eliminar este departamento?")
+    if action.key == "delete"
+    else action
+    for action in AUTHORIZATION_PROFILE_CONFIG.actions
 )
 
 DEPARTAMENTOS_ADMIN_CONFIG = AdminSubprocessConfig(
@@ -993,6 +1005,8 @@ DEPARTAMENTOS_ADMIN_CONFIG = AdminSubprocessConfig(
     plural_label="Departamentos",
     edit_param="departments_edit_key",
     row_click_edit=True,
+    # Sem o target o servidor abre a aba Sessoes (menu=sessoes).
+    edit_url_extra_params="admin_tab=departamentos&target=departamentos-form-card",
     default_target="departamentos-card",
     edit_target="departamentos-form-card",
     create_title="Criar departamento",
@@ -1024,9 +1038,12 @@ DEPARTAMENTOS_ADMIN_CONFIG = AdminSubprocessConfig(
     enabled=True,
     migration_status="native",
     form_grid_css_class="",
+    uses_dynamic_fields=True,
+    dynamic_fields_menu_key="sessoes",
+    dynamic_fields_section_header_key="custom_departamentos",
     fields=DEPARTAMENTOS_ADMIN_TECHNICAL_FIELDS,
     columns=_DEPARTAMENTOS_ADMIN_COLUMNS,
-    actions=AUTHORIZATION_PROFILE_CONFIG.actions,
+    actions=DEPARTAMENTOS_ADMIN_ACTIONS,
     create_toggle_in_active_header=True,
     menu_scope="sessoes",
     empty_active_message="Sem departamentos ativos.",

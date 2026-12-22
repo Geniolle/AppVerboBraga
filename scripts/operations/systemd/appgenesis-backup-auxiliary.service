@@ -1,0 +1,10 @@
+[Unit]
+Description=AppGenesis - backup local do Umami e dos volumes da aplicação
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+Environment=OCI_AUX_BUCKET=appgenesis-backups
+ExecStart=/bin/bash /opt/appgenesis/app/scripts/operations/prod_aux_backup.sh

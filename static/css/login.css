@@ -359,6 +359,12 @@ h1 {
   padding-right: 44px;
 }
 
+/* Edge mostra o seu proprio botao de olho; o botao .toggle-password ja cobre isso. */
+.password-field input::-ms-reveal,
+.password-field input::-ms-clear {
+  display: none;
+}
+
 .toggle-password {
   position: absolute;
   right: 6px;

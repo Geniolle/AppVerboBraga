@@ -1,7 +1,55 @@
 // new_user/04_dynamic_process_lists.js: Processo dinamico: historico, listas, editor de linhas.
 // Scripts classicos com escopo global partilhado; carregar pela ordem de templates/new_user.html.
 
-function renderDynamicProcessHistory(menuKey, sectionKey, sectionLabel, sectionFields, recordLabels) {
+// Confirmacao de eliminar dentro da pagina (o confirm nativo e cancelado no browser integrado).
+function confirmDynamicProcessDeleteV1(message) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "appgenesis-confirm-overlay-v1";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    const dialog = document.createElement("div");
+    dialog.className = "appgenesis-confirm-dialog-v1";
+    const titleEl = document.createElement("h3");
+    titleEl.className = "appgenesis-confirm-title-v1";
+    titleEl.textContent = "Eliminar";
+    const messageEl = document.createElement("p");
+    messageEl.className = "appgenesis-confirm-message-v1";
+    messageEl.textContent = message;
+    const actionsEl = document.createElement("div");
+    actionsEl.className = "appgenesis-confirm-actions-v1";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "appgenesis-confirm-cancel-v1";
+    cancelBtn.textContent = "Cancelar";
+    const confirmBtn = document.createElement("button");
+    confirmBtn.type = "button";
+    confirmBtn.className = "appgenesis-confirm-action-v1 appgenesis-confirm-action-danger-v1";
+    confirmBtn.textContent = "Eliminar";
+    actionsEl.append(cancelBtn, confirmBtn);
+    dialog.append(titleEl, messageEl, actionsEl);
+    overlay.appendChild(dialog);
+
+    function close(result) {
+      document.removeEventListener("keydown", onKeydown);
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      resolve(result);
+    }
+    function onKeydown(event) {
+      if (event.key === "Escape") close(false);
+    }
+    cancelBtn.addEventListener("click", () => close(false));
+    confirmBtn.addEventListener("click", () => close(true));
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) close(false);
+    });
+    document.addEventListener("keydown", onKeydown);
+    document.body.appendChild(overlay);
+    confirmBtn.focus();
+  });
+}
+
+function renderDynamicProcessHistoryV3(menuKey, sectionKey, sectionLabel, sectionFields, recordLabels) {
   if (
     !dynamicProcessHistoryBlockEl ||
     !dynamicProcessHistoryTableEl ||
@@ -145,6 +193,7 @@ function renderDynamicProcessHistory(menuKey, sectionKey, sectionLabel, sectionF
         if (normalizeProcessFieldType(field.fieldType) === "date") {
           normalizedValue = normalizeDateInputValue(rawValue);
         }
+        keepSavedDepartmentOptionV1(inputEl, normalizedValue);
         inputEl.value = normalizedValue;
         inputEl.dispatchEvent(new Event("input", { bubbles: true }));
       });
@@ -167,11 +216,11 @@ function renderDynamicProcessHistory(menuKey, sectionKey, sectionLabel, sectionF
     deleteBtnEl.setAttribute("aria-label", `Eliminar ${recordLabels.singular}`);
     deleteBtnEl.innerHTML = "&#128465;";
     deleteBtnEl.disabled = !rowRecordId;
-    deleteBtnEl.addEventListener("click", () => {
+    deleteBtnEl.addEventListener("click", async () => {
       if (!rowRecordId || !dynamicProcessEditFormEl) {
         return;
       }
-      if (!window.confirm(`Deseja eliminar este ${recordLabels.singular}?`)) {
+      if (!(await confirmDynamicProcessDeleteV1(`Deseja eliminar este ${recordLabels.singular}?`))) {
         return;
       }
       if (dynamicProcessHistoryActionInputEl) {
@@ -222,9 +271,49 @@ function getDynamicProcessRecordState(row, layoutConfig) {
   return normalizeDynamicProcessRecordState(values[statusFieldKey]);
 }
 
-function splitDynamicProcessListRows(rows, layoutConfig) {
+// Condicao de uma aba de consulta: um campo sim/nao grava "1"/"0" e configura-se "Sim"/"Não".
+function matchesQueryTabValueV1(rawValue, expected) {
+  const aliases = { "1": "sim", "true": "sim", "0": "nao", "false": "nao" };
+  const norm = (value) => {
+    const text = normalizeLookupText(value || "");
+    return aliases[text] || text;
+  };
+  return norm(rawValue) === norm(expected);
+}
+
+// Aba de consulta: titulos proprios, colunas escolhidas e sem criar registos.
+function applyQueryTabLayoutV1(layoutConfig, queryTab, label, processSetting) {
+  // Badge do campo (Configuracao dos campos) tambem nas colunas da aba de consulta.
+  const processOptions = Array.isArray(processSetting && processSetting.process_field_options)
+    ? processSetting.process_field_options
+    : [];
+  const badgeRulesByKey = Object.fromEntries(processOptions
+    .filter((option) => option && Array.isArray(option.list_badge_rules) && option.list_badge_rules.length)
+    .map((option) => [String(option.key || "").trim().toLowerCase(), option.list_badge_rules]));
+  const columns = queryTab.columns.map((key) => ({
+    key, fieldKey: key, source: "field", sourceKind: "field", alwaysVisible: true,
+    badgeRules: badgeRulesByKey[key] || []
+  }));
+  return {
+    ...layoutConfig,
+    ...(columns.length ? { columns, includeRemainingFields: false, showSystemColumn: false } : {}),
+    activeTitle: `${label} ativos`,
+    inactiveTitle: `${label} inativos`,
+    emptyActiveMessage: `Sem registos em ${label}.`,
+    emptyInactiveMessage: `Sem registos inativos em ${label}.`,
+    createTitle: label,
+    noCreate: true
+  };
+}
+
+function splitDynamicProcessListRowsV2(rows, layoutConfig) {
   const normalizedRows = Array.isArray(rows) ? rows.filter((row) => row && typeof row === "object") : [];
   return normalizedRows.reduce((accumulator, row) => {
+    // Registo vencido (data passada) vai sempre para os inativos, mesmo sem coluna Estado.
+    if (row.expired) {
+      accumulator.inactive.push(row);
+      return accumulator;
+    }
     // Regra por campo (ex.: Musicas com OBSOLETA = Sim vao para os inativos), mesmo sem estado do registo.
     if (layoutConfig && layoutConfig.inactiveFieldKey) {
       const fieldValue = String((row.values && row.values[layoutConfig.inactiveFieldKey]) || "").trim().toLowerCase();
@@ -311,13 +400,29 @@ function applyDynamicProcessViewLockV1(formEl, lock) {
   });
 }
 
-function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, options) {
+// Criado por / Criado em sao do registo original: a copia comeca sem eles.
+function copyRowWithoutSystemValuesV2(row) {
+  const values = { ...(row && row.values) };
+  ((row && row.system_keys) || []).forEach((key) => delete values[key]);
+  return { ...row, values };
+}
+
+function hasEditableProcessFieldV1(formEl) {
+  // Nao usar offsetParent: grupos fechados escondem campos que continuam editaveis.
+  return Array.from(formEl.querySelectorAll("input:not([type='hidden']), select, textarea"))
+    .some((fieldEl) => !fieldEl.disabled && !fieldEl.readOnly && window.getComputedStyle(fieldEl).pointerEvents !== "none");
+}
+
+function populateDynamicProcessListFormV5(sectionFields, row, layoutConfig, options) {
   if (!dynamicProcessEditFormEl) {
     return;
   }
 
   applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, false);
-  const isViewOnly = Boolean(options && options.viewOnly);
+  // Sem "Editar" nas acoes da aba, o registo abre so em visualizacao (a copia e um registo novo).
+  const isViewOnly = Boolean(options && options.viewOnly)
+    || (!(options && options.asCopy)
+      && isListActionOffV1(layoutConfig, "editar"));
   dynamicProcessEditFormEl.classList.toggle("dynamic-process-view-only-v1", isViewOnly);
   if (dynamicProcessCardEl) {
     dynamicProcessCardEl.classList.toggle("dynamic-process-view-only-v1", isViewOnly);
@@ -325,6 +430,8 @@ function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, opti
 
   dynamicProcessEditFormEl.reset();
   const values = row && row.values && typeof row.values === "object" ? row.values : {};
+  // Valores gravados do registo: base da regra "so leitura" (applyProcessReadonlyRulesV3).
+  dynamicProcessEditFormEl.savedValuesV1 = values;
   if (dynamicProcessHistoryActionInputEl) {
     dynamicProcessHistoryActionInputEl.value = "update";
   }
@@ -366,6 +473,7 @@ function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, opti
       const normalizedValue = normalizeProcessFieldType(field && field.fieldType) === "date"
         ? normalizeDateInputValue(rawValue)
         : rawValue;
+      keepSavedDepartmentOptionV1(inputEl, normalizedValue);
       inputEl.value = normalizedValue;
       inputEl.dispatchEvent(new Event("input", { bubbles: true }));
     });
@@ -373,8 +481,20 @@ function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, opti
     dynamicProcessPopulatingV1 = false;
   }
   resetProcessRowsFieldsV1(dynamicProcessEditFormEl, values);
+  // Regras subsequentes com os valores do registo: o render correu com o formulario vazio
+  // e o preenchimento acima nao dispara o recalculo (dynamicProcessPopulatingV1).
+  const populatedMenuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
+  const recordHiddenTargets = populatedMenuKey ? getCurrentDynamicProcessHiddenTargetsV1(populatedMenuKey) : null;
+  if (recordHiddenTargets && dynamicProcessEditGridEl) {
+    applyProcessSubsequentVisibilityToFormV1(dynamicProcessEditGridEl, recordHiddenTargets);
+  }
+  applyDynamicProcessRecordMultiplyV1(values, recordHiddenTargets);
   applyConditionalProcessFieldRulesV1(dynamicProcessEditFormEl);
   applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, isViewOnly);
+  // So consulta (Exibir detalhes, sem Editar ou registo de outra pessoa): sem Guardar.
+  if (dynamicProcessSubmitBtnEl) {
+    dynamicProcessSubmitBtnEl.hidden = isViewOnly;
+  }
   // Repoe o estado de edicao do registo selecionado.
   if (dynamicProcessHistoryActionInputEl) {
     dynamicProcessHistoryActionInputEl.value = "update";
@@ -396,16 +516,30 @@ function populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, opti
     .map((bodyEl) => bodyEl.querySelector(`tr[data-record-id="${populatedRecordId}"]`))
     .find(Boolean) || null;
   placeDynamicProcessFormInRowV1(anchorRowEl, anchorRowEl ? anchorRowEl.parentElement : dynamicProcessActiveBodyEl);
+  // Registo todo bloqueado (ex.: concluido, por regra so leitura): tambem sem Guardar.
+  if (dynamicProcessSubmitBtnEl && !isViewOnly) {
+    dynamicProcessSubmitBtnEl.hidden = !hasEditableProcessFieldV1(dynamicProcessEditFormEl);
+  }
   dynamicProcessEditFormEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 // Abre o formulario de criacao logo abaixo do cabecalho da lista (topo do corpo da tabela).
-function openDynamicProcessCreateInlineV1(sectionFields, layoutConfig, bodyEl) {
+function openDynamicProcessCreateInlineV2(sectionFields, layoutConfig, bodyEl) {
   if (!dynamicProcessEditFormEl || !bodyEl) {
     return;
   }
   dynamicProcessEditFormEl.reset();
+  // Uma consulta anterior deixa o formulario bloqueado: criar comeca editavel.
+  applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, false);
+  dynamicProcessEditFormEl.classList.remove("dynamic-process-view-only-v1");
+  if (dynamicProcessCardEl) {
+    dynamicProcessCardEl.classList.remove("dynamic-process-view-only-v1");
+  }
+  if (dynamicProcessSubmitBtnEl) {
+    dynamicProcessSubmitBtnEl.hidden = false;
+  }
   resetProcessRowsFieldsV1(dynamicProcessEditFormEl, {});
+  applyDynamicProcessRecordMultiplyV1({});
   if (dynamicProcessHistoryActionInputEl) {
     dynamicProcessHistoryActionInputEl.value = "create";
   }
@@ -677,27 +811,78 @@ function applyAutoDocumentNumbersV1(formEl) {
 }
 
 // Campo com auto_fill "utilizador_logado": nome do utilizador logado, so leitura (o servidor grava o mesmo).
-function applyAutoFillLoggedUserV1(formEl) {
+function applyAutoFillLoggedUserV2(formEl) {
   const markerEl = document.getElementById("appgenesis-current-user-v1");
   const fullName = markerEl ? String(markerEl.dataset.fullName || "").trim() : "";
   const entityNumber = markerEl ? String(markerEl.dataset.entityNumber || "").trim() : "";
   const autoValues = { utilizador_logado: fullName, entidade_logada: entityNumber };
+  // Ao editar mostra o valor gravado (quem criou); o logado so entra em registo novo.
+  const isUpdate = Boolean(dynamicProcessHistoryActionInputEl && dynamicProcessHistoryActionInputEl.value === "update");
+  const savedValues = isUpdate && formEl.savedValuesV1 ? formEl.savedValuesV1 : {};
   formEl.querySelectorAll('[data-auto-fill="utilizador_logado"], [data-auto-fill="entidade_logada"]').forEach((containerEl) => {
     const inputEl = containerEl.querySelector("input");
     if (!inputEl) {
       return;
     }
-    if (containerEl.dataset.autoFillEditable === "1") {
-      // Editavel: preenche so quando vazio; o utilizador pode alterar.
-      if (!inputEl.value) {
-        inputEl.value = autoValues[containerEl.dataset.autoFill];
-      }
-      return;
-    }
-    inputEl.value = autoValues[containerEl.dataset.autoFill];
+    const savedValue = savedValues[normalizeMenuKey(containerEl.dataset.processFieldKey)];
+    inputEl.value = savedValue || autoValues[containerEl.dataset.autoFill];
     inputEl.readOnly = true;
     inputEl.tabIndex = -1;
     inputEl.classList.add("dynamic-process-auto-readonly-v1");
+  });
+}
+
+// Regra "so leitura" dos Campos subsequentes: so na edicao de um registo gravado.
+// Campo bloqueado mostra o valor gravado (repoe-o se o utilizador voltar a bloquear na mesma edicao).
+function applyProcessReadonlyRulesV3(formEl) {
+  const isUpdate = Boolean(dynamicProcessHistoryActionInputEl && dynamicProcessHistoryActionInputEl.value === "update");
+  const savedValues = isUpdate && formEl.savedValuesV1 ? formEl.savedValuesV1 : {};
+  const menuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "");
+  const processSetting = menuKey ? getSidebarMenuSetting(menuKey) : null;
+  // Acionador que o perfil nao mostra nao tem controlo no formulario: vale o gravado.
+  const currentValues = collectCurrentDynamicProcessValues(menuKey);
+  Object.keys(savedValues).forEach((fieldKey) => {
+    if (!formEl.querySelector(`[name="process_field__${fieldKey}"]`)) {
+      currentValues[fieldKey] = savedValues[fieldKey];
+    }
+  });
+  const rules = (processSetting && processSetting.process_subsequent_fields) || [];
+  const lockedTargets = getReadonlyProcessTargets(rules, savedValues, currentValues);
+  const lockIconTargets = getReadonlyProcessTargets(
+    rules.filter((rule) => rule && rule.show_lock),
+    savedValues,
+    currentValues
+  );
+  formEl.querySelectorAll("[data-process-field-key]").forEach((containerEl) => {
+    const fieldKey = normalizeMenuKey(containerEl.dataset.processFieldKey);
+    const locked = lockedTargets.has(fieldKey);
+    const wasLocked = containerEl.classList.contains("process-field-rule-locked-v1");
+    if (!locked && !wasLocked) {
+      return;
+    }
+    containerEl.classList.toggle("process-field-rule-locked-v1", locked);
+    containerEl.classList.toggle("process-field-rule-lock-icon-v1", lockIconTargets.has(fieldKey));
+    containerEl.querySelectorAll("input:not([type='hidden']), select, textarea").forEach((controlEl) => {
+      if (locked) {
+        const savedValue = String(savedValues[fieldKey] || "");
+        if (controlEl.type === "checkbox") {
+          controlEl.checked = isTruthyFlagValue(savedValue);
+        } else if (controlEl.type !== "date" && controlEl.value !== savedValue && !controlEl.closest(".dynamic-process-rows-container-v1")) {
+          controlEl.value = savedValue;
+        }
+        controlEl.readOnly = true;
+        controlEl.tabIndex = -1;
+        controlEl.setAttribute("aria-readonly", "true");
+        return;
+      }
+      // Bloqueio do perfil (Objeto) continua depois de a regra libertar o campo.
+      if (containerEl.classList.contains("process-field-object-readonly-v1")) {
+        return;
+      }
+      controlEl.readOnly = false;
+      controlEl.removeAttribute("tabindex");
+      controlEl.removeAttribute("aria-readonly");
+    });
   });
 }
 
@@ -706,6 +891,7 @@ function applyConditionalProcessFieldRulesV1(formEl) {
   if (!formEl) {
     return;
   }
+  applyProcessReadonlyRulesV3(formEl);
   const readTriggerValue = (triggerField) => {
     const triggerEl = formEl.querySelector(`[name="process_field__${triggerField}"]`);
     if (!triggerEl) {
@@ -793,7 +979,7 @@ function applyConditionalProcessFieldRulesV1(formEl) {
     containerEl._addButtonEl.style.display = !visible && previousShown ? "" : "none";
   });
   applyAutoDocumentNumbersV1(formEl);
-  applyAutoFillLoggedUserV1(formEl);
+  applyAutoFillLoggedUserV2(formEl);
 }
 
 function placeDynamicProcessFormInRowV1(anchorRowEl, bodyEl) {
@@ -857,27 +1043,11 @@ function closeDynamicProcessInlineFormV1() {
   dynamicProcessInlineHolderV1 = null;
 }
 
-function submitDynamicProcessListRecordStateV1(rowRecordId, nextState) {
+async function submitDynamicProcessListRecordDeleteV1(rowRecordId, singularLabel) {
   if (!dynamicProcessEditFormEl || !rowRecordId) {
     return;
   }
-  if (dynamicProcessHistoryActionInputEl) {
-    dynamicProcessHistoryActionInputEl.value = "toggle_status";
-  }
-  if (dynamicProcessHistoryRecordIdInputEl) {
-    dynamicProcessHistoryRecordIdInputEl.value = rowRecordId;
-  }
-  if (dynamicProcessHistoryRecordStateInputEl) {
-    dynamicProcessHistoryRecordStateInputEl.value = nextState;
-  }
-  dynamicProcessEditFormEl.submit();
-}
-
-function submitDynamicProcessListRecordDeleteV1(rowRecordId, singularLabel) {
-  if (!dynamicProcessEditFormEl || !rowRecordId) {
-    return;
-  }
-  if (!window.confirm(`Deseja eliminar este ${singularLabel}?`)) {
+  if (!(await confirmDynamicProcessDeleteV1(`Deseja eliminar este ${singularLabel}?`))) {
     return;
   }
   if (dynamicProcessHistoryActionInputEl) {
@@ -917,7 +1087,9 @@ function normalizeDynamicProcessListColumnSourceV1(rawValue) {
   return "";
 }
 
-function resolveDynamicProcessListColumnsV1(sectionFields, layoutConfig) {
+function resolveDynamicProcessListColumnsV2(sectionFields, layoutConfig) {
+  // Objeto dos perfis sem o campo de estado: a coluna esconde-se, como o campo no formulario.
+  const showStateColumn = Boolean(layoutConfig && layoutConfig.stateEnabled && !layoutConfig.stateFieldHidden);
   const availableFields = Array.isArray(sectionFields)
     ? sectionFields.filter((field) => field && normalizeMenuKey(field.key))
     : [];
@@ -936,8 +1108,9 @@ function resolveDynamicProcessListColumnsV1(sectionFields, layoutConfig) {
 
   function appendFieldColumn(fieldKey, column, defaultCssClass, defaultAlwaysVisible) {
     const normalizedFieldKey = normalizeMenuKey(fieldKey);
+    const repeatedFields = layoutConfig && layoutConfig.repeatedFields || {};
     const fieldMeta = normalizedFieldKey
-      ? availableFieldsByKey.get(normalizedFieldKey)
+      ? availableFieldsByKey.get(normalizedFieldKey) || repeatedFields[normalizedFieldKey] || null
       : null;
     if (!fieldMeta) {
       return false;
@@ -972,7 +1145,11 @@ function resolveDynamicProcessListColumnsV1(sectionFields, layoutConfig) {
         column && typeof column.alwaysVisible === "boolean"
           ? column.alwaysVisible
           : defaultAlwaysVisible
-      )
+      ),
+      // Campo repetido (Multiplicar): a celula junta os valores dos itens.
+      repeatRuleKey: fieldMeta && fieldMeta.repeatRuleKey || "",
+      // Regra de badge do campo lista: sem isto a celula perde o badge ao recriar a coluna.
+      badgeRules: Array.isArray(column && column.badgeRules) ? column.badgeRules : []
     });
     return true;
   }
@@ -1016,7 +1193,7 @@ function resolveDynamicProcessListColumnsV1(sectionFields, layoutConfig) {
       });
       return;
     }
-    if (sourceKind === "status" && layoutConfig && layoutConfig.stateEnabled) {
+    if (sourceKind === "status" && showStateColumn) {
       const columnKey = normalizeMenuKey(column.key) || "status";
       if (emittedColumnKeys.has(columnKey)) {
         return;
@@ -1062,7 +1239,7 @@ function resolveDynamicProcessListColumnsV1(sectionFields, layoutConfig) {
     hasSystemColumn = true;
   }
 
-  if (!hasStatusColumn && layoutConfig && layoutConfig.stateEnabled) {
+  if (!hasStatusColumn && showStateColumn) {
     resolvedColumns.push({
       key: "status",
       label: "Estado",
@@ -1087,22 +1264,52 @@ function resolveDynamicProcessListCellTextV1(row, column, layoutConfig) {
   if (column.sourceKind === "status") {
     return getDynamicProcessRecordState(row, layoutConfig) === "inativo" ? "Inativo" : "Ativo";
   }
+  // Sem valor proprio (o Colaborador ja traz pares "Departamento — Cargo" do servidor): juntar os itens.
+  if (column.sourceKind === "field" && column.repeatRuleKey && !String(values[normalizeMenuKey(column.fieldKey)] || "").trim()) {
+    return formatRepeatedFieldForListV1(values[column.repeatRuleKey], column) || "-";
+  }
   if (column.sourceKind === "field") {
     const rawValue = String(values[normalizeMenuKey(column.fieldKey)] || "").trim();
     const rowsText = formatProcessRowsForListV1(rawValue);
     if (rowsText !== null) {
       return rowsText || "-";
     }
-    // Datas na lista: dd/mm/aaaa (valor guardado em aaaa-mm-dd; sem conversao de fuso, e so data).
-    const isoDateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawValue);
-    if (isoDateMatch) {
-      return `${isoDateMatch[3]}/${isoDateMatch[2]}/${isoDateMatch[1]}`;
-    }
     return column.fieldType === "flag"
       ? (isTruthyFlagValue(rawValue) ? "Sim" : "Não")
-      : (rawValue || "-");
+      : (formatIsoDatePtV1(rawValue) || "-");
   }
   return "-";
+}
+
+// Valores de um campo repetido em todos os itens do bloco: unicos, pela ordem, separados por virgula.
+function formatRepeatedFieldForListV1(rawItems, column) {
+  let items = rawItems;
+  if (typeof rawItems === "string") {
+    try {
+      items = JSON.parse(rawItems || "[]");
+    } catch (error) {
+      return "";
+    }
+  }
+  if (!Array.isArray(items)) {
+    return "";
+  }
+  const seen = new Set();
+  items.forEach((item) => {
+    const rawValue = String(item && typeof item === "object" ? item[column.fieldKey] || "" : "").trim();
+    if (!rawValue) {
+      return;
+    }
+    seen.add(column.fieldType === "flag" ? (isTruthyFlagValue(rawValue) ? "Sim" : "Não") : formatIsoDatePtV1(rawValue));
+  });
+  return Array.from(seen).join(", ");
+}
+
+// Datas em exibicao: dd/mm/aaaa (guardado em aaaa-mm-dd; sem conversao de fuso, e so data).
+function formatIsoDatePtV1(value) {
+  const cleanValue = String(value || "");
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cleanValue);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : cleanValue;
 }
 
 function formatProcessRowsForListV1(rawValue) {
@@ -1151,11 +1358,50 @@ function appendDynamicProcessListCellV1(trEl, row, column, layoutConfig) {
     return;
   }
 
-  tdEl.textContent = resolveDynamicProcessListCellTextV1(row, column, layoutConfig);
+  const cellText = resolveDynamicProcessListCellTextV1(row, column, layoutConfig);
+  const badgeRule = column.sourceKind === "field"
+    ? findDynamicProcessBadgeRuleV1(column.badgeRules, cellText, row && row.values)
+    : null;
+  if (badgeRule) {
+    const badgeEl = document.createElement("span");
+    badgeEl.className = "dynamic-process-badge-v1 dynamic-process-badge-" + badgeRule.color + "-v1";
+    badgeEl.textContent = cellText;
+    tdEl.appendChild(badgeEl);
+  } else {
+    tdEl.textContent = cellText;
+  }
   trEl.appendChild(tdEl);
 }
 
-function createDynamicProcessListActionsCellV1(row, sectionFields, layoutConfig) {
+// Regra de badge do campo lista (Configuracao dos campos): primeira regra que bate com o valor mostrado.
+function findDynamicProcessBadgeRuleV1(rules, cellText, values) {
+  const value = String(cellText || "").trim();
+  if (!value || !Array.isArray(rules)) {
+    return null;
+  }
+  return rules.find((rule) => {
+    const ruleValue = String(rule && rule.value || "").trim().toLowerCase();
+    const same = value.toLowerCase() === ruleValue;
+    // Condicao opcional ("so quando o campo X = Y"), avaliada no registo. Sem condicao vale sempre.
+    const conditionKey = String(rule && rule.condition_field_key || "").trim().toLowerCase();
+    const conditionHolds = !conditionKey || (() => {
+      const rawCondition = String(values && values[conditionKey] || "").trim();
+      const expected = String(rule.condition_value || "").trim();
+      return rule.condition_field_type === "flag"
+        ? isTruthyFlagValue(rawCondition) === (expected.toLowerCase() === "sim")
+        : rawCondition.toLowerCase() === expected.toLowerCase();
+    })();
+    return rule && (rule.operator === "not_equals" ? !same : same) && conditionHolds;
+  }) || null;
+}
+
+// Acao desligada em Definicoes > Acoes da lista.
+function isListActionOffV1(layoutConfig, action) {
+  const off = layoutConfig && Array.isArray(layoutConfig.actionsOff) ? layoutConfig.actionsOff : [];
+  return off.includes(action);
+}
+
+function createDynamicProcessListActionsCellV5(row, sectionFields, layoutConfig) {
   const rowRecordId = String(row && row.record_id || "").trim();
   const actionsCellEl = document.createElement("td");
   actionsCellEl.className = "admin-col-actions-v1";
@@ -1176,7 +1422,7 @@ function createDynamicProcessListActionsCellV1(row, sectionFields, layoutConfig)
     if (!rowRecordId) {
       return;
     }
-    populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, { viewOnly: true });
+    populateDynamicProcessListFormV5(sectionFields, row, layoutConfig, { viewOnly: true });
   });
   actionsWrapEl.appendChild(viewBtnEl);
 
@@ -1191,51 +1437,42 @@ function createDynamicProcessListActionsCellV1(row, sectionFields, layoutConfig)
     if (!rowRecordId) {
       return;
     }
-    populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, { viewOnly: false });
+    populateDynamicProcessListFormV5(sectionFields, row, layoutConfig, { viewOnly: false });
   });
-  actionsWrapEl.appendChild(editBtnEl);
-
-  // Criar por copia: abre o formulario de criacao com os valores deste registo (novo registo ao guardar).
-  const copyBtnEl = document.createElement("button");
-  copyBtnEl.type = "button";
-  copyBtnEl.className = "admin-subprocess-action-btn-v1";
-  copyBtnEl.title = `Copiar ${layoutConfig.singularLabel} (criar por cópia)`;
-  copyBtnEl.setAttribute("aria-label", copyBtnEl.title);
-  copyBtnEl.innerHTML = "&#10697;";
-  copyBtnEl.disabled = !rowRecordId;
-  copyBtnEl.addEventListener("click", () => {
-    if (!rowRecordId) {
-      return;
-    }
-    populateDynamicProcessListFormV1(sectionFields, row, layoutConfig, { viewOnly: false });
-    if (dynamicProcessHistoryActionInputEl) {
-      dynamicProcessHistoryActionInputEl.value = "create";
-    }
-    if (dynamicProcessHistoryRecordIdInputEl) {
-      dynamicProcessHistoryRecordIdInputEl.value = "";
-    }
-  });
-  actionsWrapEl.appendChild(copyBtnEl);
-
-  if (layoutConfig.stateEnabled) {
-    const currentState = getDynamicProcessRecordState(row, layoutConfig);
-    const nextState = currentState === "inativo" ? "ativo" : "inativo";
-    const toggleBtnEl = document.createElement("button");
-    toggleBtnEl.type = "button";
-    toggleBtnEl.className = "admin-subprocess-action-btn-v1";
-    toggleBtnEl.title = nextState === "ativo"
-      ? `Ativar ${layoutConfig.singularLabel}`
-      : `Inativar ${layoutConfig.singularLabel}`;
-    toggleBtnEl.setAttribute("aria-label", toggleBtnEl.title);
-    toggleBtnEl.innerHTML = nextState === "ativo" ? "&#8635;" : "&#9208;";
-    toggleBtnEl.disabled = !rowRecordId;
-    toggleBtnEl.addEventListener("click", () => {
-      submitDynamicProcessListRecordStateV1(rowRecordId, nextState);
-    });
-    actionsWrapEl.appendChild(toggleBtnEl);
+  if (!isListActionOffV1(layoutConfig, "editar")) {
+    actionsWrapEl.appendChild(editBtnEl);
   }
 
-  if (getDynamicProcessRecordState(row, layoutConfig) === "inativo") {
+  // Criar por copia: abre o formulario de criacao com os valores deste registo (novo registo ao guardar).
+  if (!layoutConfig.noCreate && !isListActionOffV1(layoutConfig, "copiar")) {
+    const copyBtnEl = document.createElement("button");
+    copyBtnEl.type = "button";
+    copyBtnEl.className = "admin-subprocess-action-btn-v1";
+    copyBtnEl.title = `Copiar ${layoutConfig.singularLabel} (criar por cópia)`;
+    copyBtnEl.setAttribute("aria-label", copyBtnEl.title);
+    copyBtnEl.innerHTML = "&#10697;";
+    copyBtnEl.disabled = !rowRecordId;
+    copyBtnEl.addEventListener("click", () => {
+      if (!rowRecordId) {
+        return;
+      }
+      populateDynamicProcessListFormV5(sectionFields, copyRowWithoutSystemValuesV2(row), layoutConfig, { viewOnly: false, asCopy: true });
+      // A copia e um registo novo: nasce Ativo, mesmo que a origem esteja inativa.
+      const copyStateSelectEl = dynamicProcessEditFormEl.querySelector("[name='process_state']");
+      if (copyStateSelectEl) {
+        copyStateSelectEl.value = "ativo";
+      }
+      if (dynamicProcessHistoryActionInputEl) {
+        dynamicProcessHistoryActionInputEl.value = "create";
+      }
+      if (dynamicProcessHistoryRecordIdInputEl) {
+        dynamicProcessHistoryRecordIdInputEl.value = "";
+      }
+    });
+    actionsWrapEl.appendChild(copyBtnEl);
+  }
+
+  if (getDynamicProcessRecordState(row, layoutConfig) === "inativo" && !isListActionOffV1(layoutConfig, "eliminar")) {
     const deleteBtnEl = document.createElement("button");
     deleteBtnEl.type = "button";
     deleteBtnEl.className = "admin-subprocess-action-btn-v1 admin-subprocess-action-btn-danger-v1";
@@ -1267,7 +1504,7 @@ function renderDynamicProcessListTableCardV1(options) {
   const layoutConfig = safeOptions.layoutConfig || {};
   const title = String(safeOptions.title || "").trim();
   const emptyMessage = String(safeOptions.emptyMessage || "").trim();
-  const resolvedColumns = resolveDynamicProcessListColumnsV1(sectionFields, layoutConfig);
+  const resolvedColumns = resolveDynamicProcessListColumnsV2(sectionFields, layoutConfig);
 
   if (!cardEl || !tableEl || !headEl || !bodyEl || !emptyEl) {
     return;
@@ -1341,7 +1578,7 @@ function renderDynamicProcessListTableCardV1(options) {
     });
 
     trEl.appendChild(
-      createDynamicProcessListActionsCellV1(row, sectionFields, layoutConfig)
+      createDynamicProcessListActionsCellV5(row, sectionFields, layoutConfig)
     );
     // Clicar na linha abre a edicao do registo (botoes e campos dentro da linha mantem a sua acao).
     const rowRecordKey = String(row && row.record_id || "").trim();
@@ -1377,7 +1614,7 @@ function renderDynamicProcessListTableCardV1(options) {
         return;
       }
       // Nivel exibir (marcador da pagina): clicar na linha abre em modo visualizar.
-      populateDynamicProcessListFormV1(entry.sectionFields, entry.row, entry.layoutConfig, {
+      populateDynamicProcessListFormV5(entry.sectionFields, entry.row, entry.layoutConfig, {
         viewOnly: isMenuReadOnlyV1(),
       });
     });
@@ -1390,4 +1627,39 @@ function renderDynamicProcessListTableCardV1(options) {
   }
 
   enhanceProcessShellTables(cardEl);
+  openRequestedProcessRecordV1(bodyEl);
+}
+
+
+//###################################################################################
+// (X) ABRIR UM REGISTO PELO ENDERECO (botao "Abrir" das pendencias do Home)
+//###################################################################################
+// O pedido vale uma vez: sai do endereco para que Guardar nao volte a abrir o registo.
+function takeOpenRecordParamV1() {
+  const url = new URL(window.location.href);
+  const recordId = url.searchParams.get("open_record") || "";
+  if (recordId) {
+    url.searchParams.delete("open_record");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }
+  return recordId;
+}
+
+let pendingOpenRecordIdV1 = takeOpenRecordParamV1();
+
+function openRequestedProcessRecordV1(bodyEl) {
+  if (!pendingOpenRecordIdV1 || !bodyEl || !bodyEl.__processListRowMap) {
+    return;
+  }
+  const entry = bodyEl.__processListRowMap.get(pendingOpenRecordIdV1);
+  if (!entry) {
+    return;
+  }
+  pendingOpenRecordIdV1 = "";
+  // Depois de a lista acabar de ser montada (paginacao e menu de acoes).
+  window.setTimeout(() => {
+    populateDynamicProcessListFormV5(entry.sectionFields, entry.row, entry.layoutConfig, {
+      viewOnly: isMenuReadOnlyV1(),
+    });
+  }, 0);
 }

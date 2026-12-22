@@ -129,11 +129,111 @@
       layoutWrap: form.querySelector("[data-process-field-layout-editor]"),
       layoutFieldKey: form.querySelector("[data-process-field-layout-field-key]"),
       layoutOccupation: form.querySelector("[data-process-field-layout-occupation]"),
+      groupWrap: form.querySelector("[data-process-field-group-wrap]"),
+      groupKey: form.querySelector("[data-process-field-group-key]"),
+      listColumnWrap: form.querySelector("[data-process-field-list-column-wrap]"),
+      listColumn: form.querySelector("[data-process-field-list-column]"),
+      layoutRowSize: form.querySelector("[data-process-field-layout-row-size]"),
       layoutAutoFill: form.querySelector("[data-process-field-layout-auto-fill]"),
-      layoutAutoFillEditable: form.querySelector("[data-process-field-layout-auto-fill-editable]"),
       layoutAllowNegative: form.querySelector("[data-process-field-layout-allow-negative]"),
-      layoutKeepOrder: form.querySelector("[data-process-field-layout-keep-order]")
+      layoutUseEntityCalendar: form.querySelector("[data-process-field-layout-use-entity-calendar]"),
+      layoutKeepOrder: form.querySelector("[data-process-field-layout-keep-order]"),
+      badgeEnable: form.querySelector("[data-process-field-badge-enable]"),
+      badgeRulesWrap: form.querySelector("[data-process-field-badge-rules-wrap]"),
+      badgeRulesList: form.querySelector("[data-process-field-badge-rules-list]"),
+      badgeOperator: form.querySelector("[data-process-field-badge-operator]"),
+      badgeValue: form.querySelector("[data-process-field-badge-value]"),
+      badgeCondField: form.querySelector("[data-process-field-badge-cond-field]"),
+      badgeCondValue: form.querySelector("[data-process-field-badge-cond-value]"),
+      badgeColor: form.querySelector("[data-process-field-badge-color]"),
+      badgeAdd: form.querySelector("[data-process-field-badge-add]"),
+      badgeJson: form.querySelector("[data-process-field-badge-json]")
     };
+  }
+
+  //###################################################################################
+  // (6B) BADGE NA LISTA (campo lista): regras Condicao / Valor / Cor gravadas no campo
+  //###################################################################################
+
+  const BADGE_OPERADORES_LABEL_V1 = { equals: "Igual a", not_equals: "Diferente de" };
+  const BADGE_MAX_REGRAS_V1 = 10;
+  let badgeRegrasAtuais_v1 = [];
+
+  function lerBadgeRegrasV1(elements) {
+    return elements.badgeEnable && elements.badgeEnable.checked
+      ? badgeRegrasAtuais_v1.map(function (rule) { return Object.assign({}, rule); })
+      : [];
+  }
+
+  function renderBadgeRegrasV1(elements) {
+    elements.badgeRulesList.textContent = "";
+    badgeRegrasAtuais_v1.forEach(function (rule, index) {
+      const row = document.createElement("div");
+      row.className = "process-field-badge-rule-row-v1";
+      const badge = document.createElement("span");
+      badge.className = "dynamic-process-badge-v1 dynamic-process-badge-" + rule.color + "-v1";
+      badge.textContent = rule.value;
+      const text = document.createElement("span");
+      text.textContent = BADGE_OPERADORES_LABEL_V1[rule.operator] + " " + rule.value + ": " + rule.color
+        + (rule.condition_field_key
+          ? " · quando " + (rule.condition_field_label || rule.condition_field_key) + " = " + rule.condition_value
+          : "");
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "action-btn-secondary";
+      remove.textContent = "Remover";
+      remove.addEventListener("click", function () {
+        badgeRegrasAtuais_v1.splice(index, 1);
+        renderBadgeRegrasV1(elements);
+      });
+      row.append(badge, text, remove);
+      elements.badgeRulesList.appendChild(row);
+    });
+    elements.badgeJson.value = JSON.stringify(lerBadgeRegrasV1(elements));
+  }
+
+  function sincronizarBadgeV1(elements, ativo) {
+    elements.badgeEnable.checked = ativo;
+    elements.badgeRulesWrap.hidden = !ativo;
+    renderBadgeRegrasV1(elements);
+  }
+
+  function iniciarBadgeV1(elements) {
+    if (elements.badgeEnable.dataset.badgeV1) {
+      return;
+    }
+    elements.badgeEnable.dataset.badgeV1 = "1";
+    elements.badgeEnable.addEventListener("change", function () {
+      if (!elements.badgeEnable.checked) {
+        badgeRegrasAtuais_v1 = [];
+      }
+      sincronizarBadgeV1(elements, elements.badgeEnable.checked);
+    });
+    elements.badgeAdd.addEventListener("click", function () {
+      const value = elements.badgeValue.value.trim();
+      if (!value || badgeRegrasAtuais_v1.length >= BADGE_MAX_REGRAS_V1) {
+        return;
+      }
+      const rule = {
+        operator: elements.badgeOperator.value,
+        value: value,
+        color: elements.badgeColor.value
+      };
+      const condOption = elements.badgeCondField && elements.badgeCondField.selectedOptions[0];
+      const condValue = elements.badgeCondValue ? elements.badgeCondValue.value.trim() : "";
+      if (condOption && condOption.value && condValue) {
+        rule.condition_field_key = condOption.value;
+        rule.condition_field_label = condOption.textContent.trim();
+        rule.condition_field_type = condOption.dataset.fieldType || "";
+        rule.condition_value = condValue;
+      }
+      badgeRegrasAtuais_v1.push(rule);
+      elements.badgeValue.value = "";
+      if (elements.badgeCondValue) {
+        elements.badgeCondValue.value = "";
+      }
+      renderBadgeRegrasV1(elements);
+    });
   }
 
   //###################################################################################
@@ -150,7 +250,7 @@
 
   // Preenchimento automatico permitido por tipo de campo (Texto -> utilizador, Numero -> entidade).
   const AUTO_FILL_OPCOES_POR_TIPO_V1 = {
-    text: [{ value: "utilizador_logado", label: "Utilizador logado (Texto)" }],
+    nome: [{ value: "utilizador_logado", label: "Utilizador logado (Nome)" }],
     number: [{ value: "entidade_logada", label: "Nº da entidade logada (Número)" }]
   };
 
@@ -179,6 +279,131 @@
     });
   }
 
+  // Grupo Multiplicar: outros campos do mesmo cabecalho com Ocupacao = Multiplicar (nunca o proprio campo).
+  function sincronizarGrupoMultiplicarV2(elements, entry) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return;
+    }
+    const key = elements.layoutFieldKey.value;
+    if (entry) {
+      wrap.dataset.headerKey = String(entry.header_key || "");
+      wrap.dataset.fieldKey = key;
+    }
+    const header = wrap.dataset.headerKey || "";
+    const selected = new Set(entry && Array.isArray(entry.multiply_group_fields) ? entry.multiply_group_fields : []);
+    wrap.style.display = elements.layoutOccupation.value === "multiply" ? "" : "none";
+    const readOnlyEl = wrap.querySelector("input[type=checkbox][name='layout_multiply_read_only']");
+    if (readOnlyEl && entry) {
+      readOnlyEl.checked = Boolean(entry.multiply_read_only);
+    }
+    const readOnlyFields = new Set(entry && Array.isArray(entry.multiply_readonly_fields) ? entry.multiply_readonly_fields : []);
+    const uniqueFields = new Set(entry && Array.isArray(entry.multiply_unique_fields) ? entry.multiply_unique_fields : []);
+    wrap.querySelectorAll("[data-process-field-layout-group-option]").forEach(function (option) {
+      const checkbox = option.querySelector("input[name='layout_multiply_group_fields']");
+      const readOnlyBox = option.querySelector("input[name='layout_multiply_readonly_fields']");
+      const uniqueBox = option.querySelector("input[name='layout_multiply_unique_fields']");
+      // O proprio campo (dono do grupo) aparece sempre marcado e fixo: so se escolhe Só leitura / Chave única.
+      const proprioCampo = option.dataset.fieldKey === wrap.dataset.fieldKey;
+      const mesmoCabecalho = proprioCampo || (Boolean(header) && option.dataset.headerKey === header && option.dataset.occupation === "multiply");
+      option.style.display = mesmoCabecalho ? "" : "none";
+      checkbox.disabled = proprioCampo;
+      if (proprioCampo) {
+        checkbox.checked = true;
+      }
+      if (entry) {
+        checkbox.checked = proprioCampo || (mesmoCabecalho && selected.has(option.dataset.fieldKey));
+        readOnlyBox.checked = checkbox.checked && readOnlyFields.has(option.dataset.fieldKey);
+        if (uniqueBox) {
+          uniqueBox.checked = checkbox.checked && uniqueFields.has(option.dataset.fieldKey);
+        }
+      }
+    });
+  }
+
+  // Campo de quantidade do Multiplicar: o numero indicado nele manda no numero de linhas.
+  function campoQuantidadeMultiplicarV1(elements) {
+    return elements.layoutWrap.querySelector("[name='layout_multiply_quantity_field']");
+  }
+
+  function sincronizarQuantidadeMultiplicarV1(elements, entry) {
+    const selectEl = campoQuantidadeMultiplicarV1(elements);
+    if (!selectEl) {
+      return;
+    }
+    selectEl.closest("[data-process-field-layout-multiply-quantity]").style.display =
+      elements.layoutOccupation.value === "multiply" ? "" : "none";
+    if (entry) {
+      selectEl.value = String(entry.multiply_quantity_field || "");
+    }
+  }
+
+  // Restaura os campos marcados do grupo (sem filtrar por cabecalho: o campo ainda nao foi reselecionado).
+  function restaurarGrupoMultiplicarV1(elements, selectedKeys) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return;
+    }
+    const selected = new Set(selectedKeys || []);
+    wrap.querySelectorAll("input[name='layout_multiply_group_fields']").forEach(function (cb) {
+      cb.checked = selected.has(cb.value);
+    });
+  }
+
+  function lerGrupoMultiplicarV1(elements) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return [];
+    }
+    return Array.from(wrap.querySelectorAll("input[name='layout_multiply_group_fields']:checked")).map(function (cb) {
+      return cb.value;
+    });
+  }
+
+  // Campos do grupo marcados "Só leitura" (por campo).
+  function lerSoLeituraGrupoMultiplicarV1(elements) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return [];
+    }
+    return Array.from(wrap.querySelectorAll("input[name='layout_multiply_readonly_fields']:checked")).map(function (cb) {
+      return cb.value;
+    });
+  }
+
+  function restaurarSoLeituraGrupoMultiplicarV1(elements, keys) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return;
+    }
+    const marked = new Set(keys || []);
+    wrap.querySelectorAll("input[name='layout_multiply_readonly_fields']").forEach(function (cb) {
+      cb.checked = marked.has(cb.value);
+    });
+  }
+
+  // Campos do grupo marcados "Chave única": a combinacao nao se repete entre linhas.
+  function lerChaveUnicaGrupoMultiplicarV1(elements) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return [];
+    }
+    return Array.from(wrap.querySelectorAll("input[name='layout_multiply_unique_fields']:checked")).map(function (cb) {
+      return cb.value;
+    });
+  }
+
+  function restaurarChaveUnicaGrupoMultiplicarV1(elements, keys) {
+    const wrap = elements.layoutWrap.querySelector("[data-process-field-layout-multiply-group]");
+    if (!wrap) {
+      return;
+    }
+    const marked = new Set(keys || []);
+    wrap.querySelectorAll("input[name='layout_multiply_unique_fields']").forEach(function (cb) {
+      cb.checked = marked.has(cb.value);
+    });
+  }
+
   function sincronizarLayoutEditor_v7(elements) {
     if (!elements || !elements.layoutWrap || !elements.editorKey) {
       return;
@@ -193,24 +418,60 @@
 
     elements.layoutWrap.style.display = entry ? "" : "none";
     elements.layoutFieldKey.value = entry ? key : "";
+    // Grupo (dentro da aba): so para campos de dados.
+    if (elements.groupWrap && elements.groupKey) {
+      elements.groupWrap.style.display = entry ? "" : "none";
+      elements.groupKey.value = entry && entry.field_group ? entry.field_group : "";
+    }
+    // Exibir na lista (so processos tipo lista): colunas da lista vem da configuracao dos campos.
+    if (elements.listColumnWrap && elements.listColumn) {
+      elements.listColumnWrap.style.display = entry ? "" : "none";
+      elements.listColumn.value = entry && entry.list_column ? "1" : "0";
+    }
     reconstruirOpcoesAutoFill_v7(elements, tipo);
     mostrarPorTipo_v7(elements, tipo);
     elements.layoutOccupation.value = entry && entry.occupation ? entry.occupation : "normal";
+    elements.layoutRowSize.value = entry && entry.row_size ? String(entry.row_size) : "";
     elements.layoutAutoFill.value = entry ? entry.auto_fill || "" : "";
-    elements.layoutAutoFillEditable.checked = Boolean(entry && entry.auto_fill_editable);
     elements.layoutAllowNegative.checked = Boolean(entry && entry.allow_negative);
+    if (elements.layoutUseEntityCalendar) {
+      elements.layoutUseEntityCalendar.checked = Boolean(entry && entry.use_entity_calendar);
+    }
     elements.layoutKeepOrder.checked = Boolean(entry && entry.keep_order);
-    atualizarEditavelAutoFill_v7(elements);
+    if (elements.badgeEnable) {
+      iniciarBadgeV1(elements);
+      badgeRegrasAtuais_v1 = entry && Array.isArray(entry.list_badge_rules)
+        ? entry.list_badge_rules.map(function (rule) { return Object.assign({}, rule); })
+        : [];
+      sincronizarBadgeV1(elements, badgeRegrasAtuais_v1.length > 0);
+    }
+    if (!elements.layoutOccupation.dataset.grupoMultiplicarV1) {
+      elements.layoutOccupation.dataset.grupoMultiplicarV1 = "1";
+      elements.layoutOccupation.addEventListener("change", function () {
+        sincronizarGrupoMultiplicarV2(elements, null);
+        sincronizarQuantidadeMultiplicarV1(elements, null);
+      });
+    }
+    sincronizarGrupoMultiplicarV2(elements, entry);
+    sincronizarQuantidadeMultiplicarV1(elements, entry);
   }
 
   function capturarLayoutV7(elements) {
     return {
       key: elements.layoutFieldKey.value,
       occupation: elements.layoutOccupation.value,
+      rowSize: elements.layoutRowSize.value,
       autoFill: elements.layoutAutoFill.value,
-      autoFillEditable: elements.layoutAutoFillEditable.checked,
       allowNegative: elements.layoutAllowNegative.checked,
-      keepOrder: elements.layoutKeepOrder.checked
+      useEntityCalendar: elements.layoutUseEntityCalendar ? elements.layoutUseEntityCalendar.checked : false,
+      keepOrder: elements.layoutKeepOrder.checked,
+      fieldGroup: elements.groupKey ? elements.groupKey.value : "",
+      listColumn: elements.listColumn ? elements.listColumn.value : "",
+      listBadgeRules: lerBadgeRegrasV1(elements),
+      multiplyGroup: lerGrupoMultiplicarV1(elements),
+      multiplyReadonly: lerSoLeituraGrupoMultiplicarV1(elements),
+      multiplyUnique: lerChaveUnicaGrupoMultiplicarV1(elements),
+      multiplyQuantity: campoQuantidadeMultiplicarV1(elements) ? campoQuantidadeMultiplicarV1(elements).value : ""
     };
   }
 
@@ -224,21 +485,29 @@
     }
     elements.layoutFieldKey.value = layout.key;
     elements.layoutOccupation.value = layout.occupation;
+    elements.layoutRowSize.value = layout.rowSize || "";
     elements.layoutAutoFill.value = layout.autoFill;
-    elements.layoutAutoFillEditable.checked = layout.autoFillEditable;
     elements.layoutAllowNegative.checked = layout.allowNegative;
-    elements.layoutKeepOrder.checked = layout.keepOrder;
-  }
-
-  // "Permitir editar" so faz sentido com preenchimento automatico escolhido.
-  function atualizarEditavelAutoFill_v7(elements) {
-    const label = elements.layoutAutoFillEditable.closest("label");
-    const temAutoFill = Boolean(elements.layoutAutoFill.value);
-    if (label) {
-      label.style.display = temAutoFill ? "" : "none";
+    if (elements.layoutUseEntityCalendar) {
+      elements.layoutUseEntityCalendar.checked = Boolean(layout.useEntityCalendar);
     }
-    if (!temAutoFill) {
-      elements.layoutAutoFillEditable.checked = false;
+    elements.layoutKeepOrder.checked = layout.keepOrder;
+    if (elements.groupKey) {
+      elements.groupKey.value = layout.fieldGroup || "";
+    }
+    if (elements.listColumn) {
+      elements.listColumn.value = layout.listColumn || "0";
+    }
+    if (elements.badgeEnable) {
+      iniciarBadgeV1(elements);
+      badgeRegrasAtuais_v1 = (layout.listBadgeRules || []).map(function (rule) { return Object.assign({}, rule); });
+      sincronizarBadgeV1(elements, badgeRegrasAtuais_v1.length > 0);
+    }
+    restaurarGrupoMultiplicarV1(elements, layout.multiplyGroup || []);
+    restaurarSoLeituraGrupoMultiplicarV1(elements, layout.multiplyReadonly || []);
+    restaurarChaveUnicaGrupoMultiplicarV1(elements, layout.multiplyUnique || []);
+    if (campoQuantidadeMultiplicarV1(elements)) {
+      campoQuantidadeMultiplicarV1(elements).value = layout.multiplyQuantity || "";
     }
   }
 
@@ -837,6 +1106,15 @@
   async function enviarSalvarAjaxV7(form, manager, editorCardEl) {
     const sidebarApi = window.AppGenesisSidebarGlobalRefreshV1;
 
+    // Campos que deixam de estar visiveis perdem os dados: o administrador confirma antes.
+    const purgeApi = window.AppGenesisHiddenDataPurgeConfirmV1;
+    if (purgeApi && typeof purgeApi.confirmPurge === "function" && !(await purgeApi.confirmPurge(form, null))) {
+      if (editorCardEl) {
+        editorCardEl.hidden = false;
+      }
+      return;
+    }
+
     if (sidebarApi && typeof sidebarApi.pauseOnce === "function") {
       sidebarApi.pauseOnce();
     }
@@ -1017,9 +1295,6 @@
     form.__processFieldsConfigElementsV7 = elements;
     elements.editorKey.addEventListener("change", function () {
       sincronizarLayoutEditor_v7(elements);
-    });
-    elements.layoutAutoFill.addEventListener("change", function () {
-      atualizarEditavelAutoFill_v7(elements);
     });
 
     const originalOptions = lerOpcoesOriginais_v7(elements);

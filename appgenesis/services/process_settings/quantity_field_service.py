@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from appgenesis.services.process_settings.normalizers import (
+    menu_row_entity_id_v1,
     SIDEBAR_MENU_ADDITIONAL_FIELDS_PROTECTED_KEYS,
     _load_menu_config,
     _menu_exists,
@@ -17,6 +18,7 @@ from appgenesis.services.process_settings.normalizers import (
     _resolve_legacy_menu_alias,
     ensure_sidebar_menu_settings_defaults,
 )
+from appgenesis.services.department_memberships import READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS
 from appgenesis.services.process_settings.additional_field_service import (
     normalize_menu_process_additional_fields,
 )
@@ -50,11 +52,6 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
 
         rule_label = _normalize_sentence_case_text(
             raw_item.get("label") or raw_item.get("rule_label") or raw_item.get("name")
-        )
-        quantity_field_key = _normalize_custom_field_key(
-            raw_item.get("quantity_field_key")
-            or raw_item.get("quantityFieldKey")
-            or raw_item.get("field_key")
         )
         raw_repeated_field_keys = (
             raw_item.get("repeated_field_keys")
@@ -105,28 +102,50 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
                 rule_label or item_label, row_index
             )
 
+        # Multiplicar: sem campo origem; a quantidade e o numero de blocos (+ e -). Modos fora de Multiplicar sao ignorados.
+        mode = str(raw_item.get("mode") or "").strip().lower()
+
         if (
-            not rule_label
-            or not quantity_field_key
+            mode not in {"multiply", "multiply_unique"}
+            or not rule_label
             or not repeated_field_keys
             or rule_key in seen_rule_keys
         ):
             continue
 
         seen_rule_keys.add(rule_key)
+        # So leitura: valores vindos de Contactos (entity_department_memberships). Nunca gravados em Meus dados.
+        read_only_source = str(raw_item.get("read_only_source") or "").strip().lower()
+        if read_only_source != READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS:
+            read_only_source = ""
         normalized_fields.append(
             {
                 "key": rule_key,
                 "label": rule_label,
-                "quantity_field_key": quantity_field_key,
+                "mode": mode,
                 "repeated_field_keys": repeated_field_keys,
                 "header_key": header_key,
+                "quantity_field_key": _normalize_custom_field_key(raw_item.get("quantity_field_key")),
                 "max_items": max_items,
                 "item_label": item_label,
+                "read_only_source": read_only_source,
+                "read_only_fields": _normalize_read_only_fields(raw_item.get("read_only_fields"), repeated_field_keys),
+                "unique_fields": _normalize_read_only_fields(raw_item.get("unique_fields"), repeated_field_keys),
             }
         )
 
     return normalized_fields
+
+
+def _normalize_read_only_fields(raw_value: Any, repeated_field_keys: list[str]) -> list[str]:
+    """Campos do grupo marcados como so leitura (subconjunto de repeated_field_keys, sem repetidos)."""
+    allowed = set(repeated_field_keys)
+    result: list[str] = []
+    for raw_key in raw_value or []:
+        key = str(raw_key or "").strip().lower()
+        if key in allowed and key not in result:
+            result.append(key)
+    return result
 
 
 def update_sidebar_menu_process_quantity_fields_v1(
@@ -169,7 +188,6 @@ def update_sidebar_menu_process_quantity_fields_v1(
     for row_index, item in enumerate(normalized_fields):
         rule_key = str(item.get("key") or "").strip().lower()
         rule_label = str(item.get("label") or "").strip()
-        quantity_field_key = str(item.get("quantity_field_key") or "").strip().lower()
         repeated_field_keys = [
             str(raw_field_key or "").strip().lower()
             for raw_field_key in (item.get("repeated_field_keys") or [])
@@ -178,6 +196,7 @@ def update_sidebar_menu_process_quantity_fields_v1(
         header_key = str(item.get("header_key") or "").strip().lower()
         item_label = str(item.get("item_label") or "").strip() or "Item"
         max_items = _normalize_process_quantity_max_items_v1(item.get("max_items"))
+        rule_mode = str(item.get("mode") or "").strip().lower()
 
         if not rule_label:
             return False, f"Informe o nome da regra na linha {row_index + 1}."
@@ -189,15 +208,8 @@ def update_sidebar_menu_process_quantity_fields_v1(
             return False, f"Já existe uma regra com a chave '{rule_key}'."
         seen_rule_keys.add(rule_key)
 
-        quantity_field_meta = additional_fields_by_key.get(quantity_field_key)
-        if quantity_field_meta is None:
-            return (
-                False,
-                f"O campo origem da regra '{rule_label}' deve existir em Campos adicionais.",
-            )
-        # A quantidade e' o valor inteiro preenchido no campo origem (numero, texto ou lista com numeros).
-        if str(quantity_field_meta.get("field_type") or "").strip().lower() not in {"number", "text", "list"}:
-            return False, f"O campo origem da regra '{rule_label}' deve ser numérico, texto ou lista."
+        if rule_mode not in {"multiply", "multiply_unique"}:
+            return False, f"Modo inválido na regra '{rule_label}'."
 
         if not repeated_field_keys:
             return False, f"Selecione os campos repetidos da regra '{rule_label}'."
@@ -216,11 +228,6 @@ def update_sidebar_menu_process_quantity_fields_v1(
             )
             if repeated_field_type == "header":
                 return False, f"A regra '{rule_label}' não pode repetir cabeçalhos."
-            if repeated_field_key == quantity_field_key:
-                return (
-                    False,
-                    f"A regra '{rule_label}' não pode repetir o próprio campo de quantidade.",
-                )
             if repeated_field_key in seen_repeated_field_keys:
                 continue
             seen_repeated_field_keys.add(repeated_field_key)
@@ -236,13 +243,19 @@ def update_sidebar_menu_process_quantity_fields_v1(
             {
                 "key": rule_key,
                 "label": rule_label,
-                "quantity_field_key": quantity_field_key,
+                "mode": rule_mode,
                 "repeated_field_keys": validated_repeated_field_keys,
                 "header_key": header_key,
                 "max_items": max_items,
                 "item_label": item_label,
             }
         )
+
+    # Regras Multiplicar sao geridas pela ocupacao do campo; preserva as que nao vieram do formulario.
+    for stored_rule in menu_config.get("process_quantity_fields") or []:
+        stored_key = str(stored_rule.get("key") or "").strip().lower()
+        if str(stored_rule.get("mode") or "") in {"multiply", "multiply_unique"} and stored_key not in seen_rule_keys:
+            validated_fields.append(stored_rule)
 
     menu_config["process_quantity_fields"] = validated_fields
 
@@ -251,11 +264,12 @@ def update_sidebar_menu_process_quantity_fields_v1(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )

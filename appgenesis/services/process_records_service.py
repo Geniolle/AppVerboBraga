@@ -15,6 +15,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from appgenesis.models.process_record import ProcessRecord
+from appgenesis.services import contactos_view
+from appgenesis.services.expiry_records import expiry_field_for_menu_v1, is_expired_v1
 
 # Processos de lista cujos registos ficam na tabela process_records (partilhados por entidade).
 ENTITY_RECORD_MENU_KEYS = frozenset({"agenda", "musicas", "membresia", "app_reporte", "ensaio", "ausencias"})
@@ -62,19 +64,23 @@ def _normalize_state(raw_state: Any) -> str:
     return clean_state
 
 
-def _to_dict(row: ProcessRecord) -> dict[str, Any]:
+def _to_dict(row: ProcessRecord, expiry_field: str = "") -> dict[str, Any]:
     try:
         values = json.loads(row.values_json or "{}")
     except json.JSONDecodeError:
         values = {}
     created_at = row.created_at.isoformat() if row.created_at else ""
+    values = values if isinstance(values, dict) else {}
+    # Vencido conta como inativo sem gravar: mudar a data devolve-o aos ativos.
+    expired = is_expired_v1(values, expiry_field)
     return {
         "record_id": row.record_id,
         "created_at": created_at,
         "section_key": row.section_key or "",
-        "state": row.state or STATE_ACTIVE,
+        "state": STATE_INACTIVE if expired else row.state or STATE_ACTIVE,
+        "expired": expired,
         "created_by_user_id": row.created_by_user_id,
-        "values": values if isinstance(values, dict) else {},
+        "values": values,
     }
 
 
@@ -87,15 +93,20 @@ def list_process_records(
 ) -> list[dict[str, Any]]:
     clean_entity_id = _require_entity_id(entity_id)
     clean_menu_key = _normalize_menu_key(menu_key)
+    if contactos_view.is_contactos_view(clean_menu_key):
+        return contactos_view.list_contactos(
+            session, entity_id=clean_entity_id, state=_normalize_state(state) if state is not None else None
+        )
     statement = (
         select(ProcessRecord)
         .where(ProcessRecord.entity_id == clean_entity_id)
         .where(ProcessRecord.menu_key == clean_menu_key)
         .order_by(ProcessRecord.created_at.desc(), ProcessRecord.id.desc())
     )
-    if state is not None:
-        statement = statement.where(ProcessRecord.state == _normalize_state(state))
-    return [_to_dict(row) for row in session.execute(statement).scalars().all()]
+    wanted = _normalize_state(state) if state is not None else None
+    expiry_field = expiry_field_for_menu_v1(session, clean_menu_key)
+    records = [_to_dict(row, expiry_field) for row in session.execute(statement).scalars().all()]
+    return records if wanted is None else [record for record in records if record["state"] == wanted]
 
 
 def get_process_record(
@@ -105,8 +116,10 @@ def get_process_record(
     menu_key: Any,
     record_id: Any,
 ) -> Optional[dict[str, Any]]:
+    if contactos_view.is_contactos_view(menu_key):
+        return contactos_view.get_contacto(session, entity_id=_require_entity_id(entity_id), record_id=record_id)
     row = _find_row(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
-    return _to_dict(row) if row is not None else None
+    return _to_dict(row, expiry_field_for_menu_v1(session, _normalize_menu_key(menu_key))) if row is not None else None
 
 
 def create_process_record(
@@ -121,6 +134,8 @@ def create_process_record(
 ) -> str:
     clean_entity_id = _require_entity_id(entity_id)
     clean_menu_key = _normalize_menu_key(menu_key)
+    if contactos_view.is_contactos_view(clean_menu_key):
+        raise ValueError("Contactos e so de exibicao: as pessoas entram por conta ou convite")
     clean_values = _normalize_values(values)
     if not clean_values:
         raise ValueError("registo sem valores")
@@ -151,7 +166,16 @@ def update_process_record(
     record_id: Any,
     values: Any = None,
     state: Any = None,
+    actor_entity_member_id: Any = None,
+    can_manage_departments: bool = False,
 ) -> bool:
+    if contactos_view.is_contactos_view(menu_key):
+        return contactos_view.update_contacto(
+            session, entity_id=_require_entity_id(entity_id), record_id=record_id, values=values,
+            state=_normalize_state(state) if state is not None else None,
+            actor_entity_member_id=int(actor_entity_member_id) if actor_entity_member_id is not None else None,
+            can_manage_departments=can_manage_departments,
+        )
     row = _find_row(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
     if row is None:
         return False
@@ -163,6 +187,16 @@ def update_process_record(
     if state is not None:
         row.state = _normalize_state(state)
     row.updated_at = datetime.now(timezone.utc)
+    session.flush()
+    return True
+
+
+def delete_process_record(session: Session, *, entity_id: Any, menu_key: Any, record_id: Any) -> bool:
+    """Eliminar de vez um registo inativo. Ativos nao se eliminam."""
+    row = _find_row(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+    if row is None or _to_dict(row, expiry_field_for_menu_v1(session, row.menu_key))["state"] != STATE_INACTIVE:
+        return False
+    session.delete(row)
     session.flush()
     return True
 
@@ -186,6 +220,7 @@ __all__ = [
     "STATE_ACTIVE",
     "STATE_INACTIVE",
     "create_process_record",
+    "delete_process_record",
     "get_process_record",
     "list_process_records",
     "update_process_record",

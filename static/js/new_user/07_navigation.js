@@ -49,14 +49,16 @@ function getAdminSubprocessKeyByTargetV1(target) {
     "#auth-profile-active-card": PERFIL_AUTORIZACAO_MENU_KEY_V1,
     "#auth-profile-inactive-card": PERFIL_AUTORIZACAO_MENU_KEY_V1,
     "#funcoes-administrativas-card": "funcoes_administrativas",
-    "#suporte-card": "suporte",
     "#funcoes-administrativas-form-card": "funcoes_administrativas",
     "#funcoes-administrativas-active-card": "funcoes_administrativas",
     "#funcoes-administrativas-inactive-card": "funcoes_administrativas",
+    "#mensagens-settings-card": "mensagens",
     "#departamentos-card": "departamentos",
     "#departamentos-form-card": "departamentos",
     "#departamentos-active-card": "departamentos",
     "#departamentos-inactive-card": "departamentos",
+    "#transportes-card": "transportes",
+    "#adam-settings-card": "adam",
   };
   return targetMap[cleanTarget] || "";
 }
@@ -122,7 +124,8 @@ function normalizeSubmenuTargetAlias(targetSelector) {
     "#inactive-entities-card": "#recent-entities-card",
     "#admin-account-create-card": "#menu-subprocess-card-active",
     "#settings-menu-edit-card": "#menu-subprocess-card-active",
-    "#admin-sidebar-sections-form-card": "#admin-sidebar-sections-card"
+    "#admin-sidebar-sections-form-card": "#admin-sidebar-sections-card",
+    "#departamentos-form-card": "#departamentos-card"
   };
   return targetAliasMap[cleanTarget] || cleanTarget;
 }
@@ -147,7 +150,9 @@ function setActiveSubmenu(targetSelector, selectedLinkEl = null) {
 // prioridade "important" para vencer a regra do stylesheet.
 function setDynamicProcessEditToggleVisible(isVisible) {
   const isProfileMenu = [PERFIL_MENU_KEY_V1, MEU_PERFIL_MENU_KEY].includes(normalizeMenuKey(activeMenuKey));
-  if (isProfileMenu) {
+  // Contactos (membresia) e view de Meus dados: sem "Criar" (a pessoa entra por conta ou convite).
+  const isContactosView = normalizeMenuKey(activeMenuKey) === "membresia";
+  if (isProfileMenu || isContactosView) {
     isVisible = false;
   }
   if (!dynamicProcessEditToggleEl) {
@@ -210,6 +215,7 @@ function resetDynamicProcessCancelStateV1() {
   }
   if (dynamicProcessSubmitBtnEl) {
     dynamicProcessSubmitBtnEl.textContent = "Guardar";
+    dynamicProcessSubmitBtnEl.hidden = false;
   }
 
   const currentMenuKey = normalizeMenuKey(dynamicProcessMenuKeyInputEl && dynamicProcessMenuKeyInputEl.value);

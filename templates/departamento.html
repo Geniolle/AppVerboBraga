@@ -3,6 +3,7 @@
 {% block title %}{{ d.nome }} | Verbo Braga{% endblock %}
 
 {% block head_extra %}
+{% include "partials/umami_tracker.html" %}
 <meta name="description" content="{{ d.nome }} — {{ d.resumo }} Igreja Verbo da Vida Braga, Braga.">
 <meta name="theme-color" content="#101014">
 <link rel="canonical" href="https://verbodavidabraga.pt/departamentos/{{ d.slug }}">
@@ -50,7 +51,7 @@
         <h2>Destaques</h2>
         <div class="vb-depto-destaques__grid">
           {% for acao in d.acoes %}
-          <a href="{{ acao.url }}" target="_blank" rel="noopener" class="vb-cartao vb-depto-destaque">
+          <a href="{{ acao.url }}" target="_blank" rel="noopener" class="vb-cartao vb-depto-destaque" data-umami-event="depto-acao" data-umami-event-slug="{{ d.slug }}" data-umami-event-acao="{{ acao.texto }}">
             <span>{{ acao.texto }}</span>
             <span aria-hidden="true">→</span>
           </a>
@@ -93,10 +94,23 @@
       </div>
       {% endif %}
 
+      {% if proxima %}
+      <div class="vb-proxima">
+        <div class="vb-proxima__calendario" aria-hidden="true">
+          <span>{{ proxima.mes }}</span>
+          <strong>{{ proxima.dia }}</strong>
+        </div>
+        <div>
+          <span class="vb-proxima__rotulo">Próxima edição</span>
+          <p class="vb-proxima__texto"><time datetime="{{ proxima.iso }}">{{ proxima.texto }}</time></p>
+        </div>
+      </div>
+      {% endif %}
+
       {% if d.acoes and not d.hero %}
       <div class="vb-depto__acoes vb-depto-pagina__acoes">
         {% for acao in d.acoes %}
-        <a href="{{ acao.url }}" target="_blank" rel="noopener" class="vb-depto__btn{% if acao.principal %} vb-depto__btn--primario{% endif %}">{{ acao.texto }}</a>
+        <a href="{{ acao.url }}" target="_blank" rel="noopener" class="vb-depto__btn{% if acao.principal %} vb-depto__btn--primario{% endif %}" data-umami-event="depto-acao" data-umami-event-slug="{{ d.slug }}" data-umami-event-acao="{{ acao.texto }}">{{ acao.texto }}</a>
         {% endfor %}
       </div>
       {% endif %}

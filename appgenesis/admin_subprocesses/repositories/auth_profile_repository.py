@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import re
 import unicodedata
 from datetime import datetime, timezone
@@ -45,6 +47,7 @@ AUTH_PROFILE_MENU_ORIGIN_KEY = "__menu_origem"
 AUTH_PROFILE_TAB_ORIGIN_KEY = "__cabecalho_origem"
 AUTH_PROFILE_CONDICAO_KEY = "__condicao"
 AUTH_PROFILE_OBJETO_KEY = "__objeto"
+AUTH_PROFILE_HIDDEN_TABS_KEY = "__abas_ocultas"
 AUTH_PROFILE_AUTHORIZATION_LEVEL_KEY = "__autorizacao"
 AUTH_PROFILE_SCOPE_LABEL_KEY = "__scope_label"
 AUTH_PROFILE_STATUS_KEY = "__estado"
@@ -55,6 +58,32 @@ AUTH_PROFILE_ENTITY_NUMBER_KEY = "__numero_entidade"
 # que ainda as tenha deve ser limpo ao ser regravado (ver save_row).
 AUTH_PROFILE_LEGACY_ENTITY_SCOPE_MODE_KEY = "__entity_scope_mode"
 AUTH_PROFILE_LEGACY_ENTITY_SCOPE_LABEL_KEY = "__entity_scope_label"
+
+
+def normalize_auth_profile_object_tokens_v1(raw: Any) -> str:
+    """Remove legacy per-record suffixes; retain only edit and view-only levels."""
+    clean_raw = str(raw or "").strip().lower()
+    if clean_raw.startswith("v2:"):
+        clean_raw = clean_raw[3:]
+    tokens: list[str] = []
+    positions: dict[str, int] = {}
+    for raw_token in clean_raw.split(","):
+        token = raw_token.strip()
+        if not token:
+            continue
+        if token.endswith((":c", ":p")):
+            token = token[:-2]
+        base = token[:-2] if token.endswith(":v") else token
+        if not base:
+            continue
+        previous = positions.get(base)
+        if previous is not None:
+            if tokens[previous].endswith(":v") and not token.endswith(":v"):
+                tokens[previous] = base
+            continue
+        positions[base] = len(tokens)
+        tokens.append(token)
+    return ",".join(tokens)
 
 
 def _normalize_status(raw_value: Any) -> str:
@@ -457,7 +486,8 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
                     "tab_origin": str(values.get(AUTH_PROFILE_TAB_ORIGIN_KEY) or "").strip(),
                     "authorization_level": serialize_actions(normalize_actions(values.get(AUTH_PROFILE_AUTHORIZATION_LEVEL_KEY))),
                     "condicao": str(values.get(AUTH_PROFILE_CONDICAO_KEY) or "todos_registos").strip(),
-                    "objeto": str(values.get(AUTH_PROFILE_OBJETO_KEY) or "").strip(),
+                    "objeto": normalize_auth_profile_object_tokens_v1(values.get(AUTH_PROFILE_OBJETO_KEY)),
+                    "abas_ocultas": str(values.get(AUTH_PROFILE_HIDDEN_TABS_KEY) or "").strip(),
                     "visibility_scope_label": scope_label or _scope_label(scope_mode),
                     "status": status_value,
                     "status_label": _status_label(status_value),
@@ -469,6 +499,7 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
 
         return rows
 
+    @memo("auth_profile_rows")
     def list_rows(self, session: Any, context: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         # Menus lidos uma vez (corre em cada pedido via filtro de acesso; cada leitura e cara).
         menu_settings = get_sidebar_menu_settings(session)
@@ -600,7 +631,8 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
             if str(row.get("key") or "").strip()
             and _row_matches_entity_context_v1(row, context=entity_scoped_context)
         }
-        generated_key = selected_menu_key or build_auth_profile_key(label, fallback=requested_edit_key)
+        # Editar nao muda a chave: as funcoes apontam para ela.
+        generated_key = selected_menu_key or requested_edit_key or build_auth_profile_key(label)
 
         if requested_edit_key:
             target_index = record_index_by_key.get(requested_edit_key)
@@ -689,11 +721,16 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
             target_values[AUTH_PROFILE_TAB_ORIGIN_KEY] = tab_origin
         else:
             target_values.pop(AUTH_PROFILE_TAB_ORIGIN_KEY, None)
-        objeto = str(payload.get("objeto") or "").strip().lower()
+        objeto = normalize_auth_profile_object_tokens_v1(payload.get("objeto"))
         if objeto:
             target_values[AUTH_PROFILE_OBJETO_KEY] = objeto
         else:
             target_values.pop(AUTH_PROFILE_OBJETO_KEY, None)
+        hidden_tabs = str(payload.get("abas_ocultas") or "").strip().lower()
+        if hidden_tabs:
+            target_values[AUTH_PROFILE_HIDDEN_TABS_KEY] = hidden_tabs
+        else:
+            target_values.pop(AUTH_PROFILE_HIDDEN_TABS_KEY, None)
         condicao = str(payload.get("condicao") or "").strip().lower()
         if condicao in ("todos_registos", "registo_utilizador"):
             target_values[AUTH_PROFILE_CONDICAO_KEY] = condicao

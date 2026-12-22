@@ -7,6 +7,7 @@ from fastapi import (
 )
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
+from appgenesis.services.transport_requests import track_config_transport_v1
 from appgenesis.admin_subprocesses.registry import get_admin_subprocess_config
 from appgenesis.admin_subprocesses.repositories.functions_repository import actor_manages_only_member_functions_v1
 from appgenesis.db.session import SessionLocal
@@ -33,6 +34,8 @@ from appgenesis.routes.profile.handlers.profile_common import (
 
 _FUNCTIONS_FALLBACK_URL = "/users/new?menu=administrativo&admin_tab=funcoes_administrativas&target=funcoes-administrativas-card#funcoes-administrativas-card"
 _FUNCTIONS_ERROR_MESSAGES = {
+    "department_required_for_all_roles": "Selecione um departamento para incluir todos os cargos.",
+    "invalid_organization": "Escolha um departamento e um cargo ativos da entidade ou deixe os campos em branco.",
     "label_required": "Nome da função é obrigatório.",
     "not_found": "Função não encontrada.",
     "active_function": "Só é possível eliminar funções inativas.",
@@ -120,6 +123,12 @@ async def save_authorization_function(request: Request) -> RedirectResponse:
                 ),
                 "status": str(submitted_form.get("functions_status") or "").strip(),
                 "authorization_profiles": submitted_form.getlist("functions_authorization_profiles"),
+                **{
+                    key: submitted_form[f"functions_{key}"]
+                    for key in ("department_id", "role_id")
+                    if f"functions_{key}" in submitted_form
+                },
+                "hidden_field_rules": submitted_form.get("functions_hidden_field_rules") or "[]",
             },
             context={
                 "entity_id": get_session_entity_id(request),
@@ -186,6 +195,13 @@ _DEPARTMENTS_ERROR_MESSAGES = {
 }
 
 
+def _departments_delete_message_v1(reason: str) -> str:
+    """Mensagem de erro ao eliminar departamento; a função ligada aparece pelo nome (D11)."""
+    if reason.startswith("in_function:"):
+        return f"O departamento está associado à função {reason.split(':', 1)[1]}."
+    return _DEPARTMENTS_ERROR_MESSAGES.get(reason, "Não foi possível eliminar o departamento.")
+
+
 def _departments_redirect(return_url: str, extra: dict[str, Any]) -> RedirectResponse:
     safe_url = _sanitize_users_new_return_url_post_save_v6(return_url, extra)
     return RedirectResponse(url=safe_url or _DEPARTMENTS_FALLBACK_URL, status_code=status.HTTP_303_SEE_OTHER)
@@ -205,6 +221,7 @@ def _departments_actor_allowed(request: Request, session: Session) -> dict[str, 
 
 
 @router.post("/users/departments/save")
+@track_config_transport_v1
 async def save_department(request: Request) -> RedirectResponse:
     from appgenesis.admin_subprocesses.repositories.departments_repository import DepartmentsAdminRepository
 
@@ -212,6 +229,11 @@ async def save_department(request: Request) -> RedirectResponse:
     mode = str(submitted_form.get("departments_mode") or "create").strip().lower()
     edit_key = str(submitted_form.get("original_departments_key") or "").strip() if mode == "edit" else ""
     return_url = str(submitted_form.get("departments_return_url") or "").strip()
+    dynamic_values = {
+        str(_name)[len("process_field__"):]: str(_value or "").strip()
+        for _name, _value in submitted_form.multi_items()
+        if str(_name or "").startswith("process_field__")
+    }
 
     with SessionLocal() as session:
         current_user = _departments_actor_allowed(request, session)
@@ -224,6 +246,7 @@ async def save_department(request: Request) -> RedirectResponse:
                 "label": str(submitted_form.get("departments_label") or "").strip(),
                 "description": str(submitted_form.get("departments_description") or "").strip(),
                 "status": str(submitted_form.get("departments_status") or "").strip(),
+                "dynamic_values": dynamic_values,
             },
             context={"entity_id": get_session_entity_id(request)},
             edit_key=edit_key,
@@ -240,11 +263,13 @@ async def save_department(request: Request) -> RedirectResponse:
 
 
 @router.post("/users/departments/delete")
+@track_config_transport_v1
 async def delete_department(request: Request) -> RedirectResponse:
     from appgenesis.admin_subprocesses.repositories.departments_repository import DepartmentsAdminRepository
 
     submitted_form = await request.form()
-    key = str(submitted_form.get("departments_key") or "").strip()
+    # Formulario de eliminar envia section_key (chave do departamento); departments_key e aceite tambem.
+    key = str(submitted_form.get("departments_key") or submitted_form.get("section_key") or "").strip()
     return_url = str(submitted_form.get("departments_return_url") or "").strip()
 
     with SessionLocal() as session:
@@ -256,7 +281,7 @@ async def delete_department(request: Request) -> RedirectResponse:
         if not ok:
             return _departments_redirect(
                 return_url,
-                {"profile_error": _DEPARTMENTS_ERROR_MESSAGES.get(reason, "Não foi possível eliminar o departamento.")},
+                {"profile_error": _departments_delete_message_v1(reason)},
             )
         session.commit()
 

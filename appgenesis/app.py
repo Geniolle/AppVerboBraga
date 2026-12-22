@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import os
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
@@ -10,9 +9,11 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
-from appgenesis.config.settings import settings
+from appgenesis.config.settings import is_production, settings
 
 logger = logging.getLogger(__name__)
+from appgenesis.domains.adam import similarity as adam_similarity
+from appgenesis.routes.adam import router as adam_router
 from appgenesis.routes.auth import router as auth_router
 from appgenesis.routes.empresa import router as empresa_router
 from appgenesis.routes.attendance import api_router as attendance_api_router
@@ -20,28 +21,52 @@ from appgenesis.routes.attendance import router as attendance_router
 from appgenesis.routes.support import router as support_router
 from appgenesis.routes.entities import router as entity_router
 from appgenesis.routes.landing import router as landing_router
+from appgenesis.routes.messages import router as messages_router
 from appgenesis.routes.profile import router as profile_router
 from appgenesis.routes.users import router as user_router
 from appgenesis.routes.webhooks import router as webhook_router
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="AppGenesis User Admin")
+    production = is_production()
+    app = FastAPI(
+        title="AppGenesis User Admin",
+        openapi_url=None if production else "/openapi.json",
+    )
     app.mount("/static", StaticFiles(directory=str(settings.STATIC_DIR)), name="static")
-    is_production = os.getenv("PRODUCTION", "").lower() in ("true", "1", "yes")
 
     from starlette.middleware.base import BaseHTTPMiddleware
 
     from appgenesis.services.access_write_guard import access_write_guard_middleware
+    from appgenesis.services.csrf import csrf_middleware
 
+    from appgenesis.services.process_settings.normalizers import (
+        _MENU_REQUEST_ENTITY_ID_V1,
+        set_menu_request_entity_id_v1,
+    )
+    from appgenesis.services.session import get_session_entity_id
+
+    # ###################################################################################
+    # (1) ENTIDADE ATIVA PARA LER/GRAVAR A LINHA CERTA DE sidebar_menu_settings
+    # ###################################################################################
+    async def menu_request_entity_middleware(request, call_next):
+        token = set_menu_request_entity_id_v1(get_session_entity_id(request))
+        try:
+            return await call_next(request)
+        finally:
+            _MENU_REQUEST_ENTITY_ID_V1.reset(token)
+
+    # Adicionado primeiro = mais interno: corre dentro do SessionMiddleware (precisa de request.session).
+    app.add_middleware(BaseHTTPMiddleware, dispatch=menu_request_entity_middleware)
     app.add_middleware(BaseHTTPMiddleware, dispatch=access_write_guard_middleware)
 
     app.add_middleware(
         SessionMiddleware,
         secret_key=settings.APP_SECRET_KEY,
         same_site="lax",
-        https_only=is_production,
+        https_only=production,
     )
+    app.add_middleware(BaseHTTPMiddleware, dispatch=csrf_middleware)
 
     @app.get("/health")
     async def health_check():
@@ -63,6 +88,9 @@ def create_app() -> FastAPI:
                 detail="Service unavailable"
             )
 
+    app.include_router(adam_router)
+    adam_similarity.start()
+    app.include_router(messages_router)
     app.include_router(landing_router)
     app.include_router(auth_router)
     app.include_router(profile_router)

@@ -175,3 +175,47 @@ def test_stage3_process_menu_config_builder_finds_at_least_one_dynamic_process()
         assert not _browser_console_errors_v1(driver), _browser_console_errors_v1(driver)
     finally:
         driver.quit()
+
+
+def test_stage3_additional_field_copy_preserves_header_and_exposes_header_choices() -> None:
+    driver = _build_driver_v1()
+    wait = WebDriverWait(driver, 30)
+
+    try:
+        _login_admin_v1(driver, wait)
+        driver.get(
+            "http://127.0.0.1:8000/users/new?menu=sessoes&admin_tab=contas"
+            "&settings_action=edit&target=settings-menu-edit-card"
+            "&settings_edit_key=calendario&settings_tab=campos-adicionais"
+            "#settings-menu-edit-card"
+        )
+        wait.until(lambda drv: drv.execute_script("return document.readyState") == "complete")
+        wait.until(
+            lambda drv: drv.find_elements(
+                By.CSS_SELECTOR, "#process-additional-fields-created-table tbody tr"
+            )
+        )
+
+        rows = driver.find_elements(
+            By.CSS_SELECTOR, "#process-additional-fields-created-table tbody tr"
+        )
+        source_row = next(row for row in rows if "Data início" in row.text)
+        copy_action = source_row.find_element(
+            By.CSS_SELECTOR, '[data-configurable-action="copy"]'
+        )
+        assert copy_action.get_attribute("aria-label") == "Copiar campo"
+        driver.execute_script("arguments[0].click();", copy_action)
+
+        label_input = wait.until(
+            lambda drv: drv.find_element(By.CSS_SELECTOR, "[data-additional-field-editor-label]")
+        )
+        wait.until(lambda _drv: label_input.get_attribute("value") == "Data início")
+        header_select = driver.find_element(
+            By.CSS_SELECTOR, "[data-additional-field-editor-header-key]"
+        )
+        options = [option.text for option in header_select.find_elements(By.TAG_NAME, "option")]
+        assert "Evento" in options
+        assert driver.execute_script("return arguments[0].value;", header_select) == "custom_evento"
+        assert not _browser_console_errors_v1(driver), _browser_console_errors_v1(driver)
+    finally:
+        driver.quit()

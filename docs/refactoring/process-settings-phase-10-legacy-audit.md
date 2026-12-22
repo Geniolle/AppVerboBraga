@@ -1,5 +1,7 @@
 # Fase 10 — Auditoria final de legado: abas de configuração dos processos
 
+> **Nota (2026-12-09):** documento histórico. A aba Listas do editor de processo e os ficheiros citados aqui (`process_lists_manager_v1.js`, o seu CSS e os testes `test_process_lists_manager_v1.py`, `test_process_lists_reusable_create.py`, `test_configurable_items_pagination_scenarios_v1.py`) foram removidos (#674, #759, #760, #761).
+
 Documento isolado de auditoria. **Nenhum código executável foi alterado ou removido para o
 produzir** — apenas leitura (`Read`/`Grep`/`Glob`/`git log`/`git show`) e execução de testes já
 existentes. Esta fase cataloga o que resta de wrapper/alias/reexport/compatibilidade/chamada

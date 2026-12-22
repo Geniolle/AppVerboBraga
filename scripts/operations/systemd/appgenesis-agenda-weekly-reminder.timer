@@ -1,0 +1,10 @@
+[Unit]
+Description=AppGenesis - verifica o resumo semanal por horário configurado na entidade
+
+[Timer]
+OnCalendar=*-*-* *:*:00 UTC
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

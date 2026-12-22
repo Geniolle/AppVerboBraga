@@ -1,6 +1,6 @@
 """Filtro de acesso por funcao administrativa (menus e acoes). Sempre ligado, para todos.
 
-Cadeia: funcoes atribuidas ao utilizador na ficha (mais as automaticas, ex.: Dados Basicos) ->
+Cadeia: funcoes atribuidas ao utilizador na ficha, por vinculo ou de base ->
 perfis de autorizacao dessas funcoes -> menus (menu de origem) e acoes desses perfis.
 
 Nao ha variavel de ambiente nem excecao (incluindo o Owner) que desligue o filtro. Quem precisa
@@ -10,6 +10,9 @@ Sem funcao/perfil, nao ha menus (nem Home).
 """
 
 from __future__ import annotations
+
+from appgenesis.services.request_cache import memo
+from appgenesis.services.user_system_type import user_system_type_v1
 
 from typing import Any
 
@@ -21,6 +24,9 @@ from appgenesis.admin_subprocesses.repositories.auth_profile_repository import (
 )
 from appgenesis.admin_subprocesses.repositories.functions_repository import (
     ALL_PROFILES_VALUE,
+    ALL_DEPARTMENTS_VALUE,
+    ALL_ROLES_VALUE,
+    active_role_values,
     FunctionsAdminRepository,
 )
 from appgenesis.models import Entity, User
@@ -45,19 +51,81 @@ def functions_for_user_v1(
     *,
     user_id: int | None,
     user_system_type: str,
+    membership_pairs: frozenset[tuple[str, str]] = frozenset(),
 ) -> list[dict[str, Any]]:
-    """Funcoes ativas que se aplicam ao utilizador.
-
-    So valem as funcoes atribuidas ao utilizador na ficha (Administrativo > Utilizador >
-    Funcoes administrativas) e as funcoes automaticas (base, ex.: Dados Basicos), que valem
-    sempre. O Perfil no sistema ja nao atribui funcoes (user_system_type mantem-se na assinatura).
-    """
+    """União de funções base, manuais e por vínculo, sem persistir acessos derivados."""
     active = [row for row in functions if row.get("status") == "ativo"]
     base = [row for row in active if row.get("base")]
     if user_id is None:
         return base
-    assigned = [row for row in active if not row.get("base") and int(user_id) in (row.get("user_ids") or [])]
-    return base + assigned
+    return base + [
+        row for row in active if not row.get("base") and (
+            int(user_id) in (row.get("user_ids") or [])
+            or (not row.get("inherited") and not row.get("all_menus")
+                and row.get("system_profile") == "default"
+                and ALL_PROFILES_VALUE not in (row.get("authorization_profiles") or [])
+                and (row.get("department_id"), row.get("role_id")) in membership_pairs)
+        )
+    ]
+
+
+@memo("membership_pairs")
+def _membership_pairs(session: Any, entity_id: int, user_id: int) -> frozenset[tuple[str, str]]:
+    from appgenesis.models.department import Department
+    from appgenesis.models.entity_scoped import EntityDepartmentMembership as Link, EntityMember
+    from appgenesis.services.contactos_view import STATE_STORAGE_KEY
+
+    rows = session.execute(
+        select(Link.department_id, Link.role_name, EntityMember.profile_custom_fields)
+        .select_from(Link)
+        .join(Entity, Entity.id == Link.entity_id)
+        .join(Department, (Department.entity_id == Link.entity_id) & (Department.id == Link.department_id))
+        .join(EntityMember, (EntityMember.entity_id == Link.entity_id) & (EntityMember.id == Link.entity_member_id))
+        .join(User, User.member_id == EntityMember.legacy_member_id)
+        .where(Link.entity_id == entity_id, User.id == user_id, User.account_status == "active",
+               EntityMember.deleted_at.is_(None),
+               Link.is_active.is_(True), Department.is_active.is_(True))
+    ).all()
+    if not rows:
+        return frozenset()
+    roles = active_role_values(session, entity_id)
+    pairs = set()
+    for department, role, fields in rows:
+        if (fields or {}).get(STATE_STORAGE_KEY) == "inativo" or not role:
+            continue
+        matches = [key for key, names in roles.items() if role in names]
+        if len(matches) == 1:
+            for department_key in (str(department), ALL_DEPARTMENTS_VALUE):
+                pairs.add((department_key, matches[0]))
+                pairs.add((department_key, ALL_ROLES_VALUE))
+    return frozenset(pairs)
+
+
+def effective_functions_v1(
+    session: Any, functions: list[dict[str, Any]], *, entity_id: int, user_id: int | None, user_system_type: str,
+) -> list[dict[str, Any]]:
+    pairs = frozenset()
+    if user_id and entity_id and any(
+        row.get("status") == "ativo" and row.get("department_id") and row.get("role_id")
+        for row in functions
+    ):
+        pairs = _membership_pairs(session, entity_id, user_id)
+    return functions_for_user_v1(functions, user_id=user_id, user_system_type=user_system_type,
+                                 membership_pairs=pairs)
+
+
+def automatic_user_functions_v1(session: Any, entity_id: int, user_id: int) -> list[tuple[str, str, str]]:
+    """Linhas informativas da ficha. As atribuições manuais mantêm o controlo editável."""
+    functions = FunctionsAdminRepository(FUNCTIONS_ADMIN_CONFIG).list_rows(
+        session, context={"entity_id": entity_id}
+    )
+    return [
+        (row["key"], row["label"], "Atribuída automaticamente" if row.get("base") else "Por departamento e cargo")
+        for row in effective_functions_v1(
+            session, functions, entity_id=entity_id, user_id=user_id, user_system_type=""
+        )
+        if row.get("base") or user_id not in (row.get("user_ids") or [])
+    ]
 
 
 def _support_read_only_entity_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> bool:
@@ -83,7 +151,9 @@ def _user_functions_v1(
     all_menus = False
     all_profiles = False
     profile_keys: set[str] = set()
-    for function_row in functions_for_user_v1(functions, user_id=user_id, user_system_type=user_system_type):
+    for function_row in effective_functions_v1(
+        session, functions, entity_id=entity_id, user_id=user_id, user_system_type=user_system_type
+    ):
         if function_row.get(ALL_MENUS_FUNCTION_FLAG):
             all_menus = True
         for key in function_row.get("authorization_profiles") or []:
@@ -94,11 +164,23 @@ def _user_functions_v1(
     return all_menus, all_profiles, profile_keys
 
 
+@memo("sees_all_menus_v1")
+def sees_all_menus_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> bool:
+    """True se alguma funcao do utilizador na entidade da acesso a todos os menus."""
+    if entity_id is None or user_id is None:
+        return False
+    system_type = user_system_type_v1(session, user_id)
+    return _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
+    )[0]
+
+
 def access_filter_enabled() -> bool:
     """O filtro esta sempre ligado (mantem-se so para os pontos de chamada existentes)."""
     return True
 
 
+@memo("resolve_allowed_menu_keys_v1")
 def resolve_allowed_menu_keys_v1(
     session: Any,
     *,
@@ -150,6 +232,7 @@ def resolve_allowed_menu_keys_v1(
     return allowed
 
 
+@memo("resolve_menu_actions_map_v1")
 def resolve_menu_actions_map_v1(
     session: Any,
     *,
@@ -216,6 +299,7 @@ def resolve_menu_actions_map_v1(
 MENU_SESSOES_KEY_V1 = "sessoes"
 
 
+@memo("record_scope_for_menu_v1")
 def record_scope_for_menu_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> str:
@@ -227,7 +311,7 @@ def record_scope_for_menu_v1(
     """
     if entity_id is None or user_id is None:
         return ""
-    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    system_type = user_system_type_v1(session, user_id)
     clean_system_type = str(system_type or "").strip().lower()
     all_menus, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
@@ -268,6 +352,121 @@ def record_scope_for_menu_v1(
     return ""
 
 
+# Opcao do perfil "Ocultar" que nao e uma aba: o cartao (e os registos) inativos da lista.
+HIDDEN_INACTIVE_RECORDS_KEY_V1 = "__inativos"
+
+
+@memo("hidden_tab_keys_v1")
+def hidden_tab_keys_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> frozenset[str]:
+    """Abas do processo ocultas ao utilizador.
+
+    Uma aba so desaparece se todos os perfis aplicaveis com exibir a ocultarem (os perfis somam).
+    """
+    if entity_id is None or user_id is None:
+        return frozenset()
+    system_type = user_system_type_v1(session, user_id)
+    all_menus, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
+    )
+    if all_menus or (not all_profiles and not profile_keys):
+        return frozenset()
+    clean_menu_key = str(menu_key or "").strip().lower()
+    entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
+    profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
+        session,
+        context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
+    )
+    sections: dict[str, str] | None = None
+    hidden: set[str] | None = None
+    for profile_row in profile_rows:
+        if profile_row.get("status") != "ativo":
+            continue
+        if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
+            continue
+        if "exibir" not in normalize_actions(profile_row.get("authorization_level")):
+            continue
+        menu_origin = str(profile_row.get("menu_origin") or "").strip().lower()
+        all_menus_section = parse_all_menus_origin_v1(menu_origin)
+        if all_menus_section:
+            if sections is None:
+                sections = _menu_section_by_key_v1(session, entity_id)
+            if all_menus_section != sections.get(clean_menu_key, ""):
+                continue
+        elif menu_origin != clean_menu_key:
+            continue
+        tokens = str(profile_row.get("abas_ocultas") or "").lower().split(",")
+        profile_hidden = {
+            tab for menu, _, tab in (token.strip().partition(".") for token in tokens)
+            if menu == clean_menu_key and tab
+        }
+        hidden = profile_hidden if hidden is None else hidden & profile_hidden
+    return frozenset(hidden or ())
+
+
+@memo("administrativo_allowed_tabs_v1")
+def administrativo_allowed_tabs_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> frozenset[str] | None:
+    """Abas do Administrativo que o utilizador pode ver pelos perfis aplicaveis com Exibir.
+
+    Perfil com Cabecalho (aba) concreto mostra so essa aba (ex.: Adam). Perfil "Todos os cabecalhos",
+    funcao com todos os menus ou sem perfis aplicaveis: None = sem restricao (comportamento anterior).
+    """
+    if entity_id is None or user_id is None:
+        return None
+    system_type = user_system_type_v1(session, user_id)
+    all_menus, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
+    )
+    if all_menus or (not all_profiles and not profile_keys):
+        return None
+    entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
+    profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
+        session,
+        context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
+    )
+    allowed: set[str] = set()
+    applicable = False
+    for profile_row in profile_rows:
+        if profile_row.get("status") != "ativo":
+            continue
+        if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
+            continue
+        if ACTION_EXIBIR not in normalize_actions(profile_row.get("authorization_level")):
+            continue
+        if str(profile_row.get("menu_origin") or "").strip().lower() != "administrativo":
+            continue
+        applicable = True
+        tab = str(profile_row.get("tab_origin") or "").strip().lower().partition(":")[2]
+        if not tab or tab == "todos":
+            return None
+        allowed.add(tab)
+    if not applicable:
+        return None
+    return frozenset(allowed)
+
+
+def hide_process_tabs_v1(setting: dict[str, Any], hidden: frozenset[str]) -> None:
+    """Retira do processo as abas ocultas; a lista completa fica em _objeto_full (telas administrativas)."""
+    if not hidden:
+        return
+    if HIDDEN_INACTIVE_RECORDS_KEY_V1 in hidden:
+        setting["hide_inactive_records"] = True
+    full = setting.setdefault("_objeto_full", {})
+    rows = list(setting.get("process_visible_field_rows") or [])
+    full.setdefault("process_visible_field_rows", rows)
+    setting["process_visible_field_rows"] = [
+        row for row in rows if str(row.get("header_key") or "").strip().lower() not in hidden
+    ]
+    menu_config = setting.get("menu_config")
+    if isinstance(menu_config, dict) and menu_config.get("query_tabs"):
+        full.setdefault("menu_config", menu_config)
+        setting["menu_config"] = {
+            **menu_config,
+            "query_tabs": [tab for tab in menu_config["query_tabs"] if str(tab.get("key") or "") not in hidden],
+        }
+
+
 def allowed_object_fields_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> set[str] | None:
@@ -280,18 +479,19 @@ def allowed_object_fields_v1(
     return None if levels is None else set(levels)
 
 
-def object_field_levels_v1(
+@memo("object_field_modes_v1")
+def object_field_modes_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
-) -> dict[str, bool] | None:
-    """Campo -> pode alterar (True) ou so visualizar (False), a partir do Objeto dos perfis aplicaveis.
+) -> dict[str, frozenset[str]] | None:
+    """Campo -> modos dados pelos perfis aplicaveis: "edit" (alterar) ou "view" (so visualizar).
 
-    Token "menu.campo": visualizar e alterar. Token "menu.campo:v": so visualizar.
-    Um campo so pode alterar se algum perfil aplicavel der Editar; campo fora do Objeto fica oculto.
-    None: sem restricao.
+    O Objeto define acesso ao campo. O escopo por registo e definido pela Condicao do perfil.
+    Token "menu.campo": alterar. "menu.campo:v": so visualizar.
+    None: sem restricao (ver todos os campos, alterar todos).
     """
     if entity_id is None or user_id is None:
         return None
-    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    system_type = user_system_type_v1(session, user_id)
     clean_system_type = str(system_type or "").strip().lower()
     all_menus, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
@@ -305,7 +505,7 @@ def object_field_levels_v1(
         context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
     )
     sections: dict[str, str] | None = None
-    fields: dict[str, bool] = {}
+    modes: dict[str, set[str]] = {}
     found = False
     for profile_row in profile_rows:
         if profile_row.get("status") != "ativo":
@@ -346,21 +546,78 @@ def object_field_levels_v1(
                 target_field = part
             else:
                 continue
-            can_edit_here = profile_can_edit and not view_only
-            fields[target_field] = fields.get(target_field, False) or can_edit_here
-    return fields if found else None
+            mode = "edit" if profile_can_edit and not view_only else "view"
+            modes.setdefault(target_field, set()).add(mode)
+    if not found:
+        return None
+    return {field: frozenset(field_modes) for field, field_modes in modes.items()}
 
 
+@memo("granted_object_fields_v1")
+def granted_object_fields_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> set[str]:
+    """Campos escritos no Objeto de um perfil aplicavel com exibir.
+
+    Ao contrario de allowed_object_fields_v1, "sem restricao" nao conta (nem para quem ve todos os menus):
+    serve campos que so se veem quando atribuidos.
+    """
+    if entity_id is None or user_id is None:
+        return set()
+    system_type = user_system_type_v1(session, user_id)
+    _, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
+    )
+    clean_menu_key = str(menu_key or "").strip().lower()
+    entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
+    profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
+        session,
+        context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
+    )
+    granted: set[str] = set()
+    for profile_row in profile_rows:
+        if profile_row.get("status") != "ativo":
+            continue
+        if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
+            continue
+        if "exibir" not in normalize_actions(profile_row.get("authorization_level")):
+            continue
+        for part in str(profile_row.get("objeto") or "").lower().split(","):
+            part = part.strip()
+            if part.endswith(":v"):
+                part = part[:-2]
+            process_part, dot, field_part = part.partition(".")
+            if dot and process_part == clean_menu_key:
+                granted.add(field_part)
+    return granted
+
+
+def object_field_levels_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> dict[str, bool] | None:
+    """Campo -> pode alterar (True) ou so visualizar (False), a partir do Objeto dos perfis aplicaveis.
+
+    Um campo so pode alterar se algum perfil aplicavel der Editar (ou Editar fora do proprio registo).
+    Campo fora do Objeto fica oculto. None: sem restricao.
+    """
+    modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    if modes is None:
+        return None
+    return {field: "edit" in field_modes for field, field_modes in modes.items()}
+
+
+@memo("can_act_on_menu_v1")
 def can_act_on_menu_v1(session: Any, *, user_id: int | None, entity_id: int | None, menu_key: str, action: str) -> bool:
     """Permissao por funcao: True se alguma funcao atribuida da entidade da a acao no menu. Sem fixos por tipo."""
     if user_id is None:
         return False
-    system_type = session.execute(select(User.system_type).where(User.id == user_id)).scalar_one_or_none()
+    system_type = user_system_type_v1(session, user_id)
     return action in resolve_menu_actions_v1(
         session, entity_id=entity_id, user_system_type=system_type, menu_key=menu_key, user_id=user_id
     )
 
 
+@memo("resolve_menu_actions_v1")
 def resolve_menu_actions_v1(
     session: Any,
     *,

@@ -50,8 +50,22 @@
 {% endmacro %}
 
 
+{% macro render_admin_subprocess_hidden_rules(field, value) %}
+  {# Campos ocultos da funcao: regras montadas por static/js/modules/function_hidden_rules_editor_v1.js #}
+  <div class="field admin-subprocess-field-v1 admin-hidden-rules-field-v1 {{ field.css_class }}" data-admin-subprocess-field-key="{{ field.key }}" data-hidden-rules-editor data-hidden-rules-source='{{ field.source_json }}'>
+    <label>{{ field.label }}</label>
+    <p class="admin-hidden-rules-help-v1">Quando o campo gatilho tiver o valor indicado, o campo fica oculto para quem tem esta função. Os dados desse campo não são gravados.</p>
+    <div data-hidden-rules-rows></div>
+    <button type="button" class="admin-subprocess-action-btn-v1" data-hidden-rules-add title="Adicionar regra" aria-label="Adicionar regra">+</button>
+    <input type="hidden" name="{{ field.input_name }}" data-hidden-rules-json value='{{ (value or [])|tojson }}'>
+  </div>
+{% endmacro %}
+
+
 {% macro render_admin_subprocess_field(field, value="") %}
-{% if field.field_type == "profile_multi" %}
+{% if field.field_type == "hidden_rules" %}
+  {{ render_admin_subprocess_hidden_rules(field, value) }}
+{% elif field.field_type == "profile_multi" %}
   {{ render_admin_subprocess_profile_multi(field, value) }}
 {% else %}
   <div class="field admin-subprocess-field-v1 {{ field.css_class }}" data-admin-subprocess-field-key="{{ field.key }}">
@@ -76,8 +90,8 @@
         <div class="admin-subprocess-multi-panel-v1 admin-object-levels-panel-v1" role="group" aria-label="{{ field.label }}" hidden>
           <div class="admin-object-level-head-v1" aria-hidden="true"><span>Campo</span><span>Visualizar</span><span>Alterar</span></div>
           {% for option_value, option_label in field.options %}
-            {% set _view_on = _obj_default or option_value in _obj_tokens or (option_value ~ ':v') in _obj_tokens %}
             {% set _edit_on = _obj_default or option_value in _obj_tokens %}
+            {% set _view_on = _edit_on or (option_value ~ ':v') in _obj_tokens %}
             {% set _gns = namespace(tabs=[]) %}
             {% for _g in (field.option_groups or []) %}{% if _g[0] == option_value %}{% set _gns.tabs = _gns.tabs + [_g[1]] %}{% endif %}{% endfor %}
             <div class="admin-object-level-row-v1" {% if _gns.tabs %}data-groups="{{ _gns.tabs | join(' ') }}"{% endif %}>
@@ -101,7 +115,7 @@
           {% set _selected_labels.items = _selected_labels.items + [option_label] %}
         {% endif %}
       {% endfor %}
-      <div class="admin-subprocess-multi-dropdown-v1" id="admin_subprocess_{{ field.key }}" data-multi-dropdown {% if field.depends_on_input %}data-depends-on="{{ field.depends_on_input }}" data-multi-depends{% endif %}>
+      <div class="admin-subprocess-multi-dropdown-v1" id="admin_subprocess_{{ field.key }}" data-multi-dropdown {% if field.depends_on_input %}data-depends-on="{{ field.depends_on_input }}" data-multi-depends{% endif %}{% if not field.default_all %} data-default-off{% endif %}>
         <button type="button" class="admin-subprocess-multi-trigger-v1" aria-haspopup="true" aria-expanded="false" data-multi-trigger>
           <span class="admin-subprocess-multi-summary-v1" data-multi-summary>{% if _selected_labels.items %}{{ _selected_labels.items|join(', ') }}{% else %}Selecione{% endif %}</span>
           <span class="admin-subprocess-multi-chevron-v1" aria-hidden="true">&#9662;</span>

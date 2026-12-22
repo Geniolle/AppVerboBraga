@@ -27,13 +27,13 @@ def test_normalizador_aceita_negativos_so_em_numero_e_bloqueio_so_com_auto_fill(
     raw = [
         {"key": "custom_qtd", "label": "Quantidade", "field_type": "number", "allow_negative": True},
         {"key": "custom_txt", "label": "Texto", "field_type": "text", "allow_negative": True},
-        {"key": "custom_resp", "label": "Responsavel", "field_type": "text", "auto_fill": "utilizador_logado", "auto_fill_editable": True},
+        {"key": "custom_resp", "label": "Responsavel", "field_type": "nome", "auto_fill": "utilizador_logado"},
         {"key": "custom_outro", "label": "Outro", "field_type": "text", "auto_fill_editable": True},
     ]
     out = {f["key"]: f for f in normalize_menu_process_additional_fields(raw)}
     assert out["custom_qtd"]["allow_negative"] is True
     assert "allow_negative" not in out["custom_txt"]
-    assert out["custom_resp"]["auto_fill_editable"] is True
+    assert "auto_fill_editable" not in out["custom_resp"]
     assert "auto_fill_editable" not in out["custom_outro"]
 
 
@@ -46,7 +46,7 @@ def test_layout_do_campo_fica_dentro_do_editor_de_campos_configurados():
     assert 'name="layout_field_key"' in editor
     assert 'name="layout_occupation"' in editor
     assert 'name="layout_allow_negative"' in editor
-    assert 'name="layout_auto_fill_editable"' in editor
+    assert 'name="layout_auto_fill_editable"' not in editor
     assert "settings-process-field-layout-card" not in html
     assert "/settings/menu/process-field-layout" not in html
 
@@ -91,7 +91,8 @@ def test_js_linha_inteira_preenche_resto_da_linha_sem_quebrar():
     js = (ROOT / "static" / "js" / "new_user" / "06_dynamic_process_card.js").read_text(encoding="utf-8")
     assert 'field.occupation === "full"' in js
     assert 'classList.add("process-field-fill-row-v1")' in js
-    assert "fitFillRowFieldsV1(dynamicProcessEditGridEl)" in js
+    assert "relayoutProcessGridV1(dynamicProcessEditGridEl)" in js
+    assert "fitFillRowFieldsV1(gridEl)" in js
     assert "${trackIndex + 1} / -1" in js
 
 
@@ -105,15 +106,15 @@ def test_guardar_campos_adicionais_preserva_layout_gravado():
 
     cfg = {
         "additional_fields": [
-            {"key": "custom_responsavel", "label": "Responsável", "field_type": "text", "auto_fill": "utilizador_logado"},
+            {"key": "custom_responsavel", "label": "Responsável", "field_type": "nome", "auto_fill": "utilizador_logado"},
             {"key": "custom_resolucao_do_incidente", "label": "Resolução", "field_type": "text", "state_after": True},
             {"key": "custom_houve_algum_problema", "label": "Informar", "field_type": "flag", "keep_order": True},
         ]
     }
     engine = create_engine("sqlite://")
     with engine.begin() as conn:
-        conn.execute(text("create table sidebar_menu_settings(menu_key text, menu_config text)"))
-        conn.execute(text("insert into sidebar_menu_settings values (:k, :v)"), {"k": "app_reporte", "v": json.dumps(cfg)})
+        conn.execute(text("create table sidebar_menu_settings(entity_id integer, menu_key text, menu_config text)"))
+        conn.execute(text("insert into sidebar_menu_settings values (1, :k, :v)"), {"k": "app_reporte", "v": json.dumps(cfg)})
 
     saved_patch = {
         "_resolve_legacy_menu_alias": lambda k: k,
@@ -129,7 +130,7 @@ def test_guardar_campos_adicionais_preserva_layout_gravado():
         svc.SIDEBAR_MENU_ADDITIONAL_FIELDS_PROTECTED_KEYS = set()
         session = sessionmaker(bind=engine)()
         posted = [
-            {"key": "custom_responsavel", "label": "Responsável", "field_type": "text"},
+            {"key": "custom_responsavel", "label": "Responsável", "field_type": "nome"},
             {"key": "custom_resolucao_do_incidente", "label": "Resolução", "field_type": "text"},
             {"key": "custom_houve_algum_problema", "label": "Informar", "field_type": "flag"},
         ]

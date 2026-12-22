@@ -190,6 +190,8 @@
       subsequentField: form.querySelector("[data-process-subsequent-field]"),
       operator: form.querySelector("[data-process-subsequent-operator]"),
       triggerValue: form.querySelector("[data-process-subsequent-trigger-value]"),
+      triggerValueSelect: form.querySelector("[data-process-subsequent-trigger-value-select]"),
+      triggerValueOptionsMap: readTriggerValueOptionsMap_v1(form),
       submitButton: form.querySelector("[data-process-subsequent-field-submit]"),
       cancelButton: form.querySelector("[data-process-subsequent-field-cancel]"),
       table: form.querySelector("[data-process-subsequent-fields-table]"),
@@ -199,6 +201,8 @@
       pageSize: form.querySelector("[data-process-subsequent-fields-page-size]"),
       pagination: form.querySelector("[data-process-subsequent-fields-pagination]"),
       targetType: form.querySelector("[data-process-subsequent-target-type]"),
+      effect: form.querySelector("[data-process-subsequent-effect]"),
+      showLock: form.querySelector("[data-process-subsequent-show-lock]"),
       fieldLabel: form.querySelector("[data-process-subsequent-field-label]")
     };
   }
@@ -222,6 +226,114 @@
 
     if (elements.fieldLabel) {
       elements.fieldLabel.textContent = isSection ? "Aba subsequente" : "Campo subsequente";
+    }
+  }
+
+  // Efeito: "show" (mostrar campo) ou "readonly" (so leitura). Aba so aceita mostrar.
+  function getEffect_v1(elements) {
+    if (getTargetType_v1(elements) === "section") {
+      return "show";
+    }
+    return elements.effect && elements.effect.value === "readonly" ? "readonly" : "show";
+  }
+
+  function syncEffectControl_v1(elements) {
+    if (!elements.effect) {
+      return;
+    }
+    const isSection = getTargetType_v1(elements) === "section";
+    if (isSection) {
+      elements.effect.value = "show";
+    }
+    elements.effect.disabled = isSection;
+    syncShowLockControl_v1(elements);
+  }
+
+  // Cadeado no rotulo: so faz sentido com efeito "So leitura".
+  function syncShowLockControl_v1(elements) {
+    if (!elements.showLock) {
+      return;
+    }
+    const isReadonly = getEffect_v1(elements) === "readonly";
+    if (!isReadonly) {
+      elements.showLock.value = "0";
+    }
+    elements.showLock.disabled = !isReadonly;
+  }
+
+  function getShowLock_v1(elements) {
+    return getEffect_v1(elements) === "readonly" && Boolean(elements.showLock) && elements.showLock.value === "1";
+  }
+
+  function getEffectLabel_v1(value) {
+    return value === "readonly" ? "Só leitura" : "Mostrar campo";
+  }
+
+  // Valor acionador: campo tipo lista usa select com as opcoes; os demais usam texto livre.
+  function readTriggerValueOptionsMap_v1(form) {
+    const holder = form.querySelector("[data-process-subsequent-trigger-options-map]");
+
+    try {
+      const parsed = holder ? JSON.parse(holder.getAttribute("data-process-subsequent-trigger-options-map") || "{}") : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function getTriggerValue_v1(elements) {
+    if (elements.triggerValueSelect && elements.triggerValueSelect.style.display !== "none") {
+      return toSafeString_v1(elements.triggerValueSelect.value).trim();
+    }
+
+    return toSafeString_v1(elements.triggerValue.value).trim();
+  }
+
+  function setTriggerValue_v1(elements, value) {
+    const cleanValue = toSafeString_v1(value).trim();
+
+    if (elements.triggerValueSelect && elements.triggerValueSelect.style.display !== "none") {
+      const hasOption = Array.from(elements.triggerValueSelect.options).some(function (option) {
+        return option.value === cleanValue;
+      });
+
+      if (cleanValue && !hasOption) {
+        const option = document.createElement("option");
+        option.value = cleanValue;
+        option.textContent = cleanValue;
+        elements.triggerValueSelect.appendChild(option);
+      }
+
+      elements.triggerValueSelect.value = cleanValue;
+      return;
+    }
+
+    elements.triggerValue.value = cleanValue;
+  }
+
+  function syncTriggerValueControl_v1(elements, keepValue) {
+    if (!elements.triggerValueSelect) {
+      return;
+    }
+
+    const triggerKey = toSafeString_v1(elements.triggerField.value).trim();
+    const options = Array.isArray(elements.triggerValueOptionsMap[triggerKey])
+      ? elements.triggerValueOptionsMap[triggerKey]
+      : [];
+    const useSelect = options.length > 0;
+
+    elements.triggerValue.style.display = useSelect ? "none" : "";
+    elements.triggerValueSelect.style.display = useSelect ? "" : "none";
+
+    if (!useSelect) {
+      return;
+    }
+
+    rebuildSelectOptions_v1(elements.triggerValueSelect, options, { placeholder: "Selecione" });
+    if (keepValue) {
+      setTriggerValue_v1(elements, keepValue);
+    } else {
+      elements.triggerValueSelect.value = "";
     }
   }
 
@@ -267,6 +379,7 @@
         const operator = readInput_v1(row, "subsequent_operator") || "equals";
         const triggerValue = readInput_v1(row, "subsequent_trigger_value");
         const targetType = readInput_v1(row, "subsequent_target_type") === "section" ? "section" : "field";
+        const effect = targetType !== "section" && readInput_v1(row, "subsequent_effect") === "readonly" ? "readonly" : "show";
         const key = readInput_v1(row, "subsequent_field_key")
           || "sub_" + normalizeKey_v1(triggerField + "_" + fieldKey + "_" + operator) + "_" + (index + 1);
 
@@ -276,6 +389,8 @@
           triggerField: triggerField,
           fieldKey: fieldKey,
           targetType: targetType,
+          effect: effect,
+          showLock: effect === "readonly" && readInput_v1(row, "subsequent_show_lock") === "1",
           operator: operator,
           triggerValue: triggerValue
         };
@@ -306,7 +421,9 @@
         ["subsequent_field", item.fieldKey],
         ["subsequent_target_type", item.targetType === "section" ? "section" : "field"],
         ["subsequent_operator", item.operator],
-        ["subsequent_trigger_value", item.triggerValue]
+        ["subsequent_trigger_value", item.triggerValue],
+        ["subsequent_effect", item.effect === "readonly" ? "readonly" : "show"],
+        ["subsequent_show_lock", item.showLock ? "1" : "0"]
       ];
 
       fields.forEach(function (field) {
@@ -339,7 +456,12 @@
       rebuildSubsequentOptions_v1(elements, context.optionCache, false);
     }
     elements.subsequentField.value = "";
+    if (elements.effect) {
+      elements.effect.value = "show";
+    }
+    syncEffectControl_v1(elements);
     elements.operator.value = "equals";
+    syncTriggerValueControl_v1(elements, "");
     elements.triggerValue.value = "";
   }
 
@@ -359,8 +481,16 @@
       rebuildSubsequentOptions_v1(elements, context.optionCache, false);
     }
     elements.subsequentField.value = item.fieldKey || "";
+    if (elements.effect) {
+      elements.effect.value = item.effect === "readonly" ? "readonly" : "show";
+    }
+    syncEffectControl_v1(elements);
+    if (elements.showLock) {
+      elements.showLock.value = item.showLock ? "1" : "0";
+    }
     elements.operator.value = item.operator || "equals";
-    elements.triggerValue.value = item.triggerValue || "";
+    syncTriggerValueControl_v1(elements, item.triggerValue || "");
+    setTriggerValue_v1(elements, item.triggerValue || "");
     elements.triggerField.focus();
   }
 
@@ -370,7 +500,7 @@
     const triggerField = toSafeString_v1(elements.triggerField ? elements.triggerField.value : "").trim();
     const fieldKey = toSafeString_v1(elements.subsequentField ? elements.subsequentField.value : "").trim();
     const operator = toSafeString_v1(elements.operator ? elements.operator.value : "").trim() || "equals";
-    const triggerValue = toSafeString_v1(elements.triggerValue ? elements.triggerValue.value : "").trim();
+    const triggerValue = getTriggerValue_v1(elements);
     const currentKey = toSafeString_v1(elements.editorKey ? elements.editorKey.value : "").trim();
     const key = currentKey || "sub_" + normalizeKey_v1(triggerField + "_" + fieldKey + "_" + operator + "_" + Date.now());
 
@@ -380,6 +510,8 @@
       triggerField: triggerField,
       fieldKey: fieldKey,
       targetType: getTargetType_v1(elements),
+      effect: getEffect_v1(elements),
+      showLock: getShowLock_v1(elements),
       operator: operator,
       triggerValue: triggerValue
     };
@@ -409,7 +541,8 @@
         && existing.triggerField === item.triggerField
         && existing.fieldKey === item.fieldKey
         && existing.operator === item.operator
-        && existing.triggerValue === item.triggerValue;
+        && existing.triggerValue === item.triggerValue
+        && (existing.effect || "show") === (item.effect || "show");
     });
 
     if (duplicate) {
@@ -428,7 +561,8 @@
       toSafeString_v1(elements.triggerField.value).trim() ||
       toSafeString_v1(elements.subsequentField.value).trim() ||
       toSafeString_v1(elements.triggerValue.value).trim() ||
-      toSafeString_v1(elements.operator.value).trim() !== "equals"
+      toSafeString_v1(elements.operator.value).trim() !== "equals" ||
+      (elements.effect && elements.effect.value === "readonly")
     );
   }
 
@@ -549,7 +683,8 @@
         const trigger = getOptionLabel_v1(elements.triggerField, item.triggerField) || item.triggerField;
         const condition = getOperatorLabel_v1(item.operator);
         const value = item.triggerValue ? " " + item.triggerValue : "";
-        return target + " (" + trigger + " " + condition + value + ")";
+        const effect = item.effect === "readonly" ? " - Só leitura" : "";
+        return target + effect + " (" + trigger + " " + condition + value + ")";
       },
       pageSizeDefault: Number.parseInt(elements.pageSize.value, 10) || core.DEFAULT_CONFIGURABLE_PAGE_SIZE_V1,
       pageSizeOptions: core.DEFAULT_CONFIGURABLE_PAGE_SIZE_OPTIONS_V1,
@@ -602,6 +737,13 @@
           render: function (item) {
             return item.triggerValue || "-";
           }
+        },
+        {
+          key: "effect",
+          label: "Efeito",
+          render: function (item) {
+            return getEffectLabel_v1(item.effect) + (item.showLock ? " (com cadeado)" : "");
+          }
         }
       ],
       getItemId: function (item, index) {
@@ -633,8 +775,19 @@
     if (elements.targetType) {
       elements.targetType.addEventListener("change", function () {
         rebuildSubsequentOptions_v1(elements, optionCache, false);
+        syncEffectControl_v1(elements);
       });
     }
+
+    if (elements.effect) {
+      elements.effect.addEventListener("change", function () {
+        syncShowLockControl_v1(elements);
+      });
+    }
+
+    elements.triggerField.addEventListener("change", function () {
+      syncTriggerValueControl_v1(elements, "");
+    });
     manager.syncHiddenInputs();
 
     return manager;

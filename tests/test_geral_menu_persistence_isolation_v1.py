@@ -13,7 +13,7 @@ from appgenesis.menu_settings import (
     set_sidebar_menu_visibility,
     update_sidebar_menu_label,
 )
-from appgenesis.models import Base, Entity, SidebarMenuSetting
+from appgenesis.models import Base, Entity, EntityMenuData, SidebarMenuSetting
 
 
 def _build_session_factory():
@@ -25,7 +25,7 @@ def _build_session_factory():
     )
     Base.metadata.create_all(
         engine,
-        tables=[Entity.__table__, SidebarMenuSetting.__table__],
+        tables=[Entity.__table__, EntityMenuData.__table__, SidebarMenuSetting.__table__],
     )
     return sessionmaker(bind=engine, future=True)
 
@@ -661,7 +661,7 @@ def test_move_sidebar_menu_setting_blocks_moving_first_active_item_up():
 def test_move_sidebar_menu_setting_blocks_moving_last_active_item_down():
     SessionLocal = _build_session_factory()
     session = SessionLocal()
-    ok, error = move_sidebar_menu_setting(session, "meu_perfil", "down")
+    ok, error = move_sidebar_menu_setting(session, "sessoes", "down")
     session.close()
 
     assert ok is False

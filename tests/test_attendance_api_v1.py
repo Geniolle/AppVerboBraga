@@ -28,10 +28,17 @@ from appgenesis.services import attendance_crypto
 from appgenesis.services.attendance_devices import create_device, revoke_device
 
 api_module = importlib.import_module("appgenesis.routes.attendance.api")
+open_faces_module = importlib.import_module("appgenesis.services.attendance_open_faces")
 
 DAY = date(2026, 12, 6)
 AT = datetime(2026, 12, 6, 10, 30, tzinfo=timezone.utc)  # dentro da janela
 OUT = datetime(2026, 12, 6, 20, 0, tzinfo=timezone.utc)  # fora da janela
+
+
+class _FixedNow(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return AT.astimezone(tz)
 
 
 @pytest.fixture(autouse=True)
@@ -81,6 +88,7 @@ def env(monkeypatch):
         _, token2 = create_device(s, entity_id=2, name="Outra")
     monkeypatch.setattr(api_module, "SessionLocal", factory)
     monkeypatch.setattr(api_module, "_lisbon_today", lambda: DAY)
+    monkeypatch.setattr(open_faces_module, "datetime", _FixedNow)  # relogio fixo: sem ele a ocorrencia expira
     app = FastAPI()
     app.include_router(api_module.router)
     yield type("E", (), {"client": TestClient(app), "factory": factory, "t1": token1, "t2": token2})

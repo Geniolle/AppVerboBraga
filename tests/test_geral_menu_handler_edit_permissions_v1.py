@@ -8,7 +8,7 @@ from starlette.requests import Request
 
 import appgenesis.routes.profile.process_settings.general_handlers as settings_handlers_module
 import appgenesis.routes.profile.process_settings.common as common_module
-from appgenesis.models import Base, Entity, SidebarMenuSetting
+from appgenesis.models import Base, Entity, EntityMenuData, SidebarMenuSetting
 
 
 def _build_session_factory():
@@ -20,7 +20,7 @@ def _build_session_factory():
     )
     Base.metadata.create_all(
         engine,
-        tables=[Entity.__table__, SidebarMenuSetting.__table__],
+        tables=[Entity.__table__, EntityMenuData.__table__, SidebarMenuSetting.__table__],
     )
     return sessionmaker(bind=engine, future=True)
 

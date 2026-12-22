@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 
+from appgenesis.models.auth_attempt import AuthAttemptBucket
 from appgenesis.models.base import Base, TimestampMixin
 from appgenesis.models.department import (
     Department,
@@ -46,12 +47,23 @@ from appgenesis.models.modules import (
 from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 from appgenesis.models.support import SupportEvent, SupportMessage, SupportTicket
 from appgenesis.models.support_link import SupportEntityLink, SupportEntityLinkEvent
+from appgenesis.models.transport import (
+    TransportCurrentRequest,
+    TransportImport,
+    TransportRequest,
+    TransportRequestObject,
+)
 from appgenesis.models.user import User
 
 if TYPE_CHECKING:
     from appgenesis.models.profile import Profile, UserProfile
 
 __all__ = [
+    "TransportCurrentRequest",
+    "TransportImport",
+    "TransportRequest",
+    "TransportRequestObject",
+    "AuthAttemptBucket",
     "Base",
     "SupportEntityLink",
     "SupportEntityLinkEvent",

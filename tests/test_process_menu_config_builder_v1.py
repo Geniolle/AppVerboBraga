@@ -48,5 +48,15 @@ def test_process_menu_config_builder_module_exposes_expected_symbols() -> None:
     assert "buildStructuredProcessMenuItemsV1" in module_text
     assert "mergeDynamicProcessMenus" in module_text
     assert "ensureAuthorizationProfileMenuConfig" in module_text
-    assert 'title: "Perfil de autorização"' in module_text
+    assert 'title: "Perfil de autorização"' not in module_text
     assert 'target: "#dynamic-process-card"' in module_text
+
+
+def test_sessoes_tabs_read_from_header_fields_not_fixed_labels() -> None:
+    module_text = (
+        PROJECT_ROOT / "static" / "js" / "modules" / "process_menu_config_builder_v1.js"
+    ).read_text(encoding="utf-8")
+
+    assert "row.process_tabs" in module_text
+    for fixed_label in ("Entidade", "Dados da empresa", "Departamentos", "Casos", "Perfis"):
+        assert f'label: "{fixed_label}", target:' not in module_text

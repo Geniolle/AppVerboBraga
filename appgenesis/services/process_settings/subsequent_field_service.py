@@ -7,7 +7,9 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from appgenesis.services.profile import normalize_subsequent_rule_effect
 from appgenesis.services.process_settings.normalizers import (
+    menu_row_entity_id_v1,
     SIDEBAR_MENU_ADDITIONAL_FIELDS_PROTECTED_KEYS,
     _menu_exists,
     _normalize_menu_key,
@@ -89,7 +91,7 @@ def normalize_menu_process_subsequent_fields(raw_fields: Any) -> list[dict[str, 
     }
 
     normalized_fields: list[dict[str, str]] = []
-    seen_fields: set[tuple[str, str, str, str]] = set()
+    seen_fields: set[tuple[str, str, str, str, str]] = set()
 
     for raw_field in raw_fields:
         if not isinstance(raw_field, dict):
@@ -151,6 +153,11 @@ def normalize_menu_process_subsequent_fields(raw_fields: Any) -> list[dict[str, 
         if not trigger_field_key or not subsequent_field_key:
             continue
 
+        # Efeito: "show" (mostra o campo) ou "readonly" (so leitura); aba so aceita "show".
+        effect = normalize_subsequent_rule_effect(raw_field.get("effect"))
+        if target_type == "section":
+            effect = "show"
+
         clean_key = _normalize_menu_key(
             raw_field.get("key")
             or raw_field.get("subsequent_field_key")
@@ -170,6 +177,7 @@ def normalize_menu_process_subsequent_fields(raw_fields: Any) -> list[dict[str, 
             subsequent_field_key,
             operator,
             trigger_value,
+            effect,
         )
 
         if field_signature in seen_fields:
@@ -189,6 +197,10 @@ def normalize_menu_process_subsequent_fields(raw_fields: Any) -> list[dict[str, 
                 "operator": operator,
                 "condition": operator,
                 "trigger_value": trigger_value,
+                "effect": effect,
+                # Cadeado no rotulo: so nas regras "so leitura" que o pedem.
+                "show_lock": effect == "readonly"
+                and str(raw_field.get("show_lock") or "").strip().lower() in {"1", "true"},
             }
         )
 
@@ -199,6 +211,7 @@ def update_sidebar_menu_subsequent_fields(
     session: Session,
     menu_key: str,
     raw_fields: Any,
+    *, commit: bool = True,
 ) -> tuple[bool, str]:
     """Atualiza os campos subsequentes de um menu."""
     clean_menu_key = _resolve_legacy_menu_alias(menu_key)
@@ -217,11 +230,11 @@ def update_sidebar_menu_subsequent_fields(
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": clean_menu_key},
+        {"menu_key": clean_menu_key, "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key)},
     ).scalar_one_or_none()
 
     menu_config: dict[str, Any] = {}
@@ -242,14 +255,16 @@ def update_sidebar_menu_subsequent_fields(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
-    session.commit()
+    if commit:
+        session.commit()
 
     return True, ""

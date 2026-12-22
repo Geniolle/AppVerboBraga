@@ -13,31 +13,6 @@
   cursor: pointer;
 }
 
-/* Grupo repetido (Quantidade de filhos): sempre no fim da aba, depois dos campos fixos (ordem 190/200). */
-#perfil-pessoal-card .personal-grid > .profile-quantity-rule-v1,
-#perfil-pessoal-card .personal-grid > .profile-quantity-readonly-v1,
-#dynamic-process-card .personal-grid > .profile-quantity-readonly-v1 {
-  order: 300;
-}
-/* Itens do grupo repetido: cada item e' uma coluna, lado a lado (campos empilhados dentro de cada coluna). */
-#perfil-pessoal-card .profile-quantity-items-wrap-v1,
-#perfil-pessoal-card .profile-quantity-readonly-list-v1,
-#dynamic-process-card .profile-quantity-readonly-list-v1 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
-  align-items: start;
-}
-#perfil-pessoal-card .profile-quantity-item-v1,
-#dynamic-process-card .profile-quantity-item-v1 {
-  min-width: 0;
-}
-#perfil-pessoal-card .profile-quantity-item-grid-v1,
-#dynamic-process-card .profile-quantity-item-grid-v1 {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 /* Botoes Gravar/Cancelar sempre por ultimo (ordem inline do JS pode ser 230). */
 #perfil-pessoal-card .personal-grid > .profile-edit-actions,
 #dynamic-process-card .personal-grid > .profile-edit-actions {
@@ -146,45 +121,26 @@
   display: none !important;
 }
 
-/* Itens da quantidade: campos lado a lado; data com a largura da descricao (nao ocupa a linha toda). */
-#perfil-pessoal-card .profile-quantity-item-grid-v1,
-#dynamic-process-card .profile-quantity-item-grid-v1 {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  grid-auto-flow: row;
-  align-items: end;
-  gap: 16px;
+/* Multiplicar (Meus dados): grupo no fim da aba, depois dos campos fixos. Mesmas classes do Departamento (Agenda). */
+#perfil-pessoal-card .personal-grid > .profile-quantity-rule-v1,
+#perfil-pessoal-card .personal-grid > .dynamic-process-quantity-group {
+  order: 300;
 }
-#perfil-pessoal-card .profile-quantity-item-grid-v1 > .field,
-#dynamic-process-card .profile-quantity-item-grid-v1 > .field {
-  grid-column: auto !important;
-  order: 0 !important;
-  min-width: 0;
+#perfil-pessoal-card .dynamic-process-quantity-group {
+  grid-column: 1 / -1;
 }
-#perfil-pessoal-card .profile-quantity-item-grid-v1 > .field:has(input[type="date"]),
-#dynamic-process-card .profile-quantity-item-grid-v1 > .field:has(input[type="date"]) {
-  width: 400px;
+/* Multiplicar em leitura: uma linha por item, campos lado a lado. */
+#perfil-pessoal-card .dynamic-process-quantity-readonly-row-v1 {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e5e7eb;
 }
-
-/* Cada item numa linha propria; o campo Nome ocupa a largura disponivel; a data mantem a largura da descricao. */
-#perfil-pessoal-card .profile-quantity-items-wrap-v1,
-#dynamic-process-card .profile-quantity-items-wrap-v1 {
-  grid-template-columns: minmax(0, 1fr) !important;
-  gap: 24px;
-}
-#perfil-pessoal-card .profile-quantity-item-v1,
-#dynamic-process-card .profile-quantity-item-v1 {
-  width: 100%;
-}
-#perfil-pessoal-card .profile-quantity-item-grid-v1,
-#dynamic-process-card .profile-quantity-item-grid-v1 {
-  width: 100%;
-  max-width: none;
-  justify-self: stretch;
-}
-#perfil-pessoal-card .profile-quantity-item-grid-v1,
-#dynamic-process-card .profile-quantity-item-grid-v1 {
-  grid-template-columns: minmax(0, 1fr) 400px !important;
+#perfil-pessoal-card .dynamic-process-quantity-readonly-row-v1 .dynamic-process-row-cell-label-v1 {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* Bolinha vermelha informativa nas abas de Meus dados com campo obrigatorio em falta. */
@@ -203,26 +159,6 @@
 /* Cartao de Dados pessoais escondido ate o JS aplicar o estado inicial (ver new_user.js). */
 #perfil-pessoal-card:not(.profile-ready) {
   visibility: hidden;
-}
-
-/* Overlay "A gravar..." sobre Dados pessoais durante o POST. */
-#perfil-pessoal-card,
-#dynamic-process-card  {
-  position: relative;
-}
-#perfil-pessoal-card.profile-saving::after {
-  content: "A gravar…";
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: inherit;
-  font-weight: 600;
-  font-size: 1.1rem;
-  color: #3b47a8;
 }
 
 /* Campos repetidos da regra de quantidade: caixas de seleção em grelha (ver process_quantity_fields_manager_v1.js).

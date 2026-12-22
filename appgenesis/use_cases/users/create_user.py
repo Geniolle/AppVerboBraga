@@ -185,6 +185,7 @@ class CreateUserOutcome:
     redirect_status_code: int = 303
     template_context: dict[str, Any] | None = None
     template_status_code: int = 400
+    created_user_id: int | None = None
 
 
 def normalize_create_user_input_v1(
@@ -308,6 +309,7 @@ def execute_create_user(
     actor_user: dict[str, Any],
     selected_entity_id: int | None,
     payload: CreateUserInput,
+    pending_only: bool = False,
 ) -> CreateUserOutcome:
     current_user_is_admin = is_entity_admin_v1(
         session,
@@ -419,6 +421,10 @@ def execute_create_user(
         )
     # APPGENESIS_ENTITY_SCOPE_RESOLUTION_V1_END
 
+    if pending_only and (selected_entity is None or selected_entity.id != selected_entity_id
+                         or payload.clean_system_type != LEGACY_USER_SYSTEM_TYPE_DEFAULT or errors):
+        return CreateUserOutcome(kind="blocked")
+
     existing_member: Member | None = None
     existing_user_row: Any | None = None
     if payload.clean_email and selected_entity is not None:
@@ -483,6 +489,8 @@ def execute_create_user(
                 )
 
         if existing_user_row is not None:
+            if pending_only:
+                return CreateUserOutcome(kind="existing_user")
             existing_status = str(existing_user_row.account_status or "").strip().lower()
             if existing_status == UserAccountStatus.PENDING.value:
                 invite_token = build_user_invite_token(
@@ -547,6 +555,9 @@ def execute_create_user(
             ):
                 errors.append("Sem permissão para utilizar este email noutra entidade.")
                 existing_member = None
+
+    if pending_only and (existing_member is not None or errors):
+        return CreateUserOutcome(kind="blocked")
 
     if errors:
         return CreateUserOutcome(
@@ -614,6 +625,10 @@ def execute_create_user(
         created_by_user_id=int(actor_user["id"]),
     )
     user.system_type = payload.clean_system_type
+
+    if pending_only:
+        session.flush()
+        return CreateUserOutcome(kind="created_pending", created_user_id=int(user.id))
 
     try:
         session.commit()

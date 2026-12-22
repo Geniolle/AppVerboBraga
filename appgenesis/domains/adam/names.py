@@ -1,0 +1,177 @@
+"""Nomes dentro da frase: pessoa, departamento, menu, função, perfil e cargo (A1).
+
+Só procura nos nomes que o utilizador já pode ver, na entidade ativa. Uma escrita aceita apenas
+o nome completo ou o ID; um nome parcial fica como opção para o utilizador escolher.
+"""
+import re
+
+from appgenesis.admin_subprocesses.repositories.functions_repository import active_role_values
+from .catalog import CAPABILITIES, STOP_TOKENS, WRITE_VERBS, _canonical, normalize
+
+# O utilizador vem no fim: os nomes de departamentos e menus já saíram da frase.
+FIELD_ORDER = ("department", "menu", "function", "profile", "role", "topic", "user")
+# Palavras do assunto, nunca nomes.
+GENERIC = frozenset({
+    "menu", "menus", "departamento", "departamentos", "processo", "colaborador", "colaboradores", "utilizador",
+    "utilizadores", "pessoa", "pessoas", "funcao", "funcoes", "perfil", "perfis", "cargo", "cargos", "campo", "campos",
+    "registo", "registos", "para", "com", "por", "que", "nao", "quem", "como", "porque", "quando", "onde",
+})
+MAX_CHOICES = 12
+# Palavras que podem ladear um nome completo. Outra palavra sugere um nome maior e desconhecido.
+_AROUND_NAME = STOP_TOKENS | GENERIC | WRITE_VERBS | {"", "ao", "aos", "e", "favor"}
+_ID = re.compile(r"#\s*(\d+)|\b(?:id|utilizador|colaborador|pessoa)\s+(\d+)\b", re.IGNORECASE)
+_BARE_ID = re.compile(r"\b(\d+)\b")
+
+
+def _options(session, ctx, field, writes):
+    """[(valor a usar, nome visível)] dentro do alcance do utilizador."""
+    from . import diagnostics as d
+
+    if field == "user":
+        return [(f"#{local_id}", f"{name.strip()} (#{local_id})", name) for local_id, name, _ in d.collaborators(session, ctx)]
+    if field == "menu":
+        return [(row["label"] if writes else row["key"], row["label"], row["label"]) for row in d.menu_rows(session, ctx)]
+    if field == "topic":
+        from .knowledge import TOPICS
+        return [(name, name, name) for name in TOPICS]
+    if field == "department":
+        labels = [row["label"] for row in d.visible_departments(session, ctx)]
+    elif field == "function":
+        labels = [row["label"] for row in d.functions(session, ctx)]
+    elif field == "profile":
+        from .profiles import profile_rows
+        labels = [row["label"] for row in profile_rows(session, ctx)]
+    elif field == "role":
+        labels = [label for _, label in active_role_values(session, ctx.entity_id).values()]
+    else:
+        labels = []
+    return [(str(label), str(label), str(label)) for label in labels if str(label or "").strip()]
+
+
+def _singular(word):
+    return word[:-1] if len(word) > 4 and word.endswith("s") else word
+
+
+def _find(words, tokens):
+    size = len(tokens)
+    return next((i for i in range(len(words) - size + 1) if words[i:i + size] == tokens), None)
+
+
+def _exact(words, options, field, writes):
+    """(nomes, certo). Nome completo, em palavras inteiras; o mais longo ganha e sai da frase.
+
+    Numa escrita, dois nomes ou uma palavra desconhecida ao lado deixam de ser certeza.
+    """
+    found, certain = [], True
+    named = [(normalize(name).split(), value, label) for value, label, name in options]
+    for size in sorted({len(tokens) for tokens, _, _ in named if tokens}, reverse=True):
+        if field == "user" and writes and size < 2:
+            continue
+        for tokens, _, _ in named:
+            if len(tokens) != size or set(tokens) <= GENERIC:
+                continue
+            start = _find(words, tokens)
+            if start is None:
+                continue
+            around = [*words[max(start - 1, 0):start], *words[start + size:start + size + 1]]
+            words[start:start + size] = [""] * size
+            certain = certain and not found and all(_canonical(word) in _AROUND_NAME for word in around)
+            found += [(value, label) for other, value, label in named if other == tokens]
+            if not writes:
+                return found, True
+    return found, certain
+
+
+def _partial(words, options, ignored):
+    """Parte do nome. Devolve só quem tem mais palavras em comum."""
+    present = {_singular(word) for word in words if len(word) >= 3 and word not in ignored}
+    scored = []
+    for value, label, name in options:
+        tokens = {_singular(token) for token in normalize(name).split() if token not in STOP_TOKENS | GENERIC}
+        if tokens & present:
+            scored.append((len(tokens & present), value, label))
+    top = max((score for score, _, _ in scored), default=0)
+    return [(value, label) for score, value, label in scored if score == top]
+
+
+def _resolve(session, ctx, capability, field, words, raw, *, answering=False):
+    """(valor, None) se houver um só; (None, nomes) se for preciso escolher; (None, []) se nada."""
+    if field == "status":
+        chosen = {"Ativo": {"ativar", "ativo"}, "Inativo": {"inativar", "inativo"}}
+        found = [value for value, forms in chosen.items() if forms & set(_canonical(" ".join(words)).split())]
+        return (found[0], None) if len(found) == 1 else (None, [])
+    if field == "user":
+        match = _ID.search(raw) or (_BARE_ID.search(raw) if answering else None)
+        if match:
+            return "#" + next(group for group in match.groups() if group), None
+    options = _options(session, ctx, field, capability.writes)
+    matches, exact = _exact(words, options, field, capability.writes)
+    found_whole = bool(matches)
+    if not matches:
+        spoken = {token for phrase in capability.phrases for token in normalize(phrase).split()}
+        ignored = STOP_TOKENS | GENERIC | (frozenset() if answering else spoken)
+        matches = _partial(words, options, ignored)
+    if len(matches) == 1 and (exact and found_whole or not capability.writes):
+        return matches[0][0], None
+    return None, [label for _, label in matches][:MAX_CHOICES]
+
+
+def fill(session, ctx, capability, message, params):
+    """Completa os parâmetros com os nomes da frase. Devolve (parâmetros, {campo: opções a escolher})."""
+    words = normalize(message).split()
+    params, choices = dict(params), {}
+    wanted = (*capability.inputs, *capability.optional)
+    for field in (*FIELD_ORDER, "status"):
+        if field not in wanted or params.get(field, "").strip():
+            continue
+        value, options = _resolve(session, ctx, capability, field, words, message)
+        if value:
+            params[field] = value
+        elif options:
+            choices[field] = options
+    return params, choices
+
+
+def answer(session, ctx, capability, field, message):
+    """Resposta a uma pergunta do Adam. (None, []) = não é resposta: o utilizador mudou de assunto."""
+    asks, long = "?" in message, len(message.split()) > 4
+    if field not in (*FIELD_ORDER, "status"):
+        return (None, []) if asks else (message, [])
+    if asks and long:
+        return None, []
+    value, options = _resolve(session, ctx, capability, field, normalize(message).split(), message, answering=True)
+    if value:
+        return value, []
+    if options:
+        return None, options
+    return (None, []) if asks or long else (message, [])
+
+
+# Nome trocado pelo seu tipo, com as palavras usadas nos exemplos da IA de semelhança.
+KINDS = {"department": "departamento", "menu": "menu", "function": "funcao", "profile": "perfil", "user": "colaborador"}
+
+
+def mask(session, ctx, message, fields):
+    """Frase sem nomes: "Tira o Pedro do Louvor" passa a "tira o colaborador do departamento".
+
+    Só reconhece nomes do alcance do utilizador, nos campos das suas capacidades. Um nome de fora
+    fica como está, tal como um nome que não existe.
+    """
+    words = normalize(_ID.sub(" colaborador ", message)).split()
+    vocabulary = STOP_TOKENS | GENERIC | {
+        token for item in CAPABILITIES for phrase in item.phrases for token in normalize(phrase).split()}
+    names = []
+    for field, kind in KINDS.items():
+        if field not in fields:
+            continue
+        for _, _, name in _options(session, ctx, field, False):
+            tokens = normalize(name).split()
+            if tokens and not set(tokens) <= vocabulary:
+                names.append((tokens, kind))
+                if len(tokens) > 1 and len(tokens[0]) >= 3 and tokens[0] not in vocabulary:
+                    names.append((tokens[:1], kind))
+    for tokens, kind in sorted(names, key=lambda item: -len(item[0])):
+        while (start := _find(words, tokens)) is not None or (
+                len(tokens) == 1 and (start := _find([_singular(word) for word in words], [_singular(tokens[0])])) is not None):
+            words[start:start + len(tokens)] = [kind]
+    return " ".join(word for i, word in enumerate(words) if not i or word != words[i - 1] or word not in KINDS.values())

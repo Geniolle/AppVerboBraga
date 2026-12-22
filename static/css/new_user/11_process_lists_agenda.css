@@ -57,57 +57,15 @@
   }
 }
 
-/* Agenda: grade de 12 colunas. Linha 1: Tipo | Organizador (max 160px) | Titulo (8). Linha 2: 4 campos iguais (3). Linha 3: Detalhes (12). Linha 4: Localizacao | Morada (6). Linha 5: Inserir | Atribuir | Precisa (4). */
-#dynamic-process-edit-form[data-menu-key="agenda"] .personal-grid {
+/* Processos: grade de 12 colunas para todos. A largura de cada campo vem da Ocupacao da linha (06_dynamic_process_card.js). */
+#dynamic-process-edit-form.profile-edit-form .personal-grid {
   grid-template-columns: repeat(12, minmax(0, 1fr));
 }
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key] {
-  grid-column: span 3;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_tipo_de_agendamento"] {
-  grid-column: span 2;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_organizador"] {
-  grid-column: span 2;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_titulo_da_agenda"] {
-  grid-column: span 8;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_data_do_agendamento"] {
-  grid-column: span 3;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_hora_de_inicio"] {
-  grid-column: span 3;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_hora_de_fim"] {
-  grid-column: span 3;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_data_fim"] {
-  grid-column: span 3;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_localizacao"] {
-  grid-column: span 6;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_morada"] {
-  grid-column: span 6;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_detalhes_do_agendamento"] {
-  grid-column: span 12;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_inserir_data_na_escala"] {
-  grid-column: span 4;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_atribuir_aos_recados"] {
-  grid-column: span 4;
-}
-#dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key="custom_precisa_de_apoio_dos_departamentos"] {
-  grid-column: span 4;
-}
 @media (max-width: 720px) {
-  #dynamic-process-edit-form[data-menu-key="agenda"] .personal-grid {
+  #dynamic-process-edit-form.profile-edit-form .personal-grid {
     grid-template-columns: 1fr;
   }
-  #dynamic-process-edit-form[data-menu-key="agenda"] .field[data-process-field-key] {
+  #dynamic-process-edit-form.profile-edit-form .field[data-process-field-key] {
     grid-column: auto;
   }
 }
@@ -152,24 +110,6 @@
   width: 1%;
 }
 
-/* Ensaio: linha 1 com Data, Horario e Responsavel (3 colunas). Campo Musicas ocupa a linha inteira. */
-#dynamic-process-edit-form[data-menu-key="ensaio"] .personal-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-#dynamic-process-edit-form[data-menu-key="ensaio"] .field[data-process-field-key="custom_responsavel"] {
-  grid-column: span 1;
-}
-@media (max-width: 900px) {
-  #dynamic-process-edit-form[data-menu-key="ensaio"] .personal-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 720px) {
-  #dynamic-process-edit-form[data-menu-key="ensaio"] .personal-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Botao "+" para revelar o proximo par de campos (ex.: Musica/Tom no Ensaio). */
 #dynamic-process-edit-form .dynamic-process-add-pair-btn-v1 {
   align-self: end;
@@ -196,17 +136,20 @@
   font-weight: 700;
   color: #374151;
 }
-#dynamic-process-edit-form .dynamic-process-rows-list-v1 {
+#dynamic-process-edit-form .dynamic-process-rows-list-v1,
+#perfil-pessoal-card .dynamic-process-rows-list-v1 {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-#dynamic-process-edit-form .dynamic-process-row-v1 {
+#dynamic-process-edit-form .dynamic-process-row-v1,
+#perfil-pessoal-card .dynamic-process-row-v1 {
   display: grid;
   gap: 8px;
   align-items: center;
 }
-#dynamic-process-edit-form .dynamic-process-row-v1 input {
+#dynamic-process-edit-form .dynamic-process-row-v1 input,
+#perfil-pessoal-card .dynamic-process-row-v1 input {
   height: 42px;
   padding: 0 12px;
   border: 1px solid #cfd5df;
@@ -215,12 +158,14 @@
   color: #111827;
   font: inherit;
 }
-#dynamic-process-edit-form .dynamic-process-row-v1 input:disabled {
+#dynamic-process-edit-form .dynamic-process-row-v1 input:disabled,
+#perfil-pessoal-card .dynamic-process-row-v1 input:disabled {
   background: #e5e7eb;
   color: #6b7280;
   cursor: not-allowed;
 }
-#dynamic-process-edit-form .dynamic-process-row-remove-v1 {
+#dynamic-process-edit-form .dynamic-process-row-remove-v1,
+#perfil-pessoal-card .dynamic-process-row-remove-v1 {
   width: 36px;
   height: 36px;
   border: 1px solid #b9cdf5;
@@ -232,7 +177,8 @@
 }
 
 /* Botao "+" (icone) para adicionar linha em campos "rows". */
-#dynamic-process-edit-form .dynamic-process-row-add-v1 {
+#dynamic-process-edit-form .dynamic-process-row-add-v1,
+#perfil-pessoal-card .dynamic-process-row-add-v1 {
   width: 36px;
   height: 36px;
   border: 1px solid #b9cdf5;
@@ -244,41 +190,6 @@
   line-height: 1;
   cursor: pointer;
   align-self: flex-start;
-}
-
-/* Musicas: 4 campos por linha; Url ao lado da Versao e o campo mais largo. */
-#dynamic-process-edit-form[data-menu-key="musicas"] .personal-grid {
-  grid-template-columns: minmax(0, 1fr) 135px minmax(0, 1.4fr) minmax(0, 1.6fr);
-}
-#dynamic-process-edit-form[data-menu-key="musicas"] .field[data-process-field-key] {
-  grid-column: span 1;
-}
-@media (max-width: 900px) {
-  #dynamic-process-edit-form[data-menu-key="musicas"] .personal-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 720px) {
-  #dynamic-process-edit-form[data-menu-key="musicas"] .personal-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Musicas: o campo Letra ocupa a linha inteira (linha 2). */
-#dynamic-process-edit-form[data-menu-key="musicas"] .field[data-process-field-key="custom_letra"] {
-  grid-column: 1 / -1;
-}
-
-/* Musicas: linha 3 = Status Projecao | Obsoleta | Comentarios (ocupa o resto da linha). */
-#dynamic-process-edit-form[data-menu-key="musicas"] .field[data-process-field-key="custom_status"] {
-  order: 1;
-}
-#dynamic-process-edit-form[data-menu-key="musicas"] .field[data-process-field-key="custom_obsoleta"] {
-  order: 2;
-}
-#dynamic-process-edit-form[data-menu-key="musicas"] .field[data-process-field-key="custom_comentarios"] {
-  order: 3;
-  grid-column: span 2;
 }
 
 /* Musicas: campo Letra como area de texto de 8 linhas, linha inteira. */
@@ -297,7 +208,8 @@
 }
 
 /* Campo automatico de linha (ex.: Autor no Ensaio): fechado e cinzento. */
-#dynamic-process-edit-form .dynamic-process-row-v1 input.dynamic-process-row-readonly-v1 {
+#dynamic-process-edit-form .dynamic-process-row-v1 input.dynamic-process-row-readonly-v1,
+#perfil-pessoal-card .dynamic-process-row-v1 input.dynamic-process-row-readonly-v1 {
   background: #e5e7eb;
   color: #6b7280;
   cursor: not-allowed;
@@ -309,20 +221,57 @@
   grid-template-columns: 250px 250px 250px 36px !important;
 }
 
-/* Ensaio: campo Musicas ocupa a linha inteira (as colunas de Musica/Autor/Tom precisam da largura toda). */
-#dynamic-process-edit-form[data-menu-key="ensaio"] .field[data-process-field-key="custom_musicas"] {
-  grid-column: 1 / -1;
+/* Multiplicar: item = campos + botao - a direita, alinhado na base do campo; + embaixo (igual ao campo tipo linhas). */
+#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1,
+#perfil-pessoal-card .dynamic-process-quantity-item-row-v1 {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 > .settings-general-grid,
+#perfil-pessoal-card .dynamic-process-quantity-item-row-v1 > .settings-general-grid {
+  flex: 1 1 auto;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#dynamic-process-edit-form .dynamic-process-quantity-item-row-v1 > .dynamic-process-row-remove-v1,
+#perfil-pessoal-card .dynamic-process-quantity-item-row-v1 > .dynamic-process-row-remove-v1 {
+  flex: 0 0 auto;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 15px;
+}
+#dynamic-process-edit-form .dynamic-process-quantity-multiply-toolbar,
+#perfil-pessoal-card .dynamic-process-quantity-multiply-toolbar {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+}
+#dynamic-process-edit-form .dynamic-process-quantity-multiply-toolbar > .dynamic-process-row-add-v1,
+#perfil-pessoal-card .dynamic-process-quantity-multiply-toolbar > .dynamic-process-row-add-v1 {
+  align-self: flex-start;
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
 }
 
 /* Campo rows: nome do sub-campo em cima do campo, alinhado a esquerda (Musica | Autor | Tom). */
-#dynamic-process-edit-form .dynamic-process-row-cell-v1 {
+#dynamic-process-edit-form .dynamic-process-row-cell-v1,
+#perfil-pessoal-card .dynamic-process-row-cell-v1 {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
   min-width: 0;
 }
-#dynamic-process-edit-form .dynamic-process-row-cell-label-v1 {
+#dynamic-process-edit-form .dynamic-process-row-cell-label-v1,
+#perfil-pessoal-card .dynamic-process-row-cell-label-v1 {
   display: block;
   font-size: 12px;
   font-weight: 700;
@@ -441,29 +390,6 @@
   cursor: default;
 }
 
-/* Ausencias: Data inicio, Data fim, Nome do colaborador e Motivo numa unica linha (Motivo o maior). */
-#dynamic-process-edit-form[data-menu-key="ausencias"] .personal-grid {
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-}
-#dynamic-process-edit-form[data-menu-key="ausencias"] .field[data-process-field-key="custom_data_inicio"],
-#dynamic-process-edit-form[data-menu-key="ausencias"] .field[data-process-field-key="custom_data_fim"] {
-  grid-column: span 2;
-}
-#dynamic-process-edit-form[data-menu-key="ausencias"] .field[data-process-field-key="custom_nome_colaborador"] {
-  grid-column: span 3;
-}
-#dynamic-process-edit-form[data-menu-key="ausencias"] .field[data-process-field-key="custom_motivo"] {
-  grid-column: span 5;
-}
-@media (max-width: 720px) {
-  #dynamic-process-edit-form[data-menu-key="ausencias"] .personal-grid {
-    grid-template-columns: 1fr;
-  }
-  #dynamic-process-edit-form[data-menu-key="ausencias"] .field[data-process-field-key] {
-    grid-column: auto;
-  }
-}
-
 /* Numero calculado a partir de uma data (ex.: Entradas): fechado e cinzento. */
 #dynamic-process-edit-form input.dynamic-process-auto-readonly-v1 {
   background: #e5e7eb;
@@ -471,20 +397,24 @@
   cursor: not-allowed;
 }
 
-/* Entradas: 2 linhas de 4 campos iguais (Dia, Data, Tipo, Numero / Valor, Aux. 1, Aux. 2, Aux. substituto). */
-#dynamic-process-edit-form[data-menu-key="entradas"] .personal-grid {
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+/* Campo so de leitura por regra (Campos subsequentes, efeito "So leitura"): mesmo visual. Cadeado so se a regra o pedir. */
+#dynamic-process-edit-form .process-field-rule-locked-v1 input,
+#dynamic-process-edit-form .process-field-rule-locked-v1 select,
+#dynamic-process-edit-form .process-field-rule-locked-v1 textarea {
+  background: #e5e7eb;
+  color: #6b7280;
+  cursor: not-allowed;
 }
-#dynamic-process-edit-form[data-menu-key="entradas"] .field[data-process-field-key] {
-  grid-column: span 3;
+
+#dynamic-process-edit-form .process-field-rule-locked-v1 select,
+#dynamic-process-edit-form .process-field-rule-locked-v1 input[type="checkbox"],
+#dynamic-process-edit-form .process-field-rule-locked-v1 input[type="radio"] {
+  pointer-events: none;
 }
-@media (max-width: 720px) {
-  #dynamic-process-edit-form[data-menu-key="entradas"] .personal-grid {
-    grid-template-columns: 1fr;
-  }
-  #dynamic-process-edit-form[data-menu-key="entradas"] .field[data-process-field-key] {
-    grid-column: auto;
-  }
+
+#dynamic-process-edit-form .process-field-rule-lock-icon-v1 > label::after {
+  content: " \1F512";
+  font-size: 0.85em;
 }
 
 .cidade-combo-v1 {
@@ -748,6 +678,98 @@ table tbody tr {
 #dynamic-process-edit-form .process-field-object-readonly-v1 select,
 #dynamic-process-edit-form .process-field-object-readonly-v1 textarea {
   pointer-events: none;
+}
+
+/* Interruptor so de exibicao: caixa cinza como os outros campos, sem clique no rotulo. */
+#dynamic-process-edit-form .process-field-object-readonly-v1 .profile-custom-flag-control {
+  pointer-events: none;
+  background: #f3f4f6;
+}
+
+/* Fundo cinza so nos campos de texto/lista: no interruptor (flag) apagaria o estado ligado. */
+#dynamic-process-edit-form .process-field-object-readonly-v1 input:not([type="checkbox"]),
+#dynamic-process-edit-form .process-field-object-readonly-v1 select,
+#dynamic-process-edit-form .process-field-object-readonly-v1 textarea {
   background: #f3f4f6;
   color: #4b5563;
+}
+
+/* Multiplicar so de exibicao: sem botoes de adicionar/remover itens. */
+#dynamic-process-edit-form .dynamic-process-quantity-editor-block.process-field-object-readonly-v1 button {
+  display: none;
+}
+
+/* Grupo (dentro da aba): barra de titulo com chevron; recolher so esconde visualmente (docs/specs/grupos-de-campos-v1.md). */
+.process-field-group-bar-v1 {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  border-bottom: 1px solid #d1d5db;
+}
+.process-field-group-toggle-v1 {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: #1f2937;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  text-align: left;
+  /* Cliques seguidos no chevron nao selecionam o titulo (realce azul do browser). */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.process-field-group-toggle-v1:focus:not(:focus-visible) {
+  background: transparent;
+  outline: none;
+}
+/* Chevron igual ao do Layout do campo: aponta para baixo fechado e roda quando aberto. */
+.process-field-group-toggle-v1 .process-field-layout-chevron-v1 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #64748b;
+  transition: transform 0.15s ease;
+}
+.process-field-group-toggle-v1[aria-expanded="true"] .process-field-layout-chevron-v1 {
+  transform: rotate(180deg);
+}
+/* O botao global (button:hover) pinta o fundo de azul: a barra mantem-se transparente. */
+.process-field-group-toggle-v1:hover,
+.process-field-group-toggle-v1:active {
+  background: #f3f4f6;
+  color: #1f2937;
+}
+.process-field-group-toggle-v1:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.process-field-group-collapsed-v1 {
+  display: none !important;
+}
+
+/* Perfil "Ocultar > Registos inativos". */
+#dynamic-process-inactive-card[data-hidden-by-profile-v1] {
+  display: none !important;
+}
+
+/* Meus dados: titulo do grupo fixo, sem chevron nem recolher (docs/specs/grupos-de-campos-v1.md). */
+.process-field-group-title-v1 {
+  display: block;
+  padding: 6px 2px;
+  color: #1f2937;
+  font-weight: 600;
+  font-size: 15px;
+  user-select: none;
+  -webkit-user-select: none;
 }

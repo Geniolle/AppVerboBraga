@@ -1,3 +1,13 @@
+//###################################################################################
+// (0) ENTRAR NO SISTEMA ABRE SEMPRE EM HOME
+//###################################################################################
+// O contexto pos-gravacao (tambem guardado no logoff) nao pode sobreviver ao login.
+try {
+  window.sessionStorage.clear();
+} catch (error) {
+  // sessionStorage indisponivel: nada a limpar.
+}
+
 (function () {
   //###################################################################################
   //(1) FIELD REFERENCES

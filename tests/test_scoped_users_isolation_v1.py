@@ -5,6 +5,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from appgenesis.models import Base, Entity, Member, MemberEntity, MemberEntityStatus, User
+from appgenesis.models.entity_scoped import EntityMember, EntityUser
 from appgenesis.services.page import _resolve_scoped_users
 
 
@@ -17,7 +18,9 @@ def _session():
     )
     Base.metadata.create_all(
         engine,
-        tables=[Entity.__table__, Member.__table__, MemberEntity.__table__, User.__table__],
+        # entity_users: a lista mostra o ID do utilizador na entidade.
+        tables=[Entity.__table__, Member.__table__, MemberEntity.__table__, User.__table__,
+                EntityMember.__table__, EntityUser.__table__],
     )
     return sessionmaker(bind=engine, future=True)()
 

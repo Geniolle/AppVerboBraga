@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
+
+from appgenesis.services.request_cache import clear_request_cache, memo
 
 ENTITY_MENU_DATA_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS entity_menu_data (
@@ -24,6 +26,40 @@ CREATE TABLE IF NOT EXISTS entity_menu_data (
 """
 
 
+@memo("get_entity_menu_data_pair")
+def get_entity_menu_data_pair(
+    session: Any,
+    entity_ids: list[int],
+    menu_key: str,
+    data_key: str,
+    default: Any = None,
+) -> dict[int, Any]:
+    """Lê a mesma chave para várias entidades numa só consulta (ex.: entidade ativa + owner)."""
+    ids = sorted({int(item) for item in entity_ids})
+    if not ids:
+        return {}
+    rows = session.execute(
+        text(
+            """
+            SELECT entity_id, data
+            FROM entity_menu_data
+            WHERE entity_id IN :entity_ids
+              AND menu_key = :menu_key
+              AND data_key = :data_key
+            """
+        ).bindparams(bindparam("entity_ids", expanding=True)),
+        {"entity_ids": ids, "menu_key": menu_key, "data_key": data_key},
+    ).all()
+    found: dict[int, Any] = {}
+    for row in rows:
+        try:
+            found[int(row.entity_id)] = json.loads(row.data)
+        except (TypeError, ValueError):
+            found[int(row.entity_id)] = default
+    return {entity_id: found.get(entity_id, default) for entity_id in ids}
+
+
+@memo("get_entity_menu_data")
 def get_entity_menu_data(
     session: Any,
     entity_id: int,
@@ -58,6 +94,8 @@ def set_entity_menu_data(
     data_key: str,
     value: Any,
 ) -> None:
+    # Escrita: leituras memorizadas neste pedido ficam desatualizadas.
+    clear_request_cache()
     session.execute(
         text(
             """

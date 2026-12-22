@@ -7,6 +7,8 @@
 {% block title %}{% if settings_edit_data %}Processo - {{ settings_edit_data.label }}{% else %}Painel do Utilizador{% endif %}{% endblock %}
 
 {% block head_extra %}
+<link rel="stylesheet" href="/static/css/adam/adam.css?v={{ asset_version }}">
+<script>window.AppGenesisEntityWorkDays = {{ entity_work_days|default([])|tojson }};</script>
 <script src="/static/js/modules/navigation_reload_guard_v1.js?v={{ asset_version }}"></script>
 <link rel="stylesheet" href="/static/css/modules/admin_status_tables_v1.css?v={{ asset_version }}">
   {# new_user.css dividido por componente (Etapa 5c); a ordem e a cascata original. #}
@@ -27,6 +29,7 @@
 <script src="/static/js/modules/admin_tabs_equal_width_v1.js?v={{ asset_version }}"></script>
   <link rel="stylesheet" href="/static/css/modules/admin_subprocesses_v1.css?v={{ asset_version }}">
   <script src="/static/js/modules/admin_subprocesses_v1.js?v={{ asset_version }}" defer></script>
+  <script src="/static/js/modules/function_hidden_rules_editor_v1.js?v={{ asset_version }}" defer></script>
   <script src="/static/js/modules/app_shell/admin_subprocess_inline_create_v1.js?v={{ asset_version }}" defer></script>
   <link rel="stylesheet" href="/static/css/modules/tabs_overflow_v1.css?v={{ asset_version }}">
   <script src="/static/js/modules/tabs_overflow_v1.js?v={{ asset_version }}" defer></script>
@@ -34,6 +37,7 @@
   <script src="/static/js/modules/field_info_tooltip_v1.js?v={{ asset_version }}" defer></script>
   {% include "partials/app_shell/shell_assets_v1.html" %}
   <link rel="stylesheet" href="/static/css/new_user/12_colunas_responsivas_v1.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/new_user/13_calendario_entidade_v1.css?v={{ asset_version }}">
 {% endblock %}
 
 {% block body %}
@@ -76,6 +80,67 @@
           {{ render_admin_subprocess_state(departamentos_subprocess_state) }}
         {% endif %}
 
+        {% set mensagens_settings_tab = messages_tab|default(none) %}
+        {% if mensagens_settings_tab %}
+        <section id="mensagens-settings-card" data-admin-subprocess="mensagens" class="card appgenesis-process-action-card-v1" data-menu-scope="sessoes" {% if initial_menu != 'sessoes' or initial_menu_target != '#mensagens-settings-card' %}style="display: none;"{% endif %}>
+          <h2>{{ mensagens_settings_tab.label }}</h2>
+          {% set _messages_result = request.query_params.get('mensagens_result', '') %}
+          {% if _messages_result == 'saved' %}<p role="status">Configuração guardada para esta entidade.</p>
+          {% elif _messages_result == 'sent' %}<p role="status">Mensagem de teste aceite pelo serviço de mensagens.</p>
+          {% elif _messages_result == 'no_meetings' %}<p role="status">Não há reuniões futuras elegíveis para este departamento.</p>
+          {% elif _messages_result == 'incomplete' %}<p role="alert">Complete e guarde a configuração antes de enviar o teste.</p>
+          {% elif _messages_result == 'send_failed' %}<p role="alert">O serviço de mensagens não confirmou o envio. Verifique a configuração e tente novamente.</p>{% endif %}
+          {% if messages_fields %}
+          <form method="post" action="/settings/mensagens/save">
+            <div class="entity-config-fields-grid-v1">
+              {% for field in messages_fields %}
+              <div class="field">
+                <label for="messages_{{ field.key }}">{{ field.label }}</label>
+                {% if field.kind == "list" %}
+                <select id="messages_{{ field.key }}" name="{{ field.key }}">
+                  {% if field.value == "" %}<option value="">Selecione</option>{% endif %}
+                  {% for option in field.options %}
+                  <option value="{{ option.value }}" {% if option.value == field.value %}selected{% endif %}>{{ option.label }}</option>
+                  {% endfor %}
+                </select>
+                {% elif field.kind == "longtext" %}
+                <textarea id="messages_{{ field.key }}" name="{{ field.key }}" maxlength="500" rows="3">{{ field.value }}</textarea>
+                {% elif field.kind == "password" %}
+                <input id="messages_{{ field.key }}" name="{{ field.key }}" type="password" autocomplete="new-password">
+                {% if messages_settings.token_configured %}
+                <label><input type="checkbox" name="clear_access_token" value="true"> Remover token guardado</label>
+                {% endif %}
+                {% elif field.kind == "flag" %}
+                <input id="messages_{{ field.key }}" name="{{ field.key }}" type="checkbox" value="true" {% if field.value %}checked{% endif %}>
+                {% else %}
+                <input id="messages_{{ field.key }}" name="{{ field.key }}" type="{{ 'tel' if field.kind == 'phone' else field.kind }}" value="{{ field.value }}" {% if field.kind == "number" %}min="1" max="20"{% endif %}>
+                {% endif %}
+              </div>
+              {% endfor %}
+            </div>
+            <div class="form-actions"><button type="submit" class="action-btn-primary">Guardar</button></div>
+          </form>
+          {% if messages_can_preview %}
+          <p>A pré-visualização usa a última configuração guardada.</p>
+          <a class="action-btn-secondary" href="/users/new?menu=sessoes&amp;admin_tab=mensagens&amp;preview=1#messages-preview">Pré-visualizar mensagem</a>
+          {% if messages_preview is defined %}
+          <div id="messages-preview">
+            {% if messages_preview %}
+            <p>{% for line in messages_preview.splitlines() %}{{ line }}<br>{% endfor %}</p>
+            {% if messages_preview|length > 1024 %}<p role="alert">O resumo excede 1024 caracteres. Reduza o texto ou a quantidade de reuniões.</p>{% endif %}
+            {% else %}<p>Não há reuniões futuras elegíveis para este departamento.</p>{% endif %}
+          </div>
+          {% endif %}
+          <form method="post" action="/settings/mensagens/send-test">
+            <button type="submit" class="action-btn-secondary" {% if not messages_settings.enabled or (messages_preview is defined and (not messages_preview or messages_preview|length > 1024)) %}disabled{% endif %}>Enviar teste individual</button>
+          </form>
+          {% endif %}
+          {% else %}
+          <p>Associe os campos adicionais ao cabeçalho Mensagens em Definições → Menu.</p>
+          {% endif %}
+        </section>
+        {% endif %}
+
         <!-- APPGENESIS_MENU_SUBPROCESS_V1_START -->
         {% if admin_subprocess_menu_state %}
           {{ render_admin_subprocess_form(admin_subprocess_menu_state) }}
@@ -111,6 +176,7 @@
           <form id="dynamic-process-edit-form" class="profile-edit-form" method="post" action="/users/profile/process-data">
             <input id="dynamic-process-menu-key" type="hidden" name="menu_key" value="">
             <input id="dynamic-process-section-key" type="hidden" name="section_key" value="">
+            <input id="dynamic-process-view-section-key" type="hidden" name="view_section_key" value="">
             <input id="dynamic-process-history-action" type="hidden" name="history_action" value="create">
             <input id="dynamic-process-history-record-id" type="hidden" name="history_record_id" value="">
             <input id="dynamic-process-history-record-state" type="hidden" name="history_record_state" value="">
@@ -163,67 +229,12 @@
           <div id="dynamic-process-inactive-limiter" class="table-limiter"></div>
         </section>
 
-        <section id="home-summary-card" class="card" data-menu-scope="home" {% if initial_menu != 'home' %}style="display: none;"{% endif %}>
-          {% if not support_is_owner and support_entity_unread_count %}
-          <div class="support-home-alert" role="status">
-            <h2>Novidades do suporte</h2>
-            <p>{{ support_entity_unread_count }} solicitação(ões) com resposta nova.</p>
-            <ul>
-              {% for ticket in support_tickets if ticket.entity_unread %}
-              <li><a href="/users/new?menu=servicos_e_suporte&amp;support_ticket={{ ticket.id }}#suporte-discussao-card">{{ ticket.subject }}</a> ({{ ticket.status_label }})</li>
-              {% endfor %}
-            </ul>
-          </div>
-          {% endif %}
-          <div class="home-summary-head">
-            <h2>Resumo geral do sistema</h2>
-            <p>Visao padrao com indicadores de entidades e utilizadores por perfil global.</p>
-          </div>
-          <div class="home-kpis">
-            {% if support_is_owner %}
-            <div class="home-kpi">
-              <p class="home-kpi-label">Tickets em aberto</p>
-              <p class="home-kpi-value">{{ support_open_total }}</p>
-            </div>
-            <div class="home-kpi">
-              <p class="home-kpi-label">Tickets fechados</p>
-              <p class="home-kpi-value">{{ support_closed_total }}</p>
-            </div>
-            {% endif %}
-            <div class="home-kpi">
-              <p class="home-kpi-label">Entidades totais</p>
-              <p class="home-kpi-value">{{ dashboard_data.totals.entities }}</p>
-            </div>
-            <div class="home-kpi">
-              <p class="home-kpi-label">Entidades ativas</p>
-              <p class="home-kpi-value">{{ dashboard_data.totals.active_entities }}</p>
-            </div>
-            <div class="home-kpi">
-              <p class="home-kpi-label">Entidades inativas</p>
-              <p class="home-kpi-value">{{ dashboard_data.totals.inactive_entities }}</p>
-            </div>
-            <div class="home-kpi">
-              <p class="home-kpi-label">Utilizadores totais</p>
-              <p class="home-kpi-value">{{ dashboard_data.totals.users }}</p>
-            </div>
-          </div>
-          <div class="home-chart-grid">
-            <div class="home-chart-box">
-              <h3>Quantidade de entidades ativas e inativas</h3>
-              <div class="home-chart-wrap">
-                <canvas id="home-entities-chart" aria-label="Grafico de entidades ativas e inativas"></canvas>
-              </div>
-            </div>
-            <div class="home-chart-box">
-              <h3>Quantidade de utilizadores por perfil</h3>
-              <div class="home-chart-wrap">
-                <canvas id="home-profiles-chart" aria-label="Grafico de utilizadores por perfil"></canvas>
-              </div>
-            </div>
-          </div>
-        </section>
+        {% include "partials/home_summary_card_v1.html" %}
 
-        <section id="suporte-card" class="support-casos-wrap support-scope" data-menu-scope="administrativo,servicos_e_suporte" {% if initial_menu not in ['administrativo', 'servicos_e_suporte'] or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
+        {% include "partials/transportes_card_v1.html" %}
+        {% if adam_can_administer %}{% include "adam/settings_card.html" %}{% endif %}
+
+        <section id="suporte-card" class="support-casos-wrap support-scope" data-menu-scope="servicos_e_suporte" {% if initial_menu != 'servicos_e_suporte' or initial_menu_target != '#suporte-card' %}style="display: none;"{% endif %}>
           {% macro support_casos_table(rows) %}
           <div class="admin-subprocess-table-wrap-v1">
             <table class="admin-subprocess-table-v1">
@@ -256,13 +267,12 @@
 
           {% if not support_is_owner %}
           <div class="card support-new-card">
-            <input type="checkbox" id="support-new-toggle" class="support-new-toggle">
+            <input type="checkbox" id="support-new-toggle" class="support-new-toggle" {% if request.query_params.get('support_new') %}checked{% endif %}>
             <div class="support-new-head">
               <h3>Nova solicitação</h3>
               <label for="support-new-toggle" class="admin-subprocess-inline-create-btn-v1 support-new-btn" title="Nova solicitação" aria-label="Nova solicitação"><span class="admin-subprocess-inline-create-icon-v1" aria-hidden="true">+</span><span>Nova solicitação</span></label>
             </div>
             <form method="post" action="/users/support/tickets" class="profile-edit-form support-new-form">
-              <input type="hidden" name="return_menu" value="{{ initial_menu }}">
               <label>Assunto <input type="text" name="subject" maxlength="200" required></label>
               <label>Categoria
                 <select name="category" required>
@@ -381,7 +391,7 @@
           {% endif %}
         </section>
 
-        <section id="suporte-discussao-card" class="card entity-panel-card support-scope" data-menu-scope="administrativo,servicos_e_suporte" {% if not ((initial_menu == 'servicos_e_suporte' and initial_menu_target == '#suporte-discussao-card') or (initial_menu == 'administrativo' and initial_menu_target == '#suporte-card' and support_selected_ticket)) %}style="display: none;"{% endif %}>
+        <section id="suporte-discussao-card" class="card entity-panel-card support-scope" data-menu-scope="servicos_e_suporte" {% if not (initial_menu == 'servicos_e_suporte' and initial_menu_target == '#suporte-discussao-card') %}style="display: none;"{% endif %}>
           {% if initial_menu_target == '#suporte-discussao-card' %}
           {% if support_success %}<p class="profile-success">{{ support_success }}</p>{% endif %}
           {% if support_error %}<p class="profile-error">{{ support_error }}</p>{% endif %}
@@ -415,14 +425,12 @@
             <p>Solicitação resolvida. Confirme até {{ support_selected_ticket.deadline_label }} ou responda para continuar.</p>
             <div class="support-resolved-actions">
               <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/confirm" class="profile-edit-form">
-                <input type="hidden" name="return_menu" value="{{ initial_menu }}">
                 <button type="submit" class="action-btn">Confirmar</button>
               </form>
               <label for="support-reply-toggle" class="action-btn-cancel support-reply-btn">Responder</label>
             </div>
           </div>
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/messages" class="profile-edit-form support-reply-form support-reply-collapsed">
-            <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Responder <textarea name="body" rows="3" maxlength="5000" required></textarea></label>
             <div class="form-action-row">
               <button type="submit" class="action-btn">Enviar</button>
@@ -431,7 +439,6 @@
           </form>
           {% else %}
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/messages" class="profile-edit-form">
-            <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Responder <textarea name="body" rows="3" maxlength="5000" required></textarea></label>
             <div class="form-action-row">
               <button type="submit" class="action-btn">Enviar</button>
@@ -441,7 +448,6 @@
           {% endif %}
           {% if support_is_owner %}
           <form method="post" action="/users/support/tickets/{{ support_selected_ticket.id }}/status" class="profile-edit-form">
-            <input type="hidden" name="return_menu" value="{{ initial_menu }}">
             <label>Estado
               <select name="status">
                 {% for value, label in support_status_options %}<option value="{{ value }}"{% if value == support_selected_ticket.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -465,11 +471,11 @@
         <section id="empresa-card" class="card entity-panel-card" data-menu-scope="administrativo,empresa"{% if initial_menu != 'empresa' and (initial_menu != 'administrativo' or initial_menu_target != '#empresa-card') %}style="display: none;"{% endif %}>
           {% if company_profile_data %}
           <div class="profile-card-header">
-            <h2>Perfil institucional da entidade</h2>
+            <h2>{{ dados_empresa_config.titulo }}</h2>
             <button type="button" class="profile-edit-toggle profile-edit-icon-v1" data-edit-target="empresa-card" aria-label="Editar" title="Editar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
           </div>
           {% else %}
-          <h2>Perfil institucional da entidade</h2>
+          <h2>{{ dados_empresa_config.titulo }}</h2>
           {% endif %}
           {% if entity_error and initial_menu == "administrativo" and initial_menu_target == "#empresa-card" %}
             <div class="alert error">{{ entity_error }}</div>
@@ -482,84 +488,19 @@
             {% if company_profile_data.logo_url %}
             <img class="profile-photo-readonly-v1" src="{{ company_profile_data.logo_url }}" alt="Imagem da entidade">
             {% endif %}
-            <div class="personal-grid">
-              <div class="personal-item"><span class="personal-label">Nº da entidade</span><strong class="personal-value">{{ company_profile_data.entity_number or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">Nome da entidade</span><strong class="personal-value">{{ company_profile_data.name or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">Acrónimo</span><strong class="personal-value">{{ company_profile_data.acronym or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">Nº Identificação Fiscal</span><strong class="personal-value">{{ company_profile_data.tax_id or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">Email</span><strong class="personal-value">{{ company_profile_data.email or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">Telefone</span><strong class="personal-value">{{ company_profile_data.phone or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">Nome do responsável</span><strong class="personal-value">{{ company_profile_data.responsible_name or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">País</span><strong class="personal-value">{{ company_profile_data.country or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">Cidade</span><strong class="personal-value">{{ company_profile_data.city or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">Freguesia</span><strong class="personal-value">{{ company_profile_data.freguesia or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">Código postal</span><strong class="personal-value">{{ company_profile_data.postal_code or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">Morada</span><strong class="personal-value">{{ company_profile_data.address or '-' }}</strong></div>
-              <div class="personal-item"><span class="personal-label">Nº da porta</span><strong class="personal-value">{{ company_profile_data.door_number or '-' }}</strong></div>
+            {% for grupo in dados_empresa_grupos_visiveis %}{% if grupo.chave in ["dados_empresa", "dados_morada"] %}<details class="process-field-layout-details-v1 {{ 'entity-company-details-v1' if grupo.chave == 'dados_empresa' else 'entity-morada-details-v1' }}">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ grupo.rotulo }}</span></summary>
+              <div class="personal-grid">
+              {% for campo in dados_empresa_config.campos if campo.visivel and campo.grupo == grupo.chave %}
+              <div class="personal-item"><span class="personal-label">{{ campo.rotulo }}</span><strong class="personal-value">{{ company_profile_data[campo.chave] or '-' }}</strong></div>
+              {% endfor %}
+              </div>
+            </details>
+            {% endif %}{% endfor %}<div class="personal-grid">
             </div>
           </div>
           <form method="post" action="/empresa/update" enctype="multipart/form-data" class="profile-edit-form">
             <input type="hidden" name="entity_id" value="{{ company_profile_data.id }}">
-            <div class="entity-first-row">
-              <div class="field entity-first-row-client">
-                <label>Nº da entidade</label>
-                <input class="readonly-field" value="{{ company_profile_data.entity_number or '-' }}" readonly disabled>
-              </div>
-              <div class="field entity-first-row-name">
-                <label for="empresa_name">Nome da entidade *</label>
-                <input id="empresa_name" name="name" required value="{{ company_profile_data.name }}">
-              </div>
-              <div class="field entity-first-row-acronym">
-                <label for="empresa_acronym">Acrónimo (opcional)</label>
-                <input id="empresa_acronym" name="acronym" maxlength="5" value="{{ company_profile_data.acronym }}">
-              </div>
-              <div class="field entity-first-row-tax">
-                <label for="empresa_tax_id">Nº Identificação Fiscal *</label>
-                <input id="empresa_tax_id" name="tax_id" maxlength="20" required value="{{ company_profile_data.tax_id }}">
-              </div>
-            </div>
-            <div class="entity-second-row">
-              <div class="field entity-second-row-email">
-                <label for="empresa_email">Email *</label>
-                <input id="empresa_email" name="email" type="email" required value="{{ company_profile_data.email }}">
-              </div>
-              <div class="field entity-second-row-phone">
-                <label for="empresa_phone">Telefone *</label>
-                <input id="empresa_phone" name="phone" maxlength="15" required value="{{ company_profile_data.phone }}">
-              </div>
-              <div class="field entity-second-row-responsible">
-                <label for="empresa_responsible_name">Nome do responsável *</label>
-                <input id="empresa_responsible_name" name="responsible_name" required value="{{ company_profile_data.responsible_name }}">
-              </div>
-            </div>
-            <div class="entity-third-row">
-              <div class="field entity-fourth-row-country">
-                <label for="empresa_country">País *</label>
-                <input id="empresa_country" name="country" maxlength="50" required value="{{ company_profile_data.country }}">
-              </div>
-              <div class="field entity-fourth-row-city">
-                <label for="empresa_city">Cidade *</label>
-                <input id="empresa_city" name="city" maxlength="120" required value="{{ company_profile_data.city }}">
-              </div>
-              <div class="field entity-third-row-freguesia">
-                <label for="empresa_freguesia">Freguesia *</label>
-                <input id="empresa_freguesia" name="freguesia" required value="{{ company_profile_data.freguesia }}">
-              </div>
-              <div class="field entity-third-row-postal">
-                <label for="empresa_postal_code">Código postal *</label>
-                <input id="empresa_postal_code" name="postal_code" maxlength="30" required value="{{ company_profile_data.postal_code }}">
-              </div>
-            </div>
-            <div class="entity-fourth-row">
-              <div class="field entity-third-row-address">
-                <label for="empresa_address">Morada *</label>
-                <input id="empresa_address" name="address" required value="{{ company_profile_data.address }}">
-              </div>
-              <div class="field entity-third-row-door">
-                <label for="empresa_door_number">Nº da porta *</label>
-                <input id="empresa_door_number" name="door_number" maxlength="15" required value="{{ company_profile_data.door_number }}">
-              </div>
-            </div>
             <div class="entity-fifth-row entity-fifth-row-edit">
               <div class="field profile-photo-field-v1 entity-fifth-row-logo">
                 <span class="personal-label">Imagem/ícone da entidade</span>
@@ -581,6 +522,50 @@
                 <small class="entity-logo-hint">PNG, JPG ou WEBP, até 5MB.</small>
               </div>
             </div>
+              {% for grupo in dados_empresa_grupos_visiveis %}{% if grupo.chave in ["dados_empresa", "dados_morada"] %}<details class="process-field-layout-details-v1 {{ 'entity-company-details-v1' if grupo.chave == 'dados_empresa' else 'entity-morada-details-v1' }}">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ grupo.rotulo }}</span></summary>
+              <div class="process-field-layout-body-v1">
+                <div class="entity-config-fields-grid-v1">
+                  {% for campo in dados_empresa_config.campos if campo.visivel and campo.grupo == grupo.chave %}
+                  <div class="field">
+                    {% if campo.chave == "entity_number" %}
+                    <label>{{ campo.rotulo }}</label>
+                    <input class="readonly-field" value="{{ company_profile_data.entity_number or '-' }}" readonly disabled>
+                    {% else %}
+                    <label for="empresa_{{ campo.chave }}">{{ campo.rotulo }}{% if campo.chave != "acronym" %} *{% endif %}</label>
+                    <input id="empresa_{{ campo.chave }}" name="{{ campo.chave }}"{% for nome, valor in campo.atributos.items() %} {{ nome }}="{{ valor }}"{% endfor %}{% if campo.chave != "acronym" %} required{% endif %} value="{{ company_profile_data[campo.chave] }}">
+                    {% endif %}
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </details>
+            {% elif grupo.chave == "dados_organizativos" %}
+            <details class="process-field-layout-details-v1 entity-organizational-details-v1">
+                <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ dados_empresa_config.dados_organizativos.rotulo }}</span></summary>
+                <div class="process-field-layout-body-v1">
+                  <div class="field entity-calendar-toggle-field-v1">
+                    <label for="entity_calendario_ativo">{{ dados_empresa_config.calendario.pergunta }}</label>
+                    <label class="profile-custom-flag-control">
+                      <input id="entity_calendario_ativo" type="checkbox" name="calendario_ativo" value="1" data-calendario-ativo-input{% if company_organizational_data.calendario_ativo %} checked{% endif %}>
+                      <span class="profile-flag-state-v1"></span>
+                    </label>
+                  </div>
+                  <div class="field entity-calendar-days-field-v1" data-calendario-days-wrap{% if not company_organizational_data.calendario_ativo %} hidden{% endif %}>
+                    <label>{{ dados_empresa_config.calendario.dias_titulo }}</label>
+                    <div class="entity-day-chips-v1" role="group" aria-label="{{ dados_empresa_config.calendario.dias_titulo }}">
+                      {% for dia in dados_empresa_config.dias if dia.visivel %}
+                      <label class="entity-day-chip-v1">
+                        <input class="entity-day-chip-input-v1" type="checkbox" name="dias_de_culto" value="{{ dia.chave }}" {% if dia.chave in company_organizational_data.dias_de_culto %}checked{% endif %}>
+                        <span class="entity-day-chip-label-v1">{{ dia.rotulo }}</span>
+                      </label>
+                      {% endfor %}
+                    </div>
+                  </div>
+                </div>
+              </details>
+            
+            {% endif %}{% endfor %}
             <div class="form-action-row">
               <button type="submit" class="action-btn">Guardar</button>
               <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
@@ -591,9 +576,18 @@
           {% endif %}
         </section>
 
-        <section id="perfil-pessoal-card" class="card" data-menu-scope="perfil,meu_perfil" {% if initial_menu not in ['perfil', 'meu_perfil'] or (initial_menu_target and initial_menu_target != '#perfil-pessoal-card') %}style="display: none;"{% endif %}>
+        {# Aba pedida na URL (ex.: retorno de Gravar): o servidor ja pinta so essa aba, sem esperar pelo JS. #}
+        {% set _first_paint_section = (profile_personal_sections | selectattr("key", "equalto", (initial_profile_section or "") | lower) | list | first) if initial_profile_section and profile_personal_sections else none %}
+        {% if _first_paint_section %}
+        <style>
+          #perfil-pessoal-card:not(.profile-ready) { visibility: visible; }
+          #perfil-pessoal-card:not(.profile-ready) > .alert { display: none; }
+          #perfil-pessoal-card:not(.profile-ready) [data-profile-section-pane]:not([data-profile-section-pane="{{ _first_paint_section.key }}"]) { display: none; }
+        </style>
+        {% endif %}
+        <section id="perfil-pessoal-card" class="card" data-menu-scope="perfil,meu_perfil" data-subsequent-rules='{{ profile_personal_subsequent_rules|tojson }}' {% if initial_menu not in ['perfil', 'meu_perfil'] or (initial_menu_target and initial_menu_target != '#perfil-pessoal-card') %}style="display: none;"{% endif %}>
           <div class="profile-card-header">
-            <h2>Dados pessoais do utilizador</h2>
+            <h2>{{ _first_paint_section.label if _first_paint_section else "Dados pessoais do utilizador" }}</h2>
             <button type="button" class="profile-edit-toggle profile-edit-icon-v1" data-edit-target="perfil-pessoal-card" aria-label="Editar" title="Editar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
           </div>
           {% if profile_tab == "pessoal" and profile_success %}
@@ -602,9 +596,13 @@
           {% if profile_tab == "pessoal" and profile_error %}
             <div class="alert error">{{ profile_error }}</div>
           {% endif %}
+          {# Foto de perfil so na aba Dados pessoais (a aba do campo Nome; senao a primeira). #}
+          {% set _photo_section_key = profile_personal_field_section_map.get('nome', '') or (profile_personal_sections[0].key if profile_personal_sections else '') %}
+          {# Marcador por aba: uma aba so com blocos Multiplicar (criados depois por JS) ja existe no arranque. #}
+          {% for _section in profile_personal_sections %}<span hidden data-profile-section-pane="{{ _section.key }}"></span>{% endfor %}
           <div class="profile-readonly">
             {% if user_personal_data.photo_url %}
-            <img class="profile-photo-readonly-v1" src="{{ user_personal_data.photo_url }}" alt="Foto de perfil">
+            <img class="profile-photo-readonly-v1" src="{{ user_personal_data.photo_url }}" alt="Foto de perfil" data-profile-section-pane="{{ _photo_section_key }}">
             {% endif %}
             <div class="personal-grid">
               {% if "nome" in profile_personal_visible_fields %}
@@ -662,7 +660,7 @@
               </div>
               {% endif %}
               {% if "entidades" in profile_personal_visible_fields %}
-              <div class="personal-item" style="grid-column: 1 / -1;" data-profile-section-pane="{{ profile_personal_field_section_map.get('entidades', '') }}">
+              <div class="personal-item full" data-profile-section-pane="{{ profile_personal_field_section_map.get('entidades', '') }}">
                 <span class="personal-label">Entidades</span>
                 <strong class="personal-value">{{ user_personal_data.entities }}</strong>
               </div>
@@ -674,7 +672,7 @@
               </div>
               {% endif %}
               {% if "detalhe_verificacao" in profile_personal_visible_fields %}
-              <div class="personal-item" style="grid-column: 1 / -1;" data-profile-section-pane="{{ profile_personal_field_section_map.get('detalhe_verificacao', '') }}">
+              <div class="personal-item full" data-profile-section-pane="{{ profile_personal_field_section_map.get('detalhe_verificacao', '') }}">
                 <span class="personal-label">Detalhe da verificação</span>
                 <strong class="personal-value">{{ user_personal_data.whatsapp_last_error }}</strong>
               </div>
@@ -685,14 +683,19 @@
               {% set custom_type = custom_meta.get("field_type", "text") %}
               {% set custom_raw_value = user_personal_data.custom_fields.get(field_key, "") %}
               {% if custom_type != "header" %}
-              <div class="personal-item" data-profile-section-pane="{{ profile_personal_field_section_map.get(field_key, '') }}" data-profile-field-key="{{ field_key }}">
+              {% set custom_occupation = custom_meta.get("occupation", "normal") %}
+              <div class="personal-item{% if custom_occupation == 'alone' %} full{% elif custom_occupation == 'full' %} process-field-fill-row-v1{% endif %}" data-profile-section-pane="{{ profile_personal_field_section_map.get(field_key, '') }}" data-profile-field-key="{{ field_key }}" data-row-size="{{ custom_meta.get('row_size') or '' }}">
                 <span class="personal-label">{{ profile_personal_field_labels.get(field_key, field_key) }}</span>
                 {% if custom_type == "flag" %}
                 <strong class="personal-value">
                   {% if custom_raw_value in ["1", "true", "sim", "yes", "on"] %}Sim{% else %}Não{% endif %}
                 </strong>
                 {% else %}
+                {% if custom_type == "date" and custom_raw_value[4:5] == "-" %}
+                <strong class="personal-value">{{ custom_raw_value[8:10] }}/{{ custom_raw_value[5:7] }}/{{ custom_raw_value[:4] }}</strong>
+                {% else %}
                 <strong class="personal-value">{{ custom_raw_value if custom_raw_value else "-" }}</strong>
+                {% endif %}
                 {% endif %}
               </div>
               {% endif %}
@@ -706,7 +709,7 @@
             <input type="hidden" name="menu" value="meu_perfil">
             <input type="hidden" name="target" value="#perfil-pessoal-card">
             <input type="hidden" name="profile_section" value="{{ profile_personal_sections[0].key if profile_personal_sections else '' }}" data-meu-perfil-section-input>
-            <div class="profile-photo-field-v1">
+            <div class="profile-photo-field-v1" data-profile-section-pane="{{ _photo_section_key }}">
               <span class="personal-label">Foto de perfil</span>
               <div class="profile-photo-row-v1">
                 <label class="profile-photo-picker-v1" for="edit_profile_photo" title="Escolher foto de perfil">
@@ -853,7 +856,8 @@
               {% set custom_required = custom_meta.get("is_required", False) %}
               {% set custom_list_options = custom_meta.get("list_options", []) %}
               {% if custom_type != "header" %}
-              <div class="field" data-profile-section-pane="{{ profile_personal_field_section_map.get(field_key, '') }}" data-profile-field-key="{{ field_key }}">
+              {% set custom_occupation = custom_meta.get("occupation", "normal") %}
+              <div class="field{% if custom_occupation == 'alone' %} full{% elif custom_occupation == 'full' %} process-field-fill-row-v1{% endif %}" data-profile-section-pane="{{ profile_personal_field_section_map.get(field_key, '') }}" data-profile-field-key="{{ field_key }}" data-row-size="{{ custom_meta.get('row_size') or '' }}"{% if custom_meta.get('field_group') and profile_personal_group_labels.get(custom_meta.get('field_group')) %} data-field-group="{{ custom_meta.get('field_group') }}" data-field-group-label="{{ profile_personal_group_labels.get(custom_meta.get('field_group')) }}"{% endif %}>
                 <label for="edit_{{ field_key }}">{{ profile_personal_field_labels.get(field_key, field_key) }}{% if custom_required and custom_type != "flag" %} *{% endif %}</label>
                 {% if custom_type == "flag" %}
                 <label class="profile-custom-flag-control{% if custom_meta.get('button_style') == 'checkbox' %} profile-custom-flag-control--checkbox{% endif %}">
@@ -864,8 +868,23 @@
                     value="1"
                     {% if user_personal_data.custom_fields.get(field_key, "") in ["1", "true", "sim", "yes", "on"] %}checked{% endif %}
                   >
-                  <span>Ativo</span>
+                  <span class="profile-flag-state-v1"></span>
                 </label>
+                {% elif custom_type == "list" and custom_meta.get("button_style") == "checkbox" %}
+                {% set custom_selected_values = (user_personal_data.custom_fields.get(field_key, '') or '').split(', ') %}
+                <div class="profile-custom-checkbox-group-v1" role="group" aria-label="{{ profile_personal_field_labels.get(field_key, field_key) }}">
+                  {% for option_value in custom_list_options %}
+                  <label class="profile-custom-flag-control profile-custom-flag-control--checkbox">
+                    <input
+                      type="checkbox"
+                      name="custom_field__{{ field_key }}"
+                      value="{{ option_value }}"
+                      {% if option_value in custom_selected_values %}checked{% endif %}
+                    >
+                    <span>{{ option_value }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
                 {% elif custom_type == "list" and custom_meta.get("button_style") in ["radio", "segmented", "confirm"] %}
                 <div class="profile-button-group profile-button-group--{{ custom_meta.get('button_style') }}" role="radiogroup" aria-label="{{ profile_personal_field_labels.get(field_key, field_key) }}">
                   {% for option_value in custom_list_options %}
@@ -886,6 +905,7 @@
                   id="edit_{{ field_key }}"
                   name="custom_field__{{ field_key }}"
                   {% if custom_required %}required{% endif %}
+                  {% if custom_meta.get("readonly") %}disabled{% endif %}
                 >
                   <option value="">Selecione</option>
                   {% for option_value in custom_list_options %}
@@ -902,7 +922,8 @@
                   name="custom_field__{{ field_key }}"
                   value="{{ user_personal_data.custom_fields.get(field_key, '') }}"
                   {% if custom_required %}required{% endif %}
-                  {% if custom_size and custom_type in ["text", "email", "phone"] %}maxlength="{{ custom_size }}"{% endif %}
+                  {% if custom_meta.get("readonly") %}disabled{% endif %}
+                  {% if custom_size and custom_type in ["text", "nome", "email", "phone"] %}maxlength="{{ custom_size }}"{% endif %}
                   {% if custom_type == "number" %}min="0" step="1"{% endif %}
                 >
                 {% endif %}
@@ -911,7 +932,7 @@
               {% endif %}
               {% endfor %}
               <div class="profile-edit-actions">
-              <button type="submit">Gravar</button>
+              <button type="submit">Guardar</button>
               <button type="button" class="profile-cancel-btn" data-appgenesis-cancel="1" data-appgenesis-cancel-target="perfil-pessoal-card">Cancelar</button>
             </div>
           </form>
@@ -1600,8 +1621,6 @@
             <a href="#settings-tab-campos-config" role="tab" aria-selected="{% if settings_edit_active_tab == 'campos-config' %}true{% else %}false{% endif %}" class="process-edit-tab-link {% if settings_edit_active_tab == 'campos-config' %}active{% endif %}" data-process-edit-tab="campos-config">Configuração dos campos{% if missing_header_ns.count %}<span class="profile-tab-missing-dot-v1" role="img" title="Campos sem cabeçalho atribuído" aria-label="Campos sem cabeçalho atribuído"></span>{% endif %}</a>
             {% if settings_owner_fields_enabled %}
             <a href="#settings-tab-campos-adicionais" role="tab" aria-selected="{% if settings_edit_active_tab == 'campos-adicionais' %}true{% else %}false{% endif %}" class="process-edit-tab-link {% if settings_edit_active_tab == 'campos-adicionais' %}active{% endif %}" data-process-edit-tab="campos-adicionais">Campos Adicionais</a>
-              <a href="#settings-tab-campos-quantidade" role="tab" aria-selected="{% if settings_edit_active_tab == 'campos-quantidade' %}true{% else %}false{% endif %}" class="process-edit-tab-link {% if settings_edit_active_tab == 'campos-quantidade' %}active{% endif %}" data-process-edit-tab="campos-quantidade">Campos Quantidade</a>
-              <a href="#settings-tab-lista" role="tab" aria-selected="{% if settings_edit_active_tab == 'lista' %}true{% else %}false{% endif %}" class="process-edit-tab-link {% if settings_edit_active_tab == 'lista' %}active{% endif %}" data-process-edit-tab="lista">Listas</a>
               <a href="#settings-tab-campos-subsequentes" role="tab" aria-selected="{% if settings_edit_active_tab == 'campos-subsequentes' %}true{% else %}false{% endif %}" class="process-edit-tab-link {% if settings_edit_active_tab == 'campos-subsequentes' %}active{% endif %}" data-process-edit-tab="campos-subsequentes">Campos Subsequentes</a>
             {% endif %}
           </div>
@@ -1624,40 +1643,34 @@
                   {% endfor %}
                 </select>
                 <fieldset class="settings-menu-icon-field-v1" style="border:0;padding:0;margin:18px 0 0;">
-                  <legend class="settings-menu-icon-legend-v1">Ícone</legend>
-                  <input type="search" class="settings-menu-icon-search-v1" placeholder="Pesquisar ícone..." aria-label="Pesquisar ícone" style="width:100%;margin:6px 0 10px;">
+                  <details class="settings-menu-icon-details-v1">
+                  <summary class="settings-menu-icon-legend-v1">Ícone</summary>
                   <style>
-                    .settings-menu-icon-tile-v1 { display:flex; flex-direction:column; align-items:center; gap:4px; padding:4px; border:1px solid #e3e7ef; border-radius:8px; cursor:pointer; font-size:12px; text-align:center; position:relative; }
+                    .settings-menu-icon-tile-v1 { display:flex; flex-direction:column; align-items:center; gap:2px; padding:2px; border:1px solid #e3e7ef; border-radius:8px; cursor:pointer; font-size:12px; text-align:center; position:relative; }
                     .settings-menu-icon-tile-v1:has(.settings-menu-icon-radio-v1:checked) { border-color:#4f46e5; background:#eef2ff; box-shadow:0 0 0 1px #4f46e5; }
                     .settings-menu-icon-tile-v1:focus-within { outline:2px solid #4f46e5; outline-offset:2px; }
                     form[data-menu-session-form-v1] > label { display:block; margin:18px 0 6px; }
-                    form[data-menu-session-form-v1] legend.settings-menu-icon-legend-v1 { display:block; float:none; width:100%; margin:0 0 6px; padding:0; font-size:13px; color:#586273; text-transform:uppercase; }
+                    .settings-menu-icon-details-v1 > summary.settings-menu-icon-legend-v1 { display:flex; align-items:center; gap:8px; list-style:none; cursor:pointer; margin:0 0 8px; padding:6px 0; font-size:14px; font-weight:600; color:#374151; text-transform:none; }
+                    .settings-menu-icon-details-v1 > summary.settings-menu-icon-legend-v1::-webkit-details-marker { display:none; }
+                    .settings-menu-icon-details-v1 > summary.settings-menu-icon-legend-v1::before { content:""; display:inline-block; width:28px; height:28px; box-sizing:border-box; border:1px solid #d1d5db; border-radius:6px; flex-shrink:0; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center/14px 14px no-repeat; }
+                    .settings-menu-icon-details-v1:not([open]) > summary.settings-menu-icon-legend-v1::before { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 6 15 12 9 18'/%3E%3C/svg%3E"); }
+                    .settings-menu-icon-details-v1[open] { padding-left:4px; }
+                    .settings-menu-icon-tile-v1 svg { width:16px; height:16px; }
                     .settings-menu-icon-radio-v1 { position:absolute; opacity:0; width:1px; height:1px; margin:0; pointer-events:none; }
                   </style>
-                  <div class="settings-menu-icon-grid-v1" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;max-height:180px;overflow:auto;">
+                  <div class="settings-menu-icon-grid-v1" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;">
                     <label class="settings-menu-icon-tile-v1" data-search="padrao" title="Padrão" aria-label="Padrão">
                       <input class="settings-menu-icon-radio-v1" type="radio" name="menu_icon" value="" {% if not settings_edit_data.icon_current_key %}checked{% endif %}>
-                      <span style="width:24px;height:24px;color:#4b5563;display:flex;align-items:center;justify-content:center;font-size:11px;">—</span>
+                      <span style="width:16px;height:16px;color:#4b5563;display:flex;align-items:center;justify-content:center;font-size:10px;">—</span>
                     </label>
                     {% for icon_option in (settings_edit_data.icon_options or []) %}
                     <label class="settings-menu-icon-tile-v1" data-search="{{ icon_option.search }}" title="{{ icon_option.label }}" aria-label="{{ icon_option.label }}">
                       <input class="settings-menu-icon-radio-v1" type="radio" name="menu_icon" value="{{ icon_option.key }}" {% if icon_option.key == settings_edit_data.icon_current_key %}checked{% endif %}>
-                      <span style="width:28px;height:28px;color:#374151;display:flex;align-items:center;justify-content:center;">{{ sidebar_icon_custom_svg(icon_option.key) }}</span>
+                      <span style="width:20px;height:20px;color:#374151;display:flex;align-items:center;justify-content:center;">  {{ sidebar_icon_custom_svg(icon_option.key) }}</span>
                     </label>
                     {% endfor %}
                   </div>
-                  <script>
-                    (function () {
-                      var search = document.querySelector('.settings-menu-icon-search-v1');
-                      if (!search) return;
-                      search.addEventListener('input', function () {
-                        var q = search.value.trim().toLowerCase();
-                        document.querySelectorAll('.settings-menu-icon-grid-v1 label[data-search]').forEach(function (el) {
-                          el.style.display = !q || el.getAttribute('data-search').indexOf(q) !== -1 ? 'flex' : 'none';
-                        });
-                      });
-                    })();
-                  </script>
+                  </details>
                 </fieldset>
                 <div class="form-action-row">
                   <button type="submit" class="action-btn">Guardar</button>
@@ -1713,11 +1726,151 @@
               {% endif %}
             </section>
             {% endif %}
+            {% if settings_edit_data.key == "home" %}
+            <form method="post" action="/settings/menu/leader-blocks" class="admin-subsection">
+              <input type="hidden" name="menu_key" value="home">
+              <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+              <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+              <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+              <h3>Blocos do líder de departamento</h3>
+              <p class="field-hint">Aparecem no Home de quem tem o cargo Líder num departamento.</p>
+              {% for block in leader_block_settings %}
+              <input type="hidden" name="block_key" value="{{ block.key }}">
+              <div class="entity-config-fields-grid-v1">
+                <div class="field">
+                  <label for="leader-title-{{ block.key }}">Título</label>
+                  <input id="leader-title-{{ block.key }}" name="block_title" maxlength="80" value="{{ block.title }}">
+                </div>
+                <div class="field">
+                  <label for="leader-order-{{ block.key }}">Ordem</label>
+                  <input id="leader-order-{{ block.key }}" name="block_order" type="number" min="1" max="9" value="{{ loop.index }}">
+                </div>
+                <div class="field entity-calendar-toggle-field-v1">
+                  <label class="profile-custom-flag-control"><input type="checkbox" name="block_enabled" value="{{ block.key }}" {% if block.enabled %}checked{% endif %}> <span>Mostrar</span></label>
+                </div>
+              </div>
+              {% endfor %}
+              <div class="form-action-row">
+                <button type="submit" class="action-btn">Guardar</button>
+                <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+              </div>
+            </form>
+            {% endif %}
           </div>
           {% if settings_has_process_fields %}
 
           <div id="settings-tab-campos-config" class="process-edit-pane {% if settings_edit_active_tab == 'campos-config' %}active{% endif %}" data-process-edit-pane="campos-config">
             <div class="admin-subsection process-fields-config-panel-v1" id="settings-process-fields-config-card">
+{% if settings_edit_data and settings_edit_data.key == 'administrativo' and dados_empresa_config %}
+              <form method="post" action="/settings/menu/dados-empresa-config" class="dados-empresa-config-form-v1 admin-subsection" data-dados-empresa-config-form-v1="1">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Dados da empresa (aba Administrativo)</h3>
+                <p class="field-hint">Rótulos, visibilidade e ordem dos blocos e dos dias. Dia oculto sai do formulário e do calendário e é limpo ao gravar.</p>
+                <div class="field-grid-v1">
+                  {% for grupo in dados_empresa_grupos_todos %}
+                  <div class="config-item-row-v1">
+                    <div class="field">
+                      <label>Bloco (chave fixa: {{ grupo.chave }})</label>
+                      <input name="grupo_{{ grupo.chave }}_rotulo" maxlength="80" value="{{ grupo.rotulo }}" aria-label="Rótulo do bloco">
+                    </div>
+                    <div class="field entity-calendar-toggle-field-v1">
+                      <label>Visível</label>
+                      <label class="profile-custom-flag-control">
+                        <input type="checkbox" name="grupo_{{ grupo.chave }}_visivel" value="1"{% if grupo.visivel %} checked{% endif %}>
+                        <span class="profile-flag-state-v1"></span>
+                      </label>
+                    </div>
+                    <div class="field">
+                      <label>Ordem</label>
+                      <input type="number" name="grupo_{{ grupo.chave }}_ordem" min="1" value="{{ grupo.ordem }}">
+                    </div>
+                  </div>
+                  {% endfor %}
+                  <div class="field">
+                    <label>Pergunta do calendário</label>
+                    <input name="calendario_pergunta" maxlength="80" value="{{ dados_empresa_config.calendario.pergunta }}">
+                  </div>
+                  <div class="field">
+                    <label>Título dos dias</label>
+                    <input name="calendario_dias_titulo" maxlength="80" value="{{ dados_empresa_config.calendario.dias_titulo }}">
+                  </div>
+                  {% for dia in dados_empresa_config.dias %}
+                  <div class="config-item-row-v1">
+                    <div class="field">
+                      <label>Dia (chave fixa: {{ dia.chave }})</label>
+                      <input name="dia_{{ dia.chave }}_rotulo" maxlength="80" value="{{ dia.rotulo }}" aria-label="Rótulo do dia">
+                    </div>
+                    <div class="field entity-calendar-toggle-field-v1">
+                      <label>Visível</label>
+                      <label class="profile-custom-flag-control">
+                        <input type="checkbox" name="dia_{{ dia.chave }}_visivel" value="1"{% if dia.visivel %} checked{% endif %}>
+                        <span class="profile-flag-state-v1"></span>
+                      </label>
+                    </div>
+                    <div class="field">
+                      <label>Ordem</label>
+                      <input type="number" name="dia_{{ dia.chave }}_ordem" min="1" value="{{ dia.ordem }}">
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+                <div class="field">
+                  <label>Título do cartão</label>
+                  <input name="titulo" maxlength="80" required value="{{ dados_empresa_config.titulo }}">
+                </div>
+                <h3>Campos da entidade</h3>
+                <div class="field-grid-v1">
+                  {% for campo in dados_empresa_config.campos %}
+                  <div class="config-item-row-v1">
+                    <div class="field">
+                      <label>Campo (chave fixa: {{ campo.chave }})</label>
+                      <input name="campo_{{ campo.chave }}_rotulo" maxlength="80" required value="{{ campo.rotulo }}" aria-label="Rótulo do campo">
+                    </div>
+                    <div class="field entity-calendar-toggle-field-v1">
+                      <label>Visível</label>
+                      <label class="profile-custom-flag-control">
+                        <input type="checkbox" name="campo_{{ campo.chave }}_visivel" value="1"{% if campo.visivel %} checked{% endif %}>
+                        <span class="profile-flag-state-v1"></span>
+                      </label>
+                    </div>
+                    <div class="field">
+                      <label>Ordem</label>
+                      <input type="number" name="campo_{{ campo.chave }}_ordem" min="1" value="{{ campo.ordem }}">
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar Dados da empresa</button>
+                </div>
+              </form>
+              <form method="post" action="/settings/menu/rotulos-subprocessos-config" class="admin-subsection">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Rótulos dos subprocessos</h3>
+                <p class="field-hint">Vazio usa o texto padrão, mostrado ao lado.</p>
+                {% for sub in rotulos_subprocessos_editor %}
+                <details class="process-field-layout-details-v1">
+                  <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ sub.label }}</span></summary>
+                  <div class="entity-config-fields-grid-v1">
+                    {% for item in sub["items"] %}
+                    <div class="field">
+                      <label>{{ item.padrao }}</label>
+                      <input name="rotulo::{{ sub.key }}::{{ item.id }}" maxlength="160" value="{{ item.valor }}" aria-label="{{ item.padrao }}">
+                    </div>
+                    {% endfor %}
+                  </div>
+                </details>
+                {% endfor %}
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar rótulos</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
+              {% endif %}
 {% if settings_owner_fields_enabled %}
               {% if settings_process_select_options or settings_process_header_options %}
               <form method="post" action="/settings/menu/process-fields" data-process-fields-config-manager-v1="1">
@@ -1786,6 +1939,28 @@
                         </select>
                       </div>
 
+                      {% if settings_edit_data.process_field_group_options %}
+                      <div class="field process-fields-config-group-field-v1" data-process-field-group-wrap style="display: none;">
+                        <label for="process-fields-config-group-key">Grupo do campo</label>
+                        <select id="process-fields-config-group-key" name="layout_field_group" data-process-field-group-key>
+                          <option value="">Sem grupo</option>
+                          {% for group_option in settings_edit_data.process_field_group_options %}
+                          <option value="{{ group_option.key }}">{{ group_option.label }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                      {% endif %}
+
+                      {% if settings_edit_data.is_list_process %}
+                      <div class="field process-fields-config-list-column-field-v1" data-process-field-list-column-wrap style="display: none;">
+                        <label for="process-fields-config-list-column">Exibir na lista</label>
+                        <select id="process-fields-config-list-column" name="layout_list_column" data-process-field-list-column>
+                          <option value="0">Não</option>
+                          <option value="1">Sim</option>
+                        </select>
+                      </div>
+                      {% endif %}
+
                       <div class="field full process-field-layout-editor-v1" data-process-field-layout-editor data-process-field-layout-map='{{ settings_edit_data.process_field_layout_map|default({})|tojson }}' style="display: none;">
                         <input type="hidden" name="layout_field_key" value="" data-process-field-layout-field-key>
                         <div class="process-field-layout-head-v1">
@@ -1795,9 +1970,61 @@
                         <div class="field">
                           <label for="process-field-layout-occupation">Ocupação no formulário</label>
                           <select id="process-field-layout-occupation" name="layout_occupation" data-process-field-layout-occupation>
-                            <option value="normal">Normal</option>
+                            <option value="normal">Padrão</option>
                             <option value="full">Linha inteira</option>
                             <option value="alone">Linha sozinha (quebra antes e depois)</option>
+                            <option value="multiply">Multiplicar</option>
+                          </select>
+                        </div>
+                        <div class="field" data-process-field-layout-multiply-quantity style="display: none;">
+                          <label for="process-field-layout-multiply-quantity">Campo de quantidade</label>
+                          <select id="process-field-layout-multiply-quantity" name="layout_multiply_quantity_field">
+                            <option value="">Nenhum (usar + e −)</option>
+                          {% for number_field in (settings_edit_data.process_additional_fields or []) if number_field.key and number_field.field_type == 'number' %}
+                            <option value="{{ number_field.key }}">{{ number_field.label }}</option>
+                          {% endfor %}
+                          </select>
+                        </div>
+                        <div class="field full" data-process-field-layout-multiply-group style="display: none;">
+                          <label>Campos do grupo Multiplicar (mesmo cabeçalho)</label>
+                          <label class="profile-custom-flag-control" data-process-field-layout-multiply-readonly>
+                            <input type="hidden" name="layout_multiply_read_only" value="0">
+                            <input type="checkbox" name="layout_multiply_read_only" value="1">
+                            <span>Fonte Contactos (departamentos por linha: 1.º campo = departamento, 2.º = cargo, 3.º = disponibilidade, 4.º = ligação)</span>
+                          </label>
+                          <div class="process-field-layout-flags-v1">
+                          {% for group_field in (settings_edit_data.process_additional_fields or []) if group_field.key and group_field.field_type not in ('header', 'group') %}
+                          <div class="process-field-layout-group-option-v1" data-process-field-layout-group-option data-header-key="{{ (settings_edit_data.process_visible_field_header_map or {}).get(group_field.key, '') }}" data-field-key="{{ group_field.key }}" data-occupation="{{ group_field.occupation or '' }}" style="display: none;">
+                            <label class="profile-custom-flag-control">
+                              <input type="checkbox" name="layout_multiply_group_fields" value="{{ group_field.key }}">
+                              <span>{{ group_field.label }}</span>
+                            </label>
+                            <label class="profile-custom-flag-control" data-process-field-layout-group-readonly>
+                              <input type="checkbox" name="layout_multiply_readonly_fields" value="{{ group_field.key }}">
+                              <span>Só leitura</span>
+                            </label>
+                            <label class="profile-custom-flag-control" data-process-field-layout-group-unique>
+                              <input type="checkbox" name="layout_multiply_unique_fields" value="{{ group_field.key }}">
+                              <span>Chave única</span>
+                            </label>
+                          </div>
+                          {% endfor %}
+                          </div>
+                        </div>
+                        <div class="field">
+                          <label for="process-field-layout-row-size">Ocupação da linha</label>
+                          <select id="process-field-layout-row-size" name="layout_row_size" data-process-field-layout-row-size data-appgenesis-keep-order>
+                            <option value="">Padrão</option>
+                            <option value="1">Linha 1</option>
+                            <option value="2">Linha 2</option>
+                            <option value="3">Linha 3</option>
+                            <option value="4">Linha 4</option>
+                            <option value="5">Linha 5</option>
+                            <option value="6">Linha 6</option>
+                            <option value="7">Linha 7</option>
+                            <option value="8">Linha 8</option>
+                            <option value="9">Linha 9</option>
+                            <option value="10">Linha 10</option>
                           </select>
                         </div>
                         <div class="field" data-layout-for="auto">
@@ -1807,9 +2034,38 @@
                           </select>
                         </div>
                         <div class="process-field-layout-flags-v1">
-                          <label class="profile-custom-flag-control" data-layout-for="auto"><input type="checkbox" name="layout_auto_fill_editable" value="1" data-process-field-layout-auto-fill-editable><span>Permitir editar o valor preenchido</span></label>
                           <label class="profile-custom-flag-control" data-layout-for="number"><input type="checkbox" name="layout_allow_negative" value="1" data-process-field-layout-allow-negative><span>Aceita valores negativos</span></label>
+                          <label class="profile-custom-flag-control" data-layout-for="date"><input type="checkbox" name="layout_use_entity_calendar" value="1" data-process-field-layout-use-entity-calendar><span>Seguir calendário da entidade (só dias de trabalho)</span></label>
                           <label class="profile-custom-flag-control" data-layout-for="flag"><input type="checkbox" name="layout_keep_order" value="1" data-process-field-layout-keep-order><span>Manter posição (não ir para o fim)</span></label>
+                        </div>
+                        <div class="field full process-field-badge-v1" data-layout-for="list" data-process-field-badge-wrap>
+                          <label class="profile-custom-flag-control"><input type="checkbox" data-process-field-badge-enable><span>Mostrar como badge na lista</span></label>
+                          <div data-process-field-badge-rules-wrap hidden>
+                            <div class="process-field-badge-rules-list-v1" data-process-field-badge-rules-list></div>
+                            <div class="process-field-badge-rule-form-v1">
+                              <select data-process-field-badge-operator aria-label="Condição do badge">
+                                <option value="equals">Igual a</option>
+                                <option value="not_equals">Diferente de</option>
+                              </select>
+                              <input type="text" data-process-field-badge-value aria-label="Valor do badge" placeholder="Valor">
+                              <select data-process-field-badge-color aria-label="Cor do badge">
+                                <option value="amarelo">Amarelo</option>
+                                <option value="verde">Verde</option>
+                                <option value="vermelho">Vermelho</option>
+                                <option value="cinza">Cinza</option>
+                                <option value="azul">Azul</option>
+                              </select>
+                              <select data-process-field-badge-cond-field aria-label="Só quando o campo">
+                                <option value="">Sem condição</option>
+                                {% for option in (settings_process_field_options or []) if option.field_type in ["flag", "list"] %}
+                                <option value="{{ option.key }}" data-field-type="{{ option.field_type }}">{{ option.label }}</option>
+                                {% endfor %}
+                              </select>
+                              <input type="text" data-process-field-badge-cond-value aria-label="Valor da condição">
+                              <button type="button" class="action-btn-secondary" data-process-field-badge-add>Adicionar regra</button>
+                            </div>
+                          </div>
+                          <input type="hidden" name="layout_list_badge_rules" value="[]" data-process-field-badge-json>
                         </div>
                           </div>
                         </details>
@@ -1881,345 +2137,6 @@
             </div>
           </div>
           {% if settings_owner_fields_enabled %}
-          <div id="settings-tab-campos-quantidade" class="process-edit-pane {% if settings_edit_active_tab == 'campos-quantidade' %}active{% endif %}" data-process-edit-pane="campos-quantidade">
-            <div class="admin-subsection process-quantity-fields-panel-v1" id="settings-process-quantity-fields-card">
-              <form method="post" action="/settings/menu/process-quantity-fields" data-process-quantity-fields-manager-v1="1">
-                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
-                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
-                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
-                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
-
-                <div class="configurable-items-manager-v1 process-quantity-fields-manager-v1">
-                  <div class="configurable-items-hidden-v1" data-process-quantity-fields-legacy-container>
-                    {% for quantity_rule in settings_edit_data.process_quantity_fields|default([]) %}
-                    <div class="process-quantity-field-row-v1" data-process-quantity-field-row>
-                      <input type="hidden" name="quantity_rule_key" value="{{ quantity_rule.key }}" disabled>
-                      <input type="hidden" name="quantity_rule_label" value="{{ quantity_rule.label }}" disabled>
-                      <input type="hidden" name="quantity_field_key" value="{{ quantity_rule.quantity_field_key }}" disabled>
-                      <input type="hidden" name="quantity_repeated_field_keys_json" value='{{ quantity_rule.repeated_field_keys|default([])|tojson }}' disabled>
-                      <input type="hidden" name="quantity_header_key" value="{{ quantity_rule.header_key|default('') }}" disabled>
-                      <input type="hidden" name="quantity_max_items" value="{{ quantity_rule.max_items|default(10) }}" disabled>
-                      <input type="hidden" name="quantity_item_label" value="{{ quantity_rule.item_label|default('Item') }}" disabled>
-                    </div>
-                    {% endfor %}
-                  </div>
-
-                  <div data-process-quantity-fields-hidden-container></div>
-
-                  {% call render_configurable_form_card('data-configurable-form-card', 'data-configurable-form-title') %}
-                  <div class="configurable-items-editor-v1 process-quantity-fields-editor-v1">
-                    <div class="configurable-items-editor-grid-v1 process-quantity-fields-editor-grid-v1">
-                      <input type="hidden" data-process-quantity-editor-key>
-
-                      <div class="field">
-                        <label for="process-quantity-editor-label">Nome da regra</label>
-                        <input id="process-quantity-editor-label" type="text" maxlength="80" data-process-quantity-editor-label>
-                      </div>
-
-                      <div class="field">
-                        <label for="process-quantity-editor-field">Campo origem da quantidade</label>
-                        <select id="process-quantity-editor-field" data-process-quantity-editor-field>
-                          <option value="">Selecione</option>
-                          {% for field in settings_edit_data.process_selectable_field_options|default([]) %}
-                            {% if field.field_type|default('text') == 'number' %}
-                            <option value="{{ field.key }}">{{ field.label }}</option>
-                            {% endif %}
-                          {% endfor %}
-                        </select>
-                      </div>
-
-                      <div class="field">
-                        <label for="process-quantity-editor-header-key">Cabeçalho do grupo</label>
-                        <select id="process-quantity-editor-header-key" data-process-quantity-editor-header-key>
-                          <option value="">Sem cabeçalho</option>
-                          {% for field in settings_edit_data.process_header_options|default([]) %}
-                            <option value="{{ field.key }}">{{ field.label }}</option>
-                          {% endfor %}
-                        </select>
-                      </div>
-
-                      <div class="field">
-                        <label for="process-quantity-editor-max-items">Quantidade máxima</label>
-                        <input id="process-quantity-editor-max-items" type="number" min="1" max="50" value="10" data-process-quantity-editor-max-items>
-                      </div>
-
-                      <div class="field">
-                        <label for="process-quantity-editor-item-label">Nome do item repetido</label>
-                        <input id="process-quantity-editor-item-label" type="text" maxlength="40" value="Item" data-process-quantity-editor-item-label>
-                      </div>
-
-                      <div class="field full">
-                        <label for="process-quantity-editor-repeated-fields">Campos repetidos</label>
-                        <select id="process-quantity-editor-repeated-fields" multiple size="6" data-process-quantity-editor-repeated-fields data-process-quantity-field-header-map='{{ (settings_edit_data.process_visible_field_header_map|default({}))|tojson }}'>
-                          {% for field in settings_edit_data.process_selectable_field_options|default([]) %}
-                            <option value="{{ field.key }}">{{ field.label }}</option>
-                          {% endfor %}
-                        </select>
-                      </div>
-
-                      <div class="field full">
-                        <div class="form-action-row">
-                          <button type="button" class="action-btn" data-process-quantity-editor-submit>Guardar</button>
-                          <button
-                            type="button"
-                            class="action-btn-cancel"
-                            data-appgenesis-cancel="1"
-                            data-process-quantity-editor-cancel
-                            data-appgenesis-cancel-target="settings-menu-edit-card"
-                            data-appgenesis-cancel-return-target="#{{ settings_edit_exit_target }}"
-                            data-appgenesis-cancel-return-url="{{ settings_edit_exit_url }}"
-                          >Cancelar</button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  {% endcall %}
-
-                  {% set quantity_search_widget %}
-                  <label class="appgenesis-card-search-v1">
-                    <span class="appgenesis-card-search-icon-v1" aria-hidden="true">&#8981;</span>
-                    <input
-                      type="search"
-                      data-configurable-search
-                      placeholder="Pesquisar..."
-                      aria-label="Pesquisar regras criadas"
-                    >
-                  </label>
-                  <span class="configurable-items-total-v1 configurable-items-hidden-v1" data-process-quantity-total-label>0 regras</span>
-                  {% endset %}
-                  {% call render_configurable_list_card('settings-process-quantity-fields-list-card', 'Regras de quantidade', 'Criar regra', "[data-process-quantity-fields-manager-v1='1']", head_extra=quantity_search_widget) %}
-                  <div class="configurable-items-list-v1 process-quantity-fields-created-v1">
-                    <div class="configurable-items-table-wrap-v1">
-                      <table class="configurable-items-table-v1 process-quantity-fields-table-v1" data-process-quantity-table>
-                        <thead>
-                          <tr>
-                            <th>Regra</th>
-                            <th>Campo origem</th>
-                            <th>Campos repetidos</th>
-                            <th>Cabeçalho</th>
-                            <th>Limite</th>
-                            <th>Item</th>
-                            <th class="configurable-items-actions-col-v1">Ações</th>
-                          </tr>
-                        </thead>
-                        <tbody data-process-quantity-table-body></tbody>
-                      </table>
-                    </div>
-
-                    <p
-                      class="configurable-items-empty-v1"
-                      data-process-quantity-empty
-                      style="display: none;"
-                    >Sem regras criadas.</p>
-
-                    {{ render_configurable_items_pagination_footer("data-process-quantity-page-size", "data-process-quantity-pagination") }}
-                  </div>
-                  {% endcall %}
-                </div>
-              </form>
-            </div>
-          </div>
-
-          <div id="settings-tab-lista" class="process-edit-pane {% if settings_edit_active_tab == 'lista' %}active{% endif %}" data-process-edit-pane="lista">
-            <div class="admin-subsection process-lists-panel-v8" id="settings-process-lists-card">
-              <form method="post" action="/settings/menu/process-lists" data-process-lists-manager-v1="1">
-                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
-                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
-                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
-                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
-                <input type="hidden" name="process_list_columns_configured" value="0">
-
-                <div class="configurable-items-manager-v1 process-lists-manager-v1" data-process-list-reusable-manager data-entity-number="{{ selected_entity_number }}">
-                  <div class="configurable-items-hidden-v1" data-process-lists-legacy-container>
-                    {% set process_lists = settings_edit_data.process_lists|default([]) %}
-                    {% for process_list in process_lists %}
-                    <div class="process-list-row-v8" data-process-list-row>
-                      <input type="hidden" name="process_list_key" value="{{ process_list.key }}" disabled>
-                      <input type="hidden" name="process_list_label" value="{{ process_list.label }}" disabled>
-                      <input type="hidden" name="process_list_field_type" value="{{ process_list.field_type|default('manual') }}" disabled>
-                      <input type="hidden" name="process_list_items_csv" value="{{ process_list.items_csv }}" disabled>
-                      <input type="hidden" name="process_list_source_menu_key" value="{{ process_list.source_menu_key|default('') }}" disabled>
-                      <input type="hidden" name="process_list_source_subprocess_key" value="{{ process_list.source_subprocess_key|default('') }}" disabled>
-                      <input type="hidden" name="process_list_status" value="{{ process_list.status|default('ativo') }}" disabled>
-                    </div>
-                    {% endfor %}
-                  </div>
-
-                  <div data-process-lists-hidden-container></div>
-
-                  <script type="application/json" data-process-list-source-subprocess-map>
-                    {{ process_list_source_subprocess_map|default({})|tojson }}
-                  </script>
-
-                  <section class="card admin-subprocess-form-card-v1" id="settings-process-lists-form-card">
-                  <div class="configurable-items-editor-v1 process-lists-editor-v1">
-                    <div data-process-list-reusable-editor-block class="configurable-items-editor-grid-v1 process-lists-editor-grid-v1">
-                      <input type="hidden" data-process-list-editor-key>
-
-                      <div class="field">
-                        <label for="process-list-editor-label">Nome da lista</label>
-                        <input
-                          id="process-list-editor-label"
-                          type="text"
-                          maxlength="80"
-                          data-process-list-editor-label
-                        >
-                      </div>
-
-                      <div class="field">
-                        <label for="process-list-editor-field-type">Tipo de campo</label>
-                        <select id="process-list-editor-field-type" data-process-list-editor-field-type>
-                          <option value="manual">Manual</option>
-                          <option value="automatic">Automático</option>
-                        </select>
-                      </div>
-
-                      <div class="field" data-process-list-editor-items-wrapper>
-                        <label for="process-list-editor-items">Conteúdo da lista</label>
-                        <input
-                          id="process-list-editor-items"
-                          type="text"
-                          data-process-list-editor-items
-                        >
-                      </div>
-
-                      <div class="field" data-process-list-editor-menu-wrapper hidden>
-                        <label for="process-list-editor-source-menu">Menu</label>
-                        <select
-                          id="process-list-editor-source-menu"
-                          data-process-list-editor-source-menu
-                          disabled
-                        >
-                          <option value="">Selecione o menu</option>
-                          {% for source_menu in process_list_source_menus|default([]) %}
-                          <option value="{{ source_menu.menu_key }}">{{ source_menu.menu_label }}</option>
-                          {% endfor %}
-                        </select>
-                      </div>
-
-                      <div class="field" data-process-list-editor-subprocess-wrapper hidden>
-                        <label for="process-list-editor-source-subprocess">Subprocesso</label>
-                        <select
-                          id="process-list-editor-source-subprocess"
-                          data-process-list-editor-source-subprocess
-                          disabled
-                        >
-                          <option value="">Todos os subprocessos</option>
-                        </select>
-                      </div>
-
-                      <div class="field">
-                        <label for="process-list-editor-entity">Entidade</label>
-                        <input
-                          id="process-list-editor-entity"
-                          type="text"
-                          value="{{ selected_entity_number }}"
-                          readonly
-                          disabled
-                          class="readonly-field"
-                        >
-                      </div>
-
-                      <div class="field">
-                        <label for="process-list-editor-status">Estado</label>
-                        <select id="process-list-editor-status" data-process-list-editor-status>
-                          <option value="ativo">Ativo</option>
-                          <option value="inativo">Inativo</option>
-                        </select>
-                      </div>
-
-                      <div class="field full">
-                        <div class="form-action-row">
-                          <button
-                            type="button"
-                            class="action-btn"
-                            data-process-list-editor-submit
-                          >Guardar</button>
-                          <button
-                            type="button"
-                            class="action-btn-cancel"
-                            data-appgenesis-cancel="1"
-                            data-process-list-editor-cancel
-                            data-appgenesis-cancel-target="settings-menu-edit-card"
-                            data-appgenesis-cancel-return-target="#{{ settings_edit_exit_target }}"
-                            data-appgenesis-cancel-return-url="{{ settings_edit_exit_url }}"
-                          >Cancelar</button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-
-                {% set lists_search_widget %}
-                  <label class="appgenesis-card-search-v1">
-                    <span class="appgenesis-card-search-icon-v1" aria-hidden="true">&#8981;</span>
-                    <input
-                      type="search"
-                      data-configurable-search
-                      placeholder="Pesquisar..."
-                      aria-label="Pesquisar listas criadas"
-                    >
-                  </label>
-                  <span class="configurable-items-total-v1 configurable-items-hidden-v1" data-process-lists-total-label>0 listas</span>
-                {% endset %}
-                {% call render_configurable_list_card('settings-process-lists-active-card', 'Listas ativas', head_extra=lists_search_widget) %}
-                  <div class="configurable-items-table-wrap-v1">
-                    <table class="configurable-items-table-v1 process-lists-table-v1" data-process-lists-table>
-                      <thead>
-                        <tr>
-                          <th>Nome da lista</th>
-                          <th>Tipo de campo</th>
-                          <th>Conteúdo da lista</th>
-                          <th>Menu</th>
-                          <th>Subprocesso</th>
-                          <th>Entidade</th>
-                          <th>Estado</th>
-                          <th class="configurable-items-actions-col-v1">Ações</th>
-                        </tr>
-                      </thead>
-                      <tbody data-process-lists-table-body></tbody>
-                    </table>
-                  </div>
-
-                  <p
-                    class="configurable-items-empty-v1"
-                    data-process-lists-empty
-                    style="display: none;"
-                  >Sem listas criadas.</p>
-
-                  {{ render_configurable_items_pagination_footer("data-process-lists-page-size", "data-process-lists-pagination") }}
-                {% endcall %}
-
-                {% call render_configurable_list_card('settings-process-lists-inactive-card', 'Listas inativas') %}
-                  <div class="configurable-items-table-wrap-v1">
-                    <table class="configurable-items-table-v1 process-lists-table-v1" data-process-lists-inactive-table>
-                      <thead>
-                        <tr>
-                          <th>Nome da lista</th>
-                          <th>Tipo de campo</th>
-                          <th>Conteúdo da lista</th>
-                          <th>Menu</th>
-                          <th>Subprocesso</th>
-                          <th>Entidade</th>
-                          <th>Estado</th>
-                          <th class="configurable-items-actions-col-v1">Ações</th>
-                        </tr>
-                      </thead>
-                      <tbody data-process-lists-inactive-table-body></tbody>
-                    </table>
-                  </div>
-
-                  <p
-                    class="configurable-items-empty-v1"
-                    data-process-lists-inactive-empty
-                    style="display: none;"
-                  >Sem listas inativas.</p>
-                {% endcall %}
-                </div>
-              </form>
-            </div>
-          </div>
-
           <div id="settings-tab-campos-subsequentes" class="process-edit-pane {% if settings_edit_active_tab == 'campos-subsequentes' %}active{% endif %}" data-process-edit-pane="campos-subsequentes">
             <div class="admin-subsection process-subsequent-fields-panel-v1" id="settings-process-subsequent-fields-card">
 <form method="post" action="/settings/menu/process-subsequent-fields" data-process-subsequent-fields-manager-v1="1">
@@ -2240,6 +2157,8 @@
                       <input type="hidden" name="subsequent_operator" value="{{ subsequent_operator }}" disabled>
                       <input type="hidden" name="subsequent_trigger_value" value="{{ sub_field.trigger_value|default('') }}" disabled>
                       <input type="hidden" name="subsequent_target_type" value="{{ sub_field.target_type|default('field') }}" disabled>
+                      <input type="hidden" name="subsequent_effect" value="{{ sub_field.effect|default('show') }}" disabled>
+                      <input type="hidden" name="subsequent_show_lock" value="{{ '1' if sub_field.show_lock else '0' }}" disabled>
                     </div>
                     {% endfor %}
                   </div>
@@ -2255,7 +2174,7 @@
                         <label for="process-subsequent-trigger-field">Campo acionador</label>
                         <select id="process-subsequent-trigger-field" data-process-subsequent-trigger-field>
                           <option value="">Selecione</option>
-                          {% for field in settings_edit_data.process_additional_fields|default([]) %}
+                          {% for field in settings_edit_data.process_additional_fields|default([]) if field.field_type != 'group' %}
                           <option value="{{ field.key }}">{{ field.label }}</option>
                           {% endfor %}
                         </select>
@@ -2274,6 +2193,10 @@
                       <div class="field">
                         <label for="process-subsequent-trigger-value">Valor acionador</label>
                         <input id="process-subsequent-trigger-value" type="text" data-process-subsequent-trigger-value>
+                        <select id="process-subsequent-trigger-value-select" data-process-subsequent-trigger-value-select style="display:none">
+                          <option value="">Selecione</option>
+                        </select>
+                        <div hidden data-process-subsequent-trigger-options-map='{{ settings_edit_data.process_field_value_options_map|default({})|tojson }}'></div>
                       </div>
 
                       <div class="field">
@@ -2288,9 +2211,25 @@
                         <label for="process-subsequent-field" data-process-subsequent-field-label>Campo subsequente</label>
                         <select id="process-subsequent-field" data-process-subsequent-field>
                           <option value="">Selecione</option>
-                          {% for field in settings_edit_data.process_additional_fields|default([]) %}
+                          {% for field in settings_edit_data.process_additional_fields|default([]) if field.field_type != 'group' %}
                           <option value="{{ field.key }}">{{ field.label }}</option>
                           {% endfor %}
+                        </select>
+                      </div>
+
+                      <div class="field">
+                        <label for="process-subsequent-effect">Efeito</label>
+                        <select id="process-subsequent-effect" data-process-subsequent-effect>
+                          <option value="show" selected>Mostrar campo</option>
+                          <option value="readonly">Só leitura</option>
+                        </select>
+                      </div>
+
+                      <div class="field">
+                        <label for="process-subsequent-show-lock">Mostrar cadeado</label>
+                        <select id="process-subsequent-show-lock" data-process-subsequent-show-lock disabled>
+                          <option value="0" selected>Não</option>
+                          <option value="1">Sim</option>
                         </select>
                       </div>
 
@@ -2352,6 +2291,167 @@
                   {% endcall %}
                 </div>
               </form>
+              {% if settings_edit_data.is_list_process %}
+              {% set pending_rule = (settings_edit_data.menu_config or {}).get("pending_rule") or {} %}
+              {% set pending_fields = settings_edit_data.process_additional_fields|default([]) %}
+              <form method="post" action="/settings/menu/pending-rule" class="admin-subsection">
+                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Pendências no Home e no sino</h3>
+                <p class="field-hint">O registo ativo fica pendente até o campo que fecha ter o valor indicado. Deixe tudo vazio para não ter pendências.</p>
+                <div class="entity-config-fields-grid-v1">
+                  {% for name, label in [("field_key", "Campo que abre a pendência"), ("done_field_key", "Campo que fecha a pendência")] %}
+                  {% set value_name = "value" if name == "field_key" else "done_value" %}
+                  <div class="field">
+                    <label for="pending-{{ name }}">{{ label }}</label>
+                    <select id="pending-{{ name }}" name="{{ name }}">
+                      <option value="">Selecione</option>
+                      {% for field in pending_fields if field.field_type not in ("header", "group") %}
+                      <option value="{{ field.key }}" {% if pending_rule.get(name) == field.key %}selected{% endif %}>{{ field.label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pending-{{ value_name }}">Valor</label>
+                    <input id="pending-{{ value_name }}" name="{{ value_name }}" maxlength="160" value="{{ pending_rule.get(value_name, '') }}">
+                  </div>
+                  {% endfor %}
+                  <div class="field">
+                    <label for="pending-initial">Valor inicial do campo que fecha</label>
+                    <input id="pending-initial" name="initial_value" maxlength="160" value="{{ pending_rule.get('initial_value', '') }}">
+                  </div>
+                  <div class="field">
+                    <label for="pending-title">Título do bloco no Home</label>
+                    <input id="pending-title" name="title" maxlength="160" value="{{ pending_rule.get('title', '') }}">
+                  </div>
+                </div>
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
+              {% for tab in ((settings_edit_data.menu_config or {}).get("query_tabs") or []) + [{}] %}
+              {% set tab_id = tab.get("key") or "nova" %}
+              <form method="post" action="/settings/menu/query-tab" class="admin-subsection">
+                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+                <input type="hidden" name="tab_key" value="{{ tab.get('key', '') }}">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>{% if tab %}Aba de consulta: {{ tab.label }}{% else %}Nova aba de consulta{% endif %}</h3>
+                <p class="field-hint">Mostra os registos da aba de origem que cumprem a condição, sem os duplicar.{% if tab %} Deixe o nome vazio para remover a aba.{% endif %}</p>
+                <div class="entity-config-fields-grid-v1">
+                  <div class="field">
+                    <label for="query-label-{{ tab_id }}">Nome da aba</label>
+                    <input id="query-label-{{ tab_id }}" name="label" maxlength="80" value="{{ tab.get('label', '') }}">
+                  </div>
+                  <div class="field">
+                    <label for="query-source-{{ tab_id }}">Aba de origem</label>
+                    <select id="query-source-{{ tab_id }}" name="source_section">
+                      <option value="">Selecione</option>
+                      {% for field in pending_fields if field.field_type == "header" %}
+                      <option value="{{ field.key }}" {% if tab.get("source_section") == field.key %}selected{% endif %}>{{ field.label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="query-field-{{ tab_id }}">Campo da condição</label>
+                    <select id="query-field-{{ tab_id }}" name="field_key">
+                      <option value="">Selecione</option>
+                      {% for field in pending_fields if field.field_type not in ("header", "group") %}
+                      <option value="{{ field.key }}" {% if tab.get("field_key") == field.key %}selected{% endif %}>{{ field.label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="query-value-{{ tab_id }}">Valor</label>
+                    <input id="query-value-{{ tab_id }}" name="value" maxlength="160" value="{{ tab.get('value', '') }}">
+                  </div>
+                </div>
+                <p class="field-hint">Colunas da lista (nenhuma marcada = as da aba de origem).</p>
+                <div class="entity-config-fields-grid-v1">
+                  {% for field in pending_fields if field.field_type not in ("header", "group") %}
+                  <label class="training-option-row">
+                    <input type="checkbox" name="columns" value="{{ field.key }}" {% if field.key in (tab.get("columns") or []) %}checked{% endif %}>
+                    <span>{{ field.label }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
+              {% endfor %}
+              {% set unique_fields = (settings_edit_data.menu_config or {}).get("unique_fields") or [] %}
+              <form method="post" action="/settings/menu/unique-fields" class="admin-subsection">
+                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Registos duplicados</h3>
+                <p class="field-hint">Dois registos ativos não podem ter os mesmos valores em todos os campos marcados. Sem campos marcados não há verificação.</p>
+                <div class="entity-config-fields-grid-v1">
+                  {% for field in pending_fields if field.field_type not in ("header", "group") %}
+                  <label class="training-option-row">
+                    <input type="checkbox" name="unique_field_keys" value="{{ field.key }}" {% if field.key in unique_fields %}checked{% endif %}>
+                    <span>{{ field.label }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
+              {% set expiry_field = (settings_edit_data.menu_config or {}).get("expiry_date_field") or "" %}
+              <form method="post" action="/settings/menu/expiry-field" class="admin-subsection">
+                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Registos vencidos</h3>
+                <p class="field-hint">Quando a data do campo escolhido for anterior a hoje, o registo passa a inativos. Sem campo escolhido não há regra.</p>
+                <label>Passar a inativos quando a data passar
+                  <select name="expiry_field_key">
+                    <option value="">Não passar</option>
+                    {% for field in pending_fields if field.field_type == "date" %}
+                    <option value="{{ field.key }}" {% if field.key == expiry_field %}selected{% endif %}>{{ field.label }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
+              <form method="post" action="/settings/menu/list-actions" class="admin-subsection">
+                <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+                <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+                <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+                <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+                <h3>Ações da lista</h3>
+                <p class="field-hint">Desmarque o que não deve existir na coluna Ações de cada aba. Exibir detalhes fica sempre; o perfil continua a decidir quem usa as restantes.</p>
+                {% for tab in settings_list_action_tabs %}
+                <input type="hidden" name="tab_keys" value="{{ tab.key }}">
+                <p><strong>{{ tab.label }}</strong></p>
+                <div class="entity-config-fields-grid-v1">
+                  {% for action_key, action_label in settings_list_actions %}
+                  <label class="training-option-row">
+                    <input type="checkbox" name="actions" value="{{ tab.key }}:{{ action_key }}" {% if action_key not in tab.off %}checked{% endif %}>
+                    <span>{{ action_label }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
+                {% endfor %}
+                <div class="form-action-row">
+                  <button type="submit" class="action-btn">Guardar</button>
+                  <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+                </div>
+              </form>
+              {% endif %}
             </div>
           </div>
 <div id="settings-tab-campos-adicionais" class="process-edit-pane {% if settings_edit_active_tab == 'campos-adicionais' %}active{% endif %}" data-process-edit-pane="campos-adicionais">
@@ -2387,6 +2487,7 @@
                       <input type="hidden" name="additional_field_key" value="{{ field.key }}" disabled>
                       <input type="hidden" name="additional_field_label" value="{{ field.label }}" disabled>
                       <input type="hidden" name="additional_field_type" value="{{ additional_field_type }}" disabled>
+                      <input type="hidden" name="additional_field_header_key" value="{{ field.header_key|default('') }}" disabled>
                       <input type="hidden" name="additional_field_button_style" value="{% if additional_field_type == 'flag' %}{{ field.button_style|default('toggle') }}{% elif additional_field_type == 'list' %}{{ field.button_style|default('') }}{% endif %}" disabled>
                       <input type="hidden" name="additional_field_required" value="{% if additional_field_required %}1{% else %}{% endif %}" disabled>
                       <input type="hidden" name="additional_field_size" value="{{ field.size|default('') }}" disabled>
@@ -2398,6 +2499,9 @@
                       <input type="hidden" name="additional_field_automatic_source_section_key" value="{{ field.automatic_source_section_key|default('') }}" disabled>
                       <input type="hidden" name="additional_field_automatic_source_field_key" value="{{ field.automatic_source_field_key|default('') }}" disabled>
                       <input type="hidden" name="additional_field_automatic_only_active" value="{% if field.automatic_only_active|default(false) %}1{% else %}{% endif %}" disabled>
+                      <input type="hidden" name="additional_field_is_process_condition" value="{% if field.is_process_condition|default(false) %}1{% else %}{% endif %}" disabled>
+                      <input type="hidden" name="additional_field_condition_mode" value="{{ field.condition_mode|default('padrao') }}" disabled>
+                      <input type="hidden" name="additional_field_condition_target_key" value="{{ field.condition_target_key|default('') }}" disabled>
                     </div>
                     {% endfor %}
                   </div>
@@ -2426,6 +2530,16 @@
                           {% for type_option in settings_edit_data.additional_field_type_options %}
                           <option value="{{ type_option.key }}">{{ type_option.label }}</option>
                           {% endfor %}
+                        </select>
+                      </div>
+
+                      <div class="field" data-additional-field-header-wrap>
+                        <label for="process-additional-field-editor-header">Cabeçalho</label>
+                        <select
+                          id="process-additional-field-editor-header"
+                          data-additional-field-editor-header-key
+                        >
+                          <option value="__auto__">Definido pela ordem do processo</option>
                         </select>
                       </div>
 
@@ -2462,49 +2576,26 @@
                         data-additional-field-list-source-wrap
                         style="display: none;"
                       >
+                        <div hidden data-additional-field-session-source-map='{{ settings_edit_data.process_session_source_map|default({})|tojson }}'></div>
                         <label for="process-additional-field-editor-list-source-type">
                           Fonte dos dados
-                          <span class="field-info-tooltip-v1" data-field-info-tooltip>
-                            <button
-                              type="button"
-                              class="field-info-trigger-v1"
-                              data-field-info-trigger
-                              aria-expanded="false"
-                              aria-describedby="process-additional-field-editor-list-source-type-info"
-                              aria-label="Ajuda sobre Fonte dos dados"
-                            >
-                              <svg class="field-info-icon-v1" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"></circle>
-                                <line x1="12" y1="11" x2="12" y2="16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
-                                <circle cx="12" cy="7.6" r="1.15" fill="currentColor" stroke="none"></circle>
-                              </svg>
-                            </button>
-                            <span
-                              class="field-info-panel-v1"
-                              id="process-additional-field-editor-list-source-type-info"
-                              role="tooltip"
-                            >
-                              <ul>
-                                <li><strong>Manual:</strong> opções escritas manualmente.</li>
-                                <li><strong>Menus ativos:</strong> carrega os menus/processos ativos do sistema.</li>
-                                <li><strong>Abas do processo selecionado:</strong> carrega automaticamente as abas/subprocessos do processo escolhido em outro campo. Exemplo: se o campo Processo for "Extrato", esta lista mostra as abas do Extrato.</li>
-                                <li><strong>Automática por registos:</strong> monta a lista com base em valores já registados.</li>
-                                <li><strong>Lista de outro campo:</strong> reutiliza a lista configurada noutro campo.</li>
-                              </ul>
-                            </span>
-                          </span>
                         </label>
                         <select
                           id="process-additional-field-editor-list-source-type"
                           data-additional-field-editor-list-source-type
                         >
                           <option value="manual">Manual</option>
-                          <option value="active_menus">Menus ativos</option>
-                          <option value="active_sessions">Sessões ativas</option>
-                          <option value="active_departments">Departamentos ativos</option>
-                          <option value="profile_menu_tabs">Abas do processo selecionado</option>
-                          <option value="automatic">Automática por registos</option>
-                          <option value="field_list">Lista de outro campo</option>
+                          <option value="automatic_sessions">Automático</option>
+                          <option value="user_departments">Departamentos do utilizador</option>
+                          <option value="department_members">Pessoas do mesmo departamento</option>
+                        </select>
+                      </div>
+
+                      <div class="field" data-additional-field-condition-value-wrap style="display: none;">
+                        <label for="process-additional-field-editor-condition-mode">Condição</label>
+                        <select id="process-additional-field-editor-condition-mode" data-additional-field-editor-condition-mode>
+                          <option value="padrao">Padrão</option>
+                          <option value="multiply_unique">Multiplicar com opções únicas</option>
                         </select>
                       </div>
 
@@ -2566,20 +2657,6 @@
 
                       <div
                         class="field"
-                        data-additional-field-automatic-process-wrap
-                        style="display: none;"
-                      >
-                        <label for="process-additional-field-editor-source-process-key">Processo de origem</label>
-                        <select
-                          id="process-additional-field-editor-source-process-key"
-                          data-additional-field-editor-source-process-key
-                        >
-                          <option value="">Selecione o processo</option>
-                        </select>
-                      </div>
-
-                      <div
-                        class="field"
                         data-additional-field-automatic-section-wrap
                         style="display: none;"
                       >
@@ -2589,6 +2666,20 @@
                           data-additional-field-editor-source-section-key
                         >
                           <option value="">Selecione a seção</option>
+                        </select>
+                      </div>
+
+                      <div
+                        class="field"
+                        data-additional-field-automatic-process-wrap
+                        style="display: none;"
+                      >
+                        <label for="process-additional-field-editor-source-process-key">Processo de origem</label>
+                        <select
+                          id="process-additional-field-editor-source-process-key"
+                          data-additional-field-editor-source-process-key
+                        >
+                          <option value="">Selecione o processo</option>
                         </select>
                       </div>
 
@@ -2887,7 +2978,7 @@
               <tbody>
                 {% for row in recent_users %}
                   <tr>
-                    <td>{{ row.id }}</td>
+                    <td>{{ row.entity_user_id or '-' }}</td>
                     <td>{{ row.full_name }}</td>
                     <td>{{ row.login_email }}</td>
                     <td>{{ row.account_status_label if row.account_status_label is defined else row.account_status }}</td>
@@ -2906,9 +2997,11 @@
     </div>
   </div>
 <script src="/static/js/modules/admin_tabs_equal_width_v1.js?v={{ asset_version }}"></script>
+{% include "adam/widget.html" %}
 {% endblock %}
 
 {% block scripts %}
+<script defer src="/static/js/adam/adam.js?v={{ asset_version }}"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 
   <script type="application/json" id="appgenesis-bootstrap">
@@ -2950,10 +3043,9 @@
   <script src="/static/js/modules/process_field_options_resolver_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/configurable_items_manager_core_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/process_additional_fields_manager_v3.js?v={{ asset_version }}"></script>
-  <script src="/static/js/modules/process_lists_manager_v1.js?v={{ asset_version }}"></script>
-  <script src="/static/js/modules/process_quantity_fields_manager_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/process_subsequent_fields_manager_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/process_shell_runtime_v1.js?v={{ asset_version }}"></script>
+  <script src="/static/js/modules/hidden_data_purge_confirm_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/appgenesis_cancel_controller_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/support_new_cancel_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/top_submenu_runtime_v1.js?v={{ asset_version }}"></script>
@@ -2974,6 +3066,7 @@
   <script src="/static/js/new_user/03_home_user_menu.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/04_dynamic_process_lists.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/05_dynamic_process_quantity.js?v={{ asset_version }}"></script>
+  <script src="/static/js/new_user/05b_calendario_entidade_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/06_dynamic_process_card.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/07_navigation.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/08_meu_perfil.js?v={{ asset_version }}"></script>

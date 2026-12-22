@@ -92,5 +92,35 @@
       "pending": "pendente",
       "blocked": "bloqueada"
     }
+  },
+  "adam": {
+    "open": "Abrir Adam",
+    "close": "Fechar",
+    "available": "Disponível",
+    "disabled": "Desativado",
+    "analyzing": "A analisar",
+    "executing": "A executar",
+    "waiting": "A aguardar confirmação",
+    "error": "Erro",
+    "send": "Enviar",
+    "reset": "Nova conversa",
+    "prompt": "O que pretende fazer?",
+    "welcome": "Olá! Em que posso ajudar?",
+    "complete_fields": "Preencha os dados para",
+    "admin": "Administração do Adam",
+    "enabled": "Ativar nesta entidade",
+    "execution": "Permitir execução de configurações",
+    "preventive": "Monitorização preventiva",
+    "save": "Guardar",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "evidence": "Evidências",
+    "history": "Histórico recente",
+    "all_capabilities": "Todas as capacidades",
+    "actions": "Ações",
+    "history_short": "Histórico",
+    "search_actions": "Pesquisar ação",
+    "browse_actions": "Ver ações disponíveis",
+    "no_actions": "Nenhuma ação encontrada."
   }
 }

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from appgenesis.services.request_cache import memo
+
 import json
 import re
 import unicodedata
+from contextvars import ContextVar
 from typing import Any
 
 from sqlalchemy import text
@@ -18,6 +21,7 @@ SIDEBAR_MENU_DEFAULTS: tuple[dict[str, Any], ...] = (
     {"key": "administrativo", "label": "Administrativo", "requires_admin": True},
     {"key": "empresa", "label": "Empresa", "requires_admin": True},
     {"key": MENU_MEU_PERFIL_KEY, "label": "Meus dados", "requires_admin": True},
+    {"key": "sessoes", "label": "Definições", "requires_admin": True},
 )
 
 SIDEBAR_MENU_KEYS = {item["key"] for item in SIDEBAR_MENU_DEFAULTS}
@@ -75,9 +79,10 @@ SIDEBAR_SECTION_DEFAULTS_BY_KEY = {
 SIDEBAR_SECTION_DELETE_PROTECTED_KEYS = frozenset(
     SIDEBAR_SECTION_DEFAULTS_BY_KEY.keys()
 )
-ADDITIONAL_FIELD_TEXTUAL_TYPES = {"text", "email", "phone", "number"}
+ADDITIONAL_FIELD_TEXTUAL_TYPES = {"text", "nome", "email", "phone", "number"}
 ADDITIONAL_FIELD_TYPES: tuple[dict[str, str], ...] = (
     {"key": "text", "label": "Texto"},
+    {"key": "nome", "label": "Nome"},
     {"key": "longtext", "label": "Texto longo"},
     {"key": "number", "label": "Número"},
     {"key": "email", "label": "Email"},
@@ -86,7 +91,10 @@ ADDITIONAL_FIELD_TYPES: tuple[dict[str, str], ...] = (
     {"key": "time", "label": "Horário"},
     {"key": "flag", "label": "Botão"},
     {"key": "header", "label": "Cabeçalho (aba)"},
+    {"key": "group", "label": "Grupo (dentro da aba)"},
     {"key": "list", "label": "Lista"},
+    {"key": "createdby", "label": "Criado por (automático)"},
+    {"key": "createdat", "label": "Criado em (automático)"},
 )
 ADDITIONAL_FIELD_TYPE_KEYS = {item["key"] for item in ADDITIONAL_FIELD_TYPES} | {"rows", "longtext"}
 ADDITIONAL_FIELD_BUTTON_STYLES: tuple[dict[str, str], ...] = (
@@ -107,7 +115,7 @@ def _normalize_additional_field_button_style(raw_value: Any) -> str:
     return ADDITIONAL_FIELD_BUTTON_STYLE_DEFAULT
 
 
-ADDITIONAL_FIELD_LIST_BUTTON_STYLES = ("radio", "segmented", "confirm")
+ADDITIONAL_FIELD_LIST_BUTTON_STYLES = ("checkbox", "radio", "segmented", "confirm")
 
 
 def _normalize_additional_field_button_style_for_type(item_type: Any, raw_value: Any) -> str:
@@ -318,19 +326,18 @@ def _menu_exists(session: Session, menu_key: str) -> bool:
     )
 
 
+@memo("active_owner_entity_id_v1")
+def active_owner_entity_id_v1(session: Session) -> int | None:
+    owner_id = session.execute(
+        text("SELECT id FROM entities WHERE profile_scope = 'owner' AND is_active IS TRUE ORDER BY id LIMIT 1")
+    ).scalar()
+    return int(owner_id) if owner_id is not None else None
+
+
+@memo("_resolve_sidebar_menu_settings_entity_id")
 def _resolve_sidebar_menu_settings_entity_id(session: Session) -> int | None:
     # Menus Default pertencem a entidade owner (1000); sem ela, cai na regra antiga.
-    owner_entity_id = session.execute(
-        text(
-            """
-            SELECT id
-            FROM entities
-            WHERE profile_scope = 'owner' AND is_active IS TRUE
-            ORDER BY id
-            LIMIT 1
-            """
-        )
-    ).scalar_one_or_none()
+    owner_entity_id = active_owner_entity_id_v1(session)
     if owner_entity_id is not None:
         return int(owner_entity_id)
 
@@ -366,6 +373,53 @@ def _resolve_sidebar_menu_settings_entity_id(session: Session) -> int | None:
 
     # Fallback for test databases or early bootstrap environments.
     return 1
+
+
+# ###################################################################################
+# (X) LINHA DO MENU A LER E GRAVAR (a mesma que a entidade ativa recebe)
+# ###################################################################################
+# A mesma menu_key pode existir em varias entidades (uq entity_id + menu_key). Ler com
+# LIMIT 1 e gravar so por menu_key copiava a configuracao de uma entidade por cima das outras.
+_MENU_REQUEST_ENTITY_ID_V1: ContextVar[int | None] = ContextVar("menu_request_entity_id_v1", default=None)
+
+
+def set_menu_request_entity_id_v1(entity_id: int | None):
+    """Entidade ativa do pedido (definida no middleware). Devolve o token para repor."""
+    return _MENU_REQUEST_ENTITY_ID_V1.set(int(entity_id) if entity_id else None)
+
+
+@memo("menu_row_entity_id_v1")
+def menu_row_entity_id_v1(session: Session, menu_key: Any) -> int | None:
+    """entity_id da linha de sidebar_menu_settings servida a entidade ativa (regra de _menu_rows_for_entity):
+    menu Default (todos) do owner > linha da propria entidade > linha do owner > primeira por entity_id."""
+    clean_menu_key = _resolve_legacy_menu_alias(menu_key)
+    rows = session.execute(
+        text(
+            "SELECT entity_id, menu_config FROM sidebar_menu_settings "
+            "WHERE lower(trim(menu_key)) = :menu_key ORDER BY entity_id"
+        ),
+        {"menu_key": clean_menu_key},
+    ).all()
+    if not rows:
+        return None
+    if len(rows) == 1:
+        return int(rows[0].entity_id)
+    by_entity = {int(row.entity_id): row for row in rows}
+    owner_entity_id = _resolve_sidebar_menu_settings_entity_id(session)
+    owner_row = by_entity.get(owner_entity_id)
+    current = _MENU_REQUEST_ENTITY_ID_V1.get()
+    if current in by_entity and _parse_menu_config(by_entity[current].menu_config).get("local_process_fields") is True:
+        return int(current)
+    if owner_row is not None and get_menu_visibility_scope_mode(
+        _parse_menu_config(owner_row.menu_config)
+    ) == MENU_VISIBILITY_SCOPE_ALL:
+        return owner_entity_id
+    active_entity_id = _MENU_REQUEST_ENTITY_ID_V1.get()
+    if active_entity_id in by_entity:
+        return active_entity_id
+    if owner_row is not None:
+        return owner_entity_id
+    return int(rows[0].entity_id)
 
 
 def _normalize_custom_field_key(raw_key: str) -> str:
@@ -412,11 +466,11 @@ def _build_custom_field_key_from_label(label: str) -> str:
 
 
 def _get_additional_field_group_key(field_type: Any) -> str:
-    return (
-        "header"
-        if _normalize_additional_field_type(field_type) == "header"
-        else "field"
-    )
+    # Nomes unicos por grupo: cabecalhos, grupos (dentro da aba) e campos.
+    clean_type = _normalize_additional_field_type(field_type)
+    if clean_type in {"header", "group"}:
+        return clean_type
+    return "field"
 
 
 def _build_group_scoped_custom_field_key(label: str, field_type: Any) -> str:
@@ -541,12 +595,18 @@ def _build_sidebar_section_payload(
     section_label: str,
     visibility_scopes: Any,
     status: Any = "ativo",
+    dynamic_values: Any = None,
 ) -> dict[str, Any]:
     normalized_scopes = _normalize_sidebar_section_visibility_scopes(visibility_scopes)
     visibility_scope_mode = _resolve_visibility_scope_mode_from_scopes(
         normalized_scopes
     )
     normalized_status = _normalize_sidebar_section_status_v5(status)
+    clean_dynamic_values = {
+        str(k): str(v or "").strip()
+        for k, v in (dynamic_values or {}).items()
+        if str(k or "").strip()
+    } if isinstance(dynamic_values, dict) else {}
 
     return {
         "key": section_key,
@@ -560,6 +620,7 @@ def _build_sidebar_section_payload(
         "is_active": normalized_status == "ativo",
         "status_label": _sidebar_section_status_label_v5(normalized_status),
         "can_delete": not _is_sidebar_section_delete_protected(section_key),
+        "dynamic_values": clean_dynamic_values,
     }
 
 
@@ -588,7 +649,9 @@ def normalize_sidebar_sections(raw_sections: Any) -> list[dict[str, Any]]:
             clean_key = _normalize_sidebar_section_key(raw_item.get("key"))
             clean_visibility_scopes = get_sidebar_section_visibility_scopes(raw_item)
             clean_status = raw_item.get("status", raw_item.get("is_active", "ativo"))
+            clean_dynamic_values = raw_item.get("dynamic_values")
         else:
+            clean_dynamic_values = None
             clean_label = _normalize_sidebar_section_label(raw_item)
             clean_key = ""
             clean_visibility_scopes = list(MENU_VISIBILITY_SCOPES)
@@ -604,7 +667,11 @@ def normalize_sidebar_sections(raw_sections: Any) -> list[dict[str, Any]]:
         seen_keys.add(clean_key)
         normalized_sections.append(
             _build_sidebar_section_payload(
-                clean_key, clean_label, clean_visibility_scopes, clean_status
+                clean_key,
+                clean_label,
+                clean_visibility_scopes,
+                clean_status,
+                dynamic_values=clean_dynamic_values,
             )
         )
 
@@ -726,6 +793,7 @@ def _build_admin_subprocess_sidebar_metadata(menu_key: str) -> dict[str, Any]:
     }
 
 
+@memo("ensure_sidebar_menu_settings_defaults")
 def ensure_sidebar_menu_settings_defaults(session: Session) -> None:
     existing_rows = session.execute(
         text("SELECT menu_key FROM sidebar_menu_settings")
@@ -843,10 +911,11 @@ def ensure_sidebar_menu_settings_defaults(session: Session) -> None:
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE menu_key = 'administrativo'
+            WHERE menu_key = 'administrativo' AND entity_id = :menu_entity_id
             LIMIT 1
             """
-        )
+        ),
+        {"menu_entity_id": menu_row_entity_id_v1(session, "administrativo")},
     ).scalar_one_or_none()
     administrativo_config = _parse_menu_config(administrativo_config_raw)
     normalized_sidebar_sections = normalize_sidebar_sections(
@@ -864,10 +933,13 @@ def ensure_sidebar_menu_settings_defaults(session: Session) -> None:
                 """
                 UPDATE sidebar_menu_settings
                 SET menu_config = :menu_config
-                WHERE menu_key = 'administrativo'
+                WHERE menu_key = 'administrativo' AND entity_id = :menu_entity_id
                 """
             ),
-            {"menu_config": json.dumps(administrativo_config, ensure_ascii=False)},
+            {
+                "menu_entity_id": menu_row_entity_id_v1(session, "administrativo"),
+                "menu_config": json.dumps(administrativo_config, ensure_ascii=False),
+            },
         )
         changed = True
 
@@ -875,6 +947,7 @@ def ensure_sidebar_menu_settings_defaults(session: Session) -> None:
         session.commit()
 
 
+@memo("load_menu_config")
 def _load_menu_config(session: Session, menu_key: str) -> dict[str, Any]:
     clean_menu_key = _resolve_legacy_menu_alias(menu_key)
     raw_menu_config = session.execute(
@@ -882,11 +955,11 @@ def _load_menu_config(session: Session, menu_key: str) -> dict[str, Any]:
             """
             SELECT menu_config
             FROM sidebar_menu_settings
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             LIMIT 1
             """
         ),
-        {"menu_key": clean_menu_key},
+        {"menu_key": clean_menu_key, "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key)},
     ).scalar_one_or_none()
     return _parse_menu_config(raw_menu_config)
 

@@ -2,7 +2,8 @@ version: "3.9"
 
 services:
   db:
-    image: postgres:16-alpine
+    # PostgreSQL 16.16 Alpine, validated with the AppGenesis database on ARM64.
+    image: postgres@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
     container_name: appverbobraga-db-prod
     restart: always
     environment:
@@ -32,6 +33,13 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       PRODUCTION: "true"
+      APP_ENVIRONMENT: production
+      # IA de semelhança do Adam. Para a desligar sem novo build: ADAM_SIMILARITY_MODEL_DIR= no .env.
+      ADAM_SIMILARITY_MODEL_DIR: ${ADAM_SIMILARITY_MODEL_DIR-/opt/adam-model}
+      TRANSPORT_SHARED_SECRET: ${TRANSPORT_SHARED_SECRET:-}
+      TRANSPORT_PEER_URL_STAGING: ${TRANSPORT_PEER_URL_STAGING:-https://staging.verbodavidabraga.pt}
+      TRANSPORT_PEER_URL_PRODUCTION: ${TRANSPORT_PEER_URL_PRODUCTION:-https://verbodavidabraga.pt}
+      TRUST_DOCKER_HOST_PROXY: "1"
       AGENDA_OUTPUT_FILE: /app/static/agenda/eventos.json
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-app_igreja}
       APP_SECRET_KEY: ${APP_SECRET_KEY}
@@ -78,8 +86,43 @@ services:
       - app_network
 
 
+  umami-db:
+    image: postgres:16-alpine
+    container_name: appverbobraga-umami-db-prod
+    restart: always
+    environment:
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:?defina UMAMI_DB_PASSWORD no .env}
+      POSTGRES_DB: umami
+    volumes:
+      - umami_db_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app_network
+  umami:
+    image: docker.umami.is/umami-software/umami:latest
+    container_name: appverbobraga-umami-prod
+    restart: always
+    depends_on:
+      umami-db:
+        condition: service_healthy
+    ports:
+      # Só loopback; o Nginx do host publica stats.verbodavidabraga.pt.
+      - "127.0.0.1:3001:3000"
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD}@umami-db:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?defina UMAMI_APP_SECRET no .env}
+    networks:
+      - app_network
+
+
 volumes:
   pg_data_prod:
+  umami_db_prod:
   entities_prod:
   profile_photos_prod:
   agenda_prod:

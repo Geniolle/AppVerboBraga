@@ -279,13 +279,28 @@
    (PERFIL) Dados pessoais: Nome, Telefone e Email na primeira linha
 ################################################################################### */
 
-#perfil-pessoal-card .profile-edit-form .personal-grid,
 #dynamic-process-card .profile-edit-form .personal-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* Meus dados segue a regra de linhas de todos os processos: 12 colunas, largura pela Ocupacao da linha
+   (applyProcessRowSizesV1 em 06_dynamic_process_card.js). docs/specs/ocupacao-da-linha-v1.md */
+#perfil-pessoal-card .profile-edit-form .personal-grid,
+#perfil-pessoal-card .profile-readonly .personal-grid,
+#dynamic-process-card #dynamic-process-readonly-grid {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
 #perfil-pessoal-card .profile-edit-form .field.full,
-#dynamic-process-card .profile-edit-form .field.full {
+#dynamic-process-card .profile-edit-form .field.full,
+#perfil-pessoal-card .profile-readonly .personal-item.full,
+#dynamic-process-card #dynamic-process-readonly-grid .personal-item.full {
+  grid-column: 1 / -1;
+}
+
+/* Visualizacao: barras de grupo, Multiplicar e avisos ocupam a linha inteira. */
+#perfil-pessoal-card .profile-readonly .personal-grid > :not(.personal-item),
+#dynamic-process-card #dynamic-process-readonly-grid > :not(.personal-item) {
   grid-column: 1 / -1;
 }
 
@@ -294,15 +309,18 @@
   background: #ffffff;
 }
 
-@media (max-width: 1100px) {
-  #perfil-pessoal-card .profile-edit-form .personal-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 720px) {
-  #perfil-pessoal-card .profile-edit-form .personal-grid {
+  #perfil-pessoal-card .profile-edit-form .personal-grid,
+  #perfil-pessoal-card .profile-readonly .personal-grid,
+  #dynamic-process-card #dynamic-process-readonly-grid {
     grid-template-columns: 1fr;
+  }
+
+  #perfil-pessoal-card .profile-edit-form .personal-grid > *,
+  #perfil-pessoal-card .profile-readonly .personal-grid > *,
+  #dynamic-process-card #dynamic-process-readonly-grid > * {
+    grid-column: auto !important;
+    grid-row: auto !important;
   }
 }
 
@@ -310,7 +328,6 @@
    (PERFIL) Ordem dos campos: Nome | Telefone | Email
 ################################################################################### */
 
-#perfil-pessoal-card .profile-edit-form .personal-grid,
 #dynamic-process-card .profile-edit-form .personal-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -358,18 +375,6 @@
 #perfil-pessoal-card .profile-edit-form .field.full:has(#edit_login_email),
 #dynamic-process-card .profile-edit-form .field.full:has(#edit_login_email) {
   grid-column: auto;
-}
-
-@media (max-width: 1100px) {
-  #perfil-pessoal-card .profile-edit-form .personal-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 720px) {
-  #perfil-pessoal-card .profile-edit-form .personal-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ###################################################################################

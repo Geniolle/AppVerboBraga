@@ -69,6 +69,8 @@ def build_auth_profile_config_for_context_v1(
     tab_option_groups: list[tuple[str, str]] | None = None,
     object_options: list[tuple[str, str]] | None = None,
     object_option_groups: list[tuple[str, str]] | None = None,
+    hidden_tab_options: list[tuple[str, str]] | None = None,
+    hidden_tab_option_groups: list[tuple[str, str]] | None = None,
     authorization_profile_options: list[tuple[str, str]] | None = None,
 ) -> AdminSubprocessConfig:
     entity_number_display = str((entity_context or {}).get("selected_entity_number") or "")
@@ -100,6 +102,16 @@ def build_auth_profile_config_for_context_v1(
                     field,
                     options=tuple(object_options or ()),
                     option_groups=tuple(object_option_groups or ()),
+                    depends_on_input="auth_profile_tab_origin",
+                )
+            )
+            continue
+        if field.key == "abas_ocultas":
+            adjusted_fields.append(
+                replace(
+                    field,
+                    options=tuple(hidden_tab_options or ()),
+                    option_groups=tuple(hidden_tab_option_groups or ()),
                     depends_on_input="auth_profile_tab_origin",
                 )
             )

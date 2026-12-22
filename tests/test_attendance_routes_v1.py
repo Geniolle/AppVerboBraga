@@ -398,8 +398,11 @@ def test_presencas_menu_tabs_and_js_wiring():
     root = Path(__file__).resolve().parents[1]
     builder = (root / "static/js/modules/process_menu_config_builder_v1.js").read_text(encoding="utf-8")
     runtime = (root / "static/js/modules/process_menu_runtime_v1.js").read_text(encoding="utf-8")
+    # As abas chegam ao browser pelo servidor (process_tabs), sem lista propria no JS.
+    assert 'configuredTabItemsV1("presencas")' in builder
+    menu_settings = (root / "appgenesis/menu_settings.py").read_text(encoding="utf-8")
+    assert '"servicos_e_suporte", "presencas"}' in menu_settings
     for target in PRESENCAS_TARGETS:
-        assert f'target: "{target}"' in builder
         assert f'"{target}"' in runtime
     template = (root / "templates/new_user.html").read_text(encoding="utf-8")
     for name in ("relatorio", "rostos", "cultos", "consentimentos", "dispositivos", "configuracao"):

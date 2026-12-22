@@ -1,0 +1,215 @@
+{# Administrativo > Transportes: requests de configuracao (STGK/PRDK). Regra: docs/specs/transportes-configuracao.md #}
+{% if transport_state is defined and transport_state.enabled %}
+{% macro transport_objects_table(row) %}
+  {% if row.objects %}
+  <div class="admin-subprocess-table-wrap-v1">
+    <table class="admin-subprocess-table-v1">
+      <thead><tr><th>Tipo</th><th>Objeto</th><th>Chave</th><th>Nº entidade</th><th>Gravações</th><th>Última</th>{% if row.is_open and row.is_mine %}<th class="admin-col-actions-v1">AÇÕES</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for item in row.objects %}
+        <tr>
+          <td>{{ item.type_label }}</td>
+          <td>{{ item.label }}</td>
+          <td>{{ item.key }}</td>
+          <td>{{ item.owner_entity_number }}</td>
+          <td>{{ item.change_count }}</td>
+          <td>{{ item.last_changed_at }}</td>
+          {% if row.is_open and row.is_mine %}
+          <td class="admin-col-actions-v1">
+            <form method="post" action="/transportes/remove-object" class="transport-inline-form-v1">
+              <input type="hidden" name="request_id" value="{{ row.id }}">
+              <input type="hidden" name="object_id" value="{{ item.id }}">
+              <button type="submit" class="action-btn-cancel" title="Retirar da request">Retirar</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Sem objetos gravados.</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro transport_requests_list(rows, empty_text) %}
+  {% if rows %}
+    {% for row in rows %}
+    <details class="transport-request-v1"{% if transport_open_request_id == row.id|string %} open{% endif %}>
+      <summary>
+        <strong>{{ row.code }}</strong> – {{ row.description }}
+        <span class="transport-request-v1__meta">
+          {{ row.created_by_name }} · {{ row.created_at }} · {{ row.objects|length }} objeto(s)
+          {% if row.released_at %} · liberada em {{ row.released_at }} por {{ row.released_by_name }}{% endif %}
+          {% if row.destination_environment %} · destino: {{ row.destination_environment }} · entrega: {{ row.delivery_status }}{% if row.delivery_error %} ({{ row.delivery_error }}){% endif %}{% endif %}
+          {% if row.is_current %} · <em>atual</em>{% endif %}
+        </span>
+      </summary>
+      {% if row.is_open and row.is_mine %}
+      <div class="form-action-row transport-request-v1__actions">
+        {% if not row.is_current %}
+        <form method="post" action="/transportes/current" class="transport-inline-form-v1">
+          <input type="hidden" name="request_id" value="{{ row.id }}">
+          <button type="submit" class="action-btn" title="Definir como atual">Tornar atual</button>
+        </form>
+        {% endif %}
+        {% if transport_state.can_release %}
+        <form method="post" action="/transportes/release" class="transport-inline-form-v1">
+          <input type="hidden" name="request_id" value="{{ row.id }}">
+          <label for="transport-destination-{{ row.id }}">Destino</label>
+          <select id="transport-destination-{{ row.id }}" name="destination_environment" required>
+            <option value="staging" {% if transport_state.environment != 'staging' %}selected{% endif %}>Staging{% if transport_state.environment == 'staging' %} (ambiente atual){% endif %}</option>
+            <option value="production" {% if transport_state.environment != 'production' %}selected{% endif %}>Produção{% if transport_state.environment == 'production' %} (ambiente atual){% endif %}</option>
+          </select>
+          <button type="submit" class="action-btn">Liberar</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/transportes/delete" class="transport-inline-form-v1">
+          <input type="hidden" name="request_id" value="{{ row.id }}">
+          <button type="submit" class="action-btn-cancel">Eliminar</button>
+        </form>
+      </div>
+      {% endif %}
+      {% if not row.is_open %}
+      <div class="form-action-row transport-request-v1__actions">
+        {% if row.delivery_status == 'falhou' or row.delivery_status == 'a_enviar' %}
+        <form method="post" action="/transportes/deliver" class="transport-inline-form-v1">
+          <input type="hidden" name="request_id" value="{{ row.id }}">
+          <button type="submit" class="action-btn" title="Tentar novamente o envio direto">Reenviar para {{ row.destination_environment }}</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+      {{ transport_objects_table(row) }}
+    </details>
+    {% endfor %}
+  {% else %}
+    <p class="empty">{{ empty_text }}</p>
+  {% endif %}
+{% endmacro %}
+
+<section id="transportes-card" class="card entity-panel-card" data-menu-scope="administrativo" {% if initial_menu != 'administrativo' or initial_menu_target != '#transportes-card' %}style="display: none;"{% endif %}>
+  <h2>Transportes ({{ transport_state.environment_label }} · {{ transport_state.prefix }})</h2>
+
+  <form method="post" action="/transportes/create" class="admin-subprocess-form-v1">
+    <label for="transport-description">Descrição da nova request</label>
+    <input id="transport-description" name="description" type="text" maxlength="200" required>
+    <div class="form-action-row">
+      <button type="submit" class="action-btn">Criar request</button>
+    </div>
+  </form>
+
+  <h3>Requests abertas</h3>
+  {{ transport_requests_list(transport_state.open_requests, "Sem requests abertas.") }}
+
+  <h3>Requests liberadas</h3>
+  {{ transport_requests_list(transport_state.released_requests, "Sem requests liberadas.") }}
+
+  {% if transport_state.can_release %}
+  <h3>Alinhar ambientes</h3>
+  <p class="empty">Para comparar: exporte o estado aqui e carregue-o em "Importar" no outro ambiente (só leitura).
+    Para alinhar: crie a request de alinhamento com todos os objetos, libere-a e importe-a no outro ambiente.</p>
+  <div class="form-action-row transport-request-v1__actions">
+    <a class="action-btn" href="/transportes/state" title="Exportar estado da configuração" download>Exportar</a>
+  </div>
+  <form method="post" action="/transportes/alignment" class="admin-subprocess-form-v1">
+    <label for="transport-alignment-description">Descrição da request de alinhamento</label>
+    <input id="transport-alignment-description" name="description" type="text" maxlength="200" required>
+    <div class="form-action-row">
+      <button type="submit" class="action-btn" title="Criar request de alinhamento">Alinhar</button>
+    </div>
+  </form>
+
+  <p class="empty">Ao liberar uma request, escolha o destino. Ela será enviada diretamente e ficará aguardando revisão e aplicação por um administrador desse ambiente.</p>
+
+  <h3>Importações</h3>
+  {% if transport_imports %}
+    {% for imp in transport_imports %}
+    <details class="transport-request-v1"{% if imp.status in ['pendente', 'comparacao'] or transport_open_import_id == imp.id|string %} open{% endif %}>
+      <summary>
+        <strong>{{ imp.request_code }}</strong> – {{ imp.description }}
+        <span class="transport-request-v1__meta">
+          {{ imp.status }} · {{ imp.imported_by_name }} · {{ imp.created_at }}
+          {% if imp.applied_at %} · aplicada em {{ imp.applied_at }}{% endif %}
+          {% if imp.undone_at %} · desfeita em {{ imp.undone_at }}{% endif %}
+        </span>
+      </summary>
+      {% if imp.status == 'comparacao' %}
+        <p class="transport-warning-v1">Comparação com {{ imp.source_environment }}: {{ imp.differences }} objeto(s) diferente(s) ou só lá{% if imp.only_here %}, {{ imp.only_here|length }} só neste ambiente{% endif %}.</p>
+        {% if imp.only_here %}
+        <p class="empty">Só neste ambiente: {% for o in imp.only_here %}{{ o.type_label }} {{ o.label }} (Nº {{ o.owner_entity_number }}){% if not loop.last %}; {% endif %}{% endfor %}</p>
+        {% endif %}
+      {% endif %}
+      {% if imp.status == 'recebida' %}
+      <p class="transport-warning-v1">Entrega recebida de {{ imp.source_environment }}. A configuração ainda não foi alterada; reveja o diff para decidir se aplica.</p>
+      {% endif %}
+      {% if imp.status == 'pendente' %}
+        {% if imp.previous_import_at %}
+        <p class="transport-warning-v1">Esta request já foi importada em {{ imp.previous_import_at }}.</p>
+        {% endif %}
+        {% if imp.purge.people or imp.purge.records %}
+        <p class="transport-warning-v1">Atenção: ao aplicar, a limpeza de dados ocultos apaga dados de {{ imp.purge.people }} pessoa(s) e {{ imp.purge.records }} registo(s) que a nova configuração deixa de mostrar.</p>
+        {% endif %}
+      {% endif %}
+      {% if imp.preview %}
+      <div class="admin-subprocess-table-wrap-v1">
+        <table class="admin-subprocess-table-v1">
+          <thead><tr><th>Tipo</th><th>Objeto</th><th>Nº entidade</th><th>Estado no destino</th><th>Diferenças</th><th>Bloqueio</th></tr></thead>
+          <tbody>
+            {% for item in imp.preview %}
+            <tr>
+              <td>{{ item.type_label }}</td>
+              <td>{{ item.label }}</td>
+              <td>{{ item.owner_entity_number }}</td>
+              <td>{{ item.status }}</td>
+              <td>{{ item.changes|join(', ') }}</td>
+              <td>{{ item.blocked_reason }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% if imp.skipped and imp.status != 'pendente' %}
+      <p class="empty">Não aplicados: {% for s in imp.skipped %}{{ s.label }} ({{ s.reason }}){% if not loop.last %}; {% endif %}{% endfor %}</p>
+      {% endif %}
+      <div class="form-action-row transport-request-v1__actions">
+        {% if imp.status == 'pendente' %}
+        <form method="post" action="/transportes/import/apply" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn" title="Aplicar importação">Aplicar</button>
+        </form>
+        <form method="post" action="/transportes/import/cancel" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn-cancel">Cancelar</button>
+        </form>
+        {% elif imp.status == 'recebida' %}
+        <form method="post" action="/transportes/import/review" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn" title="Calcular diferenças para revisão">Rever diferenças</button>
+        </form>
+        <form method="post" action="/transportes/import/cancel" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn-cancel" title="Rejeitar entrega sem aplicar">Rejeitar</button>
+        </form>
+        {% elif imp.status == 'comparacao' %}
+        <form method="post" action="/transportes/import/cancel" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn-cancel" title="Arquivar comparação">Arquivar</button>
+        </form>
+        {% elif imp.status == 'aplicada' %}
+        <form method="post" action="/transportes/import/undo" class="transport-inline-form-v1">
+          <input type="hidden" name="import_id" value="{{ imp.id }}">
+          <button type="submit" class="action-btn-cancel" title="Desfazer importação">Desfazer</button>
+        </form>
+        {% endif %}
+      </div>
+    </details>
+    {% endfor %}
+  {% else %}
+    <p class="empty">Sem importações.</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}

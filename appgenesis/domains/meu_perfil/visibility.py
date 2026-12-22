@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from appgenesis.models import Member, User
-from appgenesis.services.profile import get_hidden_process_targets_from_rules
+from appgenesis.services.profile import get_hidden_process_targets_from_rules, is_readonly_subsequent_rule
 
 
 def _normalize_subsequent_key_v2(raw_value: Any) -> str:
@@ -34,7 +34,8 @@ def _collect_meu_perfil_subsequent_rules_v2(sidebar_item: dict[str, Any] | None)
             continue
 
         for raw_rule in raw_rules:
-            if isinstance(raw_rule, dict):
+            # Regras "so leitura" nao mostram/ocultam campos.
+            if isinstance(raw_rule, dict) and not is_readonly_subsequent_rule(raw_rule):
                 collected_rules.append(raw_rule)
 
     return collected_rules

@@ -10,10 +10,11 @@
   //###################################################################################
 
   const ROOT_SELECTOR = "[data-process-additional-fields-manager-v3]";
-  const SUPPORTED_TYPES = new Set(["text", "longtext", "number", "email", "phone", "date", "time", "flag", "header", "list"]);
+  const SUPPORTED_TYPES = new Set(["text", "nome", "longtext", "number", "email", "phone", "date", "time", "flag", "header", "group", "list", "createdby", "createdat"]);
   const BUTTON_STYLES_V3 = new Set(["checkbox", "radio", "toggle", "segmented", "confirm"]);
   const DEFAULT_BUTTON_STYLE_V3 = "toggle";
   const LIST_BUTTON_STYLES_V3 = new Set(["radio", "segmented", "confirm"]);
+  const LIST_FIELD_BUTTON_STYLES_V3 = new Set(["checkbox", "radio", "segmented", "confirm"]);
 
   function effectiveFieldType_v3(fieldType, buttonStyle) {
     return fieldType === "flag" && LIST_BUTTON_STYLES_V3.has(buttonStyle) ? "list" : fieldType;
@@ -23,10 +24,12 @@
     const clean = toSafeString_v3(value).trim().toLowerCase();
     return BUTTON_STYLES_V3.has(clean) ? clean : DEFAULT_BUTTON_STYLE_V3;
   }
-  const TEXTUAL_TYPES = new Set(["text", "number", "email", "phone"]);
+  const TEXTUAL_TYPES = new Set(["text", "nome", "number", "email", "phone"]);
 
   const TYPE_LABELS = {
     text: "Texto",
+    nome: "Nome",
+    longtext: "Texto longo",
     number: "Numero",
     email: "Email",
     phone: "Telefone",
@@ -34,7 +37,10 @@
     time: "Horário",
     flag: "Sim/Nao",
     header: "Cabecalho",
-    list: "Lista"
+    group: "Grupo",
+    list: "Lista",
+    createdby: "Criado por (automático)",
+    createdat: "Criado em (automático)"
   };
 
   //###################################################################################
@@ -59,7 +65,7 @@
       .replace(/[\u0300-\u036f]/g, "");
   }
 
-  function normalizeFieldType_v3(value) {
+  function normalizeFieldType_v4(value) {
     const cleanType = normalizeLookup_v3(value).replace(/_/g, "-");
 
     if (SUPPORTED_TYPES.has(cleanType)) {
@@ -87,11 +93,16 @@
   }
 
   function getFieldGroup_v3(fieldType) {
-    return normalizeFieldType_v3(fieldType) === "header" ? "header" : "field";
+    const cleanType = normalizeFieldType_v4(fieldType);
+    return cleanType === "header" || cleanType === "group" ? cleanType : "field";
   }
 
   function buildGroupScopedFieldKey_v3(label, fieldType) {
     return normalizeFieldKey_v3(`${getFieldGroup_v3(fieldType)}_${label}`);
+  }
+
+  function normalizeConditionMode_v3(value) {
+    return toSafeString_v3(value).trim().toLowerCase() === "multiply_unique" ? "multiply_unique" : "padrao";
   }
 
   function normalizeListKey_v3(value) {
@@ -101,9 +112,15 @@
       .replace(/^_|_$/g, "");
   }
 
-  function normalizeListSourceType_v3(value) {
+  // Fontes que abrem Sessao/Menu/Cabecalho: "Sessoes ativas" e "Automatico" (mesmo comportamento).
+  function isSessionListSource_v3(value) {
     const clean = normalizeLookup_v3(value);
-    if (clean === "automatic" || clean === "field_list" || clean === "active_menus" || clean === "active_sessions" || clean === "active_departments" || clean === "profile_menu_tabs") return clean;
+    return clean === "active_sessions" || clean === "automatic_sessions";
+  }
+
+  function normalizeListSourceType_v4(value) {
+    const clean = normalizeLookup_v3(value);
+    if (clean === "automatic" || clean === "field_list" || clean === "active_menus" || clean === "active_sessions" || clean === "automatic_sessions" || clean === "active_departments" || clean === "user_departments" || clean === "department_members" || clean === "profile_menu_tabs") return clean;
     return "manual";
   }
 
@@ -145,8 +162,16 @@
     return String(Math.min(255, Math.max(1, parsedSize)));
   }
 
+  // Rotulo do tipo: mapa conhecido, senao o texto do select de tipos do editor (vem do servidor).
+  // Nunca cai em "Texto" por defeito: tipo desconhecido mostra o proprio tipo.
   function getFieldTypeLabel_v3(fieldType) {
-    return TYPE_LABELS[normalizeFieldType_v3(fieldType)] || "Texto";
+    const key = toSafeString_v3(fieldType).trim().toLowerCase().replace(/_/g, "-");
+    if (TYPE_LABELS[key]) {
+      return TYPE_LABELS[key];
+    }
+    const typeSelect = document.querySelector("[data-additional-field-editor-type]");
+    const option = typeSelect ? Array.from(typeSelect.options).find((opt) => opt.value === key) : null;
+    return option && option.text ? option.text.trim() : (key || "Texto");
   }
 
   function getInputValue_v3(root, selector) {
@@ -192,6 +217,11 @@
       root.querySelector("[data-additional-field-editor-form]") ||
       root
     );
+  }
+
+  // Sessao/Menu ficam em blocos diferentes; o escopo do formulario alcanca os dois.
+  function getSourceScope_v3(root) {
+    return root.closest("form") || getEditorRoot_v3(root);
   }
 
   function getHiddenContainer_v3(root) {
@@ -315,22 +345,34 @@
   }
 
   function getListSourceSummary_v3(root, item) {
-    if (normalizeFieldType_v3(item.fieldType) !== "list") {
+    if (normalizeFieldType_v4(item.fieldType) !== "list") {
       return "-";
     }
 
-    const listSourceType = normalizeListSourceType_v3(item.listSourceType);
+    const listSourceType = normalizeListSourceType_v4(item.listSourceType);
 
     if (listSourceType === "active_menus") {
       return "Menus ativos";
     }
 
-    if (listSourceType === "active_sessions") {
+    if (listSourceType === "automatic_sessions") {
+      return "Automático";
+    }
+
+    if (isSessionListSource_v3(listSourceType)) {
       return "Sessões ativas";
     }
 
     if (listSourceType === "active_departments") {
       return "Departamentos ativos";
+    }
+
+    if (listSourceType === "user_departments") {
+      return "Departamentos do utilizador";
+    }
+
+    if (listSourceType === "department_members") {
+      return "Pessoas do mesmo departamento";
     }
 
     if (listSourceType === "profile_menu_tabs") {
@@ -370,6 +412,15 @@
   function refreshAutomaticSourceOptions_v3(root, selectedValues) {
     const resolver = getProcessFieldResolver_v3();
     const editor = getEditorRoot_v3(root);
+
+    // Fonte "Sessoes ativas" usa Sessao/Menu proprios (refreshSessionSource_v3), com os valores gravados.
+    if (isSessionListSource_v3(normalizeListSourceType_v4(getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")))) {
+      refreshSessionSource_v3(root, selectedValues || {
+        processKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-process-key]"),
+        sectionKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-section-key]")
+      });
+      return;
+    }
     const processSelect = editor.querySelector("[data-additional-field-editor-source-process-key]");
     const sectionSelect = editor.querySelector("[data-additional-field-editor-source-section-key]");
     const fieldSelect = editor.querySelector("[data-additional-field-editor-source-field-key]");
@@ -422,12 +473,12 @@
     }
 
     if (fieldSelect && typeof resolver.getProcessSourceFieldOptions_v1 === "function") {
-      const currentListSourceType = normalizeListSourceType_v3(
+      const currentListSourceType = normalizeListSourceType_v4(
         getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
       );
       let rawFieldOptions = resolver
         .getProcessSourceFieldOptions_v1(selectedProcessKey, selectedSectionKey)
-        .filter((opt) => opt && opt.fieldType !== "header");
+        .filter((opt) => opt && opt.fieldType !== "header" && opt.fieldType !== "group");
       if (currentListSourceType === "field_list") {
         rawFieldOptions = rawFieldOptions.filter((opt) => opt && opt.fieldType === "list");
       }
@@ -505,6 +556,7 @@
     const keys = getLegacyValues_v3(container, "additional_field_key");
     const labels = getLegacyValues_v3(container, "additional_field_label");
     const types = getLegacyValues_v3(container, "additional_field_type");
+    const headerKeys = getLegacyValues_v3(container, "additional_field_header_key");
     const buttonStyles = getLegacyValues_v3(container, "additional_field_button_style");
     const requiredValues = getLegacyValues_v3(container, "additional_field_required");
     const sizes = getLegacyValues_v3(container, "additional_field_size");
@@ -516,11 +568,14 @@
     const automaticSourceSectionKeys = getLegacyValues_v3(container, "additional_field_automatic_source_section_key");
     const automaticSourceFieldKeys = getLegacyValues_v3(container, "additional_field_automatic_source_field_key");
     const automaticOnlyActiveValues = getLegacyValues_v3(container, "additional_field_automatic_only_active");
+    const conditionValues = getLegacyValues_v3(container, "additional_field_is_process_condition");
+    const conditionModeValues = getLegacyValues_v3(container, "additional_field_condition_mode");
 
     const rowsCount = Math.max(
       keys.length,
       labels.length,
       types.length,
+      headerKeys.length,
       requiredValues.length,
       sizes.length,
       listKeys.length,
@@ -535,7 +590,7 @@
     const items = [];
 
     for (let index = 0; index < rowsCount; index += 1) {
-      const fieldType = normalizeFieldType_v3(types[index] || "text");
+      const fieldType = normalizeFieldType_v4(types[index] || "text");
       const key = normalizeFieldKey_v3(keys[index] || labels[index] || "");
 
       if (!key && !labels[index]) {
@@ -546,7 +601,7 @@
       const automaticSourceSectionKey = normalizeLookup_v3(automaticSourceSectionKeys[index]);
       const automaticSourceFieldKey = normalizeLookup_v3(automaticSourceFieldKeys[index]);
       const listSourceType = fieldType === "list"
-        ? normalizeListSourceType_v3(
+        ? normalizeListSourceType_v4(
             listSourceTypes[index] ||
             (automaticSourceProcessKey || automaticSourceSectionKey || automaticSourceFieldKey
               ? "automatic"
@@ -568,7 +623,10 @@
         key,
         label: toSafeString_v3(labels[index] || key),
         fieldType,
-        isRequired: fieldType === "header" ? false : normalizeRequired_v3(requiredValues[index]),
+        headerKey: fieldType === "header" || fieldType === "group"
+          ? ""
+          : normalizeLookup_v3(headerKeys[index] || "__auto__"),
+        isRequired: fieldType === "header" || fieldType === "group" ? false : normalizeRequired_v3(requiredValues[index]),
         size: normalizeSize_v3(sizes[index], fieldType),
         listKey: fieldType === "list" && listSourceType === "manual" ? manualListKey : "",
         listSourceType,
@@ -583,9 +641,15 @@
           : false,
         buttonStyle: fieldType === "flag"
           ? normalizeButtonStyle_v3(buttonStyles[index])
-          : (fieldType === "list" && LIST_BUTTON_STYLES_V3.has(toSafeString_v3(buttonStyles[index]).trim().toLowerCase())
+          : (fieldType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(toSafeString_v3(buttonStyles[index]).trim().toLowerCase())
             ? toSafeString_v3(buttonStyles[index]).trim().toLowerCase()
             : ""),
+        // CONDICAO do processo: so campos tipo Lista; configuracao, nao aparece no formulario.
+        // Condicao = Valor "Multiplicar com opcoes unicas" em campo lista; Padrao nao tem efeito.
+        isProcessCondition: fieldType === "list" && normalizeConditionMode_v3(conditionModeValues[index]) === "multiply_unique",
+        conditionMode: normalizeConditionMode_v3(conditionModeValues[index]),
+        // Alvo da condicao e sempre o proprio campo.
+        conditionTargetKey: fieldType === "list" ? key : "",
         order: index + 1
       });
     }
@@ -604,6 +668,7 @@
     setInputValue_v3(editor, "[data-additional-field-editor-key]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-label]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-type]", "text");
+    setInputValue_v3(editor, "[data-additional-field-editor-header-key]", "__auto__");
     setInputValue_v3(editor, "[data-additional-field-editor-button-style]", DEFAULT_BUTTON_STYLE_V3);
     setInputValue_v3(editor, "[data-additional-field-editor-size]", "255");
     setInputValue_v3(editor, "[data-additional-field-editor-required]", "");
@@ -614,6 +679,7 @@
     setInputValue_v3(editor, "[data-additional-field-editor-source-section-key]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-source-field-key]", "");
     setInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]", "");
+    setInputValue_v3(editor, "[data-additional-field-editor-condition-mode]", "padrao");
     refreshAutomaticSourceOptions_v3(root, {
       processKey: "",
       sectionKey: "",
@@ -627,6 +693,31 @@
     if (submitButton) {
       submitButton.textContent = "Guardar";
     }
+    refreshFieldHeaderOptions_v3(root, context.manager, "__auto__");
+  }
+
+  function refreshFieldHeaderOptions_v3(root, manager, selectedKey) {
+    const editor = getEditorRoot_v3(root);
+    const select = editor.querySelector("[data-additional-field-editor-header-key]");
+    if (!select) return;
+    const currentKey = toSafeString_v3(selectedKey || select.value || "__auto__").trim().toLowerCase();
+    select.innerHTML = "";
+    const autoOption = document.createElement("option");
+    autoOption.value = "__auto__";
+    autoOption.textContent = "Definido pela ordem do processo";
+    select.appendChild(autoOption);
+    const headers = manager && typeof manager.getItems === "function"
+      ? manager.getItems().filter((item) => normalizeFieldType_v4(item.fieldType) === "header")
+      : [];
+    headers.forEach((header) => {
+      const option = document.createElement("option");
+      option.value = normalizeFieldKey_v3(header.key);
+      option.textContent = toSafeString_v3(header.label || header.key);
+      select.appendChild(option);
+    });
+    select.value = headers.some((header) => normalizeLookup_v3(header.key) === currentKey)
+      ? currentKey
+      : "__auto__";
   }
 
   function loadEditorItem_v3(item, context) {
@@ -635,8 +726,9 @@
 
     setInputValue_v3(editor, "[data-additional-field-editor-key]", item.key || "");
     setInputValue_v3(editor, "[data-additional-field-editor-label]", item.label || "");
-    const isRadioLike = item.fieldType === "list" && LIST_BUTTON_STYLES_V3.has(item.buttonStyle);
+    const isRadioLike = item.fieldType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(item.buttonStyle);
     setInputValue_v3(editor, "[data-additional-field-editor-type]", isRadioLike ? "flag" : (item.fieldType || "text"));
+    refreshFieldHeaderOptions_v3(root, context.manager, item.headerKey || "__auto__");
     setInputValue_v3(editor, "[data-additional-field-editor-button-style]", isRadioLike ? item.buttonStyle : normalizeButtonStyle_v3(item.buttonStyle));
     setInputValue_v3(editor, "[data-additional-field-editor-size]", item.size || "");
     setInputValue_v3(editor, "[data-additional-field-editor-required]", item.isRequired ? "1" : "");
@@ -656,6 +748,7 @@
     setInputValue_v3(editor, "[data-additional-field-editor-source-section-key]", item.automaticSourceSectionKey || "");
     setInputValue_v3(editor, "[data-additional-field-editor-source-field-key]", item.automaticSourceFieldKey || "");
     setInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]", item.automaticOnlyActive ? "1" : "");
+    setInputValue_v3(editor, "[data-additional-field-editor-condition-mode]", normalizeConditionMode_v3(item.conditionMode));
     refreshAutomaticSourceOptions_v3(root, {
       processKey: item.automaticSourceProcessKey || "",
       sectionKey: item.automaticSourceSectionKey || "",
@@ -676,16 +769,29 @@
     const editor = getEditorRoot_v3(root);
 
     const label = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-label]")).trim();
-    const explicitRawKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-key]")).trim();
+    // Ao editar, a chave do item existente e mantida: renomear o rotulo nao pode mudar a chave.
+    const editingId = toSafeString_v3(context.state && context.state.editingId);
+    const editingItem = editingId && context.manager && typeof context.manager.getItems === "function"
+      ? context.manager.getItems().find(function (existingItem) {
+          return toSafeString_v3(existingItem.__managerId) === editingId;
+        })
+      : null;
+    const explicitRawKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-key]")).trim()
+      || toSafeString_v3(editingItem && editingItem.key).trim();
     const rawKey = explicitRawKey || label;
-    const selectedType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
-    const selectedStyle = selectedType === "flag"
+    const selectedType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const selectedStyle = selectedType === "flag" || selectedType === "list"
       ? normalizeButtonStyle_v3(getInputValue_v3(editor, "[data-additional-field-editor-button-style]"))
       : "";
     const fieldType = effectiveFieldType_v3(selectedType, selectedStyle);
-    const buttonStyle = selectedType === "flag" ? selectedStyle : "";
+    const headerKey = fieldType === "header" || fieldType === "group"
+      ? ""
+      : normalizeLookup_v3(getInputValue_v3(editor, "[data-additional-field-editor-header-key]") || "__auto__");
+    const buttonStyle = selectedType === "flag"
+      ? selectedStyle
+      : (selectedType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(selectedStyle) ? selectedStyle : "");
     const key = normalizeFieldKey_v3(rawKey);
-    const listSourceType = normalizeListSourceType_v3(
+    const listSourceType = normalizeListSourceType_v4(
       getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
     );
     const manualItemsRaw = toSafeString_v3(
@@ -704,9 +810,12 @@
     const automaticSourceSectionKey = normalizeLookup_v3(
       getInputValue_v3(editor, "[data-additional-field-editor-source-section-key]")
     );
-    const automaticSourceFieldKey = normalizeLookup_v3(
-      getInputValue_v3(editor, "[data-additional-field-editor-source-field-key]")
-    );
+    // Fonte "Sessoes ativas": o cabecalho escolhido vai em automatic_source_field_key.
+    const automaticSourceFieldKey = isSessionListSource_v3(listSourceType)
+      ? normalizeLookup_v3(getSessionHeaderKey_v3(editor))
+      : normalizeLookup_v3(
+          getInputValue_v3(editor, "[data-additional-field-editor-source-field-key]")
+        );
 
     return {
       id: key,
@@ -714,8 +823,9 @@
       explicitKey: normalizeFieldKey_v3(explicitRawKey),
       label,
       fieldType,
+      headerKey,
       buttonStyle,
-      isRequired: fieldType === "header"
+      isRequired: fieldType === "header" || fieldType === "group"
         ? false
         : normalizeRequired_v3(getInputValue_v3(editor, "[data-additional-field-editor-required]")),
       size: normalizeSize_v3(getInputValue_v3(editor, "[data-additional-field-editor-size]"), fieldType),
@@ -729,14 +839,17 @@
       automaticSourceFieldKey: fieldType === "list" ? automaticSourceFieldKey : "",
       automaticOnlyActive: fieldType === "list"
         ? normalizeRequired_v3(getInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]"))
-        : false
+        : false,
+      isProcessCondition: fieldType === "list"
+        && normalizeConditionMode_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-mode]")) === "multiply_unique",
+      conditionMode: normalizeConditionMode_v3(getInputValue_v3(editor, "[data-additional-field-editor-condition-mode]")),
+      conditionTargetKey: fieldType === "list" ? key : ""
     };
   }
 
   function findGroupDuplicate_v3(item, context) {
     const editingId = toSafeString_v3(context.state.editingId);
     const itemGroup = getFieldGroup_v3(item.fieldType);
-    const normalizedItemKey = normalizeLookup_v3(item.key);
     const normalizedItemLabel = normalizeLookup_v3(item.label);
 
     return context.items.find((existingItem) => {
@@ -750,10 +863,11 @@
         return false;
       }
 
-      return (
-        normalizeLookup_v3(existingItem.key) === normalizedItemKey ||
-        normalizeLookup_v3(existingItem.label) === normalizedItemLabel
-      );
+      if (normalizeLookup_v3(existingItem.label) !== normalizedItemLabel) return false;
+      if (itemGroup === "field") {
+        return normalizeLookup_v3(existingItem.headerKey || "__auto__") === normalizeLookup_v3(item.headerKey || "__auto__");
+      }
+      return true;
     });
   }
 
@@ -826,14 +940,6 @@
       };
     }
 
-    if (getFieldGroup_v3(conflictingItem.fieldType) === getFieldGroup_v3(item.fieldType)) {
-      return {
-        ...item,
-        id: preferredKey,
-        key: preferredKey
-      };
-    }
-
     const uniqueKey = buildUniqueFieldKey_v3(preferredKey, context);
 
     return {
@@ -852,11 +958,11 @@
       return { valid: false, message: "Informe a chave do campo." };
     }
 
-    if (item.fieldType === "list" && normalizeListSourceType_v3(item.listSourceType) === "manual" && !item.manualListItemsCsv && !item.manualListKey) {
+    if (item.fieldType === "list" && normalizeListSourceType_v4(item.listSourceType) === "manual" && !item.manualListItemsCsv && !item.manualListKey) {
       return { valid: false, message: "Selecione o Nome da Lista ou informe pelo menos uma opção da lista manual." };
     }
 
-    if (item.fieldType === "list" && normalizeListSourceType_v3(item.listSourceType) === "automatic") {
+    if (item.fieldType === "list" && normalizeListSourceType_v4(item.listSourceType) === "automatic") {
       if (!item.automaticSourceProcessKey) {
         return { valid: false, message: "Selecione o processo de origem da lista." };
       }
@@ -868,7 +974,7 @@
       }
     }
 
-    if (item.fieldType === "list" && normalizeListSourceType_v3(item.listSourceType) === "field_list") {
+    if (item.fieldType === "list" && normalizeListSourceType_v4(item.listSourceType) === "field_list") {
       if (!item.automaticSourceProcessKey) {
         return { valid: false, message: "Selecione o processo de origem do campo de lista." };
       }
@@ -884,7 +990,9 @@
         valid: false,
         message: getFieldGroup_v3(item.fieldType) === "header"
           ? "Já existe um cabeçalho com este nome."
-          : "Já existe um campo com este nome."
+          : (getFieldGroup_v3(item.fieldType) === "group"
+            ? "Já existe um grupo com este nome."
+            : "Já existe um campo com este nome.")
       };
     }
 
@@ -897,18 +1005,227 @@
 
   function applyDefaultSizeForType_v3(root) {
     const editor = getEditorRoot_v3(root);
-    const fieldType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const fieldType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     if (DEFAULT_SIZE_BY_TYPE_V3[fieldType]) {
       setInputValue_v3(editor, "[data-additional-field-editor-size]", DEFAULT_SIZE_BY_TYPE_V3[fieldType]);
     }
   }
 
+  //###################################################################################
+  // FONTE "SESSOES ATIVAS": SESSAO > MENU > CABECALHOS (grava secao = sessao, processo = menu)
+  //###################################################################################
+
+  function readSessionSourceMap_v3(root) {
+    const holder = getEditorRoot_v3(root).querySelector("[data-additional-field-session-source-map]");
+
+    try {
+      const parsed = JSON.parse(holder ? holder.getAttribute("data-additional-field-session-source-map") || "{}" : "{}");
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function fillSelectWithOptions_v3(select, options, placeholder, selectedValue) {
+    if (!select) {
+      return;
+    }
+
+    select.innerHTML = "";
+
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = placeholder;
+    select.appendChild(emptyOption);
+
+    (Array.isArray(options) ? options : []).forEach(function (option) {
+      const element = document.createElement("option");
+      element.value = option.key || "";
+      element.textContent = option.label || option.key || "";
+      select.appendChild(element);
+    });
+
+    // Valor gravado que nao existe mais (renomeado/removido) fica visivel como indisponivel.
+    if (selectedValue && !Array.from(select.options).some(function (option) { return option.value === selectedValue; })) {
+      const missing = document.createElement("option");
+      missing.value = selectedValue;
+      missing.textContent = "Indisponível (" + selectedValue + ")";
+      select.appendChild(missing);
+    }
+
+    select.value = selectedValue || "";
+  }
+
+  function placeConditionFieldsAfter_v3(editor, anchorEl) {
+    let reference = anchorEl;
+    editor.querySelectorAll("[data-additional-field-condition-value-wrap]")
+      .forEach(function (fieldEl) {
+        reference.after(fieldEl);
+        reference = fieldEl;
+      });
+  }
+
+  function getSessionHeadersPreview_v3(editor) {
+    let preview = editor.querySelector("[data-additional-field-session-headers-preview]");
+
+    if (!preview) {
+      const menuWrap = editor.querySelector("[data-additional-field-automatic-process-wrap]");
+      preview = document.createElement("div");
+      preview.className = "field";
+      preview.setAttribute("data-additional-field-session-headers-preview", "");
+      preview.style.display = "none";
+      if (menuWrap) {
+        menuWrap.after(preview);
+      }
+    }
+
+    return preview;
+  }
+
+  // Cabecalho escolhido e gravado em automatic_source_field_key: vazio = todos os cabecalhos do menu.
+  function renderSessionHeadersPreview_v3(editor, map, menuKey, headerKey) {
+    const preview = getSessionHeadersPreview_v3(editor);
+
+    preview.style.display = "";
+    preview.innerHTML = "";
+    // Campo de condicao fica logo depois de Cabecalhos do menu.
+    placeConditionFieldsAfter_v3(editor, preview);
+
+    const label = document.createElement("label");
+    label.textContent = "Cabeçalhos do menu";
+    label.setAttribute("for", "process-additional-field-session-headers-preview-select");
+    preview.appendChild(label);
+
+    const select = document.createElement("select");
+    select.id = "process-additional-field-session-headers-preview-select";
+    select.setAttribute("data-additional-field-session-headers-select", "");
+    select.setAttribute("data-additional-field-editor-source-header-key", "");
+
+    const headers = menuKey && map.headers && Array.isArray(map.headers[menuKey]) ? map.headers[menuKey] : null;
+    let placeholder = "";
+    if (!menuKey) {
+      placeholder = "Selecione o menu primeiro";
+    } else if (!headers) {
+      placeholder = "Menu indisponível (" + menuKey + ")";
+    } else if (!headers.length) {
+      placeholder = "Este menu não tem campos do tipo Cabeçalho.";
+    }
+
+    if (placeholder) {
+      const empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = placeholder;
+      select.appendChild(empty);
+    } else {
+      const all = document.createElement("option");
+      all.value = "";
+      all.textContent = "Todos os cabeçalhos";
+      select.appendChild(all);
+      headers.forEach(function (header) {
+        const option = document.createElement("option");
+        option.value = header.key || "";
+        option.textContent = header.label || header.key;
+        select.appendChild(option);
+      });
+    }
+
+    // Cabecalho gravado que nao existe mais no menu fica visivel como indisponivel.
+    const savedHeader = toSafeString_v3(headerKey).trim();
+    if (savedHeader && !Array.from(select.options).some(function (option) { return option.value === savedHeader; })) {
+      const missing = document.createElement("option");
+      missing.value = savedHeader;
+      missing.textContent = "Indisponível (" + savedHeader + ")";
+      select.appendChild(missing);
+    }
+    select.value = savedHeader;
+
+    preview.appendChild(select);
+  }
+
+  function getSessionHeaderKey_v3(editor) {
+    const headerSelect = editor.querySelector("[data-additional-field-editor-source-header-key]");
+    return headerSelect ? toSafeString_v3(headerSelect.value).trim() : "";
+  }
+
+  function refreshSessionSource_v3(root, selectedValues) {
+    const editor = getSourceScope_v3(root);
+    const map = readSessionSourceMap_v3(root);
+    const sessionSelect = editor.querySelector("[data-additional-field-editor-source-section-key]");
+    const menuSelect = editor.querySelector("[data-additional-field-editor-source-process-key]");
+    // Valores vindos do item gravado (abrir edicao) antes de os selects terem opcoes.
+    const sessionKey = selectedValues && selectedValues.sectionKey !== undefined
+      ? toSafeString_v3(selectedValues.sectionKey).trim()
+      : (sessionSelect ? sessionSelect.value : "");
+    const menuKey = selectedValues && selectedValues.processKey !== undefined
+      ? toSafeString_v3(selectedValues.processKey).trim()
+      : (menuSelect ? menuSelect.value : "");
+    const headerKey = selectedValues && selectedValues.fieldKey !== undefined
+      ? toSafeString_v3(selectedValues.fieldKey).trim()
+      : getSessionHeaderKey_v3(editor);
+    fillSelectWithOptions_v3(sessionSelect, map.sessions, "Selecione a sessão", sessionKey);
+    fillSelectWithOptions_v3(
+      menuSelect,
+      sessionKey && map.menus ? map.menus[sessionKey] || [] : [],
+      "Selecione o menu",
+      menuKey
+    );
+    renderSessionHeadersPreview_v3(editor, map, menuSelect ? menuSelect.value : "", headerKey);
+  }
+
+  function bindSessionSourceChange_v3(root) {
+    if (root.dataset.sessionSourceBoundV3 === "1") {
+      return;
+    }
+    root.dataset.sessionSourceBoundV3 = "1";
+
+    root.addEventListener("change", function (event) {
+      const target = event.target;
+      if (!target || !target.matches) {
+        return;
+      }
+
+      const editor = getSourceScope_v3(root);
+      const sourceType = normalizeListSourceType_v4(
+        getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
+      );
+      if (!isSessionListSource_v3(sourceType)) {
+        return;
+      }
+
+      if (target.matches("[data-additional-field-editor-source-section-key]")) {
+        const menuSelect = editor.querySelector("[data-additional-field-editor-source-process-key]");
+        if (menuSelect) {
+          menuSelect.value = "";
+        }
+        refreshSessionSource_v3(root, { processKey: "", sectionKey: target.value, fieldKey: "" });
+      } else if (target.matches("[data-additional-field-editor-source-process-key]")) {
+        refreshSessionSource_v3(root, {
+          processKey: target.value,
+          sectionKey: getInputValue_v3(editor, "[data-additional-field-editor-source-section-key]"),
+          fieldKey: ""
+        });
+      }
+    });
+  }
+
+  function setSourceGroupLabels_v3(editor, isSession) {
+    const sectionLabel = editor.querySelector("[data-additional-field-automatic-section-wrap] label");
+    const processLabel = editor.querySelector("[data-additional-field-automatic-process-wrap] label");
+
+    if (sectionLabel) {
+      sectionLabel.textContent = isSession ? "Sessão" : "Aba/seção de origem";
+    }
+    if (processLabel) {
+      processLabel.textContent = isSession ? "Menu" : "Processo de origem";
+    }
+  }
+
   function updateEditorVisibility_v3(root) {
     const editor = getEditorRoot_v3(root);
-    const selectedType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const selectedType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     const selectedStyle = normalizeButtonStyle_v3(getInputValue_v3(editor, "[data-additional-field-editor-button-style]"));
     const fieldType = effectiveFieldType_v3(selectedType, selectedStyle);
-    const listSourceType = normalizeListSourceType_v3(
+    const listSourceType = normalizeListSourceType_v4(
       getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
     );
     const sizeWrap = editor.querySelector("[data-additional-field-size-wrap]");
@@ -919,7 +1236,16 @@
     const automaticFieldWrap = editor.querySelector("[data-additional-field-automatic-field-wrap]");
     const automaticOnlyActiveWrap = editor.querySelector("[data-additional-field-automatic-only-active-wrap]");
     const requiredWrap = editor.querySelector("[data-additional-field-required-wrap]");
+    const headerWrap = editor.querySelector("[data-additional-field-header-wrap]");
+    if (headerWrap) {
+      headerWrap.style.display = fieldType === "header" || fieldType === "group" ? "none" : "";
+    }
     const isListField = fieldType === "list";
+    // Campo de condicao: so em Lista; o valor e o campo afetado aparecem so com o checkbox marcado.
+    const conditionValueWrap = editor.querySelector("[data-additional-field-condition-value-wrap]");
+    if (conditionValueWrap) {
+      conditionValueWrap.style.display = isListField ? "" : "none";
+    }
 
     if (!isListField) {
       resetListSourceFields_v3(root, {
@@ -933,7 +1259,14 @@
         resetManual: false,
         resetAutomatic: true
       });
-    } else if (listSourceType === "active_menus" || listSourceType === "active_sessions" || listSourceType === "active_departments" || listSourceType === "profile_menu_tabs") {
+    } else if (isSessionListSource_v3(listSourceType)) {
+      // Sessao/Menu ficam gravados nos selects de origem: nao resetar.
+      resetListSourceFields_v3(root, {
+        resetSourceType: false,
+        resetManual: true,
+        resetAutomatic: false
+      });
+    } else if (listSourceType === "active_menus" || listSourceType === "active_departments" || listSourceType === "user_departments" || listSourceType === "department_members" || listSourceType === "profile_menu_tabs") {
       resetListSourceFields_v3(root, {
         resetSourceType: false,
         resetManual: true,
@@ -972,17 +1305,28 @@
     }
 
     const isSourceGroupVisible = isListField && (listSourceType === "automatic" || listSourceType === "field_list");
+    const isSessionSource = isListField && isSessionListSource_v3(listSourceType);
 
     if (automaticProcessWrap) {
-      automaticProcessWrap.style.display = isSourceGroupVisible ? "" : "none";
+      automaticProcessWrap.style.display = (isSourceGroupVisible || isSessionSource) ? "" : "none";
     }
 
     if (automaticSectionWrap) {
-      automaticSectionWrap.style.display = isSourceGroupVisible ? "" : "none";
+      automaticSectionWrap.style.display = (isSourceGroupVisible || isSessionSource) ? "" : "none";
     }
 
     if (automaticFieldWrap) {
       automaticFieldWrap.style.display = isSourceGroupVisible ? "" : "none";
+    }
+
+    setSourceGroupLabels_v3(editor, isSessionSource);
+    if (isSessionSource) {
+      refreshSessionSource_v3(root);
+    } else {
+      const previewEl = editor.querySelector("[data-additional-field-session-headers-preview]");
+      if (previewEl) {
+        previewEl.style.display = "none";
+      }
     }
 
     if (automaticOnlyActiveWrap) {
@@ -990,7 +1334,7 @@
     }
 
     if (requiredWrap) {
-      requiredWrap.style.display = fieldType === "header" ? "none" : "";
+      requiredWrap.style.display = fieldType === "header" || fieldType === "group" ? "none" : "";
     }
   }
 
@@ -1111,7 +1455,7 @@
       sourceProcessSelect.addEventListener("change", () => {
         refreshAutomaticSourceOptions_v3(root, {
           processKey: sourceProcessSelect.value,
-          sectionKey: "",
+          sectionKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-section-key]"),
           fieldKey: ""
         });
       });
@@ -1156,8 +1500,8 @@
     hiddenContainer.innerHTML = "";
 
     context.items.forEach((item) => {
-      const fieldType = normalizeFieldType_v3(item.fieldType);
-      const listSourceType = normalizeListSourceType_v3(item.listSourceType);
+      const fieldType = normalizeFieldType_v4(item.fieldType);
+      const listSourceType = normalizeListSourceType_v4(item.listSourceType);
       const manualListKey = normalizeListKey_v3(item.manualListKey || item.listKey);
       const manualItemsCsv = fieldType === "list" && listSourceType === "manual"
         ? toSafeString_v3(item.manualListItemsCsv || (item.manualListItems && item.manualListItems.length ? item.manualListItems.join(", ") : "")).trim()
@@ -1166,10 +1510,11 @@
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_key", item.key || ""));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_label", item.label || ""));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_type", fieldType));
+      hiddenContainer.appendChild(createHiddenInput_v3("additional_field_header_key", fieldType === "header" || fieldType === "group" ? "" : item.headerKey || "__auto__"));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_button_style",
         fieldType === "flag"
           ? normalizeButtonStyle_v3(item.buttonStyle)
-          : (fieldType === "list" && LIST_BUTTON_STYLES_V3.has(item.buttonStyle) ? item.buttonStyle : "")
+          : (fieldType === "list" && LIST_FIELD_BUTTON_STYLES_V3.has(item.buttonStyle) ? item.buttonStyle : "")
       ));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_required", item.isRequired ? "1" : ""));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_size", normalizeSize_v3(item.size, fieldType)));
@@ -1181,6 +1526,9 @@
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_automatic_source_section_key", fieldType === "list" ? item.automaticSourceSectionKey || "" : ""));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_automatic_source_field_key", fieldType === "list" ? item.automaticSourceFieldKey || "" : ""));
       hiddenContainer.appendChild(createHiddenInput_v3("additional_field_automatic_only_active", fieldType === "list" && listSourceType === "automatic" && item.automaticOnlyActive ? "1" : ""));
+      hiddenContainer.appendChild(createHiddenInput_v3("additional_field_is_process_condition", fieldType === "list" && item.isProcessCondition ? "1" : ""));
+      hiddenContainer.appendChild(createHiddenInput_v3("additional_field_condition_mode", normalizeConditionMode_v3(item.conditionMode)));
+      hiddenContainer.appendChild(createHiddenInput_v3("additional_field_condition_target_key", fieldType === "list" && item.isProcessCondition ? normalizeListKey_v3(item.conditionTargetKey) : ""));
     });
   }
 
@@ -1213,15 +1561,17 @@
   function hasEditorDraft_v4(root, manager) {
     const editor = getEditorRoot_v3(root);
     const label = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-label]")).trim();
-    const fieldType = normalizeFieldType_v3(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
+    const fieldType = normalizeFieldType_v4(getInputValue_v3(editor, "[data-additional-field-editor-type]"));
     const size = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-size]")).trim();
-    const listSourceType = normalizeListSourceType_v3(
+    const listSourceType = normalizeListSourceType_v4(
       getInputValue_v3(editor, "[data-additional-field-editor-list-source-type]")
     );
     const listKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-manual-items]")).trim();
     const automaticSourceProcessKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-source-process-key]")).trim();
     const automaticSourceSectionKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-source-section-key]")).trim();
-    const automaticSourceFieldKey = toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-source-field-key]")).trim();
+    const automaticSourceFieldKey = isSessionListSource_v3(listSourceType)
+      ? getSessionHeaderKey_v3(editor)
+      : toSafeString_v3(getInputValue_v3(editor, "[data-additional-field-editor-source-field-key]")).trim();
     const automaticOnlyActive = normalizeRequired_v3(
       getInputValue_v3(editor, "[data-additional-field-editor-automatic-only-active]")
     );
@@ -1240,7 +1590,7 @@
       automaticOnlyActive ||
       isRequired ||
       (fieldType === "list" && listSourceType !== "manual") ||
-      fieldType !== "text" ||
+      (fieldType !== "text" && fieldType !== "nome") ||
       (size && size !== "255" && size !== "30")
     );
   }
@@ -1309,6 +1659,11 @@
 
     root.dataset.additionalFieldsExtrasBoundV4 = "1";
 
+    const conditionModeSelect = getEditorRoot_v3(root).querySelector("[data-additional-field-editor-condition-mode]");
+    if (conditionModeSelect) {
+      conditionModeSelect.addEventListener("change", () => updateEditorVisibility_v3(root));
+    }
+
     const editor = getEditorRoot_v3(root);
     const parentForm = root.closest("form");
     const typeSelect = editor.querySelector("[data-additional-field-editor-type]");
@@ -1351,7 +1706,7 @@
       sourceProcessSelect.addEventListener("change", () => {
         refreshAutomaticSourceOptions_v3(root, {
           processKey: sourceProcessSelect.value,
-          sectionKey: "",
+          sectionKey: getInputValue_v3(getSourceScope_v3(root), "[data-additional-field-editor-source-section-key]"),
           fieldKey: ""
         });
       });
@@ -1446,14 +1801,26 @@
       },
       // Clicar na linha abre a edicao logo abaixo dela.
       inlineEditor: true,
+      actions: { copy: true },
       // Linhas do tipo Cabecalho: nome em negrito.
       onRender: function (ctx) {
         const headerLabel = getFieldTypeLabel_v3("header");
         const body = ctx.elements && ctx.elements.tableBody ? ctx.elements.tableBody : ctx.root;
         body.querySelectorAll("tr").forEach(function (rowEl) {
           const cells = rowEl.querySelectorAll("td");
-          if (cells.length < 2) return;
-          const isHeader = cells[1].textContent.trim() === headerLabel;
+          if (cells.length < 3) return;
+          const isHeader = cells[2].textContent.trim() === headerLabel;
+          const isGroup = cells[2].textContent.trim() === getFieldTypeLabel_v3("group");
+          const copyAction = rowEl.querySelector('[data-configurable-action="copy"]');
+          if (copyAction) {
+            if (isHeader || isGroup) {
+              copyAction.remove();
+            } else {
+              copyAction.textContent = "Copiar campo";
+              copyAction.title = "Copiar campo";
+              copyAction.setAttribute("aria-label", "Copiar campo");
+            }
+          }
           Array.prototype.forEach.call(cells, function (cellEl) {
             cellEl.style.fontWeight = isHeader ? "700" : "";
           });
@@ -1463,6 +1830,17 @@
         {
           key: "label",
           label: "Nome do campo adicional"
+        },
+        {
+          key: "headerKey",
+          label: "Cabeçalho",
+          render: function (item, index, currentManager) {
+            const header = (currentManager.getItems() || []).find(function (candidate) {
+              return normalizeLookup_v3(candidate.key) === normalizeLookup_v3(item.headerKey)
+                && normalizeFieldType_v4(candidate.fieldType) === "header";
+            });
+            return header ? header.label : "Automático";
+          }
         },
         {
           key: "fieldType",
@@ -1508,6 +1886,7 @@
     }
 
     root.dataset.additionalFieldsManagerReadyV3 = "1";
+    bindSessionSourceChange_v3(root);
     bindEditorExtras_v4(root, manager);
     refreshAutomaticSourceOptions_v3(root);
     manager.syncHiddenInputs();

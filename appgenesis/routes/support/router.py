@@ -6,10 +6,12 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy import select
 from starlette import status
 
 from appgenesis.db.session import SessionLocal
-from appgenesis.models import Entity
+from appgenesis.models import Entity, User
+from appgenesis.services.access_filter import resolve_allowed_menu_keys_v1
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1, support_link_entity_ids_for_user
 from appgenesis.services.support_account import get_support_account
 from appgenesis.services.session import get_current_user, get_session_entity_id, set_session_entity_context
@@ -29,34 +31,38 @@ from appgenesis.services.support_tickets import (
 
 router = APIRouter()
 
-SUPPORT_MENU_KEYS = ("administrativo", "servicos_e_suporte")
-
-
-def _safe_menu(raw: object) -> str:
-    clean = raw.strip().lower() if isinstance(raw, str) else ""
-    return clean if clean in SUPPORT_MENU_KEYS else "administrativo"
+# Suporte (Casos/Discussao) vive so em Servicos e suporte.
+SUPPORT_MENU_KEY = "servicos_e_suporte"
 
 
 def _redirect(
     ticket_id: int | str = "",
     success: str = "",
     error: str = "",
-    menu: str = "administrativo",
     discussion: bool = False,
 ) -> RedirectResponse:
-    query: dict[str, str] = {"menu": menu}
-    if menu == "administrativo":
-        query["admin_tab"] = "suporte"
+    query: dict[str, str] = {"menu": SUPPORT_MENU_KEY}
     if ticket_id:
         query["support_ticket"] = str(ticket_id)
     if success:
         query["support_success"] = success
     if error:
         query["support_error"] = error
-    anchor = "#suporte-discussao-card" if discussion and menu == "servicos_e_suporte" else "#suporte-card"
+    anchor = "#suporte-discussao-card" if discussion else "#suporte-card"
     return RedirectResponse(
         url="/users/new?" + urlencode(query) + anchor,
         status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+NO_ACCESS_ERROR = "Sem acesso ao suporte."
+
+
+def _has_support_menu(session, user_id: int, entity_id: int | None) -> bool:
+    """Abrir, responder e confirmar pede o menu Serviços e suporte dado por função."""
+    system_type = session.scalar(select(User.system_type).where(User.id == user_id))
+    return SUPPORT_MENU_KEY in resolve_allowed_menu_keys_v1(
+        session, entity_id=entity_id, user_system_type=system_type, user_id=user_id
     )
 
 
@@ -71,18 +77,18 @@ def create_support_ticket_handler(
     category: str = Form(""),
     related_menu_key: str = Form(""),
     body: str = Form(""),
-    return_menu: str = Form("administrativo"),
 ) -> RedirectResponse:
-    menu = _safe_menu(return_menu)
     with SessionLocal() as session:
         user = get_current_user(request, session)
         if user is None:
             return _login_redirect()
         entity_id = get_session_entity_id(request)
         if entity_id is None:
-            return _redirect(error="Selecione a entidade para enviar a solicitação.", menu=menu)
+            return _redirect(error="Selecione a entidade para enviar a solicitação.")
+        if not _has_support_menu(session, user["id"], entity_id):
+            return _redirect(error=NO_ACCESS_ERROR)
         try:
-            ticket_id = create_support_ticket(
+            create_support_ticket(
                 session,
                 entity_id=entity_id,
                 user_id=user["id"],
@@ -95,10 +101,10 @@ def create_support_ticket_handler(
             )
         except ValueError as error:
             session.rollback()
-            return _redirect(error=str(error), menu=menu)
+            return _redirect(error=str(error))
         session.commit()
-    # Nova solicitação volta para Casos; só admin seleciona o ticket recém-criado.
-    return _redirect(ticket_id if menu == "administrativo" else "", success="Solicitação enviada.", menu=menu)
+    # Nova solicitação volta para Casos.
+    return _redirect(success="Solicitação enviada.")
 
 
 @router.post("/users/support/tickets/{ticket_id}/messages")
@@ -106,9 +112,7 @@ def reply_support_ticket_handler(
     request: Request,
     ticket_id: str,
     body: str = Form(""),
-    return_menu: str = Form("administrativo"),
 ) -> RedirectResponse:
-    menu = _safe_menu(return_menu)
     with SessionLocal() as session:
         user = get_current_user(request, session)
         if user is None:
@@ -118,10 +122,12 @@ def reply_support_ticket_handler(
         is_owner = bool(permissions.get("can_manage_tenant_structure"))
         scope_entity_id = None if is_owner else entity_id
         if scope_entity_id is None and not is_owner:
-            return _redirect(error="Selecione a entidade para responder.", menu=menu)
+            return _redirect(error="Selecione a entidade para responder.")
+        if not is_owner and not _has_support_menu(session, user["id"], entity_id):
+            return _redirect(error=NO_ACCESS_ERROR)
         row = get_support_ticket(session, ticket_id=ticket_id, entity_id=scope_entity_id)
         if row is None:
-            return _redirect(error="Solicitação não encontrada.", menu=menu)
+            return _redirect(error="Solicitação não encontrada.")
         try:
             add_support_message(
                 session,
@@ -133,9 +139,9 @@ def reply_support_ticket_handler(
             )
         except ValueError as error:
             session.rollback()
-            return _redirect(row.id, error=str(error), menu=menu, discussion=True)
+            return _redirect(row.id, error=str(error), discussion=True)
         session.commit()
-    return _redirect(ticket_id, success="Mensagem enviada.", menu=menu, discussion=True)
+    return _redirect(ticket_id, success="Mensagem enviada.", discussion=True)
 
 
 @router.post("/users/support/tickets/{ticket_id}/status")
@@ -143,9 +149,7 @@ def change_support_ticket_status_handler(
     request: Request,
     ticket_id: str,
     status_value: str = Form("", alias="status"),
-    return_menu: str = Form("administrativo"),
 ) -> RedirectResponse:
-    menu = _safe_menu(return_menu)
     with SessionLocal() as session:
         user = get_current_user(request, session)
         if user is None:
@@ -154,10 +158,10 @@ def change_support_ticket_status_handler(
             session, user["id"], user["login_email"], get_session_entity_id(request)
         )
         if not permissions.get("can_manage_tenant_structure"):
-            return _redirect(ticket_id, error="Apenas o Owner pode alterar o estado.", menu=menu, discussion=True)
+            return _redirect(ticket_id, error="Apenas o Owner pode alterar o estado.", discussion=True)
         row = get_support_ticket(session, ticket_id=ticket_id, entity_id=None)
         if row is None:
-            return _redirect(error="Solicitação não encontrada.", menu=menu)
+            return _redirect(error="Solicitação não encontrada.")
         try:
             change_support_ticket_status(
                 session,
@@ -168,28 +172,28 @@ def change_support_ticket_status_handler(
             )
         except ValueError as error:
             session.rollback()
-            return _redirect(row.id, error=str(error), menu=menu, discussion=True)
+            return _redirect(row.id, error=str(error), discussion=True)
         session.commit()
-    return _redirect(ticket_id, success="Estado atualizado.", menu=menu, discussion=True)
+    return _redirect(ticket_id, success="Estado atualizado.", discussion=True)
 
 
 @router.post("/users/support/tickets/{ticket_id}/confirm")
 def confirm_support_ticket_handler(
     request: Request,
     ticket_id: str,
-    return_menu: str = Form("administrativo"),
 ) -> RedirectResponse:
-    menu = _safe_menu(return_menu)
     with SessionLocal() as session:
         user = get_current_user(request, session)
         if user is None:
             return _login_redirect()
         entity_id = get_session_entity_id(request)
         if entity_id is None:
-            return _redirect(error="Selecione a entidade para confirmar.", menu=menu)
+            return _redirect(error="Selecione a entidade para confirmar.")
+        if not _has_support_menu(session, user["id"], entity_id):
+            return _redirect(error=NO_ACCESS_ERROR)
         row = get_support_ticket(session, ticket_id=ticket_id, entity_id=entity_id)
         if row is None:
-            return _redirect(error="Solicitação não encontrada.", menu=menu)
+            return _redirect(error="Solicitação não encontrada.")
         try:
             confirm_support_ticket(
                 session,
@@ -199,16 +203,16 @@ def confirm_support_ticket_handler(
             )
         except ValueError as error:
             session.rollback()
-            return _redirect(row.id, error=str(error), menu=menu, discussion=True)
+            return _redirect(row.id, error=str(error), discussion=True)
         session.commit()
-    return _redirect(ticket_id, success="Pedido confirmado e fechado.", menu=menu, discussion=True)
+    return _redirect(ticket_id, success="Pedido confirmado e fechado.", discussion=True)
 
 
 SUPPORT_LINKS_ANCHOR = "#suporte-ligacoes-card"
 
 
 def _links_redirect(success: str = "", error: str = "") -> RedirectResponse:
-    query: dict[str, str] = {"menu": "servicos_e_suporte"}
+    query: dict[str, str] = {"menu": SUPPORT_MENU_KEY}
     if success:
         query["support_success"] = success
     if error:

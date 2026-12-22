@@ -78,7 +78,9 @@ def test_session_entity_number_field_filled_and_other_fields_kept():
     by_key = {f.key: f for f in adjusted.fields}
     assert by_key[SESSION_ENTITY_NUMBER_FIELD_KEY].default_value == "2002"
     assert by_key[SESSION_ENTITY_NUMBER_FIELD_KEY].field_type == "readonly"
-    assert by_key["label"] == next(f for f in SIDEBAR_SECTION_FIELDS if f.key == "label")
+    # Nome da sessao agora vem do campo dinamico (custom_nome_da_sessao), nao do fixo.
+    assert "label" not in by_key
+    assert any(f.key == "status" for f in SIDEBAR_SECTION_FIELDS)
     # Configuracao original nao muda.
     assert next(f for f in SESSOES_CONFIG.fields if f.key == SESSION_ENTITY_NUMBER_FIELD_KEY).default_value == ""
 

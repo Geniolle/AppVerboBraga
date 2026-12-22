@@ -101,7 +101,13 @@
     if (cleanTab === "funcoes_administrativas") {
       return "#funcoes-administrativas-card";
     }
-    if (cleanTab === "suporte" || cleanTab === "casos") {
+    if (cleanTab === "transportes") {
+      return "#transportes-card";
+    }
+    if (cleanTab === "adam") {
+      return "#adam-settings-card";
+    }
+    if (cleanTab === "casos") {
       return "#suporte-card";
     }
     if (cleanTab === "discussao") {
@@ -109,6 +115,9 @@
     }
     if (cleanTab === "ligacoes") {
       return "#suporte-ligacoes-card";
+    }
+    if (cleanTab === "mensagens") {
+      return "#mensagens-settings-card";
     }
     if (cleanTab === "departamentos") {
       return "#departamentos-card";

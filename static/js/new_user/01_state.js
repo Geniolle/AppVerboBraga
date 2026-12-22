@@ -169,8 +169,8 @@ const dynamicProcessDataByMenu = appGenesisProcessMenuConfigBuilderV1
 const selectedDynamicSectionByMenu = appGenesisProcessMenuConfigBuilderV1
   ? appGenesisProcessMenuConfigBuilderV1.selectedDynamicSectionByMenu
   : {};
-const processTextualTypes = new Set(["text", "number", "email", "phone"]);
-const processSupportedTypes = new Set(["text", "number", "email", "phone", "date", "time", "flag", "list", "rows", "longtext"]);
+const processTextualTypes = new Set(["text", "nome", "number", "email", "phone"]);
+const processSupportedTypes = new Set(["text", "nome", "number", "email", "phone", "date", "time", "flag", "list", "rows", "longtext"]);
 const processSubsequentOperators = new Set(["equals", "not_equals", "is_empty", "is_not_empty"]);
 
 
@@ -377,13 +377,27 @@ function normalizeProcessSubsequentOperator(value) {
   return processSubsequentOperators.has(cleanOperator) ? cleanOperator : "equals";
 }
 
-function normalizeProcessSubsequentRules(rawRules) {
+// Efeito da regra: "show" (mostra o campo quando cumprida) ou "readonly" (campo so de leitura).
+// "hide": campo oculto quando a regra se cumpre (regras de funcao).
+function normalizeProcessSubsequentEffect(value) {
+  const cleanEffect = String(value || "").trim().toLowerCase();
+  if (cleanEffect === "readonly") {
+    return "readonly";
+  }
+  return cleanEffect === "hide" ? "hide" : "show";
+}
+
+// Devolve so as regras do efeito pedido (por omissao "show": as de mostrar/ocultar).
+function normalizeProcessSubsequentRules(rawRules, effect = "show") {
   if (!Array.isArray(rawRules)) {
     return [];
   }
   return rawRules
     .map((rawRule) => {
       if (!rawRule || typeof rawRule !== "object") {
+        return null;
+      }
+      if (normalizeProcessSubsequentEffect(rawRule.effect) !== effect) {
         return null;
       }
       const triggerField = normalizeMenuKey(rawRule.trigger_field);
@@ -436,7 +450,31 @@ function getHiddenProcessTargets(rules, valuesByField = {}) {
       hiddenTargets.add(targetField);
     }
   });
+  // Regras "ocultar" (funcao): cumpridas, ocultam o campo.
+  normalizeProcessSubsequentRules(rules, "hide").forEach((rule) => {
+    if (isProcessSubsequentRuleSatisfied(rule, valuesByField)) {
+      hiddenTargets.add(rule.targetField);
+    }
+  });
   return hiddenTargets;
+}
+
+// Campos so de leitura: regra "readonly" cumprida no valor gravado E no valor atual do formulario.
+// Mudar o campo acionador liberta o campo; voltar ao valor da regra bloqueia de novo.
+function getReadonlyProcessTargets(rules, savedValuesByField, currentValuesByField) {
+  const lockedTargets = new Set();
+  if (!savedValuesByField || !Object.keys(savedValuesByField).length) {
+    return lockedTargets;
+  }
+  normalizeProcessSubsequentRules(rules, "readonly").forEach((rule) => {
+    if (
+      isProcessSubsequentRuleSatisfied(rule, savedValuesByField) &&
+      isProcessSubsequentRuleSatisfied(rule, currentValuesByField || {})
+    ) {
+      lockedTargets.add(rule.targetField);
+    }
+  });
+  return lockedTargets;
 }
 
 function getFieldSectionMap(setting) {
@@ -515,17 +553,30 @@ function normalizeProcessQuantityRules(rawRules) {
         seenRepeatedFieldKeys.add(cleanFieldKey);
         cleanRepeatedFieldKeys.push(cleanFieldKey);
       });
-      if (!quantityFieldKey || !cleanRepeatedFieldKeys.length) {
+      // multiply_unique: Multiplicar em que cada item escolhe opcao unica da lista (regra CONDICAO).
+      // Regras sem modo Multiplicar (legado "count") sao ignoradas.
+      const rawMode = String(rawRule.mode || "").trim().toLowerCase();
+      const unique = rawMode === "multiply_unique";
+      const mode = rawMode === "multiply" || unique ? "multiply" : "";
+      if (!mode || !cleanRepeatedFieldKeys.length) {
         return null;
       }
       return {
         key,
         label,
+        mode,
         quantityFieldKey,
         repeatedFieldKeys: cleanRepeatedFieldKeys,
         headerKey,
         maxItems,
-        itemLabel
+        itemLabel,
+        unique,
+        // Somente leitura (ex.: departamentos de Contactos): so se mostra, nunca se edita nem se grava.
+        readOnlySource: String(rawRule.read_only_source || "").trim().toLowerCase(),
+        // Campos do grupo marcados "Só leitura" (por campo); nos restantes a pessoa edita.
+        readOnlyFields: (Array.isArray(rawRule.read_only_fields) ? rawRule.read_only_fields : [])
+          .map((key) => String(key || "").trim().toLowerCase())
+          .filter(Boolean)
       };
     })
     .filter(Boolean);
@@ -662,6 +713,31 @@ function getDynamicProcessLayoutConfig(setting, menuLabel, sectionLabel) {
   const rawListColumns = Array.isArray(setting && setting.process_list_columns)
     ? setting.process_list_columns
     : [];
+  // Campos repetidos (Multiplicar): nao estao nos campos da secao, mas podem ser coluna (valores juntados).
+  const fieldOptionsByKey = new Map(
+    (Array.isArray(setting && setting.process_field_options) ? setting.process_field_options : [])
+      .filter((field) => field && field.key)
+      .map((field) => [normalizeMenuKey(field.key), field])
+  );
+  const repeatedFields = {};
+  (Array.isArray(setting && setting.process_quantity_fields) ? setting.process_quantity_fields : []).forEach((rule) => {
+    const ruleKey = normalizeMenuKey(rule && rule.key);
+    if (!ruleKey) {
+      return;
+    }
+    (Array.isArray(rule.repeated_field_keys) ? rule.repeated_field_keys : []).forEach((rawKey) => {
+      const fieldKey = normalizeMenuKey(rawKey);
+      const option = fieldOptionsByKey.get(fieldKey);
+      if (fieldKey && !repeatedFields[fieldKey]) {
+        repeatedFields[fieldKey] = {
+          key: fieldKey,
+          label: String(option && option.label || fieldKey),
+          fieldType: option && option.field_type || "",
+          repeatRuleKey: ruleKey
+        };
+      }
+    });
+  });
 
   return {
     layout: String(setting && setting.process_layout || "").trim().toLowerCase(),
@@ -683,6 +759,8 @@ function getDynamicProcessLayoutConfig(setting, menuLabel, sectionLabel) {
     emptyActiveMessage,
     emptyInactiveMessage,
     stateEnabled: Boolean(setting && setting.process_record_state_enabled),
+    stateFieldHidden: Boolean(setting && setting.process_record_state_field_hidden),
+    stateFieldReadonly: Boolean(setting && setting.process_record_state_field_readonly),
     showSystemColumn: Boolean(setting && setting.process_record_show_system_column),
     includeRemainingFields: Boolean(setting && setting.process_record_include_remaining_fields),
     inactiveFieldKey: normalizeMenuKey(setting && setting.process_record_inactive_field_key),
@@ -692,6 +770,7 @@ function getDynamicProcessLayoutConfig(setting, menuLabel, sectionLabel) {
         ? setting.process_record_status_field_key
         : "__estado"
     ).trim() || "__estado",
+    repeatedFields,
     visibilityScopeLabel: String(
       setting && setting.visibility_scope_label
         ? setting.visibility_scope_label
@@ -708,7 +787,10 @@ function getDynamicProcessLayoutConfig(setting, menuLabel, sectionLabel) {
         fieldKey: String(column.field_key || column.fieldKey || "").trim().toLowerCase(),
         cssClass: String(column.css_class || column.cssClass || "").trim(),
         responsivePriority: Number.parseInt(column.responsive_priority || column.responsivePriority || 0, 10) || 0,
-        alwaysVisible: Boolean(column.always_visible || column.alwaysVisible)
+        alwaysVisible: Boolean(column.always_visible || column.alwaysVisible),
+        badgeRules: Array.isArray(column.badge_rules || column.badgeRules)
+          ? (column.badge_rules || column.badgeRules)
+          : []
       }))
   };
 }

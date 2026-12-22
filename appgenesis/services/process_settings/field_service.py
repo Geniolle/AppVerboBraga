@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from appgenesis.services.process_settings.normalizers import (
+    menu_row_entity_id_v1,
     MENU_CONFIG_SIDEBAR_GLOBAL_REFRESH_VERSION_KEY,
     MENU_CONFIG_SIDEBAR_SECTION_KEY,
     MENU_CONFIG_SIDEBAR_SECTIONS_KEY,
@@ -80,7 +81,7 @@ def get_menu_process_selectable_field_options(
         if str(types_map.get(str(item.get("key") or "").strip().lower()) or "")
         .strip()
         .lower()
-        != "header"
+        not in {"header", "group"}
     ]
 
 
@@ -255,7 +256,7 @@ def get_menu_process_visible_field_header_map(
         key for key, field_type in types_map.items() if field_type == "header"
     }
     selectable_field_keys = {
-        key for key, field_type in types_map.items() if field_type != "header"
+        key for key, field_type in types_map.items() if field_type not in {"header", "group"}
     }
     if not selectable_field_keys:
         return {}
@@ -607,11 +608,12 @@ def update_sidebar_menu_process_fields_v4(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
@@ -654,11 +656,12 @@ def update_sidebar_menu_session_v1(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )
@@ -693,11 +696,12 @@ def update_sidebar_menu_icon_v1(
             """
             UPDATE sidebar_menu_settings
             SET menu_config = :menu_config
-            WHERE lower(trim(menu_key)) = :menu_key
+            WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
             """
         ),
         {
             "menu_key": clean_menu_key,
+            "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
             "menu_config": json.dumps(menu_config, ensure_ascii=False),
         },
     )

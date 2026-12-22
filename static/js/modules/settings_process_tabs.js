@@ -37,7 +37,6 @@
       "additional-fields": "campos-adicionais",
       "adicionais": "campos-adicionais",
       "quantity-fields": "campos-quantidade",
-      "lista": "lista",
       "campos-subsequentes": "campos-subsequentes"
     };
 
