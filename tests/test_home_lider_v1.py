@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from datetime import date
+
 import pytest
 from jinja2 import Environment, FileSystemLoader
 from sqlalchemy import create_engine
@@ -12,6 +15,7 @@ from sqlalchemy.orm import sessionmaker
 from appgenesis.models import EntityMember, User
 from appgenesis.models.department import Department
 from appgenesis.models.entity_scoped import EntityDepartmentMembership
+from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services import leader_home as lh
 
 
@@ -36,7 +40,8 @@ def _link(db, person, department, *, role="Colaborador", entity_id=1, active=Tru
 @pytest.fixture()
 def db():
     engine = create_engine("sqlite+pysqlite:///:memory:")
-    for table in (User.__table__, Department.__table__, EntityMember.__table__, EntityDepartmentMembership.__table__):
+    for table in (User.__table__, Department.__table__, EntityMember.__table__, EntityDepartmentMembership.__table__,
+                  ProcessRecord.__table__):
         table.create(engine)
     with sessionmaker(bind=engine)() as session:
         session.add_all([
@@ -79,7 +84,7 @@ def test_quem_nao_lidera_nao_tem_blocos(db):
 
 
 def test_equipa_conta_pessoas_e_lista_quem_nao_tem_disponibilidade(db):
-    [block] = lh.build_leader_home_v1(db, entity_id=1, user_id=101)["blocks"]
+    block = _block(lh.build_leader_home_v1(db, entity_id=1, user_id=101), "equipa")
     assert block["total"] == 2
     assert block["missing"] == [{"name": "Bruno", "departments": "Crianças"}]
 
@@ -92,3 +97,53 @@ def test_home_mostra_blocos_do_lider_sem_sem_pendencias(db):
     )
     assert "A minha equipa" in html and "Bruno" in html
     assert "Sem pendências." not in html
+
+
+TODAY = date(2026, 12, 22)
+
+
+def _block(home, key):
+    return next(block for block in home["blocks"] if block["key"] == key)
+
+
+def _absence(db, record_id, author, start, end="", *, entity_id=1, state="ativo"):
+    db.add(ProcessRecord(
+        entity_id=entity_id, menu_key="ausencias", record_id=record_id, state=state, created_by_user_id=author,
+        values_json=json.dumps({"custom_data_inicio": start, "custom_data_fim": end,
+                                "custom_titulo": "Motivo privado"}),
+    ))
+    db.flush()
+
+
+ABSENCE_MENU = [{"key": "ausencias", "process_field_options": [
+    {"key": "custom_data_inicio", "field_type": "date"}, {"key": "custom_data_fim", "field_type": "date"}]}]
+
+
+def test_ausencias_dos_liderados_so_com_nome_e_periodo(db):
+    _absence(db, "em_curso", 201, "2026-12-20", "2026-12-23")
+    _absence(db, "um_dia", 301, "2027-01-05")
+    _absence(db, "passada", 201, "2026-12-01", "2026-12-02")
+    _absence(db, "longe", 201, "2027-02-01")
+    _absence(db, "inativa", 201, "2026-12-24", state="inativo")
+    _absence(db, "outro_departamento", 401, "2026-12-24")
+    _absence(db, "outra_entidade", 201, "2026-12-24", entity_id=2)
+    home = lh.build_leader_home_v1(db, entity_id=1, user_id=101, today=TODAY, sidebar_menu_settings=ABSENCE_MENU)
+    absences = _block(home, "a_seguir")["absences"]
+    assert [(a["name"], a["period"]) for a in absences] == [("Ana", "20/12 a 23/12"), ("Bruno", "05/01")]
+    assert "Motivo privado" not in str(home)
+
+
+def _event(title, day, target="", state="ativo"):
+    return {"state": state, "values": {"custom_titulo_da_agenda": title, "custom_data_do_agendamento": day,
+                                       "custom_departamento_alvo": target}}
+
+
+def test_agenda_so_departamentos_liderados_e_eventos_gerais(db):
+    records = [_event("Reunião Louvor", "2026-12-23", "Louvor"), _event("Culto", "2026-12-27"),
+               _event("Reunião alheia", "2026-12-23", "Diaconato"), _event("Longe", "2027-03-01"),
+               _event("Cancelado", "2026-12-23", state="inativo")]
+    records += [_event(f"Extra {n}", "2026-12-30") for n in range(6)]
+    kwargs = {"entity_id": 1, "user_id": 101, "today": TODAY, "history_map": {"agenda": records}}
+    events = _block(lh.build_leader_home_v1(db, visible_menu_keys=["agenda"], **kwargs), "a_seguir")["events"]
+    assert [e["title"] for e in events][:2] == ["Reunião Louvor", "Culto"] and len(events) == 5
+    assert _block(lh.build_leader_home_v1(db, **kwargs), "a_seguir")["events"] == []

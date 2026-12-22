@@ -2,7 +2,29 @@
 <div class="home-process-grid-v1">
   {% for block in leader_home.blocks %}
   <article class="home-process-card-v1" data-leader-block="{{ block.key }}">
-    {% if block.key == "equipa" %}
+    {% if block.key == "a_seguir" %}
+    <h2>A seguir (14 dias)</h2>
+    <p class="home-process-last-v1"><strong>Ausências</strong></p>
+    {% if block.absences %}
+    <ul>
+      {% for item in block.absences %}
+      <li>{{ item.name }} · {{ item.period }}{% if item.departments %} · {{ item.departments }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="home-process-empty-v1">Ninguém ausente nos próximos 14 dias.</p>
+    {% endif %}
+    <p class="home-process-last-v1"><strong>Agenda</strong></p>
+    {% if block.events %}
+    <ul>
+      {% for item in block.events %}
+      <li>{{ item.date }} · {{ item.time }} · {{ item.title }}{% if item.department %} · {{ item.department }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="home-process-empty-v1">Sem eventos nos próximos 14 dias.</p>
+    {% endif %}
+    {% elif block.key == "equipa" %}
     <h2>A minha equipa</h2>
     <p class="home-process-last-v1">{{ leader_home.departments|join(", ") }}</p>
     <p class="home-process-count-v1">{{ block.total }}</p>

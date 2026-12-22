@@ -1630,7 +1630,14 @@ def new_user_page(
         visible_menu_keys=visible_menu_keys,
         history_map=dict(page_data.get("menu_process_history_map") or {}),
     )
-    leader_home = build_leader_home_v1(session, entity_id=selected_entity_id, user_id=current_user["id"])
+    leader_home = build_leader_home_v1(
+        session,
+        entity_id=selected_entity_id,
+        user_id=current_user["id"],
+        visible_menu_keys=visible_menu_keys,
+        sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
+        history_map=dict(page_data.get("menu_process_history_map") or {}),
+    )
     # Card de suporte no Home, para quem tem o menu (nome e icone seguem a configuracao).
     support_home_menu = None
     if "servicos_e_suporte" in visible_menu_keys:
