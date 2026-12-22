@@ -25,6 +25,7 @@ A ativação e o histórico são guardados no armazenamento por entidade existen
 - `context.py` resolve autenticação, entidade, módulos e autorização existente.
 - `diagnostics.py` consulta dados atuais, incluindo departamentos, cargos, funções efetivas e acessos. `record_diagnostics.py` avalia as condições de visibilidade e leitura oficiais para um registo autorizado, sem devolver seus valores.
 - `names.py` reconhece os nomes na frase e `teams.py` responde sobre equipas, líderes e contagens, no alcance de quem pergunta.
+- `understanding.py` lê a frase antes de escolher a ação: conversa, recusas, dúvidas e continuação (A4).
 - `process_guide.py` explica como usar um processo (A3), a partir da configuração da entidade.
 - `knowledge.py` contém orientação funcional e relações entre capacidades e dependências.
 - `execution.py` prepara e verifica as configurações. Reutiliza os repositórios oficiais de departamentos, perfis e funções e a infraestrutura de transportes, quando ativa.
@@ -54,11 +55,23 @@ O vocabulário de pedidos é limitado ao catálogo. Os textos estáticos da inte
 
 Ao retirar um vínculo, o Adam só pergunta o cargo se a pessoa tiver mais do que um nesse departamento. A confirmação mostra sempre o cargo.
 
+## Compreensão da pergunta (A4)
+
+Antes de escolher uma ação, o Adam verifica o que a pessoa está a dizer. Tudo corre no servidor, com regras e a IA de semelhança.
+
+- **Recusas e dúvidas.** "Não quero eliminar o departamento" e "O que acontece se eu o inativar?" nunca preparam uma alteração. "Não quero eliminar, quero inativar" fica com a parte pedida.
+- **A meio de um pedido.** "Esquece isso", "não sei" ou "para que serve isso" não passam a ser o valor do campo.
+- **Assunto anterior.** "E a Agenda?" repete a última consulta com outro nome, e "Que permissões tem?" usa a pessoa de que se falava. Só em consultas: uma escrita nunca herda nomes. Um nome desconhecido na frase nunca é trocado pelo anterior. O acesso é verificado de novo em cada pergunta. O assunto fica só na memória, por pessoa e entidade, durante dez minutos, e «Nova conversa» apaga-o.
+- **Conversa e limites.** Responde a cumprimentos e agradecimentos. Se a frase se parecer mais com `data/fora.json` do que com uma capacidade, diz "Isso ainda não sei fazer".
+- **Erros de escrita num nome.** "Ajenda" mostra a Agenda como opção, sem a assumir. Não se aplica a escritas.
+
+Limites conhecidos: duas perguntas na mesma frase pedem para escolher uma; com dois menus na frase, só explica um; erros de escrita nas palavras da ação dependem da IA de semelhança.
+
 ## IA de semelhança (A2)
 
 Quando as regras não entendem uma frase, `similarity.py` compara-a com exemplos de cada capacidade e sugere até três: "Não tenho a certeza. Quis dizer…?". Usa o modelo `multilingual-e5-small` (MIT), incluído na imagem Docker com versão e SHA-256 fixos, e corre no servidor sem acesso à internet.
 
-- **Só sugere.** Não decide nem executa. Escolher uma sugestão reenvia a frase, para aproveitar os nomes, e uma escrita continua a exigir nome completo e confirmação.
+- **Sugere, e só responde logo a consultas.** Uma consulta é respondida sem perguntar apenas com semelhança de 0,93 ou mais, vantagem de 0,02 sobre a segunda e todos os dados na frase; a resposta começa por "Percebi «…»". Nunca escolhe nem executa uma escrita. Escolher uma sugestão reenvia a frase, para aproveitar os nomes, e uma escrita continua a exigir nome completo e confirmação.
 - **Alcance.** Só ordena capacidades permitidas ao utilizador. `names.mask` troca os nomes visíveis para ele pelo tipo ("colaborador", "departamento"); um nome fora do alcance é tratado como um nome que não existe. Os exemplos são iguais para todas as entidades e não têm dados de nenhuma.
 - **Privacidade.** A frase não é guardada nem escrita nos registos.
 - **Falha.** O modelo carrega em segundo plano no arranque. Enquanto não estiver pronto, ou se falhar, o Adam funciona só com regras.
