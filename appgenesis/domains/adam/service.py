@@ -86,7 +86,9 @@ def _ask_choice(ctx, capability, params, field, options):
     """Pergunta qual e guarda o que já se sabe, para a escolha seguinte continuar o pedido."""
     missing = [field, *(item for item in capability.inputs if item != field and not params.get(item, "").strip())]
     dialogue.put(ctx.entity_id, ctx.user_id, dialogue.DialogueState(capability.key, params, missing))
-    return result("Qual destas opções?", state="INCONCLUSIVO", capability=capability.key, options=options, option_field=field)
+    text_value = ("Qual destas opções?" if len(options) > 1 else
+                  "Não encontrei exatamente esse nome. Escolha a opção ou escreva outro nome.")
+    return result(text_value, state="INCONCLUSIVO", capability=capability.key, options=options, option_field=field)
 
 
 def _with_names(session, ctx, chosen, message, params):

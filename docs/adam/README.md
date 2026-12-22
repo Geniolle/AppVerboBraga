@@ -47,6 +47,7 @@ O vocabulário de pedidos é limitado ao catálogo. Os textos estáticos da inte
 
 - **Só o que a pessoa vê.** A configuração passa pelo mesmo filtro da página (Objeto do perfil, abas ocultas e regras das funções). Um campo ou uma aba fora do alcance não é nomeado, e uma condição com acionador oculto diz apenas "consoante outros dados".
 - **Permissões.** Sem Criar, diz que não pode criar e não mostra o formulário. Um menu sem acesso é tratado como um menu que não existe.
+- **Nome parecido.** "Reporte" chega para o Reporte Infantil, mas "Reporte Financeiro" não: com uma palavra desconhecida ao lado do nome, o Adam diz que não o encontrou e mostra a opção parecida, sem responder por ela. Vale para menus, pessoas, departamentos, funções e perfis, em todas as consultas. A resposta é igual para um menu sem acesso e para um que não existe.
 - **Sem dados.** Nunca lê registos nem valores gravados.
 - **Ecrãs próprios** (Home, Administrativo, Empresa, Meus dados, Definições e Suporte): indica só as abas e as ações.
 - **Prioridade.** Um pedido concreto ganha à ajuda: "Como faço para criar um departamento?" começa a criação, com confirmação.

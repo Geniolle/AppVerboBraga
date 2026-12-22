@@ -981,3 +981,12 @@ Só configuração, sem código.
 - **Por decidir:** se o líder deve lançar reportes. Se sim, libertar os campos no perfil; se não, retirar a ação Criar.
 - **Não feito:** a A3 não passou por staging antes da produção.
 - Sem migration nem alteração de configuração ou de dados.
+
+## 2026-12-22 — Adam: um nome parecido deixa de ser aceite sem aviso
+
+- Ramo `fix/adam-nome-parecido`. Corrige a troca encontrada na validação da A3: "Como funciona o Reporte Financeiro?" explicava o Reporte Infantil. O mesmo acontecia com pessoas ("Ana Silva" respondia por outra Ana).
+- **Regra:** numa consulta, uma parte do nome continua a chegar ("reporte"), exceto se ao lado houver uma palavra desconhecida. Nesse caso o Adam diz que não encontrou o nome e mostra a opção parecida para o utilizador escolher. Um menu sem acesso e um que não existe têm a mesma resposta.
+- **Fora do âmbito:** um nome completo seguido de outra palavra ("Agenda Cultural") continua a ser aceite numa consulta. A ajuda que manda preencher campos Só leitura continua por corrigir.
+- **Testes:** os 5 casos novos da troca falhavam antes da correção. Em 793 comparações com as frases de teste existentes, 6 passam a pedir confirmação da pessoa.
+- **Por fazer:** validar em staging com um líder de teste, depois deploy em produção.
+- Sem migration nem alteração de configuração.
