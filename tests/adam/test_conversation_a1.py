@@ -146,3 +146,35 @@ def test_write_does_not_take_a_known_name_inside_another(talk, church):
     params, choices = _fill(church, talk.admin, delete, "Apaga o departamento Louvor e Crianças")
     assert params == {} and sorted(choices["department"]) == ["Crianças", "Louvor"]
     assert _fill(church, talk.admin, delete, "Apaga o departamento Louvor por favor")[0] == {"department": "Louvor"}
+
+
+# Nome parecido, mas não o que foi pedido: nunca se responde por outro menu ou outra pessoa.
+NOT_FOUND = "Não encontrei exatamente esse nome. Escolha a opção ou escreva outro nome."
+
+
+@pytest.mark.parametrize("message", [
+    "O que é que eu posso fazer no Reporte Financeiro?", "Não consigo ver o Reporte Financeiro",
+])
+def test_similar_menu_name_is_offered_and_never_assumed(talk, message):
+    out = talk(talk.leader, message)
+    assert out["message"] == NOT_FOUND and out["options"] == ["Reporte Infantil"] and out["option_field"] == "menu"
+    assert not out["evidence"]
+    clicked = talk(talk.leader, "Reporte Infantil", out["capability"], {"menu": "Reporte Infantil"})
+    assert clicked["message"].startswith("Em Reporte Infantil pode")
+
+
+def test_menu_out_of_reach_answers_like_an_unknown_name(talk):
+    answers = [talk(talk.leader, f"O que é que eu posso fazer no Reporte {name}?") for name in ("Financeiro", "Inexistente")]
+    assert answers[0] == answers[1]
+
+
+def test_similar_person_name_is_offered_and_never_assumed(talk):
+    out = talk(talk.leader, "Porque é que a Ana Silva não consegue ver a Agenda?")
+    assert out["message"] == NOT_FOUND and out["options"] == ["Ana Dentro (#2)"] and out["option_field"] == "user"
+
+
+@pytest.mark.parametrize("message", [
+    "Não consigo eliminar um reporte hoje", "Não consigo criar reportes, porquê?", "Não consigo ver o menu reporte por favor",
+])
+def test_common_words_around_a_partial_name_do_not_ask(talk, message):
+    assert talk(talk.leader, message)["message"].startswith("Em Reporte Infantil pode")

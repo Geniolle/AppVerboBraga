@@ -177,3 +177,10 @@ def test_role_is_asked_when_there_are_several_or_none(talk, church, monkeypatch)
     monkeypatch.setattr(service, "prepare", lambda *a: pytest.fail("ainda falta o cargo"))
     assert talk(talk.admin, "Retirar Ana Dentro do departamento Crianças")["fields"] == ["role"]
     assert talk(talk.admin, "Retirar Ana Fora do departamento Crianças")["fields"] == ["role"]
+
+
+@pytest.mark.parametrize("message", ["Como funciona o Reporte Financeiro?", "Como faço para lançar um Reporte Financeiro?"])
+def test_guide_never_explains_another_process(ask, message):
+    out = ask(message)
+    assert out["message"].startswith("Não encontrei exatamente esse nome.") and out["options"] == ["Reporte Infantil"]
+    assert not out["evidence"]
