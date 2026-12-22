@@ -1,7 +1,7 @@
 """IA de semelhança do Adam (A2): sugere ações para frases que as regras não entendem.
 
 Corre dentro do servidor, sem internet. Só ordena capacidades que o utilizador já pode usar:
-nunca decide, nunca executa e nunca guarda a frase. Sem modelo, o Adam funciona só com regras.
+nunca executa e nunca guarda a frase. Só uma consulta muito parecida com um exemplo é respondida logo. Sem modelo, o Adam funciona só com regras.
 """
 import json
 import logging
@@ -13,6 +13,10 @@ from .catalog import CAPABILITIES, normalize
 
 logger = logging.getLogger(__name__)
 EXAMPLES_FILE = Path(__file__).parent / "data" / "exemplos.json"
+# Pedidos que o Adam não sabe fazer: comparados como os outros, para o dizer em vez de sugerir ao acaso.
+OUTSIDE_FILE = Path(__file__).parent / "data" / "fora.json"
+OUTSIDE = ""
+OUTSIDE_MARGIN = 0.007
 MAX_SUGGESTIONS = 3
 _index = None
 
@@ -22,6 +26,10 @@ def examples():
     pairs = [(normalize(phrase), item.key) for item in CAPABILITIES for phrase in item.phrases]
     stored = json.loads(EXAMPLES_FILE.read_text(encoding="utf-8"))
     return list(dict.fromkeys(pairs + [(item["frase"], item["capacidade"]) for item in stored]))
+
+
+def outside_examples():
+    return [(phrase, OUTSIDE) for phrase in json.loads(OUTSIDE_FILE.read_text(encoding="utf-8"))]
 
 
 def _load_encoder(folder):
@@ -52,7 +60,7 @@ def load(encoder=None):
     global _index
     try:
         encode = encoder or _load_encoder(Path(adam_similarity_model_dir()))
-        _index = (encode, [(encode(phrase), key) for phrase, key in examples()])
+        _index = (encode, [(encode(phrase), key) for phrase, key in (*examples(), *outside_examples())])
         logger.info("Adam: IA de semelhança pronta (%s exemplos).", len(_index[1]))
     except Exception as exc:
         _index = None
@@ -69,8 +77,8 @@ def ready():
     return _index is not None
 
 
-def suggest(text, allowed):
-    """Até três capacidades, por ordem de semelhança, só entre as permitidas. Vazio se a IA não estiver pronta."""
+def rank(text, allowed):
+    """[(capacidade, semelhança)] por ordem, só entre as permitidas e OUTSIDE. Vazio se a IA não estiver pronta."""
     index = _index
     if index is None or not text.strip() or not allowed:
         return []
@@ -79,9 +87,21 @@ def suggest(text, allowed):
         question = encode(text)
         best = {}
         for vector, key in vectors:
-            if key in allowed:
+            if key == OUTSIDE or key in allowed:
                 best[key] = max(best.get(key, -1.0), float(vector @ question))
     except Exception as exc:
         logger.error("Adam: sugestão falhou type=%s", type(exc).__name__)
         return []
-    return sorted(best, key=best.get, reverse=True)[:MAX_SUGGESTIONS]
+    return sorted(best.items(), key=lambda item: -item[1])
+
+
+def is_outside(ranked):
+    """Mais parecida com o que o Adam não sabe fazer, com vantagem clara: na dúvida, sugere."""
+    return bool(ranked) and ranked[0][0] == OUTSIDE and (
+        len(ranked) == 1 or ranked[0][1] - ranked[1][1] >= OUTSIDE_MARGIN)
+
+
+def suggest(text, allowed):
+    """Até três capacidades a sugerir. Vazio se a frase se parecer mais com o que o Adam não sabe fazer."""
+    ranked = rank(text, allowed)
+    return [] if is_outside(ranked) else [key for key, _ in ranked if key != OUTSIDE][:MAX_SUGGESTIONS]

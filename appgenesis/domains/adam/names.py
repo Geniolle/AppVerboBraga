@@ -5,9 +5,11 @@ o nome completo ou o ID; um nome parcial fica como opção para o utilizador esc
 aceita um nome parcial, exceto se ao lado houver uma palavra desconhecida: "Reporte Financeiro" não é
 "Reporte Infantil".
 """
+from difflib import SequenceMatcher
 import re
 
 from appgenesis.admin_subprocesses.repositories.functions_repository import active_role_values
+from . import understanding
 from .catalog import CAPABILITIES, STOP_TOKENS, VERB_FORMS, WRITE_VERBS, _canonical, normalize
 
 # O utilizador vem no fim: os nomes de departamentos e menus já saíram da frase.
@@ -28,6 +30,10 @@ _AROUND_PARTIAL = _AROUND_NAME | set(VERB_FORMS) | set(VERB_FORMS.values()) | {
     "se", "sem", "ser", "so", "sobre", "sua", "seu", "tem", "ter"}
 # Campos com nomes próprios. Um assunto da ajuda ou um cargo são palavras correntes.
 _NAMED_FIELDS = frozenset({"user", "department", "menu", "function", "profile"})
+# Palavras de uma pergunta que retoma o assunto anterior, sem dizer nenhum nome novo.
+_REFERRING = _AROUND_PARTIAL | {"depois", "entao", "tambem", "ele", "ela", "eles", "elas", "isso", "isto", "lhe", "posso",
+                                "podemos", "tenho", "la", "ai", "dele", "dela", "deles", "delas"}
+MIN_TYPO_LENGTH, TYPO_RATIO = 5, 0.8
 _ID = re.compile(r"#\s*(\d+)|\b(?:id|utilizador|colaborador|pessoa)\s+(\d+)\b", re.IGNORECASE)
 _BARE_ID = re.compile(r"\b(\d+)\b")
 
@@ -115,6 +121,19 @@ def _another_name(words, label):
     return False
 
 
+def _misspelt(words, options):
+    """Nomes com uma palavra quase igual: "Ajenda" para "Agenda". Só servem para perguntar."""
+    unknown = [word for word in words if len(word) >= MIN_TYPO_LENGTH and word not in _AROUND_PARTIAL]
+    return [label for _, label, name in options if any(
+        len(token) >= MIN_TYPO_LENGTH and token not in GENERIC and SequenceMatcher(None, word, token).ratio() >= TYPO_RATIO
+        for token in normalize(name).split() for word in unknown)]
+
+
+def only_refers_back(message):
+    """A frase não tem palavras desconhecidas: "Que permissões tem?" sim, "O Xavier vê a Agenda?" não."""
+    return all(word in _REFERRING or _canonical(word) in _REFERRING for word in normalize(message).split())
+
+
 def _resolve(session, ctx, capability, field, words, raw, *, answering=False):
     """(valor, None) se houver um só; (None, nomes) se for preciso escolher; (None, []) se nada."""
     if field == "status":
@@ -134,9 +153,17 @@ def _resolve(session, ctx, capability, field, words, raw, *, answering=False):
         matches = _partial(words, options, ignored)
         if len(matches) == 1 and field in _NAMED_FIELDS and _another_name(words, matches[0][1]):
             return None, [matches[0][1]]
+        if not matches and field in _NAMED_FIELDS and not capability.writes:
+            return None, _misspelt(words, options)[:MAX_CHOICES]
     if len(matches) == 1 and (exact and found_whole or not capability.writes):
         return matches[0][0], None
     return None, [label for _, label in matches][:MAX_CHOICES]
+
+
+def labels(session, ctx, capability, field):
+    """Nomes à escolha para um campo, dentro do alcance. Vazio se forem demasiados para mostrar."""
+    found = list(dict.fromkeys(label for _, label, _ in _options(session, ctx, field, capability.writes)))
+    return found if len(found) <= MAX_CHOICES else []
 
 
 def fill(session, ctx, capability, message, params):
@@ -157,7 +184,7 @@ def fill(session, ctx, capability, message, params):
 
 def answer(session, ctx, capability, field, message):
     """Resposta a uma pergunta do Adam. (None, []) = não é resposta: o utilizador mudou de assunto."""
-    asks, long = "?" in message, len(message.split()) > 4
+    asks, long = understanding.is_question(message), len(message.split()) > 4
     if field not in (*FIELD_ORDER, "status"):
         return (None, []) if asks else (message, [])
     if asks and long:

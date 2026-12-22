@@ -9,7 +9,7 @@ from sqlalchemy import select, text
 from appgenesis.models import Entity
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
 from appgenesis.services.request_cache import bypass_request_cache
-from . import dialogue, names, similarity
+from . import dialogue, names, similarity, understanding
 from .catalog import GUIDE_KEY, REGISTRY, interpret, normalize
 from .context import can_administer, can_use, permitted
 from .diagnostics import diagnose, result
@@ -80,6 +80,12 @@ def status(session, ctx):
 # Palavras que abandonam a pergunta em curso, em vez de preencher o campo em falta.
 CANCEL_WORDS = frozenset({"cancelar", "cancela", "cancele", "sair", "esquece", "parar"})
 MAX_PARAM_LENGTH = 300
+# O que o Adam diz que sabe fazer, só se a pessoa o puder pedir.
+ABILITIES = (("process.guide", "explicar como se usa um menu"), ("team.list", "mostrar a sua equipa"),
+             ("department.leader", "dizer quem lidera um departamento"),
+             ("menu.check_visibility", "ver porque não consegue fazer algo"))
+# Semelhança e vantagem mínimas para responder logo a uma consulta, sem perguntar "Quis dizer…?".
+SURE_SCORE, SURE_MARGIN = 0.93, 0.02
 
 
 def _ask_choice(ctx, capability, params, field, options):
@@ -115,55 +121,199 @@ def _explained_process(session, ctx, chosen, message):
     return guide if any(names.fill(session, ctx, guide, message, {})) else chosen
 
 
-def _suggest(session, ctx, message, available):
-    """Sugestões da IA de semelhança, só entre as capacidades que o utilizador já pode usar."""
+def _compare(session, ctx, message, available):
+    """[(capacidade, semelhança)] da IA, só entre as capacidades que o utilizador já pode usar."""
     if not similarity.ready() or not message.strip():
         return []
     by_key = {item["key"]: item for item in available}
     fields = {field for key in by_key for field in (*REGISTRY[key].inputs, *REGISTRY[key].optional)}
-    return [by_key[key] for key in similarity.suggest(names.mask(session, ctx, message, fields), set(by_key))]
+    return similarity.rank(names.mask(session, ctx, message, fields), set(by_key))
 
 
-def _understand(session, ctx, message, params, current):
-    """Frase livre: devolve (capacidade, parâmetros, resposta). Com resposta, a conversa para aí."""
-    text_value = message.strip()
-    if current and normalize(text_value) in CANCEL_WORDS:
+def _sure(session, ctx, message, ranked, recent):
+    """(capacidade, parâmetros) de uma consulta sem dúvidas e com todos os dados na frase, ou None."""
+    if not ranked or ranked[0][1] < SURE_SCORE:
+        return None
+    if len(ranked) > 1 and ranked[0][1] - ranked[1][1] < SURE_MARGIN:
+        return None
+    capability = REGISTRY[ranked[0][0]]
+    if capability.writes:
+        return None
+    params, choices = names.fill(session, ctx, capability, message, _inherited(session, ctx, capability, message, {}, recent))
+    if choices or any(not params.get(field) for field in capability.inputs):
+        return None
+    return capability.key, params
+
+
+def _abilities(session, ctx):
+    known = [text_value for key, text_value in ABILITIES if permitted(session, ctx, REGISTRY[key])]
+    return f"Posso, por exemplo, {', '.join(known)}. A lista completa está em «Ações»." if known else (
+        "Veja o que posso fazer em «Ações».")
+
+
+def _outside(session, ctx):
+    return result(f"Isso ainda não sei fazer. {_abilities(session, ctx)}", state="INCONCLUSIVO")
+
+
+def _talk(session, ctx, kind, current):
+    """Resposta a uma frase de conversa. Um pedido a meio é abandonado e a pessoa fica a saber."""
+    left = f" O pedido «{REGISTRY[current.capability].label}» ficou por terminar e nada foi gravado." if current else ""
+    text_value = {
+        "cumprimento": f"Olá! Em que posso ajudar? {_abilities(session, ctx)}",
+        "obrigado": "De nada!",
+        "adeus": "Até à próxima!",
+        "quem": f"Sou o Adam, o assistente do AppGenesis. {_abilities(session, ctx)}",
+        "perdido": f"Vamos por partes: diga-me o que quer fazer e em que menu. {_abilities(session, ctx)}",
+    }[kind]
+    if current:
         dialogue.clear(ctx.entity_id, ctx.user_id)
-        return None, params, result("Pedido abandonado.", state="CANCELADO")
+    return result(text_value + left, state="CONVERSA")
+
+
+def _ask_again(session, ctx, current, text_value):
+    """Repete a pergunta em curso, com os nomes à escolha quando são poucos tipos de resposta."""
+    capability, field = REGISTRY[current.capability], current.missing[0]
+    dialogue.put(ctx.entity_id, ctx.user_id, current)
+    if field in {"menu", "department", "topic"}:
+        options = names.labels(session, ctx, capability, field)
+        if options:
+            return result(text_value, state="INCONCLUSIVO", capability=capability.key, options=options, option_field=field)
+    return result(text_value, state="INCONCLUSIVO", capability=capability.key, fields=current.missing)
+
+
+def _during_request(session, ctx, text_value, current):
+    """A meio de um pedido, o que não é um dado: desistência, dúvida sobre o pedido ou "não sei"."""
+    label = REGISTRY[current.capability].label
+    if normalize(text_value) in CANCEL_WORDS or understanding.gives_up(text_value):
+        dialogue.clear(ctx.entity_id, ctx.user_id)
+        return result("Pedido abandonado.", state="CANCELADO")
+    if understanding.unsure(text_value):
+        return _ask_again(session, ctx, current, f"Sem esse dado não consigo continuar «{label}». Pode escrever «cancelar».")
+    if understanding.asks_about_this(text_value):
+        return _ask_again(session, ctx, current, f"É o pedido «{label}». Faltam os dados seguintes. Pode escrever «cancelar».")
+    return None
+
+
+def _inherited(session, ctx, capability, message, params, recent):
+    """Nomes da pergunta anterior, se esta não disser nenhum: "E quantas pessoas tem?". Nunca numa escrita."""
+    if recent is None or capability.writes or not names.only_refers_back(message):
+        return params
+    found, choices = names.fill(session, ctx, capability, message, params)
+    fields = (*capability.inputs, *(capability.optional if understanding.continues(message) else ()))
+    return {**{field: recent.params[field] for field in fields
+               if field in {"user", "department", "menu"} and recent.params.get(field)
+               and field not in found and field not in choices}, **params}
+
+
+def _follow_up(session, ctx, message, recent):
+    """"E a Agenda?" repete a consulta anterior com outro nome: (capacidade, parâmetros, resposta) ou None."""
+    if recent is None:
+        return None
+    if understanding.asks_who_they_are(message):
+        key = "department.memberships" if recent.params.get("department") else (
+            "team.list" if recent.capability == "collaborator.count" else None)
+        if key and permitted(session, ctx, REGISTRY[key]):
+            return key, {field: recent.params[field] for field in REGISTRY[key].inputs}, None
+        return None
+    capability = REGISTRY[recent.capability]
+    if capability.writes or not permitted(session, ctx, capability) or not (
+            understanding.continues(message) or len(message.split()) <= 3):
+        return None
+    found, choices = names.fill(session, ctx, capability, message, {})
+    if choices:
+        field, options = next(iter(choices.items()))
+        known = {name: value for name, value in {**recent.params, **found}.items() if name != field}
+        return None, known, _ask_choice(ctx, capability, known, field, options)
+    return (capability.key, {**recent.params, **found}, None) if found else None
+
+
+def _understand(session, ctx, message, params, current, recent=None):
+    """Frase livre: devolve (capacidade, parâmetros, resposta, aviso). Com resposta, a conversa para aí."""
+    text_value = message.strip()
+
+    def stop(response):
+        return None, params, response, ""
+
+    if current:
+        response = _during_request(session, ctx, text_value, current)
+        if response:
+            return stop(response)
+    elif normalize(text_value) in CANCEL_WORDS or understanding.gives_up(text_value):
+        # «Nova conversa» também passa por aqui: o assunto anterior é esquecido.
+        dialogue.clear(ctx.entity_id, ctx.user_id)
+        return stop(result("Está bem. Não há nenhum pedido em curso.", state="CANCELADO"))
+    kind = understanding.small_talk(text_value)
+    if kind:
+        return stop(_talk(session, ctx, kind, current))
     chosen, options = interpret(message)
+    rest = understanding.without_refusals(message)
+    if rest is not None:
+        if rest and interpret(rest)[0]:
+            message = text_value = rest
+            chosen, options = interpret(message)
+        elif not rest or any(item.writes for item in options):
+            dialogue.clear(ctx.entity_id, ctx.user_id)
+            return stop(result("Está bem, não faço essa alteração.", state="CANCELADO"))
+    if understanding.asks_about_effect(message) and (not options or any(item.writes for item in options)):
+        dialogue.clear(ctx.entity_id, ctx.user_id)
+        keys = {item.key for item in options if item.writes}
+        return stop(result("Ainda não sei dizer quem fez uma alteração nem prever todos os seus efeitos. Não alterei nada."
+                           + (" Se quiser avançar, escolha a ação: mostro o plano antes de confirmar." if keys else ""),
+                           state="INCONCLUSIVO", capabilities=[item for item in describe(session, ctx) if item["key"] in keys]))
     if chosen:
         if permitted(session, ctx, chosen):
             chosen = _explained_process(session, ctx, chosen, message)
+            params = _inherited(session, ctx, chosen, message, params, recent)
             params, response = _with_names(session, ctx, chosen, message, params)
-            return (None, params, response) if response else (chosen.key, params, None)
-        return None, params, result("Sem autorização para esta ação.", state="SEM_PERMISSAO")
+            if not response and chosen.key == GUIDE_KEY and not params.get("menu") and not names.only_refers_back(message):
+                # "Como posso fazer um bolo?": nenhum menu na frase e um assunto que não é do Adam.
+                if similarity.is_outside(_compare(session, ctx, message, describe(session, ctx))):
+                    response = _outside(session, ctx)
+            return (None, params, response, "") if response else (chosen.key, params, None, "")
+        return stop(result("Sem autorização para esta ação.", state="SEM_PERMISSAO"))
     if not options and current and text_value and len(text_value) <= MAX_PARAM_LENGTH:
         field, capability = current.missing[0], REGISTRY[current.capability]
         if not permitted(session, ctx, capability):
-            return None, params, result("Sem autorização para esta ação.", state="SEM_PERMISSAO")
+            return stop(result("Sem autorização para esta ação.", state="SEM_PERMISSAO"))
+        guide = REGISTRY[GUIDE_KEY]
+        if field == "topic" and permitted(session, ctx, guide) and any(names.fill(session, ctx, guide, message, {})):
+            # "Como funciona?" → "O reporte": a pergunta era sobre um processo.
+            params, response = _with_names(session, ctx, guide, message, params)
+            return (None, params, response, "") if response else (guide.key, params, None, "")
         value, choices = names.answer(session, ctx, capability, field, text_value)
         if choices:
-            return None, params, _ask_choice(ctx, capability, {**current.params, **params}, field, choices)
+            return stop(_ask_choice(ctx, capability, {**current.params, **params}, field, choices))
         if value is not None:
-            return capability.key, {field: value, **params}, None
+            return capability.key, {field: value, **params}, None, ""
         dialogue.clear(ctx.entity_id, ctx.user_id)
+    if not options:
+        follow = _follow_up(session, ctx, message, recent)
+        if follow:
+            return (*follow, "")
     keys = {item.key for item in options}
     available = describe(session, ctx)
     suggested = [item for item in available if item["key"] in keys]
     if not options:
-        similar = _suggest(session, ctx, message, available)
-        if similar:
-            return None, params, result("Não tenho a certeza. Quis dizer…?", state="INCONCLUSIVO",
-                                        capabilities=similar, suggested=True)
-    return None, params, result("Escolha uma capacidade disponível.", state="INCONCLUSIVO", capabilities=suggested or available)
+        ranked = _compare(session, ctx, message, available)
+        if similarity.is_outside(ranked):
+            return stop(_outside(session, ctx))
+        sure = _sure(session, ctx, message, ranked, recent)
+        if sure:
+            return (*sure, None, f"Percebi «{REGISTRY[sure[0]].label}». ")
+        if ranked:
+            by_key = {item["key"]: item for item in available}
+            similar = [by_key[key] for key, _ in ranked if key in by_key][:similarity.MAX_SUGGESTIONS]
+            return stop(result("Não tenho a certeza. Quis dizer…?", state="INCONCLUSIVO", capabilities=similar, suggested=True))
+    return stop(result("Escolha uma capacidade disponível.", state="INCONCLUSIVO", capabilities=suggested or available))
 
 
 def converse(session, ctx, message, capability_key, params, suggested=False):
     if not can_use(session, ctx):
         raise HTTPException(403, "Adam indisponível.")
-    current = dialogue.get(ctx.entity_id, ctx.user_id)
+    current, notice = dialogue.get(ctx.entity_id, ctx.user_id), ""
     if capability_key is None:
-        capability_key, params, answer = _understand(session, ctx, message, params, current)
+        recent = dialogue.recall(ctx.entity_id, ctx.user_id)
+        capability_key, params, answer, notice = _understand(session, ctx, message, params, current, recent)
         if answer is not None:
             return answer
     capability = REGISTRY.get(capability_key)
@@ -208,6 +358,8 @@ def converse(session, ctx, message, capability_key, params, suggested=False):
             response.pop("payload")
     else:
         response = diagnose(session, ctx, capability.key, params)
+        dialogue.remember(ctx.entity_id, ctx.user_id, capability.key, params)
+        response["message"] = notice + response["message"]
     field = response.get("option_field")
     if field in capability.inputs or field in capability.optional:
         # Referência por esclarecer: a resposta seguinte completa este pedido, sem repetir o resto.
