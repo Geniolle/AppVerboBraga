@@ -180,3 +180,34 @@ def test_collaborator_options_filter_by_department_when_asked(monkeypatch):
 
     response = routes.adam_collaborators(None, department="louvor")
     assert json.loads(response.body) == {"collaborators": [{"id": "17", "label": "Ana Silva (#17)"}]}
+
+
+def test_context_is_read_again_after_the_lock_and_kept_in_memory(monkeypatch):
+    """Depois do bloqueio lê o estado atual, uma só vez por leitura repetida."""
+    from types import SimpleNamespace
+    from appgenesis.services.request_cache import memo, request_cache
+
+    class Session:
+        def execute(self, *args):
+            raise AssertionError("não usado")
+
+        def get_bind(self):
+            return None
+
+    state = {"allowed": True, "reads": 0}
+
+    @memo("test_adam_permission")
+    def permission(session):
+        state["reads"] += 1
+        return state["allowed"]
+
+    def load(request, session):
+        permission(session)
+        return SimpleNamespace(entity_id=10, user_id=7, allowed=permission(session))
+
+    monkeypatch.setattr(routes, "load_context", load)
+    # A permissão é retirada por outro pedido enquanto este espera pelo bloqueio.
+    monkeypatch.setattr(routes.service, "_lock", lambda *args: state.update(allowed=False))
+    with request_cache():
+        assert routes._transaction_context(None, Session()).allowed is False
+        assert state["reads"] == 2
