@@ -80,9 +80,12 @@ def db():
     engine.dispose()
 
 
-def _store(db, entity_id=1, occurrence_id=1, crop=b"jpeg"):
+VEC_OTHER = [-0.25] * 64 + [0.25] * 64  # cosseno 0 com VEC: outra pessoa
+
+
+def _store(db, entity_id=1, occurrence_id=1, crop=b"jpeg", vector=VEC):
     return svc.store_open_face(
-        db, entity_id=entity_id, occurrence_id=occurrence_id, crop=crop, vector=VEC,
+        db, entity_id=entity_id, occurrence_id=occurrence_id, crop=crop, vector=vector,
         capture_count=3, first_seen_at=NOW, last_seen_at=NOW,
     )
 
@@ -95,6 +98,26 @@ def _count(db, model):
     return db.scalar(select(func.count()).select_from(model))
 
 
+def test_same_person_again_adds_to_existing_open_face(db):
+    first = _store(db)
+    again = _store(db, crop=b"outro")
+    assert again.id == first.id and _count(db, OpenFace) == 1
+    assert again.capture_count == 6  # 3 + 3
+
+
+@pytest.mark.parametrize(
+    ("ones", "rows"),
+    [
+        (12, 1),  # cosseno ~0.306 com VEC: mesma pessoa, junta (acima de 0.25, abaixo de 0.363)
+        (5, 2),  # cosseno ~0.198: outra pessoa, não junta
+    ],
+)
+def test_open_face_merge_threshold(db, ones, rows):
+    _store(db)
+    _store(db, crop=b"outro", vector=[1.0] * ones + [0.0] * (128 - ones))
+    assert _count(db, OpenFace) == rows
+
+
 def test_store_sets_expiry_and_encrypts(db):
     face = _store(db)
     assert face.crop_encrypted != b"jpeg" and face.status == "aberto"
@@ -105,7 +128,7 @@ def test_store_sets_expiry_and_encrypts(db):
 
 def test_list_returns_decrypted_crop_without_vector(db):
     _store(db)
-    _store(db, crop=b"outro")
+    _store(db, crop=b"outro", vector=VEC_OTHER)
     db.get(OpenFace, 2).status = "ignorado"
     db.commit()
     items = svc.list_open_faces(db, entity_id=1, occurrence_id=1)
@@ -193,7 +216,7 @@ def test_purge_expired(db):
 def test_purge_expired_also_resolved_faces(db):
     _consent(db)
     associated = _store(db)
-    ignored = _store(db)
+    ignored = _store(db, vector=VEC_OTHER)
     svc.associate_open_face(db, entity_id=1, open_face_id=associated.id, member_id=1, actor_user_id=9)
     svc.ignore_open_face(db, entity_id=1, open_face_id=ignored.id, actor_user_id=9)
     exp = associated.expires_at if associated.expires_at.tzinfo else associated.expires_at.replace(tzinfo=timezone.utc)

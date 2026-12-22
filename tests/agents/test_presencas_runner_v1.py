@@ -62,12 +62,17 @@ class Clock:
         return self.now
 
 
+TEXTURED = np.random.default_rng(0).integers(0, 256, (120, 160, 3), dtype=np.uint8)  # nítido
+FLAT = np.full((120, 160, 3), 128, np.uint8)  # desfocado: variância do Laplaciano zero
+
+
 class Engine:
     def __init__(self):
         self.vectors = []
+        self.box = (10, 10, 100, 100)
 
     def detect(self, img):
-        return [SimpleNamespace(box=(10, 10, 40, 40), score=0.9) for _ in self.vectors]
+        return [SimpleNamespace(box=self.box, score=0.9) for _ in self.vectors]
 
     def embed(self, img, face):
         return self.vectors[0]
@@ -80,7 +85,7 @@ def env(tmp_path):
 
     def frames():
         calls.append(1)
-        return np.full((120, 160, 3), 128, np.uint8)
+        return TEXTURED
 
     cfg = Config("http://s", "tok", "0", tmp_path, tmp_path / "q.db", Fernet.generate_key(), 0.363, 5.0)
     client = ApiClient("http://s", "tok", transport=httpx.MockTransport(server))
@@ -214,6 +219,22 @@ def test_drain_backs_off_after_transient_failure(env):
     assert env.server.attempts == 1
     _cycle(env, seconds=31)
     assert env.server.attempts == 2
+
+
+def test_small_face_is_ignored(env):
+    env.engine.vectors = [VEC_A]
+    env.engine.box = (10, 10, 40, 40)  # abaixo de MIN_FACE_PX
+    _cycle(env, n=3)
+    assert env.server.posts == []
+
+
+def test_blurry_face_is_ignored(env):
+    env.engine.vectors = [VEC_UNKNOWN]
+    env.runner._frames = lambda: FLAT  # sem nitidez: não entra como desconhecido
+    _cycle(env, n=2)
+    env.clock.now = T0 + timedelta(hours=2, seconds=1)
+    env.runner.run_once()
+    assert env.server.posts == []
 
 
 @pytest.mark.parametrize("status", [403, 404])

@@ -57,6 +57,7 @@ class PresenceTracker:
         threshold: float = DEFAULT_MATCH_THRESHOLD,
         confirm_frames: int = 3,
         unknown_timeout_s: float = 10.0,
+        visit_gap_s: float = 5.0,
     ):
         if threshold <= 0 or confirm_frames < 1:
             raise ValueError("threshold deve ser > 0 e confirm_frames >= 1")
@@ -64,6 +65,7 @@ class PresenceTracker:
         self._threshold = threshold
         self._confirm = confirm_frames
         self._timeout = timedelta(seconds=unknown_timeout_s)
+        self._visit_gap = timedelta(seconds=visit_gap_s)
         self.reset()
 
     def set_gallery(self, gallery: list[tuple[int, list[float]]]) -> None:
@@ -120,7 +122,9 @@ class PresenceTracker:
             self._clusters.append(_Cluster(vec.copy(), 1, face.quality, face.crop_jpeg, now, now))
             return
         target.total = target.total + vec
-        target.count += 1
+        # count = visitas (frames seguidas contam como uma); sem isto o contador sobe ~5 por segundo
+        if now - target.last_seen >= self._visit_gap:
+            target.count += 1
         target.last_seen = now
         if face.quality > target.best_quality:
             target.best_quality, target.best_crop = face.quality, face.crop_jpeg

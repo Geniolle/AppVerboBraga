@@ -32,9 +32,11 @@ SYNC_RETRY = timedelta(seconds=30)
 DRAIN_RETRY = timedelta(seconds=30)
 DRAIN_BATCH = 50
 CROP_SIDE = 256  # mantém o recorte bem abaixo do limite de 200 KB do servidor
+MIN_FACE_PX = 80  # lado mínimo do rosto no frame: abaixo disto a embedding não é confiável
+MIN_SHARPNESS = 30.0  # variância do Laplaciano do recorte: abaixo disto a imagem está desfocada
 
 
-def _crop_jpeg(frame: np.ndarray, box: tuple[int, int, int, int]) -> bytes | None:
+def _crop_array(frame: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray | None:
     x, y, w, h = box
     h_img, w_img = frame.shape[:2]
     x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + w, w_img), min(y + h, h_img)
@@ -44,6 +46,15 @@ def _crop_jpeg(frame: np.ndarray, box: tuple[int, int, int, int]) -> bytes | Non
     scale = CROP_SIDE / max(crop.shape[:2])
     if scale < 1:
         crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    return crop
+
+
+def _sharpness(crop: np.ndarray) -> float:
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+
+def _encode_jpeg(crop: np.ndarray) -> bytes | None:
     ok, buf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 85])
     return buf.tobytes() if ok else None
 
@@ -142,11 +153,16 @@ class Runner:
             return
         faces = []
         for det in self._engine.detect(frame):
-            crop = _crop_jpeg(frame, det.box)
-            if crop is None:
+            if min(det.box[2], det.box[3]) < MIN_FACE_PX:
+                continue
+            crop = _crop_array(frame, det.box)
+            if crop is None or _sharpness(crop) < MIN_SHARPNESS:
+                continue
+            jpeg = _encode_jpeg(crop)
+            if jpeg is None:
                 continue
             area = max(det.box[2], 1) * max(det.box[3], 1)
-            faces.append(FaceObs(self._engine.embed(frame, det), crop, float(det.score) * area))
+            faces.append(FaceObs(self._engine.embed(frame, det), jpeg, float(det.score) * area))
         self._enqueue(self._tracker.feed(faces, now), occurrence_id)
 
     def _enqueue(self, events: list[Event], occurrence_id: int) -> None:

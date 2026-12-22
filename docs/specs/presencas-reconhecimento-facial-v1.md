@@ -86,8 +86,13 @@ O admin desliga para quem não faz sentido acompanhar (ex.: mora longe).
 - Só processa vídeo dentro das janelas de captura das ocorrências do dia (baixa do servidor).
 - Reconhecimento: conta presença após **3 frames seguidos** com match acima do limiar
   (limiar configurável no agente, padrão 0.363). Uma presença por membro por ocorrência.
+- Qualidade mínima da captura (antes de qualquer match): lado do rosto ≥ 80 px no frame e
+  nitidez (variância do Laplaciano do recorte) ≥ 30. Abaixo disso a face é descartada.
+  Valores provisórios: afinar no teste real.
 - Desconhecido: agrupa capturas da mesma pessoa na ocorrência e envia **um** rosto em aberto
   (melhor recorte + embedding). Nada guardado localmente após envio.
+- Dedup de rostos em aberto no servidor: soma a um rosto existente se cosseno ≥ 0.25
+  (`OPEN_FACE_MERGE_THRESHOLD`), mais permissivo que o reconhecimento (0.363). Valor provisório.
 - Sincroniza embeddings da sua entidade (inclui remoções por revogação) antes de cada janela
   e periodicamente.
 - Sem internet: guarda presenças e rostos em aberto em fila local cifrada e reenvia ao voltar.

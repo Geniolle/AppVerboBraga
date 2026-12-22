@@ -18,14 +18,18 @@ from appgenesis.services.attendance_consent import (
 )
 from appgenesis.services.attendance_crypto import (
     AttendanceDataError,
+    decode_vector,
     decrypt_bytes,
     encrypt_bytes,
     encode_vector,
 )
-from appgenesis.services.attendance_face_engine import MODEL_VERSION
+from appgenesis.services.attendance_face_engine import MODEL_VERSION, cosine
 from appgenesis.services.attendance_schedule import LISBON
 
 OPEN_FACE_TTL_DAYS = 7
+# Dedup de rostos em aberto é mais permissivo que o reconhecimento de membros (0.363): capturas de
+# uma mesma pessoa, com pose e luz diferentes, ficam abaixo de 0.363 e não se juntavam.
+OPEN_FACE_MERGE_THRESHOLD = 0.25
 log = logging.getLogger(__name__)
 
 
@@ -70,6 +74,18 @@ def store_open_face(
     expires_at = _expires_at(occ.occurrence_date)
     if datetime.now(timezone.utc) >= expires_at:
         raise OpenFaceExpiredError("Ocorrência expirada.")
+    # Mesma pessoa que voltou depois de sair da camara: soma a um rosto em aberto, nao cria outro.
+    for same in session.scalars(
+        select(OpenFace).where(
+            OpenFace.entity_id == entity_id, OpenFace.occurrence_id == occ.id, OpenFace.status == "aberto"
+        )
+    ):
+        if cosine(vector, decode_vector(same.vector_encrypted)) >= OPEN_FACE_MERGE_THRESHOLD:
+            same.capture_count += capture_count
+            same.first_seen_at = min(_utc(same.first_seen_at), _utc(first_seen_at))
+            same.last_seen_at = max(_utc(same.last_seen_at), _utc(last_seen_at))
+            session.commit()
+            return same
     face = OpenFace(
         entity_id=entity_id,
         occurrence_id=occ.id,

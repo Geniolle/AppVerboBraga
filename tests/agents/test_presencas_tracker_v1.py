@@ -55,10 +55,18 @@ def test_unknown_frames_cluster_into_one_open_face():
         assert t.feed([obs(person(5), quality=i / 100, crop=b"q%d" % i)], at(i)) == []
     ev = t.feed([], at(19 + 10))
     assert len(ev) == 1 and isinstance(ev[0], OpenFaceEvent)
-    assert ev[0].capture_count == 20
+    assert ev[0].capture_count == 1  # frames seguidas = uma visita
     assert ev[0].crop_jpeg == b"q19"
     assert ev[0].first_seen_at == at(0) and ev[0].last_seen_at == at(19)
     assert abs(np.linalg.norm(ev[0].vector) - 1) < 1e-6
+
+
+def test_unknown_visits_counted_by_gap():
+    t = PresenceTracker(gallery(), unknown_timeout_s=30, visit_gap_s=5)
+    for i in (0, 1, 2, 10, 11):  # pausa de 8 s entre 2 e 10: segunda visita
+        t.feed([obs(person(5))], at(i))
+    ev = t.feed([], at(11 + 30))
+    assert len(ev) == 1 and ev[0].capture_count == 2
 
 
 def test_two_unknown_people_two_open_faces():
