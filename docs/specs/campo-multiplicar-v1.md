@@ -28,8 +28,17 @@ Não copiar as classes `admin-profile-multi-*` para o formulário de processo: s
 - Exceção: bloco de departamentos em Meus dados (`read_only_source = contactos_departamentos`). Só o 1.º campo (Departamento) esconde o bloco inteiro; qualquer outro campo oculto (ex.: Ligação de escala para quem é solteiro) esconde apenas a sua coluna, na leitura e na edição. O servidor mantém o valor gravado do campo oculto: limpar a ligação mudaria também a linha da outra pessoa.
 - Ao o bloco passar de oculto para visível, começa com 1 item vazio.
 
+## Subprocessos administrativos (Departamentos)
+
+- O formulário de Definições > Departamentos segue a mesma regra: campo do cabeçalho Departamentos com Ocupação = Multiplicar abre com linhas `−` / `+`. Uso previsto: os cargos de cada departamento (ex.: Crianças: Professor(a) e Monitor(a)). Os cargos são dados de cada departamento, nunca lista fixa no código.
+- Vale também para grupo de campos (uma linha com vários campos), Chave única, Multiplicar com opções únicas e o máximo da regra, validados no servidor (`appgenesis/admin_subprocesses/multiply_fields.py`).
+- Só leitura, Fonte Contactos e campo de quantidade não se aplicam aqui.
+- As linhas ficam em `departments.dynamic_values`, chave `quantity__sessoes__<regra>`. Pedido que não envia o bloco (ex.: Adam) mantém as linhas gravadas.
+- Outro subprocesso só ativa com `supports_multiply_fields=True` no registry, e só se o repositório gravar essas chaves.
+
 ## Testes
 
+- `tests/test_departamentos_multiplicar_v1.py`
 - `tests/test_multiplicar_runtime_v1.py`
 - `tests/test_multiplicar_subsequent_rule_v1.py`
 - `tests/test_meu_perfil_multiply_subsequent_v1.py`

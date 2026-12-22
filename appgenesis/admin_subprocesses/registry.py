@@ -1041,6 +1041,7 @@ DEPARTAMENTOS_ADMIN_CONFIG = AdminSubprocessConfig(
     uses_dynamic_fields=True,
     dynamic_fields_menu_key="sessoes",
     dynamic_fields_section_header_key="custom_departamentos",
+    supports_multiply_fields=True,
     fields=DEPARTAMENTOS_ADMIN_TECHNICAL_FIELDS,
     columns=_DEPARTAMENTOS_ADMIN_COLUMNS,
     actions=DEPARTAMENTOS_ADMIN_ACTIONS,
