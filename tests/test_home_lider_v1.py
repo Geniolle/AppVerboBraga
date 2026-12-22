@@ -178,3 +178,45 @@ def test_pendencias_so_dos_liderados_e_abrir_so_com_permissao(db, monkeypatch, c
     assert ("open_record=a" in html) is can_open
     hidden = lh.build_leader_home_v1(db, entity_id=1, user_id=101, sidebar_menu_settings=PENDING_MENU)
     assert _block(hidden, "pendencias")["rows"] == []
+
+
+def test_blocos_ligar_titulo_e_ordem(db):
+    assert [b["key"] for b in lh.normalize_leader_blocks_v1(None)] == ["pendencias", "a_seguir", "equipa"]
+    db.add(SidebarMenuSetting(entity_id=1, menu_key="home", menu_label="Home", menu_config='{"outra": 1}'))
+    db.flush()
+    ok, error = lh.update_leader_blocks_v1(db, [
+        {"key": "pendencias", "title": "", "order": "3", "enabled": False},
+        {"key": "a_seguir", "title": "Próximos", "order": "2", "enabled": True},
+        {"key": "equipa", "title": "Equipa", "order": "1", "enabled": True},
+        {"key": "inventado", "title": "X", "order": "1", "enabled": True},
+    ])
+    assert (ok, error) == (True, "")
+    config = json.loads(db.query(SidebarMenuSetting).one().menu_config)
+    assert config["outra"] == 1
+    home = lh.build_leader_home_v1(db, entity_id=1, user_id=101,
+                                   sidebar_menu_settings=[{"key": "home", "menu_config": config}])
+    assert [(b["key"], b["title"]) for b in home["blocks"]] == [("equipa", "Equipa"), ("a_seguir", "Próximos")]
+    off = [{**b, "enabled": False} for b in config["leader_blocks"]]
+    assert lh.build_leader_home_v1(db, entity_id=1, user_id=101, sidebar_menu_settings=[
+        {"key": "home", "menu_config": {"leader_blocks": off}}]) is None
+
+
+@pytest.mark.parametrize("allowed", [True, False])
+def test_rota_grava_os_blocos_so_com_permissao(monkeypatch, allowed):
+    from contextlib import nullcontext
+    from appgenesis.routes.profile.process_settings import subsequent_field_handlers as routes
+
+    saved = []
+    monkeypatch.setattr(routes, "open_settings_session_v1", lambda *_: nullcontext(object()))
+    monkeypatch.setattr(routes, "get_current_user", lambda *a: {"id": 1})
+    monkeypatch.setattr(routes, "get_session_entity_id", lambda *a: 1)
+    monkeypatch.setattr(routes, "can_act_on_menu_v1", lambda *a, **k: allowed)
+    monkeypatch.setattr(routes, "update_leader_blocks_v1", lambda session, rows: saved.extend(rows) or (True, ""))
+    handler = routes.edit_sidebar_menu_leader_blocks_handler
+    response = getattr(handler, "__wrapped__", handler)(
+        request=object(), menu_key="home", block_key=["equipa", "a_seguir"], block_title=["E", "A"],
+        block_order=["1", "2"], block_enabled=["equipa"], redirect_menu="administrativo",
+        redirect_target="#settings-menu-edit-card", return_url="",
+    )
+    assert response.status_code == 303
+    assert [(r["key"], r["enabled"]) for r in saved] == ([("equipa", True), ("a_seguir", False)] if allowed else [])

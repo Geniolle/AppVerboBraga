@@ -11,9 +11,9 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from appgenesis.models import EntityMember, User
+from appgenesis.models import EntityMember, SidebarMenuSetting, User
 from appgenesis.models.department import Department
 from appgenesis.models.entity_scoped import EntityDepartmentMembership
 from appgenesis.models.process_record import ProcessRecord
@@ -32,6 +32,46 @@ from appgenesis.services.support_account import is_support_account_email
 ABSENCE_MENU_KEY = "ausencias"
 AHEAD_DAYS = 14
 MAX_EVENTS = 5
+BLOCKS_CONFIG_KEY = "leader_blocks"
+DEFAULT_TITLES = {"pendencias": "Para resolver", "a_seguir": "A seguir (14 dias)", "equipa": "A minha equipa"}
+
+
+# ###################################################################################
+# (0) CONFIGURAÇÃO DOS BLOCOS (menu Home: ligar/desligar, título e ordem)
+# ###################################################################################
+def normalize_leader_blocks_v1(menu_config: Any) -> list[dict[str, Any]]:
+    """Blocos pela ordem gravada. Chaves desconhecidas saem; blocos em falta entram ligados no fim."""
+    raw = (menu_config or {}).get(BLOCKS_CONFIG_KEY) if isinstance(menu_config, dict) else None
+    blocks: dict[str, dict[str, Any]] = {}
+    for item in raw if isinstance(raw, list) else []:
+        key = str(item.get("key") or "") if isinstance(item, dict) else ""
+        if key in DEFAULT_TITLES and key not in blocks:
+            title = str(item.get("title") or "").strip() or DEFAULT_TITLES[key]
+            blocks[key] = {"key": key, "title": title, "enabled": bool(item.get("enabled", True))}
+    for key, title in DEFAULT_TITLES.items():
+        blocks.setdefault(key, {"key": key, "title": title, "enabled": True})
+    return list(blocks.values())
+
+
+def update_leader_blocks_v1(session: Any, rows: list[dict[str, Any]]) -> tuple[bool, str]:
+    """Grava a ordem (campo order), o título e o estado de cada bloco no menu Home."""
+    menu = session.execute(
+        select(SidebarMenuSetting).where(func.lower(func.trim(SidebarMenuSetting.menu_key)) == "home")
+    ).scalars().first()
+    if menu is None:
+        return False, "Menu não encontrado."
+    try:
+        config = json.loads(menu.menu_config or "{}")
+    except json.JSONDecodeError:
+        return False, "A configuração do menu está inválida."
+    ordered = sorted(rows, key=lambda row: int(row["order"]) if str(row.get("order") or "").isdigit() else 99)
+    config[BLOCKS_CONFIG_KEY] = [
+        {key: block[key] for key in ("key", "title", "enabled")}
+        for block in normalize_leader_blocks_v1({BLOCKS_CONFIG_KEY: ordered})
+    ]
+    menu.menu_config = json.dumps(config, ensure_ascii=False)
+    session.commit()
+    return True, ""
 
 
 # ###################################################################################
@@ -246,13 +286,26 @@ def build_leader_home_v1(
         return None
     today = today or datetime.now(ZoneInfo("Europe/Lisbon")).date()
     visible = set(visible_menu_keys or ())
-    events = []
-    if "agenda" in visible:
-        # history_map já vem filtrado pela Condição do perfil.
-        events = _events((history_map or {}).get("agenda") or [], team["departments"], today)
-    blocks = [
-        {"key": "pendencias", "rows": _pending(session, entity_id, user_id, team, sidebar_menu_settings, visible)},
-        {"key": "a_seguir", "absences": _absences(session, entity_id, team, sidebar_menu_settings, today), "events": events},
-        {"key": "equipa", **_team_block(team)},
-    ]
-    return {"departments": team["departments"], "blocks": blocks}
+    home_config = next(
+        (item.get("menu_config") for item in sidebar_menu_settings
+         if str(item.get("key") or "").strip().lower() == "home"),
+        None,
+    )
+    blocks = []
+    for block in normalize_leader_blocks_v1(home_config):
+        if not block["enabled"]:
+            continue
+        key = block["key"]
+        if key == "pendencias":
+            data = {"rows": _pending(session, entity_id, user_id, team, sidebar_menu_settings, visible)}
+        elif key == "equipa":
+            data = _team_block(team)
+        else:
+            # history_map já vem filtrado pela Condição do perfil.
+            records = (history_map or {}).get("agenda") or [] if "agenda" in visible else []
+            data = {
+                "absences": _absences(session, entity_id, team, sidebar_menu_settings, today),
+                "events": _events(records, team["departments"], today),
+            }
+        blocks.append({"key": key, "title": block["title"], **data})
+    return {"departments": team["departments"], "blocks": blocks} if blocks else None

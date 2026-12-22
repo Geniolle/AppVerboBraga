@@ -15,4 +15,6 @@ Aparecem antes dos cards de pendências e do resumo do sistema.
 | `a_seguir` | 14 dias: ausências dos liderados (em curso incluídas, só nome e período; datas = dois primeiros campos de data do processo Ausências) e, para quem vê a Agenda, reuniões dos departamentos liderados e eventos sem departamento-alvo (máximo 5) |
 | `equipa` | número de liderados e quem não preencheu a disponibilidade mensal nos departamentos liderados |
 
+**Configuração:** Definições > Menu > Home > Geral > Blocos do líder (mostrar, título, ordem), gravada em `menu_config.leader_blocks`. Permissão: Editar em Sessões.
+
 Um bloco sem dados continua visível com uma frase curta. Código: `appgenesis/services/leader_home.py`; markup: `templates/partials/home_leader_blocks_v1.html`.
