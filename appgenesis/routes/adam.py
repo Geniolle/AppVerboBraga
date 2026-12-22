@@ -23,6 +23,7 @@ class Ask(BaseModel):
     message: str = Field("", max_length=500)
     capability: str | None = Field(None, max_length=80)
     params: dict[str, str] = Field(default_factory=dict, max_length=8)
+    suggested: bool = False
 
 
 class Confirm(BaseModel):
@@ -148,7 +149,7 @@ def adam_ask(request: Request, data: Ask):
     if any(len(k) > 80 or len(v) > 300 for k, v in data.params.items()):
         return JSONResponse({"detail": "Parâmetros demasiado extensos."}, status_code=422)
     return _mutation(request, lambda session, ctx: service.converse(
-        session, ctx, data.message, data.capability, data.params))
+        session, ctx, data.message, data.capability, data.params, data.suggested))
 
 
 @router.post("/confirm")

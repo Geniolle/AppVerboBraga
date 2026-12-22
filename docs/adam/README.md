@@ -38,7 +38,18 @@ A ativação e o histórico são guardados no armazenamento por entidade existen
 - `routes/adam.py` é adaptador HTTP integrado com a sessão, middleware CSRF e guarda de suporte da aplicação.
 - O widget é incluído em `templates/new_user.html`. Recursos visuais, JavaScript e CSS são locais.
 
-O vocabulário de pedidos é limitado ao catálogo. Os textos estáticos da interface integram os recursos de idioma português, inglês, espanhol e francês. Os resultados de diagnóstico e os rótulos funcionais permanecem em português nesta versão. Pedidos desconhecidos ou ambíguos recebem opções. O Adam não executa código, SQL arbitrário, chamadas de endpoints livres nem alterações de infraestrutura.
+O vocabulário de pedidos é limitado ao catálogo. Os textos estáticos da interface integram os recursos de idioma português, inglês, espanhol e francês. Os resultados de diagnóstico e os rótulos funcionais permanecem em português nesta versão. Pedidos ambíguos recebem opções; os desconhecidos recebem sugestões da IA de semelhança ou, sem ela, a lista de ações. O Adam não executa código, SQL arbitrário, chamadas de endpoints livres nem alterações de infraestrutura.
+
+## IA de semelhança (A2)
+
+Quando as regras não entendem uma frase, `similarity.py` compara-a com exemplos de cada capacidade e sugere até três: "Não tenho a certeza. Quis dizer…?". Usa o modelo `multilingual-e5-small` (MIT), incluído na imagem Docker com versão e SHA-256 fixos, e corre no servidor sem acesso à internet.
+
+- **Só sugere.** Não decide nem executa. Escolher uma sugestão reenvia a frase, para aproveitar os nomes, e uma escrita continua a exigir nome completo e confirmação.
+- **Alcance.** Só ordena capacidades permitidas ao utilizador. `names.mask` troca os nomes visíveis para ele pelo tipo ("colaborador", "departamento"); um nome fora do alcance é tratado como um nome que não existe. Os exemplos são iguais para todas as entidades e não têm dados de nenhuma.
+- **Privacidade.** A frase não é guardada nem escrita nos registos.
+- **Falha.** O modelo carrega em segundo plano no arranque. Enquanto não estiver pronto, ou se falhar, o Adam funciona só com regras.
+- **Ligar e desligar.** `ADAM_SIMILARITY_MODEL_DIR` indica a pasta do modelo; vazio desliga. Está ligado só em produção.
+- **Medir.** `python scripts/adam/avaliar_sugestoes.py`, com as frases de `tests/adam/data/frases_a2.json`. Não acrescentar essas frases a `exemplos.json`: deixariam de medir.
 
 ## Segurança e auditoria
 
@@ -48,7 +59,7 @@ Planos e histórico são isolados por ator e entidade. Os planos são de utiliza
 
 ## Instalação e testes
 
-Instalar o código e a aplicação conforme o procedimento normal do AppGenesis. Não há serviço externo ou dependência nova. Não usar o .env remoto para validação: configurar a base descartável e a chave local. Executar `python -m pytest -q tests/adam tests/test_department_memberships_v1.py`, o comando de CI da aplicação e `node --check static/js/adam/adam.js`. A configuração em staging deve usar contas fictícias e as requests de transporte aplicáveis. Os testes HTTP opcionais em tests/adam/test_live_local.py exigem ADAM_LIVE_URL no host e porta locais indicados; as fixtures adicionais exigem ADAM_LIVE_DOCKER_FIXTURES=1 e o PostgreSQL descartável Adam identificado pelos nomes específicos do teste.
+Instalar o código e a aplicação conforme o procedimento normal do AppGenesis. Não há serviço externo. A IA de semelhança usa `onnxruntime`, `tokenizers` e `numpy`. Não usar o .env remoto para validação: configurar a base descartável e a chave local. Executar `python -m pytest -q tests/adam tests/test_department_memberships_v1.py`, o comando de CI da aplicação e `node --check static/js/adam/adam.js`. A configuração em staging deve usar contas fictícias e as requests de transporte aplicáveis. Os testes HTTP opcionais em tests/adam/test_live_local.py exigem ADAM_LIVE_URL no host e porta locais indicados; as fixtures adicionais exigem ADAM_LIVE_DOCKER_FIXTURES=1 e o PostgreSQL descartável Adam identificado pelos nomes específicos do teste.
 
 ## Extensão
 

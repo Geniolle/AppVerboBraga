@@ -9,7 +9,7 @@ from sqlalchemy import select, text
 from appgenesis.models import Entity
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
 from appgenesis.services.request_cache import bypass_request_cache
-from . import dialogue, names
+from . import dialogue, names, similarity
 from .catalog import REGISTRY, interpret, normalize
 from .context import can_administer, can_use, permitted
 from .diagnostics import diagnose, result
@@ -88,6 +88,29 @@ def _ask_choice(ctx, capability, params, field, options):
     return result("Qual destas opções?", state="INCONCLUSIVO", capability=capability.key, options=options, option_field=field)
 
 
+def _with_names(session, ctx, chosen, message, params):
+    """Completa o pedido com os nomes da frase: (parâmetros, resposta). Com resposta, falta escolher."""
+    params, choices = names.fill(session, ctx, chosen, message, params)
+    if choices:
+        return params, _ask_choice(ctx, chosen, params, *next(iter(choices.items())))
+    if ("department" in chosen.optional and not params.get("department")
+            and "departamento" in normalize(message).split()):
+        # O departamento pedido não foi reconhecido: responder pelo total seria outra pergunta.
+        dialogue.put(ctx.entity_id, ctx.user_id, dialogue.DialogueState(chosen.key, params, ["department"]))
+        return params, result("Não reconheci esse departamento. Qual é?", state="INCONCLUSIVO",
+                              capability=chosen.key, fields=["department"])
+    return params, None
+
+
+def _suggest(session, ctx, message, available):
+    """Sugestões da IA de semelhança, só entre as capacidades que o utilizador já pode usar."""
+    if not similarity.ready() or not message.strip():
+        return []
+    by_key = {item["key"]: item for item in available}
+    fields = {field for key in by_key for field in (*REGISTRY[key].inputs, *REGISTRY[key].optional)}
+    return [by_key[key] for key in similarity.suggest(names.mask(session, ctx, message, fields), set(by_key))]
+
+
 def _understand(session, ctx, message, params, current):
     """Frase livre: devolve (capacidade, parâmetros, resposta). Com resposta, a conversa para aí."""
     text_value = message.strip()
@@ -97,16 +120,8 @@ def _understand(session, ctx, message, params, current):
     chosen, options = interpret(message)
     if chosen:
         if permitted(session, ctx, chosen):
-            params, choices = names.fill(session, ctx, chosen, message, params)
-            if choices:
-                return None, params, _ask_choice(ctx, chosen, params, *next(iter(choices.items())))
-            if ("department" in chosen.optional and not params.get("department")
-                    and "departamento" in normalize(message).split()):
-                # O departamento pedido não foi reconhecido: responder pelo total seria outra pergunta.
-                dialogue.put(ctx.entity_id, ctx.user_id, dialogue.DialogueState(chosen.key, params, ["department"]))
-                return None, params, result("Não reconheci esse departamento. Qual é?", state="INCONCLUSIVO",
-                                            capability=chosen.key, fields=["department"])
-            return chosen.key, params, None
+            params, response = _with_names(session, ctx, chosen, message, params)
+            return (None, params, response) if response else (chosen.key, params, None)
         return None, params, result("Sem autorização para esta ação.", state="SEM_PERMISSAO")
     if not options and current and text_value and len(text_value) <= MAX_PARAM_LENGTH:
         field, capability = current.missing[0], REGISTRY[current.capability]
@@ -121,10 +136,15 @@ def _understand(session, ctx, message, params, current):
     keys = {item.key for item in options}
     available = describe(session, ctx)
     suggested = [item for item in available if item["key"] in keys]
+    if not options:
+        similar = _suggest(session, ctx, message, available)
+        if similar:
+            return None, params, result("Não tenho a certeza. Quis dizer…?", state="INCONCLUSIVO",
+                                        capabilities=similar, suggested=True)
     return None, params, result("Escolha uma capacidade disponível.", state="INCONCLUSIVO", capabilities=suggested or available)
 
 
-def converse(session, ctx, message, capability_key, params):
+def converse(session, ctx, message, capability_key, params, suggested=False):
     if not can_use(session, ctx):
         raise HTTPException(403, "Adam indisponível.")
     current = dialogue.get(ctx.entity_id, ctx.user_id)
@@ -137,6 +157,11 @@ def converse(session, ctx, message, capability_key, params):
         raise HTTPException(403, "Capacidade indisponível ou sem autorização.")
     if set(params) - {*capability.inputs, *capability.optional}:
         raise HTTPException(422, "Parâmetros desconhecidos.")
+    if suggested:
+        # Sugestão escolhida: a frase original traz os nomes. Uma escrita continua a pedir confirmação.
+        params, answer = _with_names(session, ctx, capability, message, params)
+        if answer is not None:
+            return answer
     if current and current.capability == capability.key:
         params = {**current.params, **params}
     missing = [field for field in capability.inputs if not params.get(field, "").strip()]

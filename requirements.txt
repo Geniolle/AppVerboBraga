@@ -13,3 +13,6 @@ cryptography>=41.0,<52.0
 phonenumbers>=8.13,<9.0
 pycountry>=23.12,<25.0
 Babel>=2.14,<3.0
+onnxruntime==1.30.0
+tokenizers==0.23.2
+numpy==2.5.3

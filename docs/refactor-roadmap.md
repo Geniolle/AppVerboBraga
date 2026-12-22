@@ -940,3 +940,11 @@ Só configuração, sem código.
 - **Validação como líder (entidade 1001):** 11 capacidades, 3 colaboradores e só o departamento Crianças. Nomes parciais não sugerem ninguém de fora. IDs fora do alcance e pessoa inexistente recebem a mesma resposta.
 - **Validação como administrador:** 44 capacidades; nome ambíguo, continuação da conversa e autorizações de um utilizador respondem.
 - **Lentidão encontrada:** cada pergunta do líder fazia 1743 consultas SQL e demorava cerca de 3,6 s (administrador: cerca de 0,8 s). As permissões eram relidas depois do bloqueio com a memória do pedido desligada. Passam a ser relidas com a memória vazia, mas ligada.
+
+## 2026-12-22 — Adam A2: sugestões por IA de semelhança
+
+- Ramo `feat/adam-a2-sugestoes-ia`. Frases que as regras não entendem recebem até três sugestões de um modelo local (`multilingual-e5-small`, int8), só entre as capacidades permitidas ao utilizador. A IA não decide nem executa. Detalhe em `docs/adam/README.md`.
+- **Deploy do #1003:** `a0464da1`, backup `~/backups/appgenesis-prod-pre-adam-20261222-090219.sql.gz` verificado. Uma pergunta do líder passou de 1743 para 224 consultas e de cerca de 3,6 s para 0,8 a 1,7 s.
+- **Medição no PC**, com 72 frases novas escritas pelo agente: resposta certa entre três sugestões em 55 de 72 como administrador e 20 de 22 como líder. Antes, 4 de 72.
+- **Testes:** suíte do CI sem Selenium 1505 passed, 13 skipped, 0 failed; widget em Chrome, desktop e mobile, 2 passed.
+- **Riscos:** o build descarrega 135 MB do Hugging Face para a imagem. Acerto, tempo e memória no processador ARM do servidor por medir antes de ativar.

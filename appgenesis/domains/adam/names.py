@@ -6,7 +6,7 @@ o nome completo ou o ID; um nome parcial fica como opção para o utilizador esc
 import re
 
 from appgenesis.admin_subprocesses.repositories.functions_repository import active_role_values
-from .catalog import STOP_TOKENS, WRITE_VERBS, _canonical, normalize
+from .catalog import CAPABILITIES, STOP_TOKENS, WRITE_VERBS, _canonical, normalize
 
 # O utilizador vem no fim: os nomes de departamentos e menus já saíram da frase.
 FIELD_ORDER = ("department", "menu", "function", "profile", "role", "topic", "user")
@@ -145,3 +145,33 @@ def answer(session, ctx, capability, field, message):
     if options:
         return None, options
     return (None, []) if asks or long else (message, [])
+
+
+# Nome trocado pelo seu tipo, com as palavras usadas nos exemplos da IA de semelhança.
+KINDS = {"department": "departamento", "menu": "menu", "function": "funcao", "profile": "perfil", "user": "colaborador"}
+
+
+def mask(session, ctx, message, fields):
+    """Frase sem nomes: "Tira o Pedro do Louvor" passa a "tira o colaborador do departamento".
+
+    Só reconhece nomes do alcance do utilizador, nos campos das suas capacidades. Um nome de fora
+    fica como está, tal como um nome que não existe.
+    """
+    words = normalize(_ID.sub(" colaborador ", message)).split()
+    vocabulary = STOP_TOKENS | GENERIC | {
+        token for item in CAPABILITIES for phrase in item.phrases for token in normalize(phrase).split()}
+    names = []
+    for field, kind in KINDS.items():
+        if field not in fields:
+            continue
+        for _, _, name in _options(session, ctx, field, False):
+            tokens = normalize(name).split()
+            if tokens and not set(tokens) <= vocabulary:
+                names.append((tokens, kind))
+                if len(tokens) > 1 and len(tokens[0]) >= 3 and tokens[0] not in vocabulary:
+                    names.append((tokens[:1], kind))
+    for tokens, kind in sorted(names, key=lambda item: -len(item[0])):
+        while (start := _find(words, tokens)) is not None or (
+                len(tokens) == 1 and (start := _find([_singular(word) for word in words], [_singular(tokens[0])])) is not None):
+            words[start:start + len(tokens)] = [kind]
+    return " ".join(word for i, word in enumerate(words) if not i or word != words[i - 1] or word not in KINDS.values())

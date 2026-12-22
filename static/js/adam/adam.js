@@ -17,6 +17,7 @@
   const statusLabel = root.querySelector(".adam-status");
   let session = null;
   let activeCapability = "";
+  let lastQuestion = "";
   let activeFields = null;
   let conversationDepartment = "";
   let activeUserTurn = null;
@@ -328,8 +329,16 @@
     options.className = "adam-options";
     turn.append(options);
     const available = response.capabilities || [];
-    for (const cap of available.slice(0, 6)) options.append(button(cap.label, () => selectCapability(cap)));
-    if (available.length > 6) options.append(button(txt("browse_actions", "Ver ações disponíveis"), showPicker));
+    const question = lastQuestion;
+    for (const cap of available.slice(0, 6)) options.append(button(cap.label, () => {
+      if (!response.suggested) {selectCapability(cap); return;}
+      // Sugestão escolhida: reenvia a frase, que já traz os nomes.
+      if (pending || busy) return;
+      options.remove();
+      add(cap.label, "user");
+      perform(async () => display(await api("ask", {message: question, capability: cap.key, params: {}, suggested: true})));
+    }));
+    if (available.length > 6 || response.suggested) options.append(button(txt("browse_actions", "Ver ações disponíveis"), showPicker));
     if (response.fields && response.capability) {
       const cap = session.capabilities.find(item => item.key === response.capability);
       if (cap) {
@@ -409,6 +418,7 @@
       message.value = "";
       activeCapability = "";
       activeFields = null;
+      lastQuestion = text;
       display(await api("ask", {message:text, capability, params}));
     });
   });
