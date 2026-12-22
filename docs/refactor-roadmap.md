@@ -965,3 +965,19 @@ Só configuração, sem código.
 - **Deploy da A2 (#1004):** `77fc4737`, backup `~/backups/appgenesis-prod-pre-adam-20261222-094101.sql.gz` (`gzip -t` OK). No servidor, ação certa entre três sugestões em 54 de 72 como administrador, mediana de 11 ms e cerca de 520 MB de memória.
 - **A4, teste isolado no servidor:** em 72 frases, Qwen3 0.6B acertou 28 (1,5 s) e Qwen2.5 1.5B acertou 35 (5,7 s), contra 33 da IA de semelhança. Não ligados ao Adam. Ficheiros de teste apagados.
 - Sem migration nem alteração de configuração.
+
+## 2026-12-22 — Adam A3: deploy, medição no servidor e validação do líder
+
+- **Deploy da A3 (#1009):** `5f678cfe`, ativo desde as 18:11 UTC. Backup `~/backups/appgenesis-prod-pre-5f678cfe-20261222-175957.sql.gz` (`gzip -t` OK, 40 tabelas no dump e 40 na BD). `web` healthy, `/health` 200, `/login` 200, 0 erros nos logs, também depois da validação. Imagem anterior guardada como `app-web:rollback-1477e581-20261222-181144`.
+- **Build:** feito a partir do commit (`git archive`) com uma tag própria, medido antes de ativar. Só depois passou a `app-web:latest`.
+- **Medição no servidor**, ação certa entre três sugestões, com as mesmas 72 frases: administrador 54 de 72 (igual à imagem anterior); líder 19 de 22 (antes 20 de 22). À primeira, sem mudança: 33 de 72 e 12 de 22. Mediana de 10 a 11 ms e cerca de 517 MB de memória.
+- **Frase perdida pelo líder:** "Que separadores tem a área de Definições?". `process.guide` ocupou o terceiro lugar, que era de `session.list`.
+- **Validação como líder em produção**, só consultas:
+  - "Como faço para lançar um reporte?": explica o Reporte Infantil, com abas, campos e condições. Diz para preencher os campos, mas indica-os como Só leitura. O formulário confirma: o líder tem o botão «+» e os campos obrigatórios bloqueados.
+  - "Como funciona a Agenda?": "Não pode criar registos em Agenda. Pode exibir."
+  - "Como funciona o Reporte Financeiro?" (menu sem acesso): não revela nada desse menu, mas responde com o Reporte Infantil sem avisar da troca. Repetido numa conversa nova, com o mesmo resultado.
+  - "Como funciona o menu Músicas?" (menu sem acesso): não revela nada; pede o Assunto.
+- **Por corrigir:** numa consulta, um nome parcial com uma só correspondência é aceite sem aviso (`_partial` e `_resolve` em `appgenesis/domains/adam/names.py`); `process.guide` não deve mandar preencher campos quando todos são Só leitura.
+- **Por decidir:** se o líder deve lançar reportes. Se sim, libertar os campos no perfil; se não, retirar a ação Criar.
+- **Não feito:** a A3 não passou por staging antes da produção.
+- Sem migration nem alteração de configuração ou de dados.
