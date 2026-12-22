@@ -46,3 +46,7 @@ flowchart TD
 ```
 
 A resolução de funções e autorizações utiliza o motor atual do AppGenesis. O grafo descreve relações funcionais e não constitui uma fonte paralela de permissões.
+
+## Pendente
+
+- Blocos do líder no Home (`docs/specs/home-lider-v1.md`): o Adam ainda não explica nem configura estes blocos. Por decidir e implementar numa etapa do Adam.

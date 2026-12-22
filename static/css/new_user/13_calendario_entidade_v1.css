@@ -180,7 +180,8 @@
 }
 
 /* O min-height dos inputs do editor de menu nao pode esticar o interruptor. */
-#settings-menu-edit-card .config-item-row-v1 .profile-custom-flag-control input[type="checkbox"] {
+#settings-menu-edit-card .config-item-row-v1 .profile-custom-flag-control input[type="checkbox"],
+#settings-menu-edit-card .entity-calendar-toggle-field-v1 .profile-custom-flag-control input[type="checkbox"] {
   min-height: 22px;
 }
 

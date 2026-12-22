@@ -948,3 +948,10 @@ Só configuração, sem código.
 - **Medição no PC**, com 72 frases novas escritas pelo agente: resposta certa entre três sugestões em 55 de 72 como administrador e 20 de 22 como líder. Antes, 4 de 72.
 - **Testes:** suíte do CI sem Selenium 1505 passed, 13 skipped, 0 failed; widget em Chrome, desktop e mobile, 2 passed.
 - **Riscos:** o build descarrega 135 MB do Hugging Face para a imagem. Acerto, tempo e memória no processador ARM do servidor por medir antes de ativar.
+
+## 2026-12-22 — Home do líder de departamento (PRs #1005, #1006, #1007 e etapa 4)
+
+- **Etapas:** "A minha equipa", "A seguir" (ausências e Agenda, 14 dias), "Para resolver" (pendências dos liderados) e configuração dos blocos em Definições > Menu > Home > Geral. Spec: `docs/specs/home-lider-v1.md`.
+- **Exposição nova:** o líder vê nome e período das ausências dos liderados.
+- **Validação:** suíte CI local; aplicação real com Postgres descartável (Home com os blocos, gravar ordem e ocultar bloco). Sem migration.
+- **Por fazer:** staging com um líder de teste, merge, produção, integração com o Adam. Por confirmar com dados reais: as datas de Ausências são os dois primeiros campos de data do processo.

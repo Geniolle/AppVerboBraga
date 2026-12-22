@@ -1736,8 +1736,8 @@
                   <label for="leader-order-{{ block.key }}">Ordem</label>
                   <input id="leader-order-{{ block.key }}" name="block_order" type="number" min="1" max="9" value="{{ loop.index }}">
                 </div>
-                <div class="field">
-                  <label><input type="checkbox" name="block_enabled" value="{{ block.key }}" {% if block.enabled %}checked{% endif %}> Mostrar</label>
+                <div class="field entity-calendar-toggle-field-v1">
+                  <label class="profile-custom-flag-control"><input type="checkbox" name="block_enabled" value="{{ block.key }}" {% if block.enabled %}checked{% endif %}> <span>Mostrar</span></label>
                 </div>
               </div>
               {% endfor %}
