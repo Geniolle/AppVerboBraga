@@ -121,6 +121,10 @@ def _user(session, ctx, query):
                EntityMember.deleted_at.is_(None), MemberEntity.status == "active",
                User.system_type == "default")
     )
+    # Alcance dentro da consulta: quem está fora dele não aparece em sugestões nem se distingue de quem não existe.
+    allowed = diagnosis_member_ids(session, ctx)
+    if allowed is not None:
+        stmt = stmt.where(EntityMember.id.in_(allowed))
     local_id = re.search(r"#([0-9]+)\)?$", query.strip())
     if local_id:
         stmt = stmt.where(EntityUser.id == int(local_id.group(1)))
@@ -234,7 +238,8 @@ def diagnose(session, ctx, key, params):
         visible = resolve_visible_menu_keys_v1(session,user,email,ctx.entity_id) & ctx.visible
         effective = effective_functions_v1(session, functions(session,ctx), entity_id=ctx.entity_id,
                                             user_id=user, user_system_type=system_type)
-        actions = resolve_menu_actions_map_v1(session, entity_id=ctx.entity_id, user_id=user, user_system_type=system_type)
+        actions = resolve_menu_actions_map_v1(session, entity_id=ctx.entity_id, user_id=user,
+                                              user_system_type=system_type, menu_keys=visible)
         labels = {row["key"]:row["label"] for row in menu_rows(session,ctx)}
         evidence.extend([{"effective_functions":[r["label"] for r in effective]},
                          {"menus":[{"menu":labels.get(k,k), "actions":sorted(actions.get(k,[]))} for k in sorted(visible)]}])
