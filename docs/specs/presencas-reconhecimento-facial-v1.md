@@ -87,7 +87,7 @@ O admin desliga para quem não faz sentido acompanhar (ex.: mora longe).
 - Reconhecimento: conta presença após **3 frames seguidos** com match acima do limiar
   (limiar configurável no agente, padrão 0.363). Uma presença por membro por ocorrência.
 - Qualidade mínima da captura (antes de qualquer match): lado do rosto ≥ 80 px no frame e
-  nitidez (variância do Laplaciano do recorte) ≥ 30. Abaixo disso a face é descartada.
+  nitidez (variância do Laplaciano do recorte) ≥ 60. Abaixo disso a face é descartada.
   Valores provisórios: afinar no teste real.
 - Desconhecido: agrupa capturas da mesma pessoa na ocorrência e envia **um** rosto em aberto
   (melhor recorte + embedding). Nada guardado localmente após envio.

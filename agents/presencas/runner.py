@@ -33,7 +33,7 @@ DRAIN_RETRY = timedelta(seconds=30)
 DRAIN_BATCH = 50
 CROP_SIDE = 256  # mantém o recorte bem abaixo do limite de 200 KB do servidor
 MIN_FACE_PX = 80  # lado mínimo do rosto no frame: abaixo disto a embedding não é confiável
-MIN_SHARPNESS = 30.0  # variância do Laplaciano do recorte: abaixo disto a imagem está desfocada
+MIN_SHARPNESS = 60.0  # variância do Laplaciano do recorte: abaixo disto a imagem está desfocada
 
 
 def _crop_array(frame: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray | None:
