@@ -14,19 +14,24 @@ class Capability:
     inputs: tuple[str, ...] = ()
     writes: bool = False
     version: int = 1
+    # Aproveitados se estiverem na frase; nunca pedidos ao utilizador.
+    optional: tuple[str, ...] = ()
 
 
 CAPABILITIES = (
     Capability("knowledge.explain", "Consultar ajuda funcional", ("ajuda", "como funciona", "consultar ajuda"), "", inputs=("topic",)),
     Capability("department.list", "Listar departamentos", ("listar departamentos", "quais departamentos"), "sessoes"),
     Capability("department.diagnose", "Exibir departamento", ("exibir departamento", "mostrar departamento", "dados do departamento", "diagnosticar departamento", "departamento nao aparece", "verificar departamento"), "sessoes", inputs=("department",)),
-    Capability("department.memberships", "Exibir vínculos do departamento", ("exibir vinculo", "exibir vinculos", "exibir vinculos departamento", "mostrar vinculos", "vinculos do departamento", "quem esta no departamento", "membros do departamento"), "sessoes", inputs=("department",)),
+    Capability("department.memberships", "Exibir vínculos do departamento", ("exibir vinculo", "exibir vinculos", "exibir vinculos departamento", "mostrar vinculos", "vinculos do departamento", "quem esta no departamento", "membros do departamento", "pessoas do departamento", "colaboradores do departamento"), "sessoes", inputs=("department",)),
+    Capability("department.leader", "Consultar líder do departamento", ("quem lidera", "quem lider", "qual lider"), "", inputs=("department",)),
+    Capability("team.list", "Consultar a minha equipa", ("pessoas da minha equipa", "quem faz parte da minha equipa", "listar a minha equipa", "mostrar a minha equipa", "exibir a minha equipa", "meus liderados"), ""),
+    Capability("collaborator.count", "Contar colaboradores", ("quantos colaboradores", "quantas pessoas", "numero de colaboradores", "quantos colaboradores tem o departamento", "quantas pessoas tem o departamento"), "", optional=("department",)),
     Capability("role.list", "Listar cargos", ("listar cargos", "cargo nao esta disponivel", "quais cargos"), "sessoes"),
     Capability("role.diagnose", "Diagnosticar cargo", ("diagnosticar cargo", "verificar cargo", "mostrar cargo", "exibir cargo", "nao consigo selecionar um cargo", "cargo nao aparece"), "sessoes", inputs=("role",)),
     Capability("user.diagnose", "Diagnosticar colaborador", ("diagnosticar colaborador", "verificar utilizador", "mostrar colaborador", "exibir colaborador", "colaborador nao aparece", "nao aparece nas escalas"), "administrativo", inputs=("user",)),
-    Capability("authorization.list", "Consultar autorizações do utilizador", ("que autorizacoes", "quais autorizacoes", "listar autorizacoes", "mostrar autorizacoes", "autorizacoes deste utilizador"), "administrativo", inputs=("user",)),
-    Capability("authorization.diagnose", "Diagnosticar acesso", ("diagnosticar acesso", "nao consegue ver", "nao consigo ver", "porque nao consigo ver", "nao aparece o menu", "verificar acesso", "nao consegue eliminar", "nao consegue alterar", "nao consegue editar", "nao consegue criar", "porque nao consegue", "por que nao consegue", "nao pode eliminar", "nao pode alterar"), "", inputs=("user", "menu")),
-    Capability("menu.list", "Listar menus disponíveis", ("listar menus", "quais menus"), ""),
+    Capability("authorization.list", "Consultar autorizações do utilizador", ("que autorizacoes", "quais autorizacoes", "listar autorizacoes", "mostrar autorizacoes", "autorizacoes deste utilizador", "que permissoes", "quais permissoes", "listar permissoes", "mostrar permissoes", "que funcoes tem"), "administrativo", inputs=("user",)),
+    Capability("authorization.diagnose", "Diagnosticar acesso", ("diagnosticar acesso", "nao consegue ver", "nao aparece o menu", "verificar acesso", "nao consegue eliminar", "nao consegue alterar", "nao consegue editar", "nao consegue criar", "porque nao consegue", "por que nao consegue", "nao pode eliminar", "nao pode alterar"), "", inputs=("user", "menu")),
+    Capability("menu.list", "Listar menus disponíveis", ("listar menus", "quais menus", "mostrar menus", "que menus"), ""),
     Capability("session.list", "Listar sessões disponíveis", ("listar sessoes", "quais sessoes", "minhas sessoes", "ver sessoes", "mostrar sessoes"), ""),
     Capability("module.diagnose", "Diagnosticar módulo", ("diagnosticar modulo", "modulo indisponivel", "verificar modulo"), "administrativo", inputs=("module",)),
     Capability("menu.create", "Criar menu de âmbito Owner", ("criar menu", "criar pasta", "novo menu"), "sessoes", "criar", ("name",), True),
@@ -35,8 +40,8 @@ CAPABILITIES = (
     Capability("list.create_manual", "Criar lista manual", ("criar lista manual", "nova lista manual"), "sessoes", "editar", ("menu", "name", "value"), True),
     Capability("list.add_option", "Adicionar opção a lista manual", ("adicionar opcao a lista", "acrescentar opcao a lista"), "sessoes", "editar", ("menu", "list", "value"), True),
     Capability("list.diagnose", "Verificar opção de lista", ("diagnosticar lista", "verificar opcao de lista", "opcao nao aparece"), "sessoes", inputs=("menu","field","value")),
-    Capability("menu.check_visibility", "Verificar o meu menu", ("verificar menu", "meu menu", "nao vejo o menu"), "", inputs=("menu",)),
-    Capability("function.list", "Listar funções", ("listar funcoes", "quais funcoes", "mostrar funcoes", "exibir funcoes"), "administrativo"),
+    Capability("menu.check_visibility", "Verificar o meu menu", ("verificar menu", "meu menu", "nao vejo o menu", "nao consigo ver", "nao consigo criar", "nao consigo editar", "nao consigo alterar", "nao consigo eliminar", "nao consigo apagar", "nao consigo abrir", "posso fazer"), "", inputs=("menu",)),
+    Capability("function.list", "Listar funções", ("listar funcoes", "quais funcoes", "mostrar funcoes", "exibir funcoes", "funcoes existem"), "administrativo"),
     Capability("field.diagnose_record", "Diagnosticar campo num registo", ("diagnosticar campo num registo", "verificar campo no registo", "diagnosticar campo registo", "verificar campo registo"), "", inputs=("menu", "record", "field")),
     Capability("field.diagnose", "Diagnosticar campo", ("diagnosticar campo", "verificar campo", "porque nao aparece este campo"), "sessoes", inputs=("menu", "field")),
     Capability("process.diagnose", "Consultar processo", ("diagnosticar processo", "verificar processo", "campos do processo"), "sessoes", inputs=("menu",)),
@@ -53,8 +58,8 @@ CAPABILITIES = (
     Capability("department.create", "Criar departamento", ("criar departamento", "criar um departamento", "novo departamento"), "sessoes", "criar", ("name", "description"), True),
     Capability("department.delete", "Eliminar departamento", ("eliminar departamento", "apagar departamento", "remover departamento"), "sessoes", "eliminar", ("department",), True),
     Capability("user.create", "Criar utilizador pendente", ("criar utilizador", "criar colaborador", "novo utilizador"), "administrativo", "criar", ("name", "email", "phone"), True),
-    Capability("user.remove_department", "Retirar vínculo departamental", ("retirar vinculo", "remover vinculo departamental"), "membresia", "editar", ("user","department","role"), True),
-    Capability("user.assign_department", "Víncular colaborador a departamento", ("vincular departamento", "associar colaborador a departamento", "associar departamento", "atribuir departamento", "vincular colaborador"), "membresia", "editar", ("user", "department", "role"), True),
+    Capability("user.remove_department", "Retirar vínculo departamental", ("retirar vinculo", "remover vinculo departamental", "retirar do departamento"), "membresia", "editar", ("user","department","role"), True),
+    Capability("user.assign_department", "Víncular colaborador a departamento", ("vincular departamento", "associar colaborador a departamento", "associar departamento", "atribuir departamento", "vincular colaborador", "adicionar ao departamento", "acrescentar ao departamento"), "membresia", "editar", ("user", "department", "role"), True),
     Capability("function.set_status", "Alterar estado da função", ("alterar estado da funcao", "ativar funcao", "inativar funcao"), "administrativo", "editar", ("function","status"), True),
     Capability("function.clear_binding", "Retirar associação automática da função", ("retirar associacao automatica", "remover regra de vinculo da funcao"), "administrativo", "editar", ("function",), True),
     Capability("function.bind_department_role", "Associar função a departamento e cargo", ("associar funcao a departamento", "funcao por departamento", "funcao automatica"), "administrativo", "editar", ("function","department","role"), True),
@@ -91,6 +96,9 @@ VERB_FORMS = {
     "remova": "remover", "retire": "retirar", "atribua": "atribuir",
     "adicione": "adicionar", "acrescente": "acrescentar", "associe": "associar",
     "selecione": "selecionar", "escolha": "escolher", "exiba": "exibir", "atualize": "atualizar",
+    "adiciona": "adicionar", "acrescenta": "acrescentar", "associa": "associar", "atribui": "atribuir",
+    "remove": "remover", "retira": "retirar", "tira": "retirar", "tire": "retirar", "tirar": "retirar",
+    "apaga": "apagar", "desativar": "inativar", "desative": "inativar", "desativa": "inativar",
 }
 
 

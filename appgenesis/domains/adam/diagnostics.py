@@ -15,7 +15,9 @@ from appgenesis.models.entity_scoped import EntityDepartmentMembership
 from appgenesis.services.department_memberships import led_department_ids, list_member_departments
 from appgenesis.services.page import resolve_visible_menu_keys_v1
 from appgenesis.menu_settings import get_sidebar_menu_settings
+from appgenesis.services.request_cache import memo
 from .catalog import normalize
+from .context import allows
 from .knowledge import explain
 
 
@@ -74,18 +76,71 @@ def _menu(session, ctx, query):
     return (exact[0], None) if exact else _pick(rows, query, option_field="menu")
 
 
-def _actor_member_id(session, ctx):
+@memo("adam_actor_member_id")
+def _actor_member_id_v1(session, entity_id, user_id):
     return session.scalar(
         select(EntityMember.id).join(User, User.member_id == EntityMember.legacy_member_id)
-        .where(User.id == ctx.user_id, EntityMember.entity_id == ctx.entity_id).limit(1)
+        .where(User.id == user_id, EntityMember.entity_id == entity_id).limit(1)
     )
+
+
+def _actor_member_id(session, ctx):
+    return _actor_member_id_v1(session, ctx.entity_id, ctx.user_id)
+
+
+@memo("adam_led_department_ids")
+def _led_ids_v1(session, entity_id, entity_member_id):
+    return led_department_ids(session, entity_id=entity_id, entity_member_id=entity_member_id)
+
+
+def led_ids(session, ctx):
+    """Departamentos que o utilizador lidera na entidade ativa."""
+    return _led_ids_v1(session, ctx.entity_id, _actor_member_id(session, ctx))
+
+
+def team_departments(session, ctx):
+    """Departamentos cujas pessoas o utilizador pode ver: todos (administrador) ou os que lidera."""
+    rows = departments(session, ctx)
+    if ctx.admin:
+        return rows
+    led = led_ids(session, ctx)
+    return [row for row in rows if int(row["key"]) in led]
+
+
+def visible_departments(session, ctx):
+    """Nomes de departamentos: todos para quem vê as Definições; os restantes só veem os que lideram."""
+    if ctx.admin or allows(session, ctx, "sessoes", "exibir"):
+        return departments(session, ctx)
+    return team_departments(session, ctx)
+
+
+def collaborators(session, ctx):
+    """(ID local, nome, pessoa) dos colaboradores ao alcance do utilizador."""
+    rows = session.execute(
+        select(EntityUser.id, EntityMember.full_name, EntityMember.id)
+        .select_from(EntityUser)
+        .join(EntityMember, (EntityMember.entity_id == EntityUser.entity_id) &
+              (EntityMember.id == EntityUser.member_id))
+        .join(User, User.member_id == EntityMember.legacy_member_id)
+        .join(MemberEntity, (MemberEntity.member_id == User.member_id) &
+              (MemberEntity.entity_id == EntityUser.entity_id))
+        .where(EntityUser.entity_id == ctx.entity_id,
+               EntityMember.deleted_at.is_(None),
+               EntityMember.is_collaborator.is_(True),
+               MemberEntity.status == "active",
+               User.system_type == "default")
+        .order_by(EntityMember.full_name, EntityUser.id)
+    ).all()
+    allowed = diagnosis_member_ids(session, ctx)
+    return [(local_id, name, member_id) for local_id, name, member_id in rows
+            if str(name or "").strip() and (allowed is None or member_id in allowed)]
 
 
 def diagnosis_member_ids(session, ctx):
     """Pessoas que o ator pode diagnosticar: None = todas (admin de entidade); senão, só das equipas que lidera."""
     if ctx.admin:
         return None
-    led = led_department_ids(session, entity_id=ctx.entity_id, entity_member_id=_actor_member_id(session, ctx))
+    led = led_ids(session, ctx)
     if not led:
         return set()
     rows = session.scalars(select(EntityDepartmentMembership.entity_member_id).where(
@@ -166,25 +221,9 @@ def diagnose(session, ctx, key, params):
     if key == "department.list":
         rows = departments(session, ctx)
         return result(f"{len(rows)} departamentos encontrados.", [{"department": r["label"], "status": r["status"]} for r in rows])
-    if key == "department.memberships":
-        from appgenesis.models.entity_scoped import EntityDepartmentMembership
-        row, error = _pick(departments(session, ctx), params["department"], option_field="department")
-        if error:
-            return error
-        links = session.execute(
-            select(EntityMember.full_name, EntityDepartmentMembership.role_name)
-            .join(EntityMember, (EntityMember.entity_id == EntityDepartmentMembership.entity_id)
-                  & (EntityMember.id == EntityDepartmentMembership.entity_member_id))
-            .where(EntityDepartmentMembership.entity_id == ctx.entity_id,
-                   EntityDepartmentMembership.department_id == int(row["key"]),
-                   EntityDepartmentMembership.is_active.is_(True),
-                   EntityMember.deleted_at.is_(None))
-            .order_by(EntityMember.full_name, EntityDepartmentMembership.role_name)
-        ).all()
-        if not links:
-            return result("Sem vínculos ativos neste departamento.", [], "VALIDADO")
-        return result("Vínculos ativos do departamento.",
-                      [{"member": str(name), "role": str(role)} for name, role in links], "VALIDADO")
+    if key in {"team.list", "department.leader", "department.memberships", "collaborator.count"}:
+        from .teams import inspect_team
+        return inspect_team(session, ctx, key, params)
     if key == "department.diagnose":
         row, error = _pick(departments(session, ctx), params["department"], option_field="department")
         if error:
@@ -213,8 +252,7 @@ def diagnose(session, ctx, key, params):
     if key in {"authorization.diagnose", "authorization.list", "user.diagnose"}:
         # Admin: qualquer utilizador. Líder: só diagnóstico de acesso de pessoas dos seus departamentos.
         full_scope = bool(ctx.admin)
-        actor_led = set() if full_scope else led_department_ids(
-            session, entity_id=ctx.entity_id, entity_member_id=_actor_member_id(session, ctx))
+        actor_led = set() if full_scope else led_ids(session, ctx)
         if not full_scope and (key != "authorization.diagnose" or not actor_led):
             return result("A consulta de outros utilizadores exige o escopo administrativo completo.", state="SEM_PERMISSAO")
         row, error = _user(session, ctx, params["user"])
@@ -245,6 +283,8 @@ def diagnose(session, ctx, key, params):
                          {"menus":[{"menu":labels.get(k,k), "actions":sorted(actions.get(k,[]))} for k in sorted(visible)]}])
         return result("Autorizações do utilizador dentro dos menus disponíveis ao ator.", evidence)
     menu, error = _menu(session, ctx, params["menu"])
+    if error and key == "menu.check_visibility" and not error["options"]:
+        return result("Não tem acesso a esse menu, ou ele não existe. Peça a um administrador da entidade.", state="SEM_PERMISSAO")
     if error:
         return error
     if key == "authorization.diagnose":
@@ -308,5 +348,9 @@ def diagnose(session, ctx, key, params):
     actions = [action for action in ("exibir", "criar", "editar", "eliminar")
                if can_act_on_menu_v1(
                    session, user_id=ctx.user_id, entity_id=ctx.entity_id, menu_key=menu["key"], action=action)]
-    return result("Menu disponível no seu contexto.", [{"menu": menu["label"], "actions": actions,
+    denied = [action for action in ("exibir", "criar", "editar", "eliminar") if action not in actions]
+    message = f"Em {menu['label']} pode {', '.join(actions)}." if actions else f"Não tem ações em {menu['label']}."
+    if actions and denied:
+        message += f" Não pode {', '.join(denied)}."
+    return result(message, [{"menu": menu["label"], "actions": actions,
                     "hidden_tabs": len(hidden)}])

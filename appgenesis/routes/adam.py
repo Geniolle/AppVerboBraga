@@ -4,16 +4,14 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.services.request_cache import bypass_request_cache, clear_request_cache, request_cache
-from appgenesis.models import EntityMember, EntityUser, MemberEntity, User
 from appgenesis.services.i18n import load_translations, resolve_request_language
 from appgenesis.domains.adam.context import load_context
 from appgenesis.domains.adam import service
 from appgenesis.admin_subprocesses.repositories.functions_repository import active_role_values
-from appgenesis.domains.adam.diagnostics import departments, diagnosis_member_ids
+from appgenesis.domains.adam.diagnostics import collaborators, visible_departments
 from appgenesis.services.department_memberships import list_member_departments
 
 router = APIRouter(prefix="/api/adam", tags=["adam"])
@@ -100,7 +98,7 @@ def adam_departments(request: Request, include_inactive: bool = False, only_inac
             "department" in capability.get("fields", []) for capability in current["capabilities"]
         ):
             raise HTTPException(403, "Lista de departamentos indisponível.")
-        rows = departments(session, ctx)
+        rows = visible_departments(session, ctx)
         names = sorted({str(row["label"]).strip() for row in rows
                         if (include_inactive or row.get("status") == "ativo" or only_inactive)
                         and (not only_inactive or row.get("status") != "ativo")
@@ -131,36 +129,18 @@ def adam_collaborators(request: Request, department: str | None = None, scope: s
             "user" in capability.get("fields", []) for capability in current["capabilities"]
         ):
             raise HTTPException(403, "Lista de colaboradores indisponível.")
-        rows = session.execute(
-            select(EntityUser.id, EntityMember.full_name, EntityMember.id)
-            .select_from(EntityUser)
-            .join(EntityMember, (EntityMember.entity_id == EntityUser.entity_id) &
-                  (EntityMember.id == EntityUser.member_id))
-            .join(User, User.member_id == EntityMember.legacy_member_id)
-            .join(MemberEntity, (MemberEntity.member_id == User.member_id) &
-                  (MemberEntity.entity_id == EntityUser.entity_id))
-            .where(EntityUser.entity_id == ctx.entity_id,
-                   EntityMember.deleted_at.is_(None),
-                   EntityMember.is_collaborator.is_(True),
-                   MemberEntity.status == "active",
-                   User.system_type == "default")
-            .order_by(EntityMember.full_name, EntityUser.id)
-        ).all()
         wanted = str(department or "").strip().casefold()
-        # Âmbito sempre aplicado: admin = todos (None); líder = só as equipas que lidera. Sem parâmetro que o contorne.
-        allowed = diagnosis_member_ids(session, ctx)
-        collaborators = [
+        # Âmbito sempre aplicado em collaborators(): admin = todos; líder = só as equipas que lidera.
+        people = [
             {"id": str(local_id), "label": f"{name.strip()} (#{local_id})"}
-            for local_id, name, member_id in rows
-            if str(name or "").strip()
-            and (allowed is None or member_id in allowed)
-            and (not wanted or any(
+            for local_id, name, member_id in collaborators(session, ctx)
+            if (not wanted or any(
                 str(dept or "").strip().casefold() == wanted
                 for dept, _ in list_member_departments(
                     session, entity_id=ctx.entity_id, entity_member_id=member_id)
             ))
         ]
-        return _response({"collaborators": collaborators})
+        return _response({"collaborators": people})
 
 
 @router.post("/ask")

@@ -125,7 +125,7 @@
   },
   {
     "frase": "Porque é que não consigo ver o menu?",
-    "capacidade": "authorization.diagnose"
+    "capacidade": "menu.check_visibility"
   },
   {
     "frase": "Liste os menus",

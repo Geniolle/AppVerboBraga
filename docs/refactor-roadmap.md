@@ -923,3 +923,12 @@ Só configuração, sem código.
 - Na 1001, departamentos ativos de 4 para 5 e registos da Agenda de 3 para 6. Foram criadas três reuniões de teste identificadas e uma configuração individual desativada. Pré-visualização pelo servidor confirmou os três itens. O envio semanal exige ativação e destino independentes. Temporizador desligado.
 - Validação da configuração em ambiente isolado, com as duas entidades, sem dados de reuniões nem credenciais. PR #1002. Suíte no servidor com 1471 aprovados e 12 ignorados. O primeiro CI detetou uma importação de scripts indisponível na instalação editável. A regra de horário passou para o serviço da Agenda. A entrega depende do CI, da aprovação de merge e da validação no browser em produção. A confirmação de entrega individual depende de credenciais, modelo e destino.
 - Reversão antes de edições posteriores: repor a versão anterior e restaurar apenas a configuração afetada da 1001 a partir do backup. Conservar agendamentos e alterações administrativas posteriores.
+
+## 2026-12-22 — Adam: frase livre, nomes e consultas de equipa (E4 e A1)
+
+- **Já em produção** (`f9db3959`): motivos de recusa na rota de editar (#992), catálogo com formas de tratamento (#994), interpretação com opções (#996), estado da conversa em memória durante 10 minutos (#998) e ligação ao chat (#999). Backup antes do deploy: `~/backups/appgenesis-prod-pre-adam-20261222-074211.sql.gz` (`gzip -t` OK). `web` healthy, `/health` 200, `/login` 200, 0 tracebacks.
+- **Fuga de nomes corrigida (#1000):** no diagnóstico de acesso, um nome parcial devolvia ao líder sugestões de pessoas fora dos seus departamentos. O alcance passa a estar na consulta. Corrige também `authorization.list`, que falhava sempre.
+- **A1:** nomes lidos na frase, dentro do alcance; consultas `team.list`, `department.leader` e `collaborator.count`; `department.memberships` disponível ao líder só para os departamentos que lidera; "não consigo…" passa a responder sobre o próprio utilizador.
+- **Medição:** 28 frases através da conversa, com dados fictícios: 16 entendidas (antes, 5 pelo interpretador). O conjunto serviu para desenhar a A1, por isso não é uma avaliação cega.
+- **Fora desta entrega:** "quem tem acesso a um menu", que exige avaliar cada pessoa sem repetir consultas.
+- **Riscos:** o estado da conversa perde-se ao reiniciar o servidor. Sem migration nem alteração de configuração.

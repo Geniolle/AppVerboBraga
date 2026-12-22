@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from appgenesis.app import create_app
 from appgenesis.routes import adam as routes
-from appgenesis.domains.adam import context
+from appgenesis.domains.adam import context, diagnostics
 
 
 def test_http_rejects_anonymous_and_cross_origin():
@@ -53,7 +53,7 @@ def test_collaborator_options_are_entity_scoped(monkeypatch):
 
     monkeypatch.setattr(routes, "SessionLocal", lambda: nullcontext(Session()))
     monkeypatch.setattr(routes, "load_context", lambda *args: SimpleNamespace(entity_id=1001))
-    monkeypatch.setattr(routes, "diagnosis_member_ids", lambda session, ctx: None)
+    monkeypatch.setattr(diagnostics, "diagnosis_member_ids", lambda session, ctx: None)
     monkeypatch.setattr(routes.service, "status", lambda *args: {
         "available": True, "capabilities": [{"fields": ["user"]}],
     })
@@ -107,7 +107,7 @@ def test_leader_sees_only_led_teams_even_without_scope_param(monkeypatch):
     monkeypatch.setattr(routes.service, "status", lambda *args: {
         "available": True, "capabilities": [{"fields": ["user"]}],
     })
-    monkeypatch.setattr(routes, "diagnosis_member_ids", lambda session, ctx: {190})
+    monkeypatch.setattr(diagnostics, "diagnosis_member_ids", lambda session, ctx: {190})
     monkeypatch.setattr(routes, "list_member_departments",
                         lambda session, *, entity_id, entity_member_id: [("Crianças", "Colaborador")])
 
@@ -147,7 +147,7 @@ def test_department_options_include_inactive_only_when_asked(monkeypatch):
     monkeypatch.setattr(routes.service, "status", lambda *args: {
         "available": True, "capabilities": [{"fields": ["department"]}],
     })
-    monkeypatch.setattr(routes, "departments", lambda *args: rows)
+    monkeypatch.setattr(routes, "visible_departments", lambda *args: rows)
 
     active = json.loads(routes.adam_departments(None).body)["departments"]
     everyone = json.loads(routes.adam_departments(None, include_inactive=True).body)["departments"]
@@ -176,7 +176,7 @@ def test_collaborator_options_filter_by_department_when_asked(monkeypatch):
     })
     monkeypatch.setattr(routes, "list_member_departments",
                         lambda session, *, entity_id, entity_member_id: links[entity_member_id])
-    monkeypatch.setattr(routes, "diagnosis_member_ids", lambda session, ctx: None)
+    monkeypatch.setattr(diagnostics, "diagnosis_member_ids", lambda session, ctx: None)
 
     response = routes.adam_collaborators(None, department="louvor")
     assert json.loads(response.body) == {"collaborators": [{"id": "17", "label": "Ana Silva (#17)"}]}

@@ -94,6 +94,11 @@ def permitted(session, ctx: Context, capability) -> bool:
     if capability.key in MENU_OPERATIONS:
         if not owner_settings_allowed(session, ctx):
             return False
+    from .teams import TEAM_CAPABILITIES
+    if capability.key in TEAM_CAPABILITIES and not ctx.admin:
+        # Nomes de pessoas: fora da administração, só quem lidera, e só as suas equipas.
+        from .diagnostics import led_ids
+        return bool(led_ids(session, ctx))
     if capability.menu and not allows(session, ctx, capability.menu, "exibir"):
         return False
     if capability.writes:
