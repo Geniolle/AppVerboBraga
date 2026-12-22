@@ -147,14 +147,18 @@ def _save_department_source_rule_v1(
     quantity_rule: dict,
     submitted_form,
     hidden_targets: set[str] | frozenset[str] = frozenset(),
+    fields: list | None = None,
 ) -> None:
     """Grupo Multiplicar com fonte Contactos: campos 3.o/4.o (disponibilidade, ligacao) editaveis pela pessoa.
     Departamento e cargo (1.o/2.o) e os campos marcados so leitura nunca entram no save.
     Campo oculto por Campos subsequentes (hidden_targets) mantem o valor gravado: limpar a ligacao
     alteraria tambem a linha da outra pessoa."""
-    from appgenesis.services.department_memberships import save_department_row_preferences
+    from appgenesis.services.department_memberships import save_department_row_preferences, split_department_rule_keys
 
-    repeated = [str(key or "").strip().lower() for key in quantity_rule.get("repeated_field_keys") or []]
+    # Os cargos do departamento (atribuidos pelo lider) nunca entram: ficam fora do contrato 1.o a 4.o.
+    repeated, _positions_key = split_department_rule_keys(
+        [str(key or "").strip().lower() for key in quantity_rule.get("repeated_field_keys") or []], fields
+    )
     readonly = set(quantity_rule.get("read_only_fields") or [])
     if repeated and repeated[0] in hidden_targets:
         return  # 1.o campo oculto = bloco todo oculto
@@ -637,7 +641,8 @@ async def update_personal_profile(request: Request) -> RedirectResponse:
             # Fonte Contactos: so grava disponibilidade e ligacao das proprias linhas (campos nao so leitura).
             if quantity_rule.get("read_only_source"):
                 _save_department_source_rule_v1(
-                    session, write_entity_member, quantity_rule, submitted_form, hidden_meu_perfil_targets
+                    session, write_entity_member, quantity_rule, submitted_form, hidden_meu_perfil_targets,
+                    process_options,
                 )
                 continue
             payload_field_name = f"process_quantity_payload__{rule_key}"

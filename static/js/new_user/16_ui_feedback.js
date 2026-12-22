@@ -312,7 +312,7 @@ if (document.readyState === "loading") {
       const willOpen = panelEl.hidden;
       closeAllPanels();
       if (willOpen) {
-        if (panelEl.classList.contains("admin-object-levels-panel-v1")) {
+        if (panelEl.classList.contains("admin-object-levels-panel-v1") || panelEl.hasAttribute("data-multi-fit-viewport")) {
           positionMultiDropdownPanelV3(panelEl, triggerEl);
         } else {
           const rect = triggerEl.getBoundingClientRect();

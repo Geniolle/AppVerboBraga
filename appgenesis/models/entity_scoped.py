@@ -12,6 +12,7 @@ from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -280,6 +281,10 @@ class EntityDepartmentMembership(TimestampMixin, Base):
     # Editado pela propria pessoa, por linha (departamento + cargo): disponibilidade e ligacao de escala.
     availability: Mapped[str | None] = mapped_column(String(120), nullable=True)
     scale_link_entity_member_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Cargos do departamento que a pessoa exerce (nomes), atribuidos pelo lider em Contactos.
+    positions: Mapped[list[str] | None] = mapped_column(
+        JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql"), nullable=True
+    )
 
     __table_args__ = (
         ForeignKeyConstraint(

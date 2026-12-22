@@ -1021,3 +1021,12 @@ Só configuração, sem código.
 - Adam: sem capacidade nova; mudar descrição ou estado de um departamento mantém os cargos (teste).
 - Testes: suíte do CI sem Selenium verde (1555 passaram, 12 ignorados). Validado no browser com BD local descartável: configurar o campo, criar, editar, remover e recusar cargo repetido.
 - **Pendente:** staging, deploy, criar o campo Cargo em produção (Definições > Menu > Definições) e preencher os cargos de cada departamento.
+
+## 2026-12-22 — Contactos: cargos do departamento por pessoa
+
+- O líder atribui em Contactos os cargos (um ou vários) que cada pessoa exerce no departamento. A lista é a de Definições > Departamentos. Spec: `docs/specs/multiplicar-unificado-v1.md`.
+- **Migration:** `dept_membership_positions01` (coluna `positions` em `entity_department_memberships`, só estrutura; `downgrade` testado).
+- **Decisão:** é um campo à parte do Cargo (Líder/Colaborador), porque esse decide funções e acessos.
+- **Adam:** sem capacidade nova; os vínculos que ele altera preservam os cargos.
+- **Validado no browser com BD local descartável:** configurar o campo pelo ecrã, atribuir como líder, recusa noutro departamento, troca de departamento, telemóvel e Meus dados só leitura.
+- **Pendente:** staging, deploy com backup e migration, preencher primeiro os cargos em Definições > Departamentos, e criar o campo em Contactos (e em Meus dados, se for para a pessoa o ver).

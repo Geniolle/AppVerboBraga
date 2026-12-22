@@ -18,7 +18,13 @@ from sqlalchemy.orm import Session
 
 from appgenesis.models import SidebarMenuSetting, User
 from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember
-from appgenesis.services.department_memberships import replace_member_departments
+from appgenesis.services.department_memberships import (
+    POSITIONS_SEPARATOR,
+    replace_member_departments,
+    save_member_positions,
+    split_department_rule_keys,
+    split_positions,
+)
 from appgenesis.services.support_account import is_support_account_email
 
 CONTACTOS_VIEW_MENU_KEY = "membresia"
@@ -130,7 +136,15 @@ def _quantity_rules(session: Session, entity_id: Optional[int]) -> list[dict[str
             if str(item or "").strip()
         ]
         if key and repeated:
-            rules.append({"key": key, "repeated": repeated})
+            rule: dict[str, Any] = {"key": key, "repeated": repeated}
+            if key == DEPARTMENT_RULE_KEY:
+                _, positions_key = split_department_rule_keys(
+                    repeated, _menu_fields(session, CONTACTOS_VIEW_MENU_KEY, entity_id)
+                )
+                if positions_key:
+                    rule["positions_key"] = positions_key
+                    rule["positions_read_only"] = positions_key in (raw.get("read_only_fields") or [])
+            rules.append(rule)
     return rules
 
 
@@ -196,7 +210,7 @@ def _to_record(
         # Campos da linha pela ordem da regra (1.o departamento, 2.o cargo, 3.o disponibilidade, 4.o ligacao).
         keys = _department_rule_keys(quantity_rules)
         values[DEPARTMENT_RULE_KEY] = json.dumps(
-            [{key: value for key, value in zip(keys, row) if value} for row in departments],
+            [{key: value for key, value in zip(keys, row) if key and value} for row in departments],
             ensure_ascii=False,
         )
     # Lista: cada bloco numa linha; a coluna do primeiro campo repetido mostra os pares.
@@ -229,15 +243,20 @@ def _user_ids_by_member(session: Session, legacy_ids: list[int]) -> dict[int, in
 
 
 def _department_rule_keys(quantity_rules: Optional[list[dict[str, Any]]]) -> list[str]:
-    """Campos da regra de departamentos de Contactos (configuracao); sem regra, departamento + cargo."""
+    """Campos da regra de departamentos de Contactos (configuracao); sem regra, departamento + cargo.
+
+    5.a posicao = campo dos cargos do departamento (so quando configurado); lugares sem campo ficam vazios.
+    """
     for rule in quantity_rules or []:
         if rule.get("key") == DEPARTMENT_RULE_KEY and len(rule.get("repeated") or []) >= 2:
-            return list(rule["repeated"])[:4]
+            positions_key = rule.get("positions_key")
+            keys = [key for key in rule["repeated"] if key != positions_key][:4]
+            return [*keys, *[""] * (4 - len(keys)), positions_key] if positions_key else keys
     return ["custom_departamento", "custom_funcao"]
 
 
-def _departments_by_member(session: Session, entity_id: int) -> dict[int, list[tuple[str, str, str, str]]]:
-    """(departamento, cargo, disponibilidade, nome da ligacao de escala) por pessoa."""
+def _departments_by_member(session: Session, entity_id: int) -> dict[int, list[tuple[str, ...]]]:
+    """(departamento, cargo, disponibilidade, nome da ligacao de escala, cargos do departamento) por pessoa."""
     from sqlalchemy.orm import aliased
 
     from appgenesis.models.department import Department
@@ -250,6 +269,7 @@ def _departments_by_member(session: Session, entity_id: int) -> dict[int, list[t
             EntityDepartmentMembership.role_name,
             EntityDepartmentMembership.availability,
             link_member.full_name,
+            EntityDepartmentMembership.positions,
         )
         .join(
             Department,
@@ -267,10 +287,13 @@ def _departments_by_member(session: Session, entity_id: int) -> dict[int, list[t
         )
         .order_by(Department.name, EntityDepartmentMembership.role_name)
     ).all()
-    grouped: dict[int, list[tuple[str, str, str, str]]] = {}
-    for member_id, dept_name, role, availability, link_name in rows:
+    grouped: dict[int, list[tuple[str, ...]]] = {}
+    for member_id, dept_name, role, availability, link_name, positions in rows:
         grouped.setdefault(int(member_id), []).append(
-            (str(dept_name), str(role), str(availability or ""), str(link_name or ""))
+            (
+                str(dept_name), str(role), str(availability or ""), str(link_name or ""),
+                POSITIONS_SEPARATOR.join(split_positions(positions or [])),
+            )
         )
     return grouped
 
@@ -334,6 +357,27 @@ def _department_pairs_from_json(raw: Any, keys: Optional[list[str]] = None) -> l
     return pairs
 
 
+def _save_positions_from_json(session: Session, rule: dict[str, Any], raw: Any, **kwargs: Any) -> None:
+    """Cargos do departamento por linha; sem o campo configurado (ou Só leitura) nada muda."""
+    positions_key = rule.get("positions_key")
+    if not positions_key or rule.get("positions_read_only"):
+        return
+    dept_key, role_key = rule["repeated"][:2]
+    try:
+        items = json.loads(str(raw or "[]"))
+    except (TypeError, ValueError):
+        return
+    save_member_positions(
+        session,
+        rows=[
+            (str(item.get(dept_key) or ""), str(item.get(role_key) or ""), item.get(positions_key))
+            for item in (items if isinstance(items, list) else [])
+            if isinstance(item, dict)
+        ],
+        **kwargs,
+    )
+
+
 def update_contacto(
     session: Session,
     *,
@@ -360,6 +404,15 @@ def update_contacto(
                     entity_id=entity_id,
                     entity_member_id=int(member.id),
                     pairs=_department_pairs_from_json(values.get(rule["key"]), rule["repeated"]),
+                    actor_entity_member_id=actor_entity_member_id,
+                    can_manage_all=can_manage_departments,
+                )
+                _save_positions_from_json(
+                    session,
+                    rule,
+                    values.get(rule["key"]),
+                    entity_id=entity_id,
+                    entity_member_id=int(member.id),
                     actor_entity_member_id=actor_entity_member_id,
                     can_manage_all=can_manage_departments,
                 )

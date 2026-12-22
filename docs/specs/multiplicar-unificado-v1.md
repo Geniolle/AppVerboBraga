@@ -50,6 +50,19 @@ Chave única é validada no servidor ao gravar (Meus dados, processos e Contacto
 
 Fonte Contactos (`read_only_source`): cada linha é um registo de `entity_department_memberships` com os campos pela ordem do grupo: 1.º departamento, 2.º cargo (sempre Só leitura em Meus dados), 3.º disponibilidade, 4.º ligação de escala. Em Contactos, a regra `departamento_cargo` usa a mesma ordem. O líder edita departamento e cargo; disponibilidade e ligação aparecem Só leitura.
 
+## Cargos do departamento por pessoa (fonte `department_roles`)
+
+Campo Lista com **Fonte dos dados = Cargos do departamento**, dentro do grupo Multiplicar de departamentos (Contactos e Meus dados).
+
+- **Opções:** os cargos registados em Definições > Departamentos (campo Multiplicar do cabeçalho Departamentos), só os do departamento escolhido na linha. Mudar o departamento limpa a escolha.
+- **Vários por linha:** a mesma pessoa pode ter Bateria e Baixo no Louvor. Gravado em `entity_department_memberships.positions` (lista JSON de nomes); no formulário é texto separado por " · ".
+- **Não substitui o cargo** (2.º campo, ex.: Líder/Colaborador), que continua a decidir funções e acessos. Os cargos do departamento não dão permissões.
+- **Reconhece-se pela fonte, não pela chave**, e não conta para a ordem dos 4 campos. Tem de ficar depois do departamento e do cargo.
+- **Quem grava:** o líder daquele departamento ou o administrador, em Contactos. Em Meus dados é sempre Só leitura, e o servidor ignora o que vier no pedido.
+- **Validação no servidor:** só aceita cargos do próprio departamento na entidade ativa. Um cargo que saiu da lista mantém-se em quem já o tinha, até o líder o retirar. Mudar o nome de um cargo no departamento não muda o nome já gravado nas pessoas.
+- Retirar e voltar a acrescentar o vínculo começa sem cargos. Vínculos gravados por outra via (Adam) mantêm os cargos existentes.
+- Sem o campo configurado, nada muda.
+
 ## Migração
 
 - `qty_*` (count) convertidos para `multiply` com o mesmo grupo (Q5-a: nº de itens = valor gravado).

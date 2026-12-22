@@ -120,7 +120,7 @@
 
   function normalizeListSourceType_v4(value) {
     const clean = normalizeLookup_v3(value);
-    if (clean === "automatic" || clean === "field_list" || clean === "active_menus" || clean === "active_sessions" || clean === "automatic_sessions" || clean === "active_departments" || clean === "user_departments" || clean === "department_members" || clean === "profile_menu_tabs") return clean;
+    if (clean === "automatic" || clean === "field_list" || clean === "active_menus" || clean === "active_sessions" || clean === "automatic_sessions" || clean === "active_departments" || clean === "user_departments" || clean === "department_members" || clean === "department_roles" || clean === "profile_menu_tabs") return clean;
     return "manual";
   }
 
@@ -373,6 +373,10 @@
 
     if (listSourceType === "department_members") {
       return "Pessoas do mesmo departamento";
+    }
+
+    if (listSourceType === "department_roles") {
+      return "Cargos do departamento";
     }
 
     if (listSourceType === "profile_menu_tabs") {
@@ -1266,7 +1270,7 @@
         resetManual: true,
         resetAutomatic: false
       });
-    } else if (listSourceType === "active_menus" || listSourceType === "active_departments" || listSourceType === "user_departments" || listSourceType === "department_members" || listSourceType === "profile_menu_tabs") {
+    } else if (listSourceType === "active_menus" || listSourceType === "active_departments" || listSourceType === "user_departments" || listSourceType === "department_members" || listSourceType === "department_roles" || listSourceType === "profile_menu_tabs") {
       resetListSourceFields_v3(root, {
         resetSourceType: false,
         resetManual: true,

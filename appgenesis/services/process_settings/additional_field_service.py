@@ -10,7 +10,10 @@ from uuid import uuid4
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from appgenesis.services.department_memberships import READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS
+from appgenesis.services.department_memberships import (
+    READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS,
+    split_department_rule_keys,
+)
 from appgenesis.services.process_settings.role_choices import ROLE_EDIT_ERROR, preserve_role_choices
 from appgenesis.services.process_settings.normalizers import (
     menu_row_entity_id_v1,
@@ -894,6 +897,11 @@ def update_sidebar_menu_additional_field_layout_v1(
         group_error = validate_multiply_group_v1(group_keys, header_map)
         if group_error:
             return False, group_error
+        # Cargos do departamento dependem da linha: precisam do departamento (1.o) e do cargo (2.o) antes.
+        # Sozinho e permitido: marca-se Multiplicar no campo antes de o juntar ao grupo.
+        contract_keys, positions_key = split_department_rule_keys(group_keys, fields)
+        if positions_key and contract_keys and group_keys.index(positions_key) < 2:
+            return False, "O campo com a fonte Cargos do departamento tem de ficar depois do departamento e do cargo no grupo Multiplicar."
         # So entram no grupo campos que tambem tem Ocupacao no formulario = Multiplicar.
         occupation_by_key = {
             str(f.get("key") or "").strip().lower(): str(f.get("occupation") or "").strip().lower() for f in fields
@@ -924,10 +932,10 @@ def update_sidebar_menu_additional_field_layout_v1(
             marked = {str(k or "").strip().lower() for k in (layout.get("multiply_readonly_fields") or [])}
             read_only_fields = [k for k in group_keys if k in marked]
         if read_only_source:
-            if not 2 <= len(group_keys) <= 4:
+            if not 2 <= len(contract_keys) <= 4:
                 return False, "Fonte Contactos: o grupo Multiplicar tem de ter de 2 a 4 campos (departamento, cargo, disponibilidade, ligação)."
             # Departamento (campo dono) e cargo sao sempre so leitura: so o lider edita em Contactos.
-            forced_readonly = [group_keys[0], group_keys[1]]
+            forced_readonly = [group_keys[0], group_keys[1], positions_key]
             read_only_fields = [k for k in group_keys if k in set(read_only_fields or []) or k in forced_readonly]
         # Chave unica: a combinacao dos campos marcados nao se repete entre linhas do grupo.
         unique_fields: list[str] | None = None
@@ -1191,7 +1199,7 @@ def _normalize_process_list_key_v8_cached(raw_key: str) -> str:
 
 def _normalize_additional_field_list_source_type_v1(raw_value: Any) -> str:
     clean_value = str(raw_value or "").strip().lower()
-    if clean_value in {"automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "user_departments", "department_members", "profile_menu_tabs"}:
+    if clean_value in {"automatic", "field_list", "own_record", "active_menus", "active_sessions", "automatic_sessions", "active_departments", "user_departments", "department_members", "department_roles", "profile_menu_tabs"}:
         return clean_value
     return "manual"
 

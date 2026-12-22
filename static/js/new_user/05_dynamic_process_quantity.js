@@ -47,7 +47,9 @@ function buildProcessOptionMetaMap(setting) {
       isRequired: normalizeProcessFieldRequired(optionRequiredRaw),
       // Grupo e so de exibicao do campo dono: o bloco Multiplicar segue-os (appendQuantityBlockInGroupV1).
       fieldGroup: normalizeMenuKey(option.field_group),
-      objectReadonly: Boolean(option.object_readonly)
+      objectReadonly: Boolean(option.object_readonly),
+      // Fonte "Cargos do departamento": { departamento: [cargos] }; o campo aceita varios.
+      departmentRoleOptions: option.list_source_type === "department_roles" ? (option.department_role_options || {}) : null
     });
   });
 
@@ -849,7 +851,9 @@ function renderDynamicProcessQuantityGroups(
           itemGridEl.className = "grid settings-general-grid";
           // Campos do mesmo item lado a lado (ex.: Departamento e Cargo).
           if (rule.repeatedFieldKeys.length > 1) {
-            itemGridEl.style.gridTemplateColumns = `repeat(${rule.repeatedFieldKeys.length}, minmax(0, 1fr))`;
+            const columnCountV1 = rule.repeatedFieldKeys
+              .filter((fieldKey) => !(optionMetaByKey.get(fieldKey) || {}).departmentRoleOptions).length;
+            itemGridEl.style.gridTemplateColumns = `repeat(${columnCountV1}, minmax(0, 1fr))`;
           }
 
           rule.repeatedFieldKeys.forEach((fieldKey) => {
@@ -870,6 +874,11 @@ function renderDynamicProcessQuantityGroups(
             if ((rule.readOnlyFields || []).includes(fieldKey)) {
               fieldContainerEl.appendChild(
                 buildDynamicProcessQuantityReadonlyControlV2(inputId, rule.key, index, fieldKey, currentValue)
+              );
+            } else if (fieldMeta.departmentRoleOptions) {
+              fieldContainerEl.style.gridColumn = "1 / -1";
+              fieldContainerEl.appendChild(
+                buildDepartmentRolesControlV1(inputId, rule, index, fieldKey, itemValues, fieldMeta.departmentRoleOptions, itemGridEl)
               );
             } else if (fieldType === "flag") {
               const wrapperEl = document.createElement("label");
@@ -1048,4 +1057,98 @@ function buildDynamicProcessQuantityReadonlyControlV2(inputId, ruleKey, index, f
   inputEl.setAttribute("data-process-quantity-index", String(index));
   inputEl.setAttribute("data-process-quantity-field-key", fieldKey);
   return inputEl;
+}
+
+//###################################################################################
+// (V3) CARGOS DO DEPARTAMENTO (fonte "Cargos do departamento"): varios por linha
+//###################################################################################
+// Mesmo componente da selecao multipla do Perfil de autorizacao (abrir/fechar e resumo em 16_ui_feedback.js).
+// As opcoes seguem o departamento escolhido na linha; o valor (nomes separados por " · ") fica num input oculto.
+const DEPARTMENT_ROLES_SEPARATOR_V1 = " · ";
+
+function buildDepartmentRolesControlV1(inputId, rule, index, fieldKey, itemValues, rolesByDepartment, itemGridEl) {
+  const departmentKey = rule.repeatedFieldKeys[0];
+  const storedDepartment = String(itemValues[departmentKey] || "").trim();
+  const storedRoles = String(itemValues[fieldKey] || "").split("·").map((name) => name.trim()).filter(Boolean);
+
+  const dropdownEl = document.createElement("div");
+  dropdownEl.className = "admin-subprocess-multi-dropdown-v1";
+  dropdownEl.setAttribute("data-multi-dropdown", "");
+
+  const valueEl = document.createElement("input");
+  valueEl.type = "hidden";
+  valueEl.setAttribute("data-process-quantity-rule-key", rule.key);
+  valueEl.setAttribute("data-process-quantity-index", String(index));
+  valueEl.setAttribute("data-process-quantity-field-key", fieldKey);
+
+  const triggerEl = document.createElement("button");
+  triggerEl.type = "button";
+  triggerEl.id = inputId;
+  triggerEl.className = "admin-subprocess-multi-trigger-v1";
+  triggerEl.setAttribute("aria-haspopup", "true");
+  triggerEl.setAttribute("aria-expanded", "false");
+  triggerEl.setAttribute("data-multi-trigger", "");
+  const summaryEl = document.createElement("span");
+  summaryEl.className = "admin-subprocess-multi-summary-v1";
+  summaryEl.setAttribute("data-multi-summary", "");
+  const chevronEl = document.createElement("span");
+  chevronEl.className = "admin-subprocess-multi-chevron-v1";
+  chevronEl.setAttribute("aria-hidden", "true");
+  chevronEl.textContent = "▾";
+  triggerEl.append(summaryEl, chevronEl);
+
+  const panelEl = document.createElement("div");
+  panelEl.className = "admin-subprocess-multi-panel-v1";
+  panelEl.setAttribute("role", "group");
+  panelEl.setAttribute("data-multi-fit-viewport", "");
+  panelEl.style.overflowY = "auto";
+  panelEl.hidden = true;
+  dropdownEl.append(valueEl, triggerEl, panelEl);
+
+  function syncValue() {
+    valueEl.value = Array.from(panelEl.querySelectorAll("input:checked"))
+      .map((inputEl) => inputEl.value).join(DEPARTMENT_ROLES_SEPARATOR_V1);
+  }
+
+  function renderOptions(department, selected) {
+    // Cargo gravado que saiu da lista do departamento continua visivel, para o lider o poder retirar.
+    const names = [...new Set([
+      ...(rolesByDepartment[department] || []),
+      ...(department === storedDepartment ? storedRoles : [])
+    ])].sort((a, b) => a.localeCompare(b, "pt"));
+    panelEl.replaceChildren(...names.map((name) => {
+      const labelEl = document.createElement("label");
+      labelEl.className = "admin-subprocess-toggle-v1";
+      const inputEl = document.createElement("input");
+      inputEl.type = "checkbox";
+      inputEl.value = name;
+      inputEl.checked = selected.includes(name);
+      const trackEl = document.createElement("span");
+      trackEl.className = "admin-subprocess-toggle-track-v1";
+      trackEl.setAttribute("aria-hidden", "true");
+      const thumbEl = document.createElement("span");
+      thumbEl.className = "admin-subprocess-toggle-thumb-v1";
+      trackEl.appendChild(thumbEl);
+      const textEl = document.createElement("span");
+      textEl.className = "admin-subprocess-toggle-label-v1";
+      textEl.textContent = name;
+      labelEl.append(inputEl, trackEl, textEl);
+      return labelEl;
+    }));
+    syncValue();
+    // Sem cargos nao ha lista para abrir (o formulario reativa botoes, por isso nao basta disabled).
+    triggerEl.toggleAttribute("data-multi-trigger", names.length > 0);
+    summaryEl.textContent = valueEl.value.split(DEPARTMENT_ROLES_SEPARATOR_V1).filter(Boolean).join(", ")
+      || (names.length || !department ? "Selecione" : "Departamento sem cargos registados");
+  }
+
+  panelEl.addEventListener("change", syncValue);
+  itemGridEl.addEventListener("change", (event) => {
+    if (event.target.getAttribute("data-process-quantity-field-key") === departmentKey) {
+      const department = String(event.target.value || "").trim();
+      renderOptions(department, department === storedDepartment ? storedRoles : []);
+    }
+  });
+  renderOptions(storedDepartment, storedRoles);
+  return dropdownEl;
 }
