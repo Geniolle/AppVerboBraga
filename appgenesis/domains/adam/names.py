@@ -1,12 +1,14 @@
 """Nomes dentro da frase: pessoa, departamento, menu, função, perfil e cargo (A1).
 
 Só procura nos nomes que o utilizador já pode ver, na entidade ativa. Uma escrita aceita apenas
-o nome completo ou o ID; um nome parcial fica como opção para o utilizador escolher.
+o nome completo ou o ID; um nome parcial fica como opção para o utilizador escolher. Uma consulta
+aceita um nome parcial, exceto se ao lado houver uma palavra desconhecida: "Reporte Financeiro" não é
+"Reporte Infantil".
 """
 import re
 
 from appgenesis.admin_subprocesses.repositories.functions_repository import active_role_values
-from .catalog import CAPABILITIES, STOP_TOKENS, WRITE_VERBS, _canonical, normalize
+from .catalog import CAPABILITIES, STOP_TOKENS, VERB_FORMS, WRITE_VERBS, _canonical, normalize
 
 # O utilizador vem no fim: os nomes de departamentos e menus já saíram da frase.
 FIELD_ORDER = ("department", "menu", "function", "profile", "role", "topic", "user")
@@ -19,6 +21,13 @@ GENERIC = frozenset({
 MAX_CHOICES = 12
 # Palavras que podem ladear um nome completo. Outra palavra sugere um nome maior e desconhecido.
 _AROUND_NAME = STOP_TOKENS | GENERIC | WRITE_VERBS | {"", "ao", "aos", "e", "favor"}
+# Numa consulta, palavras correntes que podem ladear um nome parcial.
+_AROUND_PARTIAL = _AROUND_NAME | set(VERB_FORMS) | set(VERB_FORMS.values()) | {
+    token for item in CAPABILITIES for phrase in item.phrases for token in normalize(phrase).split()} | {
+    "agora", "ainda", "amanha", "aqui", "diz", "esta", "estao", "hoje", "ja", "la", "mais", "ou", "pode", "podem",
+    "se", "sem", "ser", "so", "sobre", "sua", "seu", "tem", "ter"}
+# Campos com nomes próprios. Um assunto da ajuda ou um cargo são palavras correntes.
+_NAMED_FIELDS = frozenset({"user", "department", "menu", "function", "profile"})
 _ID = re.compile(r"#\s*(\d+)|\b(?:id|utilizador|colaborador|pessoa)\s+(\d+)\b", re.IGNORECASE)
 _BARE_ID = re.compile(r"\b(\d+)\b")
 
@@ -94,6 +103,18 @@ def _partial(words, options, ignored):
     return [(value, label) for score, value, label in scored if score == top]
 
 
+def _another_name(words, label):
+    """A parte encontrada está colada a uma palavra desconhecida: "Reporte Financeiro" para "Reporte Infantil"."""
+    tokens = {_singular(token) for token in normalize(label).split() if token not in STOP_TOKENS | GENERIC}
+    for index, word in enumerate(words):
+        if word and _singular(word) in tokens:
+            around = [*words[max(index - 1, 0):index], *words[index + 1:index + 2]]
+            if any(_singular(other) not in tokens and _canonical(other) not in _AROUND_PARTIAL
+                   and other not in _AROUND_PARTIAL for other in around):
+                return True
+    return False
+
+
 def _resolve(session, ctx, capability, field, words, raw, *, answering=False):
     """(valor, None) se houver um só; (None, nomes) se for preciso escolher; (None, []) se nada."""
     if field == "status":
@@ -111,6 +132,8 @@ def _resolve(session, ctx, capability, field, words, raw, *, answering=False):
         spoken = {token for phrase in capability.phrases for token in normalize(phrase).split()}
         ignored = STOP_TOKENS | GENERIC | (frozenset() if answering else spoken)
         matches = _partial(words, options, ignored)
+        if len(matches) == 1 and field in _NAMED_FIELDS and _another_name(words, matches[0][1]):
+            return None, [matches[0][1]]
     if len(matches) == 1 and (exact and found_whole or not capability.writes):
         return matches[0][0], None
     return None, [label for _, label in matches][:MAX_CHOICES]
