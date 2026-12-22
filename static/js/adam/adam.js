@@ -423,6 +423,8 @@
   });
   root.querySelector(".adam-reset").addEventListener("click", () => {
     if (pending) {confirm(true); return;}
+    // O servidor também esquece o pedido em curso; a resposta não interessa.
+    api("ask", {message:"cancelar", capability:null, params:{}}).catch(() => {});
     activeCapability = "";
     activeFields = null;
     activeUserTurn = null;

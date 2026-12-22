@@ -36,6 +36,7 @@ def test_widget_confirmation_and_cancel(size):
     ]
     capabilities += [{"key":f"test.{index}", "label":f"Consulta {index}", "fields":[], "writes":False}
                      for index in range(38)]
+    resets = []
     saved_settings = {"enabled":True, "execution":False, "preventive":False}
 
     class Handler(BaseHTTPRequestHandler):
@@ -64,7 +65,10 @@ def test_widget_confirmation_and_cancel(size):
 
         def do_POST(self):
             payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            if self.path.endswith("/ask") and payload["message"].startswith("Porque"):
+            if self.path.endswith("/ask") and payload["message"] == "cancelar":
+                resets.append(payload)
+                self.json({"state":"CANCELADO", "message":"Pedido abandonado."})
+            elif self.path.endswith("/ask") and payload["message"].startswith("Porque"):
                 assert payload["capability"] is None
                 self.json({"state":"INCONCLUSIVO", "message":"Qual destas opções?", "capability":"authorization.diagnose",
                            "option_field":"user", "options":["Ana Dentro (#2)", "Ana Fora (#3)"]})
@@ -181,6 +185,8 @@ def test_widget_confirmation_and_cancel(size):
         driver.find_element(By.XPATH, "//button[text()='Confirmar']").click()
         wait.until(lambda d: "Configuração criada" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
         assert not driver.find_elements(By.XPATH, "//button[text()='Confirmar']")
+        assert resets and all(item["capability"] is None and item["params"] == {} for item in resets)
+        assert "Pedido abandonado." not in driver.find_element(By.CSS_SELECTOR, ".adam-log").text
         # Frase livre: escolher uma opção continua o pedido e só se pede o campo que falta.
         driver.find_element(By.CSS_SELECTOR, ".adam-message").send_keys("Porque é que a Ana não consegue ver?")
         driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()

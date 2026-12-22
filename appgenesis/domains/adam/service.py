@@ -100,6 +100,12 @@ def _understand(session, ctx, message, params, current):
             params, choices = names.fill(session, ctx, chosen, message, params)
             if choices:
                 return None, params, _ask_choice(ctx, chosen, params, *next(iter(choices.items())))
+            if ("department" in chosen.optional and not params.get("department")
+                    and "departamento" in normalize(message).split()):
+                # O departamento pedido não foi reconhecido: responder pelo total seria outra pergunta.
+                dialogue.put(ctx.entity_id, ctx.user_id, dialogue.DialogueState(chosen.key, params, ["department"]))
+                return None, params, result("Não reconheci esse departamento. Qual é?", state="INCONCLUSIVO",
+                                            capability=chosen.key, fields=["department"])
             return chosen.key, params, None
         return None, params, result("Sem autorização para esta ação.", state="SEM_PERMISSAO")
     if not options and current and text_value and len(text_value) <= MAX_PARAM_LENGTH:
@@ -109,7 +115,9 @@ def _understand(session, ctx, message, params, current):
         value, choices = names.answer(session, ctx, capability, field, text_value)
         if choices:
             return None, params, _ask_choice(ctx, capability, {**current.params, **params}, field, choices)
-        return capability.key, {field: value, **params}, None
+        if value is not None:
+            return capability.key, {field: value, **params}, None
+        dialogue.clear(ctx.entity_id, ctx.user_id)
     keys = {item.key for item in options}
     available = describe(session, ctx)
     suggested = [item for item in available if item["key"] in keys]

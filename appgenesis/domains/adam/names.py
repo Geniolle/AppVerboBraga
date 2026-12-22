@@ -6,7 +6,7 @@ o nome completo ou o ID; um nome parcial fica como opção para o utilizador esc
 import re
 
 from appgenesis.admin_subprocesses.repositories.functions_repository import active_role_values
-from .catalog import STOP_TOKENS, _canonical, normalize
+from .catalog import STOP_TOKENS, WRITE_VERBS, _canonical, normalize
 
 # O utilizador vem no fim: os nomes de departamentos e menus já saíram da frase.
 FIELD_ORDER = ("department", "menu", "function", "profile", "role", "topic", "user")
@@ -17,6 +17,8 @@ GENERIC = frozenset({
     "registo", "registos", "para", "com", "por", "que", "nao", "quem", "como", "porque", "quando", "onde",
 })
 MAX_CHOICES = 12
+# Palavras que podem ladear um nome completo. Outra palavra sugere um nome maior e desconhecido.
+_AROUND_NAME = STOP_TOKENS | GENERIC | WRITE_VERBS | {"", "ao", "aos", "e", "favor"}
 _ID = re.compile(r"#\s*(\d+)|\b(?:id|utilizador|colaborador|pessoa)\s+(\d+)\b", re.IGNORECASE)
 _BARE_ID = re.compile(r"\b(\d+)\b")
 
@@ -56,7 +58,11 @@ def _find(words, tokens):
 
 
 def _exact(words, options, field, writes):
-    """Nome completo, em palavras inteiras; o mais longo ganha. Retira-o da frase."""
+    """(nomes, certo). Nome completo, em palavras inteiras; o mais longo ganha e sai da frase.
+
+    Numa escrita, dois nomes ou uma palavra desconhecida ao lado deixam de ser certeza.
+    """
+    found, certain = [], True
     named = [(normalize(name).split(), value, label) for value, label, name in options]
     for size in sorted({len(tokens) for tokens, _, _ in named if tokens}, reverse=True):
         if field == "user" and writes and size < 2:
@@ -65,10 +71,15 @@ def _exact(words, options, field, writes):
             if len(tokens) != size or set(tokens) <= GENERIC:
                 continue
             start = _find(words, tokens)
-            if start is not None:
-                words[start:start + size] = [""] * size
-                return [(value, label) for other, value, label in named if other == tokens]
-    return []
+            if start is None:
+                continue
+            around = [*words[max(start - 1, 0):start], *words[start + size:start + size + 1]]
+            words[start:start + size] = [""] * size
+            certain = certain and not found and all(_canonical(word) in _AROUND_NAME for word in around)
+            found += [(value, label) for other, value, label in named if other == tokens]
+            if not writes:
+                return found, True
+    return found, certain
 
 
 def _partial(words, options, ignored):
@@ -94,13 +105,13 @@ def _resolve(session, ctx, capability, field, words, raw, *, answering=False):
         if match:
             return "#" + next(group for group in match.groups() if group), None
     options = _options(session, ctx, field, capability.writes)
-    matches = _exact(words, options, field, capability.writes)
-    exact = bool(matches)
+    matches, exact = _exact(words, options, field, capability.writes)
+    found_whole = bool(matches)
     if not matches:
         spoken = {token for phrase in capability.phrases for token in normalize(phrase).split()}
         ignored = STOP_TOKENS | GENERIC | (frozenset() if answering else spoken)
         matches = _partial(words, options, ignored)
-    if len(matches) == 1 and (exact or not capability.writes):
+    if len(matches) == 1 and (exact and found_whole or not capability.writes):
         return matches[0][0], None
     return None, [label for _, label in matches][:MAX_CHOICES]
 
@@ -122,10 +133,15 @@ def fill(session, ctx, capability, message, params):
 
 
 def answer(session, ctx, capability, field, message):
-    """Resposta a uma pergunta do Adam. Sem nome reconhecido, devolve o texto tal como foi escrito."""
+    """Resposta a uma pergunta do Adam. (None, []) = não é resposta: o utilizador mudou de assunto."""
+    asks, long = "?" in message, len(message.split()) > 4
     if field not in (*FIELD_ORDER, "status"):
-        return message, []
+        return (None, []) if asks else (message, [])
+    if asks and long:
+        return None, []
     value, options = _resolve(session, ctx, capability, field, normalize(message).split(), message, answering=True)
     if value:
         return value, []
-    return (None, options) if options else (message, [])
+    if options:
+        return None, options
+    return (None, []) if asks or long else (message, [])

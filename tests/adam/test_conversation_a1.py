@@ -116,3 +116,33 @@ def test_names_match_whole_words_only(talk, church):
     params, choices = _fill(church, talk.admin, "user.diagnose", "Verificar utilizador desta semana")
     assert params == {} and choices == {}
     assert talk(talk.admin, "Desativar o departamento Louvor", None)["state"] == "AGUARDANDO_CONFIRMACAO"
+
+
+def test_unrelated_question_leaves_the_pending_request(talk):
+    talk(talk.admin, "Porque é que o Xavier não consegue ver a Agenda?")
+    talk(talk.admin, "Xavier")
+    out = talk(talk.admin, "Como faço para lançar um reporte?")
+    assert out["message"] == "Escolha uma capacidade disponível." and out["capabilities"]
+    assert service.dialogue.get(10, talk.admin.user_id) is None
+    # Campo de texto livre: uma pergunta nunca passa a ser o nome do departamento.
+    talk(talk.admin, "Criar departamento")
+    assert talk(talk.admin, "Está tudo bem?")["message"] == "Escolha uma capacidade disponível."
+    assert service.dialogue.get(10, talk.admin.user_id) is None
+    talk(talk.admin, "Criar departamento")
+    assert talk(talk.admin, "Teatro e Artes do Ministério Jovem")["fields"] == ["description"]
+
+
+def test_count_never_ignores_a_department_it_does_not_know(talk):
+    for ctx, name in ((talk.admin, "Teatro"), (talk.leader, "Louvor")):
+        out = talk(ctx, f"Quantas pessoas tem o departamento {name}?")
+        assert out["fields"] == ["department"] and "colaboradores" not in out["message"]
+    assert talk(talk.leader, "Crianças")["message"] == "Crianças tem 2 pessoas."
+
+
+def test_write_does_not_take_a_known_name_inside_another(talk, church):
+    delete = "department.delete"
+    for message in ("Apaga o departamento Louvor Jovem", "Apaga o departamento Novo Louvor"):
+        assert _fill(church, talk.admin, delete, message) == ({}, {"department": ["Louvor"]})
+    params, choices = _fill(church, talk.admin, delete, "Apaga o departamento Louvor e Crianças")
+    assert params == {} and sorted(choices["department"]) == ["Crianças", "Louvor"]
+    assert _fill(church, talk.admin, delete, "Apaga o departamento Louvor por favor")[0] == {"department": "Louvor"}
