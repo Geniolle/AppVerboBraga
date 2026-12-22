@@ -52,3 +52,12 @@ def test_put_renova_prazo():
     dialogue.put(4, 4, dialogue.DialogueState("role.list"), _relogio(t))
     t["t"] = dialogue.TTL_SECONDS + 100
     assert dialogue.get(4, 4, _relogio(t)) is not None
+
+
+def test_gravar_apaga_os_estados_expirados():
+    t = {"t": 0.0}
+    dialogue.put(5, 1, dialogue.DialogueState("role.list"), _relogio(t))
+    t["t"] = dialogue.TTL_SECONDS
+    dialogue.put(5, 2, dialogue.DialogueState("role.list"), _relogio(t))
+    assert (5, 1) not in dialogue._STATE
+    dialogue.clear(5, 2)

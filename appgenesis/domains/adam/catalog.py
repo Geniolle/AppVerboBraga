@@ -102,13 +102,6 @@ def _canonical(text: str) -> str:
     return " ".join(VERB_FORMS.get(token, token) for token in text.split() if token not in STOP_TOKENS)
 
 
-def identify(message: str) -> list[Capability]:
-    text = f" {_canonical(normalize(message))} "
-    return [item for item in CAPABILITIES if any(
-        f" {_canonical(normalize(phrase))} " in text for phrase in item.phrases
-    )]
-
-
 # Verbos que autorizam uma escrita (E4, plano §8.2 passos 7-8): sem eles nunca se escolhe uma escrita.
 WRITE_VERBS = frozenset({
     "criar", "eliminar", "apagar", "alterar", "editar", "ativar", "inativar", "vincular", "desvincular",

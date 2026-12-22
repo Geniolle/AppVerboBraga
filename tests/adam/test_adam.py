@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from appgenesis.models import Entity, EntityMenuData, SidebarMenuSetting
 from appgenesis.models.department import Department
-from appgenesis.domains.adam import catalog, context, service, execution
+from appgenesis.domains.adam import catalog, context, dialogue, service, execution
 
 
 @pytest.fixture
@@ -26,6 +26,7 @@ def db():
 
 @pytest.fixture
 def actor(monkeypatch):
+    dialogue.clear(10, 7)
     monkeypatch.setattr(context, "can_act_on_menu_v1", lambda session, **kwargs: True)
     monkeypatch.setattr(execution, "transport_enabled", lambda: False)
     return context.Context(7, 10, "test@example.invalid", {"administrativo", "sessoes", "adam"}, True, False,
@@ -37,9 +38,9 @@ def simulate(db, actor, name="Crianças"):
 
 
 def test_catalog_normalizes_and_rejects_unknown():
-    assert [c.key for c in catalog.identify("Quero CRIAR um departamento")] == ["department.create"]
-    assert [c.key for c in catalog.identify("CRIAR departamento")] == ["department.create"]
-    assert catalog.identify("EXECUTAR SQL") == []
+    assert catalog.interpret("Quero CRIAR um departamento")[0].key == "department.create"
+    assert catalog.interpret("CRIAR departamento")[0].key == "department.create"
+    assert catalog.interpret("EXECUTAR SQL") == (None, [])
     assert len(catalog.REGISTRY) == len(catalog.CAPABILITIES)
 
 
@@ -773,3 +774,35 @@ def test_escrita_sem_verbo_de_acao_nao_e_escolhida():
     escolhida, opcoes = catalog.interpret("departamento Música")
     assert escolhida is None
     assert all(not item.writes or item.key for item in opcoes)
+
+
+def test_conversa_pede_e_junta_os_campos_em_falta(db, actor):
+    first = service.converse(db, actor, "Crie um departamento", None, {})
+    assert (first["capability"], first["fields"]) == ("department.create", ["name", "description"])
+    second = service.converse(db, actor, "Música", None, {})
+    assert (second["capability"], second["fields"]) == ("department.create", ["description"])
+    third = service.converse(db, actor, "Equipa de louvor", None, {})
+    # Escrita: nunca grava sem confirmação, e a conversa termina aqui.
+    assert third["state"] == "AGUARDANDO_CONFIRMACAO"
+    assert db.query(Department).count() == 0
+    assert dialogue.get(10, 7) is None
+
+
+def test_conversa_cancela_e_muda_de_assunto(db, actor):
+    service.converse(db, actor, "Crie um departamento", None, {})
+    assert service.converse(db, actor, "Cancelar", None, {})["state"] == "CANCELADO"
+    assert dialogue.get(10, 7) is None
+    service.converse(db, actor, "Crie um departamento", None, {})
+    assert service.converse(db, actor, "Liste os departamentos", None, {})["evidence"] == []
+    assert dialogue.get(10, 7) is None
+
+
+def test_frase_sem_escolha_mostra_so_as_opcoes_provaveis(db, actor):
+    response = service.converse(db, actor, "Nova função Leitor", None, {})
+    assert response["state"] == "INCONCLUSIVO"
+    assert [item["key"] for item in response["capabilities"]] == ["function.create"]
+
+
+def test_frase_de_acao_sem_permissao_e_recusada(db, actor, monkeypatch):
+    monkeypatch.setattr(service, "permitted", lambda session, ctx, capability: not capability.writes)
+    assert service.converse(db, actor, "Crie um departamento", None, {})["state"] == "SEM_PERMISSAO"

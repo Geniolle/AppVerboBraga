@@ -9,7 +9,8 @@ from sqlalchemy import select, text
 from appgenesis.models import Entity
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
 from appgenesis.services.request_cache import bypass_request_cache
-from .catalog import REGISTRY, identify
+from . import dialogue
+from .catalog import REGISTRY, interpret, normalize
 from .context import can_administer, can_use, permitted
 from .diagnostics import diagnose, result
 from .execution import prepare, execute
@@ -75,22 +76,51 @@ def status(session, ctx):
             "history": (_history(session, ctx).get("history") or []) if enabled else []}
 
 
+# Palavras que abandonam a pergunta em curso, em vez de preencher o campo em falta.
+CANCEL_WORDS = frozenset({"cancelar", "cancela", "cancele", "sair", "esquece", "parar"})
+MAX_PARAM_LENGTH = 300
+
+
+def _understand(session, ctx, message, params, current):
+    """Frase livre: devolve (capacidade, parâmetros, resposta). Com resposta, a conversa para aí."""
+    text_value = message.strip()
+    if current and normalize(text_value) in CANCEL_WORDS:
+        dialogue.clear(ctx.entity_id, ctx.user_id)
+        return None, params, result("Pedido abandonado.", state="CANCELADO")
+    chosen, options = interpret(message)
+    if chosen:
+        if permitted(session, ctx, chosen):
+            return chosen.key, params, None
+        return None, params, result("Sem autorização para esta ação.", state="SEM_PERMISSAO")
+    if not options and current and text_value and len(text_value) <= MAX_PARAM_LENGTH:
+        return current.capability, {current.missing[0]: text_value, **params}, None
+    keys = {item.key for item in options}
+    available = describe(session, ctx)
+    suggested = [item for item in available if item["key"] in keys]
+    return None, params, result("Escolha uma capacidade disponível.", state="INCONCLUSIVO", capabilities=suggested or available)
+
+
 def converse(session, ctx, message, capability_key, params):
     if not can_use(session, ctx):
         raise HTTPException(403, "Adam indisponível.")
+    current = dialogue.get(ctx.entity_id, ctx.user_id)
     if capability_key is None:
-        matches = [c for c in identify(message) if permitted(session, ctx, c)]
-        if len(matches) != 1:
-            return result("Escolha uma capacidade disponível.", state="INCONCLUSIVO", capabilities=describe(session, ctx))
-        capability_key = matches[0].key
+        capability_key, params, answer = _understand(session, ctx, message, params, current)
+        if answer is not None:
+            return answer
     capability = REGISTRY.get(capability_key)
     if capability is None or not permitted(session, ctx, capability):
         raise HTTPException(403, "Capacidade indisponível ou sem autorização.")
     if set(params) - set(capability.inputs):
         raise HTTPException(422, "Parâmetros desconhecidos.")
+    if current and current.capability == capability.key:
+        params = {**current.params, **params}
     missing = [field for field in capability.inputs if not params.get(field, "").strip()]
     if missing:
+        known = {field: value for field, value in params.items() if value.strip()}
+        dialogue.put(ctx.entity_id, ctx.user_id, dialogue.DialogueState(capability.key, known, missing))
         return result("Indique os dados necessários.", state="INCONCLUSIVO", capability=capability.key, fields=missing)
+    dialogue.clear(ctx.entity_id, ctx.user_id)
     _lock(session, ctx)
     data = _history(session, ctx)
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=1)

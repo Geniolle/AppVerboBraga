@@ -47,9 +47,12 @@ def get(entity_id: int, user_id: int, clock: Callable[[], float] = time.monotoni
 
 
 def put(entity_id: int, user_id: int, state: DialogueState, clock: Callable[[], float] = time.monotonic) -> None:
-    """Guarda o estado e renova o prazo de 10 minutos."""
-    state.expires_at = clock() + TTL_SECONDS
+    """Guarda o estado, renova o prazo de 10 minutos e apaga os expirados. Nunca fica historico."""
+    now = clock()
+    state.expires_at = now + TTL_SECONDS
     with _LOCK:
+        for key in [key for key, item in _STATE.items() if now >= item.expires_at]:
+            del _STATE[key]
         _STATE[_key(entity_id, user_id)] = state
 
 
