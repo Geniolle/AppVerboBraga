@@ -9,3 +9,7 @@ version = "0.1.0"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["appgenesis*", "migrations*"]
+
+[tool.pytest.ini_options]
+# O CI corre `pytest` (sem `python -m`): a raiz tem de estar no caminho para importar agents/ e tests/.
+pythonpath = ["."]
