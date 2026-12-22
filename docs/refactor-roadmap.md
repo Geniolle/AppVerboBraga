@@ -1030,3 +1030,19 @@ Só configuração, sem código.
 - **Adam:** sem capacidade nova; os vínculos que ele altera preservam os cargos.
 - **Validado no browser com BD local descartável:** configurar o campo pelo ecrã, atribuir como líder, recusa noutro departamento, troca de departamento, telemóvel e Meus dados só leitura.
 - **Pendente:** staging, deploy com backup e migration, preencher primeiro os cargos em Definições > Departamentos, e criar o campo em Contactos (e em Meus dados, se for para a pessoa o ver).
+
+## 2026-12-22 — Deploy: Adam A4 e cargos por departamento
+
+- **Deploy do `11c883ef`** (#1015 e #1014), ativo desde as 21:12 UTC. Backup `~/backups/appgenesis-prod-pre-11c883ef-20261222-211029.sql.gz` (gzip e 40 tabelas confirmados, sem restauro de teste). Reversão: `app-web:rollback-0fa9fe09-20261222-211201`.
+- **Fora deste deploy:** #1016 (cargos por pessoa em Contactos), que tem migration e já está no `master`. O próximo deploy a partir do `master` leva-o.
+- **Sem staging:** não passou por staging antes da produção, por decisão do utilizador.
+- **Medição no servidor**, ação certa entre três sugestões: administrador 54 de 72 (igual) e líder 20 de 22 (antes 19). Mediana de 10 a 11 ms, cerca de 518 MB.
+- **Verificação:** contentor `healthy`, `/health` e `/login` a 200, 0 erros nos logs.
+- **Validação do Adam como líder em produção**, só consultas:
+  - "Olá" e "obrigado": responde sem sugerir ações.
+  - "O que posso fazer no Reporte Infantil?" e depois "E na Agenda?": segue o assunto.
+  - "Não quero eliminar o departamento Crianças": não prepara nada.
+  - "Que horas são?": diz que ainda não sabe fazer.
+  - "Como faço para lançar um reporte?" e "Como funciona o Reporte Financeiro?" (sem acesso): como antes.
+- **Por validar:** Definições > Departamentos, com uma conta de administrador (#1014).
+- Sem migration nem alteração de configuração.
