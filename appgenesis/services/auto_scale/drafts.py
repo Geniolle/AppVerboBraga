@@ -2,7 +2,8 @@
 
 Gerações e lugares do rascunho são registos normais, em dois menus de lista: os acessos, a Condição do
 departamento e os formulários são os de qualquer menu. Aqui fica só o que é próprio da escala: gravar uma
-geração calcula o rascunho, e mudar a pessoa de um lugar explica a mudança. Nunca toca na Escala publicada.
+geração calcula o rascunho, publica-o ou anula a publicação, conforme "Ao guardar"; mudar a pessoa de um lugar
+explica a mudança. Só publicar e anular tocam na Escala (publish.py).
 """
 
 from __future__ import annotations
@@ -18,7 +19,15 @@ from sqlalchemy.orm import Session
 from appgenesis.models.department import Department
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services.auto_scale.engine import EXCLUSIONS, Decision, ScaleResult, generate
-from appgenesis.services.auto_scale.loader import KeptPlace, LoadedScale, ScaleConfigError, load_auto_scale_config, load_scale_input
+from appgenesis.services.auto_scale.loader import (
+    ORIGIN_KEY,
+    KeptPlace,
+    LoadedScale,
+    ScaleConfigError,
+    load_auto_scale_config,
+    load_scale_input,
+)
+from appgenesis.services.auto_scale.publish import publish_draft, undo_publication
 from appgenesis.services.department_people import list_department_people_options
 from appgenesis.services.process_records_service import (
     STATE_ACTIVE,
@@ -32,6 +41,8 @@ AUTO_SCALE_MENU_KEY = "auto_scale_menu"
 DRAFTS_KEY = "drafts"
 # Dentro dos valores do lugar, fora do formulário: a escolha original do motor.
 CHOICE_KEY = "auto_scale__choice"
+# Dentro dos valores do pedido, fora do formulário: já está na Escala.
+PUBLISHED_KEY = "auto_scale__published"
 BY_HAND, EMPTY_BY_HAND = "Escolhido à mão.", "Deixado vazio à mão."
 
 
@@ -73,7 +84,12 @@ def prepare_draft_values(
     stored_values: dict[str, Any], record_id: str = "",
 ) -> dict[str, Any]:
     """Valores a gravar. Noutros menus devolve-os iguais. Raises ScaleConfigError."""
+    if stored_values.get(ORIGIN_KEY):
+        # Registo da Escala que veio de uma publicação: alterá-lo à mão não lhe apaga a origem.
+        return {**values, ORIGIN_KEY: stored_values[ORIGIN_KEY]}
     kind, drafts, _ = _draft_config(session, entity_id, menu_key, menu_config)
+    if kind == "runs":
+        return _prepare_run(session, entity_id, menu_key, drafts["runs"], values, record_id)
     if kind != "items":
         return values
     keys = drafts["items"]
@@ -88,6 +104,39 @@ def prepare_draft_values(
     if person and person != _text(stored_values.get(keys["person"])):
         _check_person(session, entity_id, keys, result, person, record_id)
     return result
+
+
+def _lock_departments(session: Session, entity_id: int) -> list[Department]:
+    """Um pedido de cada vez: gerar ou publicar em simultâneo não cria lugares nem registos a dobrar."""
+    return list(session.scalars(select(Department).where(Department.entity_id == int(entity_id)).with_for_update()))
+
+
+def _run_action(run_keys: dict[str, Any], values: dict[str, Any]) -> str:
+    """"draft" | "publish" | "undo". Vazio ou desconhecido calcula o rascunho."""
+    wanted = _text(values.get(run_keys["action"]))
+    return next((name for name, option in run_keys["options"].items() if option == wanted), "draft")
+
+
+def _prepare_run(
+    session: Session, entity_id: int, menu_key: str, run_keys: dict[str, Any], values: dict[str, Any], record_id: str
+) -> dict[str, Any]:
+    action = _run_action(run_keys, values)
+    if not record_id:
+        if action != "draft":
+            raise ScaleConfigError("Calcule e reveja o rascunho antes de publicar.")
+        return values
+    _lock_departments(session, entity_id)
+    # Lido outra vez, já com o bloqueio: outro pedido pode ter publicado entretanto.
+    stored = json.loads(session.scalar(select(ProcessRecord.values_json).where(
+        ProcessRecord.entity_id == int(entity_id), ProcessRecord.menu_key == menu_key,
+        ProcessRecord.record_id == record_id,
+    )) or "{}")
+    if stored.get(PUBLISHED_KEY):
+        return {**stored, run_keys["action"]: values.get(run_keys["action"]) or ""}
+    dates = [run_keys["start"], run_keys["closed"]]
+    if action == "publish" and any(_text(values.get(key)) != _text(stored.get(key)) for key in dates):
+        raise ScaleConfigError("Mudou as datas do pedido. Calcule outra vez o rascunho antes de publicar.")
+    return values
 
 
 def _check_person(
@@ -146,7 +195,7 @@ def _item_values(keys: dict[str, str], loaded: LoadedScale, decision: Decision) 
         keys["excluded"]: "\n".join(f"{name}: {why}" for name, why in excluded.items()),
         CHOICE_KEY: json.dumps(
             {"person": person, "reason": decision.reason, "intent": decision.intent,
-             "turn": decision.consumes_turn, "excluded": excluded},
+             "turn": decision.consumes_turn, "communion": slot.communion, "excluded": excluded},
             ensure_ascii=False,
         ),
     }
@@ -175,7 +224,7 @@ def warning_lines(loaded: LoadedScale, result: ScaleResult) -> list[str]:
 def sync_draft(
     session: Session, *, entity_id: int, menu_key: str, menu_config: Any, record_id: str, user_id: Optional[int]
 ) -> str:
-    """Depois de gravar uma geração (sem commit): ativa calcula o rascunho, inativa descarta-o.
+    """Depois de gravar um pedido (sem commit): calcula, descarta ou publica o rascunho, ou anula a publicação.
 
     Devolve a frase a mostrar; noutros menus, vazio. Raises ScaleConfigError: quem chama desfaz tudo.
     """
@@ -189,11 +238,8 @@ def sync_draft(
     )).one()
     run_values = json.loads(run.values_json)
     wanted = _text(run_values.get(run_keys["department"])).casefold()
-    # Bloqueia o departamento: duas gerações ao mesmo tempo não criam lugares a dobrar.
     department_id = next((
-        row.id for row in session.scalars(
-            select(Department).where(Department.entity_id == int(entity_id)).with_for_update()
-        ) if _text(row.name).casefold() == wanted
+        row.id for row in _lock_departments(session, entity_id) if _text(row.name).casefold() == wanted
     ), 0)
     rows = [
         (row, values)
@@ -203,10 +249,50 @@ def sync_draft(
         for values in [json.loads(row.values_json or "{}")]
         if _text(values.get(keys["department"])).casefold() == wanted
     ]
+    action, published = _run_action(run_keys, run_values), bool(run_values.get(PUBLISHED_KEY))
+
+    def finish(status: str, *, is_published: bool = False, **change: str) -> None:
+        kept_values = {key: value for key, value in run_values.items() if key != PUBLISHED_KEY}
+        run.values_json = json.dumps({
+            **kept_values, **{run_keys[name]: value for name, value in change.items()},
+            run_keys["status"]: status, run_keys["action"]: run_keys["options"]["draft"],
+            **({PUBLISHED_KEY: "1"} if is_published else {}),
+        }, ensure_ascii=False)
+        session.flush()
+
+    scale = {
+        "entity_id": entity_id, "menu_key": scale_menu, "department": _text(run_values.get(run_keys["department"])),
+        "run_id": record_id, "today": _today(), "user_id": user_id,
+    }
+    if action == "undo":
+        if not published:
+            raise ScaleConfigError("Este pedido não está publicado.")
+        done = undo_publication(session, **scale)
+        run.state = STATE_INACTIVE
+        finish(f"Anulado em {_today():%d/%m/%Y}: {done}.")
+        return f"Publicação anulada: {done}."
+    if published:
+        if run.state == STATE_ACTIVE or action == "publish":
+            raise ScaleConfigError("Este pedido já foi publicado. Para as datas seguintes, crie um pedido novo.")
+        return ""
+    if action == "publish":
+        if run.state != STATE_ACTIVE:
+            raise ScaleConfigError("Este rascunho foi descartado. Reative o pedido para o calcular outra vez.")
+        places = _order_by_date(session, entity_id, keys, wanted)
+        done = publish_draft(
+            session, **scale, department_id=department_id, item_keys=keys,
+            places=[(values, _choice(values)) for values in places],
+        )
+        # O pedido passa ao histórico, para se poder criar o das datas seguintes.
+        for row, _ in rows:
+            row.state = STATE_INACTIVE
+        run.state = STATE_INACTIVE
+        finish(f"Publicado em {_today():%d/%m/%Y}: {done}.", is_published=True)
+        return f"Escala publicada: {done}."
     if run.state != STATE_ACTIVE:
         for row, _ in rows:
             row.state = STATE_INACTIVE
-        session.flush()
+        finish("Descartado.")
         return "Rascunho descartado."
 
     try:
@@ -249,10 +335,7 @@ def sync_draft(
         lines[0] = f"De {first:%d/%m/%Y} a {last:%d/%m/%Y}: {lines[0]}"
     for name, count in sorted(Counter(_text(v[keys["person"]]) for v in places if v.get(keys["person"])).items()):
         lines.append(f"{name}: {count}")
-    run.values_json = json.dumps(
-        {**run_values, run_keys["summary"]: "\n".join([*lines, *warning_lines(loaded, result)])}, ensure_ascii=False
-    )
-    session.flush()
+    finish("Rascunho por publicar.", summary="\n".join([*lines, *warning_lines(loaded, result)]))
     return f"Rascunho pronto. {lines[0]}"
 
 

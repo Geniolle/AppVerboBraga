@@ -29,6 +29,8 @@ from appgenesis.services.department_people import DEPARTMENT_MEMBERS_LIST_SOURCE
 from appgenesis.services.department_record_scope import is_department_field_v1
 from appgenesis.services.equipa_view import team_rule
 
+MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+          "novembro", "dezembro"]  # como os registos já gravados; edita-se na configuração
 COMMUNION = {"weekday": 6, "week": 1}  # 1.º domingo do mês, como nos scripts; edita-se na configuração
 
 
@@ -97,6 +99,11 @@ def auto_scale_config(scale: dict, team: dict, slots: dict, conflicts: dict, abs
         raise SystemExit("PARADO: os Lugares não têm os campos de dia, semana e quantidade.")
     weekday, week, quantity = own
     room = {"room": shared[0]} if shared else {}
+    # Texto obrigatório da Escala que mais nada preenche (ex.: Período): recebe o nome do mês da data.
+    texts = _keys(scale, lambda field: field.get("field_type") == "text" and field.get("is_required"))
+    if len(texts) > 1:
+        raise SystemExit("PARADO: a Escala tem mais do que um texto obrigatório.")
+    month = {"month": texts[0], "month_names": MONTHS} if texts else {}
     weeks = {}
     for at, option in enumerate(_options(slots, week)):
         weeks[option] = EVERY_WEEK if at == 0 else _first_number(option) or LAST_WEEK
@@ -112,7 +119,7 @@ def auto_scale_config(scale: dict, team: dict, slots: dict, conflicts: dict, abs
     if not absence_dates:
         raise SystemExit("PARADO: as Ausências não têm datas.")
     return {
-        "scale": {**scale_fields, **room},
+        "scale": {**scale_fields, **room, **month},
         "slots": {
             "menu": menus["slots"], "department": _one(_keys(slots, is_department_field_v1), "departamento nos Lugares"),
             "role": _one(_keys(slots, role_source), "função nos Lugares"),

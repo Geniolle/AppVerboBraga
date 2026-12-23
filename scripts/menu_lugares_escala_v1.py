@@ -35,6 +35,7 @@ RUNS_LABEL, ITEMS_LABEL = "Gerar escala", "Rascunho da escala"
 EVERY_WEEK = "Todas"
 QUANTITIES = [str(number) for number in range(1, 11)]
 SAME_DEPARTMENT, OTHER_DEPARTMENTS = "Uma função deste departamento", "Qualquer função de outro departamento"
+RUN_OPTIONS = {"draft": "Calcular o rascunho", "publish": "Publicar na Escala", "undo": "Anular a publicação"}
 
 
 def _find(fields: list[dict], matches, message: str) -> dict:
@@ -148,15 +149,15 @@ def conflicts_config(scale: dict, base: dict) -> dict:
 
 
 def _draft_menu(config: dict, scale_key: str, *, optional: set[str], locked: dict[str, str], columns: list[str],
-                narrow: set[str]) -> dict:
+                narrow: set[str], server: frozenset[str] = frozenset()) -> dict:
     """locked = {campo só de leitura: campo que, preenchido no registo gravado, o bloqueia}.
 
-    narrow: colunas que ficam também em ecrãs estreitos. Os textos do servidor escondem-se vazios.
+    narrow: colunas que ficam também em ecrãs estreitos. Os textos do servidor (os longos e server) escondem-se vazios.
     """
     for field in config["additional_fields"]:
         if field["key"] in optional:
             field["is_required"] = False
-        if field["field_type"] == "longtext":
+        if field["field_type"] == "longtext" or field["key"] in server:
             field["visible_when"] = {"trigger_field": field["key"], "operator": "is_not_empty", "trigger_value": ""}
     config["subsequent_fields"] = normalize_menu_process_subsequent_fields([
         {"trigger_field": trigger, "field_key": key, "operator": "is_not_empty", "target_type": "field",
@@ -173,27 +174,31 @@ def _draft_menu(config: dict, scale_key: str, *, optional: set[str], locked: dic
 
 
 def runs_config(scale: dict, base: dict, scale_key: str) -> tuple[dict, dict]:
-    """(menu Gerar escala, ligação dos campos). Guardar um registo calcula o rascunho do departamento."""
+    """(menu Gerar escala, ligação dos campos). Guardar calcula o rascunho, publica-o ou anula a publicação."""
     department, _, _ = _source_fields(scale)
     keys = {
         "department": department["key"], "start": "custom_a_partir_de", "closed": "custom_datas_sem_culto",
-        "summary": "custom_resumo",
+        "action": "custom_ao_guardar", "status": "custom_situacao", "summary": "custom_resumo",
     }
+    action, actions = _manual_list(keys["action"], "Ao guardar", list(RUN_OPTIONS.values()))
     fields = [
         department,
         {"key": keys["start"], "label": "A partir de", "field_type": "date"},
         {"key": keys["closed"], "label": "Datas sem culto (dia/mês/ano)", "field_type": "text"},
+        action,
+        {"key": keys["status"], "label": "Situação", "field_type": "text"},
         {"key": keys["summary"], "label": "Resumo", "field_type": "longtext"},
     ]
     config = _menu_config(
-        base, scale, singular="Pedido", plural="Pedidos", icon="event", fields=fields, lists=[], rules=[],
+        base, scale, singular="Pedido", plural="Pedidos", icon="event", fields=fields, lists=[actions], rules=[],
         unique=[department["key"]],
     )
     return _draft_menu(
-        config, scale_key, optional={keys["closed"], keys["summary"]},
-        locked={department["key"]: keys["start"], keys["summary"]: keys["start"]},
-        columns=[department["key"], keys["start"], keys["closed"]], narrow={department["key"], keys["start"]},
-    ), keys
+        config, scale_key, optional={keys["closed"], keys["action"], keys["status"], keys["summary"]},
+        locked={department["key"]: keys["start"], keys["status"]: keys["start"], keys["summary"]: keys["start"]},
+        columns=[department["key"], keys["start"], keys["status"], keys["closed"]],
+        narrow={department["key"], keys["start"]}, server=frozenset({keys["status"]}),
+    ), {**keys, "options": dict(RUN_OPTIONS)}
 
 
 def items_config(scale: dict, base: dict, scale_key: str) -> tuple[dict, dict]:
