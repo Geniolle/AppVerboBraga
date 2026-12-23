@@ -30,6 +30,8 @@ Resumo do projeto e de onde ele corre. Manter esta secção atualizada sempre qu
 | Staging (testes) | servidor **Genesys**, `https://staging.verbodavidabraga.pt`, clone `/opt/appgenesis/staging`, BD própria sem dados pessoais | `sudo docker compose -p appgenesis-staging -f docker-compose.staging.yml ...` |
 | Produção | servidor **Genesys** (abaixo) | `sudo docker compose -f docker-compose.prod.yml ...` |
 
+**Estado da produção (indicado pelo dono do projeto em 2026-12-23):** a produção ainda está em fase de testes. Não há entidades ativas e todas as entidades e dados são fictícios. Os testes por perfil (administrador, líder, colaborador) fazem-se diretamente em produção, com contas próprias para isso; credenciais só em variáveis do ambiente da sessão, nunca no Git nem no chat. Quando a primeira entidade real for ativada, atualizar esta nota e rever ou desativar essas contas.
+
 Fluxo de qualquer alteração: testar em staging → merge → deploy em produção → validar em produção. Detalhe em `docs/operations/production-deploy.md` (secção "Ambiente de testes").
 
 ### 0.4 Servidores (qual aceder)
