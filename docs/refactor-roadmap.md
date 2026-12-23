@@ -1047,6 +1047,16 @@ Só configuração, sem código.
 - **Por validar:** Definições > Departamentos, com uma conta de administrador (#1014).
 - Sem migration nem alteração de configuração.
 
+## 2026-12-23 — Adam A5: duas perguntas, erros de escrita e fora do âmbito
+
+- **Duas perguntas na mesma frase:** responde às duas, incluindo a mesma pergunta sobre dois nomes. Só consultas claras e completas; uma alteração nunca entra numa resposta dupla.
+- **Erros de escrita:** corrige as palavras da pergunta ("lidr", "funsiona") e diz o que percebeu. Uma alteração mal escrita nunca é adivinhada.
+- **Fora do âmbito:** "Como posso fazer um bolo?" e "Quantas pessoas foram ao culto?" respondem que ainda não sabe fazer.
+- **Conversa:** "obrigado" depois de uma consulta já não diz que o pedido ficou por terminar. O aviso mantém-se nas alterações.
+- **Medição**, com o modelo real e numa entidade fictícia: 35 conversas de controlo escritas antes da correção, de 19 para 33 certas e de 4 para 0 erradas. Duas correções foram feitas depois de ver o primeiro resultado do controlo (31 certas). Nas provas da A4: 65 de 78 e 52 de 60, sem respostas erradas.
+- Permissões inalteradas: continuam a vir das funções. Sem migration nem alteração de configuração.
+- **Por fazer:** deploy em produção e validação.
+
 ## 2026-12-23 — Deploy: cargos do departamento por pessoa em Contactos
 
 - **Deploy do `b4a4b66d`** (#1016), ativo desde as 06:26 UTC, com cerca de 7 segundos até o site voltar a responder. Backup `~/backups/appgenesis-prod-pre-b4a4b66d-20261223-062623.sql.gz` (gzip e 40 tabelas confirmados, sem restauro de teste). Reversão: `app-web:rollback-11c883ef-20261223-062643`; a coluna nova pode ficar.

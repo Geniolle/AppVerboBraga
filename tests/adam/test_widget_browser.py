@@ -75,6 +75,8 @@ def test_widget_confirmation_and_cancel(size):
                 else:
                     assert payload == {"message":"Tira a Ana", "capability":"authorization.diagnose", "params":{}, "suggested":True}
                     self.json({"state":"VALIDADO", "message":"Sugestão aceite"})
+            elif self.path.endswith("/ask") and payload["message"].startswith("Quem"):
+                self.json({"state":"VALIDADO", "message":"Primeira resposta", "more":[{"state":"VALIDADO", "message":"Segunda resposta"}]})
             elif self.path.endswith("/ask") and payload["message"].startswith("Porque"):
                 assert payload["capability"] is None
                 self.json({"state":"INCONCLUSIVO", "message":"Qual destas opções?", "capability":"authorization.diagnose",
@@ -214,6 +216,10 @@ def test_widget_confirmation_and_cancel(size):
         driver.execute_script("arguments[0].click()", suggestion)
         wait.until(lambda d: "Sugestão aceite" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
         assert not driver.find_elements(By.XPATH, "//button[text()='Sugestão da IA']")
+        # Duas perguntas na mesma frase: cada resposta tem a sua entrada na conversa.
+        driver.find_element(By.CSS_SELECTOR, ".adam-message").send_keys("Quem lidera e quantos são?")
+        driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
+        wait.until(lambda d: [turn.text for turn in d.find_elements(By.CSS_SELECTOR, ".adam-log > .adam-turn")[-2:]] == ["Primeira resposta", "Segunda resposta"])
         driver.find_element(By.CSS_SELECTOR, ".adam-close").click()
         assert not driver.find_element(By.CSS_SELECTOR, ".adam-panel").is_displayed()
         card = driver.find_element(By.ID, "adam-settings-card")

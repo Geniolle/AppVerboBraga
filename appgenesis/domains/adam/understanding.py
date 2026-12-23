@@ -1,10 +1,14 @@
 """Compreensão antes da ação (A4): conversa, negações, perguntas sobre efeitos e desistências.
 
 Só lê a frase. Não consulta dados, não escolhe permissões e não executa nada.
+A5: erros de escrita e duas perguntas na mesma frase.
 """
+from difflib import SequenceMatcher
+from functools import lru_cache
 import re
 
-from .catalog import WRITE_VERBS, _canonical, interpret, normalize
+from . import similarity
+from .catalog import CAPABILITIES, STOP_TOKENS, VERB_FORMS, WRITE_VERBS, _canonical, interpret, normalize
 
 # ###################################################################################
 # (1) CONVERSA
@@ -15,7 +19,8 @@ _GREETING_WORDS = _GREETING_START | {"dia", "tarde", "noite", "adam", "tudo", "b
 _THANKS = frozenset({"obrigado", "obrigada", "obg", "agradecido", "agradecida", "agradeco"})
 _BYE = re.compile(r"(adeus|ate (logo|ja|amanha|breve|a proxima)|tchau|xau)( adam)?")
 _ABOUT = re.compile(
-    r"(quem|o que) es( tu)?|"
+    r"(quem|o que) es( tu)?|(tu )?es (uma? )?(pessoa|robo|maquina|humano|humana)( ou .+)?|"
+    r"(em|no) que (e que )?(me )?podes ser util|"
     r"(o )?que (e que )?(tu )?(sabes|podes|consegues) fazer|(o )?que fazes|para que serves|"
     r"(podes|consegues|pode) (me )?ajudar( me)?|(em|no) que (e que )?(me )?podes (me )?ajudar( me)?|"
     r"como (e que )?me podes ajudar")
@@ -132,6 +137,10 @@ _WHO_ARE_THEY = re.compile(r"(?:e )?(?:quem|quais) sao(?: eles| elas| essas pess
 MAX_FOLLOW_UP_WORDS = 5
 
 
+def asks_how_many(message):
+    return bool(re.fullmatch(r"(?:e )?(?:quantos|quantas) sao(?: eles| elas| ao todo)?", normalize(message)))
+
+
 def asks_who_they_are(message):
     return bool(_WHO_ARE_THEY.fullmatch(normalize(message)))
 
@@ -140,3 +149,65 @@ def continues(message):
     """"E a Agenda?" continua o assunto anterior."""
     words = normalize(message).split()
     return len(words) > 1 and words[0] == "e" and len(words) <= MAX_FOLLOW_UP_WORDS + 1
+
+
+_JOINT = re.compile(r"[?;]\s*|\s+e\s+", re.IGNORECASE)
+
+
+def two_parts(message):
+    """Cortes possíveis de "Quem é o líder e quantos são?": [(antes, depois)]. Quem chama confirma se são duas perguntas."""
+    cuts = [(message[:cut.start()].strip(), re.sub(r"^e\s+", "", message[cut.end():].strip(), flags=re.IGNORECASE))
+            for cut in _JOINT.finditer(message)]
+    return [(first, second) for first, second in cuts if normalize(first) and normalize(second)]
+
+
+# ###################################################################################
+# (5) ERROS DE ESCRITA
+# ###################################################################################
+
+MIN_WORD, WORD_RATIO = 3, 0.83
+_WORD = re.compile(r"\w+")
+
+
+def _sound(word):
+    """Forma aproximada do som: "kem" e "quem", "lansar" e "lançar" ficam iguais."""
+    text = normalize(word.casefold().replace("ç", "s"))
+    for pattern, sound in ((r"[qck]u(?=[ei])", "k"), (r"qu", "ku"), (r"c(?=[ei])", "s"), (r"ch", "x"), (r"ss|z", "s"),
+                           (r"c", "k"), (r"y", "i"), (r"^h", "")):
+        text = re.sub(pattern, sound, text)
+    return text
+
+
+@lru_cache(maxsize=1)
+def _vocabulary():
+    """(palavras das consultas, som → palavra, palavras conhecidas, que nunca se corrigem)."""
+    spoken = {word for item in CAPABILITIES if not item.writes for phrase in item.phrases for word in normalize(phrase).split()}
+    targets = sorted(word for word in spoken | set(VERB_FORMS) | set(VERB_FORMS.values()) if len(word) >= MIN_WORD)
+    sounds = {}
+    for word in targets:
+        # O catálogo não tem cedilhas: "lancar" também pode soar a "lansar".
+        for form in (word, re.sub(r"c(?=[aou])", "ç", word)):
+            sounds.setdefault(_sound(form), word)
+    known = spoken | set(targets) | STOP_TOKENS | WRITE_VERBS | {
+        word for phrase, _ in (*similarity.examples(), *similarity.outside_examples()) for word in phrase.split()}
+    return targets, sounds, known
+
+
+def spelled(message, names=frozenset()):
+    """Frase com as palavras mal escritas trocadas pelas das consultas. Não mexe nos nomes visíveis.
+
+    Uma palavra só parecida tem de começar pela mesma letra: "anda" não é "manda".
+    """
+    targets, sounds, known = _vocabulary()
+
+    def fix(match):
+        word = normalize(match.group())
+        if len(word) < MIN_WORD or word in known or word in names or word.isdigit():
+            return match.group()
+        if _sound(match.group()) in sounds:
+            return sounds[_sound(match.group())]
+        ratio, best = max(((SequenceMatcher(None, word, target).ratio(), target) for target in targets
+                           if word[0] == target[0] and abs(len(word) - len(target)) <= 1), default=(0, ""))
+        return best if ratio >= WORD_RATIO else match.group()
+
+    return _WORD.sub(fix, message)

@@ -126,5 +126,8 @@
   {"frase": "que dados tenho de preencher no menu", "capacidade": "process.guide"},
   {"frase": "ensina me a usar o menu", "capacidade": "process.guide"},
   {"frase": "quais sao os passos para registar no menu", "capacidade": "process.guide"},
-  {"frase": "onde carrego para criar um registo no menu", "capacidade": "process.guide"}
+  {"frase": "onde carrego para criar um registo no menu", "capacidade": "process.guide"},
+  {"frase": "como faco para registar uma falta", "capacidade": "process.guide"},
+  {"frase": "como faco para pedir ferias", "capacidade": "process.guide"},
+  {"frase": "como registo a presenca de um colaborador", "capacidade": "process.guide"}
 ]
