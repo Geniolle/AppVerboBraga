@@ -99,7 +99,7 @@ def prepare_profile_status(session,ctx,params):
                                           user_system_type="",menu_key=menu)
         if (menu not in ctx.visible or not menu_valid or not tab_valid
                 or not normalize_actions(row["authorization_level"]) <= available
-                or (row.get("condicao")=="todos_registos" and scope!="todos")
+                or (row.get("condicao")!="registo_utilizador" and scope!="todos")
                 or object_field_levels_v1(session,entity_id=ctx.entity_id,user_id=ctx.user_id,menu_key=menu) is not None
                 or hidden_tab_keys_v1(session,entity_id=ctx.entity_id,user_id=ctx.user_id,menu_key=menu)):
             return result("O perfil contém autorizações ou referências que requerem revisão manual.",state="SEM_PERMISSAO")

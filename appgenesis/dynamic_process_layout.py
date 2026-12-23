@@ -299,6 +299,35 @@ def _build_default_list_columns(
     return columns
 
 
+def apply_default_list_layout(menu_config: dict[str, Any]) -> dict[str, Any]:
+    """Menu de registos sem layout definido passa a lista: todos os campos em coluna, mais o Estado.
+
+    Os registos ficam partilhados pela entidade; quem ve cada um decide-se no perfil (Condicao).
+
+    Um layout ja escolhido (ou o historico de registos) fica como esta.
+    """
+    raw_list_config = menu_config.get("process_list_config")
+    list_config = raw_list_config if isinstance(raw_list_config, dict) else {}
+    if (
+        list_config.get("layout")
+        or menu_config.get("process_layout")
+        or "uses_record_history" in list_config
+        or "process_record_uses_history" in menu_config
+    ):
+        return menu_config
+    return {
+        "shared_records": True,
+        **menu_config,
+        "process_layout": PROCESS_LAYOUT_LIST,
+        "process_list_config": {
+            "include_remaining_fields": True,
+            "show_system_column": False,
+            **list_config,
+            "layout": PROCESS_LAYOUT_LIST,
+        },
+    }
+
+
 def resolve_dynamic_process_layout_config(
     menu_key: str,
     menu_label: str = "",
@@ -469,5 +498,6 @@ def resolve_dynamic_process_layout_config(
 __all__ = [
     "PROCESS_LAYOUT_LIST",
     "PROCESS_LAYOUT_SINGLE",
+    "apply_default_list_layout",
     "resolve_dynamic_process_layout_config",
 ]

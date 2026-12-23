@@ -9,7 +9,7 @@ As colunas da lista de um processo do tipo lista (ex.: Contactos) vêm da **Conf
 - A coluna **Estado** continua automática (aparece quando o processo tem estado ativo).
 - Ao abrir o editor, a opção mostra o que a lista mostra hoje: as colunas configuradas, ou as do padrão (primeiro campo) num processo ainda sem colunas configuradas.
 - Gravar sem mudar a opção não altera as colunas. Nada muda em produção sem alguém gravar.
-- Desligar todas as colunas volta ao padrão (primeiro campo).
+- Desligar todas as colunas volta ao padrão: o primeiro campo ou, nos menus criados já em lista (`include_remaining_fields`), todos os campos.
 - Campo repetido (Multiplicar) também pode ser coluna: a célula junta os valores desse campo em todos os itens, sem repetidos, separados por vírgula ("Infantil, Louvor"); sem itens mostra "-". Se o registo já traz o valor do próprio campo (o Colaborador traz pares "Departamento — Cargo", ver `contactos-view-meus-dados-v1.md`), mostra esse. Pesquisa e ordenação usam o texto da célula.
 
 ## Onde fica

@@ -333,7 +333,7 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
                     "Opção a ocultar inválida para o menu escolhido.",
                     is_error=True,
                 )
-        if clean_condicao not in {"todos_registos", "registo_utilizador"}:
+        if clean_condicao not in {"todos_registos", "registo_utilizador", "departamento_funcao"}:
             return _redirect_with_profile_feedback(
                 "Condição inválida.",
                 is_error=True,

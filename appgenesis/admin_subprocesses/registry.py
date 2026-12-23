@@ -355,6 +355,7 @@ AUTHORIZATION_PROFILE_TECHNICAL_FIELDS = (
         options=(
             ("todos_registos", "Todos os registos"),
             ("registo_utilizador", "Registo do utilizador"),
+            ("departamento_funcao", "Registos do departamento da função"),
         ),
     ),
     AdminFieldConfig(

@@ -162,7 +162,10 @@ def _after_saving(session, ctx, menu, setting, sections, actions):
     if not setting.get("uses_record_history"):
         return []
     scope = record_scope_for_menu_v1(session, entity_id=ctx.entity_id, user_id=ctx.user_id, menu_key=menu["key"])
-    own = " Só nos registos que criou." if scope == "proprio" else ""
+    own = {
+        "proprio": " Só nos registos que criou.",
+        "departamento": " Só nos registos dos departamentos onde tem esta função.",
+    }.get(scope, "")
     # Ação desligada em todas as abas do processo: ninguém a vê na lista.
     off = [disabled_list_actions_v1(setting.get("menu_config"), section) for section in sections]
     off = set.intersection(*off) if off else set()

@@ -732,7 +732,7 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
         else:
             target_values.pop(AUTH_PROFILE_HIDDEN_TABS_KEY, None)
         condicao = str(payload.get("condicao") or "").strip().lower()
-        if condicao in ("todos_registos", "registo_utilizador"):
+        if condicao in ("todos_registos", "registo_utilizador", "departamento_funcao"):
             target_values[AUTH_PROFILE_CONDICAO_KEY] = condicao
         else:
             target_values.pop(AUTH_PROFILE_CONDICAO_KEY, None)
