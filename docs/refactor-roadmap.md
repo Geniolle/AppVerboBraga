@@ -1157,3 +1157,13 @@ Só configuração em produção, sem código nem deploy.
 - **Sem efeito até configurar:** os menus criam-se com `menu_lugares_escala_v1 --rascunho`, depois de `escala_automatica_v1 configurar`; o acesso é por perfis.
 - **Testes:** `tests/test_auto_scale_drafts_v1.py`. **Adam:** sem alteração; reavaliar quando os menus existirem em produção.
 - **Por fazer:** staging, deploy com backup, menus e perfis em produção e validação com um líder. Depois, a etapa 5 (publicar e anular).
+
+## 2026-12-23 — Escala automática, etapa 5: publicar e anular
+
+- **No menu Gerar escala, sem ecrã nem tabela novos:** o campo Ao guardar calcula, publica ou anula; a Situação diz como ficou.
+- **Código:** `appgenesis/services/auto_scale/publish.py`, chamado por `drafts.py` na mesma transação da gravação. Publicar exige Criar na Escala, anular exige Editar, com a Condição do departamento.
+- **Tudo ou nada:** as regras voltam a ser validadas ao publicar; um conflito não grava nada.
+- **Fila:** cada registo publicado guarda a sua origem, e a geração seguinte continua a partir dela, incluindo trocas à mão, Ceia e lacunas. Os registos anteriores não movem a fila.
+- **Sem migration.** Sem efeito até configurar: `escala_automatica_v1 configurar` liga também o texto obrigatório do mês.
+- **Testes:** `tests/test_auto_scale_drafts_v1.py`. **Adam:** sem alteração; reavaliar quando os menus existirem em produção.
+- **Por fazer:** staging, deploy com backup das etapas 3 a 5, configuração, menus e perfis em produção e validação com um líder.

@@ -1,6 +1,6 @@
 # Escala automática (v1)
 
-**Estado:** etapas 1 (configuração na Equipa), 2 (Lugares e Incompatibilidades), 3 (motor em simulação) e 4 (rascunho e revisão) implementadas; o resto está por aprovar.
+**Estado:** etapas 1 (configuração na Equipa), 2 (Lugares e Incompatibilidades), 3 (motor em simulação), 4 (rascunho e revisão) e 5 (publicar e anular) implementadas; o resto está por aprovar.
 **Primeiro departamento:** Diaconato.
 **Destino no repositório:** `docs/specs/escala-automatica-v1.md`.
 
@@ -266,13 +266,15 @@ Ano de 2027 em memória, com pessoas fictícias, um lugar por domingo e Repetiç
 
 São dois menus de lista normais, no padrão do Ensaio, sem ecrã próprio.
 
-1. **Gerar escala:** o líder carrega no **+**, escolhe o departamento e a data de início e, se houver, escreve as datas sem culto. **Guardar calcula o rascunho.** O pedido fica com o resumo: datas, lugares, vazios, quantas vezes serve cada pessoa e avisos. Só há um pedido ativo por departamento.
+1. **Gerar escala:** o líder carrega no **+**, escolhe o departamento e a data de início e, se houver, escreve as datas sem culto. **Guardar calcula o rascunho**, porque é essa a opção por defeito do campo **Ao guardar**. O pedido fica com a **Situação** e o resumo: datas, lugares, vazios, quantas vezes serve cada pessoa e avisos. Só há um pedido ativo por departamento.
 2. **Rascunho da escala:** uma linha por lugar, por ordem de data. A linha abre por baixo com o motivo, os outros candidatos por ordem e quem ficou de fora e porquê.
 3. **Ajustar:** na linha só se mudam o Colaborador e **Fixar**. Trocar quem estava bloqueado é permitido, mas o motivo passa a avisar. O servidor recusa quem não tem a função e a mesma pessoa duas vezes no mesmo lugar e data.
 4. **Gerar de novo:** abrir o pedido e guardar. Mantém o que está fixado, o que foi trocado e o que se deixou vazio de propósito; o resto é calculado outra vez.
 5. **Descartar:** passar o pedido a Inativo. Os lugares ficam inativos até à geração seguinte, que os substitui.
-6. **Publicar (etapa 5):** resumo e confirmação. Só aqui se criam registos na Escala.
-7. **Anular publicação (etapa 5):** passa a inativos os registos futuros que ninguém alterou depois. Não elimina nada.
+6. **Publicar:** abrir o pedido, escolher **Publicar na Escala** em Ao guardar e guardar. Só aqui se criam registos na Escala, e só para os lugares com pessoa e data por vir. O pedido passa ao histórico (Inativo), para se poder criar o das datas seguintes.
+7. **Anular:** abrir o pedido publicado, nos inativos, e escolher **Anular a publicação**. Passam a inativos os registos com data depois de hoje que ninguém alterou. Não elimina nada. Reativar o pedido calcula o rascunho outra vez; os ajustes feitos à mão antes de publicar não voltam.
+
+Não se publica ao criar o pedido, nem quando se mudam as datas ao mesmo tempo: primeiro calcula-se e revê-se. Um pedido publicado não se altera nem se reativa.
 
 **Exemplos de motivo**
 - "Escolhido: é a sua vez na fila."
@@ -282,7 +284,7 @@ São dois menus de lista normais, no padrão do Ensaio, sem ecrã próprio.
 
 O líder não vê o motivo da ausência nem qual é o outro departamento.
 
-**Trocas feitas à mão (adaptação):** nos scripts, uma troca que não bate com a auditoria só gera um aviso. Na app, a pessoa que ficou na escala conta para o total do mês e para o descanso. A vez na fila é gasta por quem ficou, e quem saiu continua pendente.
+**Trocas feitas à mão (adaptação):** nos scripts, uma troca que não bate com a auditoria só gera um aviso. Na app, a pessoa que ficou na escala conta para o total do mês e para o descanso. A vez na fila é gasta por quem ficou, e quem saiu continua pendente: passa à frente na geração seguinte. Quem entrou só volta a ser chamado depois dos outros. Duas trocas cruzadas anulam-se.
 
 ## 8. Dados e publicação
 
@@ -299,11 +301,18 @@ O líder não vê o motivo da ausência nem qual é o outro departamento.
 - **Código:** `appgenesis/services/auto_scale/drafts.py`, chamado pela gravação normal de registos, na mesma transação. Um erro desfaz tudo.
 - **Criar os menus**, depois de `configurar`: `python -m scripts.menu_lugares_escala_v1 --rascunho --menu-escala <chave> --entidade <id>`. Só grava com `--gravar`.
 
+**Origem dos registos publicados:** cada registo da Escala criado por uma publicação leva a chave interna `auto_scale__origin`: o pedido, quem o motor escolheu, se gasta a vez, se é da Ceia e uma marca dos campos publicados. É a única fonte da fila seguinte e do que se pode anular. Mantém-se quando o registo é editado à mão, não sai no formulário e não passa para as cópias.
+
 **Cursor:** é a última escolha publicada com `consumes_turn`, confirmada por um registo ativo na Escala. Se essa pessoa já não estiver no grupo, usa-se a anterior. Sem nenhuma, começa no início da fila.
 
 **Arranque:** os registos de 2026 não movem a fila nem o ciclo da Ceia, tal como a data de corte dos scripts. Continuam a contar para o descanso e para as datas seguidas.
 
 **Publicar** é uma só transação, com bloqueio por departamento. Volta a validar as regras, os duplicados e a vaga única. Se algo mudou, não grava nada e mostra os conflitos. Publicar duas vezes não cria registos a dobrar.
+
+- **Recusa sempre:** pessoa que saiu do departamento ou perdeu a função, lugar já preenchido ou que deixou de ser preciso, duplicado, vaga ocupada e campo obrigatório da Escala por preencher.
+- **Recusa, salvo com Fixar:** ausência, aniversário, incompatibilidade, mesma data ou descanso de 7 dias que surgiram depois do rascunho. O que o líder já viu como aviso não volta a parar.
+- **Texto obrigatório da Escala** (hoje, o Período): recebe o nome do mês da data. `configurar` liga-o, e os nomes ficam na configuração.
+- **Código:** `appgenesis/services/auto_scale/publish.py`.
 
 **Nomes repetidos:** a Escala guarda o nome da pessoa. Se duas do departamento tiverem o mesmo nome, a geração para e pede que se corrija.
 
@@ -315,7 +324,8 @@ Por funções e perfis de autorização, validados no servidor:
 |---|---|
 | Gerar, gerar de novo e descartar | Exibir, Criar e Editar no menu Gerar escala |
 | Ver e ajustar o rascunho | Exibir e Editar no menu Rascunho da escala |
-| Publicar e anular | A definir na etapa 5 |
+| Publicar | Editar no Gerar escala e **Criar na Escala de trabalho**, nesse departamento |
+| Anular | Editar no Gerar escala e **Editar na Escala de trabalho**, nesse departamento. Com a Condição Próprios registos, só os que a pessoa publicou |
 | Ver e alterar lugares e incompatibilidades | As dos respetivos menus, com a Condição Registos do departamento da função |
 
 | Configuração da pessoa | Permissão |
@@ -352,7 +362,7 @@ Com a Condição **Registos do departamento da função**, o líder só trabalha
 - O colaborador não grava campos do líder, nem o líder a disponibilidade.
 - Casos de `test_motor`, `test_ceia_alternada`, `test_repeticao_mensal_atm`, `test_hierarquia_persistente` e `test_excluse` passados para a app. Uma diferença só é aceite se estiver na secção 6.
 - Mesmos dados, mesmo resultado.
-- Conflito ao publicar não grava nada. Líder de outro departamento e colaborador recebem 403.
+- Conflito ao publicar não grava nada. Líder de outro departamento e colaborador são recusados.
 - Sem nomes de departamentos, funções ou menus no código do motor.
 
 **Aceitação:** o líder do Diaconato revê uma Ronda completa e confirma que a usaria. A escala de 2026 pode servir de consulta, nunca de critério.

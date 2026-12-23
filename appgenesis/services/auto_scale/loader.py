@@ -20,13 +20,15 @@ from appgenesis.models import User
 from appgenesis.models.department import Department
 from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember
 from appgenesis.models.process_record import ProcessRecord
-from appgenesis.services.auto_scale.engine import Need, Person, Published, ScaleInput
+from appgenesis.services.auto_scale.engine import GAP_INTENTS, Need, Person, Published, ScaleInput
 from appgenesis.services.contactos_view import STATE_STORAGE_KEY
 from appgenesis.services.department_memberships import split_positions
 from appgenesis.services.process_records_service import STATE_ACTIVE
 from appgenesis.services.support_account import is_support_account_email
 
 AUTO_SCALE_KEY = "auto_scale"
+# Dentro dos valores de um registo publicado pela escala automática, fora do formulário: de onde veio.
+ORIGIN_KEY = "auto_scale__origin"
 
 
 class ScaleConfigError(ValueError):
@@ -51,13 +53,19 @@ class KeptPlace:
     person: str = ""
 
 
-def load_auto_scale_config(session: Session, *, entity_id: int, menu_key: str) -> dict[str, Any]:
+def load_menu_config(session: Session, *, entity_id: int, menu_key: str) -> dict[str, Any]:
+    """Configuração do menu Escala, já com a ligação. Raises ScaleConfigError."""
     for row in _menu_rows_for_entity(session, int(entity_id)):
         if row.menu_key == menu_key:
-            config = _parse_menu_config(row.menu_config).get(AUTO_SCALE_KEY)
+            menu_config = _parse_menu_config(row.menu_config)
+            config = menu_config.get(AUTO_SCALE_KEY)
             if isinstance(config, dict) and config:
-                return config
+                return menu_config
     raise ScaleConfigError("A escala automática não está configurada neste menu.")
+
+
+def load_auto_scale_config(session: Session, *, entity_id: int, menu_key: str) -> dict[str, Any]:
+    return load_menu_config(session, entity_id=entity_id, menu_key=menu_key)[AUTO_SCALE_KEY]
 
 
 # ###################################################################################
@@ -219,12 +227,11 @@ def _conflicts(
 
 
 def _published(
-    session: Session, entity_id: int, menu_key: str, department: str, config: dict[str, Any], people: list[Person]
+    records: list[dict[str, Any]], department: str, keys: dict[str, str], people: list[Person]
 ) -> list[Published]:
-    keys = config["scale"]
     by_name = {person.name.casefold(): person.id for person in people}
     result = []
-    for _, values in _active_records(session, entity_id, menu_key):
+    for values in records:
         day = _date(values.get(keys["date"]))
         if day is None:
             continue
@@ -236,6 +243,44 @@ def _published(
                 room=_text(values.get(keys.get("room") or "")), own_department=own,
             ))
     return result
+
+
+def _history(
+    records: list[dict[str, Any]], department: str, keys: dict[str, str], people: list[Person]
+) -> dict[str, dict[Any, tuple[int, ...]]]:
+    """Fila, Ceia e lacunas já publicadas. Só contam registos ativos que vieram da escala automática."""
+    by_name = {person.name.casefold(): person.id for person in people}
+    found = []
+    for values in _of_department(((None, values) for values in records), keys["department"], department):
+        day, origin = _date(values.get(keys["date"])), json.loads(values.get(ORIGIN_KEY) or "null")
+        if day is not None and origin:
+            found.append((day, origin["at"], values, origin))
+    turns, owed, paid, communion, gaps = ({} for _ in range(5))
+    for day, _, values, origin in sorted(found, key=lambda item: item[:2]):
+        position = _text(values.get(keys["role"]))
+        group = position, day.weekday()
+        planned = by_name.get(_text(origin["person"]).casefold())
+        served = by_name.get(_text(values.get(keys["person"])).casefold())
+        if origin["turn"]:
+            waiting, spent = owed.setdefault(group, []), paid.setdefault(group, [])
+            if planned is not None:
+                turns.setdefault(group, []).append(planned)
+            if planned == served:
+                waiting[:] = [person for person in waiting if person != served]
+                spent[:] = [person for person in spent if person != served]
+            else:
+                # Troca à mão: a vez é de quem ficou; quem saiu continua à espera. Duas trocas cruzadas anulam-se.
+                for person, mine, other in ((planned, waiting, spent), (served, spent, waiting)):
+                    if person in other:
+                        other.remove(person)
+                    elif person is not None and person not in mine:
+                        mine.append(person)
+        if served is not None and origin["communion"]:
+            communion.setdefault(position, []).append(served)
+        elif served is not None and origin["intent"] in GAP_INTENTS:
+            gaps.setdefault(group, []).append(served)
+    parts = {"turns": turns, "owed": owed, "paid": paid, "communion_history": communion, "gap_history": gaps}
+    return {name: {key: tuple(ids) for key, ids in part.items() if ids} for name, part in parts.items()}
 
 
 # ###################################################################################
@@ -262,16 +307,18 @@ def load_scale_input(
     conflicts, exclusive = _conflicts(session, entity_id, department, config)
     communion = config.get("communion")
     by_name = {person.name.casefold(): person.id for person in people}
+    records = [values for _, values in _active_records(session, entity_id, menu_key)]
     held = tuple(Published(k.date, k.position, by_name.get(k.person.casefold()), k.room) for k in kept)
     data = ScaleInput(
         people=tuple(people),
         needs=tuple(needs),
         start=start,
-        published=(*_published(session, entity_id, menu_key, department, config, people), *held),
+        published=(*_published(records, department, config["scale"], people), *held),
         kept=held,
         conflicts=conflicts,
         exclusive=exclusive,
         closed_dates=frozenset(closed_dates),
         communion_day=(int(communion["weekday"]), int(communion["week"])) if communion else None,
+        **_history(records, department, config["scale"], people),
     )
     return LoadedScale(data, department, {person.id: person.name for person in people}, missing)

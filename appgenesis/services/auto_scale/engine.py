@@ -15,6 +15,7 @@ EVERY_WEEK, LAST_WEEK = 0, 5
 REST_DAYS = 7
 MAX_EXTRA_MONTHS = 12
 HORIZON_DAYS = 366 * 4
+GAP_INTENTS = frozenset({"gap", "reorganized"})
 
 
 # ###################################################################################
@@ -77,6 +78,9 @@ class ScaleInput:
     turns: dict[tuple[str, int], tuple[int, ...]] = field(default_factory=dict)  # quem gastou a vez, por ordem
     communion_history: dict[str, tuple[int, ...]] = field(default_factory=dict)
     gap_history: dict[tuple[str, int], tuple[int, ...]] = field(default_factory=dict)
+    # Trocas à mão já publicadas: quem saiu continua à espera da sua vez, e quem entrou já a gastou.
+    owed: dict[tuple[str, int], tuple[int, ...]] = field(default_factory=dict)
+    paid: dict[tuple[str, int], tuple[int, ...]] = field(default_factory=dict)
     # Lugares do rascunho que se mantêm. Estão também em published; aqui contam para o tamanho da Ronda.
     kept: tuple[Published, ...] = ()
 
@@ -211,18 +215,40 @@ NORMAL, GAP, LAST_RESORT = "normal", "gap", "last_resort"
 
 
 @dataclass(frozen=True)
-class _Service:
+class Service:
     date: date
     position: str
     own: bool = True
     communion: bool = False
 
 
+def date_block(data: ScaleInput, person: Person, position: str, day: date, services: Iterable[Service]) -> str:
+    """Regra que impede a pessoa nesta função e data, sem olhar à fila nem à Ronda. Vazio: pode servir."""
+    services = list(services)
+    if any(start <= day <= end for start, end in person.absences):
+        return "absent"
+    if person.birthday == (day.month, day.day):
+        return "birthday"
+    for service in services:
+        if service.date != day:
+            continue
+        if not service.own:
+            if position in data.exclusive:
+                return "other_department"
+        elif service.position == position:
+            return "same_date"
+        elif frozenset((service.position, position)) in data.conflicts:
+            return "conflict"
+    if any(s.own and s.position == position and abs((s.date - day).days) < REST_DAYS for s in services):
+        return "rest"
+    return ""
+
+
 class _Attempt:
     def __init__(self, data: ScaleInput, plan: "_Plan", rounds: dict[tuple[str, int], list[date]]):
         self.data, self.plan, self.rounds = data, plan, rounds
         self.people = {person.id: person for person in data.people}
-        self.services: dict[int, list[_Service]] = defaultdict(list)
+        self.services: dict[int, list[Service]] = defaultdict(list)
         self.decisions: dict[Slot, Decision] = {}
         self.consumed: dict[tuple[str, int], set[int]] = defaultdict(set)
         self.cursors: dict[tuple[str, int], int] = {}
@@ -236,7 +262,7 @@ class _Attempt:
                 self.links.setdefault(person.link, person.id)
         for item in data.published:
             if item.person_id in self.people:
-                self.services[item.person_id].append(_Service(
+                self.services[item.person_id].append(Service(
                     item.date, item.position, item.own_department,
                     item.own_department and plan.is_communion(item.position, item.date),
                 ))
@@ -284,23 +310,10 @@ class _Attempt:
             history = self.communion_history.get(slot.position, ())
             if len(members) > 1 and person.id in communion_cycle_done(members, history):
                 return "communion_cycle"
-        if any(start <= day <= end for start, end in person.absences):
-            return "absent"
-        if person.birthday == (day.month, day.day):
-            return "birthday"
-        for service in services:
-            if service.date != day:
-                continue
-            if not service.own:
-                if slot.position in self.data.exclusive:
-                    return "other_department"
-            elif service.position == slot.position:
-                return "same_date"
-            elif frozenset((service.position, slot.position)) in self.data.conflicts:
-                return "conflict"
+        blocked = date_block(self.data, person, slot.position, day, services)
+        if blocked:
+            return blocked
         same_position = [s for s in services if s.own and s.position == slot.position]
-        if any(abs((s.date - day).days) < REST_DAYS for s in same_position):
-            return "rest"
         near = self.sequence[slot.group][day]
         if not swap and any(s.date in near and not (s.communion and slot.communion) for s in same_position):
             return "consecutive"
@@ -340,7 +353,17 @@ class _Attempt:
         if from_cursor and self.cursors.get(group) in ids:
             at = ids.index(self.cursors[group]) + 1
             ids = ids[at:] + ids[:at]
+        if from_cursor:
+            owed, paid = self._swapped(group)
+            first = [person_id for person_id in owed if person_id in ids]
+            last = [person_id for person_id in ids if person_id in paid]
+            ids = [*first, *(person_id for person_id in ids if person_id not in {*first, *last}), *last]
         return {person_id: rank for rank, person_id in enumerate(ids)}
+
+    def _swapped(self, group: tuple[str, int]) -> tuple[list[int], list[int]]:
+        """(quem ficou à espera, quem já gastou a vez) por trocas à mão, até voltarem a servir pela fila."""
+        done = self.consumed[group]
+        return tuple([p for p in found.get(group, ()) if p not in done] for found in (self.data.owed, self.data.paid))
 
     @staticmethod
     def _asked(person: Person, slot: Slot) -> int:
@@ -352,11 +375,13 @@ class _Attempt:
     # -- escolhas --------------------------------------------------------------------
     def _place(self, slot: Slot, person_id: int, intent: str, consumes: bool = False,
                candidates: Iterable[int] = (), excluded: Optional[dict[int, str]] = None) -> None:
-        self.services[person_id].append(_Service(slot.date, slot.position, True, slot.communion))
+        self.services[person_id].append(Service(slot.date, slot.position, True, slot.communion))
         if consumes:
             self.previous_cursor[slot] = self.cursors.get(slot.group)
+            # Fora da sua posição na fila: não a faz avançar.
+            if not any(person_id in found for found in self._swapped(slot.group)):
+                self.cursors[slot.group] = person_id
             self.consumed[slot.group].add(person_id)
-            self.cursors[slot.group] = person_id
         if slot.communion:
             self.communion_history.setdefault(slot.position, []).append(person_id)
         self.decisions[slot] = Decision(slot, person_id, intent, consumes, tuple(candidates), excluded or {})
@@ -405,12 +430,12 @@ class _Attempt:
             leaving = given.person_id
             if (
                 other.date != slot.date or other == slot or given.intent != "turn" or leaving in self.links
-                or self.cursors[other.group] != leaving or partner not in self.plan.queue[other.group]
+                or self.cursors.get(other.group) != leaving or partner not in self.plan.queue[other.group]
                 or self._exclusion(partner, other, NORMAL)
             ):
                 continue
             del self.decisions[other]
-            self.services[leaving].remove(_Service(other.date, other.position, True, other.communion))
+            self.services[leaving].remove(Service(other.date, other.position, True, other.communion))
             self.consumed[other.group].discard(leaving)
             before = self.previous_cursor.pop(other)
             if before is None:
@@ -457,11 +482,11 @@ class _Attempt:
             movable = [
                 s for s, d in self.decisions.items()
                 if s.group == slot.group and not s.communion and s.date in self.sequence[slot.group][slot.date]
-                and d.person_id == person.id and d.intent in {"gap", "reorganized"}
+                and d.person_id == person.id and d.intent in GAP_INTENTS
             ]
             for other in movable:
                 before = self.decisions.pop(other)
-                self.services[person.id].remove(_Service(other.date, other.position, True, other.communion))
+                self.services[person.id].remove(Service(other.date, other.position, True, other.communion))
                 if not self._exclusion(person, slot, LAST_RESORT):
                     for substitute in helpers:
                         if substitute.id == person.id or self._exclusion(substitute, other, LAST_RESORT):
