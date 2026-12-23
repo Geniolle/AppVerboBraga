@@ -9,6 +9,7 @@ from starlette.status import HTTP_303_SEE_OTHER
 from appgenesis.services.transport_requests import track_config_transport_v1
 from appgenesis.routes.profile.router import router
 from appgenesis.routes.profile.process_settings.common import (
+    protect_default_menu_v1,
     _build_settings_redirect_url,
     _build_settings_editor_stay_redirect_url_v1,
     _require_menu_settings_owner_v1,
@@ -28,6 +29,7 @@ from appgenesis.repositories.entity_repository import get_entity_by_id
 
 
 @router.post("/settings/menu/edit", response_class=HTMLResponse)
+@protect_default_menu_v1("geral")
 @track_config_transport_v1
 def edit_sidebar_menu_setting_handler_v1(
     request: Request,
@@ -246,6 +248,7 @@ def create_sidebar_menu_setting_handler_v1(
 
 
 @router.post("/settings/menu/move", response_class=HTMLResponse)
+@protect_default_menu_v1("")
 @track_config_transport_v1
 def move_sidebar_menu_setting_handler_v1(
     request: Request,
@@ -294,6 +297,7 @@ def move_sidebar_menu_setting_handler_v1(
 
 
 @router.post("/settings/menu/delete", response_class=HTMLResponse)
+@protect_default_menu_v1("")
 @track_config_transport_v1
 def delete_sidebar_menu_setting_handler_v1(
     request: Request,

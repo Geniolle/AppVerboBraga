@@ -2,6 +2,8 @@
 # HELPERS PARTILHADOS PELOS HANDLERS DE PROCESS-SETTINGS (Fase 8)
 # ###################################################################################
 
+import functools
+import inspect
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import Request
@@ -10,6 +12,12 @@ from starlette.status import HTTP_302_FOUND, HTTP_303_SEE_OTHER
 
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
+from appgenesis.services.permissions import get_user_entity_permissions
+from appgenesis.services.process_settings.normalizers import (
+    active_owner_entity_id_v1,
+    menu_row_entity_id_v1,
+    resolve_menu_key_alias,
+)
 
 
 
@@ -205,11 +213,81 @@ def _require_menu_settings_owner_v1(
 
 
 # ###################################################################################
+# (DEFAULT_MENU_GUARD_V1) UM MENU DEFAULT SO E GRAVADO PELA ENTIDADE OWNER
+# ###################################################################################
+
+DEFAULT_MENU_MESSAGE_V1 = (
+    "Este menu é Default, criado pela entidade Owner. Só ela o pode alterar. "
+    "A sua entidade pode configurar os menus que criou."
+)
+OTHER_ENTITY_MENU_MESSAGE_V1 = "Este menu pertence a outra entidade. Só ela o pode alterar."
+
+
+def _menu_write_error_v1(session, request, handler_globals, menu_key: str, *, fields: bool) -> str:
+    """Motivo para recusar a gravacao, ou "". `fields`: a rota grava so campos/listas, que a entidade pode ter locais."""
+    current_user = handler_globals.get("get_current_user", get_current_user)(request, session)
+    entity_id = handler_globals.get("get_session_entity_id", get_session_entity_id)(request)
+    # Sem login ou sem permissao de editar: o handler recusa com a sua mensagem.
+    if current_user is None or entity_id is None or not handler_globals.get("can_act_on_menu_v1", can_act_on_menu_v1)(
+        session, user_id=current_user["id"], entity_id=entity_id, menu_key=MENU_SESSOES_KEY_V1, action="editar"
+    ):
+        return ""
+    owner_id = active_owner_entity_id_v1(session)
+    if owner_id is None or int(entity_id) == int(owner_id):
+        return ""
+    row_entity_id = menu_row_entity_id_v1(session, menu_key, local_fields=fields)
+    if row_entity_id is None or int(row_entity_id) == int(entity_id):
+        return ""
+    # Gestor da Owner com vinculo proprio nesta entidade: mantem o que ja podia fazer.
+    if get_user_entity_permissions(
+        session, current_user["id"], str(current_user.get("login_email") or ""), entity_id
+    ).get("can_manage_tenant_structure"):
+        return ""
+    return DEFAULT_MENU_MESSAGE_V1 if int(row_entity_id) == int(owner_id) else OTHER_ENTITY_MENU_MESSAGE_V1
+
+
+def protect_default_menu_v1(settings_tab: str, *, fields: bool = False, menu_key: str = ""):
+    """Decorador (o primeiro a seguir a rota): recusa antes de gravar, simular ou limpar dados."""
+
+    def decorate(handler):
+        @functools.wraps(handler)
+        def wrapper(*args, **kwargs):
+            request = kwargs["request"]
+            key = menu_key or resolve_menu_key_alias(kwargs.get("menu_key"))
+            handler_globals = inspect.unwrap(handler).__globals__
+            with handler_globals.get("SessionLocal", SessionLocal)() as session:
+                error = _menu_write_error_v1(session, request, handler_globals, key, fields=fields)
+            if not error:
+                return handler(*args, **kwargs)
+            if request.headers.get("x-requested-with") == "appgenesis-ajax-save":
+                return JSONResponse({"ok": False, "error": error}, status_code=403)
+            if b"purge_preview=1" in (request.scope.get("query_string") or b""):
+                return JSONResponse({"affected_people": 0, "affected_records": 0, "preview_failed": True})
+            in_list = "subprocess_return_url" in kwargs
+            return RedirectResponse(
+                url=_build_settings_redirect_url(
+                    error_message=error,
+                    redirect_menu="sessoes" if in_list else kwargs.get("redirect_menu", "administrativo"),
+                    redirect_target="#menu-subprocess-card-active"
+                    if in_list
+                    else kwargs.get("redirect_target", "#settings-menu-edit-card"),
+                    settings_edit_key=key if settings_tab else "",
+                    settings_action="edit" if settings_tab else "",
+                    settings_tab=settings_tab,
+                    return_url=kwargs.get("subprocess_return_url") or kwargs.get("return_url", ""),
+                ),
+                status_code=HTTP_303_SEE_OTHER,
+            )
+
+        return wrapper
+
+    return decorate
+
+
+# ###################################################################################
 # LIMPEZA DE DADOS OCULTOS AO GRAVAR A CONFIGURACAO (com simulacao para confirmar antes)
 # ###################################################################################
 
-import functools
-import inspect
 import logging
 from contextvars import ContextVar
 

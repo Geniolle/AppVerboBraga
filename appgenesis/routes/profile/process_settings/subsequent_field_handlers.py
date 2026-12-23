@@ -20,6 +20,7 @@ from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_me
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.routes.profile.process_settings.common import (
+    protect_default_menu_v1,
     open_settings_session_v1,
     purge_hidden_data_after_save_v1,
     _build_settings_redirect_url,
@@ -28,6 +29,7 @@ from appgenesis.routes.profile.process_settings.common import (
 
 
 @router.post("/settings/menu/process-subsequent-fields", response_class=HTMLResponse)
+@protect_default_menu_v1("campos_subsequentes", fields=True)
 @purge_hidden_data_after_save_v1
 @track_config_transport_v1
 def edit_sidebar_menu_process_subsequent_fields_handler(
@@ -163,6 +165,7 @@ def edit_sidebar_menu_process_subsequent_fields_handler(
 
 
 @router.post("/settings/menu/pending-rule", response_class=HTMLResponse)
+@protect_default_menu_v1("campos_subsequentes")
 @track_config_transport_v1
 def edit_sidebar_menu_pending_rule_handler(
     request: Request,
@@ -220,6 +223,7 @@ def edit_sidebar_menu_pending_rule_handler(
 
 
 @router.post("/settings/menu/expiry-field", response_class=HTMLResponse)
+@protect_default_menu_v1("campos_subsequentes")
 @track_config_transport_v1
 def edit_sidebar_menu_expiry_field_handler(
     request: Request,
@@ -268,6 +272,7 @@ def edit_sidebar_menu_expiry_field_handler(
 
 
 @router.post("/settings/menu/unique-fields", response_class=HTMLResponse)
+@protect_default_menu_v1("campos_subsequentes")
 @track_config_transport_v1
 def edit_sidebar_menu_unique_fields_handler(
     request: Request,
@@ -316,6 +321,7 @@ def edit_sidebar_menu_unique_fields_handler(
 
 
 @router.post("/settings/menu/query-tab", response_class=HTMLResponse)
+@protect_default_menu_v1("campos_subsequentes")
 @track_config_transport_v1
 def edit_sidebar_menu_query_tab_handler(
     request: Request,
@@ -373,6 +379,7 @@ def edit_sidebar_menu_query_tab_handler(
 
 
 @router.post("/settings/menu/list-actions", response_class=HTMLResponse)
+@protect_default_menu_v1("campos_subsequentes")
 @track_config_transport_v1
 def edit_sidebar_menu_list_actions_handler(
     request: Request,
@@ -422,6 +429,7 @@ def edit_sidebar_menu_list_actions_handler(
 
 
 @router.post("/settings/menu/leader-blocks", response_class=HTMLResponse)
+@protect_default_menu_v1("geral", menu_key="home")
 @track_config_transport_v1
 def edit_sidebar_menu_leader_blocks_handler(
     request: Request,
