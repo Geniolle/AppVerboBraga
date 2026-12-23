@@ -74,8 +74,8 @@ def split_positions(raw: Any) -> list[str]:
     return list(dict.fromkeys(clean for clean in (str(value or "").strip() for value in values) if clean))
 
 
-def list_department_roles(session: Session, *, entity_id: int) -> dict[str, list[str]]:
-    """{nome do departamento ativo: cargos}, lidos do Multiplicar do cabecalho Departamentos (Definicoes)."""
+def _department_role_rows(session: Session, entity_id: int) -> tuple[str, dict[str, list[dict[str, Any]]]]:
+    """(campo do cargo, {departamento ativo: linhas do grupo Multiplicar do cabecalho Departamentos})."""
     from appgenesis.menu_settings import _menu_rows_for_entity, _parse_menu_config
 
     config = next(
@@ -94,9 +94,9 @@ def list_department_roles(session: Session, *, entity_id: int) -> dict[str, list
         None,
     )
     if rule is None:
-        return {}
-    storage_key, field_key = f"quantity__sessoes__{rule['key']}", rule["repeated_field_keys"][0]
-    result: dict[str, list[str]] = {}
+        return "", {}
+    storage_key = f"quantity__sessoes__{rule['key']}"
+    result: dict[str, list[dict[str, Any]]] = {}
     for name, raw_values in session.execute(
         select(Department.name, Department.dynamic_values)
         .where(Department.entity_id == int(entity_id), Department.is_active.is_(True))
@@ -106,10 +106,24 @@ def list_department_roles(session: Session, *, entity_id: int) -> dict[str, list
             items = json.loads(json.loads(raw_values or "{}").get(storage_key) or "[]")
         except (AttributeError, TypeError, ValueError):
             items = []
-        roles = split_positions([item.get(field_key) for item in items if isinstance(item, dict)])
-        if roles:
-            result[str(name).strip()] = roles
-    return result
+        result[str(name).strip()] = [item for item in items if isinstance(item, dict)]
+    return rule["repeated_field_keys"][0], result
+
+
+def list_department_roles(session: Session, *, entity_id: int) -> dict[str, list[str]]:
+    """{nome do departamento ativo: cargos}, lidos de Definicoes > Departamentos."""
+    field_key, departments = _department_role_rows(session, entity_id)
+    roles = {name: split_positions([row.get(field_key) for row in rows]) for name, rows in departments.items()}
+    return {name: names for name, names in roles.items() if names}
+
+
+def list_department_role_values(session: Session, *, entity_id: int, value_key: str) -> dict[tuple[str, str], str]:
+    """{(departamento, cargo): valor de outro campo da mesma linha}."""
+    field_key, departments = _department_role_rows(session, entity_id)
+    return {
+        (name, str(row.get(field_key) or "").strip()): str(row.get(value_key) or "").strip()
+        for name, rows in departments.items() for row in rows
+    }
 
 
 def _active_memberships(

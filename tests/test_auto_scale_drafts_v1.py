@@ -44,7 +44,7 @@ START, CLOSED, SUMMARY = "custom_a_partir_de", "custom_datas_sem_culto", "custom
 PERIOD, ACTION, STATUS = "c_periodo", "custom_ao_guardar", "custom_situacao"
 PUBLISH, UNDO = "Publicar na Escala", "Anular a publicação"
 LOCK, REASON, OTHERS, OUT = "custom_fixar", "custom_motivo", "custom_outros_candidatos", "custom_quem_ficou_de_fora"
-MENUS = {"slots": "lugares_da_escala", "conflicts": "incompatibilidades_da_escala", "absences": "ausencias_x"}
+MENUS = {"slots": "lugares_da_escala", "absences": "ausencias_x"}
 
 
 @compiles(JSONB, "sqlite")
@@ -82,6 +82,11 @@ TEAM = {
     }],
 }
 ABSENCES = {"additional_fields": [{"key": "a_de", "field_type": "date"}, {"key": "a_ate", "field_type": "date"}]}
+DEPARTMENTS = {
+    "additional_fields": [{"key": "d_funcao", "label": "Função", "field_type": "text"}],
+    "process_quantity_fields": [{"key": "mult", "mode": "multiply", "header_key": "custom_departamentos",
+                                 "repeated_field_keys": ["d_funcao"]}],
+}
 
 
 @pytest.fixture()
@@ -99,10 +104,11 @@ def db(monkeypatch):
         session.add(Entity(id=1, name="Entidade Teste"))
         session.add_all([Department(id=1, entity_id=1, name="Dep Um", is_active=True),
                          Department(id=2, entity_id=1, name="Dep Dois", is_active=True)])
-        for key, config in ((SCALE_MENU, SCALE), ("equipa_x", TEAM), ("ausencias_x", ABSENCES)):
+        for key, config in ((SCALE_MENU, SCALE), ("equipa_x", TEAM), ("ausencias_x", ABSENCES), ("sessoes", DEPARTMENTS)):
             session.add(SidebarMenuSetting(entity_id=1, menu_key=key, menu_label=key, menu_config=json.dumps(config)))
         session.commit()
         menus_script.create_menus(session, scale_key=SCALE_MENU, team_key="equipa_x", entity_id=1)
+        menus_script.create_sharing_field(session, entity_id=1)
         _link(session)
         menus_script.create_draft_menus(session, scale_key=SCALE_MENU, entity_id=1)
         for number, name in enumerate(("Ana", "Bia", "Caio", "Duda"), start=1):

@@ -1167,3 +1167,11 @@ Só configuração em produção, sem código nem deploy.
 - **Sem migration.** Sem efeito até configurar: `escala_automatica_v1 configurar` liga também o texto obrigatório do mês.
 - **Testes:** `tests/test_auto_scale_drafts_v1.py`. **Adam:** sem alteração; reavaliar quando os menus existirem em produção.
 - **Por fazer:** staging, deploy com backup das etapas 3 a 5, configuração, menus e perfis em produção e validação com um líder.
+
+## 2026-12-23 — Escala automática: acumular funções marca-se em Departamentos
+
+- **Porquê:** a aba `Excluse` diz que funções não se acumulam no mesmo dia. O menu Incompatibilidades obrigava a uma tabela à parte e só bloqueava outro departamento inteiro. Cada função passa a dizer com quem se acumula: nunca, só no mesmo departamento, ou com qualquer uma que também o permita.
+- **Código:** `list_department_role_values` lê a opção; `ScaleInput.shares_own` e `shares_any` substituem `conflicts` e `exclusive`. Sem migração: a opção fica na linha da função, em `departments.dynamic_values`.
+- **Comportamento:** função por marcar não se acumula. Antes, sem registos, tudo se acumulava.
+- **Scripts:** `menu_lugares_escala_v1 --acumular` cria o campo; `escala_automatica_v1 configurar` liga-o e deixa de pedir `--menu-incompatibilidades`. Este comando passa também a ler menus partilhados por outra entidade (ex.: Ausências), que o faziam parar.
+- **Por fazer em produção, com backup e autorização:** criar o campo, marcar as funções, correr `configurar` e retirar o menu Incompatibilidades com os seus perfis.

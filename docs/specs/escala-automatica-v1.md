@@ -1,6 +1,6 @@
 # Escala automática (v1)
 
-**Estado:** etapas 1 (configuração na Equipa), 2 (Lugares e Incompatibilidades), 3 (motor em simulação), 4 (rascunho e revisão) e 5 (publicar e anular) implementadas; o resto está por aprovar.
+**Estado:** etapas 1 (configuração na Equipa), 2 (Lugares; as funções que se acumulam passaram para Departamentos), 3 (motor em simulação), 4 (rascunho e revisão) e 5 (publicar e anular) implementadas; o resto está por aprovar.
 **Primeiro departamento:** Diaconato.
 **Destino no repositório:** `docs/specs/escala-automatica-v1.md`.
 
@@ -48,9 +48,10 @@ Quem é saltado por um bloqueio não perde a vez.
 |---|---|---|
 | Colaborador | Quantas vezes por mês quer servir e com quem está ligado | **Meus dados** (já existe) |
 | Líder | Função, hierarquia, se pode ajudar mais e as restantes opções | **Equipa** (a função já existe) |
-| Líder | Quantas pessoas cada culto precisa e que funções não se acumulam | **Lugares** e **Incompatibilidades** (novos) |
+| Líder | Quantas pessoas cada culto precisa | **Lugares** (novo) |
+| Administrador | Que funções se acumulam na mesma data | **Definições > Departamentos**, na linha de cada função |
 
-Lugares e Incompatibilidades são criados **logo em lista** (referência: menu Ensaio): cards de ativos e inativos, botão **+**, pesquisa, uma linha por registo que abre por baixo e rodapé Mais / Menos.
+O menu Lugares é criado **logo em lista** (referência: menu Ensaio): cards de ativos e inativos, botão **+**, pesquisa, uma linha por registo que abre por baixo e rodapé Mais / Menos.
 
 ### 4.1 Configuração por pessoa e departamento
 
@@ -115,23 +116,31 @@ Os scripts dizem **quem** serve, mas não **quantas pessoas** o Diaconato precis
 - **Ceia:** um registo só com "1.ª semana" ao domingo.
 - **Diaconato:** nenhuma quantidade está preenchida, porque não há regra nos scripts. É a decisão 1 da secção 10.
 
-### 4.3 Incompatibilidades
+### 4.3 Funções que se acumulam na mesma data
 
-Substitui a aba `Excluse`, com a mesma regra do script: **só bloqueia o que está registado**. Sem registos, uma pessoa pode acumular funções na mesma data. O líder regista no menu **Incompatibilidades da escala**:
+Substitui a aba `Excluse`, que diz que funções **não** se podem acumular no mesmo dia. Não há tabela à parte: cada função, em **Definições > Departamentos**, tem o campo **Acumula no mesmo dia?**.
 
-| Campo | Regra |
+| Opção | A pessoa pode ter, na mesma data |
 |---|---|
-| Departamento, Função | A função a proteger |
-| Incompatível com | "Uma função deste departamento" ou "Qualquer função de outro departamento" |
-| Função incompatível | Só aparece, e é obrigatória, na primeira opção |
+| Não acumula, ou por marcar | Só esta função |
+| Só no mesmo departamento | Outras funções deste departamento que também o permitam |
+| Pode acumular | Também funções de outros departamentos marcadas com Pode acumular |
 
-- **Vale nos dois sentidos:** registar A com B também impede B com A.
-- **Função com ela própria:** impede a mesma pessoa em duas salas na mesma data.
-- **Diferença em relação ao script:** o `Excluse` indica a função exata do outro departamento. Aqui bloqueia-se o outro departamento inteiro, porque o líder só vê as funções dos departamentos que lidera.
+- **As duas funções têm de o permitir.** A regra vale nos dois sentidos. Na `Excluse`, 18 pares estavam proibidos só num, e o resultado dependia de quem era escalado primeiro.
+- **Por marcar não acumula:** um esquecimento deixa um lugar por preencher, em vez de pôr alguém em dois sítios. E marcar as que podem dá menos trabalho: 16 das 34 funções da folha.
+- **A mesma função duas vezes na mesma data** é sempre recusada, por exemplo em duas salas.
+- **Comparação com a folha:** Diaconato com "Pode acumular", Louvor com "Só no mesmo departamento" e Crianças com "Não acumula" dão o mesmo que a `Excluse` nos 105 pares destes três departamentos.
+- **Limite conhecido:** ao entrarem mais departamentos, esta opção é mais rígida do que a folha (ex.: a folha deixa o Louvor acumular com Ministro) e não distingue pares isolados (ex.: Ministro com Auxiliar). Decide-se na etapa 7.
 - Num par sincronizado, cada pessoa ocupa o seu lugar. A regra continua a valer para cada uma.
 - Ausências e aniversários bloqueiam sempre e não se registam aqui.
 
-**Criar os dois menus:** `python -m scripts.menu_lugares_escala_v1 --menu-escala <chave> --menu-equipa <chave> --entidade <id>`. Só grava com `--gravar`. Não toca em funções nem perfis. Os menus são configuração normal: campos, listas e regras editam-se em Definições > Menu.
+**Comandos** (`scripts/menu_lugares_escala_v1.py`; só gravam com `--gravar` e não tocam em funções nem perfis):
+- `--menu-escala <chave> --menu-equipa <chave> --entidade <id>`: cria o menu Lugares.
+- `--acumular --entidade <id>`: acrescenta o campo a cada função. Não marca nenhuma.
+
+Os nomes das opções editam-se em Definições > Menu; depois de os mudar, corre-se outra vez `configurar` (4.4).
+
+O menu **Incompatibilidades da escala**, criado na etapa 2, deixa de ser lido. Retira-se da app à parte, com os seus perfis.
 
 ### 4.4 Dados que já existem na app
 
@@ -147,7 +156,7 @@ Substitui a aba `Excluse`, com a mesma regra do script: **só bloqueia o que est
 | Funções da pessoa | `entity_department_memberships.positions`, na Equipa |
 | `LOG_AUDITORIA` | Rascunhos (secção 8) e `process_record_audit` |
 
-A ligação entre campos fica em `menu_config["auto_scale"]` do menu Escala. Sem ela, não se pode gerar. Guarda as chaves dos campos da Escala, dos Lugares, das Incompatibilidades e das Ausências, o número de cada opção de disponibilidade, os dias, as semanas e o dia da Ceia.
+A ligação entre campos fica em `menu_config["auto_scale"]` do menu Escala. Sem ela, não se pode gerar. Guarda as chaves dos campos da Escala, dos Lugares e das Ausências, o campo e as opções de acumular funções, o número de cada opção de disponibilidade, os dias, as semanas e o dia da Ceia.
 
 **Comandos** (`scripts/escala_automatica_v1.py`):
 - `configurar`: reconhece os campos e mostra a ligação. Só grava com `--gravar`.
@@ -178,7 +187,7 @@ Quem falhar um destes pontos fica de fora, qualquer que seja a prioridade:
 1. **Ceia:** no 1.º domingo só concorre quem tem Ceia alternada e ainda não serviu neste ciclo.
 2. **Repetição mensal:** ainda não atingiu a sua disponibilidade do mês no departamento. A Ceia conta. Se a Ronda tiver mais lugares do que as pessoas conseguem cobrir, a Alocação extra soma-se a este total.
 3. **Mês da sua vez:** sem "Alocar todos os meses", serve num só mês da Ronda.
-4. **Incompatibilidade ou ausência** nessa data.
+4. **Outra função que não se acumula, ou ausência**, nessa data.
 5. **Aniversário** nesse dia.
 6. **Descanso entre dias diferentes:** 7 dias entre a mesma função ao domingo e à quarta, antes e depois.
 7. **Semana preferencial:** não concorre noutra semana. Na Ceia este ponto não se aplica.
@@ -205,7 +214,7 @@ Entre os que podem concorrer:
 Entra o **Resgate**, só para pessoas com Alocação extra e sem "Alocar todos os meses". Quem serviu há menos de 7 dias fica para o fim.
 
 - **Deixam de bloquear:** total do mês, mês da sua vez e semana preferencial.
-- **Continuam a bloquear:** incompatibilidade, ausência, aniversário, descanso de 7 dias na mesma função, datas seguidas e o total do mês já cumprido por uma Ceia.
+- **Continuam a bloquear:** função que não se acumula, ausência, aniversário, descanso de 7 dias na mesma função, datas seguidas e o total do mês já cumprido por uma Ceia.
 
 ## 6. O que melhora em relação aos scripts
 
@@ -292,7 +301,7 @@ O líder não vê o motivo da ausência nem qual é o outro departamento.
 
 **Mudar o cargo:** hoje, mudar o Cargo desativa a linha e cria outra, e perdem-se a disponibilidade, a ligação e a função. Quando só muda o cargo no mesmo departamento, estes dados e `scale_settings` passam para a linha nova. Sair do departamento continua a limpar tudo.
 
-**Lugares e incompatibilidades** ficam em `process_records`.
+**Lugares** ficam em `process_records`. **Acumular funções** fica na linha de cada função, em `departments.dynamic_values`.
 
 **Rascunhos:** também em `process_records`, nos dois menus da secção 7. Sem tabelas novas nem migração: listas, acessos, Condição do departamento e auditoria são os que a app já tem.
 
@@ -310,7 +319,7 @@ O líder não vê o motivo da ausência nem qual é o outro departamento.
 **Publicar** é uma só transação, com bloqueio por departamento. Volta a validar as regras, os duplicados e a vaga única. Se algo mudou, não grava nada e mostra os conflitos. Publicar duas vezes não cria registos a dobrar.
 
 - **Recusa sempre:** pessoa que saiu do departamento ou perdeu a função, lugar já preenchido ou que deixou de ser preciso, duplicado, vaga ocupada e campo obrigatório da Escala por preencher.
-- **Recusa, salvo com Fixar:** ausência, aniversário, incompatibilidade, mesma data ou descanso de 7 dias que surgiram depois do rascunho. O que o líder já viu como aviso não volta a parar.
+- **Recusa, salvo com Fixar:** ausência, aniversário, função que não se acumula, mesma data ou descanso de 7 dias que surgiram depois do rascunho. O que o líder já viu como aviso não volta a parar.
 - **Texto obrigatório da Escala** (hoje, o Período): recebe o nome do mês da data. `configurar` liga-o, e os nomes ficam na configuração.
 - **Código:** `appgenesis/services/auto_scale/publish.py`.
 
@@ -326,7 +335,8 @@ Por funções e perfis de autorização, validados no servidor:
 | Ver e ajustar o rascunho | Exibir e Editar no menu Rascunho da escala |
 | Publicar | Editar no Gerar escala e **Criar na Escala de trabalho**, nesse departamento |
 | Anular | Editar no Gerar escala e **Editar na Escala de trabalho**, nesse departamento. Com a Condição Próprios registos, só os que a pessoa publicou |
-| Ver e alterar lugares e incompatibilidades | As dos respetivos menus, com a Condição Registos do departamento da função |
+| Ver e alterar lugares | As do menu Lugares, com a Condição Registos do departamento da função |
+| Dizer que funções se acumulam | As de Definições > Departamentos |
 
 | Configuração da pessoa | Permissão |
 |---|---|
@@ -344,12 +354,12 @@ Com a Condição **Registos do departamento da função**, o líder só trabalha
 
 **Decidido em 2026-12-23**
 - **Configuração da pessoa:** fica na Equipa, por departamento. O colaborador diz quantas vezes quer servir; o resto é do líder.
+- **Acumular funções no mesmo dia:** marca-se em cada função do departamento (4.3). No Louvor, a mesma pessoa pode cantar e tocar.
 - **Descanso de 7 dias:** vale só para a mesma função, como nos scripts. Quem está na Portaria frente ao domingo pode estar na Portaria trás na quarta seguinte.
 
 **Já respondido pelos scripts**
 - **Casais ligados:** servem na mesma data.
 - **Quem passa à frente:** a fila, por Prioridade e a partir do cursor.
-- **Acumular funções no mesmo dia:** decide-se por incompatibilidades.
 
 ## 11. Testes e aceitação
 
@@ -374,7 +384,7 @@ Cada etapa é um PR, com testes, staging, CI verde e aprovação antes do merge.
 | Etapa | Entrega | O que muda para o utilizador |
 |---|---|---|
 | 1 | Configuração da escala na Equipa e correção da mudança de cargo | Campos novos na linha de cada pessoa |
-| 2 | Lugares e incompatibilidades | Duas listas para o líder configurar |
+| 2 | Lugares, e opção de acumular em cada função | Uma lista para o líder e um campo em Departamentos |
 | 3 | Motor, sem gravar, com os testes dos scripts | Nada |
 | 4 | Rascunho e revisão | Gerar escala e Rascunhos |
 | 5 | Publicar e anular | A escala automática passa a poder ser usada |

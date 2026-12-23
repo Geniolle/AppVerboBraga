@@ -32,7 +32,7 @@ def _script(name):
 slots_script, script = _script("menu_lugares_escala_v1"), _script("escala_automatica_v1")
 DEPT, WHO, ROLE, ROOM, DAY = "c_dep", "c_pessoa", "c_funcao", "c_sala", "c_data"
 START = date(2027, 1, 1)
-MENUS = {"slots": "lugares_da_escala", "conflicts": "incompatibilidades_da_escala", "absences": "ausencias_x"}
+MENUS = {"slots": "lugares_da_escala", "absences": "ausencias_x"}
 
 
 @compiles(JSONB, "sqlite")
@@ -68,6 +68,13 @@ TEAM = {
     }],
 }
 ABSENCES = {"additional_fields": [{"key": "a_de", "field_type": "date"}, {"key": "a_ate", "field_type": "date"}]}
+SHARE = "custom_acumular_no_mesmo_dia"
+DEPARTMENTS = {
+    "additional_fields": [{"key": "custom_departamentos", "label": "Departamentos", "field_type": "header"},
+                          {"key": "d_funcao", "label": "Função", "field_type": "text"}],
+    "process_quantity_fields": [{"key": "mult", "mode": "multiply", "header_key": "custom_departamentos",
+                                 "repeated_field_keys": ["d_funcao"]}],
+}
 
 
 @pytest.fixture()
@@ -80,10 +87,11 @@ def db():
         session.add(Entity(id=1, name="Entidade Teste"))
         session.add_all([Department(id=1, entity_id=1, name="Dep Um", is_active=True),
                          Department(id=2, entity_id=1, name="Dep Dois", is_active=True)])
-        for key, config in (("escala_x", SCALE), ("equipa_x", TEAM), ("ausencias_x", ABSENCES)):
+        for key, config in (("escala_x", SCALE), ("equipa_x", TEAM), ("ausencias_x", ABSENCES), ("sessoes", DEPARTMENTS)):
             session.add(SidebarMenuSetting(entity_id=1, menu_key=key, menu_label=key, menu_config=json.dumps(config)))
         session.commit()
         slots_script.create_menus(session, scale_key="escala_x", team_key="equipa_x", entity_id=1)
+        slots_script.create_sharing_field(session, entity_id=1)
         _person(session, 1, "Ana Um", availability="2 vezes ao mês", birth_date=date(1990, 1, 24),
                 settings={"priority": 2, "extra": 1, "weekday": "Domingo", "preferred_week": "Última semana",
                           "every_month": True, "communion": True})
@@ -119,6 +127,13 @@ def _slot(session, department="Dep Um", role="Alfa", day="Domingo", week="Todas"
                                       "custom_semana_do_mes": week, "custom_quantidade": quantity, **extra})
 
 
+def _roles(session, department, **options):
+    """Função = opção de acumular, como o ecrã Departamentos as grava."""
+    rows = [{"d_funcao": role, **({SHARE: option} if option else {})} for role, option in options.items()]
+    session.get(Department, department).dynamic_values = json.dumps({"quantity__sessoes__mult": json.dumps(rows)})
+    session.flush()
+
+
 def _configure(session):
     return script.configure(session, scale_key="escala_x", team_key="equipa_x", menus=MENUS, entity_id=1)
 
@@ -138,6 +153,7 @@ def test_ligacao_reconhece_os_campos_e_so_acrescenta_a_sua_chave(db):
     assert config["on_call"] == ["Quando for preciso"]
     assert config["weekdays"] == {"Domingo": 6, "Quarta-feira": 2}
     assert config["weeks"] == {"Todas": 0, "1.ª semana": 1, "2.ª semana": 2, "Última semana": 5}
+    assert config["sharing"] == {"field": SHARE, "options": dict(zip(slots_script.SHARING_OPTIONS, ("none", "own", "any")))}
     stored = json.loads(db.scalar(select(SidebarMenuSetting.menu_config).where(SidebarMenuSetting.menu_key == "escala_x")))
     assert {key: value for key, value in stored.items() if key != "auto_scale"} == SCALE
 
@@ -187,17 +203,42 @@ def test_ausencias_sao_de_quem_as_criou_e_so_as_ativas(db):
     assert _people(db)[1].absences == ()
 
 
-def test_lugares_e_incompatibilidades_so_do_departamento(db):
+def test_lugares_so_do_departamento(db):
     _configure(db)
     _slot(db, role="Beta", day="Quarta-feira", week="Última semana", quantity="3", **{ROOM: "Sala 2"})
     _slot(db, department="Dep Dois", role="Outra")
-    conflict = {DEPT: "Dep Um", ROLE: "Alfa"}
-    _record(db, MENUS["conflicts"], {**conflict, "custom_incompativel_com": slots_script.SAME_DEPARTMENT,
-                                     "custom_funcao_incompativel": "Beta"})
-    _record(db, MENUS["conflicts"], {**conflict, "custom_incompativel_com": slots_script.OTHER_DEPARTMENTS})
+    assert _load(db).data.needs == (Need("Alfa", 6, 1), Need("Beta", 2, 3, week=5, room="Sala 2"))
+
+
+def test_acumular_vem_da_funcao_em_departamentos_e_por_marcar_nao_acumula(db):
+    _configure(db)
+    none, own, any_ = slots_script.SHARING_OPTIONS
+    _slot(db, role="Beta")
+    _slot(db, role="Gama")
+    _slot(db, role="Delta")
+    _roles(db, 1, Alfa=any_, Beta=own, Gama=none, Delta="")
+    _roles(db, 2, Alfa=own, Outra=any_)
+    for day, role in (("2027-01-10", "Alfa"), ("2027-01-17", "Outra"), ("2027-01-24", "Sem registo")):
+        _record(db, "escala_x", {DEPT: "Dep Dois", WHO: "Ana Um", ROLE: role, DAY: day})
     data = _load(db).data
-    assert data.needs == (Need("Alfa", 6, 1), Need("Beta", 2, 3, week=5, room="Sala 2"))
-    assert data.conflicts == {frozenset(("Alfa", "Beta"))} and data.exclusive == {"Alfa"}
+    assert (data.shares_own, data.shares_any) == ({"Alfa", "Beta"}, {"Alfa"})
+    assert [(item.position, item.shares) for item in data.published] == [
+        ("Alfa", False), ("Outra", True), ("Sem registo", False),
+    ]
+
+
+def test_opcao_de_acumular_desconhecida_nao_gera(db):
+    _configure(db)
+    _roles(db, 1, Alfa="Talvez")
+    with pytest.raises(ScaleConfigError, match="Acumular"):
+        _load(db)
+
+
+def test_configurar_le_menu_partilhado_de_outra_entidade(db, monkeypatch):
+    rows = script._menu_rows_for_entity(db, 1)
+    monkeypatch.setattr(script, "_menu_rows_for_entity", lambda *_: rows)
+    db.execute(update(SidebarMenuSetting).where(SidebarMenuSetting.menu_key == "ausencias_x").values(entity_id=2))
+    assert _configure(db)["absences"]["menu"] == "ausencias_x"
 
 
 def test_escala_publicada_conta_e_os_inativos_nao(db):

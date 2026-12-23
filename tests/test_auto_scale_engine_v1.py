@@ -208,25 +208,33 @@ def test_registos_publicados_contam_para_o_mes():
 
 
 def test_duas_funcoes_na_mesma_data_contam_uma_vez_e_avisam():
-    result = run([person(1, A, B), person(2, A), person(3, B)], [Need(A, SUNDAY, 1), Need(B, SUNDAY, 1)])
+    result = run([person(1, A, B), person(2, A), person(3, B)], [Need(A, SUNDAY, 1), Need(B, SUNDAY, 1)],
+                 shares_own=frozenset({A, B}))
     assert on(result, JAN[0], A).person_id == on(result, JAN[0], B).person_id == 1
     assert ("two_places", (1, JAN[0])) in result.warnings
 
 
-def test_incompatibilidade_vale_nos_dois_sentidos_e_so_se_registada():
+@pytest.mark.parametrize("shares", [(), (A,), (B,)])
+def test_duas_funcoes_so_se_acumulam_se_as_duas_o_permitirem(shares):
     team = [person(1, A, B), person(2, A), person(3, B)]
     for needs in ([Need(A, SUNDAY, 1), Need(B, SUNDAY, 1)], [Need(B, SUNDAY, 1), Need(A, SUNDAY, 1)]):
-        result = run(team, needs, conflicts=frozenset({frozenset((A, B))}))
+        result = run(team, needs, shares_own=frozenset(shares))
         assert not [w for w in result.warnings if w[0] == "two_places"]
         assert on(result, JAN[0], needs[1].position).excluded[1] == "conflict"
 
 
-def test_outro_departamento_so_bloqueia_a_funcao_registada():
-    published = (Published(JAN[0], "Outra", 1, own_department=False),)
-    assert who(run(people(5), published=published))[0] == 1
-    result = run(people(5), published=published, exclusive=frozenset({A}))
-    assert on(result, JAN[0]).excluded[1] == "other_department"
-    assert 1 in who(result)
+@pytest.mark.parametrize("other, own, allowed", [
+    (True, {A}, True), (False, {A}, False), (True, set(), False), (False, set(), False),
+])
+def test_outro_departamento_so_se_acumula_se_as_duas_funcoes_o_permitirem(other, own, allowed):
+    published = (Published(JAN[0], "Outra", 1, own_department=False, shares=other),)
+    # Acumular dentro do departamento não chega para acumular com os outros.
+    result = run(people(5), published=published, shares_own=frozenset({A}), shares_any=frozenset(own))
+    if allowed:
+        assert who(result)[0] == 1
+    else:
+        assert on(result, JAN[0]).excluded[1] == "other_department"
+        assert 1 in who(result)
 
 
 def test_ausencia_e_aniversario_bloqueiam_sempre_mesmo_quem_ajuda_mais():
@@ -318,7 +326,7 @@ def test_ceia_futura_nao_tira_a_pessoa_da_fila_do_mes_anterior():
 def test_funcao_so_da_ceia_nao_altera_o_primeiro_domingo_das_outras():
     needs = [Need(A, SUNDAY, 1), Need(B, SUNDAY, 2, week=1)]
     team = [*people(4), *[person(n, A, B, communion=True) for n in range(5, 9)]]
-    result = run(team, needs, communion_day=FIRST_SUNDAY, conflicts=frozenset({frozenset((A, B))}))
+    result = run(team, needs, communion_day=FIRST_SUNDAY)
     assert on(result, JAN[0], A).person_id == 1
     assert who(result, B)[:4] == [5, 6, 7, 8]
     assert {d.intent for d in result.decisions if d.slot.position == B} == {"communion"}
@@ -439,7 +447,7 @@ def _random_case(seed):
     needs = (Need(A, SUNDAY, pick.randint(1, 3)), Need(A, WEDNESDAY, 1), Need(B, SUNDAY, 1), Need("Gama", SUNDAY, 2, week=1))
     return ScaleInput(
         people=tuple(team), needs=needs, start=date(2027, 1, 1), communion_day=FIRST_SUNDAY,
-        conflicts=frozenset({frozenset((A, B))}) if pick.random() < 0.7 else frozenset(),
+        shares_own=frozenset({A, "Gama"} if pick.random() < 0.7 else {A, B, "Gama"}),
     )
 
 
@@ -466,7 +474,7 @@ def test_regras_que_nunca_se_quebram(seed):
                 if other.slot.group == slot.group and not (slot.communion and other.slot.communion):
                     assert gap > 7
             elif gap == 0:
-                assert frozenset((slot.position, other.slot.position)) not in data.conflicts
+                assert {slot.position, other.slot.position} <= data.shares_own
     for person_id, member in team.items():
         by_month = Counter((day.year, day.month) for day in {d.slot.date for d in placed if d.person_id == person_id})
         if not member.fills_gaps:

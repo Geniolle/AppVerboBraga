@@ -1,13 +1,13 @@
 """Escala automática: ligação aos menus e simulação (docs/specs/escala-automatica-v1.md, etapa 3).
 
   python -m scripts.escala_automatica_v1 configurar --menu-escala escala_de_trabalho --menu-equipa equipa
-      --menu-lugares lugares_da_escala --menu-incompatibilidades incompatibilidades_da_escala
-      --menu-ausencias ausencias --entidade 1 [--gravar]
+      --menu-lugares lugares_da_escala --menu-ausencias ausencias --entidade 1 [--gravar]
   python -m scripts.escala_automatica_v1 simular --menu-escala escala_de_trabalho --departamento NOME --entidade 1
       [--inicio AAAA-MM-DD] [--sem-culto AAAA-MM-DD,...]
 
 configurar grava menu_config["auto_scale"] do menu Escala, só com --gravar. simular mostra quem seria escolhido
-em cada data e porquê: nunca grava. Os campos reconhecem-se pela fonte e pela ordem, não pelo nome.
+em cada data e porquê: nunca grava. Os campos reconhecem-se pela fonte e pela ordem, não pelo nome. A opção de
+acumular funções cria-se antes com scripts/menu_lugares_escala_v1.py --acumular.
 """
 
 from __future__ import annotations
@@ -19,10 +19,13 @@ from datetime import date
 from sqlalchemy import select, text
 
 from appgenesis.db.session import SessionLocal
+from appgenesis.menu_settings import _menu_rows_for_entity
 from appgenesis.models.department import Department
 from appgenesis.services.auto_scale.drafts import DRAFTS_KEY, warning_lines
 from appgenesis.services.auto_scale.engine import EVERY_WEEK, EXCLUSIONS, LAST_WEEK, ScaleResult, generate
-from appgenesis.services.auto_scale.loader import AUTO_SCALE_KEY, LoadedScale, ScaleConfigError, load_scale_input
+from appgenesis.services.auto_scale.loader import (
+    AUTO_SCALE_KEY, SHARES_ANY, SHARES_NONE, SHARES_OWN, LoadedScale, ScaleConfigError, load_scale_input,
+)
 from appgenesis.services.dados_organizativos import DIAS_DE_CULTO_ESTRUTURA
 from appgenesis.services.department_memberships import DEPARTMENT_ROLES_LIST_SOURCE
 from appgenesis.services.department_people import DEPARTMENT_MEMBERS_LIST_SOURCE
@@ -83,7 +86,19 @@ def _weekdays(options: list[str]) -> dict[str, int]:
     return result
 
 
-def auto_scale_config(scale: dict, team: dict, slots: dict, conflicts: dict, absences: dict, menus: dict) -> dict:
+def _sharing(departments: dict) -> dict:
+    """Campo de Definições > Departamentos que diz com quem cada função se acumula, e o que vale cada opção."""
+    rule = next((r for r in departments.get("process_quantity_fields") or []
+                 if r.get("header_key") == "custom_departamentos"), {})
+    manual = set(_keys(departments, _by_source("manual")))
+    field = _one([key for key in (rule.get("repeated_field_keys") or [])[1:] if key in manual], "acumular funções")
+    options = _options(departments, field)
+    if len(options) != 3:
+        raise SystemExit("PARADO: o campo de acumular funções não tem as três opções.")
+    return {"field": field, "options": dict(zip(options, (SHARES_NONE, SHARES_OWN, SHARES_ANY)))}
+
+
+def auto_scale_config(scale: dict, team: dict, slots: dict, absences: dict, departments: dict, menus: dict) -> dict:
     """Configuração inicial, a partir dos menus que já existem."""
     role_source = _by_source(DEPARTMENT_ROLES_LIST_SOURCE)
     scale_fields = {
@@ -111,10 +126,6 @@ def auto_scale_config(scale: dict, team: dict, slots: dict, conflicts: dict, abs
     if rule is None or not rule["scale"] or not rule["availability"]:
         raise SystemExit("PARADO: a Equipa não tem a configuração da escala.")
     availability = {option: _first_number(option) for option in _options(team, rule["availability"])}
-    conflict_roles = _keys(conflicts, role_source)
-    if len(conflict_roles) != 2:
-        raise SystemExit("PARADO: as Incompatibilidades não têm as duas funções.")
-    reach = _one(_keys(conflicts, _by_source("manual")), "alcance nas Incompatibilidades")
     absence_dates = _keys(absences, _is_date)
     if not absence_dates:
         raise SystemExit("PARADO: as Ausências não têm datas.")
@@ -125,12 +136,7 @@ def auto_scale_config(scale: dict, team: dict, slots: dict, conflicts: dict, abs
             "role": _one(_keys(slots, role_source), "função nos Lugares"),
             "weekday": weekday, "week": week, "quantity": quantity, **room,
         },
-        "conflicts": {
-            "menu": menus["conflicts"],
-            "department": _one(_keys(conflicts, is_department_field_v1), "departamento nas Incompatibilidades"),
-            "role": conflict_roles[0], "reach": reach, "other_role": conflict_roles[1],
-            "same_department": _options(conflicts, reach)[0],
-        },
+        "sharing": _sharing(departments),
         "absences": {"menu": menus["absences"], "start": absence_dates[0], "end": absence_dates[min(1, len(absence_dates) - 1)]},
         "availability": {option: number for option, number in availability.items() if number},
         "on_call": [option for option, number in availability.items() if not number],
@@ -141,14 +147,12 @@ def auto_scale_config(scale: dict, team: dict, slots: dict, conflicts: dict, abs
 
 
 def _read(session, menu_key: str, entity_id: int) -> dict:
-    raw = session.execute(
-        text("SELECT menu_config FROM sidebar_menu_settings "
-             "WHERE menu_key = :menu AND entity_id = :entity AND NOT COALESCE(is_deleted, false)"),
-        {"menu": menu_key, "entity": entity_id},
-    ).scalar()
-    if raw is None:
+    """Como a app o lê: um menu partilhado (ex.: Ausências) pode ser de outra entidade."""
+    row = next((row for row in _menu_rows_for_entity(session, entity_id)
+                if row.menu_key == menu_key and not row.is_deleted), None)
+    if row is None:
         raise SystemExit(f"PARADO: a entidade não tem o menu {menu_key}.")
-    return json.loads(raw)
+    return json.loads(row.menu_config)
 
 
 def configure(session, *, scale_key: str, team_key: str, menus: dict, entity_id: int) -> dict:
@@ -156,7 +160,7 @@ def configure(session, *, scale_key: str, team_key: str, menus: dict, entity_id:
     scale = _read(session, scale_key, entity_id)
     config = auto_scale_config(
         scale, _read(session, team_key, entity_id),
-        *(_read(session, menus[name], entity_id) for name in ("slots", "conflicts", "absences")), menus,
+        *(_read(session, key, entity_id) for key in (menus["slots"], menus["absences"], "sessoes")), menus,
     )
     # Configurar outra vez não desliga os menus do rascunho.
     drafts = (scale.get(AUTO_SCALE_KEY) or {}).get(DRAFTS_KEY)
@@ -213,7 +217,6 @@ def main() -> None:
     parser.add_argument("--entidade", type=int, required=True)
     parser.add_argument("--menu-equipa")
     parser.add_argument("--menu-lugares")
-    parser.add_argument("--menu-incompatibilidades")
     parser.add_argument("--menu-ausencias")
     parser.add_argument("--departamento")
     parser.add_argument("--inicio", type=date.fromisoformat, default=date.today())
@@ -232,9 +235,9 @@ def main() -> None:
             session.rollback()
             print("SIMULAÇÃO: nada foi gravado.")
             return
-        menus = {"slots": args.menu_lugares, "conflicts": args.menu_incompatibilidades, "absences": args.menu_ausencias}
+        menus = {"slots": args.menu_lugares, "absences": args.menu_ausencias}
         if not all([args.menu_equipa, *menus.values()]):
-            raise SystemExit("PARADO: indique os menus Equipa, Lugares, Incompatibilidades e Ausências.")
+            raise SystemExit("PARADO: indique os menus Equipa, Lugares e Ausências.")
         config = configure(
             session, scale_key=args.menu_escala, team_key=args.menu_equipa, menus=menus, entity_id=args.entidade
         )

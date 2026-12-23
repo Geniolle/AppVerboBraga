@@ -63,6 +63,7 @@ class Published:
     person_id: Optional[int] = None
     room: str = ""
     own_department: bool = True
+    shares: bool = False  # função de outro departamento que acumula com as de fora
 
 
 @dataclass(frozen=True)
@@ -71,8 +72,9 @@ class ScaleInput:
     needs: tuple[Need, ...]
     start: date
     published: tuple[Published, ...] = ()
-    conflicts: frozenset[frozenset[str]] = frozenset()  # pares de funções do departamento
-    exclusive: frozenset[str] = frozenset()  # não acumulam com outro departamento
+    # Funções que se acumulam na mesma data. As duas têm de o permitir; fora destas listas, uma só por dia.
+    shares_own: frozenset[str] = frozenset()  # com outras deste departamento
+    shares_any: frozenset[str] = frozenset()  # com as de outros departamentos
     closed_dates: frozenset[date] = frozenset()  # sem culto
     communion_day: Optional[tuple[int, int]] = None  # (dia da semana, semana do mês)
     turns: dict[tuple[str, int], tuple[int, ...]] = field(default_factory=dict)  # quem gastou a vez, por ordem
@@ -146,8 +148,8 @@ EXCLUSIONS = {
     "absent": "Ausente nesta data.",
     "birthday": "Faz anos nesta data.",
     "same_date": "Já tem um lugar nesta função e data.",
-    "conflict": "Tem outra função incompatível nesta data.",
-    "other_department": "Já serve noutro departamento nesta data.",
+    "conflict": "Tem outra função nesta data e as duas não se acumulam.",
+    "other_department": "Já serve noutro departamento nesta data e as duas funções não se acumulam.",
     "rest": "Serviu ou vai servir nesta função a menos de 7 dias.",
     "consecutive": "Já serve na data anterior ou na seguinte.",
     "communion_quota": "A Ceia já cumpriu a sua disponibilidade deste mês.",
@@ -220,6 +222,7 @@ class Service:
     position: str
     own: bool = True
     communion: bool = False
+    shares: bool = False
 
 
 def date_block(data: ScaleInput, person: Person, position: str, day: date, services: Iterable[Service]) -> str:
@@ -233,11 +236,11 @@ def date_block(data: ScaleInput, person: Person, position: str, day: date, servi
         if service.date != day:
             continue
         if not service.own:
-            if position in data.exclusive:
+            if not service.shares or position not in data.shares_any:
                 return "other_department"
         elif service.position == position:
             return "same_date"
-        elif frozenset((service.position, position)) in data.conflicts:
+        elif not {service.position, position} <= data.shares_own:
             return "conflict"
     if any(s.own and s.position == position and abs((s.date - day).days) < REST_DAYS for s in services):
         return "rest"
@@ -264,7 +267,7 @@ class _Attempt:
             if item.person_id in self.people:
                 self.services[item.person_id].append(Service(
                     item.date, item.position, item.own_department,
-                    item.own_department and plan.is_communion(item.position, item.date),
+                    item.own_department and plan.is_communion(item.position, item.date), item.shares,
                 ))
         self.sequence: dict[tuple[str, int], dict[date, set[date]]] = {}
         for group, days in rounds.items():
