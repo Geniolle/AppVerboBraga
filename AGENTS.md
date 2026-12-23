@@ -32,6 +32,14 @@ Resumo do projeto e de onde ele corre. Manter esta secção atualizada sempre qu
 
 **Estado da produção (indicado pelo dono do projeto em 2026-12-23):** a produção ainda está em fase de testes. Não há entidades ativas e todas as entidades e dados são fictícios. Os testes por perfil (administrador, líder, colaborador) fazem-se diretamente em produção, com contas próprias para isso; credenciais só em variáveis do ambiente da sessão, nunca no Git nem no chat. Quando a primeira entidade real for ativada, atualizar esta nota e rever ou desativar essas contas.
 
+**Contas de teste nas sessões de nuvem do Claude Code:**
+
+- Existem no ambiente de nuvem `AppVerboBraga` (escolhê-lo ao criar a conversa, não o `Default`), nas variáveis `APPGENESIS_URL`, `APPGENESIS_{ADMIN,LIDER,COLABORADOR}_EMAIL` e `APPGENESIS_{ADMIN,LIDER,COLABORADOR}_PASSWORD`. As três contas são da entidade 1001.
+- Ler os valores só em tempo de execução. Nunca os mostrar em comandos, scripts, capturas, Git ou chat; verificar apenas se existem.
+- Por omissão, só leitura: login, navegação e logout. Criar, alterar ou eliminar dados exige autorização do utilizador para esse teste; no fim, eliminar os registos criados.
+- Se um login falhar, no máximo duas tentativas e nunca usar a recuperação de palavra-passe.
+- Se faltarem variáveis, pedir ao utilizador que abra a conversa nesse ambiente; nunca pedir palavras-passe no chat.
+
 Fluxo de qualquer alteração: testar em staging → merge → deploy em produção → validar em produção. Detalhe em `docs/operations/production-deploy.md` (secção "Ambiente de testes").
 
 ### 0.4 Servidores (qual aceder)
