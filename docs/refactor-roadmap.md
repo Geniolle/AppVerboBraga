@@ -1139,3 +1139,12 @@ Só configuração em produção, sem código nem deploy.
 - **Sem efeito até configurar:** os campos só aparecem depois de correr `menu_equipa_v1 escala` e de dar acesso no perfil.
 - **Testes:** `tests/test_equipa_v1.py`. **Adam:** só o texto de ajuda da Equipa.
 - **Por fazer:** staging, deploy com backup, configuração e validação com um líder.
+
+## 2026-12-23 — Escala automática, etapas 2 e 3: lugares, incompatibilidades e motor em simulação
+
+- **Etapa 2 (PR #1037), em produção:** menus `lugares_da_escala` e `incompatibilidades_da_escala`, criados por `menu_lugares_escala_v1` com backup antes. Acesso só por perfis, com a Condição "Registos do departamento da função", juntos às quatro funções de líder da Escala. Validado como líder: gravar, recusar repetido, inativar e eliminar.
+- **Etapa 3:** motor em `appgenesis/services/auto_scale/` com a lógica dos scripts originais, e `scripts/escala_automatica_v1.py` (`configurar` e `simular`). Spec: `docs/specs/escala-automatica-v1.md`; as diferenças para os scripts estão na secção 6.
+- **Sem efeito para o utilizador:** nenhum ecrã chama o motor e a simulação nunca grava na Escala. Sem migration.
+- **Testes:** `tests/test_auto_scale_engine_v1.py` e `tests/test_auto_scale_loader_v1.py`. Comparado com o motor original em grupos fictícios.
+- **Adam:** sem alteração; não há ação nova para o utilizador.
+- **Por fazer:** staging, deploy com backup, `configurar` em produção e simulação com dados reais. Depois, a etapa 4 (rascunho e revisão).
