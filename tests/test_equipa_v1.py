@@ -247,6 +247,18 @@ def test_formulario_so_deixa_editar_a_funcao():
     row = setting()
     ev.mark_equipa_readonly_fields(row, {FUNCS: False})
     assert row["process_quantity_fields"][0]["read_only_fields"] == [DEPT, ROLE, FUNCS]
+    # Perfil com Departamento e Cargo "só ver": continuam trancados, sem bloquear o bloco da função.
+    for levels, locked in (({DEPT: False, ROLE: False, FUNCS: True}, [DEPT, ROLE]),
+                           ({DEPT: False, ROLE: False, FUNCS: False}, [DEPT, ROLE, FUNCS])):
+        row = setting()
+        row["process_additional_fields"] = [
+            {**item, "object_readonly": True} if levels.get(item["key"]) is False else item
+            for item in row["process_additional_fields"]
+        ]
+        ev.mark_equipa_readonly_fields(row, levels)
+        readonly = {item["key"] for item in row["process_additional_fields"] if item.get("object_readonly")}
+        assert readonly == {"custom_nome", "custom_telefone"}
+        assert row["process_quantity_fields"][0]["read_only_fields"] == locked
     other = {**setting(), "key": "membresia"}
     ev.mark_equipa_readonly_fields(other)
     assert not any(item.get("object_readonly") for item in other["process_additional_fields"])

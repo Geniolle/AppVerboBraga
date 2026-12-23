@@ -256,9 +256,11 @@ def mark_equipa_readonly_fields(menu_setting: dict[str, Any], levels: Optional[d
         if isinstance(items, list):
             menu_setting[list_key] = [
                 item
-                if not isinstance(item, dict)
-                or str(item.get("field_type") or "").lower() in {"header", "group"}
-                or _key(item) in in_rule
+                if not isinstance(item, dict) or str(item.get("field_type") or "").lower() in {"header", "group"}
+                # O bloco tranca-se por campo (read_only_fields). Com o departamento "só ver" no perfil,
+                # object_readonly bloqueava o bloco inteiro e escondia a lista de funções.
+                else {key: value for key, value in item.items() if key != "object_readonly"}
+                if _key(item) in in_rule
                 else {**item, "object_readonly": True}
                 for item in items
             ]
