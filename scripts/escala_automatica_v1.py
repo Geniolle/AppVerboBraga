@@ -20,6 +20,7 @@ from sqlalchemy import select, text
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.models.department import Department
+from appgenesis.services.auto_scale.drafts import DRAFTS_KEY, warning_lines
 from appgenesis.services.auto_scale.engine import EVERY_WEEK, EXCLUSIONS, LAST_WEEK, ScaleResult, generate
 from appgenesis.services.auto_scale.loader import AUTO_SCALE_KEY, LoadedScale, ScaleConfigError, load_scale_input
 from appgenesis.services.dados_organizativos import DIAS_DE_CULTO_ESTRUTURA
@@ -150,6 +151,10 @@ def configure(session, *, scale_key: str, team_key: str, menus: dict, entity_id:
         scale, _read(session, team_key, entity_id),
         *(_read(session, menus[name], entity_id) for name in ("slots", "conflicts", "absences")), menus,
     )
+    # Configurar outra vez não desliga os menus do rascunho.
+    drafts = (scale.get(AUTO_SCALE_KEY) or {}).get(DRAFTS_KEY)
+    if drafts:
+        config[DRAFTS_KEY] = drafts
     done = session.execute(
         text("UPDATE sidebar_menu_settings SET menu_config = :config WHERE menu_key = :menu AND entity_id = :entity"),
         {"config": json.dumps({**scale, AUTO_SCALE_KEY: config}, ensure_ascii=False), "menu": scale_key,
@@ -163,19 +168,6 @@ def configure(session, *, scale_key: str, team_key: str, menus: dict, entity_id:
 # ###################################################################################
 # (2) SIMULAÇÃO
 # ###################################################################################
-def _warning(kind: str, value, names: dict[int, str]) -> str:
-    if kind == "no_people":
-        return f"{value[0]}: ninguém tem esta função."
-    if kind == "short":
-        return f"{value[0]}: há mais lugares do que as pessoas cobrem."
-    if kind == "pending":
-        return f"{names[value]} não ficou com nenhuma data."
-    person, day = value
-    if kind == "two_places":
-        return f"{names[person]} tem duas funções em {day:%d/%m/%Y}."
-    return f"{names[person]} serve em {day:%d/%m/%Y} sem a pessoa a quem está ligada."
-
-
 def report(loaded: LoadedScale, result: ScaleResult) -> list[str]:
     names = loaded.names
     lines = [f"Departamento: {loaded.department}. Lugares: {len(result.decisions)}. Vazios: {len(result.empty)}."]
@@ -186,9 +178,7 @@ def report(loaded: LoadedScale, result: ScaleResult) -> list[str]:
         lines.append(f"{slot.date:%d/%m/%Y} | {where} | {who} | {decision.reason}")
         if decision.person_id is None:
             lines += [f"    {names[person]}: {EXCLUSIONS[code]}" for person, code in decision.excluded.items()]
-    lines += ["Aviso: " + _warning(kind, value, names) for kind, value in result.warnings]
-    lines += [f"Aviso: {names[person]} não indicou a disponibilidade." for person in loaded.missing_availability]
-    return lines
+    return lines + [f"Aviso: {line}" for line in warning_lines(loaded, result)]
 
 
 def simulate(session, *, scale_key: str, department: str, entity_id: int, start: date, closed: list[date]) -> list[str]:

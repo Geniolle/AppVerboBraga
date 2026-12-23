@@ -1148,3 +1148,12 @@ Só configuração em produção, sem código nem deploy.
 - **Testes:** `tests/test_auto_scale_engine_v1.py` e `tests/test_auto_scale_loader_v1.py`. Comparado com o motor original em grupos fictícios.
 - **Adam:** sem alteração; não há ação nova para o utilizador.
 - **Por fazer:** staging, deploy com backup, `configurar` em produção e simulação com dados reais. Depois, a etapa 4 (rascunho e revisão).
+
+## 2026-12-23 — Escala automática, etapa 4: rascunho e revisão
+
+- **Dois menus de lista, sem ecrã próprio:** Gerar escala (guardar calcula o rascunho; inativar descarta-o) e Rascunho da escala (trocar a pessoa ou fixar). Substituem as duas tabelas previstas na spec: sem migration.
+- **Código:** `appgenesis/services/auto_scale/drafts.py`, chamado por `_save_entity_process_record`; noutros menus não faz nada. Motor e carregador passam a contar os lugares mantidos ao gerar de novo.
+- **Nada chega à Escala de trabalho:** publicar é a etapa 5.
+- **Sem efeito até configurar:** os menus criam-se com `menu_lugares_escala_v1 --rascunho`, depois de `escala_automatica_v1 configurar`; o acesso é por perfis.
+- **Testes:** `tests/test_auto_scale_drafts_v1.py`. **Adam:** sem alteração; reavaliar quando os menus existirem em produção.
+- **Por fazer:** staging, deploy com backup, menus e perfis em produção e validação com um líder. Depois, a etapa 5 (publicar e anular).

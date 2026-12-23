@@ -1,6 +1,6 @@
 # Escala automática (v1)
 
-**Estado:** etapas 1 (configuração na Equipa), 2 (Lugares e Incompatibilidades) e 3 (motor em simulação) implementadas; o resto está por aprovar.
+**Estado:** etapas 1 (configuração na Equipa), 2 (Lugares e Incompatibilidades), 3 (motor em simulação) e 4 (rascunho e revisão) implementadas; o resto está por aprovar.
 **Primeiro departamento:** Diaconato.
 **Destino no repositório:** `docs/specs/escala-automatica-v1.md`.
 
@@ -141,7 +141,7 @@ Substitui a aba `Excluse`, com a mesma regra do script: **só bloqueia o que est
 | Data de nascimento | `entity_members.birth_date` |
 | `ASSIDUIDADE1` a `30` | Registos ativos do menu Ausências |
 | `AppAnualGlobal` | Registos ativos da Escala de trabalho |
-| Dias de culto | `entity_work_days_v1` |
+| Dias de culto | Dia da semana dos Lugares da escala |
 | Repetição mensal | `entity_department_memberships.availability`, em Meus dados |
 | Sincronizar com | `scale_link_entity_member_id`, "ligação de escala", em Meus dados |
 | Funções da pessoa | `entity_department_memberships.positions`, na Equipa |
@@ -153,7 +153,7 @@ A ligação entre campos fica em `menu_config["auto_scale"]` do menu Escala. Sem
 - `configurar`: reconhece os campos e mostra a ligação. Só grava com `--gravar`.
 - `simular`: mostra a escala proposta de um departamento, com motivos e avisos. **Nunca grava.**
 
-**Ainda não lido:** `entity_work_days_v1`. Até à etapa 4, as datas sem culto indicam-se na simulação.
+**Dias de culto:** vêm do dia da semana dos Lugares; `entity_work_days_v1` não é usado. As datas sem culto indicam-se ao gerar.
 
 ## 5. Como o motor decide
 
@@ -264,11 +264,15 @@ Ano de 2027 em memória, com pessoas fictícias, um lugar por domingo e Repetiç
 
 ## 7. Ecrã e fluxo do líder
 
-1. **Gerar escala**, junto do **+**. O líder escolhe o departamento. O sistema mostra a Ronda de cada grupo, a partir da primeira data futura vazia, o aviso de lugares e quem ainda não indicou a disponibilidade. O líder desmarca datas sem culto.
-2. **Rascunhos**, em lista: Data, Função, Colaborador e Situação. A linha abre por baixo com o motivo, os outros candidatos por ordem e quem ficou de fora e porquê.
-3. **Ajustar:** trocar a pessoa, deixar vazio ou **fixar**. "Gerar de novo" mantém o que está fixado.
-4. **Publicar:** resumo e confirmação. Só aqui se criam registos.
-5. **Anular publicação:** passa a inativos os registos futuros que ninguém alterou depois. Não elimina nada.
+São dois menus de lista normais, no padrão do Ensaio, sem ecrã próprio.
+
+1. **Gerar escala:** o líder carrega no **+**, escolhe o departamento e a data de início e, se houver, escreve as datas sem culto. **Guardar calcula o rascunho.** O pedido fica com o resumo: datas, lugares, vazios, quantas vezes serve cada pessoa e avisos. Só há um pedido ativo por departamento.
+2. **Rascunho da escala:** uma linha por lugar, por ordem de data. A linha abre por baixo com o motivo, os outros candidatos por ordem e quem ficou de fora e porquê.
+3. **Ajustar:** na linha só se mudam o Colaborador e **Fixar**. Trocar quem estava bloqueado é permitido, mas o motivo passa a avisar. O servidor recusa quem não tem a função e a mesma pessoa duas vezes no mesmo lugar e data.
+4. **Gerar de novo:** abrir o pedido e guardar. Mantém o que está fixado, o que foi trocado e o que se deixou vazio de propósito; o resto é calculado outra vez.
+5. **Descartar:** passar o pedido a Inativo. Os lugares ficam inativos até à geração seguinte, que os substitui.
+6. **Publicar (etapa 5):** resumo e confirmação. Só aqui se criam registos na Escala.
+7. **Anular publicação (etapa 5):** passa a inativos os registos futuros que ninguém alterou depois. Não elimina nada.
 
 **Exemplos de motivo**
 - "Escolhido: é a sua vez na fila."
@@ -288,12 +292,12 @@ O líder não vê o motivo da ausência nem qual é o outro departamento.
 
 **Lugares e incompatibilidades** ficam em `process_records`.
 
-**Rascunhos:** duas tabelas, com migração Alembic:
+**Rascunhos:** também em `process_records`, nos dois menus da secção 7. Sem tabelas novas nem migração: listas, acessos, Condição do departamento e auditoria são os que a app já tem.
 
-- **`scale_runs`**: `entity_id`, `id`, `department_id`, datas, `status` (`draft`, `published`, `reverted`, `discarded`), `config_snapshot`, autor e datas de criação e publicação.
-- **`scale_run_items`**: `entity_id`, `id`, `run_id`, `slot_date`, `position_name`, `room`, `slot_index`, `entity_member_id`, `is_locked`, `intent`, `consumes_turn`, `counts_monthly`, `reason`, `candidates`, `published_record_id`.
-
-Chave `(entity_id, id)`, como no modelo multi-entidade. `intent` e `consumes_turn` cumprem o papel do `LOG_AUDITORIA`.
+- **Ligação:** `menu_config["auto_scale"]["drafts"]` da Escala diz que campo é o quê; os dois menus apontam para a Escala em `auto_scale_menu`.
+- **Escolha original do motor:** a chave interna `auto_scale__choice` de cada lugar guarda pessoa, motivo, `intent`, se gasta a vez e quem ficou de fora. Cumpre o papel do `LOG_AUDITORIA` e não sai no formulário.
+- **Código:** `appgenesis/services/auto_scale/drafts.py`, chamado pela gravação normal de registos, na mesma transação. Um erro desfaz tudo.
+- **Criar os menus**, depois de `configurar`: `python -m scripts.menu_lugares_escala_v1 --rascunho --menu-escala <chave> --entidade <id>`. Só grava com `--gravar`.
 
 **Cursor:** é a última escolha publicada com `consumes_turn`, confirmada por um registo ativo na Escala. Se essa pessoa já não estiver no grupo, usa-se a anterior. Sem nenhuma, começa no início da fila.
 
@@ -307,11 +311,11 @@ Chave `(entity_id, id)`, como no modelo multi-entidade. `intent` e `consumes_tur
 
 Por funções e perfis de autorização, validados no servidor:
 
-| Ação | Permissão no menu Escala |
+| Ação | Permissão |
 |---|---|
-| Ver rascunhos | Exibir |
-| Gerar, ajustar e publicar | Criar |
-| Anular publicação | Editar |
+| Gerar, gerar de novo e descartar | Exibir, Criar e Editar no menu Gerar escala |
+| Ver e ajustar o rascunho | Exibir e Editar no menu Rascunho da escala |
+| Publicar e anular | A definir na etapa 5 |
 | Ver e alterar lugares e incompatibilidades | As dos respetivos menus, com a Condição Registos do departamento da função |
 
 | Configuração da pessoa | Permissão |
@@ -321,7 +325,7 @@ Por funções e perfis de autorização, validados no servidor:
 
 O servidor confirma que quem grava lidera o departamento, como já faz com a função. O colaborador não vê a sua hierarquia.
 
-Com a Condição **Registos do departamento da função**, o líder só trabalha nos departamentos que lidera. Os outros são recusados com 403. Rascunhos não aparecem na Escala, no Home nem na Agenda.
+Com a Condição **Registos do departamento da função**, o líder só trabalha nos departamentos que lidera. Os outros são recusados pelo servidor. Rascunhos não aparecem na Escala, no Home nem na Agenda.
 
 ## 10. Decisões em aberto
 
