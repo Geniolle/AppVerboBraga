@@ -14,6 +14,7 @@ from appgenesis.config.settings import is_production, settings
 logger = logging.getLogger(__name__)
 from appgenesis.domains.adam import similarity as adam_similarity
 from appgenesis.routes.adam import router as adam_router
+from appgenesis.routes.escala import router as escala_router
 from appgenesis.routes.auth import router as auth_router
 from appgenesis.routes.empresa import router as empresa_router
 from appgenesis.routes.support import router as support_router
@@ -87,6 +88,7 @@ def create_app() -> FastAPI:
             )
 
     app.include_router(adam_router)
+    app.include_router(escala_router)
     adam_similarity.start()
     app.include_router(messages_router)
     app.include_router(landing_router)
