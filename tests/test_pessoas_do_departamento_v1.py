@@ -1,4 +1,4 @@
-"""Lista "Pessoas do mesmo departamento" num registo: opcoes, privacidade, validacao no servidor e filtro no ecra."""
+"""Listas "Pessoas do mesmo departamento" e "Cargos do departamento" num registo: opcoes, privacidade, validacao no servidor e filtro no ecra."""
 
 import json
 import re
@@ -21,18 +21,22 @@ from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMe
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.routes.profile.handlers import process_data
 from appgenesis.services.contactos_view import STATE_STORAGE_KEY
-from appgenesis.services.department_people import list_department_people_options
+from appgenesis.services.department_people import list_department_people_options, list_department_role_options
 from appgenesis.services.department_record_scope import DEPARTMENT_RECORD_SCOPE_V1, DepartmentRecordScope
 from appgenesis.services.page import _decorate_sidebar_list_field_options_v1
 from appgenesis.services.process_records_service import create_process_record, list_process_records
 
 ROOT = Path(__file__).resolve().parents[1]
-MENU, TAB, DEPT, PERSON = "processo_x", "aba_x", "campo_dep", "campo_pessoa"
+MENU, TAB, DEPT, PERSON, ROLE = "processo_x", "aba_x", "campo_dep", "campo_pessoa", "campo_cargo"
 
 
 @compiles(JSONB, "sqlite")
 def _jsonb_sqlite(*_args, **_kwargs):
     return "JSON"
+
+
+def _roles(*names):
+    return json.dumps({"quantity__sessoes__mult": json.dumps([{"campo": name} for name in names])})
 
 
 def _setting(**extra):
@@ -42,22 +46,29 @@ def _setting(**extra):
         "process_field_options": [
             {"key": DEPT, "label": "Departamento", "field_type": "list", "list_source_type": "active_departments"},
             {"key": PERSON, "label": "Pessoa", "field_type": "list", "list_source_type": "department_members"},
+            {"key": ROLE, "label": "Função", "field_type": "list", "list_source_type": "department_roles"},
         ],
         **extra,
     }
 
 
 @pytest.fixture()
-def db():
+def db(monkeypatch):
+    monkeypatch.setattr("appgenesis.menu_settings._active_owner_entity_id", lambda session: None)
     engine = create_engine("sqlite://")
     for model in (Department, EntityMember, EntityDepartmentMembership, SidebarMenuSetting, ProcessRecord):
         model.__table__.create(engine)
     with Session(engine) as session:
         session.add_all([
-            Department(id=1, entity_id=1, name="Crianças", is_active=True),
-            Department(id=2, entity_id=1, name="Louvor", is_active=True),
-            Department(id=3, entity_id=1, name="Antigo", is_active=False),
-            Department(id=4, entity_id=2, name="Crianças", is_active=True),
+            Department(id=1, entity_id=1, name="Crianças", is_active=True, dynamic_values=_roles("Monitor(a)", "Apoio")),
+            Department(id=2, entity_id=1, name="Louvor", is_active=True, dynamic_values=_roles("Bateria", "Apoio")),
+            Department(id=3, entity_id=1, name="Antigo", is_active=False, dynamic_values=_roles("Porteiro")),
+            Department(id=4, entity_id=2, name="Crianças", is_active=True, dynamic_values=_roles("Cozinha")),
+            SidebarMenuSetting(entity_id=1, menu_key="sessoes", menu_label="Definições", menu_config=json.dumps({
+                "process_quantity_fields": [{
+                    "key": "mult", "mode": "multiply", "header_key": "custom_departamentos", "repeated_field_keys": ["campo"],
+                }],
+            })),
         ])
         people = [
             (1, 1, "Ana", {}, [1]),
@@ -82,16 +93,16 @@ def db():
         yield session
 
 
-def _decorated(session, setting, *, visible=(MENU,), departments_by_menu=None):
+def _decorated(session, setting, *, visible=(MENU,), departments_by_menu=None, field=1):
     _decorate_sidebar_list_field_options_v1(
         sidebar_menu_settings=[setting], visible_sidebar_menu_keys=set(visible), menu_process_history_map={},
         selected_entity_id=1, session=session, departments_by_menu=departments_by_menu,
         department_member_options=[{"value": "9", "label": "Perfil", "departments": "1"}],
     )
-    return setting["process_field_options"][1]
+    return setting["process_field_options"][field]
 
 
-def _save(session, monkeypatch, department, person, *, record_id="", scope=None):
+def _save(session, monkeypatch, department, person, *, role="", record_id="", scope=None):
     monkeypatch.setattr(
         process_data, "record_scope_for_menu_v1", lambda *a, **k: DEPARTMENT_RECORD_SCOPE_V1 if scope else "todos"
     )
@@ -99,8 +110,9 @@ def _save(session, monkeypatch, department, person, *, record_id="", scope=None)
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: None)
     response = process_data._save_entity_process_record(
         session=session,
-        submitted_form=FormData([(f"process_field__{DEPT}", department), (f"process_field__{PERSON}", person)]),
-        process_setting=_setting(), menu_key=MENU, section_key=TAB, section_field_keys=[DEPT, PERSON],
+        submitted_form=FormData([(f"process_field__{DEPT}", department), (f"process_field__{PERSON}", person),
+                                 (f"process_field__{ROLE}", role)]),
+        process_setting=_setting(), menu_key=MENU, section_key=TAB, section_field_keys=[DEPT, PERSON, ROLE],
         history_action="update" if record_id else "create", record_id=record_id, entity_id=1, user_id=1,
     )
     return unquote_plus(response.headers["location"])
@@ -163,6 +175,55 @@ def test_registo_antigo_continua_editavel_se_a_pessoa_sair(db, monkeypatch):
     assert "profile_success" in _save(db, monkeypatch, "Crianças", "Saiu", record_id=record_id)
     assert "não serve no departamento" in _save(db, monkeypatch, "Louvor", "Saiu", record_id=record_id)
     assert "profile_success" in _save(db, monkeypatch, "Louvor", "Eva", record_id=record_id)
+
+
+def test_cargos_so_dos_departamentos_ativos_da_entidade(db):
+    options = list_department_role_options(db, entity_id=1)
+    assert [(option["value"], option["departments"]) for option in options] == [
+        ("Monitor(a)", "Crianças"), ("Apoio", "Crianças,Louvor"), ("Bateria", "Louvor"),
+    ]
+
+
+def test_formulario_recebe_os_cargos_e_o_campo_do_departamento(db):
+    field = _decorated(db, _setting(), field=2)
+    assert field["list_options"] == ["Monitor(a)", "Apoio", "Bateria"]
+    assert field["department_field_keys"] == [DEPT]
+    # O mapa completo por departamento e so dos grupos Multiplicar.
+    assert "department_role_options" not in field
+
+
+def test_cargos_seguem_a_funcao_e_o_acesso_ao_menu(db):
+    field = _decorated(db, _setting(), departments_by_menu={MENU: frozenset({"louvor"})}, field=2)
+    assert [(item["label"], item["departments"]) for item in field["list_option_items"]] == [
+        ("Bateria", "Louvor"), ("Apoio", "Louvor"),
+    ]
+    assert _decorated(db, _setting(), visible=(), field=2)["list_option_items"] == []
+
+
+def test_cargos_num_grupo_multiplicar_ficam_iguais(db):
+    setting = _setting(process_quantity_fields=[{"key": "grupo", "repeated_field_keys": [ROLE]}])
+    field = _decorated(db, setting, field=2)
+    assert field["department_role_options"] == {"Crianças": ["Monitor(a)", "Apoio"], "Louvor": ["Bateria", "Apoio"]}
+    assert "department_field_keys" not in field and "list_option_items" not in field
+
+
+def test_servidor_so_aceita_cargos_do_departamento_escolhido(db, monkeypatch):
+    assert "profile_success" in _save(db, monkeypatch, "Crianças", "Ana", role="Monitor(a)")
+    for role in ("Bateria", "Porteiro", "Cozinha", "Inventado"):
+        assert "não existe no departamento do registo: Função" in _save(db, monkeypatch, "Crianças", "Ana", role=role)
+    assert [row["values"][ROLE] for row in list_process_records(db, entity_id=1, menu_key=MENU)] == ["Monitor(a)"]
+
+
+def test_registo_antigo_continua_editavel_se_o_cargo_deixar_de_existir(db, monkeypatch):
+    create_process_record(
+        db, entity_id=1, menu_key=MENU, values={DEPT: "Crianças", PERSON: "Rui", ROLE: "Extinto"}, section_key=TAB,
+        created_by_user_id=1,
+    )
+    db.commit()
+    record_id = list_process_records(db, entity_id=1, menu_key=MENU)[0]["record_id"]
+    assert "profile_success" in _save(db, monkeypatch, "Crianças", "Ana", role="Extinto", record_id=record_id)
+    assert "não existe no departamento" in _save(db, monkeypatch, "Louvor", "Rui", role="Extinto", record_id=record_id)
+    assert "profile_success" in _save(db, monkeypatch, "Louvor", "Rui", role="Bateria", record_id=record_id)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node nao instalado")

@@ -93,7 +93,12 @@ from appgenesis.domains.meu_perfil.visibility import apply_meu_perfil_subsequent
 
 
 from appgenesis.services.access_filter import record_scope_for_menu_v1
-from appgenesis.services.department_people import is_record_people_field_v1, list_department_people_options
+from appgenesis.services.department_people import (
+    is_record_people_field_v1,
+    is_record_role_field_v1,
+    list_department_people_options,
+    list_department_role_options,
+)
 from appgenesis.services.department_record_scope import (
     DEPARTMENT_RECORD_SCOPE_V1,
     department_field_keys_v1,
@@ -216,11 +221,11 @@ def _decorate_sidebar_list_field_options_v1(
             return options
         return [option for option in options or [] if str(option.get("value") or "").strip().casefold() in allowed]
 
-    def _record_people_options(menu_key: str) -> list[dict[str, str]]:
-        # Pessoas para um registo: so para quem ve o menu e so dos departamentos que o servidor aceita.
+    def _record_department_options(menu_key: str, list_options: Any) -> list[dict[str, str]]:
+        # Pessoas ou cargos para um registo: so para quem ve o menu e so dos departamentos que o servidor aceita.
         if session is None or selected_entity_id is None or menu_key not in visible_sidebar_menu_keys:
             return []
-        return list_department_people_options(
+        return list_options(
             session, entity_id=int(selected_entity_id), departments=(departments_by_menu or {}).get(menu_key)
         )
 
@@ -270,11 +275,11 @@ def _decorate_sidebar_list_field_options_v1(
                     field_definition["row_fields"] = decorated_row_fields
 
                 if field_type == "list":
-                    is_record_people = is_record_people_field_v1(
-                        field_definition, sidebar_item
-                    ) and uses_entity_records_v1(menu_key, sidebar_item.get("menu_config"))
-                    if is_record_people:
-                        # O formulario filtra as pessoas pelo departamento escolhido nestes campos.
+                    has_records = uses_entity_records_v1(menu_key, sidebar_item.get("menu_config"))
+                    is_record_people = has_records and is_record_people_field_v1(field_definition, sidebar_item)
+                    is_record_role = has_records and is_record_role_field_v1(field_definition, sidebar_item)
+                    if is_record_people or is_record_role:
+                        # O formulario filtra as opcoes pelo departamento escolhido nestes campos.
                         field_definition["department_field_keys"] = sorted(department_field_keys_v1(sidebar_item))
                     resolved_options = resolve_field_list_options_v1(
                         active_entity_id=selected_entity_id,
@@ -287,9 +292,13 @@ def _decorate_sidebar_list_field_options_v1(
                         own_record_values=own_record_values,
                         user_department_options=_in_scope(user_department_options, menu_key),
                         department_member_options=(
-                            _record_people_options(menu_key) if is_record_people else department_member_options
+                            _record_department_options(menu_key, list_department_people_options)
+                            if is_record_people
+                            else department_member_options
                         ),
                     )
+                    if is_record_role:
+                        resolved_options = _record_department_options(menu_key, list_department_role_options)
                     field_definition["resolved_list_options"] = [
                         dict(option)
                         for option in resolved_options
@@ -297,7 +306,10 @@ def _decorate_sidebar_list_field_options_v1(
                     field_definition["list_options"] = _serialize_resolved_list_option_labels_v1(
                         resolved_options
                     )
-                    if str(field_definition.get("list_source_type") or "").strip().lower() == "department_members":
+                    if (
+                        is_record_role
+                        or str(field_definition.get("list_source_type") or "").strip().lower() == "department_members"
+                    ):
                         # Opcoes com id (value) e departamentos (filtro por linha no editor de Meus dados).
                         field_definition["list_option_items"] = [
                             {
@@ -309,6 +321,7 @@ def _decorate_sidebar_list_field_options_v1(
                         ]
                     if (
                         str(field_definition.get("list_source_type") or "").strip().lower() == DEPARTMENT_ROLES_LIST_SOURCE
+                        and not is_record_role
                         and session is not None
                         and selected_entity_id is not None
                     ):
