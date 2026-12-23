@@ -421,7 +421,10 @@
       activeCapability = "";
       activeFields = null;
       lastQuestion = text;
-      display(await api("ask", {message:text, capability, params}));
+      const response = await api("ask", {message:text, capability, params});
+      display(response);
+      // Duas perguntas na mesma frase: uma resposta para cada uma.
+      for (const next of response.more || []) display(next);
     });
   });
   message.addEventListener("input", () => {
