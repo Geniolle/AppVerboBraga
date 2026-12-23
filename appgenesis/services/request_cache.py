@@ -1,4 +1,4 @@
-"""Memoria de leituras repetidas, limitada a um pedido (ex.: Adam).
+"""Memoria de leituras repetidas, limitada a um pedido (Adam e pagina principal).
 
 Ativa so dentro de `request_cache()`. Fora dele, `@memo` chama a funcao diretamente: as
 outras paginas nao mudam de comportamento.
