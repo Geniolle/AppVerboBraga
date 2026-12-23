@@ -25,7 +25,7 @@ A ativação e o histórico são guardados no armazenamento por entidade existen
 - `context.py` resolve autenticação, entidade, módulos e autorização existente.
 - `diagnostics.py` consulta dados atuais, incluindo departamentos, cargos, funções efetivas e acessos. `record_diagnostics.py` avalia as condições de visibilidade e leitura oficiais para um registo autorizado, sem devolver seus valores.
 - `names.py` reconhece os nomes na frase e `teams.py` responde sobre equipas, líderes e contagens, no alcance de quem pergunta.
-- `understanding.py` lê a frase antes de escolher a ação: conversa, recusas, dúvidas e continuação (A4).
+- `understanding.py` lê a frase antes de escolher a ação: conversa, recusas, dúvidas e continuação (A4), erros de escrita e duas perguntas (A5).
 - `process_guide.py` explica como usar um processo (A3), a partir da configuração da entidade.
 - `knowledge.py` contém orientação funcional e relações entre capacidades e dependências.
 - `execution.py` prepara e verifica as configurações. Reutiliza os repositórios oficiais de departamentos, perfis e funções e a infraestrutura de transportes, quando ativa.
@@ -65,7 +65,10 @@ Antes de escolher uma ação, o Adam verifica o que a pessoa está a dizer. Tudo
 - **Conversa e limites.** Responde a cumprimentos e agradecimentos. Se a frase se parecer mais com `data/fora.json` do que com uma capacidade, diz "Isso ainda não sei fazer".
 - **Erros de escrita num nome.** "Ajenda" mostra a Agenda como opção, sem a assumir. Não se aplica a escritas.
 
-Limites conhecidos: duas perguntas na mesma frase pedem para escolher uma; com dois menus na frase, só explica um; erros de escrita nas palavras da ação dependem da IA de semelhança.
+- **Duas perguntas na mesma frase (A5).** "Quem é o líder das Crianças e quantas pessoas tem?" recebe duas respostas, e "Como funciona a Agenda e o Reporte Infantil?" explica os dois. Só quando as duas partes são consultas claras e completas; cada uma passa pelas verificações normais. Uma alteração nunca é metade de uma resposta dupla. A segunda resposta vem em `more`.
+- **Erros de escrita na pergunta (A5).** "quem é o lidr" e "como funsiona" são corrigidos com o vocabulário das consultas, e a resposta começa por "Percebi «…»". Só quando a frase, tal como foi escrita, não diz nada às regras. Uma alteração mal escrita nunca é adivinhada.
+
+Limites conhecidos: no máximo duas perguntas por frase; uma palavra errada que também exista ("menos" por "menus") só dá sugestões; alguns assuntos fora do âmbito ainda recebem sugestões em vez de "não sei fazer".
 
 ## IA de semelhança (A2)
 
