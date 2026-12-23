@@ -15,11 +15,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from appgenesis.models.process_record import ProcessRecord
-from appgenesis.services import contactos_view
+from appgenesis.services import contactos_view, equipa_view
 from appgenesis.services.expiry_records import expiry_field_for_menu_v1, is_expired_v1
 
 # Processos de lista cujos registos ficam na tabela process_records (partilhados por entidade).
-ENTITY_RECORD_MENU_KEYS = frozenset({"agenda", "musicas", "membresia", "app_reporte", "ensaio", "ausencias"})
+ENTITY_RECORD_MENU_KEYS = frozenset({"agenda", "musicas", "membresia", "app_reporte", "ensaio", "ausencias", "equipa"})
 
 STATE_ACTIVE = "ativo"
 STATE_INACTIVE = "inativo"
@@ -90,13 +90,18 @@ def list_process_records(
     entity_id: Any,
     menu_key: Any,
     state: Optional[str] = None,
+    viewer_user_id: Optional[int] = None,
 ) -> list[dict[str, Any]]:
+    """viewer_user_id: quem está a ver; a Equipa só lista os liderados dele (sem ele, nada)."""
     clean_entity_id = _require_entity_id(entity_id)
     clean_menu_key = _normalize_menu_key(menu_key)
     if contactos_view.is_contactos_view(clean_menu_key):
         return contactos_view.list_contactos(
             session, entity_id=clean_entity_id, state=_normalize_state(state) if state is not None else None
         )
+    if equipa_view.is_equipa_view(clean_menu_key):
+        team = equipa_view.list_team(session, entity_id=clean_entity_id, viewer_user_id=viewer_user_id)
+        return team if state is None or _normalize_state(state) == STATE_ACTIVE else []
     statement = (
         select(ProcessRecord)
         .where(ProcessRecord.entity_id == clean_entity_id)
@@ -115,7 +120,12 @@ def get_process_record(
     entity_id: Any,
     menu_key: Any,
     record_id: Any,
+    viewer_user_id: Optional[int] = None,
 ) -> Optional[dict[str, Any]]:
+    if equipa_view.is_equipa_view(menu_key):
+        return equipa_view.get_team_member(
+            session, entity_id=_require_entity_id(entity_id), viewer_user_id=viewer_user_id, record_id=record_id
+        )
     if contactos_view.is_contactos_view(menu_key):
         return contactos_view.get_contacto(session, entity_id=_require_entity_id(entity_id), record_id=record_id)
     row = _find_row(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
@@ -136,6 +146,8 @@ def create_process_record(
     clean_menu_key = _normalize_menu_key(menu_key)
     if contactos_view.is_contactos_view(clean_menu_key):
         raise ValueError("Contactos e so de exibicao: as pessoas entram por conta ou convite")
+    if equipa_view.is_equipa_view(clean_menu_key):
+        raise ValueError("Equipa: as pessoas entram no departamento em Contactos")
     clean_values = _normalize_values(values)
     if not clean_values:
         raise ValueError("registo sem valores")

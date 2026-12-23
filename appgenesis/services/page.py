@@ -11,6 +11,7 @@ from appgenesis.admin_subprocesses.registry import list_admin_subprocess_configs
 from appgenesis.admin_subprocesses.rotulos import load_rotulos_v1, rotulos_editor_v1
 from appgenesis.services.phone_country import list_phone_country_options
 from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, mark_contactos_readonly_fields
+from appgenesis.services.equipa_view import EQUIPA_MENU_KEY, mark_equipa_readonly_fields
 from appgenesis.services.dados_organizativos import (
     entity_work_days_v1,
     get_dados_organizativos_v1,
@@ -503,7 +504,9 @@ def _resolve_actor_menu_process_maps(
         if menu_key in ENTITY_RECORD_MENU_KEYS:
             # Processos partilhados por entidade (ex.: Agenda): registos na tabela process_records.
             menu_history_rows = (
-                list_process_records(session, entity_id=selected_entity_id, menu_key=menu_key)
+                list_process_records(
+                    session, entity_id=selected_entity_id, menu_key=menu_key, viewer_user_id=actor_user_id
+                )
                 if selected_entity_id is not None
                 else []
             )
@@ -941,9 +944,13 @@ def _apply_actor_access_filter_v1(
     _contactos_levels = object_field_levels_v1(
         session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=CONTACTOS_VIEW_MENU_KEY
     )
+    _equipa_levels = object_field_levels_v1(
+        session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=EQUIPA_MENU_KEY
+    )
     for _row in sidebar_menu_settings:
         if isinstance(_row, dict):
             mark_contactos_readonly_fields(_row, _meu_perfil_fields, _contactos_levels)
+            mark_equipa_readonly_fields(_row, _equipa_levels)
     if allowed_menu_keys is None:
         return visible_sidebar_menu_keys
     # Com o filtro, a permissao vem da funcao (nao de requires_admin).

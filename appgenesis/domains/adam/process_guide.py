@@ -9,6 +9,7 @@ from appgenesis.services.access_filter import (
     administrativo_allowed_tabs_v1, can_act_on_menu_v1, hidden_tab_keys_v1, record_scope_for_menu_v1,
 )
 from appgenesis.services.contactos_view import is_contactos_view
+from appgenesis.services.equipa_view import is_equipa_view
 from appgenesis.services.list_actions import disabled_list_actions_v1
 from appgenesis.services.page import _apply_actor_access_filter_v1
 from appgenesis.services.process_settings.normalizers import SIDEBAR_MENU_KEYS
@@ -201,6 +202,9 @@ def guide(session, ctx, menu):
     notes = _after_saving(session, ctx, menu, setting, sections, actions)
     if is_contactos_view(menu["key"]):
         return result(f"Em {label} não se criam pessoas: entram por conta ou convite.", notes)
+    if is_equipa_view(menu["key"]):
+        edit = " Para dar uma função, use a ação Editar da pessoa." if "editar" in actions else ""
+        return result(f"{label} mostra as pessoas dos departamentos que lidera.{edit}")
     if "criar" not in actions:
         return result(f"Não pode criar registos em {label}. Pode {', '.join(actions)}.", notes, "SEM_PERMISSAO")
     button = f"«{setting.get('process_record_create_title')}»" if setting.get("uses_record_history") else "«Editar»"

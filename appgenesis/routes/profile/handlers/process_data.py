@@ -51,6 +51,7 @@ from appgenesis.services.access_filter import (
 from appgenesis.services.process_record_actions import Reason, record_action_reasons_v1
 from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
 from appgenesis.services.contactos_view import is_contactos_view
+from appgenesis.services.equipa_view import can_edit_positions, is_equipa_view, team_rule, update_team_member
 from appgenesis.services.auth import is_admin_user
 from appgenesis.services.user_system import normalize_user_system_type_v1
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
@@ -348,6 +349,46 @@ def _record_action_reasons_v1(
     )
 
 
+def _save_equipa_v1(
+    *,
+    session: Session,
+    submitted_form: Any,
+    process_setting: dict[str, Any],
+    menu_key: str,
+    history_action: str,
+    record_id: str,
+    entity_id: int,
+    user_id: int,
+) -> RedirectResponse:
+    """Equipa: só se altera a função no departamento, e só dos liderados de quem grava."""
+
+    def _redirect(**params: Any) -> RedirectResponse:
+        return RedirectResponse(
+            url=_build_post_save_redirect_url_v6(submitted_form, menu=menu_key, **params),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    if history_action != "update":
+        return _redirect(profile_error="Aqui só se altera a função no departamento.")
+    rules, fields = process_setting.get("process_quantity_fields"), process_setting.get("process_additional_fields")
+    levels = object_field_levels_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    if not can_edit_positions(rules, fields, levels):
+        return _redirect(profile_error="Sem permissão para alterar a função no departamento.")
+    payload = submitted_form.get("process_quantity_payload__" + team_rule(rules, fields)["key"])
+    try:
+        found = update_team_member(
+            session, entity_id=entity_id, viewer_user_id=user_id, record_id=record_id, payload=payload
+        )
+    except PermissionError:
+        return _redirect(profile_error="Só o líder do departamento pode alterar esta função.")
+    except ValueError as exc:
+        return _redirect(profile_error=str(exc))
+    if not found:
+        return _redirect(profile_error="Registo não encontrado.")
+    session.commit()
+    return _redirect(profile_success="Registo atualizado com sucesso.")
+
+
 def _save_entity_process_record(
     *,
     session: Session,
@@ -362,6 +403,17 @@ def _save_entity_process_record(
     user_id: int,
 ) -> RedirectResponse:
     """Criar, editar, mudar estado ou eliminar um registo de processo partilhado por entidade."""
+    if is_equipa_view(menu_key):
+        return _save_equipa_v1(
+            session=session,
+            submitted_form=submitted_form,
+            process_setting=process_setting,
+            menu_key=menu_key,
+            history_action=history_action,
+            record_id=record_id,
+            entity_id=entity_id,
+            user_id=user_id,
+        )
     # Acao desligada no processo: a aba do registo manda, mesmo que o pedido indique outra.
     list_action = {"delete": "eliminar", "update": "editar"}.get(history_action)
     if list_action and record_id:

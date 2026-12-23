@@ -151,7 +151,8 @@ function setActiveSubmenu(targetSelector, selectedLinkEl = null) {
 function setDynamicProcessEditToggleVisible(isVisible) {
   const isProfileMenu = [PERFIL_MENU_KEY_V1, MEU_PERFIL_MENU_KEY].includes(normalizeMenuKey(activeMenuKey));
   // Contactos (membresia) e view de Meus dados: sem "Criar" (a pessoa entra por conta ou convite).
-  const isContactosView = normalizeMenuKey(activeMenuKey) === "membresia";
+  // Equipa: as pessoas entram no departamento em Contactos.
+  const isContactosView = normalizeMenuKey(activeMenuKey) === "membresia" || normalizeMenuKey(activeMenuKey) === "equipa";
   if (isProfileMenu || isContactosView) {
     isVisible = false;
   }
