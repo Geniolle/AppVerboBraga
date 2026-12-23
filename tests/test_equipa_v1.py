@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -17,7 +19,14 @@ from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMe
 from appgenesis.routes.profile.handlers import process_data
 from appgenesis.services import equipa_view as ev
 from appgenesis.services import process_records_service as records
-from scripts.menu_equipa_v1 import team_config, without_positions
+
+# scripts/ nao esta no caminho do pytest: carrega-se pelo ficheiro.
+_spec = importlib.util.spec_from_file_location(
+    "menu_equipa_v1", Path(__file__).resolve().parents[1] / "scripts" / "menu_equipa_v1.py"
+)
+_script = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_script)
+team_config, without_positions = _script.team_config, _script.without_positions
 
 DEPT, ROLE, FUNCS = "custom_departamento", "custom_funcao", "custom_funcao_no_departamento"
 RULE_KEY = "departamento_cargo"
@@ -245,8 +254,6 @@ def test_formulario_so_deixa_editar_a_funcao():
 
 
 def test_guardar_aparece_quando_so_a_funcao_se_edita_e_as_linhas_sao_fixas():
-    from pathlib import Path
-
     lists_js = Path("static/js/new_user/04_dynamic_process_lists.js").read_text(encoding="utf-8")
     body = lists_js.split("function hasEditableProcessFieldV1(", 1)[1].split("\nfunction ", 1)[0]
     assert "[data-multi-trigger]" in body
