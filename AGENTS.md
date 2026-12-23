@@ -273,6 +273,7 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 - O ecrã tem dois cards, **[aba] ativos** (com o botão **+**) e **[aba] inativos**, cada um com pesquisa, tabela de uma linha por registo, colunas dos campos, **Estado**, **Ações** (⋮) e rodapé Mais / Menos. Clicar numa linha abre o conteúdo por baixo dela.
 - **Proibido** num processo de registos: card fixo com os campos a "-" e o botão **Editar** no topo (`process_layout: "single"`). Esse layout é só para ecrãs de ficha única (ex.: Meus dados, Empresa).
 - `create_sidebar_menu_setting` já cria assim. Scripts e seeds que escrevem `menu_config` têm de manter `process_layout` e `process_list_config`.
+- Quem vê, cria ou altera registos decide-se em **funções e perfis de autorização** (ações, Condição, Objeto, Ocultar). Nunca escrever no código nomes de cargos, pessoas ou menus para dar ou tirar acesso. Acesso só do líder do departamento: `docs/specs/condicao-departamento-da-funcao-v1.md`.
 - Antes de entregar um ecrã novo, compará-lo com um menu equivalente já existente e corrigir as diferenças. Especificação: `docs/specs/ui-listas-e-formularios.md` ("Regra global para processos dinâmicos listáveis").
 
 ### Rodapé de paginação "Mais / Menos"
