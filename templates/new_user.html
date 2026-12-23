@@ -2392,6 +2392,17 @@
                   </label>
                   {% endfor %}
                 </div>
+                {% set slot_fields = (settings_edit_data.menu_config or {}).get("single_slot_fields") or [] %}
+                <h3>Vaga única</h3>
+                <p class="field-hint">Só um registo ativo pode ocupar cada combinação dos campos marcados. A regra vale apenas nos registos em que todos esses campos estão visíveis e preenchidos.</p>
+                <div class="entity-config-fields-grid-v1">
+                  {% for field in pending_fields if field.field_type not in ("header", "group") %}
+                  <label class="training-option-row">
+                    <input type="checkbox" name="slot_field_keys" value="{{ field.key }}" {% if field.key in slot_fields %}checked{% endif %}>
+                    <span>{{ field.label }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
                 <div class="form-action-row">
                   <button type="submit" class="action-btn">Guardar</button>
                   <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>

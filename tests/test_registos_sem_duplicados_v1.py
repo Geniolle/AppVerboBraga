@@ -1,12 +1,18 @@
 """Registos sem duplicados e estado mudado ao editar o registo (sem botao na lista)."""
 
+import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from starlette.datastructures import FormData
 
 from appgenesis.routes.profile.handlers import process_data
-from appgenesis.services.unique_records import has_duplicate_v1, normalize_unique_fields_v1
+from appgenesis.services.unique_records import (
+    has_duplicate_v1,
+    normalize_unique_fields_v1,
+    update_sidebar_menu_unique_fields_v1,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 KEYS = ["custom_data", "custom_sala", "custom_responsavel"]
@@ -29,7 +35,8 @@ def _record(record_id, state="ativo", **values):
     return {"record_id": record_id, "state": state, "values": {**BASE, **values}, "created_by_user_id": 9}
 
 
-def _save(monkeypatch, *, records, submitted=None, action="create", record_id="", levels=ALL, extra=(), setting=SETTING):
+def _save(monkeypatch, *, records, submitted=None, action="create", record_id="", levels=ALL, extra=(), setting=SETTING,
+          base=BASE, field_keys=(*KEYS, "custom_status")):
     saved = {}
     monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
     monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
@@ -48,12 +55,12 @@ def _save(monkeypatch, *, records, submitted=None, action="create", record_id=""
     response = process_data._save_entity_process_record(
         session=_Session(),
         submitted_form=FormData(
-            [(f"process_field__{k}", v) for k, v in {**BASE, **(submitted or {})}.items()] + list(extra)
+            [(f"process_field__{k}", v) for k, v in {**base, **(submitted or {})}.items()] + list(extra)
         ),
         process_setting=setting,
         menu_key="app_reporte",
         section_key="",
-        section_field_keys=[*KEYS, "custom_status"],
+        section_field_keys=list(field_keys),
         history_action=action,
         record_id=record_id,
         entity_id=1,
@@ -133,6 +140,73 @@ def test_acao_desligada_na_aba_do_registo_e_recusada(monkeypatch, action, off):
         monkeypatch, records=[{**_record("1"), "section_key": "sala"}], action=action, record_id="1", setting=setting
     )
     assert saved == {} and deleted == [] and "profile_error" in location
+
+
+# Escala: a pessoa faz parte da chave de duplicado; a vaga (sala) so existe onde a Sala aparece.
+SLOT_KEYS = ["custom_departamento", "custom_funcao", "custom_sala", "custom_data"]
+SCALE_KEYS = ["custom_departamento", "custom_colaborador", "custom_funcao", "custom_sala", "custom_data"]
+SCALE_SETTING = {
+    "menu_config": {"unique_fields": SCALE_KEYS, "single_slot_fields": SLOT_KEYS},
+    "process_subsequent_fields": [{
+        "trigger_field": "custom_departamento", "field_key": "custom_sala",
+        "operator": "equals", "trigger_value": "Crianças",
+    }],
+    "process_field_options": [
+        {"key": key, "label": key, "field_type": "list", "is_required": True} for key in SCALE_KEYS
+    ],
+}
+KIDS = {"custom_departamento": "Crianças", "custom_colaborador": "Ana", "custom_funcao": "Professor(a)",
+        "custom_sala": "Sala 1", "custom_data": "2026-12-27"}
+BAND = {"custom_departamento": "Louvor", "custom_colaborador": "Ana", "custom_funcao": "Back vocal",
+        "custom_data": "2026-12-27"}
+
+
+def _save_scale(monkeypatch, stored, submitted, more=(), **kwargs):
+    records = [{"record_id": "1", "state": "ativo", "values": stored, "created_by_user_id": 9}, *more]
+    return _save(monkeypatch, records=records, submitted=submitted, levels=None, setting=SCALE_SETTING,
+                 base={}, field_keys=SCALE_KEYS, **kwargs)
+
+
+@pytest.mark.parametrize("stored, change, error", [
+    (KIDS, {}, "mesmos"),
+    (KIDS, {"custom_colaborador": "Rui"}, "vaga"),
+    (KIDS, {"custom_colaborador": "Rui", "custom_sala": "Sala 2"}, ""),
+    (KIDS, {"custom_sala": "Sala 2"}, ""),
+    (KIDS, {"custom_colaborador": "Rui", "custom_funcao": "Monitor(a)"}, ""),
+    (KIDS, {"custom_data": "2026-12-30"}, ""),
+    (KIDS, {"custom_data": "2026-12-30", "custom_sala": ""}, "Preencha"),
+    (BAND, {}, "mesmos"),
+    (BAND, {"custom_colaborador": "Rui"}, ""),
+    (BAND, {"custom_funcao": "Piano"}, ""),
+])
+def test_pessoa_na_chave_e_uma_vaga_por_sala(monkeypatch, stored, change, error):
+    saved, location = _save_scale(monkeypatch, stored, {**stored, **change})
+    assert bool(saved) is not bool(error)
+    assert error in location and ("profile_error" in location) is bool(error)
+
+
+@pytest.mark.parametrize("values, accepted", [(KIDS, False), (BAND, True)])
+def test_reativar_respeita_a_vaga(monkeypatch, values, accepted):
+    other = {**values, "custom_colaborador": "Rui"}
+    saved, _ = _save_scale(
+        monkeypatch, values, other, action="toggle_status", record_id="2",
+        more=[{"record_id": "2", "state": "inativo", "values": other, "created_by_user_id": 9}],
+        extra=[("history_record_state", "ativo")],
+    )
+    assert bool(saved) is accepted
+
+
+def test_gravar_as_duas_regras_e_remover():
+    row = SimpleNamespace(menu_config=json.dumps({"additional_fields": [{"key": key} for key in SCALE_KEYS]}))
+    session = SimpleNamespace(
+        execute=lambda *_: SimpleNamespace(scalar_one_or_none=lambda: row), commit=lambda: None
+    )
+    assert update_sidebar_menu_unique_fields_v1(session, "escala", SCALE_KEYS, SLOT_KEYS) == (True, "")
+    config = json.loads(row.menu_config)
+    assert (config["unique_fields"], config["single_slot_fields"]) == (SCALE_KEYS, SLOT_KEYS)
+    assert not update_sidebar_menu_unique_fields_v1(session, "escala", [], ["custom_outro"])[0]
+    assert update_sidebar_menu_unique_fields_v1(session, "escala", [], []) == (True, "")
+    assert set(json.loads(row.menu_config)) == {"additional_fields"}
 
 
 def test_regra_sem_campos_ou_sem_valores_nao_bloqueia():
