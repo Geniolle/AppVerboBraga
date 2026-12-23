@@ -1118,6 +1118,15 @@ Só configuração em produção, sem código nem deploy.
 - **Testes:** `tests/adam/test_permissao_propria_v1.py`.
 - Sem migration. **Por fazer:** staging, deploy, mudar o perfil "Adam (Líder)" para a opção nova e validar com um líder.
 
+## 2026-12-23 — Equipa: o líder trata só dos seus liderados
+
+- **Menu novo `equipa`:** mostra uma vez cada pessoa dos departamentos que o utilizador lidera e deixa atribuir a Função no departamento. Spec: `docs/specs/equipa-v1.md`.
+- **Muda a regra anterior** ("o líder só atribui em Contactos"): em Colaborador fica quem pertence ao departamento e com que cargo; a função passa para a Equipa.
+- **Servidor:** `equipa_view.py`, com a mesma tabela dos vínculos. Recusa quem não lidera a pessoa ou o departamento, também ao administrador. O bloco "A minha equipa" da Home usa a mesma consulta.
+- **Permissões:** só pelas funções e perfis. Sem migration.
+- **Testes:** `tests/test_equipa_v1.py`.
+- **Por fazer, com autorização:** deploy; `scripts/menu_equipa_v1.py criar`; dar o menu ao líder num perfil; validar com ele; só depois `retirar-do-colaborador`.
+
 ## 2026-12-23 — Deploys do #1021 e do #1023 e perfil "Adam (Líder)"
 
 - **#1021 (`3b0c23e1`) em produção às 07:03 UTC**, depois de staging e sem migration. Backup `~/backups/appgenesis-prod-pre-3b0c23e1-20261223-070303.sql.gz`; imagem anterior `app-web:rollback-941c0ea1-20261223-070303`.
