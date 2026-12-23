@@ -21,9 +21,19 @@ from appgenesis.services.expiry_records import expiry_field_for_menu_v1, is_expi
 # Processos de lista cujos registos ficam na tabela process_records (partilhados por entidade).
 ENTITY_RECORD_MENU_KEYS = frozenset({"agenda", "musicas", "membresia", "app_reporte", "ensaio", "ausencias", "equipa"})
 
+# Opcao do menu (menu_config): registos partilhados pela entidade. Quem ve cada um decide-se no perfil (Condicao).
+SHARED_RECORDS_CONFIG_KEY = "shared_records"
+
 STATE_ACTIVE = "ativo"
 STATE_INACTIVE = "inativo"
 _VALID_STATES = {STATE_ACTIVE, STATE_INACTIVE}
+
+
+def uses_entity_records_v1(menu_key: Any, menu_config: Any) -> bool:
+    """True se os registos do menu ficam em process_records (menus antigos da lista ou opcao do menu)."""
+    return str(menu_key or "").strip().lower() in ENTITY_RECORD_MENU_KEYS or (
+        isinstance(menu_config, dict) and menu_config.get(SHARED_RECORDS_CONFIG_KEY) is True
+    )
 
 
 def _require_entity_id(entity_id: Any) -> int:
@@ -229,6 +239,8 @@ def _find_row(session: Session, *, entity_id: Any, menu_key: Any, record_id: Any
 
 __all__ = [
     "ENTITY_RECORD_MENU_KEYS",
+    "SHARED_RECORDS_CONFIG_KEY",
+    "uses_entity_records_v1",
     "STATE_ACTIVE",
     "STATE_INACTIVE",
     "create_process_record",

@@ -93,8 +93,9 @@ from appgenesis.domains.meu_perfil.visibility import apply_meu_perfil_subsequent
 
 
 from appgenesis.services.access_filter import record_scope_for_menu_v1
+from appgenesis.services.department_record_scope import DEPARTMENT_RECORD_SCOPE_V1, load_department_record_scope_v1
 from appgenesis.services.process_records_service import (
-    ENTITY_RECORD_MENU_KEYS,
+    uses_entity_records_v1,
     list_process_records,
 )
 
@@ -199,8 +200,17 @@ def _decorate_sidebar_list_field_options_v1(
     own_record_values: dict[str, str] | None = None,
     user_department_options: list[dict[str, str]] | None = None,
     department_member_options: list[dict[str, Any]] | None = None,
+    departments_by_menu: dict[str, frozenset[str]] | None = None,
 ) -> None:
     department_roles: dict[str, list[str]] | None = None
+
+    def _in_scope(options: list[dict[str, str]] | None, menu_key: str) -> list[dict[str, str]] | None:
+        # Condicao por departamento: o formulario so oferece os departamentos que o servidor aceita.
+        allowed = (departments_by_menu or {}).get(menu_key)
+        if allowed is None:
+            return options
+        return [option for option in options or [] if str(option.get("value") or "").strip().casefold() in allowed]
+
     for sidebar_item in sidebar_menu_settings:
         if not isinstance(sidebar_item, dict):
             continue
@@ -254,9 +264,9 @@ def _decorate_sidebar_list_field_options_v1(
                         sidebar_menu_settings=sidebar_menu_settings,
                         visible_sidebar_menu_keys=visible_sidebar_menu_keys,
                         menu_process_history_map=menu_process_history_map,
-                        department_options=department_options,
+                        department_options=_in_scope(department_options, menu_key),
                         own_record_values=own_record_values,
-                        user_department_options=user_department_options,
+                        user_department_options=_in_scope(user_department_options, menu_key),
                         department_member_options=department_member_options,
                     )
                     field_definition["resolved_list_options"] = [
@@ -445,6 +455,7 @@ def _resolve_actor_menu_process_maps(
     menu_process_values_map: dict[str, dict[str, str]] = {}
     menu_process_history_map: dict[str, list[dict[str, Any]]] = {}
     menu_process_quantity_values_map: dict[str, dict[str, list[dict[str, str]]]] = {}
+    departments_by_menu: dict[str, frozenset[str]] = {}
     for sidebar_item in sidebar_menu_settings:
         menu_key = resolve_menu_key_alias(sidebar_item.get("key"))
         if not menu_key or menu_key in {"home", "perfil", "administrativo"}:
@@ -501,7 +512,7 @@ def _resolve_actor_menu_process_maps(
                 quantity_values_by_rule[rule_key] = quantity_values
         if quantity_values_by_rule:
             menu_process_quantity_values_map[menu_key] = quantity_values_by_rule
-        if menu_key in ENTITY_RECORD_MENU_KEYS:
+        if uses_entity_records_v1(menu_key, sidebar_item.get("menu_config")):
             # Processos partilhados por entidade (ex.: Agenda): registos na tabela process_records.
             menu_history_rows = (
                 list_process_records(
@@ -511,11 +522,26 @@ def _resolve_actor_menu_process_maps(
                 else []
             )
             # Condicao do perfil: "Registo do utilizador" mostra so os registos criados pelo proprio utilizador.
-            if record_scope_for_menu_v1(
+            record_scope = record_scope_for_menu_v1(
                 session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
-            ) == "proprio":
+            )
+            if record_scope == "proprio":
                 menu_history_rows = [
                     row for row in menu_history_rows if row.get("created_by_user_id") == actor_user_id
+                ]
+            elif record_scope == DEPARTMENT_RECORD_SCOPE_V1:
+                # Condicao "Registos do departamento da funcao".
+                department_scope = load_department_record_scope_v1(
+                    session,
+                    entity_id=selected_entity_id,
+                    user_id=actor_user_id,
+                    menu_key=menu_key,
+                    process_setting=sidebar_item,
+                )
+                departments_by_menu[menu_key] = department_scope.departments
+                menu_history_rows = [
+                    row for row in menu_history_rows
+                    if department_scope.allows(row.get("values"), row.get("created_by_user_id"))
                 ]
             # Registos inativos ou de uma aba oculta nao vao para o browser.
             _hidden_tabs = hidden_tab_keys_v1(
@@ -552,6 +578,7 @@ def _resolve_actor_menu_process_maps(
         menu_process_history_map=menu_process_history_map,
         selected_entity_id=selected_entity_id,
         department_options=department_options,
+        departments_by_menu=departments_by_menu,
         user_department_options=_user_department_options_v1(
             department_options,
             actor_profile_fields,

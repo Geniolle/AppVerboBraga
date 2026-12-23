@@ -299,18 +299,17 @@ def resolve_menu_actions_map_v1(
 MENU_SESSOES_KEY_V1 = "sessoes"
 
 
-@memo("record_scope_for_menu_v1")
-def record_scope_for_menu_v1(
-    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
-) -> str:
-    """Quais os registos de um processo que o utilizador ve, pela Condicao dos perfis com exibir.
+# Condicao do perfil: so os registos dos departamentos em que o utilizador tem a funcao.
+DEPARTMENT_CONDITION_V1 = "departamento_funcao"
+DEPARTMENT_RECORD_SCOPE_V1 = "departamento"
 
-    "todos": algum perfil aplicavel tem Condicao "todos_registos" (ou sem Condicao, ou tudo).
-    "proprio": so perfis "registo_utilizador" (so os registos criados pelo proprio utilizador).
-    "": nenhum perfil aplicavel com exibir.
-    """
+
+def _record_conditions_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> dict[str, set[str]]:
+    """Condicao -> perfis do utilizador que a dao neste menu (so perfis ativos com exibir)."""
     if entity_id is None or user_id is None:
-        return ""
+        return {}
     system_type = user_system_type_v1(session, user_id)
     clean_system_type = str(system_type or "").strip().lower()
     all_menus, all_profiles, profile_keys = _user_functions_v1(
@@ -318,16 +317,16 @@ def record_scope_for_menu_v1(
     )
     clean_menu_key = str(menu_key or "").strip().lower()
     if all_menus:
-        return "todos"
+        return {"todos_registos": set()}
     if not all_profiles and not profile_keys:
-        return ""
+        return {}
     entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
     profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
         session,
         context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
     )
     sections: dict[str, str] | None = None
-    conditions: set[str] = set()
+    conditions: dict[str, set[str]] = {}
     for profile_row in profile_rows:
         if profile_row.get("status") != "ativo":
             continue
@@ -344,12 +343,70 @@ def record_scope_for_menu_v1(
                 continue
         elif menu_origin != clean_menu_key:
             continue
-        conditions.add(str(profile_row.get("condicao") or "todos_registos").strip().lower())
+        condition = str(profile_row.get("condicao") or "todos_registos").strip().lower()
+        conditions.setdefault(condition, set()).add(str(profile_row.get("key") or "").strip().lower())
+    return conditions
+
+
+@memo("record_scope_for_menu_v1")
+def record_scope_for_menu_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> str:
+    """Quais os registos de um processo que o utilizador ve, pela Condicao dos perfis com exibir.
+
+    "todos": algum perfil aplicavel tem Condicao "todos_registos" (ou sem Condicao, ou tudo).
+    "departamento": algum perfil tem "departamento_funcao"; os registos saem de department_scope_v1.
+    "proprio": so perfis "registo_utilizador" (so os registos criados pelo proprio utilizador).
+    "": nenhum perfil aplicavel com exibir.
+    """
+    conditions = _record_conditions_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
     if "todos_registos" in conditions:
         return "todos"
+    if DEPARTMENT_CONDITION_V1 in conditions:
+        return DEPARTMENT_RECORD_SCOPE_V1
     if conditions:
         return "proprio"
     return ""
+
+
+def department_scope_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> tuple[frozenset[str], bool]:
+    """(nomes dos departamentos, em minusculas; tambem ve os que criou?) para o ambito "departamento".
+
+    Os departamentos saem da funcao que da o perfil (Departamento + Cargo) cruzada com os vinculos ativos
+    da pessoa. Funcao sem Departamento e Cargo, ou pessoa sem esse vinculo: nenhum departamento.
+    """
+    conditions = _record_conditions_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    profile_keys = conditions.get(DEPARTMENT_CONDITION_V1)
+    if not profile_keys:
+        return frozenset(), False
+    own_too = "registo_utilizador" in conditions
+    functions = FunctionsAdminRepository(FUNCTIONS_ADMIN_CONFIG).list_rows(session, context={"entity_id": entity_id})
+    pairs = _membership_pairs(session, int(entity_id), int(user_id))
+    department_ids: set[int] = set()
+    for row in effective_functions_v1(
+        session, functions, entity_id=int(entity_id), user_id=int(user_id), user_system_type=""
+    ):
+        granted = {str(key).strip().lower() for key in row.get("authorization_profiles") or []}
+        department, role = str(row.get("department_id") or ""), str(row.get("role_id") or "")
+        if not department or not role or not granted & profile_keys:
+            continue
+        department_ids.update(
+            int(pair_department) for pair_department, pair_role in pairs
+            if pair_department != ALL_DEPARTMENTS_VALUE and pair_role == role
+            and department in {pair_department, ALL_DEPARTMENTS_VALUE}
+        )
+    if not department_ids:
+        return frozenset(), own_too
+    from appgenesis.models.department import Department
+
+    names = session.scalars(
+        select(Department.name).where(
+            Department.entity_id == int(entity_id), Department.id.in_(department_ids), Department.is_active.is_(True)
+        )
+    ).all()
+    return frozenset(str(name).strip().casefold() for name in names), own_too
 
 
 # Opcao do perfil "Ocultar" que nao e uma aba: o cartao (e os registos) inativos da lista.
@@ -653,6 +710,9 @@ __all__ = [
     "resolve_menu_actions_v1",
     "can_act_on_menu_v1",
     "record_scope_for_menu_v1",
+    "department_scope_v1",
+    "DEPARTMENT_CONDITION_V1",
+    "DEPARTMENT_RECORD_SCOPE_V1",
     "allowed_object_fields_v1",
     "object_field_levels_v1",
     "MENU_SESSOES_KEY_V1",

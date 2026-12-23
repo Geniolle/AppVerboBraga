@@ -74,7 +74,10 @@ def _is_recipient(session: Any, *, entity_id: int, user_id: int, menu_key: str, 
     scope = {"entity_id": entity_id, "user_id": user_id, "menu_key": menu_key}
     if not access_filter.can_act_on_menu_v1(session, action="editar", **scope):
         return False
-    if access_filter.record_scope_for_menu_v1(session, **scope) != "todos":
+    # "departamento": o historico ja so traz os registos dos departamentos do utilizador.
+    if access_filter.record_scope_for_menu_v1(session, **scope) not in {
+        "todos", access_filter.DEPARTMENT_RECORD_SCOPE_V1
+    }:
         return False
     levels = access_filter.object_field_levels_v1(session, **scope)
     return levels is None or levels.get(done_field, False)
