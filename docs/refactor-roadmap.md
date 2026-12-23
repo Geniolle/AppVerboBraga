@@ -1093,3 +1093,16 @@ Só configuração, sem código.
   - "obrigado" depois de uma consulta: só "De nada!".
   - "Como faço para lançar um reporte?" e "Como funciona o Reporte Financeiro?" (sem acesso): como antes.
 - Sem migration nem alteração de configuração.
+
+## 2026-12-23 — Reporte Infantil: aba "Reporte ocorrência" repetida
+
+Só configuração em produção, sem código nem deploy.
+
+- **Causa:** a 19/12 foi criado em produção (transporte `PRDK000004`) um cabeçalho "Reporte ocorrência" com cópias dos campos de Reporte sala. A aba de consulta com o mesmo nome já existia desde 14/12. O Status e a Resolução do incidente passaram para o cabeçalho novo e deixaram de aparecer em Reporte sala e na consulta.
+- **Correção (07:16 UTC, entidade 1001):** retirados o cabeçalho `custom_reporte_ocorrencia` e os 8 campos copiados, sem registos. `custom_status` e `custom_resolucao_do_incidente` voltaram a `custom_reporte_sala`. Campos do menu: 20 antes, 11 depois. Registos, funções e outros menus iguais antes e depois.
+- **Backup:** `~/backups/appgenesis-prod-pre-reporte-abas-20261223-071043.sql.gz` (gzip e 40 tabelas confirmados), restaurado numa base temporária onde a correção foi ensaiada. Para reverter, repor só a configuração deste menu.
+- **Validação como líder em produção**, só consultas: duas abas, coluna "Status incidente" na consulta e os dois campos no registo; 0 erros nos logs.
+- **Transportes:** gravado por script, por isso não está em nenhum transporte. Importar o `PRDK000004` noutro ambiente leva a aba repetida.
+- **Pendente:**
+  - Staging ainda tem o cabeçalho a mais; corrigir antes de transportar de lá o Reporte Infantil.
+  - Na função "Reporte Infantil (Líder)", o Status e a Resolução estão como só leitura, por isso o líder ainda não resolve incidentes.
