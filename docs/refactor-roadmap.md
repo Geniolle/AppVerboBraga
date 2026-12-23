@@ -1046,3 +1046,18 @@ Só configuração, sem código.
   - "Como faço para lançar um reporte?" e "Como funciona o Reporte Financeiro?" (sem acesso): como antes.
 - **Por validar:** Definições > Departamentos, com uma conta de administrador (#1014).
 - Sem migration nem alteração de configuração.
+
+## 2026-12-23 — Deploy: cargos do departamento por pessoa em Contactos
+
+- **Deploy do `b4a4b66d`** (#1016), ativo desde as 06:26 UTC, com cerca de 7 segundos até o site voltar a responder. Backup `~/backups/appgenesis-prod-pre-b4a4b66d-20261223-062623.sql.gz` (gzip e 40 tabelas confirmados, sem restauro de teste). Reversão: `app-web:rollback-11c883ef-20261223-062643`; a coluna nova pode ficar.
+- **Migration em produção:** `dept_membership_positions01` aplicada no arranque. Coluna `positions` (`jsonb`, aceita vazio) criada e os 4 vínculos existentes iguais antes e depois.
+- **Staging antes da produção**, no mesmo commit:
+  - Migration aplicada, contentor `healthy`, `/health` e `/login` a 200.
+  - Testes aos serviços na BD de staging, numa transação desfeita no fim. Sem o campo configurado, Contactos lê e grava como antes. Com o campo, o líder atribui vários cargos; são recusados quem não lidera e um cargo inexistente.
+  - Staging ficou no `b4a4b66d`; antes tinha o ramo `codex/agenda-whatsapp-retomada`.
+- **Verificação em produção:** contentor `healthy`, `/health`, `/login` e página inicial a 200, 0 erros nos logs, lista de Contactos lida pelo serviço sem erro.
+- **Imagem:** construída a partir do commit, e não da pasta do servidor, para não incluir ficheiros locais.
+- **`alembic check` em staging:** aponta diferenças em `process_records`, `entity_menu_fields.label` e `support_entity_link_events.link_id`, tabelas que o #1016 não altera. Por analisar.
+- **Por validar:** os ecrãs de Contactos e Meus dados com sessão iniciada, em staging e em produção.
+- **Pendente:** a funcionalidade ainda não aparece. Falta registar os cargos em Definições > Departamentos e criar em Contactos o campo com a fonte "Cargos do departamento".
+- Sem alteração de configuração em produção.
