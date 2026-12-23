@@ -126,6 +126,12 @@ def _normalize_system_menu_label(menu_key: Any, menu_label: Any) -> str:
 _active_owner_entity_id = active_owner_entity_id_v1
 
 
+def can_configure_menu_fields_v1(menu_setting: dict[str, Any], entity_id: int | None) -> bool:
+    """A entidade configura os campos que lhe pertencem; os de um menu Default sao so da entidade Owner."""
+    fields_entity_id = menu_setting.get("fields_entity_id")
+    return fields_entity_id is not None and entity_id is not None and int(fields_entity_id) == int(entity_id)
+
+
 @memo("menu_rows_for_entity")
 def _menu_rows_for_entity(session: Session, entity_id: int | None) -> list[Any]:
     """Linhas de sidebar_menu_settings da entidade; menus 'Default' criados pelo owner aplicam-se a todas."""
@@ -165,7 +171,11 @@ def _menu_rows_for_entity(session: Session, entity_id: int | None) -> list[Any]:
                         "sidebar_global_refresh_version"):
                 if key in fields:
                     config[key] = fields[key]
-            row = SimpleNamespace(**{**row._mapping, "menu_config": json.dumps(config, ensure_ascii=False)})
+            row = SimpleNamespace(**{
+                **row._mapping,
+                "menu_config": json.dumps(config, ensure_ascii=False),
+                "fields_entity_id": int(entity_id),
+            })
         effective.append(row)
     default_keys = {_normalize_menu_key(row.menu_key) for row in default_owner_rows}
     kept = [row for row in rows if _normalize_menu_key(row.menu_key) not in default_keys]
@@ -250,6 +260,10 @@ def get_sidebar_menu_settings(
                 "default_label": _normalize_system_menu_label(
                     menu_key,
                     defaults_by_key[menu_key]["label"],
+                ),
+                "owner_entity_id": None if row is None else int(row.entity_id),
+                "fields_entity_id": (
+                    None if row is None else int(getattr(row, "fields_entity_id", row.entity_id))
                 ),
                 "requires_admin": bool(item["requires_admin"]),
                 "is_active": bool(is_active),
@@ -369,6 +383,8 @@ def get_sidebar_menu_settings(
                 "label": menu_label,
                 "default_label": menu_label,
                 "owner_entity_id": int(row.entity_id),
+                # Dona dos campos: a propria entidade quando tem configuracao local de um menu Default.
+                "fields_entity_id": int(getattr(row, "fields_entity_id", row.entity_id)),
                 "requires_admin": requires_admin,
                 "is_active": is_active,
                 "is_deleted": is_deleted,
