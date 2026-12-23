@@ -29,8 +29,9 @@ from appgenesis.db.session import SessionLocal
 from appgenesis.models import Entity
 from appgenesis.services.pending_records import apply_initial_value_v1
 from appgenesis.services.system_fields import SYSTEM_FIELD_TYPES_V1
+from appgenesis.services.department_record_scope import DEPARTMENT_RECORD_SCOPE_V1, load_department_record_scope_v1
 from appgenesis.services.process_records_service import (
-    ENTITY_RECORD_MENU_KEYS,
+    uses_entity_records_v1,
     create_process_record,
     delete_process_record,
     get_process_record,
@@ -414,6 +415,27 @@ def _save_entity_process_record(
             entity_id=entity_id,
             user_id=user_id,
         )
+    # Condicao "Registos do departamento da funcao": fora desses departamentos, o registo nao existe para o utilizador.
+    department_scope = None
+    if record_scope_for_menu_v1(
+        session, entity_id=entity_id, user_id=user_id, menu_key=menu_key
+    ) == DEPARTMENT_RECORD_SCOPE_V1:
+        department_scope = load_department_record_scope_v1(
+            session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, process_setting=process_setting
+        )
+        scoped_record = (
+            get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+            if record_id else None
+        )
+        if scoped_record and not department_scope.allows(
+            scoped_record.get("values"), scoped_record.get("created_by_user_id")
+        ):
+            return RedirectResponse(
+                url=_build_post_save_redirect_url_v6(
+                    submitted_form, menu=menu_key, profile_error="Registo não encontrado."
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
     # Acao desligada no processo: a aba do registo manda, mesmo que o pedido indique outra.
     list_action = {"delete": "eliminar", "update": "editar"}.get(history_action)
     if list_action and record_id:
@@ -613,6 +635,11 @@ def _save_entity_process_record(
     if calendar_labels:
         return _redirect(profile_error=f"Data fora dos dias de trabalho da entidade: {', '.join(calendar_labels)}.")
 
+    # Criar ou passar um registo para um departamento onde nao tem a funcao: recusado.
+    if department_scope and not missing_labels and history_action != "toggle_status" and not department_scope.allows(
+        values, stored_record.get("created_by_user_id") if stored_record else user_id
+    ):
+        return _redirect(profile_error="O seu perfil só permite registos dos departamentos onde tem esta função.")
     # Multiplicar: os itens ficam no proprio registo (values_json), com chave = rule_key.
     for rule in _normalize_process_quantity_rules(process_setting.get("process_quantity_fields")):
         rule_key = str(rule.get("key") or "").strip().lower()
@@ -955,7 +982,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 status_code=status.HTTP_303_SEE_OTHER,
             )
 
-        if clean_menu_key in ENTITY_RECORD_MENU_KEYS:
+        if uses_entity_records_v1(clean_menu_key, process_setting.get("menu_config")):
             return _save_entity_process_record(
                 session=session,
                 submitted_form=submitted_form,
