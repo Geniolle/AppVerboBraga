@@ -29,6 +29,68 @@ function keepSavedDepartmentOptionV1(selectEl, value) {
   }
 }
 
+//###################################################################################
+// PESSOAS DO DEPARTAMENTO: a lista segue o departamento escolhido no mesmo registo
+//###################################################################################
+function markDepartmentPeopleV1(selectEl, items, departmentFieldKeys) {
+  // Mesma marca dos departamentos: um valor gravado que ja nao esta na lista nao se perde ao editar.
+  selectEl.dataset.userDepartments = "1";
+  selectEl.dataset.departmentPeople = JSON.stringify(departmentFieldKeys);
+  const departmentsByName = new Map(items.map((item) => [String(item.label || ""), String(item.departments || "")]));
+  Array.from(selectEl.options).forEach((option) => {
+    option.dataset.departments = departmentsByName.get(option.value) || "";
+  });
+}
+
+// keepSelected: ao abrir um registo, a pessoa gravada fica mesmo que ja nao sirva no departamento.
+function refreshDepartmentPeopleV1(formEl, keepSelected) {
+  const split = (text) => String(text || "").split(",").map((name) => name.trim().toLowerCase()).filter(Boolean);
+  formEl.querySelectorAll("select[data-department-people]").forEach((selectEl) => {
+    const controls = JSON.parse(selectEl.dataset.departmentPeople)
+      .flatMap((key) => Array.from(formEl.querySelectorAll(`[name="process_field__${key}"]`)));
+    if (!controls.length) {
+      return;
+    }
+    const chosen = controls
+      .filter((controlEl) => controlEl.type !== "checkbox" || controlEl.checked)
+      .flatMap((controlEl) => split(controlEl.value));
+    const selectedValue = selectEl.value;
+    let selectedFits = true;
+    Array.from(selectEl.options).forEach((option) => {
+      if (!option.value) {
+        return;
+      }
+      const isSelected = option.value === selectedValue;
+      const fits = split(option.dataset.departments).some((name) => chosen.includes(name)) || (keepSelected && isSelected);
+      option.hidden = !fits;
+      option.disabled = !fits;
+      if (isSelected && !fits) {
+        selectedFits = false;
+      }
+    });
+    if (!selectedFits) {
+      selectEl.value = "";
+    }
+  });
+}
+
+function bindDepartmentPeopleV1(formEl) {
+  if (!formEl || formEl.dataset.boundDepartmentPeople === "1") {
+    return;
+  }
+  formEl.dataset.boundDepartmentPeople = "1";
+  ["input", "change"].forEach((eventName) => {
+    formEl.addEventListener(eventName, (event) => {
+      const changedKey = String((event.target && event.target.name) || "").replace(/^process_field__/, "");
+      const departmentChanged = Array.from(formEl.querySelectorAll("select[data-department-people]"))
+        .some((selectEl) => JSON.parse(selectEl.dataset.departmentPeople).includes(changedKey));
+      refreshDepartmentPeopleV1(formEl, dynamicProcessPopulatingV1 || !departmentChanged);
+    });
+  });
+  // O reset repoe os valores depois deste evento.
+  formEl.addEventListener("reset", () => window.setTimeout(() => refreshDepartmentPeopleV1(formEl, true), 0));
+}
+
 // Esconde/mostra os campos de um formulario conforme as regras subsequent_fields (desativa os ocultos
 // para nao irem no envio). So mexe quando o estado muda.
 // Linha inteira: o campo ocupa do seu lugar ate o fim da linha (campos a esquerda ficam). CSS grid nao
@@ -823,6 +885,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         if (field.listSourceType === "user_departments") {
           applyUserDepartmentValueV1(selectEl, editDefaultValue);
         }
+        if ((field.departmentFieldKeys || []).length) {
+          markDepartmentPeopleV1(selectEl, field.listOptionItems || [], field.departmentFieldKeys);
+        }
 
         renderedInputsByFieldKey.set(fieldKey, selectEl);
         fieldContainerEl.appendChild(labelEl);
@@ -988,6 +1053,11 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
 
   if (absenceProcessMode) {
     setupAbsenceDateRangeValidation(sectionFields, renderedInputsByFieldKey);
+  }
+
+  if (dynamicProcessEditFormEl) {
+    bindDepartmentPeopleV1(dynamicProcessEditFormEl);
+    refreshDepartmentPeopleV1(dynamicProcessEditFormEl, true);
   }
 
   renderDynamicProcessQuantityGroups(
