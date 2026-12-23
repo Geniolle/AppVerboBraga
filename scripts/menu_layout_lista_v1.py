@@ -4,6 +4,7 @@
 
 --entidade é o id interno. Só para menus criados antes de o layout de lista ser o padrão.
 Um menu com layout já definido não é alterado. Não toca em registos, campos nem perfis.
+Os registos novos ficam partilhados pela entidade: antes de gravar, confirmar a Condição dos perfis do menu.
 """
 
 from __future__ import annotations
