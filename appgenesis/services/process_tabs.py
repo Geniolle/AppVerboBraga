@@ -560,6 +560,15 @@ def _resolve_administrativo_tabs_v1(sidebar_menu_settings: list[dict[str, Any]])
     return tabs if transport_enabled() else [tab for tab in tabs if tab.key != "transportes"]
 
 
+def restrict_admin_process_tabs_v1(settings: list[dict[str, Any]], allowed: frozenset[str] | None) -> None:
+    """Abas do Administrativo que o browser desenha: so as do perfil. None = sem restricao."""
+    if allowed is None:
+        return
+    for row in settings:
+        if row.get("key") == "administrativo":
+            row["process_tabs"] = [tab for tab in row.get("process_tabs", []) if tab.get("key") in allowed]
+
+
 def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
     clean_menu = str(menu_key or "").strip().lower()
     
