@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from appgenesis.dynamic_process_layout import (
+    apply_default_list_layout,
     resolve_dynamic_process_layout_config,
 )
 from appgenesis.services.sidebar_icon_catalog import sugerir_icone_por_tema
@@ -36,6 +37,7 @@ from appgenesis.services.process_settings.normalizers import (
     MENU_VISIBILITY_SCOPES,
     SIDEBAR_MENU_DEFAULTS,
     SIDEBAR_MENU_DELETE_PROTECTED_KEYS,
+    SIDEBAR_MENU_KEYS,
     SIDEBAR_MENU_PROTECTED_KEYS,
     SIDEBAR_SECTION_DEFAULTS_BY_KEY,
     _build_admin_subprocess_sidebar_metadata,
@@ -1277,6 +1279,10 @@ def create_sidebar_menu_setting(
             available_sidebar_section_keys,
         )
         menu_config.pop("menu_section", None)
+
+        # Menu de registos nasce em lista (AGENTS.md, seccao 18). Os menus do sistema tem ecra proprio.
+        if clean_menu_key not in SIDEBAR_MENU_KEYS:
+            menu_config = apply_default_list_layout(menu_config)
 
         return menu_config
 
