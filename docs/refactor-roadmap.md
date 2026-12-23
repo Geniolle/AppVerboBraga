@@ -1130,3 +1130,12 @@ Só configuração em produção, sem código nem deploy.
 - **Validação como líder:** vê só os seus 2 liderados; deu e retirou uma função a uma pessoa (reposta como estava); 0 erros nos logs.
 - **Correção depois da validação:** com o Departamento "só ver" no perfil, a lista de funções não aparecia. O departamento e o cargo passam a trancar-se por campo. Até ao deploy desta correção, o perfil "Equipa Líder" tem o Departamento sem "só ver"; a Equipa tranca-o na mesma.
 - **Por fazer:** deploy da correção; dar o perfil aos líderes de outros departamentos.
+
+## 2026-12-23 — Equipa: configuração da escala por pessoa (escala automática, etapa 1)
+
+- **O líder** define na Equipa a hierarquia, se a pessoa pode ajudar mais e as opções menos usadas. **A pessoa** diz a disponibilidade em Meus dados. Specs: `docs/specs/equipa-v1.md` e `docs/specs/escala-automatica-v1.md`.
+- **Migração `dept_membership_scale01`:** coluna opcional `entity_department_memberships.scale_settings`. Sem dados.
+- **Correção:** mudar o Cargo no mesmo departamento deixa de apagar disponibilidade, ligação de escala e função (risco registado em 2026-12-15).
+- **Sem efeito até configurar:** os campos só aparecem depois de correr `menu_equipa_v1 escala` e de dar acesso no perfil.
+- **Testes:** `tests/test_equipa_v1.py`. **Adam:** só o texto de ajuda da Equipa.
+- **Por fazer:** staging, deploy com backup, configuração e validação com um líder.

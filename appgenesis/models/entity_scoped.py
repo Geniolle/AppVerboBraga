@@ -285,6 +285,10 @@ class EntityDepartmentMembership(TimestampMixin, Base):
     positions: Mapped[list[str] | None] = mapped_column(
         JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql"), nullable=True
     )
+    # Configuracao da escala dada pelo lider na Equipa (so o que preencheu; vazio = valores por defeito).
+    scale_settings: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql"), nullable=True
+    )
 
     __table_args__ = (
         ForeignKeyConstraint(

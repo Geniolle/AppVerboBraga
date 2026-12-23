@@ -640,6 +640,8 @@ function appendQuantityBlockInGroupV1(gridEl, blockEl, rule, optionMetaByKey) {
   // Grupo vem do primeiro campo repetido que pertence a um grupo (o dono pode estar fora dele).
   const groupMeta = rule.repeatedFieldKeys
     .map((key) => optionMetaByKey.get(key) || {})
+    // O grupo recolhido dentro da linha nao decide onde fica o bloco.
+    .filter((meta) => !rule.rowGroupKey || meta.fieldGroup !== rule.rowGroupKey)
     .find((meta) => meta.fieldGroup) || ownerMeta;
   const groupKey = String(groupMeta.fieldGroup || "");
   const members = groupKey
@@ -666,6 +668,56 @@ function appendQuantityBlockInGroupV1(gridEl, blockEl, rule, optionMetaByKey) {
   if (lastEl.classList.contains("process-field-group-collapsed-v1")) {
     blockEl.classList.add("process-field-group-collapsed-v1");
   }
+}
+
+// Campos da linha em filas de 3, cada fila a ocupar a largura toda; um campo de largura total fecha a fila.
+function layoutQuantityItemLinesV1(gridEl) {
+  gridEl.style.gridTemplateColumns = "";
+  gridEl.classList.add("dynamic-process-quantity-lines-v1");
+  let line = [];
+  const closeLine = () => {
+    line.forEach((fieldEl) => { fieldEl.style.gridColumn = `span ${12 / line.length}`; });
+    line = [];
+  };
+  Array.from(gridEl.children).forEach((fieldEl) => {
+    if (fieldEl.style.gridColumn === "1 / -1") {
+      closeLine();
+      return;
+    }
+    line.push(fieldEl);
+    if (line.length === 3) {
+      closeLine();
+    }
+  });
+  closeLine();
+}
+
+// Grupo recolhido dentro da linha: mesma barra e chevron dos Grupos (docs/specs/grupos-de-campos-v1.md).
+function appendQuantityRowGroupV1(itemWrapEl, rowGroupEl, label) {
+  const barEl = document.createElement("div");
+  barEl.className = "process-field-group-bar-v1";
+  const buttonEl = document.createElement("button");
+  buttonEl.type = "button";
+  buttonEl.className = "process-field-group-toggle-v1";
+  const chevronEl = document.createElement("span");
+  chevronEl.className = "process-field-layout-chevron-v1";
+  chevronEl.setAttribute("aria-hidden", "true");
+  chevronEl.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const titleEl = document.createElement("span");
+  titleEl.className = "process-field-group-title-v1";
+  titleEl.textContent = label;
+  buttonEl.append(chevronEl, titleEl);
+  barEl.appendChild(buttonEl);
+  const setCollapsed = (collapsed) => {
+    buttonEl.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    buttonEl.setAttribute("aria-label", `${collapsed ? "Mostrar" : "Ocultar"} ${label}`);
+    rowGroupEl.classList.toggle("process-field-group-collapsed-v1", collapsed);
+  };
+  setCollapsed(true);
+  buttonEl.addEventListener("click", () => setCollapsed(buttonEl.getAttribute("aria-expanded") === "true"));
+  // Campo invalido num grupo fechado: abre-o para o navegador mostrar o aviso.
+  rowGroupEl.addEventListener("invalid", () => setCollapsed(false), true);
+  itemWrapEl.append(barEl, rowGroupEl);
 }
 
 function renderDynamicProcessQuantityGroups(
@@ -858,6 +910,9 @@ function renderDynamicProcessQuantityGroups(
             itemGridEl.style.gridTemplateColumns = `repeat(${columnCountV1}, minmax(0, 1fr))`;
           }
 
+          const rowGroupEl = document.createElement("div");
+          rowGroupEl.className = "grid settings-general-grid";
+
           rule.repeatedFieldKeys.forEach((fieldKey) => {
             const fieldMeta = optionMetaByKey.get(fieldKey) || {};
             const fieldType = normalizeProcessFieldType(fieldMeta.fieldType);
@@ -958,8 +1013,13 @@ function renderDynamicProcessQuantityGroups(
               fieldContainerEl.appendChild(inputEl);
             }
 
-            itemGridEl.appendChild(fieldContainerEl);
+            (rule.rowGroupKey && fieldMeta.fieldGroup === rule.rowGroupKey ? rowGroupEl : itemGridEl)
+              .appendChild(fieldContainerEl);
           });
+          if (rule.rowGroupKey) {
+            layoutQuantityItemLinesV1(itemGridEl);
+            layoutQuantityItemLinesV1(rowGroupEl);
+          }
 
           if (isMultiplyRule && !isLinkedRule && !fixedRowsV1) {
             // Campo a esquerda, botao - a direita do proprio item (alinhado na base do campo).
@@ -977,6 +1037,11 @@ function renderDynamicProcessQuantityGroups(
             itemWrapEl.appendChild(itemRowEl);
           } else {
             itemWrapEl.appendChild(itemGridEl);
+          }
+          if (rowGroupEl.children.length) {
+            appendQuantityRowGroupV1(
+              itemWrapEl, rowGroupEl, (optionMetaByKey.get(rule.rowGroupKey) || {}).label || rule.rowGroupKey
+            );
           }
           editBlockEl.appendChild(itemWrapEl);
         });

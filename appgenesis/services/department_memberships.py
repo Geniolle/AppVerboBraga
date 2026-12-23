@@ -26,6 +26,8 @@ READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS = "contactos_departamentos"
 DEPARTMENT_ROLES_LIST_SOURCE = "department_roles"
 # Varios cargos num so valor de texto (formulario, lista e Meus dados).
 POSITIONS_SEPARATOR = " · "
+# Dados da pessoa no departamento, que se mantem quando so muda o cargo.
+MEMBER_ROW_DATA = ("availability", "scale_link_entity_member_id", "positions", "scale_settings")
 
 
 # ###################################################################################
@@ -44,6 +46,26 @@ def split_department_rule_keys(repeated: list[str], fields: Any) -> tuple[list[s
     }
     positions_key = next((key for key in repeated if sources.get(key) == DEPARTMENT_ROLES_LIST_SOURCE), "")
     return [key for key in repeated if key != positions_key], positions_key
+
+
+def normalize_scale_rule_options(raw_rule: Any, repeated_field_keys: list[str]) -> dict[str, Any]:
+    """Opcoes do grupo usadas pela Equipa (docs/specs/equipa-v1.md); ausentes nos outros grupos.
+
+    scale_fields: {opcao da escala: campo do grupo}. row_group_key: Grupo cujos campos se recolhem dentro da linha.
+    """
+    raw_fields = raw_rule.get("scale_fields") if isinstance(raw_rule, dict) else None
+    options: dict[str, Any] = {}
+    scale_fields: dict[str, str] = {}
+    for raw_name, raw_key in (raw_fields if isinstance(raw_fields, dict) else {}).items():
+        name, key = str(raw_name or "").strip().lower(), str(raw_key or "").strip().lower()
+        if name and key in repeated_field_keys and key not in scale_fields.values():
+            scale_fields[name] = key
+    if scale_fields:
+        options["scale_fields"] = scale_fields
+    row_group_key = str((raw_rule or {}).get("row_group_key") or "").strip().lower()
+    if row_group_key:
+        options["row_group_key"] = row_group_key
+    return options
 
 
 def split_positions(raw: Any) -> list[str]:
@@ -90,21 +112,11 @@ def list_department_roles(session: Session, *, entity_id: int) -> dict[str, list
     return result
 
 
-def save_member_positions(
-    session: Session,
-    *,
-    entity_id: int,
-    entity_member_id: int,
-    rows: Iterable[tuple[str, str, Any]],
-    actor_entity_member_id: Optional[int],
-    can_manage_all: bool = False,
-) -> None:
-    """Grava os cargos do departamento por linha (departamento, cargo, posicoes), depois dos vinculos.
-
-    So aceita cargos registados no departamento; um cargo ja gravado que saiu da lista pode manter-se.
-    Raises PermissionError (nao lidera o departamento) ou ValueError (cargo que nao existe).
-    """
-    memberships = {
+def _active_memberships(
+    session: Session, entity_id: int, entity_member_id: int
+) -> dict[tuple[str, str], EntityDepartmentMembership]:
+    """{(departamento em minusculas, cargo): vinculo ativo da pessoa}."""
+    return {
         (str(name).strip().lower(), membership.role_name): membership
         for membership, name in session.execute(
             select(EntityDepartmentMembership, Department.name)
@@ -120,6 +132,58 @@ def save_member_positions(
             )
         ).all()
     }
+
+
+def save_member_scale_settings(
+    session: Session,
+    *,
+    entity_id: int,
+    entity_member_id: int,
+    rows: Iterable[tuple[str, str, dict[str, Any]]],
+    actor_entity_member_id: Optional[int],
+) -> None:
+    """Grava a configuracao da escala por linha (departamento, cargo, {opcao: valor}). None retira a opcao.
+
+    E da pessoa no departamento: com dois cargos no mesmo departamento, fica igual nas duas linhas.
+    Raises PermissionError (nao lidera o departamento).
+    """
+    memberships = _active_memberships(session, entity_id, entity_member_id)
+    # Compara com o que estava gravado antes do pedido: a linha que nao mudou nao repoe o valor antigo na outra.
+    stored = {key: dict(membership.scale_settings or {}) for key, membership in memberships.items()}
+    led: set[int] | None = None
+    for department_name, role_name, changes in rows:
+        key = (str(department_name or "").strip().lower(), str(role_name or "").strip())
+        if key not in memberships:
+            continue
+        wanted = {name: value for name, value in {**stored[key], **changes}.items() if value is not None}
+        if wanted == stored[key]:
+            continue
+        department_id = int(memberships[key].department_id)
+        if led is None:
+            led = led_department_ids(session, entity_id=entity_id, entity_member_id=actor_entity_member_id)
+        if department_id not in led:
+            raise PermissionError("so o lider do departamento pode configurar a escala")
+        for membership in memberships.values():
+            if int(membership.department_id) == department_id:
+                membership.scale_settings = dict(wanted) or None
+    session.flush()
+
+
+def save_member_positions(
+    session: Session,
+    *,
+    entity_id: int,
+    entity_member_id: int,
+    rows: Iterable[tuple[str, str, Any]],
+    actor_entity_member_id: Optional[int],
+    can_manage_all: bool = False,
+) -> None:
+    """Grava os cargos do departamento por linha (departamento, cargo, posicoes), depois dos vinculos.
+
+    So aceita cargos registados no departamento; um cargo ja gravado que saiu da lista pode manter-se.
+    Raises PermissionError (nao lidera o departamento) ou ValueError (cargo que nao existe).
+    """
+    memberships = _active_memberships(session, entity_id, entity_member_id)
     roles: dict[str, list[str]] | None = None
     led: set[int] | None = None
     for department_name, role_name, raw_positions in rows:
@@ -424,6 +488,15 @@ def replace_member_departments(
     for key in to_remove:
         current[key].is_active = False
     for dept_id, role in to_add:
+        # So mudou o cargo (sai uma linha e entra outra no mesmo departamento): os dados da pessoa passam para a nova.
+        left = [current[key] for key in to_remove if key[0] == dept_id]
+        role_changed = len(left) == 1 and sum(1 for key in to_add if key[0] == dept_id) == 1
+        kept = next((row for key, row in current.items() if key[0] == dept_id and key not in to_remove), None)
+        carried: dict[str, Any] = {}
+        if role_changed:
+            carried = {name: getattr(left[0], name) for name in MEMBER_ROW_DATA}
+        elif kept is not None:
+            carried = {"scale_settings": kept.scale_settings}
         existing = session.scalar(
             select(EntityDepartmentMembership).where(
                 EntityDepartmentMembership.entity_id == int(entity_id),
@@ -434,7 +507,9 @@ def replace_member_departments(
         )
         if existing is not None:
             existing.is_active = True
-            existing.positions = None  # vinculo novo: os cargos antigos nao voltam sozinhos
+            # vinculo novo: os cargos e a configuracao da escala antigos nao voltam sozinhos
+            for name, value in {"positions": None, "scale_settings": None, **carried}.items():
+                setattr(existing, name, value)
             continue
         session.add(
             EntityDepartmentMembership(
@@ -444,6 +519,7 @@ def replace_member_departments(
                 department_id=dept_id,
                 role_name=role,
                 is_active=True,
+                **carried,
             )
         )
     session.flush()

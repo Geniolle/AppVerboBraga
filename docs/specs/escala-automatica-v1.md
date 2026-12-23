@@ -1,0 +1,335 @@
+# Escala automática (v1)
+
+**Estado:** etapa 1 (configuração na Equipa) implementada; o resto está por aprovar.
+**Primeiro departamento:** Diaconato.
+**Destino no repositório:** `docs/specs/escala-automatica-v1.md`.
+
+## 1. Fonte da verdade
+
+1. **A lógica dos scripts manda.** São o `motor.py`, os scripts de preenchimento e os documentos `CONCEITO_*` do repositório `VerboBragaGest-o`. Se o código e o documento divergirem, vale o código.
+2. **A folha e a escala de 2026 são só consulta.** Podem ter escalas que não se cumpriram. Nenhuma regra, quantidade ou limite deste documento vem delas.
+3. **O que muda em relação aos scripts está na secção 6**, com o motivo. O resto segue o motor.
+
+Os dados passam da folha para a base de dados do AppGenesis. Tudo é configuração: o código não conhece nomes de departamentos, funções, cargos, menus ou pessoas.
+
+## 2. Resultado pretendido
+
+O líder manda gerar. O sistema calcula uma **Ronda**, escolhe as pessoas pela fila e pelas regras, e explica cada escolha. O líder revê, ajusta e publica. Só a publicação cria registos na **Escala de trabalho**.
+
+**Fora da v1:** temas e níveis (Sénior, Pleno, Júnior), reservas fixas recorrentes, "Atribuir aos recados" e avisos. Pertencem aos Ministros, que ainda não existem como departamento na app.
+
+## 3. Conceitos dos scripts
+
+| Conceito | Significado |
+|---|---|
+| **Grupo** | Departamento + Função + Dia da semana. Cada grupo tem a sua fila |
+| **Fila (hierarquia)** | Pessoas do grupo por Prioridade. O número menor vai primeiro |
+| **Cursor** | Última pessoa que gastou a sua vez. A geração seguinte continua na pessoa a seguir e volta ao início no fim da fila |
+| **Ronda** | Tantas datas quantas as pessoas do grupo, prolongadas até fechar o mês. Nenhum mês fica dividido |
+| **Ronda completa** | Todos participaram e as obrigações do mês estão cumpridas. Se alguém ainda não participou, entra o mês seguinte inteiro |
+
+### 3.1 O que gasta a vez na fila
+
+| Escolha | Gasta a vez | Conta para a Repetição mensal |
+|---|---|---|
+| Normal, pela fila | Sim | Sim |
+| Repetição mensal adicional | Não | Sim |
+| Alocar todos os meses | Não | Sim |
+| Ceia | Não, tem ciclo próprio | Sim |
+| Resgate, lacuna e reorganização | Não | Sim |
+
+Quem é saltado por um bloqueio não perde a vez.
+
+## 4. Configuração
+
+**Princípio:** cada dado tem um só dono e um só sítio. A configuração de cada pessoa fica no seu vínculo ao departamento, onde já estão o cargo e a função. Não há um ecrã novo de regras.
+
+| Quem decide | O quê | Onde |
+|---|---|---|
+| Colaborador | Quantas vezes por mês quer servir e com quem está ligado | **Meus dados** (já existe) |
+| Líder | Função, hierarquia, se pode ajudar mais e as restantes opções | **Equipa** (a função já existe) |
+| Líder | Quantas pessoas cada culto precisa e que funções se acumulam | **Lugares** e **Incompatibilidades** (novos) |
+
+Lugares e Incompatibilidades são criados **logo em lista** (referência: menu Ensaio): cards de ativos e inativos, botão **+**, pesquisa, uma linha por registo que abre por baixo e rodapé Mais / Menos.
+
+### 4.1 Configuração por pessoa e departamento
+
+**O que o colaborador diz, em Meus dados.** O líder vê na Equipa, mas não altera.
+
+| Campo | Regra do script | Se ficar vazio |
+|---|---|---|
+| Disponibilidade mensal | Repetição mensal: **total** de vezes no mês | 1, com aviso ao líder |
+| Ligação de escala | Sincronizar: servem **na mesma data**, mesmo noutra função | Ninguém |
+
+- **Vale para todo o departamento.** Nos scripts o total era por função e dia. Agora a pessoa diz quanto quer servir no departamento, e todas as suas funções somam para esse total. Duas funções no mesmo dia contam uma vez.
+- **De texto para número:** as opções atuais são 1 a 4 vezes ao mês e "Sempre que necessário". O número de cada opção fica na configuração do menu, não no código. "Sempre que necessário" é a decisão 2 da secção 10.
+
+**O que o líder define, na Equipa**, na linha do departamento, por baixo da função:
+
+| Campo | Regra do script | Se ficar vazio |
+|---|---|---|
+| Função no departamento (já existe) | As funções que a pessoa pode fazer | Não entra na escala |
+| Hierarquia | Prioridade: posição na fila | Fim da fila |
+| Pode ajudar mais | Alocação extra: vezes a mais quando faltam pessoas | Não |
+
+**Mais opções**, recolhidas, só para casos especiais:
+
+| Campo | Regra do script | Se ficar vazio |
+|---|---|---|
+| Dias de culto | Dia da semana: domingo, quarta ou ambos | Todos |
+| Semana preferencial | 1.ª a 4.ª ou última. **Só pode servir nessa semana**, e aí passa à frente de quem não tem preferência | Sem preferência |
+| Alocar todos os meses | Sim: serve em cada mês da Ronda. Não: só no mês em que chega a sua vez | Não |
+| Ceia alternada | Entra no ciclo do 1.º domingo do mês | Não |
+
+- **Nada é obrigatório.** Com função e sem mais nada, a pessoa já entra na escala com os valores por defeito.
+- **Uma configuração por departamento.** Vale para todas as funções da pessoa nesse departamento. No `BP ALGORITIMO` ninguém tem duas regras configuradas no mesmo departamento. Se um dia for preciso separar por função, acrescenta-se depois.
+- **Quem pode ajudar mais** pode servir acima da disponibilidade que indicou. Por isso é o líder que o ativa, depois de falar com a pessoa.
+- **O próprio líder:** hoje a Equipa não o mostra. Se tiver função no departamento, passa a ver a sua linha para configurar a escala. O cargo continua fechado.
+- **Dois cargos no mesmo departamento:** a configuração é da pessoa, por isso grava-se igual nas duas linhas. Se as disponibilidades forem diferentes, vale a menor.
+
+**O que sai do `BP ALGORITIMO`**
+
+| Coluna | Na app |
+|---|---|
+| Nome, Email, Departamento, Função, Email do líder | Já vêm do vínculo e do cargo Líder |
+| Ativo, Eliminar da escala, Status eliminação | Estado do vínculo e do colaborador |
+| Colaborador substituto | Troca no rascunho (secção 7) |
+| Perfil de autorização | Funções e perfis da app |
+| Semana alternada | Deixa de ser campo (secção 6, correção 3) |
+| Tema, Tipo de alocação, Intervalo de meses, Data de início, Atribuir aos recados, Sincronizar sem alocação | Fora da v1 |
+
+### 4.2 Lugares da escala
+
+Os scripts dizem **quem** serve, mas não **quantas pessoas** o Diaconato precisa. O motor preenche um lugar por função e data. Na app, o líder define:
+
+| Campo | Regra |
+|---|---|
+| Departamento, Função, Dia da semana | Obrigatórios. Sem linha, a função não é escalada |
+| Sala | Só nos departamentos que a usam |
+| Ocorrência no mês | Todas (padrão), 1.ª a 4.ª ou última |
+| Quantidade | 1 (padrão, como no motor) ou mais |
+
+**Diaconato:** nenhuma quantidade está preenchida, porque não há regra nos scripts. A única indicação é a data da Ceia: 1.º domingo do mês. É a decisão 1 da secção 10.
+
+### 4.3 Incompatibilidades
+
+Substitui a aba `Excluse`: que funções uma pessoa não pode acumular na mesma data, dentro do departamento ou com outros.
+
+- **Por defeito, nenhuma acumulação é permitida.** O líder abre exceções por par de funções.
+- Num par sincronizado, cada pessoa ocupa o seu lugar. A regra continua a valer para cada uma.
+
+### 4.4 Dados que já existem na app
+
+| Script | AppGenesis |
+|---|---|
+| `BP SERVICE` (pessoas) | `entity_department_memberships` |
+| Data de nascimento | `entity_members.birth_date` |
+| `ASSIDUIDADE1` a `30` | Registos ativos do menu Ausências |
+| `AppAnualGlobal` | Registos ativos da Escala de trabalho |
+| Dias de culto | `entity_work_days_v1` |
+| Repetição mensal | `entity_department_memberships.availability`, em Meus dados |
+| Sincronizar com | `scale_link_entity_member_id`, "ligação de escala", em Meus dados |
+| Funções da pessoa | `entity_department_memberships.positions`, na Equipa |
+| `LOG_AUDITORIA` | Rascunhos (secção 8) e `process_record_audit` |
+
+A ligação entre campos fica em `menu_config["auto_scale"]` do menu Escala. Sem ela, o botão de gerar não aparece.
+
+## 5. Como o motor decide
+
+### 5.1 Ordem de trabalho
+
+1. **Ceia:** todos os primeiros domingos da Ronda, antes das outras datas.
+2. **Datas normais**, por ordem do calendário.
+3. **Lacunas:** só com pessoas que têm Alocação extra e não têm "Alocar todos os meses". Ninguém repete antes de as outras passarem.
+4. **Reorganização:** troca duas datas entre as pessoas das lacunas, se isso evitar um lugar vazio.
+5. **Sem alocação:** só quando nenhuma hipótese resta.
+
+Datas já preenchidas nunca são alteradas.
+
+### 5.2 Quem pode concorrer
+
+Quem falhar um destes pontos fica de fora, qualquer que seja a prioridade:
+
+1. **Ceia:** no 1.º domingo só concorre quem tem Ceia alternada e ainda não serviu neste ciclo.
+2. **Repetição mensal:** ainda não atingiu a sua disponibilidade do mês no departamento. A Ceia conta. Se a Ronda tiver mais lugares do que as pessoas conseguem cobrir, a Alocação extra soma-se a este total.
+3. **Mês da sua vez:** sem "Alocar todos os meses", serve num só mês da Ronda.
+4. **Incompatibilidade ou ausência** nessa data.
+5. **Aniversário** nesse dia.
+6. **Descanso entre dias diferentes:** 7 dias entre a mesma função ao domingo e à quarta, antes e depois.
+7. **Semana preferencial:** não concorre noutra semana. Na Ceia este ponto não se aplica.
+8. **Datas seguidas:** não serve em duas datas consecutivas do mesmo grupo.
+9. **Descanso de 7 dias** desde a última vez na mesma função. Quem está sincronizado fica dispensado deste ponto.
+
+### 5.3 Quem é escolhido
+
+Entre os que podem concorrer:
+
+1. quem tem uma obrigação do mês por cumprir (Repetição mensal ou Alocar todos os meses);
+2. quem pediu esta semana;
+3. a posição na fila, a partir do cursor;
+4. a Prioridade (hierarquia).
+
+Se a função tiver reserva para a Ceia, as pessoas da Ceia ficam para o fim nos domingos normais.
+
+**Na Ceia**, entre quem ainda não serviu no ciclo, decide a Prioridade. Quem está impedido continua pendente para a Ceia seguinte.
+
+### 5.4 Quando ninguém pode
+
+Entra o **Resgate**, só para pessoas com Alocação extra e sem "Alocar todos os meses". Quem serviu há menos de 7 dias fica para o fim.
+
+- **Deixam de bloquear:** total do mês, descanso de 7 dias dentro do grupo e semana preferencial.
+- **Continuam a bloquear:** incompatibilidade, ausência, aniversário, descanso entre domingo e quarta, datas seguidas e o total do mês já cumprido por uma Ceia.
+
+## 6. O que melhora em relação aos scripts
+
+**Correções.** Mantêm a regra e fazem-na funcionar como os documentos dizem:
+
+| N.º | Nos scripts | Na app |
+|---|---|---|
+| 1 | Parte das Rondas passadas é recalculada, não lida | Lê sempre a escala publicada, incluindo trocas feitas à mão |
+| 2 | Só o domingo limita cada pessoa a um mês da Ronda e continua a fila. À quarta sem tema, há pessoas que nunca são chamadas | A mesma regra em todos os dias |
+| 3 | "Sincronizar colaborador" e "Semana alternada" não mudaram nenhum resultado nos testes | Sincronizar passa a ter efeito. Semana alternada deixa de ser campo: o descanso de 7 dias e as datas seguidas já a garantem, e no Resgate vale para todos |
+| 4 | A reorganização não verifica o descanso entre domingo e quarta | Verifica todas as regras |
+| 5 | O diagnóstico nem sempre coincide com a decisão | A explicação é gravada pela própria decisão |
+| 6 | No Resgate, a pessoa com mais prioridade é sempre a primeira | As lacunas rodam entre todas as que têm Alocação extra |
+
+**Adaptações à app:**
+- **Disponibilidade dita pela pessoa** e total por departamento, em vez de Repetição mensal definida pelo líder por função e dia (secção 4.1).
+- **Uma configuração por pessoa e departamento**, na Equipa, em vez de uma linha por função e dia.
+- **Vários lugares na mesma função:** partilham uma só fila, e a Ronda conta lugares em vez de datas. Uma pessoa ocupa um só lugar por data.
+- **Pessoas identificadas pelo ID**, e não pelo nome.
+- **Aviso antes de gerar:** compara os lugares com as pessoas disponíveis e diz quantos ficariam vazios.
+- **Rascunho e revisão** antes de publicar.
+- **Trocas feitas à mão** contam para a fila (secção 7).
+
+**Não entra na v1.** Eram ideias minhas que mudariam a lógica dos scripts: escolher primeiro quem serviu menos vezes, tratar a semana preferencial como simples preferência e começar pelos lugares mais difíceis. A justiça vem da fila, do cursor e da Ronda.
+
+### 6.1 Teste da lógica
+
+Ano de 2027 em memória, com pessoas fictícias, um lugar por domingo e Repetição mensal 1. **Sem dados da folha.**
+
+| Pessoas | Sem Alocação extra | Com Alocação extra |
+|---|---|---|
+| 6 | 6 vezes cada, 16 domingos vazios | 8 ou 9 vezes, nenhum vazio |
+| 8 | 6 vezes cada, 4 vazios | 6 ou 7 vezes, nenhum vazio |
+| 12 | 4 vezes cada, 4 vazios | 4 ou 5 vezes, nenhum vazio |
+
+- Sem Alocação extra, os domingos vazios são os mesmos do motor original.
+- À quarta, com a correção 2, 8 pessoas servem 6 vezes cada. No motor original serviam 12, 12, 12, 12, 4, 0, 0 e 0.
+- Em 200 combinações de 16 pessoas com 5 grupos, ninguém ficou em dois lugares na mesma data, o descanso entre domingo e quarta foi sempre respeitado e a Ceia ficou equilibrada.
+- **Ceia com mais de 12 pessoas:** o ciclo dura mais de um ano, porque só há 12 por ano. É o resultado normal da regra.
+
+**Conclusão prática:** é preciso haver pessoas marcadas com "Pode ajudar mais", senão ficam datas vazias no fim das Rondas.
+
+**Não testado:** o total do mês somado entre funções, a subida do total do mês pela Alocação extra, ausências, aniversários, sincronização, Alocar todos os meses, prolongamento da Ronda e reorganização. Ficam para os testes da etapa 3.
+
+## 7. Ecrã e fluxo do líder
+
+1. **Gerar escala**, junto do **+**. O líder escolhe o departamento. O sistema mostra a Ronda de cada grupo, a partir da primeira data futura vazia, o aviso de lugares e quem ainda não indicou a disponibilidade. O líder desmarca datas sem culto.
+2. **Rascunhos**, em lista: Data, Função, Colaborador e Situação. A linha abre por baixo com o motivo, os outros candidatos por ordem e quem ficou de fora e porquê.
+3. **Ajustar:** trocar a pessoa, deixar vazio ou **fixar**. "Gerar de novo" mantém o que está fixado.
+4. **Publicar:** resumo e confirmação. Só aqui se criam registos.
+5. **Anular publicação:** passa a inativos os registos futuros que ninguém alterou depois. Não elimina nada.
+
+**Exemplos de motivo**
+- "Escolhido: é a sua vez na fila."
+- "Escolhido: segunda vez no mês, porque indicou disponibilidade para 2. Não gasta a vez."
+- "Fora: serviu há menos de 7 dias."
+- "Fora: ausente nesta data."
+
+O líder não vê o motivo da ausência nem qual é o outro departamento.
+
+**Trocas feitas à mão (adaptação):** nos scripts, uma troca que não bate com a auditoria só gera um aviso. Na app, a pessoa que ficou na escala conta para o total do mês e para o descanso. A vez na fila é gasta por quem ficou, e quem saiu continua pendente.
+
+## 8. Dados e publicação
+
+**Configuração da pessoa:** uma coluna nova, `entity_department_memberships.scale_settings` (JSONB, opcional), ao lado de `positions`, com migração Alembic. Guarda só o que o líder preencheu; vazio significa valores por defeito. O servidor valida cada chave e valor. Disponibilidade e ligação continuam nas colunas atuais, sem cópia.
+
+**Mudar o cargo:** hoje, mudar o Cargo desativa a linha e cria outra, e perdem-se a disponibilidade, a ligação e a função. Quando só muda o cargo no mesmo departamento, estes dados e `scale_settings` passam para a linha nova. Sair do departamento continua a limpar tudo.
+
+**Lugares e incompatibilidades** ficam em `process_records`.
+
+**Rascunhos:** duas tabelas, com migração Alembic:
+
+- **`scale_runs`**: `entity_id`, `id`, `department_id`, datas, `status` (`draft`, `published`, `reverted`, `discarded`), `config_snapshot`, autor e datas de criação e publicação.
+- **`scale_run_items`**: `entity_id`, `id`, `run_id`, `slot_date`, `position_name`, `room`, `slot_index`, `entity_member_id`, `is_locked`, `intent`, `consumes_turn`, `counts_monthly`, `reason`, `candidates`, `published_record_id`.
+
+Chave `(entity_id, id)`, como no modelo multi-entidade. `intent` e `consumes_turn` cumprem o papel do `LOG_AUDITORIA`.
+
+**Cursor:** é a última escolha publicada com `consumes_turn`, confirmada por um registo ativo na Escala. Se essa pessoa já não estiver no grupo, usa-se a anterior. Sem nenhuma, começa no início da fila.
+
+**Arranque:** os registos de 2026 não movem a fila nem o ciclo da Ceia, tal como a data de corte dos scripts. Continuam a contar para o descanso e para as datas seguidas.
+
+**Publicar** é uma só transação, com bloqueio por departamento. Volta a validar as regras, os duplicados e a vaga única. Se algo mudou, não grava nada e mostra os conflitos. Publicar duas vezes não cria registos a dobrar.
+
+**Nomes repetidos:** a Escala guarda o nome da pessoa. Se duas do departamento tiverem o mesmo nome, a geração para e pede que se corrija.
+
+## 9. Acessos
+
+Por funções e perfis de autorização, validados no servidor:
+
+| Ação | Permissão no menu Escala |
+|---|---|
+| Ver rascunhos | Exibir |
+| Gerar, ajustar e publicar | Criar |
+| Anular publicação | Editar |
+| Alterar lugares e incompatibilidades | As dos respetivos menus |
+
+| Configuração da pessoa | Permissão |
+|---|---|
+| Disponibilidade e ligação | O próprio, em Meus dados |
+| Hierarquia, Pode ajudar mais e Mais opções | Editar no menu Equipa. O Objeto do perfil pode deixar cada campo só para ver |
+
+O servidor confirma que quem grava lidera o departamento, como já faz com a função. O colaborador não vê a sua hierarquia.
+
+Com a Condição **Registos do departamento da função**, o líder só trabalha nos departamentos que lidera. Os outros são recusados com 403. Rascunhos não aparecem na Escala, no Home nem na Agenda.
+
+## 10. Decisões em aberto
+
+1. **Lugares do Diaconato:** quantas pessoas por culto em cada função, ao domingo e à quarta. Os scripts não o dizem.
+2. **"Sempre que necessário":** que número vale? Proposta: conta como 1 vez por mês na fila e a pessoa pode ser chamada para lacunas, como quem tem "Pode ajudar mais".
+
+**Decidido em 2026-12-23**
+- **Configuração da pessoa:** fica na Equipa, por departamento. O colaborador diz quantas vezes quer servir; o resto é do líder.
+- **Descanso de 7 dias:** vale só para a mesma função, como nos scripts. Quem está na Portaria frente ao domingo pode estar na Portaria trás na quarta seguinte.
+
+**Já respondido pelos scripts**
+- **Casais ligados:** servem na mesma data.
+- **Quem passa à frente:** a fila, por Prioridade e a partir do cursor.
+- **Acumular funções no mesmo dia:** decide-se por incompatibilidades.
+
+## 11. Testes e aceitação
+
+- Cada ponto da secção 5.2, com um caso que aceita e outro que recusa.
+- Cada linha da tabela 3.1.
+- Cada parâmetro da secção 4.1 muda pelo menos um resultado.
+- Pessoa só com função entra com os valores por defeito.
+- Duas funções no mesmo departamento somam para a mesma disponibilidade.
+- Mudar o cargo mantém disponibilidade, ligação, função e configuração.
+- O colaborador não grava campos do líder, nem o líder a disponibilidade.
+- Casos de `test_motor`, `test_ceia_alternada`, `test_repeticao_mensal_atm`, `test_hierarquia_persistente` e `test_excluse` passados para a app. Uma diferença só é aceite se estiver na secção 6.
+- Mesmos dados, mesmo resultado.
+- Conflito ao publicar não grava nada. Líder de outro departamento e colaborador recebem 403.
+- Sem nomes de departamentos, funções ou menus no código do motor.
+
+**Aceitação:** o líder do Diaconato revê uma Ronda completa e confirma que a usaria. A escala de 2026 pode servir de consulta, nunca de critério.
+
+## 12. Etapas
+
+Cada etapa é um PR, com testes, staging, CI verde e aprovação antes do merge.
+
+| Etapa | Entrega | O que muda para o utilizador |
+|---|---|---|
+| 1 | Configuração da escala na Equipa e correção da mudança de cargo | Campos novos na linha de cada pessoa |
+| 2 | Lugares e incompatibilidades | Duas listas para o líder configurar |
+| 3 | Motor, sem gravar, com os testes dos scripts | Nada |
+| 4 | Rascunho e revisão | Gerar escala e Rascunhos |
+| 5 | Publicar e anular | A escala automática passa a poder ser usada |
+| 6 | Crianças e Louvor | Configuração |
+| 7 | Ministros: temas, níveis e reservas fixas | Novas opções na Equipa |
+
+**Antes da etapa 1 servir ao Diaconato:** precisa de um líder na app, porque a Equipa só mostra quem se lidera. Em 2026-12-23 não tinha.
+
+**Nada a importar para o Diaconato:** no `BP ALGORITIMO`, as linhas deste departamento não têm nenhuma opção preenchida. O líder preenche na Equipa.
+
+**Adam:** em cada etapa, avaliar o catálogo e a matriz de cobertura (`AGENTS.md`, secção 19).

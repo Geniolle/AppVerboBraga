@@ -206,7 +206,7 @@ def guide(session, ctx, menu):
     if is_contactos_view(menu["key"]):
         return result(f"Em {label} não se criam pessoas: entram por conta ou convite.", notes)
     if is_equipa_view(menu["key"]):
-        edit = " Para dar uma função, use a ação Editar da pessoa." if "editar" in actions else ""
+        edit = " Para dar uma função ou configurar a escala, use a ação Editar da pessoa." if "editar" in actions else ""
         return result(f"{label} mostra as pessoas dos departamentos que lidera.{edit}")
     if "criar" not in actions:
         return result(f"Não pode criar registos em {label}. Pode {', '.join(actions)}.", notes, "SEM_PERMISSAO")
