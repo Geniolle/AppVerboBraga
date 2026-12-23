@@ -93,6 +93,7 @@ from appgenesis.services.leader_home import build_leader_home_v1, dedupe_pending
 from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
+from appgenesis.services.request_cache import request_cache
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.sidebar_section_ownership import (
     can_manage_section,
@@ -672,7 +673,8 @@ def new_user_page(
     }:
         clean_settings_tab = ""
 
-    with SessionLocal() as session:
+    # Memoria do pedido: menus, funcoes e perfis leem-se uma vez (sem ela, cerca de 2500 consultas por pagina).
+    with request_cache(), SessionLocal() as session:
         current_user = get_current_user(request, session)
         if current_user is None:
             return RedirectResponse(
