@@ -225,7 +225,8 @@ Regras:
 ## Criação de entradas
 
 1. **Subprocessos administrativos** (`AdminSubprocessConfig` com `create_toggle_in_active_header=True`): botão inline no cabeçalho do cartão ativo. Ver `subprocessos-admin.md`.
-2. **Restantes listas** (processos dinâmicos incluídos): card/bloco de criação próprio, acima e separado do card da lista.
+2. **Processos dinâmicos em lista**: botão **+** no cabeçalho do card de ativos (ver "Regra global para processos dinâmicos listáveis").
+3. **Restantes listas**: card/bloco de criação próprio, acima e separado do card da lista.
    - Botão **Criar + nome** à esquerda, centrado na vertical.
    - Aspeto do card igual ao da aba Entidade: fundo cinza claro, borda suave, cantos arredondados; largura 100%, altura mínima 64px, padding 16px, margem inferior 12px.
    - Ao clicar, os campos abrem dentro do mesmo card, com **Guardar** e **Cancelar** à esquerda. Não há segundo par no rodapé da lista.
@@ -239,8 +240,7 @@ Sempre que for criado ou configurado um novo processo dinâmico/listável no App
 
 1. O processo deve usar o layout standard de gestão/listagem, sem HTML específico duplicado por processo.
 2. O layout standard deve conter:
-   - card/bloco de ação com botão **Criar [singular]**;
-   - card de **[plural] ativos**;
+   - card de **[plural] ativos**, com o botão **+** ao lado do título para criar (o formulário abre dentro do card);
    - card de **[plural] inativos**;
    - pesquisa;
    - tabela com cabeçalho e colunas;
@@ -252,6 +252,8 @@ Sempre que for criado ou configurado um novo processo dinâmico/listável no App
 4. Os labels singular/plural devem nascer da configuração central do processo, com fallback genérico apenas quando não existir label específico.
 5. É proibido criar hacks visuais, `MutationObserver`, scripts externos ou branches soltas só para um processo quando o comportamento esperado for standard.
 6. O backend e o frontend devem reutilizar a mesma definição central do processo listável.
+7. Menu novo nasce em lista: `create_sidebar_menu_setting` aplica `apply_default_list_layout` (`appgenesis/dynamic_process_layout.py`), com todos os campos em coluna, mais o Estado. Os menus do sistema (`SIDEBAR_MENU_DEFAULTS`) e os que já têm layout escolhido não mudam.
+8. Menu antigo ainda sem lista: `python -m scripts.menu_layout_lista_v1 --menu <chave> --entidade <id> [--gravar]`, com backup antes.
 
 ## Regra global: edição abre logo abaixo da linha clicada (menus com lista)
 
