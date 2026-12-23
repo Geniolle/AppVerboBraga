@@ -273,6 +273,7 @@ def edit_sidebar_menu_unique_fields_handler(
     request: Request,
     menu_key: str = Form(...),
     unique_field_keys: list[str] = Form(default=[]),
+    slot_field_keys: list[str] = Form(default=[]),
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
@@ -285,7 +286,9 @@ def edit_sidebar_menu_unique_fields_handler(
             return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=HTTP_302_FOUND)
 
         if can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
-            ok, error_message = update_sidebar_menu_unique_fields_v1(session, clean_menu_key, unique_field_keys)
+            ok, error_message = update_sidebar_menu_unique_fields_v1(
+                session, clean_menu_key, unique_field_keys, slot_field_keys
+            )
         else:
             ok, error_message = False, "Sem permissão para configurar os duplicados."
 

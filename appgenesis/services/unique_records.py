@@ -2,6 +2,8 @@
 
 Os campos que não podem repetir vivem na configuração do menu
 (menu_config["unique_fields"]); sem campos não há verificação. Só contam registos ativos.
+A vaga única (menu_config["single_slot_fields"]) limita a um registo por combinação e só vale
+nos registos que têm todos os campos dela visíveis e preenchidos.
 docs/specs/registos-sem-duplicados-v1.md
 """
 
@@ -16,6 +18,7 @@ from appgenesis.models import SidebarMenuSetting
 from appgenesis.services.profile import _normalize_process_rule_lookup_text
 
 UNIQUE_FIELDS_KEY = "unique_fields"
+SINGLE_SLOT_FIELDS_KEY = "single_slot_fields"
 
 
 # ###################################################################################
@@ -46,11 +49,26 @@ def has_duplicate_v1(
     )
 
 
+def is_slot_taken_v1(
+    field_keys: list[str],
+    values: dict[str, Any],
+    records: Iterable[dict[str, Any]],
+    record_id: str = "",
+    hidden_keys: Iterable[str] = (),
+) -> bool:
+    """Vaga já ocupada por outro registo ativo; sem todos os campos visíveis e preenchidos não há vaga."""
+    if set(hidden_keys).intersection(field_keys) or not all(unique_signature_v1(field_keys, values)):
+        return False
+    return has_duplicate_v1(field_keys, values, records, record_id)
+
+
 # ###################################################################################
 # (2) GRAVAR A REGRA (Definições)
 # ###################################################################################
-def update_sidebar_menu_unique_fields_v1(session: Any, menu_key: str, raw_fields: Any) -> tuple[bool, str]:
-    """Grava ou remove (nenhum campo) a regra de duplicados do menu."""
+def update_sidebar_menu_unique_fields_v1(
+    session: Any, menu_key: str, raw_fields: Any, raw_slot_fields: Any = ()
+) -> tuple[bool, str]:
+    """Grava ou remove (nenhum campo) as regras de duplicados e de vaga única do menu."""
     clean_menu_key = str(menu_key or "").strip().lower()
     row = session.execute(
         select(SidebarMenuSetting).where(func.lower(func.trim(SidebarMenuSetting.menu_key)) == clean_menu_key)
@@ -62,18 +80,22 @@ def update_sidebar_menu_unique_fields_v1(session: Any, menu_key: str, raw_fields
     except json.JSONDecodeError:
         return False, "A configuração do menu está inválida."
 
-    field_keys = normalize_unique_fields_v1(raw_fields)
+    rules = {
+        UNIQUE_FIELDS_KEY: normalize_unique_fields_v1(raw_fields),
+        SINGLE_SLOT_FIELDS_KEY: normalize_unique_fields_v1(raw_slot_fields),
+    }
     known = {
         str(field.get("key") or "").strip().lower()
         for field in menu_config.get("additional_fields") or []
         if isinstance(field, dict)
     }
-    if any(key not in known for key in field_keys):
+    if any(key not in known for field_keys in rules.values() for key in field_keys):
         return False, "Escolha campos deste processo."
-    if field_keys:
-        menu_config[UNIQUE_FIELDS_KEY] = field_keys
-    else:
-        menu_config.pop(UNIQUE_FIELDS_KEY, None)
+    for rule_key, field_keys in rules.items():
+        if field_keys:
+            menu_config[rule_key] = field_keys
+        else:
+            menu_config.pop(rule_key, None)
 
     row.menu_config = json.dumps(menu_config, ensure_ascii=False)
     session.commit()

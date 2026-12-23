@@ -44,8 +44,10 @@ from appgenesis.services.process_records_service import (
     update_process_record,
 )
 from appgenesis.services.unique_records import (
+    SINGLE_SLOT_FIELDS_KEY,
     UNIQUE_FIELDS_KEY,
     has_duplicate_v1,
+    is_slot_taken_v1,
     normalize_unique_fields_v1,
     unique_signature_v1,
 )
@@ -781,22 +783,33 @@ def _save_entity_process_record(
 
     unique_field_keys = normalize_unique_fields_v1((process_setting.get("menu_config") or {}).get(UNIQUE_FIELDS_KEY))
 
+    slot_field_keys = normalize_unique_fields_v1((process_setting.get("menu_config") or {}).get(SINGLE_SLOT_FIELDS_KEY))
+
+    def _rule_labels(field_keys: list[str]) -> str:
+        return ", ".join(str((field_meta_by_key.get(key) or {}).get("label") or key) for key in field_keys)
+
     def _duplicate_redirect(final_values: dict[str, Any], final_state: str) -> RedirectResponse | None:
-        if not unique_field_keys or final_state == "inativo":
+        if final_state == "inativo":
             return None
         # Sem mexer nos campos da regra, um duplicado antigo continua a poder ser editado.
-        if (
-            stored_record
-            and str(stored_record.get("state") or "").strip().lower() != "inativo"
-            and unique_signature_v1(unique_field_keys, final_values) == unique_signature_v1(unique_field_keys, stored_values)
-        ):
+        was_active = stored_record and str(stored_record.get("state") or "").strip().lower() != "inativo"
+        unique_keys, slot_keys = (
+            [] if was_active and unique_signature_v1(keys, final_values) == unique_signature_v1(keys, stored_values) else keys
+            for keys in (unique_field_keys, slot_field_keys)
+        )
+        if not unique_keys and not slot_keys:
             return None
         # shortcut: sem indice unico na BD; dois pedidos no mesmo instante podem passar os dois.
         records = list_process_records(session, entity_id=entity_id, menu_key=menu_key, state="ativo")
-        if not has_duplicate_v1(unique_field_keys, final_values, records, record_id if stored_record else ""):
-            return None
-        labels = [str((field_meta_by_key.get(key) or {}).get("label") or key) for key in unique_field_keys]
-        return _redirect(profile_error=f"Já existe um registo com os mesmos dados: {', '.join(labels)}.")
+        own_id = record_id if stored_record else ""
+        if has_duplicate_v1(unique_keys, final_values, records, own_id):
+            return _redirect(profile_error=f"Já existe um registo com os mesmos dados: {_rule_labels(unique_keys)}.")
+        hidden_keys = get_hidden_process_targets_from_rules(
+            process_setting.get("process_subsequent_fields"), final_values
+        )
+        if slot_keys and is_slot_taken_v1(slot_keys, final_values, records, own_id, hidden_keys):
+            return _redirect(profile_error=f"Esta vaga já está ocupada por outro registo: {_rule_labels(slot_keys)}.")
+        return None
 
     if history_action in {"update", "toggle_status"}:
         if not record_id:
