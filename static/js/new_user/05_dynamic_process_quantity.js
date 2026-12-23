@@ -818,7 +818,9 @@ function renderDynamicProcessQuantityGroups(
         // Campo dono da regra: ocultar por regra (applyProcessSubsequentVisibilityToFormV1) sem redesenhar.
         editBlockEl.dataset.processQuantityOwnerKeyV1 = rule.repeatedFieldKeys[0] || "";
       }
-      const ownerReadonlyV1 = Boolean((optionMetaByKey.get(rule.repeatedFieldKeys[0]) || {}).objectReadonly);
+      // Dono Só leitura no grupo (ex.: Departamento na Equipa): as linhas são fixas, sem + nem −.
+      const fixedRowsV1 = (rule.readOnlyFields || []).includes(rule.repeatedFieldKeys[0]);
+      const ownerReadonlyV1 = fixedRowsV1 || Boolean((optionMetaByKey.get(rule.repeatedFieldKeys[0]) || {}).objectReadonly);
 
       // Multiplicar: sem titulo do bloco (o rotulo do campo do item ja mostra o nome), como no Perfil de autorizacao.
       if (!isMultiplyRule) {
@@ -959,7 +961,7 @@ function renderDynamicProcessQuantityGroups(
             itemGridEl.appendChild(fieldContainerEl);
           });
 
-          if (isMultiplyRule && !isLinkedRule) {
+          if (isMultiplyRule && !isLinkedRule && !fixedRowsV1) {
             // Campo a esquerda, botao - a direita do proprio item (alinhado na base do campo).
             const itemRowEl = document.createElement("div");
             itemRowEl.className = "dynamic-process-quantity-item-row-v1";
@@ -981,7 +983,7 @@ function renderDynamicProcessQuantityGroups(
       }
 
       // Opcoes unicas sem opcao restante: o + some (nao fica desabilitado).
-      if (isMultiplyRule && !isLinkedRule && !(rule.unique && nextItems.length >= getMultiplyMaxItemsV1(rule, setting))) {
+      if (isMultiplyRule && !isLinkedRule && !fixedRowsV1 && !(rule.unique && nextItems.length >= getMultiplyMaxItemsV1(rule, setting))) {
         editBlockEl.appendChild(buildDynamicProcessMultiplyToolbarV1(cleanMenuKey, rule, nextItems.length));
       }
 

@@ -409,7 +409,8 @@ function copyRowWithoutSystemValuesV2(row) {
 
 function hasEditableProcessFieldV1(formEl) {
   // Nao usar offsetParent: grupos fechados escondem campos que continuam editaveis.
-  return Array.from(formEl.querySelectorAll("input:not([type='hidden']), select, textarea"))
+  // [data-multi-trigger]: lista de escolha multipla; os seus interruptores tem pointer-events none por estilo.
+  return Array.from(formEl.querySelectorAll("input:not([type='hidden']), select, textarea, [data-multi-trigger]"))
     .some((fieldEl) => !fieldEl.disabled && !fieldEl.readOnly && window.getComputedStyle(fieldEl).pointerEvents !== "none");
 }
 
