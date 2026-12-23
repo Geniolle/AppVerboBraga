@@ -63,6 +63,7 @@ from appgenesis.db.session import SessionLocal
 from appgenesis.menu_settings import (
     MENU_CONFIG_SIDEBAR_SECTIONS_KEY,
     MENU_MEU_PERFIL_KEY,
+    can_configure_menu_fields_v1,
     normalize_sidebar_sections,
     delete_sidebar_menu_setting,
     get_sidebar_menu_settings,
@@ -1016,14 +1017,9 @@ def new_user_page(
             for item in (settings_edit_data.get("process_additional_fields") or [])
             if isinstance(item, dict) and item.get("key") and str(item.get("field_type") or "") in {"list", "flag"}
         }
-        _menu_owner_entity_id_v1 = settings_edit_data.get("owner_entity_id")
         settings_edit_data["can_configure_process_fields"] = bool(
             page_data.get("current_user_can_manage_tenant_structure")
-            or (
-                _menu_owner_entity_id_v1 is not None
-                and selected_entity_id is not None
-                and int(_menu_owner_entity_id_v1) == int(selected_entity_id)
-            )
+            or can_configure_menu_fields_v1(settings_edit_data, selected_entity_id)
         )
         # Aba "Sessao": opcoes = secoes ativas da barra lateral; atual = sidebar_section do menu.
         settings_edit_data["session_options"] = [
