@@ -1106,3 +1106,14 @@ Só configuração em produção, sem código nem deploy.
 - **Pendente:**
   - Staging ainda tem o cabeçalho a mais; corrigir antes de transportar de lá o Reporte Infantil.
   - Na função "Reporte Infantil (Líder)", o Status e a Resolução estão como só leitura, por isso o líder ainda não resolve incidentes.
+
+## 2026-12-23 — Adam: permissão própria no perfil, sem depender do Administrativo
+
+- **Problema:** para um líder usar o Adam, a sua função tinha de dar o menu Administrativo com o cabeçalho Adam. No ecrã, o líder via as outras abas do Administrativo, e a lista de perfis e as requests de transporte abriam.
+- **Regra confirmada:** o líder só atribui em Contactos. Não tem acesso a Administrativo nem a Definições, e as permissões vêm sempre das funções.
+- **Permissão Adam:** no perfil de autorização, o Menu de origem passa a ter a opção Adam. Mostra o Adam sem criar um menu nem abrir o Administrativo. Configurar o Adam continua a exigir a edição do Administrativo.
+- **Abas:** o browser recebe só as abas do Administrativo que o perfil permite, como o servidor já fazia.
+- **Transportes:** gerir requests exige editar Definições. Ver o Administrativo deixa de chegar.
+- **Compatibilidade:** o perfil antigo (Administrativo, cabeçalho Adam) continua a dar o Adam, para não haver interrupção até ser alterado.
+- **Testes:** `tests/adam/test_permissao_propria_v1.py`.
+- Sem migration. **Por fazer:** staging, deploy, mudar o perfil "Adam (Líder)" para a opção nova e validar com um líder.

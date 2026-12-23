@@ -571,6 +571,12 @@ def parse_all_menus_origin_v1(menu_origin: Any) -> str:
     return ""
 
 
+# Permissao propria do Adam no perfil de autorizacao. Nao e um menu: nao aparece na barra lateral
+# nem da acesso ao Administrativo. Fica na sessao do Administrativo, onde o Adam e configurado.
+ADAM_PERMISSION_KEY_V1 = "adam"
+ADAM_PERMISSION_LABEL_V1 = "Adam"
+
+
 def resolve_active_menu_options_v1(
     sidebar_menu_settings: list[dict[str, Any]] | None,
 ) -> list[dict[str, str]]:
@@ -599,6 +605,11 @@ def resolve_active_menu_options_v1(
                 }
             )
         result.append(option)
+    admin_section = next((option["section"] for option in options if option["value"] == "administrativo"), "")
+    if admin_section and ADAM_PERMISSION_KEY_V1 not in section_by_menu:
+        result.append(
+            {"value": ADAM_PERMISSION_KEY_V1, "label": ADAM_PERMISSION_LABEL_V1, "section": admin_section}
+        )
     return result
 
 

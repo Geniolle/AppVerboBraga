@@ -530,7 +530,7 @@ def get_sidebar_menu_settings(
         menu_key = str(setting_row.get("key") or "").strip().lower()
         if menu_key in {"administrativo", "sessoes", "servicos_e_suporte"}:
             setting_row["process_tabs"] = [
-                {"label": tab.label, "target": tab.target}
+                {"key": tab.key, "label": tab.label, "target": tab.target}
                 for tab in resolve_process_tabs_v1(menu_key, settings)
             ]
 

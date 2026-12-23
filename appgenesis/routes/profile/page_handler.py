@@ -48,6 +48,7 @@ from appgenesis.services.process_tabs import (
     ADMINISTRATIVO_TAB_TARGETS_V1,
     administrativo_tab_target_v1,
     resolve_process_tabs_v1,
+    restrict_admin_process_tabs_v1,
 )
 from appgenesis.services.process_settings.normalizers import (
     MENU_CONFIG_SIDEBAR_SECTION_KEY,
@@ -724,6 +725,11 @@ def new_user_page(
                         tab for tab in row.get("process_tabs", [])
                         if tab.get("target") != "#adam-settings-card"
                     ]
+        # O browser desenha as abas a partir de process_tabs: aplica aqui a mesma restricao do servidor.
+        admin_tabs_by_profile = administrativo_allowed_tabs_v1(
+            session, entity_id=selected_entity_id, user_id=current_user["id"]
+        )
+        restrict_admin_process_tabs_v1(page_data.get("sidebar_menu_settings", []), admin_tabs_by_profile)
         # APPGENESIS_PAGE_HANDLER_ALLOW_MEU_PERFIL_V1_START
         # O menu "meu_perfil" e um processo especial que pode nao aparecer em
         # visible_sidebar_menu_keys, mas deve ser aceite quando vem no redirect

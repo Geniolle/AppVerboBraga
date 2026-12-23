@@ -111,16 +111,13 @@ def _next_number(session: Session, environment: str) -> int:
 
 
 def can_use_transports_v1(session: Session, user: dict[str, Any] | None, entity_id: int | None) -> bool:
-    """Mesmo publico das rotas de configuracao vigiadas: editar Definicoes ou ver o Administrativo."""
+    """So quem pode editar Definicoes gere requests. Ver o Administrativo nao chega."""
     from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
-    from appgenesis.services.page import resolve_visible_menu_keys_v1
 
     if user is None or entity_id is None:
         return False
-    if can_act_on_menu_v1(session, user_id=user["id"], entity_id=entity_id, menu_key=MENU_SESSOES_KEY_V1, action="editar"):
-        return True
-    return "administrativo" in resolve_visible_menu_keys_v1(
-        session, user["id"], str(user.get("login_email") or ""), entity_id
+    return can_act_on_menu_v1(
+        session, user_id=user["id"], entity_id=entity_id, menu_key=MENU_SESSOES_KEY_V1, action="editar"
     )
 
 
