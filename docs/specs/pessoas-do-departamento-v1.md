@@ -23,8 +23,11 @@ No processo (Definições > Menu > Configuração dos campos), com um campo de d
 ### Funções do departamento (fonte `department_roles`)
 
 - As opções são as registadas em Definições > Departamentos, só as do departamento escolhido. Seguem as mesmas regras: lista vazia sem departamento, limpa ao trocar, só os departamentos da função de quem vê o menu, e validação no servidor.
+- **Com um campo de pessoa no mesmo registo** (fonte **Pessoas do mesmo departamento**), a lista mostra só as funções atribuídas a essa pessoa nesse departamento (Contactos > Departamentos, a mesma informação de Meus dados). Sem pessoa escolhida fica vazia; ao trocar de pessoa, a função que ela não tem é limpa; o servidor recusa uma função que não lhe esteja atribuída.
+- Pessoa sem funções atribuídas no departamento: a lista fica vazia. O líder atribui-as primeiro.
+- Sem campo de pessoa no processo, contam todas as funções do departamento.
 - Num registo escolhe-se uma função. Num grupo Multiplicar (Contactos, Meus dados, Equipa) continua a valer `docs/specs/multiplicar-unificado-v1.md`, com várias por linha.
-- Se a função deixar de existir no departamento, o registo antigo mantém-na e continua editável enquanto a função e o departamento não mudarem.
+- Se a função deixar de existir no departamento, ou de estar atribuída à pessoa, o registo antigo mantém-na e continua editável enquanto a função, a pessoa e o departamento não mudarem.
 - Departamento sem funções registadas: a lista fica vazia. Se o campo for obrigatório, é preciso registá-las primeiro.
 
-Código: `services/department_people.py`, `_decorate_sidebar_list_field_options_v1` em `services/page.py`, `refreshDepartmentPeopleV1` em `static/js/new_user/06_dynamic_process_card.js`. Testes: `tests/test_pessoas_do_departamento_v1.py`.
+Código: `services/department_people.py`, `_decorate_sidebar_list_field_options_v1` em `services/page.py`, `refreshDepartmentPeopleV2` em `static/js/new_user/06_dynamic_process_card.js`. Testes: `tests/test_pessoas_do_departamento_v1.py`.
