@@ -46,7 +46,7 @@ Quando um campo de subprocesso dinâmico (`uses_dynamic_fields=True`) tem `field
 | `automatic` | Valores reais de registos de outro processo | `automatic_source_process_key`, `automatic_source_section_key`, `automatic_source_field_key` |
 | `field_list` | Opções herdadas de outro campo do tipo Lista | `automatic_source_process_key`, `automatic_source_field_key` (usa os mesmos campos de armazenamento que `automatic`) |
 
-A fonte `department_members` (**Pessoas do mesmo departamento**) num registo filtra pelo departamento escolhido: `docs/specs/pessoas-do-departamento-v1.md`.
+As fontes `department_members` (**Pessoas do mesmo departamento**) e `department_roles` (**Cargos do departamento**) num registo filtram pelo departamento escolhido: `docs/specs/pessoas-do-departamento-v1.md`.
 
 Regras adicionais para `field_list`:
 - O campo de origem identificado por `automatic_source_field_key` **deve** ter `field_type = list`; caso contrário, o resolver retorna `[]`.

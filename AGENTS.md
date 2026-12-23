@@ -198,7 +198,7 @@ Antes de concluir qualquer alteração, validar:
 | Listas, formulários, abas configuráveis, Guardar/Cancelar, criação, ativos/inativos, diálogos | `docs/specs/ui-listas-e-formularios.md` |
 | Subprocessos administrativos, abas do backend, Sessões do sidebar | `docs/specs/subprocessos-admin.md` |
 | Campos do tipo Lista, campos dinâmicos, `auto_fill` | `docs/specs/campos-lista-e-campos-dinamicos.md` |
-| Escolher uma pessoa do departamento num registo | `docs/specs/pessoas-do-departamento-v1.md` |
+| Escolher uma pessoa ou uma função do departamento num registo | `docs/specs/pessoas-do-departamento-v1.md` |
 | Permissões, funções, perfis de autorização | `docs/specs/acesso-por-funcoes.md` |
 | Meus dados (abas e campos) | `docs/specs/meus-dados-abas-configuraveis.md` |
 
