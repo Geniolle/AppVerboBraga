@@ -1125,4 +1125,8 @@ Só configuração em produção, sem código nem deploy.
 - **Servidor:** `equipa_view.py`, com a mesma tabela dos vínculos. Recusa quem não lidera a pessoa ou o departamento, também ao administrador. O bloco "A minha equipa" da Home usa a mesma consulta.
 - **Permissões:** só pelas funções e perfis. Sem migration.
 - **Testes:** `tests/test_equipa_v1.py`.
-- **Por fazer, com autorização:** deploy; `scripts/menu_equipa_v1.py criar`; dar o menu ao líder num perfil; validar com ele; só depois `retirar-do-colaborador`.
+- **Produção (2026-12-23, 08:55 UTC):** ativo o `7a5cd2f1` (PR #1025), com backup antes. Sem staging; foi ensaiado numa cópia isolada da base. Adam sem alteração: administrador 54/72, líder 20/22.
+- **Configuração em produção, com backup antes de cada passo:** menu `equipa` criado (`sidebar_menu_settings` de 22 para 23 linhas); perfil "Equipa Líder" criado e junto à função "Contactos (Líder)"; "Função no departamento" retirada do Colaborador (36 para 35 campos). Nenhuma pessoa alterada.
+- **Validação como líder:** vê só os seus 2 liderados; deu e retirou uma função a uma pessoa (reposta como estava); 0 erros nos logs.
+- **Correção depois da validação:** com o Departamento "só ver" no perfil, a lista de funções não aparecia. O departamento e o cargo passam a trancar-se por campo. Até ao deploy desta correção, o perfil "Equipa Líder" tem o Departamento sem "só ver"; a Equipa tranca-o na mesma.
+- **Por fazer:** deploy da correção; dar o perfil aos líderes de outros departamentos.
