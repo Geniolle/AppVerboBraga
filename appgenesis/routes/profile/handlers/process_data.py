@@ -29,6 +29,7 @@ from appgenesis.db.session import SessionLocal
 from appgenesis.models import Entity
 from appgenesis.services.pending_records import apply_initial_value_v1
 from appgenesis.services.system_fields import SYSTEM_FIELD_TYPES_V1
+from appgenesis.services.department_people import people_outside_department_v1
 from appgenesis.services.department_record_scope import DEPARTMENT_RECORD_SCOPE_V1, load_department_record_scope_v1
 from appgenesis.services.process_records_service import (
     uses_entity_records_v1,
@@ -640,6 +641,20 @@ def _save_entity_process_record(
         values, stored_record.get("created_by_user_id") if stored_record else user_id
     ):
         return _redirect(profile_error="O seu perfil só permite registos dos departamentos onde tem esta função.")
+    # Lista "Pessoas do mesmo departamento": a pessoa tem de servir no departamento do registo.
+    if not missing_labels and history_action != "toggle_status":
+        people_labels = people_outside_department_v1(
+            session,
+            entity_id=entity_id,
+            process_setting=process_setting,
+            values=values,
+            stored_values=stored_values,
+            allowed_departments=department_scope.departments if department_scope else None,
+        )
+        if people_labels:
+            return _redirect(
+                profile_error=f"A pessoa escolhida não serve no departamento do registo: {', '.join(people_labels)}."
+            )
     # Multiplicar: os itens ficam no proprio registo (values_json), com chave = rule_key.
     for rule in _normalize_process_quantity_rules(process_setting.get("process_quantity_fields")):
         rule_key = str(rule.get("key") or "").strip().lower()

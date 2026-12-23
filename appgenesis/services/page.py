@@ -93,7 +93,12 @@ from appgenesis.domains.meu_perfil.visibility import apply_meu_perfil_subsequent
 
 
 from appgenesis.services.access_filter import record_scope_for_menu_v1
-from appgenesis.services.department_record_scope import DEPARTMENT_RECORD_SCOPE_V1, load_department_record_scope_v1
+from appgenesis.services.department_people import is_record_people_field_v1, list_department_people_options
+from appgenesis.services.department_record_scope import (
+    DEPARTMENT_RECORD_SCOPE_V1,
+    department_field_keys_v1,
+    load_department_record_scope_v1,
+)
 from appgenesis.services.process_records_service import (
     uses_entity_records_v1,
     list_process_records,
@@ -211,6 +216,14 @@ def _decorate_sidebar_list_field_options_v1(
             return options
         return [option for option in options or [] if str(option.get("value") or "").strip().casefold() in allowed]
 
+    def _record_people_options(menu_key: str) -> list[dict[str, str]]:
+        # Pessoas para um registo: so para quem ve o menu e so dos departamentos que o servidor aceita.
+        if session is None or selected_entity_id is None or menu_key not in visible_sidebar_menu_keys:
+            return []
+        return list_department_people_options(
+            session, entity_id=int(selected_entity_id), departments=(departments_by_menu or {}).get(menu_key)
+        )
+
     for sidebar_item in sidebar_menu_settings:
         if not isinstance(sidebar_item, dict):
             continue
@@ -257,6 +270,12 @@ def _decorate_sidebar_list_field_options_v1(
                     field_definition["row_fields"] = decorated_row_fields
 
                 if field_type == "list":
+                    is_record_people = is_record_people_field_v1(
+                        field_definition, sidebar_item
+                    ) and uses_entity_records_v1(menu_key, sidebar_item.get("menu_config"))
+                    if is_record_people:
+                        # O formulario filtra as pessoas pelo departamento escolhido nestes campos.
+                        field_definition["department_field_keys"] = sorted(department_field_keys_v1(sidebar_item))
                     resolved_options = resolve_field_list_options_v1(
                         active_entity_id=selected_entity_id,
                         current_menu_key=menu_key,
@@ -267,7 +286,9 @@ def _decorate_sidebar_list_field_options_v1(
                         department_options=_in_scope(department_options, menu_key),
                         own_record_values=own_record_values,
                         user_department_options=_in_scope(user_department_options, menu_key),
-                        department_member_options=department_member_options,
+                        department_member_options=(
+                            _record_people_options(menu_key) if is_record_people else department_member_options
+                        ),
                     )
                     field_definition["resolved_list_options"] = [
                         dict(option)
