@@ -387,7 +387,7 @@ def _is_sidebar_section_ajax_request_v1(request: Request) -> bool:
 def _sidebar_section_forbidden_message_v1(owner_map: dict[str, int], section_key: str) -> str:
     if section_key in owner_map:
         return "Apenas a entidade criadora pode alterar esta sessão."
-    return "Apenas Owner pode alterar sessões do sidebar."
+    return "Esta sessão é Default, criada pela entidade Owner. Só ela pode alterá-la."
 
 
 def _sidebar_section_json_error_v1(
@@ -644,14 +644,14 @@ def save_one_sidebar_section_v19(
         if not is_tenant_owner and actor_entity_number is None:
             if _is_ajax:
                 return _sidebar_section_json_error_v1(
-                    "Apenas Owner pode alterar sessões do sidebar.",
+                    "Entidade ativa não identificada. Selecione a entidade para alterar as suas sessões.",
                     status_code=status.HTTP_403_FORBIDDEN,
                     redirect_url=safe_return_url,
                 )
             return _redirect_sidebar_section_message_v19(
                 safe_return_url,
                 "error",
-                "Apenas Owner pode alterar sessões do sidebar.",
+                "Entidade ativa não identificada. Selecione a entidade para alterar as suas sessões.",
             )
 
         clean_mode = _normalize_sidebar_section_text_v19(section_mode).lower()
@@ -901,7 +901,7 @@ def move_one_sidebar_section_v25(
             return _redirect_sidebar_section_message_v19(
                 safe_return_url,
                 "error",
-                "Apenas Owner pode alterar sessões do sidebar.",
+                "Entidade ativa não identificada. Selecione a entidade para alterar as suas sessões.",
             )
 
         clean_section_key = _slugify_sidebar_section_key_v19(section_key)
@@ -1055,7 +1055,7 @@ def delete_one_sidebar_section_v1(
             return _redirect_sidebar_section_message_v19(
                 safe_return_url,
                 "error",
-                "Apenas Owner pode alterar sessões do sidebar.",
+                "Entidade ativa não identificada. Selecione a entidade para alterar as suas sessões.",
             )
 
         clean_section_key = _slugify_sidebar_section_key_v19(section_key)
@@ -1135,7 +1135,7 @@ def edit_sidebar_sections_v2(
         if not can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
             return RedirectResponse(
                 url=_build_settings_redirect_url(
-                    error_message="Apenas Owner pode alterar sessões do sidebar.",
+                    error_message="Sem permissão para alterar sessões do sidebar.",
                     redirect_menu=redirect_menu,
                     redirect_target=redirect_target,
                     settings_edit_key="administrativo",

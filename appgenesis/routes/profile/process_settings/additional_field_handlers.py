@@ -74,7 +74,7 @@ def move_sidebar_menu_additional_field_handler(
         if not can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
             return RedirectResponse(
                 url=_build_settings_redirect_url(
-                    error_message="Apenas Owner pode mover campos.",
+                    error_message="Sem permissão para mover campos.",
                     redirect_menu=redirect_menu,
                     redirect_target=redirect_target,
                     settings_edit_key=clean_menu_key,
