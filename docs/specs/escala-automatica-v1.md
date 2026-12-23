@@ -1,6 +1,6 @@
 # Escala automática (v1)
 
-**Estado:** etapa 1 (configuração na Equipa) implementada; o resto está por aprovar.
+**Estado:** etapas 1 (configuração na Equipa) e 2 (Lugares e Incompatibilidades) implementadas; o resto está por aprovar.
 **Primeiro departamento:** Diaconato.
 **Destino no repositório:** `docs/specs/escala-automatica-v1.md`.
 
@@ -48,7 +48,7 @@ Quem é saltado por um bloqueio não perde a vez.
 |---|---|---|
 | Colaborador | Quantas vezes por mês quer servir e com quem está ligado | **Meus dados** (já existe) |
 | Líder | Função, hierarquia, se pode ajudar mais e as restantes opções | **Equipa** (a função já existe) |
-| Líder | Quantas pessoas cada culto precisa e que funções se acumulam | **Lugares** e **Incompatibilidades** (novos) |
+| Líder | Quantas pessoas cada culto precisa e que funções não se acumulam | **Lugares** e **Incompatibilidades** (novos) |
 
 Lugares e Incompatibilidades são criados **logo em lista** (referência: menu Ensaio): cards de ativos e inativos, botão **+**, pesquisa, uma linha por registo que abre por baixo e rodapé Mais / Menos.
 
@@ -100,23 +100,38 @@ Lugares e Incompatibilidades são criados **logo em lista** (referência: menu E
 
 ### 4.2 Lugares da escala
 
-Os scripts dizem **quem** serve, mas não **quantas pessoas** o Diaconato precisa. O motor preenche um lugar por função e data. Na app, o líder define:
+Os scripts dizem **quem** serve, mas não **quantas pessoas** o Diaconato precisa. O motor preenche um lugar por função e data. Na app, o líder define no menu **Lugares da escala**:
 
 | Campo | Regra |
 |---|---|
-| Departamento, Função, Dia da semana | Obrigatórios. Sem linha, a função não é escalada |
-| Sala | Só nos departamentos que a usam |
-| Ocorrência no mês | Todas (padrão), 1.ª a 4.ª ou última |
-| Quantidade | 1 (padrão, como no motor) ou mais |
+| Departamento, Função | Só as funções registadas nesse departamento. Sem registo, a função não é escalada |
+| Sala | Só aparece nos departamentos que a usam, pela mesma regra da Escala |
+| Dia da semana | Os mesmos dias da Equipa |
+| Semana do mês | "Todas", ou uma das semanas usadas na Equipa |
+| Quantidade de pessoas | 1 a 10 |
 
-**Diaconato:** nenhuma quantidade está preenchida, porque não há regra nos scripts. A única indicação é a data da Ceia: 1.º domingo do mês. É a decisão 1 da secção 10.
+- Só há um registo ativo por Departamento, Função, Sala, Dia e Semana. Duas quantidades para o mesmo lugar são recusadas.
+- **Uma semana específica substitui "Todas" nessa semana**, não soma. Com 2 pessoas em "Todas" e 3 na "1.ª semana", o 1.º domingo precisa de 3.
+- **Ceia:** um registo só com "1.ª semana" ao domingo.
+- **Diaconato:** nenhuma quantidade está preenchida, porque não há regra nos scripts. É a decisão 1 da secção 10.
 
 ### 4.3 Incompatibilidades
 
-Substitui a aba `Excluse`: que funções uma pessoa não pode acumular na mesma data, dentro do departamento ou com outros.
+Substitui a aba `Excluse`, com a mesma regra do script: **só bloqueia o que está registado**. Sem registos, uma pessoa pode acumular funções na mesma data. O líder regista no menu **Incompatibilidades da escala**:
 
-- **Por defeito, nenhuma acumulação é permitida.** O líder abre exceções por par de funções.
+| Campo | Regra |
+|---|---|
+| Departamento, Função | A função a proteger |
+| Incompatível com | "Uma função deste departamento" ou "Qualquer função de outro departamento" |
+| Função incompatível | Só aparece, e é obrigatória, na primeira opção |
+
+- **Vale nos dois sentidos:** registar A com B também impede B com A.
+- **Função com ela própria:** impede a mesma pessoa em duas salas na mesma data.
+- **Diferença em relação ao script:** o `Excluse` indica a função exata do outro departamento. Aqui bloqueia-se o outro departamento inteiro, porque o líder só vê as funções dos departamentos que lidera.
 - Num par sincronizado, cada pessoa ocupa o seu lugar. A regra continua a valer para cada uma.
+- Ausências e aniversários bloqueiam sempre e não se registam aqui.
+
+**Criar os dois menus:** `python -m scripts.menu_lugares_escala_v1 --menu-escala <chave> --menu-equipa <chave> --entidade <id>`. Só grava com `--gravar`. Não toca em funções nem perfis. Os menus são configuração normal: campos, listas e regras editam-se em Definições > Menu.
 
 ### 4.4 Dados que já existem na app
 
@@ -273,7 +288,7 @@ Por funções e perfis de autorização, validados no servidor:
 | Ver rascunhos | Exibir |
 | Gerar, ajustar e publicar | Criar |
 | Anular publicação | Editar |
-| Alterar lugares e incompatibilidades | As dos respetivos menus |
+| Ver e alterar lugares e incompatibilidades | As dos respetivos menus, com a Condição Registos do departamento da função |
 
 | Configuração da pessoa | Permissão |
 |---|---|
