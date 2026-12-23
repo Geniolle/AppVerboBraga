@@ -18,6 +18,7 @@ No processo (Definições > Menu > Configuração dos campos), com um campo de d
 - O servidor recusa uma pessoa que não serve no departamento do registo.
 - Se a pessoa sair do departamento, o registo antigo mantém o nome e continua editável enquanto a pessoa e o departamento não mudarem.
 - Grava-se o nome, como nas outras listas: mudar o nome da pessoa não altera registos antigos, e duas pessoas com o mesmo nome aparecem uma só vez.
+- No menu do rascunho da escala, onde a função da linha é fixa, a lista mostra só as pessoas que têm essa função no departamento (`draft_role_field_keys`). Ver `docs/specs/escala-automatica-v1.md`.
 - Lista em checkbox: o ecrã não filtra por departamento, mas o servidor valida.
 
 ### Funções do departamento (fonte `department_roles`)

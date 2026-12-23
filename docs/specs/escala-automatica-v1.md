@@ -277,7 +277,7 @@ São dois menus de lista normais, no padrão do Ensaio, sem ecrã próprio.
 
 1. **Gerar escala:** o líder carrega no **+**, escolhe o departamento e a data de início e, se houver, escreve as datas sem culto. **Guardar calcula o rascunho**, porque é essa a opção por defeito do campo **Ao guardar**. O pedido fica com a **Situação** e o resumo: datas, lugares, vazios, quantas vezes serve cada pessoa e avisos. Só há um pedido ativo por departamento.
 2. **Rascunho da escala:** uma linha por lugar, por ordem de data. A linha abre por baixo com o motivo, os outros candidatos por ordem e quem ficou de fora e porquê.
-3. **Ajustar:** na linha só se mudam o Colaborador e **Fixar**. Trocar quem estava bloqueado é permitido, mas o motivo passa a avisar. O servidor recusa quem não tem a função e a mesma pessoa duas vezes no mesmo lugar e data.
+3. **Ajustar:** na linha só se mudam o Colaborador e **Fixar**. Trocar quem estava bloqueado é permitido, mas o motivo passa a avisar. A lista do Colaborador mostra só quem tem a função da linha, e mantém a pessoa já gravada. O servidor recusa quem não tem a função e a mesma pessoa duas vezes na mesma função e data, mesmo noutra sala. Para mudar alguém de sala, deixa-se primeiro vazia a linha onde já está.
 4. **Gerar de novo:** abrir o pedido e guardar. Mantém o que está fixado, o que foi trocado e o que se deixou vazio de propósito; o resto é calculado outra vez.
 5. **Descartar:** passar o pedido a Inativo. Os lugares ficam inativos até à geração seguinte, que os substitui.
 6. **Publicar:** abrir o pedido, escolher **Publicar na Escala** em Ao guardar e guardar. Só aqui se criam registos na Escala, e só para os lugares com pessoa e data por vir. O pedido passa ao histórico (Inativo), para se poder criar o das datas seguintes.
@@ -319,6 +319,7 @@ O líder não vê o motivo da ausência nem qual é o outro departamento.
 **Publicar** é uma só transação, com bloqueio por departamento. Volta a validar as regras, os duplicados e a vaga única. Se algo mudou, não grava nada e mostra os conflitos. Publicar duas vezes não cria registos a dobrar.
 
 - **Recusa sempre:** pessoa que saiu do departamento ou perdeu a função, lugar já preenchido ou que deixou de ser preciso, duplicado, vaga ocupada e campo obrigatório da Escala por preencher.
+- **Recusa sempre, mesmo com Fixar ou já avisado:** a mesma pessoa duas vezes na mesma função e data.
 - **Recusa, salvo com Fixar:** ausência, aniversário, função que não se acumula, mesma data ou descanso de 7 dias que surgiram depois do rascunho. O que o líder já viu como aviso não volta a parar.
 - **Texto obrigatório da Escala** (hoje, o Período): recebe o nome do mês da data. `configurar` liga-o, e os nomes ficam na configuração.
 - **Código:** `appgenesis/services/auto_scale/publish.py`.

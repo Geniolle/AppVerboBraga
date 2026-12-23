@@ -1175,3 +1175,11 @@ Só configuração em produção, sem código nem deploy.
 - **Comportamento:** função por marcar não se acumula. Antes, sem registos, tudo se acumulava.
 - **Scripts:** `menu_lugares_escala_v1 --acumular` cria o campo; `escala_automatica_v1 configurar` liga-o e deixa de pedir `--menu-incompatibilidades`. Este comando passa também a ler menus partilhados por outra entidade (ex.: Ausências), que o faziam parar.
 - **Por fazer em produção, com backup e autorização:** criar o campo, marcar as funções, correr `configurar` e retirar o menu Incompatibilidades com os seus perfis.
+
+## 2026-12-23 — Rascunho da escala: pessoa repetida e lista do Colaborador
+
+- **Porquê:** num teste em produção, o rascunho aceitou a mesma pessoa em duas salas, na mesma função e data. A lista do Colaborador mostrava o departamento inteiro.
+- **Código:** `_check_person` deixa de olhar à sala; `publish.py` recusa a repetição mesmo com Fixar ou já avisada; `draft_role_field_keys` diz ao formulário que campo tem a função da linha.
+- **Sem migration nem configuração nova.** Os outros menus não mudam.
+- **Testes:** `tests/test_auto_scale_drafts_v1.py`, `tests/test_pessoas_do_departamento_v1.py`. **Adam:** sem alteração.
+- **Por fazer:** staging, deploy e validação com um líder.
