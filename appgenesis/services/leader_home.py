@@ -13,13 +13,10 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
-from appgenesis.models import EntityMember, User
-from appgenesis.models.department import Department
-from appgenesis.models.entity_scoped import EntityDepartmentMembership
+from appgenesis.models import User
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services import agenda_weekly_summary as agenda
-from appgenesis.services.contactos_view import STATE_STORAGE_KEY
-from appgenesis.services.department_memberships import led_department_ids
+from appgenesis.services.equipa_view import load_led_memberships
 from appgenesis.services.expiry_records import _menu_configs_v1
 from appgenesis.services.pending_records import (
     PENDING_RULE_KEY,
@@ -28,7 +25,6 @@ from appgenesis.services.pending_records import (
     normalize_pending_rule_v1,
 )
 from appgenesis.services.process_records_service import list_process_records
-from appgenesis.services.support_account import is_support_account_email
 
 ABSENCE_MENU_KEY = "ausencias"
 AHEAD_DAYS = 14
@@ -81,46 +77,11 @@ def load_leader_team_v1(session: Any, *, entity_id: int | None, user_id: int | N
     Uma pessoa em dois departamentos conta uma vez. Ficam de fora o próprio líder, a conta de
     suporte, pessoas eliminadas ou inativas em Contactos e vínculos ou departamentos inativos.
     """
-    if entity_id is None or user_id is None:
-        return None
-    actor_id = session.scalar(
-        select(EntityMember.id)
-        .join(User, User.member_id == EntityMember.legacy_member_id)
-        .where(User.id == int(user_id), EntityMember.entity_id == int(entity_id))
-        .limit(1)
-    )
-    led = led_department_ids(session, entity_id=entity_id, entity_member_id=actor_id)
-    if not led:
-        return None
-    departments = dict(
-        session.execute(
-            select(Department.id, Department.name).where(
-                Department.entity_id == int(entity_id),
-                Department.id.in_(led),
-                Department.is_active.is_(True),
-            )
-        ).all()
-    )
+    _, departments, rows = load_led_memberships(session, entity_id=entity_id, user_id=user_id)
     if not departments:
         return None
-    link = EntityDepartmentMembership
-    rows = session.execute(
-        select(link.department_id, link.availability, EntityMember)
-        .join(EntityMember, (EntityMember.entity_id == link.entity_id) & (EntityMember.id == link.entity_member_id))
-        .where(
-            link.entity_id == int(entity_id),
-            link.department_id.in_(departments),
-            link.is_active.is_(True),
-            link.entity_member_id != actor_id,
-            EntityMember.deleted_at.is_(None),
-        )
-        .order_by(EntityMember.full_name, EntityMember.id)
-    ).all()
     people: dict[int, dict[str, Any]] = {}
-    for department_id, availability, member in rows:
-        fields = member.profile_custom_fields or {}
-        if is_support_account_email(member.email) or str(fields.get(STATE_STORAGE_KEY) or "") == "inativo":
-            continue
+    for membership, member in rows:
         person = people.setdefault(
             int(member.id),
             {
@@ -130,8 +91,8 @@ def load_leader_team_v1(session: Any, *, entity_id: int | None, user_id: int | N
                 "missing_availability": False,
             },
         )
-        person["departments"].add(str(departments[department_id]))
-        if not str(availability or "").strip():
+        person["departments"].add(str(departments[int(membership.department_id)]))
+        if not str(membership.availability or "").strip():
             person["missing_availability"] = True
     user_ids = {
         int(member_id): int(found_user_id)
