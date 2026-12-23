@@ -86,6 +86,8 @@ ABILITIES = (("process.guide", "explicar como se usa um menu"), ("team.list", "m
              ("menu.check_visibility", "ver porque não consegue fazer algo"))
 # Semelhança e vantagem mínimas para responder logo a uma consulta, sem perguntar "Quis dizer…?".
 SURE_SCORE, SURE_MARGIN = 0.93, 0.02
+# Palavras de uma contagem da entidade toda, que não indicam outro assunto.
+WHOLE_ENTITY = frozenset({"temos", "ha", "existem", "todo", "total", "igreja", "entidade"})
 
 
 def _ask_choice(ctx, capability, params, field, options):
@@ -125,9 +127,12 @@ def _compare(session, ctx, message, available):
     """[(capacidade, semelhança)] da IA, só entre as capacidades que o utilizador já pode usar."""
     if not similarity.ready() or not message.strip():
         return []
-    by_key = {item["key"]: item for item in available}
-    fields = {field for key in by_key for field in (*REGISTRY[key].inputs, *REGISTRY[key].optional)}
-    return similarity.rank(names.mask(session, ctx, message, fields), set(by_key))
+    keys = {item["key"] for item in available}
+    return similarity.rank(names.mask(session, ctx, message, _fields(available)), keys)
+
+
+def _fields(available):
+    return {field for item in available for field in (*REGISTRY[item["key"]].inputs, *REGISTRY[item["key"]].optional)}
 
 
 def _sure(session, ctx, message, ranked, recent):
@@ -156,8 +161,9 @@ def _outside(session, ctx):
 
 
 def _talk(session, ctx, kind, current):
-    """Resposta a uma frase de conversa. Um pedido a meio é abandonado e a pessoa fica a saber."""
-    left = f" O pedido «{REGISTRY[current.capability].label}» ficou por terminar e nada foi gravado." if current else ""
+    """Resposta a uma frase de conversa. Uma alteração a meio é abandonada e a pessoa fica a saber."""
+    left = (f" O pedido «{REGISTRY[current.capability].label}» ficou por terminar e nada foi gravado."
+            if current and REGISTRY[current.capability].writes else "")
     text_value = {
         "cumprimento": f"Olá! Em que posso ajudar? {_abilities(session, ctx)}",
         "obrigado": "De nada!",
@@ -215,6 +221,9 @@ def _follow_up(session, ctx, message, recent):
         if key and permitted(session, ctx, REGISTRY[key]):
             return key, {field: recent.params[field] for field in REGISTRY[key].inputs}, None
         return None
+    if understanding.asks_how_many(message) and permitted(session, ctx, REGISTRY["collaborator.count"]):
+        if recent.params.get("department") or recent.capability == "team.list":
+            return "collaborator.count", {k: v for k, v in recent.params.items() if k == "department"}, None
     capability = REGISTRY[recent.capability]
     if capability.writes or not permitted(session, ctx, capability) or not (
             understanding.continues(message) or len(message.split()) <= 3):
@@ -225,6 +234,67 @@ def _follow_up(session, ctx, message, recent):
         known = {name: value for name, value in {**recent.params, **found}.items() if name != field}
         return None, known, _ask_choice(ctx, capability, known, field, options)
     return (capability.key, {**recent.params, **found}, None) if found else None
+
+
+def _corrected(session, ctx, message):
+    """Frase sem erros de escrita, se passar a ser uma consulta clara. Nunca adivinha uma alteração."""
+    fixed = understanding.spelled(message, names.visible_words(session, ctx, _fields(describe(session, ctx))))
+    chosen = interpret(fixed)[0] if fixed != message else None
+    return fixed if chosen and not chosen.writes and permitted(session, ctx, chosen) else None
+
+
+def _query(session, ctx, message, recent=None):
+    """(capacidade, parâmetros) de uma consulta completa, ou None. Não pergunta nada nem guarda estado."""
+    if recent and (understanding.asks_how_many(message) or understanding.asks_who_they_are(message)):
+        follow = _follow_up(session, ctx, message, recent)
+        return follow[:2] if follow and follow[0] and follow[2] is None else None
+    chosen, options = interpret(message)
+    if not options:
+        message = _corrected(session, ctx, message) or message
+        chosen, options = interpret(message)
+    if chosen is None:
+        ranked = [] if options else _compare(session, ctx, message, describe(session, ctx))
+        return _sure(session, ctx, message, ranked, recent) if ranked and ranked[0][0] != similarity.OUTSIDE else None
+    if chosen.writes or not permitted(session, ctx, chosen):
+        return None
+    chosen = _explained_process(session, ctx, chosen, message)
+    params, choices = names.fill(session, ctx, chosen, message, _inherited(session, ctx, chosen, message, {}, recent))
+    if choices or any(not params.get(field) for field in chosen.inputs):
+        return None
+    if not params and chosen.optional and _other_subject(message):
+        return None
+    return chosen.key, params
+
+
+def _same_about(session, ctx, key, params, message):
+    """"… e o Reporte Infantil?": a mesma consulta com outro nome, ou None."""
+    if len(message.split()) > understanding.MAX_FOLLOW_UP_WORDS or interpret(message)[1]:
+        return None
+    found, choices = names.fill(session, ctx, REGISTRY[key], message, {})
+    return (key, {**params, **found}) if found and not choices else None
+
+
+def _other_subject(message):
+    """Há palavras que o Adam não conhece. "Quantos temos ao todo?" não conta: fala da própria entidade."""
+    return not names.only_refers_back(" ".join(word for word in normalize(message).split() if word not in WHOLE_ENTITY))
+
+
+def _two_queries(session, ctx, message):
+    """As duas consultas de "Quem é o líder das Crianças e quantos são?", ou None. Só com as duas claras e completas."""
+    parts = understanding.two_parts(message)
+    if not parts or understanding.small_talk(message) or understanding.without_refusals(message) is not None or (
+            understanding.asks_about_effect(message)
+            or names.has_joined_name(session, ctx, message, _fields(describe(session, ctx)))):
+        return None
+    for before, after in parts:
+        first = _query(session, ctx, before)
+        if first is None:
+            continue
+        second = _same_about(session, ctx, *first, after) or _query(
+            session, ctx, f"e {after}", dialogue.DialogueState(*first))
+        if second and second != first:
+            return first, second
+    return None
 
 
 def _understand(session, ctx, message, params, current, recent=None):
@@ -246,7 +316,13 @@ def _understand(session, ctx, message, params, current, recent=None):
     if kind:
         return stop(_talk(session, ctx, kind, current))
     chosen, options = interpret(message)
-    rest = understanding.without_refusals(message)
+    rest, notice = understanding.without_refusals(message), ""
+    if not options and rest is None and (current is None or understanding.is_question(message)):
+        fixed = _corrected(session, ctx, message)
+        if fixed:
+            message = text_value = fixed
+            chosen, options = interpret(message)
+            notice = f"Percebi «{chosen.label}». "
     if rest is not None:
         if rest and interpret(rest)[0]:
             message = text_value = rest
@@ -265,11 +341,11 @@ def _understand(session, ctx, message, params, current, recent=None):
             chosen = _explained_process(session, ctx, chosen, message)
             params = _inherited(session, ctx, chosen, message, params, recent)
             params, response = _with_names(session, ctx, chosen, message, params)
-            if not response and chosen.key == GUIDE_KEY and not params.get("menu") and not names.only_refers_back(message):
-                # "Como posso fazer um bolo?": nenhum menu na frase e um assunto que não é do Adam.
+            if not response and not params and chosen.key in {GUIDE_KEY, "collaborator.count"} and _other_subject(message):
+                # "Como posso fazer um bolo?", "Quantas pessoas foram ao culto?": nenhum nome conhecido e um assunto que não é do Adam.
                 if similarity.is_outside(_compare(session, ctx, message, describe(session, ctx))):
                     response = _outside(session, ctx)
-            return (None, params, response, "") if response else (chosen.key, params, None, "")
+            return (None, params, response, "") if response else (chosen.key, params, None, notice)
         return stop(result("Sem autorização para esta ação.", state="SEM_PERMISSAO"))
     if not options and current and text_value and len(text_value) <= MAX_PARAM_LENGTH:
         field, capability = current.missing[0], REGISTRY[current.capability]
@@ -312,6 +388,13 @@ def converse(session, ctx, message, capability_key, params, suggested=False):
         raise HTTPException(403, "Adam indisponível.")
     current, notice = dialogue.get(ctx.entity_id, ctx.user_id), ""
     if capability_key is None:
+        both = None if current else _two_queries(session, ctx, message)
+        if both:
+            response = converse(session, ctx, "", *both[0])
+            if not response.get("option_field"):
+                # Cada resposta é uma consulta normal, com as mesmas verificações e o mesmo registo.
+                response["more"] = [converse(session, ctx, "", *both[1])]
+            return response
         recent = dialogue.recall(ctx.entity_id, ctx.user_id)
         capability_key, params, answer, notice = _understand(session, ctx, message, params, current, recent)
         if answer is not None:

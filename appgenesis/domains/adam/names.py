@@ -129,6 +129,19 @@ def _misspelt(words, options):
         for token in normalize(name).split() for word in unknown)]
 
 
+def visible_words(session, ctx, fields):
+    """Palavras dos nomes que o utilizador pode ver: um nome nunca é um erro de escrita."""
+    return {word for field in KINDS if field in fields for _, _, name in _options(session, ctx, field, False)
+            for word in normalize(name).split()}
+
+
+def has_joined_name(session, ctx, message, fields):
+    """Um nome visível com "e" ("Louvor e Adoração") está na frase: não separa duas perguntas."""
+    text = f" {normalize(message)} "
+    return any(" e " in normalize(name) and f" {normalize(name)} " in text
+               for field in KINDS if field in fields for _, _, name in _options(session, ctx, field, False))
+
+
 def only_refers_back(message):
     """A frase não tem palavras desconhecidas: "Que permissões tem?" sim, "O Xavier vê a Agenda?" não."""
     return all(word in _REFERRING or _canonical(word) in _REFERRING for word in normalize(message).split())
