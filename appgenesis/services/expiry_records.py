@@ -15,6 +15,11 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 
 from appgenesis.models import SidebarMenuSetting
+from appgenesis.services.process_settings.normalizers import (
+    active_owner_entity_id_v1,
+    menu_request_entity_id_v1,
+    menu_row_entity_id_v1,
+)
 
 EXPIRY_FIELD_KEY = "expiry_date_field"
 
@@ -77,6 +82,11 @@ def _date_field_keys_v1(config: dict[str, Any]) -> set[str]:
 def update_sidebar_menu_expiry_field_v1(session: Any, menu_key: str, raw_field: Any) -> tuple[bool, str]:
     """Grava ou remove (campo vazio) a regra de registos vencidos em todas as linhas do menu."""
     rows = _menu_configs_v1(session, menu_key)
+    entity_id = menu_request_entity_id_v1()
+    if entity_id is not None and active_owner_entity_id_v1(session) not in (None, entity_id):
+        # So a Owner grava em todas as linhas; a entidade grava na do menu que criou.
+        row_entity_id = menu_row_entity_id_v1(session, menu_key, local_fields=False)
+        rows = [(row, config) for row, config in rows if row.entity_id == row_entity_id]
     if not rows:
         return False, "Menu não encontrado."
     field_key = str(raw_field or "").strip().lower()
