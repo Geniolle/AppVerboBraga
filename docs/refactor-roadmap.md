@@ -1055,7 +1055,7 @@ Só configuração, sem código.
 - **Conversa:** "obrigado" depois de uma consulta já não diz que o pedido ficou por terminar. O aviso mantém-se nas alterações.
 - **Medição**, com o modelo real e numa entidade fictícia: 35 conversas de controlo escritas antes da correção, de 19 para 33 certas e de 4 para 0 erradas. Duas correções foram feitas depois de ver o primeiro resultado do controlo (31 certas). Nas provas da A4: 65 de 78 e 52 de 60, sem respostas erradas.
 - Permissões inalteradas: continuam a vir das funções. Sem migration nem alteração de configuração.
-- **Por fazer:** deploy em produção e validação.
+- **Deploy e validação:** ver o registo de deploy da A5, mais abaixo.
 
 ## 2026-12-23 — Deploy: cargos do departamento por pessoa em Contactos
 
@@ -1071,3 +1071,17 @@ Só configuração, sem código.
 - **Por validar:** os ecrãs de Contactos e Meus dados com sessão iniciada, em staging e em produção.
 - **Pendente:** a funcionalidade ainda não aparece. Falta registar os cargos em Definições > Departamentos e criar em Contactos o campo com a fonte "Cargos do departamento".
 - Sem alteração de configuração em produção.
+
+## 2026-12-23 — Deploy: Adam A5
+
+- **Deploy do `941c0ea1`** (#1019), ativo desde as 06:48 UTC. Backup `~/backups/appgenesis-prod-pre-941c0ea1-20261223-064440.sql.gz` (gzip e 40 tabelas confirmados, sem restauro de teste). Reversão: `app-web:rollback-b4a4b66d-20261223-064850`.
+- **Sem staging:** a A5 não passou por staging antes da produção, por decisão do utilizador.
+- **Medição no servidor**, ação certa entre três sugestões: administrador 54 de 72 e líder 20 de 22, igual à versão anterior. Mediana de 10 a 11 ms e cerca de 518 MB.
+- **Verificação:** contentor `healthy`, `/health`, `/login` e página inicial a 200, 0 erros nos logs, também depois das perguntas.
+- **Validação do Adam como líder em produção**, só consultas:
+  - "Quem é o líder das Crianças e quantas pessoas tem?" e "Como funciona a Agenda e o Reporte Infantil?": responde às duas partes.
+  - "quem é o lidr das crianças": diz o que percebeu e responde.
+  - "Como posso fazer um bolo?": diz que ainda não sabe fazer.
+  - "obrigado" depois de uma consulta: só "De nada!".
+  - "Como faço para lançar um reporte?" e "Como funciona o Reporte Financeiro?" (sem acesso): como antes.
+- Sem migration nem alteração de configuração.
