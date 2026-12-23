@@ -59,7 +59,7 @@ from appgenesis.services.access_filter import (
 from appgenesis.services.process_record_actions import Reason, record_action_reasons_v1
 from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
 from appgenesis.services.contactos_view import is_contactos_view
-from appgenesis.services.equipa_view import can_edit_positions, is_equipa_view, team_rule, update_team_member
+from appgenesis.services.equipa_view import editable_fields, is_equipa_view, team_rule, update_team_member
 from appgenesis.services.auth import is_admin_user
 from appgenesis.services.user_system import normalize_user_system_type_v1
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
@@ -368,7 +368,7 @@ def _save_equipa_v1(
     entity_id: int,
     user_id: int,
 ) -> RedirectResponse:
-    """Equipa: só se altera a função no departamento, e só dos liderados de quem grava."""
+    """Equipa: só se altera a função no departamento e a escala, e só da equipa de quem grava."""
 
     def _redirect(**params: Any) -> RedirectResponse:
         return RedirectResponse(
@@ -377,18 +377,20 @@ def _save_equipa_v1(
         )
 
     if history_action != "update":
-        return _redirect(profile_error="Aqui só se altera a função no departamento.")
+        return _redirect(profile_error="Aqui só se alteram a função no departamento e a escala.")
     rules, fields = process_setting.get("process_quantity_fields"), process_setting.get("process_additional_fields")
     levels = object_field_levels_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
-    if not can_edit_positions(rules, fields, levels):
+    editable = editable_fields(rules, fields, levels)
+    if not editable:
         return _redirect(profile_error="Sem permissão para alterar a função no departamento.")
     payload = submitted_form.get("process_quantity_payload__" + team_rule(rules, fields)["key"])
     try:
         found = update_team_member(
-            session, entity_id=entity_id, viewer_user_id=user_id, record_id=record_id, payload=payload
+            session, entity_id=entity_id, viewer_user_id=user_id, record_id=record_id, payload=payload,
+            editable=editable,
         )
     except PermissionError:
-        return _redirect(profile_error="Só o líder do departamento pode alterar esta função.")
+        return _redirect(profile_error="Só o líder do departamento pode alterar estes dados.")
     except ValueError as exc:
         return _redirect(profile_error=str(exc))
     if not found:

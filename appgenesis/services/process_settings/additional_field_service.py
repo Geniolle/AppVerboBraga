@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.services.department_memberships import (
     READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS,
+    normalize_scale_rule_options,
     split_department_rule_keys,
 )
 from appgenesis.services.process_settings.role_choices import ROLE_EDIT_ERROR, preserve_role_choices
@@ -1131,6 +1132,13 @@ def _sync_multiply_group_rule_v1(
             ),
             [],
         )
+    previous_rule = next(
+        (
+            rule for rule in (menu_config.get("process_quantity_fields") or [])
+            if isinstance(rule, dict) and str(rule.get("key") or "") == rule_key
+        ),
+        {},
+    )
     rules = [
         rule for rule in (menu_config.get("process_quantity_fields") or [])
         if isinstance(rule, dict) and str(rule.get("key") or "") != rule_key
@@ -1156,6 +1164,8 @@ def _sync_multiply_group_rule_v1(
                     else (clean_fields if read_only_source else [])
                 ),
                 "unique_fields": [key for key in clean_fields if key in set(unique_fields)],
+                # Opcoes da escala (Equipa): o editor nao as envia, por isso mantem-se as gravadas.
+                **normalize_scale_rule_options(previous_rule, clean_fields),
             }
         )
     menu_config["process_quantity_fields"] = rules

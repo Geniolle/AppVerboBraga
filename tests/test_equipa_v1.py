@@ -15,10 +15,13 @@ from sqlalchemy.orm import sessionmaker
 
 from appgenesis.models import SidebarMenuSetting, User
 from appgenesis.models.department import Department
-from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember
+from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember, EntitySequence
 from appgenesis.routes.profile.handlers import process_data
 from appgenesis.services import equipa_view as ev
 from appgenesis.services import process_records_service as records
+from appgenesis.services.department_memberships import replace_member_departments
+from appgenesis.services.process_settings.additional_field_service import _sync_multiply_group_rule_v1
+from appgenesis.services.process_settings.quantity_field_service import normalize_menu_process_quantity_fields
 
 # scripts/ nao esta no caminho do pytest: carrega-se pelo ficheiro.
 _spec = importlib.util.spec_from_file_location(
@@ -26,7 +29,7 @@ _spec = importlib.util.spec_from_file_location(
 )
 _script = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_script)
-team_config, without_positions = _script.team_config, _script.without_positions
+team_config, without_positions, with_scale = _script.team_config, _script.without_positions, _script.with_scale
 
 DEPT, ROLE, FUNCS = "custom_departamento", "custom_funcao", "custom_funcao_no_departamento"
 RULE_KEY = "departamento_cargo"
@@ -46,7 +49,7 @@ COLABORADOR = {
     "visible_fields": ["custom_nome", DEPT, ROLE, FUNCS],
     "process_visible_field_rows": [{"field_key": key, "header_key": "custom_membresia_bp"} for key in (DEPT, FUNCS)],
     "process_quantity_fields": [{
-        "key": RULE_KEY, "mode": "multiply", "max_items": 10, "header_key": "custom_membresia_bp",
+        "key": RULE_KEY, "label": "Departamento", "mode": "multiply", "max_items": 10, "header_key": "custom_membresia_bp",
         "unique_fields": [DEPT, ROLE], "read_only_fields": ["custom_disponibilidade_mensal"],
         "repeated_field_keys": [DEPT, ROLE, "custom_disponibilidade_mensal", FUNCS],
     }],
@@ -67,7 +70,7 @@ def _roles(*names):
 @pytest.fixture()
 def db(monkeypatch):
     engine = create_engine("sqlite+pysqlite:///:memory:")
-    for model in (User, Department, EntityMember, EntityDepartmentMembership, SidebarMenuSetting):
+    for model in (User, Department, EntityMember, EntityDepartmentMembership, EntitySequence, SidebarMenuSetting):
         model.__table__.create(engine)
     monkeypatch.setattr("appgenesis.menu_settings._active_owner_entity_id", lambda session: None)
     sessoes = {"process_quantity_fields": [{
@@ -284,3 +287,162 @@ def test_retirar_do_colaborador_mantem_departamento_e_cargo():
     assert FUNCS not in json.dumps(after)
     assert after["process_quantity_fields"][0]["repeated_field_keys"] == [DEPT, ROLE, "custom_disponibilidade_mensal"]
     assert FUNCS in json.dumps(COLABORADOR)
+
+
+# ###################################################################################
+# (5) CONFIGURAÇÃO DA ESCALA
+# ###################################################################################
+AVAIL = "custom_disponibilidade_mensal"
+PRIO, EXTRA, DAY, WEEK, MONTHLY, CEIA = (key for _, key, *_ in _script.SCALE_FIELDS)
+SCALE_CONFIG = with_scale(CONFIG, without_positions(COLABORADOR), ["Domingo", "Quarta-feira"])
+
+
+@pytest.fixture()
+def scale_db(db):
+    menu = db.query(SidebarMenuSetting).filter_by(menu_key="equipa").one()
+    menu.menu_config = json.dumps(SCALE_CONFIG)
+    db.get(EntityDepartmentMembership, (1, 201)).availability = "2 vezes ao mês"
+    db.flush()
+    return db
+
+
+def _scale(db, person_id, department):
+    return db.get(EntityDepartmentMembership, (1, person_id * 100 + department)).scale_settings
+
+
+def _save_scale(db, values, *, user_id=LIDER, record_id="p2", department="Crianças", role="Colaborador", **kwargs):
+    payload = json.dumps([{DEPT: department, ROLE: role, **values}])
+    return ev.update_team_member(
+        db, entity_id=1, viewer_user_id=user_id, record_id=record_id, payload=payload, **kwargs
+    )
+
+
+def test_escala_grava_mostra_e_vazio_retira(scale_db):
+    values = {PRIO: "2", EXTRA: "1", DAY: "Domingo", WEEK: "", MONTHLY: "1", CEIA: "0"}
+    assert _save_scale(scale_db, values)
+    assert _scale(scale_db, 2, 1) == {"priority": 2, "extra": 1, "weekday": "Domingo", "every_month": True}
+    assert _positions(scale_db, 2, 1) == ["Professor(a)"]
+    assert _scale(scale_db, 2, 2) is None and _scale(scale_db, 2, 3) is None
+    ana = ev.get_team_member(scale_db, entity_id=1, viewer_user_id=LIDER, record_id="p2")
+    row = json.loads(ana["values"][RULE_KEY])[0]
+    assert (row[AVAIL], row[PRIO], row[EXTRA], row[MONTHLY], row[CEIA], row[WEEK]) == (
+        "2 vezes ao mês", "2", "1", "1", "", "")
+    assert _save_scale(scale_db, {PRIO: ""})
+    assert _scale(scale_db, 2, 1) == {"extra": 1, "weekday": "Domingo", "every_month": True}
+    assert _save_scale(scale_db, {EXTRA: "", DAY: "", MONTHLY: "0"})
+    assert _scale(scale_db, 2, 1) is None
+
+
+def test_escala_recusa_valores_invalidos_sem_gravar_nada(scale_db):
+    for values in ({PRIO: "-1"}, {PRIO: "1.5"}, {EXTRA: "100"}, {EXTRA: "muito"}, {DAY: "Sexta"}, {WEEK: "9.ª semana"}):
+        with pytest.raises(ValueError):
+            _save_scale(scale_db, {**values, FUNCS: "Monitor(a)"})
+    assert _scale(scale_db, 2, 1) is None and _positions(scale_db, 2, 1) == ["Professor(a)"]
+
+
+def test_lider_nao_altera_a_disponibilidade_nem_outros_departamentos(scale_db):
+    assert _save_scale(scale_db, {AVAIL: "4 vezes ao mês", PRIO: "1"})
+    assert scale_db.get(EntityDepartmentMembership, (1, 201)).availability == "2 vezes ao mês"
+    with pytest.raises(PermissionError):
+        _save_scale(scale_db, {PRIO: "1"}, department="Diaconato")
+    assert not _save_scale(scale_db, {PRIO: "1"}, record_id="p4", department="Diaconato")
+    assert not _save_scale(scale_db, {PRIO: "1"}, user_id=ADMIN)
+    assert _scale(scale_db, 2, 3) is None and _scale(scale_db, 4, 3) is None
+
+
+def test_lider_aparece_para_se_configurar_e_nao_muda_o_cargo(scale_db):
+    assert _names(scale_db, LIDER) == ["Ana", "Bruno", "Lia Líder"]
+    assert _save_scale(scale_db, {PRIO: "3", FUNCS: "Monitor(a)"}, record_id="p1", role="Líder")
+    mine = scale_db.get(EntityDepartmentMembership, (1, 101))
+    assert (mine.role_name, mine.positions, mine.scale_settings) == ("Líder", ["Monitor(a)"], {"priority": 3})
+
+
+def test_dois_cargos_no_departamento_ficam_com_a_mesma_configuracao(scale_db):
+    scale_db.add(EntityDepartmentMembership(
+        entity_id=1, id=299, entity_member_id=2, department_id=1, role_name="Coordenador", is_active=True))
+    scale_db.flush()
+    payload = json.dumps([{DEPT: "Crianças", ROLE: "Colaborador", PRIO: "5"}, {DEPT: "Crianças", ROLE: "Coordenador", PRIO: ""}])
+    assert ev.update_team_member(scale_db, entity_id=1, viewer_user_id=LIDER, record_id="p2", payload=payload)
+    assert _scale(scale_db, 2, 1) == {"priority": 5}
+    assert scale_db.get(EntityDepartmentMembership, (1, 299)).scale_settings == {"priority": 5}
+
+
+def test_perfil_decide_cada_campo_da_escala(scale_db):
+    rules = normalize_menu_process_quantity_fields(SCALE_CONFIG["process_quantity_fields"])
+    fields = SCALE_CONFIG["additional_fields"]
+    assert ev.editable_fields(rules, fields, None) == {FUNCS, PRIO, EXTRA, DAY, WEEK, MONTHLY, CEIA}
+    only = ev.editable_fields(rules, fields, {PRIO: True, EXTRA: False, AVAIL: True})
+    assert only == {PRIO}
+    assert _save_scale(scale_db, {PRIO: "1", EXTRA: "9", FUNCS: "Monitor(a)"}, editable=only)
+    assert _scale(scale_db, 2, 1) == {"priority": 1} and _positions(scale_db, 2, 1) == ["Professor(a)"]
+
+
+def test_formulario_tranca_a_disponibilidade_e_retira_campos_escondidos():
+    def setting(hidden=()):
+        shown = [field for field in SCALE_CONFIG["additional_fields"] if field["key"] not in hidden]
+        return {"key": "equipa", "process_additional_fields": shown,
+                "_objeto_full": {"process_additional_fields": SCALE_CONFIG["additional_fields"]},
+                "process_quantity_fields": normalize_menu_process_quantity_fields(SCALE_CONFIG["process_quantity_fields"])}
+
+    row = setting()
+    ev.mark_equipa_readonly_fields(row)
+    rule = row["process_quantity_fields"][0]
+    assert rule["read_only_fields"] == [DEPT, ROLE, AVAIL]
+    assert rule["repeated_field_keys"] == [DEPT, ROLE, AVAIL, FUNCS, PRIO, EXTRA, DAY, WEEK, MONTHLY, CEIA]
+    assert rule["row_group_key"] == _script.SCALE_GROUP
+    row = setting(hidden=(PRIO, AVAIL))
+    ev.mark_equipa_readonly_fields(row, {FUNCS: True, EXTRA: True})
+    rule = row["process_quantity_fields"][0]
+    assert not {PRIO, AVAIL} & {*rule["repeated_field_keys"], *rule["read_only_fields"]}
+    assert {DAY, WEEK, MONTHLY, CEIA} <= set(rule["read_only_fields"]) and EXTRA not in rule["read_only_fields"]
+
+
+def test_gravar_a_configuracao_dos_campos_mantem_as_opcoes_da_escala():
+    config = json.loads(json.dumps(SCALE_CONFIG))
+    keys = [key for key in config["process_quantity_fields"][0]["repeated_field_keys"] if key != WEEK]
+    _sync_multiply_group_rule_v1(config, DEPT, "Departamento", keys, True, "custom_equipa", read_only_fields=[DEPT, ROLE])
+    rule = config["process_quantity_fields"][0]
+    assert rule["row_group_key"] == _script.SCALE_GROUP
+    assert rule["scale_fields"] == {
+        "priority": PRIO, "extra": EXTRA, "weekday": DAY, "every_month": MONTHLY, "communion": CEIA}
+    plain = normalize_menu_process_quantity_fields(CONFIG["process_quantity_fields"])[0]
+    assert not {"scale_fields", "row_group_key"} & set(plain)
+    with pytest.raises(SystemExit):
+        with_scale(SCALE_CONFIG, COLABORADOR, ["Domingo"])
+
+
+# ###################################################################################
+# (6) MUDAR O CARGO NÃO PERDE OS DADOS DA PESSOA
+# ###################################################################################
+def _replace(db, *pairs, person_id=2, **kwargs):
+    replace_member_departments(
+        db, entity_id=1, entity_member_id=person_id, pairs=pairs, actor_entity_member_id=None, can_manage_all=True, **kwargs)
+    return {
+        (row.department_id, row.role_name): row
+        for row in db.query(EntityDepartmentMembership).filter_by(entity_id=1, entity_member_id=person_id, is_active=True)
+    }
+
+
+def _data(row):
+    return row.availability, row.scale_link_entity_member_id, row.positions, row.scale_settings
+
+
+def test_mudar_o_cargo_mantem_disponibilidade_ligacao_funcao_e_escala(scale_db):
+    row = scale_db.get(EntityDepartmentMembership, (1, 201))
+    row.scale_link_entity_member_id, row.scale_settings = 3, {"priority": 4}
+    before = _data(row)
+    others = [("Louvor", "Colaborador"), ("Diaconato", "Colaborador")]
+    active = _replace(scale_db, ("Crianças", "Coordenador"), *others)
+    assert (1, "Colaborador") not in active and _data(active[(1, "Coordenador")]) == before
+    # Voltar ao cargo antigo traz os dados atuais, não os da linha antiga.
+    active[(1, "Coordenador")].scale_settings = {"priority": 9}
+    active = _replace(scale_db, ("Crianças", "Colaborador"), *others)
+    assert _data(active[(1, "Colaborador")]) == (*before[:3], {"priority": 9})
+
+
+def test_sair_do_departamento_limpa_e_outro_departamento_nao_herda(scale_db):
+    scale_db.get(EntityDepartmentMembership, (1, 201)).scale_settings = {"priority": 4}
+    active = _replace(scale_db, ("Louvor", "Colaborador"), ("Louvor", "Coordenador"), ("Diaconato", "Colaborador"))
+    assert _data(active[(2, "Coordenador")]) == (None, None, None, None)
+    active = _replace(scale_db, ("Crianças", "Colaborador"), mode="add")
+    assert active[(1, "Colaborador")].positions is None and active[(1, "Colaborador")].scale_settings is None

@@ -573,6 +573,8 @@ function normalizeProcessQuantityRules(rawRules) {
         unique,
         // Somente leitura (ex.: departamentos de Contactos): so se mostra, nunca se edita nem se grava.
         readOnlySource: String(rawRule.read_only_source || "").trim().toLowerCase(),
+        // Grupo cujos campos se recolhem dentro de cada linha (ex.: opcoes da escala na Equipa).
+        rowGroupKey: normalizeMenuKey(rawRule.row_group_key),
         // Campos do grupo marcados "Só leitura" (por campo); nos restantes a pessoa edita.
         readOnlyFields: (Array.isArray(rawRule.read_only_fields) ? rawRule.read_only_fields : [])
           .map((key) => String(key || "").trim().toLowerCase())

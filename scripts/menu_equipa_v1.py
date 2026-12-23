@@ -2,6 +2,7 @@
 
   python -m scripts.menu_equipa_v1 criar --entidade 1 [--gravar]
   python -m scripts.menu_equipa_v1 retirar-do-colaborador --entidade 1 [--gravar]
+  python -m scripts.menu_equipa_v1 escala --entidade 1 --dias "Domingo,Quarta-feira" [--gravar]
 
 --entidade é o id interno. Os campos são cópias dos de Colaborador (menu membresia). Não toca em funções
 nem perfis: o acesso ao menu dá-se em Administrativo > Perfil de autorização.
@@ -117,6 +118,74 @@ def without_positions(source: dict) -> dict:
     return {**out, **_versions()}
 
 
+# Opções da escala: (opção interna, campo, rótulo, tipo, recolhido em Mais opções). Os rótulos e as listas são
+# só o valor inicial: editam-se depois em Definições > Menu.
+SCALE_GROUP = "custom_mais_opcoes_da_escala"
+SCALE_FIELDS = (
+    ("priority", "custom_hierarquia", "Hierarquia", "number", False),
+    ("extra", "custom_pode_ajudar_mais", "Pode ajudar mais (vezes por mês)", "number", False),
+    ("weekday", "custom_dias_de_culto", "Dias de culto", "list", True),
+    ("preferred_week", "custom_semana_preferencial", "Semana preferencial", "list", True),
+    ("every_month", "custom_alocar_todos_os_meses", "Alocar todos os meses", "flag", True),
+    ("communion", "custom_ceia_alternada", "Ceia alternada", "flag", True),
+)
+SCALE_WEEKS = ["1.ª semana", "2.ª semana", "3.ª semana", "4.ª semana", "Última semana"]
+
+
+def with_scale(team: dict, source: dict, weekdays: list[str]) -> dict:
+    """Equipa com a disponibilidade (só ver) e a configuração da escala em cada linha."""
+    out = copy.deepcopy(team)
+    fields = out["additional_fields"]
+    rule = next((r for r in out["process_quantity_fields"] if r.get("key") == DEPARTMENT_RULE_KEY), None)
+    if rule is None:
+        raise SystemExit("PARADO: a Equipa não tem o grupo de departamentos.")
+    if rule.get("scale_fields"):
+        raise SystemExit("PARADO: a Equipa já tem a configuração da escala.")
+    if not weekdays:
+        raise SystemExit("PARADO: indique os dias de culto em --dias.")
+    (department, role), positions = split_department_rule_keys(rule["repeated_field_keys"], fields)
+    source_rule = next(
+        (r for r in source.get("process_quantity_fields") or [] if r.get("key") == DEPARTMENT_RULE_KEY), None
+    )
+    if source_rule is None:
+        raise SystemExit("PARADO: Colaborador não tem o grupo de departamentos.")
+    person_keys, _ = split_department_rule_keys(source_rule["repeated_field_keys"], source["additional_fields"])
+    if len(person_keys) < 3:
+        raise SystemExit("PARADO: Colaborador não tem o campo da disponibilidade.")
+    availability = copy.deepcopy(next(f for f in source["additional_fields"] if f["key"] == person_keys[2]))
+    availability.pop("field_group", None)
+    new = [{**availability, "header_key": HEADER, "is_required": False}]
+    options = {"weekday": weekdays, "preferred_week": SCALE_WEEKS}
+    for name, key, label, field_type, collapsed in SCALE_FIELDS:
+        field = {
+            "key": key, "label": label, "field_type": field_type, "header_key": HEADER,
+            "is_required": False, "occupation": "multiply",
+        }
+        if field_type == "list":
+            field |= {"list_source_type": "manual", "manual_list_key": key.removeprefix("custom_"),
+                      "manual_list_items": options[name], "manual_list_items_csv": ", ".join(options[name])}
+        if collapsed:
+            field["field_group"] = SCALE_GROUP
+        new.append(field)
+    keys = [field["key"] for field in new]
+    if {field["key"] for field in fields} & {*keys, SCALE_GROUP}:
+        raise SystemExit("PARADO: a Equipa já tem um campo com a mesma chave.")
+    fields += [{"key": SCALE_GROUP, "label": "Mais opções", "field_type": "group", "header_key": HEADER,
+                "is_required": False}, *new]
+    for name in ("visible_fields", "process_visible_fields"):
+        out[name] = [*(out.get(name) or []), *keys]
+    for name in ("visible_field_headers", "process_visible_field_header_map"):
+        out[name] = {**(out.get(name) or {}), **{key: HEADER for key in keys}}
+    rows = out.setdefault("process_visible_field_rows", [])
+    rows += [{"field_key": key, "header_key": HEADER, "display_order": order}
+             for order, key in enumerate(keys, start=len(rows) + 2)]
+    rule["repeated_field_keys"] = [department, role, keys[0], positions, *keys[1:]]
+    rule["read_only_fields"] = [*dict.fromkeys([*(rule.get("read_only_fields") or []), keys[0]])]
+    rule["scale_fields"] = {name: key for name, key, *_ in SCALE_FIELDS}
+    rule["row_group_key"] = SCALE_GROUP
+    return {**out, **_versions()}
+
+
 def _read(session, menu_key: str, entity_id: int) -> dict | None:
     raw = session.execute(
         text("SELECT menu_config FROM sidebar_menu_settings "
@@ -137,8 +206,9 @@ def _write(session, menu_key: str, entity_id: int, config: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("acao", choices=("criar", "retirar-do-colaborador"))
+    parser.add_argument("acao", choices=("criar", "retirar-do-colaborador", "escala"))
     parser.add_argument("--entidade", type=int, required=True)
+    parser.add_argument("--dias", default="", help="escala: dias de culto separados por vírgula")
     parser.add_argument("--gravar", action="store_true")
     args = parser.parse_args()
     with SessionLocal() as session:
@@ -154,6 +224,13 @@ def main() -> None:
             config = team_config(source, _read(session, TARGET, args.entidade))
             _write(session, TARGET, args.entidade, config)
             print("campos:", ", ".join(field["label"] for field in config["additional_fields"][1:]))
+        elif args.acao == "escala":
+            team = _read(session, TARGET, args.entidade)
+            if team is None:
+                raise SystemExit("PARADO: crie primeiro o menu Equipa.")
+            config = with_scale(team, source, [day.strip() for day in args.dias.split(",") if day.strip()])
+            _write(session, TARGET, args.entidade, config)
+            print("campos antes:", len(team["additional_fields"]), "depois:", len(config["additional_fields"]))
         else:
             if _read(session, TARGET, args.entidade) is None:
                 raise SystemExit("PARADO: crie primeiro o menu Equipa.")

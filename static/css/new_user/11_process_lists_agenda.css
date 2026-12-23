@@ -699,6 +699,16 @@ table tbody tr {
   display: none;
 }
 
+/* Linha com grupo recolhido (Equipa): filas de 1 a 3 campos em 12 colunas; no telemovel, um por fila. */
+#dynamic-process-edit-form .dynamic-process-quantity-lines-v1 {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+@media (max-width: 720px) {
+  #dynamic-process-edit-form .dynamic-process-quantity-lines-v1 > .field {
+    grid-column: 1 / -1 !important;
+  }
+}
+
 /* Grupo (dentro da aba): barra de titulo com chevron; recolher so esconde visualmente (docs/specs/grupos-de-campos-v1.md). */
 .process-field-group-bar-v1 {
   grid-column: 1 / -1;

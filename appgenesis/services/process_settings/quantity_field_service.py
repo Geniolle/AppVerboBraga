@@ -18,7 +18,10 @@ from appgenesis.services.process_settings.normalizers import (
     _resolve_legacy_menu_alias,
     ensure_sidebar_menu_settings_defaults,
 )
-from appgenesis.services.department_memberships import READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS
+from appgenesis.services.department_memberships import (
+    READ_ONLY_SOURCE_CONTACTOS_DEPARTAMENTOS,
+    normalize_scale_rule_options,
+)
 from appgenesis.services.process_settings.additional_field_service import (
     normalize_menu_process_additional_fields,
 )
@@ -131,6 +134,7 @@ def normalize_menu_process_quantity_fields(raw_fields: Any) -> list[dict[str, An
                 "read_only_source": read_only_source,
                 "read_only_fields": _normalize_read_only_fields(raw_item.get("read_only_fields"), repeated_field_keys),
                 "unique_fields": _normalize_read_only_fields(raw_item.get("unique_fields"), repeated_field_keys),
+                **normalize_scale_rule_options(raw_item, repeated_field_keys),
             }
         )
 
