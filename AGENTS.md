@@ -267,6 +267,14 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 
 ## 18) Regras globais com spec própria
 
+### Registos sempre em lista (criar já no padrão)
+
+- Todo o processo novo que guarda registos é criado logo em lista (`process_layout: "list"`), sem esperar que o utilizador peça a correção. Referência visual: menu **Ensaio**.
+- O ecrã tem dois cards, **[aba] ativos** (com o botão **+**) e **[aba] inativos**, cada um com pesquisa, tabela de uma linha por registo, colunas dos campos, **Estado**, **Ações** (⋮) e rodapé Mais / Menos. Clicar numa linha abre o conteúdo por baixo dela.
+- **Proibido** num processo de registos: card fixo com os campos a "-" e o botão **Editar** no topo (`process_layout: "single"`). Esse layout é só para ecrãs de ficha única (ex.: Meus dados, Empresa).
+- `create_sidebar_menu_setting` já cria assim. Scripts e seeds que escrevem `menu_config` têm de manter `process_layout` e `process_list_config`.
+- Antes de entregar um ecrã novo, compará-lo com um menu equivalente já existente e corrigir as diferenças. Especificação: `docs/specs/ui-listas-e-formularios.md` ("Regra global para processos dinâmicos listáveis").
+
 ### Rodapé de paginação "Mais / Menos"
 
 - Toda tabela ou lista paginada (administrativa, lista de processo ou editor de configuração) usa o rodapé "Mais / Menos": seletor 5/10/20/50 à esquerda, "Mais" e `[ visíveis / total ]` no centro, "Menos" à direita.
