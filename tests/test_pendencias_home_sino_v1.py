@@ -85,7 +85,8 @@ class _Session:
         pass
 
 
-def test_gravar_valida_os_campos_e_tudo_vazio_remove():
+def test_gravar_valida_os_campos_e_tudo_vazio_remove(monkeypatch):
+    monkeypatch.setattr(pr, "menu_row_entity_id_v1", lambda *_args, **_kwargs: 1)
     fields = {"additional_fields": [{"key": "custom_incidente"}, {"key": "custom_status"}]}
     session = _Session(fields)
     assert pr.update_sidebar_menu_pending_rule_v1(session, "app_reporte", RULE) == (True, "")
