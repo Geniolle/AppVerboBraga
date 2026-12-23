@@ -222,12 +222,19 @@ def _problems(
             problem = "o lugar já está preenchido, ou deixou de ser preciso."
         else:
             problem = rules.problem(values)
-        if not problem and item.get(item_keys["locked"]) != "1":
+        if not problem:
             # Uma troca à mão responde pelo seu choque: a escolha do motor não é recusada por causa dela.
             others = [s for i, (who, s, engine) in enumerate(drafted) if i != at and who == name and (engine or not by_engine)]
-            code = date_block(data, person, service.position, service.date, [*published[person.id], *others])
-            why = EXCLUSIONS.get(code, "")
-            if why and (choice is None or choice["excluded"].get(shown) != why):
+            services = [*published[person.id], *others]
+            why = ""
+            if any(s.own and s.date == service.date and s.position == service.position for s in services):
+                # Nem fixado nem avisado: ninguém serve duas vezes na mesma função e data.
+                why = EXCLUSIONS["same_date"]
+            elif item.get(item_keys["locked"]) != "1":
+                why = EXCLUSIONS.get(date_block(data, person, service.position, service.date, services), "")
+                if choice is not None and choice["excluded"].get(shown) == why:
+                    why = ""
+            if why:
                 problem = f"{shown}: {why[0].lower()}{why[1:]}"
         if problem:
             problems.append(f"{service.date:%d/%m/%Y}, {' '.join(p for p in (service.position, room) if p)}: {problem}")

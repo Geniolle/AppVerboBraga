@@ -93,6 +93,7 @@ from appgenesis.domains.meu_perfil.visibility import apply_meu_perfil_subsequent
 
 
 from appgenesis.services.access_filter import record_scope_for_menu_v1
+from appgenesis.services.auto_scale.drafts import draft_role_field_keys
 from appgenesis.services.department_people import (
     is_record_people_field_v1,
     is_record_role_field_v1,
@@ -282,6 +283,11 @@ def _decorate_sidebar_list_field_options_v1(
                     if is_record_people or is_record_role:
                         # O formulario filtra as opcoes pelo departamento escolhido nestes campos.
                         field_definition["department_field_keys"] = sorted(department_field_keys_v1(sidebar_item))
+                    if is_record_people:
+                        # Rascunho da escala: e pela funcao da linha.
+                        field_definition["role_field_keys"] = draft_role_field_keys(
+                            menu_key, sidebar_item.get("menu_config"), sidebar_menu_settings
+                        )
                     if is_record_role:
                         # E pelos cargos da pessoa escolhida nestes campos.
                         field_definition["person_field_keys"] = record_people_field_keys_v1(sidebar_item)

@@ -32,11 +32,12 @@ function keepSavedDepartmentOptionV1(selectEl, value) {
 //###################################################################################
 // PESSOAS E CARGOS DO DEPARTAMENTO: a lista segue o departamento e a pessoa escolhidos no mesmo registo
 //###################################################################################
-function markDepartmentPeopleV2(selectEl, items, departmentFieldKeys, personFieldKeys) {
+function markDepartmentPeopleV2(selectEl, items, departmentFieldKeys, personFieldKeys, roleFieldKeys) {
   // Mesma marca dos departamentos: um valor gravado que ja nao esta na lista nao se perde ao editar.
   selectEl.dataset.userDepartments = "1";
   selectEl.dataset.departmentPeople = JSON.stringify(departmentFieldKeys);
   selectEl.dataset.rolePeople = JSON.stringify(personFieldKeys || []);
+  selectEl.dataset.peopleRole = JSON.stringify(roleFieldKeys || []);
   const itemsByName = new Map(items.map((item) => [String(item.label || ""), item]));
   Array.from(selectEl.options).forEach((option) => {
     const item = itemsByName.get(option.value) || {};
@@ -70,6 +71,12 @@ function refreshDepartmentPeopleV2(formEl, keepSelected) {
         .filter(([department]) => chosen.includes(department.trim().toLowerCase()))
         .flatMap(([, roles]) => roles);
     }));
+    // Funcao fixa na linha: so as pessoas que a tem num dos departamentos escolhidos.
+    const wantedRoles = controlsOf(JSON.parse(selectEl.dataset.peopleRole || "[]"))
+      .map((controlEl) => controlEl.value).filter(Boolean);
+    const hasWantedRole = (option) => !wantedRoles.length || Object.entries(JSON.parse(option.dataset.positions || "{}"))
+      .some(([department, roles]) => chosen.includes(department.trim().toLowerCase())
+        && roles.some((role) => wantedRoles.includes(role)));
     const selectedValue = selectEl.value;
     let selectedFits = true;
     Array.from(selectEl.options).forEach((option) => {
@@ -78,7 +85,7 @@ function refreshDepartmentPeopleV2(formEl, keepSelected) {
       }
       const isSelected = option.value === selectedValue;
       const fits = (split(option.dataset.departments).some((name) => chosen.includes(name))
-        && (!peopleEls.length || assigned.has(option.value))) || (keepSelected && isSelected);
+        && (!peopleEls.length || assigned.has(option.value)) && hasWantedRole(option)) || (keepSelected && isSelected);
       option.hidden = !fits;
       option.disabled = !fits;
       if (isSelected && !fits) {
@@ -906,7 +913,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         }
         if ((field.departmentFieldKeys || []).length) {
           markDepartmentPeopleV2(
-            selectEl, field.listOptionItems || [], field.departmentFieldKeys, field.personFieldKeys
+            selectEl, field.listOptionItems || [], field.departmentFieldKeys, field.personFieldKeys, field.roleFieldKeys
           );
         }
 

@@ -305,6 +305,44 @@ console.log(JSON.stringify(out));
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node nao instalado")
+def test_ecra_mostra_so_as_pessoas_com_a_funcao_da_linha():
+    source = (ROOT / "static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
+    functions = "".join(
+        re.search(rf"function {name}\(.*?\n}}\n", source, re.S).group(0)
+        for name in ("markDepartmentPeopleV2", "refreshDepartmentPeopleV2")
+    )
+    script = functions + """
+const options = ["", "Ana", "Eva", "Rui"].map((value) => ({ value, dataset: {}, selected: false, hidden: false, disabled: false }));
+const person = {
+  dataset: {}, options,
+  get value() { return (options.find((item) => item.selected) || options[0]).value; },
+  set value(value) { options.forEach((item) => { item.selected = item.value === value; }); },
+};
+const byName = { dep: { type: "select-one", value: "Crianças" }, cargo: { type: "text", value: "" } };
+const form = {
+  querySelectorAll: (query) => (query.startsWith("select[") ? [person] : [byName[query.match(/__(\\w+)"/)[1]]]),
+};
+markDepartmentPeopleV2(person, [
+  { label: "Ana", departments: "Crianças", positions: { "Crianças": ["Monitor(a)", "Professor(a)"] } },
+  { label: "Eva", departments: "Crianças", positions: { "Crianças": ["Professor(a)"] } },
+  { label: "Rui", departments: "Crianças,Louvor", positions: { "Crianças": ["Professor(a)"], Louvor: ["Monitor(a)"] } },
+], ["dep"], [], ["cargo"]);
+const shown = () => options.filter((item) => item.value && !item.disabled).map((item) => item.value).join();
+const out = {};
+refreshDepartmentPeopleV2(form, true); out.semFuncao = shown();
+byName.cargo.value = "Monitor(a)"; refreshDepartmentPeopleV2(form, true); out.monitor = shown();
+byName.cargo.value = "Professor(a)"; refreshDepartmentPeopleV2(form, true); out.professor = shown();
+person.value = "Eva"; byName.cargo.value = "Monitor(a)"; refreshDepartmentPeopleV2(form, true);
+out.gravada = [person.value, shown()];
+console.log(JSON.stringify(out));
+"""
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", check=True)
+    assert json.loads(result.stdout) == {
+        "semFuncao": "Ana,Eva,Rui", "monitor": "Ana", "professor": "Ana,Eva,Rui", "gravada": ["Eva", "Ana,Eva"],
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node nao instalado")
 def test_ecra_mostra_so_os_cargos_da_pessoa_escolhida():
     source = (ROOT / "static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
     functions = "".join(

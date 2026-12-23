@@ -20,6 +20,7 @@ from appgenesis.models.department import Department
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services.auto_scale.engine import EXCLUSIONS, Decision, ScaleResult, generate
 from appgenesis.services.auto_scale.loader import (
+    AUTO_SCALE_KEY,
     ORIGIN_KEY,
     KeptPlace,
     LoadedScale,
@@ -74,6 +75,19 @@ def _choice(values: dict[str, Any]) -> Optional[dict[str, Any]]:
     except json.JSONDecodeError:
         return None
     return choice if isinstance(choice, dict) else None
+
+
+def draft_role_field_keys(menu_key: str, menu_config: Any, menu_settings: Any) -> list[str]:
+    """Campo da função no menu do rascunho: a lista de pessoas do formulário segue-o. Noutros menus, vazio."""
+    scale_menu = menu_config.get(AUTO_SCALE_MENU_KEY) if isinstance(menu_config, dict) else None
+    if not scale_menu:
+        return []
+    for setting in menu_settings or []:
+        config = setting.get("menu_config") if isinstance(setting, dict) and setting.get("key") == scale_menu else None
+        if isinstance(config, dict):
+            items = ((config.get(AUTO_SCALE_KEY) or {}).get(DRAFTS_KEY) or {}).get("items") or {}
+            return [items["role"]] if items.get("menu") == menu_key and items.get("role") else []
+    return []
 
 
 # ###################################################################################
@@ -150,12 +164,16 @@ def _check_person(
     }
     if role not in roles:
         raise ScaleConfigError(f"{person} não tem a função {role} neste departamento.")
-    place = [keys[name] for name in ("department", "person", "role", "date", "room") if keys.get(name)]
+    # Sem a sala: ninguém serve em duas salas na mesma função e data.
+    place = [keys[name] for name in ("department", "person", "role", "date")]
     for record in list_process_records(session, entity_id=entity_id, menu_key=keys["menu"], state=STATE_ACTIVE):
         if record["record_id"] != record_id and all(
             _text(record["values"].get(key)) == _text(values.get(key)) for key in place
         ):
-            raise ScaleConfigError(f"{person} já está neste lugar e data, noutra linha do rascunho.")
+            raise ScaleConfigError(
+                f"{person} já está nesta função e data, noutra linha do rascunho. Para mudar de sala, deixe primeiro "
+                "essa linha sem colaborador."
+            )
 
 
 # ###################################################################################

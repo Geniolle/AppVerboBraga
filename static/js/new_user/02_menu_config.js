@@ -49,6 +49,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
       buttonStyle: String(option.button_style || "").trim().toLowerCase(),
       departmentFieldKeys: Array.isArray(option.department_field_keys) ? option.department_field_keys : [],
       personFieldKeys: Array.isArray(option.person_field_keys) ? option.person_field_keys : [],
+      roleFieldKeys: Array.isArray(option.role_field_keys) ? option.role_field_keys : [],
       listOptionItems: Array.isArray(option.list_option_items) ? option.list_option_items : [],
       listOptions: resolvedListOptions.length
         ? resolvedListOptions
@@ -110,6 +111,7 @@ function buildProcessSections(setting, processValuesByField = {}) {
       buttonStyle: fieldMeta.buttonStyle || "",
       departmentFieldKeys: fieldMeta.departmentFieldKeys || [],
       personFieldKeys: fieldMeta.personFieldKeys || [],
+      roleFieldKeys: fieldMeta.roleFieldKeys || [],
       listOptionItems: fieldMeta.listOptionItems || [],
       listOptions: Array.isArray(fieldMeta.listOptions) ? fieldMeta.listOptions.slice() : [],
       value: typeof fieldValue === "string" ? fieldValue : "",

@@ -301,7 +301,50 @@ def test_recusa_a_mesma_pessoa_duas_vezes_no_mesmo_lugar(db, monkeypatch):
     _generate(db, monkeypatch)
     first, second = _items(db)[:2]
     assert first["values"][DAY] == second["values"][DAY] and first["values"][WHO] != second["values"][WHO]
-    assert "já está neste lugar" in _change(db, monkeypatch, second, **{WHO: first["values"][WHO]})
+    assert "já está nesta função e data" in _change(db, monkeypatch, second, **{WHO: first["values"][WHO]})
+
+
+def _two_rooms(session, monkeypatch):
+    for row in session.scalars(select(ProcessRecord).where(ProcessRecord.menu_key == MENUS["slots"])):
+        row.values_json = json.dumps({**json.loads(row.values_json), ROOM: "Sala 1"})
+    _record(session, MENUS["slots"], {DEPT: "Dep Um", ROLE: "Alfa", ROOM: "Sala 2", "custom_dia_da_semana": "Domingo",
+                                      "custom_semana_do_mes": "Todas", "custom_quantidade": "1"})
+    session.commit()
+    _generate(session, monkeypatch)
+    first, second = _items(session)[:2]
+    assert (first["values"][ROOM], second["values"][ROOM]) == ("Sala 1", "Sala 2")
+    assert first["values"][DAY] == second["values"][DAY] and first["values"][WHO] != second["values"][WHO]
+    return first, second
+
+
+def test_recusa_a_mesma_pessoa_em_duas_salas_na_mesma_data(db, monkeypatch):
+    first, second = _two_rooms(db, monkeypatch)
+    person = first["values"][WHO]
+    assert "noutra linha do rascunho" in _change(db, monkeypatch, second, **{WHO: person, LOCK: "1"})
+    assert _items(db)[1]["values"] == second["values"]
+    # Mudar de sala: primeiro deixa-se a outra linha vazia.
+    _change(db, monkeypatch, first, **{WHO: ""})
+    assert "profile_success" in _change(db, monkeypatch, second, **{WHO: person})
+
+
+@pytest.mark.parametrize("lock", ["0", "1"])
+def test_publicar_recusa_a_pessoa_repetida_mesmo_fixada_ou_avisada(db, monkeypatch, lock):
+    first, second = _two_rooms(db, monkeypatch)
+    # Uma linha gravada antes da correção, já com a pessoa repetida e o aviso.
+    assert "Já tem um lugar nesta função e data." in second["values"][OUT]
+    row = db.scalar(select(ProcessRecord).where(ProcessRecord.record_id == second["record_id"]))
+    row.values_json = json.dumps({**json.loads(row.values_json), WHO: first["values"][WHO], LOCK: lock})
+    db.commit()
+    location = _act(db, monkeypatch, PUBLISH)
+    assert "Nada foi publicado" in location and "já tem um lugar nesta função e data" in location
+    assert _scale(db) == []
+
+
+def test_o_ecra_recebe_a_funcao_da_linha_so_no_rascunho(db):
+    settings = [{"key": key, "menu_config": _config(db, key)} for key in (RUNS, SCALE_MENU, ITEMS)]
+    keys = {item["key"]: drafts.draft_role_field_keys(item["key"], item["menu_config"], settings) for item in settings}
+    assert keys == {ITEMS: [ROLE], RUNS: [], SCALE_MENU: []}
+    assert drafts.draft_role_field_keys(ITEMS, _config(db, ITEMS), []) == []
 
 
 def test_gerar_de_novo_mantem_o_fixado_e_o_trocado(db, monkeypatch):
