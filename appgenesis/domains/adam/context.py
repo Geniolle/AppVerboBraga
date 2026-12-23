@@ -12,6 +12,7 @@ from appgenesis.services.permissions import _get_user_linked_entity_ids, get_use
 from appgenesis.services.page import resolve_visible_menu_keys_v1
 from appgenesis.services.access_filter import can_act_on_menu_v1, hidden_tab_keys_v1
 from appgenesis.services.entity_menu_data import get_entity_menu_data
+from appgenesis.services.profile import ADAM_PERMISSION_KEY_V1
 
 
 @dataclass
@@ -76,9 +77,17 @@ def adam_tab_granted_v1(session, ctx: Context) -> bool:
     return ADAM_TAB_KEY not in hidden
 
 
+def adam_permission_granted_v1(session, ctx: Context) -> bool:
+    """Permissão própria do Adam, dada por um perfil das funções da pessoa. Não exige o menu Administrativo."""
+    return can_act_on_menu_v1(
+        session, user_id=ctx.user_id, entity_id=ctx.entity_id, menu_key=ADAM_PERMISSION_KEY_V1, action="exibir",
+    )
+
+
 def can_use(session, ctx: Context) -> bool:
     return bool(not ctx.read_only and ctx.settings.get("enabled") and (
         (ctx.admin and allows(session, ctx, "administrativo", "exibir"))
+        or adam_permission_granted_v1(session, ctx)
         or adam_tab_granted_v1(session, ctx)
     ))
 
