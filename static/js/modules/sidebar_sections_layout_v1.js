@@ -4253,12 +4253,17 @@ const createBlock = wrapper && wrapper.querySelector(".appgenesis-create-entry-b
   }
 
   function aplicarVisibilidadeSessoesSemPiscarV26(root) {
+    aplicarVisibilidadeEmNosSessoesSemPiscarV26([root]);
+  }
+
+  // A aba ativa le a pagina toda: calcula-se uma vez por lote, nunca por no (listas com centenas de linhas).
+  function aplicarVisibilidadeEmNosSessoesSemPiscarV26(roots) {
     if (typeof shouldDisableLegacySidebarSectionsRuntimeV1 === "function" && shouldDisableLegacySidebarSectionsRuntimeV1()) {
       return;
     }
 
     const deveMostrar = aplicarClassesHtmlSessoesSemPiscarV26();
-    const cards = obterCardsSessoesSemPiscarV26(root);
+    const cards = roots.flatMap((root) => obterCardsSessoesSemPiscarV26(root));
 
     cards.forEach((card) => {
       card.setAttribute("data-appgenesis-sessoes-card-v26", "1");
@@ -4309,13 +4314,13 @@ const createBlock = wrapper && wrapper.querySelector(".appgenesis-create-entry-b
   }
 
   const observer = new MutationObserver((mutations) => {
-    mutations.forEach((mutation) => {
-      Array.from(mutation.addedNodes || []).forEach((node) => {
-        if (node && node.nodeType === 1) {
-          aplicarVisibilidadeSessoesSemPiscarV26(node);
-        }
-      });
-    });
+    const nodes = mutations.flatMap((mutation) => (
+      Array.from(mutation.addedNodes || []).filter((node) => node && node.nodeType === 1)
+    ));
+
+    if (nodes.length) {
+      aplicarVisibilidadeEmNosSessoesSemPiscarV26(nodes);
+    }
   });
 
   function iniciarSessoesSemPiscarV26() {
