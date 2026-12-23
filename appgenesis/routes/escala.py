@@ -8,9 +8,37 @@ from fastapi.responses import JSONResponse
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.domains.adam.context import load_context
-from appgenesis.services.escala_view import EscalaAcessoNegado, consultar_datas_da_escala
+from appgenesis.services.access_filter import can_act_on_menu_v1
+from appgenesis.services.escala_view import (
+    ESCALA_ACTION,
+    ESCALA_MENU_KEY,
+    EscalaAcessoNegado,
+    consultar_datas_da_escala,
+    departamentos_permitidos,
+)
+
+
+def allows_escala(session, ctx) -> bool:
+    return can_act_on_menu_v1(
+        session, user_id=ctx.user_id, entity_id=ctx.entity_id, menu_key=ESCALA_MENU_KEY, action=ESCALA_ACTION
+    )
 
 router = APIRouter(prefix="/api/escala", tags=["escala"])
+
+
+@router.get("/opcoes")
+def opcoes_da_escala(request: Request):
+    # Departamentos que o utilizador pode escolher no painel (mesma regra da consulta).
+    with SessionLocal() as session:
+        ctx = load_context(request, session)
+        if not allows_escala(session, ctx):
+            raise HTTPException(403, "Sem acesso ao menu Escala.")
+        permitidos = departamentos_permitidos(session, entity_id=ctx.entity_id, user_id=ctx.user_id)
+    departamentos = sorted(
+        ({"id": dept_id, "nome": nome} for dept_id, nome in permitidos.items()),
+        key=lambda item: item["nome"].lower(),
+    )
+    return JSONResponse({"departamentos": departamentos}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/datas")

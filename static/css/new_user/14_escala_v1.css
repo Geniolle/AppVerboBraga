@@ -1,0 +1,9 @@
+/* Escala de trabalho v1 (docs/specs/escala-v1.md): painel do menu Escala. */
+.escala-panel-v1 { margin-top: 12px; }
+.escala-panel-linha-v1 { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.escala-panel-campo-v1 { display: flex; flex-direction: column; gap: 4px; min-width: 160px; }
+.escala-panel-consultar-v1 { min-height: 36px; }
+.escala-panel-mensagem-v1 { margin: 12px 0 0; color: #475569; }
+.escala-panel-tabela-v1 { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.escala-panel-tabela-v1 th,
+.escala-panel-tabela-v1 td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }

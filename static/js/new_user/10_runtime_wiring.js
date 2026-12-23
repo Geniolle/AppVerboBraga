@@ -180,6 +180,9 @@ if (
     setActiveMenuKey: (menuKey) => {
       activeMenuKey = menuKey;
       appgenesisApplyMenuAccessMarksV1(menuKey);
+      if (typeof window.escalaPanelSyncV1 === "function") {
+        window.escalaPanelSyncV1(menuKey);
+      }
     },
     getActiveMenuKey: () => activeMenuKey,
     MEU_PERFIL_MENU_KEY,
