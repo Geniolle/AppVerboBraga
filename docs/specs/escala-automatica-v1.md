@@ -1,6 +1,6 @@
 # Escala automática (v1)
 
-**Estado:** etapas 1 (configuração na Equipa) e 2 (Lugares e Incompatibilidades) implementadas; o resto está por aprovar.
+**Estado:** etapas 1 (configuração na Equipa), 2 (Lugares e Incompatibilidades) e 3 (motor em simulação) implementadas; o resto está por aprovar.
 **Primeiro departamento:** Diaconato.
 **Destino no repositório:** `docs/specs/escala-automatica-v1.md`.
 
@@ -62,7 +62,7 @@ Lugares e Incompatibilidades são criados **logo em lista** (referência: menu E
 | Ligação de escala | Sincronizar: servem **na mesma data**, mesmo noutra função | Ninguém |
 
 - **Vale para todo o departamento.** Nos scripts o total era por função e dia. Agora a pessoa diz quanto quer servir no departamento, e todas as suas funções somam para esse total. Duas funções no mesmo dia contam uma vez.
-- **De texto para número:** as opções atuais são 1 a 4 vezes ao mês e "Sempre que necessário". O número de cada opção fica na configuração do menu, não no código. "Sempre que necessário" é a decisão 2 da secção 10.
+- **De texto para número:** as opções atuais são 1 a 4 vezes ao mês e "Sempre que necessário". O número de cada opção fica na configuração do menu, não no código. Uma opção sem número, como "Sempre que necessário", vale 1 vez por mês e a pessoa pode ser chamada para lacunas.
 
 **O que o líder define, na Equipa**, na linha do departamento, por baixo da função:
 
@@ -147,19 +147,29 @@ Substitui a aba `Excluse`, com a mesma regra do script: **só bloqueia o que est
 | Funções da pessoa | `entity_department_memberships.positions`, na Equipa |
 | `LOG_AUDITORIA` | Rascunhos (secção 8) e `process_record_audit` |
 
-A ligação entre campos fica em `menu_config["auto_scale"]` do menu Escala. Sem ela, o botão de gerar não aparece.
+A ligação entre campos fica em `menu_config["auto_scale"]` do menu Escala. Sem ela, não se pode gerar. Guarda as chaves dos campos da Escala, dos Lugares, das Incompatibilidades e das Ausências, o número de cada opção de disponibilidade, os dias, as semanas e o dia da Ceia.
+
+**Comandos** (`scripts/escala_automatica_v1.py`):
+- `configurar`: reconhece os campos e mostra a ligação. Só grava com `--gravar`.
+- `simular`: mostra a escala proposta de um departamento, com motivos e avisos. **Nunca grava.**
+
+**Ainda não lido:** `entity_work_days_v1`. Até à etapa 4, as datas sem culto indicam-se na simulação.
 
 ## 5. Como o motor decide
 
 ### 5.1 Ordem de trabalho
 
 1. **Ceia:** todos os primeiros domingos da Ronda, antes das outras datas.
-2. **Datas normais**, por ordem do calendário.
-3. **Lacunas:** só com pessoas que têm Alocação extra e não têm "Alocar todos os meses". Ninguém repete antes de as outras passarem.
+2. **Datas normais**, por ordem do calendário, com todas as funções do departamento juntas.
+3. **Lacunas:** depois de todas as datas normais, só com pessoas que têm Alocação extra e não têm "Alocar todos os meses". Ninguém repete antes de as outras passarem.
 4. **Reorganização:** troca duas datas entre as pessoas das lacunas, se isso evitar um lugar vazio.
 5. **Sem alocação:** só quando nenhuma hipótese resta.
 
-Datas já preenchidas nunca são alteradas.
+Datas já preenchidas nunca são alteradas. Uma pessoa ocupa um só lugar por função e data.
+
+**Prolongar a Ronda:** entra mais um mês quando alguém ainda não serviu e pode servir nesse mês. Quem não pode (ausência longa, por exemplo) fica num aviso e não prolonga a Ronda.
+
+**Pessoas ligadas:** quando uma é escolhida, a outra ocupa um lugar da mesma data, mesmo noutra função. Se o lugar já estava dado, a última pessoa escolhida pela fila cede-o e mantém a sua vez. Se as regras não deixarem, há um aviso.
 
 ### 5.2 Quem pode concorrer
 
@@ -184,7 +194,9 @@ Entre os que podem concorrer:
 3. a posição na fila, a partir do cursor;
 4. a Prioridade (hierarquia).
 
-Se a função tiver reserva para a Ceia, as pessoas da Ceia ficam para o fim nos domingos normais.
+**Sem reserva para a Ceia:** o motor original prevê que as pessoas da Ceia fiquem para o fim nos domingos normais, mas os scripts nunca a ativam. Não se aplica.
+
+**Função só da Ceia:** se um departamento tiver uma função com lugares apenas no dia da Ceia, o ciclo é só dela e as outras funções têm um domingo normal. Sem essa função, aplica-se a regra dos scripts a qualquer função com pessoas da Ceia.
 
 **Na Ceia**, entre quem ainda não serviu no ciclo, decide a Prioridade. Quem está impedido continua pendente para a Ceia seguinte.
 
@@ -192,8 +204,8 @@ Se a função tiver reserva para a Ceia, as pessoas da Ceia ficam para o fim nos
 
 Entra o **Resgate**, só para pessoas com Alocação extra e sem "Alocar todos os meses". Quem serviu há menos de 7 dias fica para o fim.
 
-- **Deixam de bloquear:** total do mês, descanso de 7 dias dentro do grupo e semana preferencial.
-- **Continuam a bloquear:** incompatibilidade, ausência, aniversário, descanso entre domingo e quarta, datas seguidas e o total do mês já cumprido por uma Ceia.
+- **Deixam de bloquear:** total do mês, mês da sua vez e semana preferencial.
+- **Continuam a bloquear:** incompatibilidade, ausência, aniversário, descanso de 7 dias na mesma função, datas seguidas e o total do mês já cumprido por uma Ceia.
 
 ## 6. O que melhora em relação aos scripts
 
@@ -207,6 +219,9 @@ Entra o **Resgate**, só para pessoas com Alocação extra e sem "Alocar todos o
 | 4 | A reorganização não verifica o descanso entre domingo e quarta | Verifica todas as regras |
 | 5 | O diagnóstico nem sempre coincide com a decisão | A explicação é gravada pela própria decisão |
 | 6 | No Resgate, a pessoa com mais prioridade é sempre a primeira | As lacunas rodam entre todas as que têm Alocação extra |
+| 7 | O Resgate entra durante as datas normais e pode gastar cedo quem serviria pela fila mais tarde | As lacunas só se preenchem depois das datas normais |
+| 8 | No 1.º domingo, um grupo sem ninguém da Ceia ignora a posição na fila e as obrigações do mês | É um domingo normal, com a fila normal |
+| 9 | Quem nunca pode servir prolonga a Ronda até 12 meses | Só prolonga quem pode servir no mês seguinte |
 
 **Adaptações à app:**
 - **Disponibilidade dita pela pessoa** e total por departamento, em vez de Repetição mensal definida pelo líder por função e dia (secção 4.1).
@@ -236,7 +251,16 @@ Ano de 2027 em memória, com pessoas fictícias, um lugar por domingo e Repetiç
 
 **Conclusão prática:** é preciso haver pessoas marcadas com "Pode ajudar mais", senão ficam datas vazias no fim das Rondas.
 
-**Não testado:** o total do mês somado entre funções, a subida do total do mês pela Alocação extra, ausências, aniversários, sincronização, Alocar todos os meses, prolongamento da Ronda e reorganização. Ficam para os testes da etapa 3.
+**Comparação do motor da etapa 3 com o `motor.py` original:** 1000 grupos fictícios ao domingo, com a mesma duração de Ronda e sem Alocação extra.
+
+| Grupos | Mesmas escolhas e mesmo cursor |
+|---|---|
+| Com pessoas da Ceia | 959 em 959 |
+| Sem ninguém da Ceia | 31 em 41 (correção 8) |
+
+- **Com Alocação extra** há mais diferenças, pelas correções 6 e 7: em 600 grupos, 503 iguais e 97 diferentes. Em alguns casos o motor novo deixa um lugar vazio que o original preenchia, porque guarda a pessoa para a semana que pediu.
+- **À quarta** não se comparou, por causa da correção 2.
+- Os testes automáticos cobrem agora também o total somado entre funções, ausências, aniversários, pessoas ligadas, Alocar todos os meses, prolongamento da Ronda e reorganização.
 
 ## 7. Ecrã e fluxo do líder
 
@@ -302,7 +326,7 @@ Com a Condição **Registos do departamento da função**, o líder só trabalha
 ## 10. Decisões em aberto
 
 1. **Lugares do Diaconato:** quantas pessoas por culto em cada função, ao domingo e à quarta. Os scripts não o dizem.
-2. **"Sempre que necessário":** que número vale? Proposta: conta como 1 vez por mês na fila e a pessoa pode ser chamada para lacunas, como quem tem "Pode ajudar mais".
+2. **"Sempre que necessário":** implementado como 1 vez por mês na fila, e a pessoa pode ser chamada para lacunas. Falta o líder confirmar; muda-se na configuração.
 
 **Decidido em 2026-12-23**
 - **Configuração da pessoa:** fica na Equipa, por departamento. O colaborador diz quantas vezes quer servir; o resto é do líder.
