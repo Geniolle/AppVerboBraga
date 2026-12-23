@@ -1071,3 +1071,11 @@ Só configuração, sem código.
 - **Por validar:** os ecrãs de Contactos e Meus dados com sessão iniciada, em staging e em produção.
 - **Pendente:** a funcionalidade ainda não aparece. Falta registar os cargos em Definições > Departamentos e criar em Contactos o campo com a fonte "Cargos do departamento".
 - Sem alteração de configuração em produção.
+
+## 2026-12-23 — Menus: a entidade legado configura os campos que são seus
+
+- **Problema:** em Definições > Menu > Definições, a 1001 via "Apenas Owner pode configurar os campos do processo", apesar de ter configuração própria (`local_process_fields`). A lista de menus indicava a Owner como dona, ou não indicava dona nos menus de base.
+- **Regra confirmada:** a entidade legado cria e configura o que é seu, só para si. O que é Default, criado pela Owner, só a Owner altera.
+- **Correção:** cada menu indica `fields_entity_id`, a entidade dona dos campos, e o editor usa esse valor (`can_configure_menu_fields_v1`). As mensagens de menus e sessões passam a dizer o motivo real.
+- **Testes:** `tests/test_legado_configura_menus_proprios_v1.py`.
+- Sem migration nem alteração de dados. Por fazer: staging e deploy.
