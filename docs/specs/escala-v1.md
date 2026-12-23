@@ -37,8 +37,16 @@ funções, disponibilidades nem notificações (fases seguintes).
 Código: `appgenesis/services/escala_view.py` (cálculo e acesso), `appgenesis/routes/escala.py` (rota).
 Testes: `tests/test_escala_v1.py` (cálculo puro, incluindo dezembro de 2026 com quarta e domingo).
 
+## Ecrã
+
+- Painel no cartão do processo, só no menu Escala (`static/js/new_user/17_escala_v1.js`): departamento, ano e mês;
+  "Ver datas" mostra a lista. Os departamentos vêm de `GET /api/escala/opcoes`.
+- Abrir `/users/new?menu=escala` diretamente também mostra o painel.
+- O título do cartão continua "Processo" (genérico); o botão Editar fica oculto neste menu.
+
 ## Pendente nesta fase
 
-- Painel no ecrã do menu Escala (escolha de departamento, ano e mês e lista de datas). Só a API existe.
+- Exceções ao calendário (datas extra ou suprimidas): não existem; não implementadas.
+- Teste de acesso negado com utilizador sem função ou só com departamentos próprios: não coberto por teste de BD.
 - Configuração do menu, da aba "Criar Escala", dos campos e das autorizações: feita pelas ferramentas
   existentes (Definições > menu, Configuração dos campos, Perfil de autorização).
