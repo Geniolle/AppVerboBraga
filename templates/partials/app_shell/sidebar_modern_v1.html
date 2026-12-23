@@ -95,6 +95,12 @@
         {% endfor %}
       </div>
 
+        {% if show_treasury %}
+        <a class="menu-item" href="/users/new?menu=administrativo&amp;reporte=tesouraria">
+          <span class="menu-icon">{{ sidebar_icon("tesouraria") }}</span>
+          <span class="menu-label">Reporte financeiro</span>
+        </a>
+        {% endif %}
       <div class="sidebar-brand-footer">
         <a href="/" class="brand-link genesis-brand-link">
           <span class="genesis-wordmark" aria-label="Genesis">
