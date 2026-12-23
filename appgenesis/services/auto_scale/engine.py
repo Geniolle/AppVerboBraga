@@ -77,6 +77,8 @@ class ScaleInput:
     turns: dict[tuple[str, int], tuple[int, ...]] = field(default_factory=dict)  # quem gastou a vez, por ordem
     communion_history: dict[str, tuple[int, ...]] = field(default_factory=dict)
     gap_history: dict[tuple[str, int], tuple[int, ...]] = field(default_factory=dict)
+    # Lugares do rascunho que se mantêm. Estão também em published; aqui contam para o tamanho da Ronda.
+    kept: tuple[Published, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -254,14 +256,15 @@ class _Attempt:
             key=lambda slot: (slot.date, order[slot.position], slot.room, slot.index),
         )
         self.capacity = {group: self._capacity(group) for group in rounds}
-        months = {month_of(slot.date) for slot in self.slots}
-        short = len(self.slots) > sum(person.monthly for person in data.people if person.positions) * len(months)
+        months = {month_of(day) for days in rounds.values() for day in days}
+        short = sum(places for places, _ in self.capacity.values()) > sum(person.monthly for person in data.people if person.positions) * len(months)
         self.uses_extra = {group: short or places > covered for group, (places, covered) in self.capacity.items()}
 
     def _capacity(self, group: tuple[str, int]) -> tuple[int, int]:
         """(lugares da Ronda, vezes que as pessoas do grupo cobrem sem ajudas extra)."""
         months = len({month_of(day) for day in self.rounds[group]})
         places = sum(1 for slot in self.slots if slot.group == group)
+        places += sum(self.plan.kept[(group, day)] for day in self.rounds[group])
         return places, sum(p.monthly * (months if p.every_month else 1) for p in self.plan.queue[group])
 
     # -- regras ----------------------------------------------------------------------
@@ -521,12 +524,17 @@ class _Plan:
         for item in data.published:
             if item.own_department:
                 self._taken[(item.date, item.position, item.room)] += 1
+        self.kept: dict[tuple[tuple[str, int], date], int] = defaultdict(int)
+        for item in data.kept:
+            self.kept[((item.position, item.date.weekday()), item.date)] += 1
         self._slots: dict[tuple[tuple[str, int], date], list[Slot]] = {}
         days = (data.start + timedelta(days=offset) for offset in range(HORIZON_DAYS))
         self.calendar: dict[tuple[str, int], list[date]] = {group: [] for group in self.groups}
         for day in days:
             for group in self.groups:
-                if group[1] == day.weekday() and day not in data.closed_dates and self.open_slots(group, day):
+                if group[1] != day.weekday() or day in data.closed_dates:
+                    continue
+                if self.open_slots(group, day) or self.kept.get((group, day)):
                     self.calendar[group].append(day)
 
     def is_communion(self, position: str, day: date) -> bool:
@@ -552,7 +560,9 @@ class _Plan:
         return self._slots[key]
 
     def first_round(self, group: tuple[str, int]) -> list[date]:
-        places = {day: len(self.open_slots(group, day)) for day in self.calendar[group]}
+        places = {
+            day: len(self.open_slots(group, day)) + self.kept.get((group, day), 0) for day in self.calendar[group]
+        }
         return round_dates(places, len(self.queue[group]))
 
     def next_month(self, group: tuple[str, int], days: list[date]) -> list[date]:

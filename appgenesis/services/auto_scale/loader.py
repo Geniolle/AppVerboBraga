@@ -41,6 +41,16 @@ class LoadedScale:
     missing_availability: tuple[int, ...]  # contam com a disponibilidade por defeito
 
 
+@dataclass(frozen=True)
+class KeptPlace:
+    """Lugar do rascunho que não muda ao gerar de novo. person vazio: fica por preencher de propósito."""
+
+    date: date
+    position: str
+    room: str = ""
+    person: str = ""
+
+
 def load_auto_scale_config(session: Session, *, entity_id: int, menu_key: str) -> dict[str, Any]:
     for row in _menu_rows_for_entity(session, int(entity_id)):
         if row.menu_key == menu_key:
@@ -233,7 +243,7 @@ def _published(
 # ###################################################################################
 def load_scale_input(
     session: Session, *, entity_id: int, menu_key: str, department_id: int, start: date,
-    closed_dates: Iterable[date] = (),
+    closed_dates: Iterable[date] = (), kept: Iterable[KeptPlace] = (),
 ) -> LoadedScale:
     """Tudo o que o motor precisa de um departamento. Raises ScaleConfigError."""
     config = load_auto_scale_config(session, entity_id=entity_id, menu_key=menu_key)
@@ -251,11 +261,14 @@ def load_scale_input(
         raise ScaleConfigError("Este departamento ainda não tem lugares da escala.")
     conflicts, exclusive = _conflicts(session, entity_id, department, config)
     communion = config.get("communion")
+    by_name = {person.name.casefold(): person.id for person in people}
+    held = tuple(Published(k.date, k.position, by_name.get(k.person.casefold()), k.room) for k in kept)
     data = ScaleInput(
         people=tuple(people),
         needs=tuple(needs),
         start=start,
-        published=tuple(_published(session, entity_id, menu_key, department, config, people)),
+        published=(*_published(session, entity_id, menu_key, department, config, people), *held),
+        kept=held,
         conflicts=conflicts,
         exclusive=exclusive,
         closed_dates=frozenset(closed_dates),

@@ -34,6 +34,7 @@ from appgenesis.services.department_people import (
     roles_not_assigned_to_person_v1,
     roles_outside_department_v1,
 )
+from appgenesis.services.auto_scale.drafts import ScaleConfigError, prepare_draft_values, sync_draft
 from appgenesis.services.department_record_scope import DEPARTMENT_RECORD_SCOPE_V1, load_department_record_scope_v1
 from appgenesis.services.process_records_service import (
     uses_entity_records_v1,
@@ -787,6 +788,9 @@ def _save_entity_process_record(
 
     slot_field_keys = normalize_unique_fields_v1((process_setting.get("menu_config") or {}).get(SINGLE_SLOT_FIELDS_KEY))
 
+    # Rascunho da escala automatica: os outros menus passam sem alteracao.
+    draft_context = {"entity_id": entity_id, "menu_key": menu_key, "menu_config": process_setting.get("menu_config")}
+
     def _rule_labels(field_keys: list[str]) -> str:
         return ", ".join(str((field_meta_by_key.get(key) or {}).get("label") or key) for key in field_keys)
 
@@ -853,6 +857,9 @@ def _save_entity_process_record(
             if duplicate:
                 return duplicate
             try:
+                values = prepare_draft_values(
+                    session, **draft_context, values=values, stored_values=stored_values, record_id=record_id
+                )
                 changed = update_process_record(
                     session,
                     entity_id=entity_id,
@@ -870,8 +877,13 @@ def _save_entity_process_record(
                 return _redirect(profile_error=str(exc))
         if not changed:
             return _redirect(profile_error="Registo não encontrado.")
+        try:
+            draft_message = sync_draft(session, **draft_context, record_id=record_id, user_id=user_id)
+        except ValueError as exc:
+            session.rollback()
+            return _redirect(profile_error=str(exc))
         session.commit()
-        return _redirect(profile_success="Registo atualizado com sucesso.")
+        return _redirect(profile_success=draft_message or "Registo atualizado com sucesso.")
 
     if is_contactos_view(menu_key):
         return _redirect(profile_error="Contactos é só de exibição: a pessoa entra por conta ou convite.")
@@ -880,17 +892,23 @@ def _save_entity_process_record(
     duplicate = _duplicate_redirect(values, new_state or "ativo")
     if duplicate:
         return duplicate
-    create_process_record(
-        session,
-        entity_id=entity_id,
-        menu_key=menu_key,
-        values=values,
-        section_key=section_key,
-        state=new_state or "ativo",
-        created_by_user_id=user_id,
-    )
+    try:
+        values = prepare_draft_values(session, **draft_context, values=values, stored_values={})
+        created_id = create_process_record(
+            session,
+            entity_id=entity_id,
+            menu_key=menu_key,
+            values=values,
+            section_key=section_key,
+            state=new_state or "ativo",
+            created_by_user_id=user_id,
+        )
+        draft_message = sync_draft(session, **draft_context, record_id=created_id, user_id=user_id)
+    except ScaleConfigError as exc:
+        session.rollback()
+        return _redirect(profile_error=str(exc))
     session.commit()
-    return _redirect(profile_success="Registo criado com sucesso.")
+    return _redirect(profile_success=draft_message or "Registo criado com sucesso.")
 
 
 @router.post("/users/profile/process-data")

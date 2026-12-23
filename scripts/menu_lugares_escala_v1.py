@@ -2,6 +2,11 @@
 
   python -m scripts.menu_lugares_escala_v1 --menu-escala escala_de_trabalho --menu-equipa equipa --entidade 1 [--gravar]
 
+  python -m scripts.menu_lugares_escala_v1 --rascunho --menu-escala escala_de_trabalho --entidade 1 [--gravar]
+
+--rascunho cria antes os menus Gerar escala e Rascunho da escala (secção 7) e liga-os à Escala, que já tem de
+estar configurada com scripts/escala_automatica_v1.py.
+
 Sem --gravar, mostra o que faria e não grava. --entidade é o id interno. O departamento, a função e a sala são
 cópias dos campos da Escala; os dias e as semanas são os da Equipa. Os rótulos e as listas são só o valor
 inicial: editam-se depois em Definições > Menu. Não toca em funções nem perfis: o acesso dá-se em
@@ -18,11 +23,15 @@ from sqlalchemy import text
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.menu_settings import create_sidebar_menu_setting
+from appgenesis.services.auto_scale.drafts import AUTO_SCALE_MENU_KEY, DRAFTS_KEY
+from appgenesis.services.auto_scale.loader import AUTO_SCALE_KEY
 from appgenesis.services.department_memberships import DEPARTMENT_ROLES_LIST_SOURCE
+from appgenesis.services.department_people import DEPARTMENT_MEMBERS_LIST_SOURCE
 from appgenesis.services.department_record_scope import is_department_field_v1
 from appgenesis.services.process_settings.subsequent_field_service import normalize_menu_process_subsequent_fields
 
 SLOTS_LABEL, CONFLICTS_LABEL = "Lugares da escala", "Incompatibilidades da escala"
+RUNS_LABEL, ITEMS_LABEL = "Gerar escala", "Rascunho da escala"
 EVERY_WEEK = "Todas"
 QUANTITIES = [str(number) for number in range(1, 11)]
 SAME_DEPARTMENT, OTHER_DEPARTMENTS = "Uma função deste departamento", "Qualquer função de outro departamento"
@@ -138,6 +147,102 @@ def conflicts_config(scale: dict, base: dict) -> dict:
     )
 
 
+def _draft_menu(config: dict, scale_key: str, *, optional: set[str], locked: dict[str, str], columns: list[str],
+                narrow: set[str]) -> dict:
+    """locked = {campo só de leitura: campo que, preenchido no registo gravado, o bloqueia}.
+
+    narrow: colunas que ficam também em ecrãs estreitos. Os textos do servidor escondem-se vazios.
+    """
+    for field in config["additional_fields"]:
+        if field["key"] in optional:
+            field["is_required"] = False
+        if field["field_type"] == "longtext":
+            field["visible_when"] = {"trigger_field": field["key"], "operator": "is_not_empty", "trigger_value": ""}
+    config["subsequent_fields"] = normalize_menu_process_subsequent_fields([
+        {"trigger_field": trigger, "field_key": key, "operator": "is_not_empty", "target_type": "field",
+         "effect": "readonly"} for key, trigger in locked.items()
+    ])
+    config["process_list_config"]["columns"] = [
+        {"field_key": key, "source_kind": "field", "always_visible": key in narrow, "responsive_priority": at}
+        for at, key in enumerate(columns)
+    ]
+    config["process_list_config"]["include_remaining_fields"] = False
+    config["list_actions_off"] = {config["additional_fields"][0]["key"]: ["copiar", "eliminar"]}
+    config[AUTO_SCALE_MENU_KEY] = scale_key
+    return config
+
+
+def runs_config(scale: dict, base: dict, scale_key: str) -> tuple[dict, dict]:
+    """(menu Gerar escala, ligação dos campos). Guardar um registo calcula o rascunho do departamento."""
+    department, _, _ = _source_fields(scale)
+    keys = {
+        "department": department["key"], "start": "custom_a_partir_de", "closed": "custom_datas_sem_culto",
+        "summary": "custom_resumo",
+    }
+    fields = [
+        department,
+        {"key": keys["start"], "label": "A partir de", "field_type": "date"},
+        {"key": keys["closed"], "label": "Datas sem culto (dia/mês/ano)", "field_type": "text"},
+        {"key": keys["summary"], "label": "Resumo", "field_type": "longtext"},
+    ]
+    config = _menu_config(
+        base, scale, singular="Pedido", plural="Pedidos", icon="event", fields=fields, lists=[], rules=[],
+        unique=[department["key"]],
+    )
+    return _draft_menu(
+        config, scale_key, optional={keys["closed"], keys["summary"]},
+        locked={department["key"]: keys["start"], keys["summary"]: keys["start"]},
+        columns=[department["key"], keys["start"], keys["closed"]], narrow={department["key"], keys["start"]},
+    ), keys
+
+
+def items_config(scale: dict, base: dict, scale_key: str) -> tuple[dict, dict]:
+    """(menu Rascunho da escala, ligação dos campos). Só se mudam a pessoa e Fixar."""
+    department, role, slot_fields = _source_fields(scale)
+    person = _find(
+        scale.get("additional_fields") or [],
+        lambda field: field.get("list_source_type") == DEPARTMENT_MEMBERS_LIST_SOURCE,
+        "a Escala não tem um só campo com a fonte Pessoas do mesmo departamento.",
+    )
+    day = _find(
+        scale.get("additional_fields") or [], lambda field: field.get("field_type") == "date",
+        "a Escala não tem um só campo de data.",
+    )
+    room = slot_fields[0] if slot_fields else None
+
+    def fixed_text(field: dict) -> dict:
+        # Texto, e não lista: a função e a sala vêm do lugar e não mudam com a pessoa.
+        return {"key": field["key"], "label": field["label"], "field_type": "text"}
+
+    keys = {
+        "department": department["key"], "date": day["key"], "role": role["key"],
+        **({"room": room["key"]} if room else {}), "person": person["key"], "locked": "custom_fixar",
+        "reason": "custom_motivo", "candidates": "custom_outros_candidatos", "excluded": "custom_quem_ficou_de_fora",
+    }
+    fields = [
+        {"key": day["key"], "label": day["label"], "field_type": "date"},
+        fixed_text(role), *([fixed_text(room)] if room else []), person,
+        {"key": keys["locked"], "label": "Fixar", "field_type": "flag", "keep_order": True}, department,
+        {"key": keys["reason"], "label": "Motivo", "field_type": "longtext"},
+        {"key": keys["candidates"], "label": "Outros candidatos, por ordem", "field_type": "longtext"},
+        {"key": keys["excluded"], "label": "Quem ficou de fora", "field_type": "longtext"},
+    ]
+    config = _menu_config(
+        base, scale, singular="Lugar", plural="Lugares", icon="event", fields=fields, lists=[], rules=[],
+        unique=[],
+    )
+    free = {keys["person"], keys["locked"]}
+    return _draft_menu(
+        config, scale_key,
+        optional={keys[name] for name in ("room", "person", "locked", "reason", "candidates", "excluded") if name in keys},
+        # O departamento é bloqueado pela data, e os outros por ele.
+        locked={key: day["key"] if key == department["key"] else department["key"]
+                for key in keys.values() if key not in free},
+        columns=[keys[name] for name in ("date", "role", "room", "person", "locked", "department") if name in keys],
+        narrow={keys["date"], keys["role"], keys["person"]},
+    ), {**keys, "section": config["additional_fields"][0]["key"]}
+
+
 def _read(session, menu_key: str, entity_id: int) -> dict:
     raw = session.execute(
         text("SELECT menu_config FROM sidebar_menu_settings "
@@ -152,36 +257,66 @@ def _read(session, menu_key: str, entity_id: int) -> dict:
 def create_menus(session, *, scale_key: str, team_key: str, entity_id: int) -> dict[str, dict]:
     """Cria os dois menus (sem commit) e devolve {chave: configuração}."""
     scale, team = _read(session, scale_key, entity_id), _read(session, team_key, entity_id)
-    created = {}
-    for label, build in (
-        (SLOTS_LABEL, lambda base: slots_config(scale, team, base)),
-        (CONFLICTS_LABEL, lambda base: conflicts_config(scale, base)),
-    ):
-        ok, error, key = create_sidebar_menu_setting(session, entity_id, label, commit=False)
-        if not ok:
-            raise SystemExit(f"PARADO: {label}: {error}")
-        config = build(_read(session, key, entity_id))
-        done = session.execute(
-            text("UPDATE sidebar_menu_settings SET menu_config = :config WHERE menu_key = :menu AND entity_id = :entity"),
-            {"config": json.dumps(config, ensure_ascii=False), "menu": key, "entity": entity_id},
-        ).rowcount
-        if done != 1:
-            raise SystemExit(f"PARADO: a gravação atingiu {done} linhas.")
+    return dict((
+        _create(session, SLOTS_LABEL, entity_id, lambda base: slots_config(scale, team, base)),
+        _create(session, CONFLICTS_LABEL, entity_id, lambda base: conflicts_config(scale, base)),
+    ))
+
+
+def _write(session, menu_key: str, entity_id: int, config: dict) -> None:
+    done = session.execute(
+        text("UPDATE sidebar_menu_settings SET menu_config = :config WHERE menu_key = :menu AND entity_id = :entity"),
+        {"config": json.dumps(config, ensure_ascii=False), "menu": menu_key, "entity": entity_id},
+    ).rowcount
+    if done != 1:
+        raise SystemExit(f"PARADO: a gravação atingiu {done} linhas.")
+
+
+def _create(session, label: str, entity_id: int, build) -> tuple[str, dict]:
+    ok, error, key = create_sidebar_menu_setting(session, entity_id, label, commit=False)
+    if not ok:
+        raise SystemExit(f"PARADO: {label}: {error}")
+    config = build(_read(session, key, entity_id))
+    _write(session, key, entity_id, config)
+    return key, config
+
+
+def create_draft_menus(session, *, scale_key: str, entity_id: int) -> dict[str, dict]:
+    """Cria Gerar escala e Rascunho da escala e liga-os ao menu Escala (sem commit)."""
+    scale = _read(session, scale_key, entity_id)
+    if not scale.get(AUTO_SCALE_KEY):
+        raise SystemExit("PARADO: ligue primeiro a Escala com scripts/escala_automatica_v1.py configurar.")
+    created, links = {}, {}
+    for name, label, build in (("runs", RUNS_LABEL, runs_config), ("items", ITEMS_LABEL, items_config)):
+        def _build(base: dict) -> dict:
+            config, links[name] = build(scale, base, scale_key)
+            return config
+
+        key, config = _create(session, label, entity_id, _build)
+        links[name]["menu"] = key
         created[key] = config
+    scale[AUTO_SCALE_KEY][DRAFTS_KEY] = links
+    _write(session, scale_key, entity_id, scale)
     return created
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--menu-escala", required=True)
-    parser.add_argument("--menu-equipa", required=True)
+    parser.add_argument("--menu-equipa")
+    parser.add_argument("--rascunho", action="store_true")
     parser.add_argument("--entidade", type=int, required=True)
     parser.add_argument("--gravar", action="store_true")
     args = parser.parse_args()
+    if not args.rascunho and not args.menu_equipa:
+        parser.error("indique --menu-equipa, ou --rascunho")
     with SessionLocal() as session:
-        created = create_menus(
-            session, scale_key=args.menu_escala, team_key=args.menu_equipa, entity_id=args.entidade
-        )
+        if args.rascunho:
+            created = create_draft_menus(session, scale_key=args.menu_escala, entity_id=args.entidade)
+        else:
+            created = create_menus(
+                session, scale_key=args.menu_escala, team_key=args.menu_equipa, entity_id=args.entidade
+            )
         for key, config in created.items():
             print(f"{key}:", ", ".join(field["label"] for field in config["additional_fields"][1:]))
         if args.gravar:
