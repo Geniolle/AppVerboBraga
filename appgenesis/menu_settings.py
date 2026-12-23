@@ -20,6 +20,7 @@ from appgenesis.services.process_settings.menu_rename_sync import (
 )
 from appgenesis.services.process_settings.normalizers import (
     active_owner_entity_id_v1,
+    menu_request_entity_id_v1,
     menu_row_entity_id_v1,
     ADDITIONAL_FIELD_BUTTON_STYLES,
     ADDITIONAL_FIELD_TYPES,
@@ -572,6 +573,41 @@ def _persist_sidebar_menu_display_order(
         session.commit()
 
 
+def _move_entity_menu_v1(session: Session, entity_id: int, menu_key: str, direction: str) -> tuple[bool, str]:
+    """Troca a ordem entre os menus criados pela entidade; os Default da Owner ficam onde estao."""
+    own = [
+        item
+        for item in get_sidebar_menu_settings(session, entity_id)
+        if item.get("is_active")
+        and not item.get("is_deleted")
+        and menu_row_entity_id_v1(session, item["key"], local_fields=False) == entity_id
+    ]
+    keys = [str(item["key"]) for item in own]
+    if menu_key not in keys:
+        return False, "Menu inválido."
+    index = keys.index(menu_key)
+    target = index - 1 if direction == "up" else index + 1
+    if target < 0:
+        return False, "Esta pasta já está no topo."
+    if target >= len(keys):
+        return False, "Esta pasta já está no fim."
+    keys[index], keys[target] = keys[target], keys[index]
+    previous = -1
+    for key, item in zip(keys, own):
+        previous = max(int(item.get("display_order") or 0), previous + 1)
+        config = _load_menu_config(session, key)
+        config[MENU_CONFIG_DISPLAY_ORDER_KEY] = previous
+        session.execute(
+            text(
+                "UPDATE sidebar_menu_settings SET menu_config = :menu_config "
+                "WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :entity_id"
+            ),
+            {"menu_key": key, "entity_id": entity_id, "menu_config": json.dumps(config, ensure_ascii=False)},
+        )
+    session.commit()
+    return True, ""
+
+
 def move_sidebar_menu_setting(
     session: Session,
     menu_key: str,
@@ -585,6 +621,15 @@ def move_sidebar_menu_setting(
     ensure_sidebar_menu_settings_defaults(session)
     if not _menu_exists(session, clean_menu_key):
         return False, "Menu inválido."
+
+    entity_id = menu_request_entity_id_v1()
+    owner_id = _active_owner_entity_id(session)
+    if (
+        owner_id is not None
+        and entity_id not in (None, int(owner_id))
+        and menu_row_entity_id_v1(session, clean_menu_key) == entity_id
+    ):
+        return _move_entity_menu_v1(session, int(entity_id), clean_menu_key, clean_direction)
 
     settings = get_sidebar_menu_settings(session)
     ordered_menu_keys = [
@@ -1326,6 +1371,11 @@ def create_sidebar_menu_setting(
         existing_menu_key = (
             str(existing_row.get("menu_key") or clean_menu_key).strip().lower()
         )
+        owner_id = _active_owner_entity_id(session)
+        if owner_id is not None and int(entity_id) != int(owner_id) and (
+            menu_row_entity_id_v1(session, existing_menu_key, local_fields=False) != int(entity_id)
+        ):
+            return False, "Este nome está reservado por um menu de outra entidade. Escolha outro.", ""
         existing_config = _parse_menu_config(existing_row.get("menu_config"))
         menu_config = _build_menu_config_v2(existing_config)
 
