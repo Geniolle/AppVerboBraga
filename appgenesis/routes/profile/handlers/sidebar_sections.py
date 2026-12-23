@@ -11,7 +11,7 @@ from fastapi.responses import (
 )
 from sqlalchemy import text
 from appgenesis.services.transport_requests import track_config_transport_v1
-from appgenesis.services.process_settings.normalizers import menu_row_entity_id_v1
+from appgenesis.services.process_settings.normalizers import active_owner_entity_id_v1, menu_row_entity_id_v1
 from starlette.concurrency import run_in_threadpool
 from appgenesis.routes.profile.router import router
 from appgenesis.menu_settings import (
@@ -1132,6 +1132,21 @@ def edit_sidebar_sections_v2(
         actor_entity_number = resolve_entity_number_v1(session, selected_entity_id)
 
         # Edicao em lote so para o Owner; entidade legado edita cada sessao (Editar).
+        if not get_user_entity_permissions(
+            session, current_user["id"], str(current_user.get("login_email") or ""), selected_entity_id
+        ).get("can_manage_tenant_structure") and active_owner_entity_id_v1(session) not in (None, selected_entity_id):
+            return RedirectResponse(
+                url=_build_settings_redirect_url(
+                    error_message="Só a entidade Owner altera as sessões em conjunto. Edite cada sessão que criou.",
+                    redirect_menu=redirect_menu,
+                    redirect_target=redirect_target,
+                    settings_edit_key="administrativo",
+                    settings_action="edit",
+                    settings_tab="sessoes",
+                ),
+                status_code=status.HTTP_303_SEE_OTHER,
+            )
+
         if not can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
             return RedirectResponse(
                 url=_build_settings_redirect_url(

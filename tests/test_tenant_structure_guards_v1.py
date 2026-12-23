@@ -52,7 +52,9 @@ def test_legacy_admin_cannot_create_or_delete_shared_menus():
     p1, p2, p3 = _guard_patches(LEGACY_PERMS)
     with p1, p2, p3, patch.object(menu_module, "SessionLocal", _Session), patch.object(
         menu_module, "get_current_user", return_value=LEGACY_ADMIN
-    ), patch.object(menu_module, "create_sidebar_menu_setting") as create_mock, patch.object(
+    ), patch.object(menu_module, "get_session_entity_id", return_value=1), patch.object(
+        menu_module, "create_sidebar_menu_setting"
+    ) as create_mock, patch.object(
         menu_module, "delete_sidebar_menu_setting"
     ) as delete_mock:
         saved = asyncio.run(menu_module.menu_subprocess_save_handler_v1(

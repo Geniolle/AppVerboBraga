@@ -388,10 +388,15 @@ def set_menu_request_entity_id_v1(entity_id: int | None):
     return _MENU_REQUEST_ENTITY_ID_V1.set(int(entity_id) if entity_id else None)
 
 
+def menu_request_entity_id_v1() -> int | None:
+    return _MENU_REQUEST_ENTITY_ID_V1.get()
+
+
 @memo("menu_row_entity_id_v1")
-def menu_row_entity_id_v1(session: Session, menu_key: Any) -> int | None:
+def menu_row_entity_id_v1(session: Session, menu_key: Any, local_fields: bool = True) -> int | None:
     """entity_id da linha de sidebar_menu_settings servida a entidade ativa (regra de _menu_rows_for_entity):
-    menu Default (todos) do owner > linha da propria entidade > linha do owner > primeira por entity_id."""
+    menu Default (todos) do owner > linha da propria entidade > linha do owner > primeira por entity_id.
+    `local_fields=False` ignora a copia local dos campos: diz de quem e o menu."""
     clean_menu_key = _resolve_legacy_menu_alias(menu_key)
     rows = session.execute(
         text(
@@ -408,7 +413,7 @@ def menu_row_entity_id_v1(session: Session, menu_key: Any) -> int | None:
     owner_entity_id = _resolve_sidebar_menu_settings_entity_id(session)
     owner_row = by_entity.get(owner_entity_id)
     current = _MENU_REQUEST_ENTITY_ID_V1.get()
-    if current in by_entity and _parse_menu_config(by_entity[current].menu_config).get("local_process_fields") is True:
+    if local_fields and current in by_entity and _parse_menu_config(by_entity[current].menu_config).get("local_process_fields") is True:
         return int(current)
     if owner_row is not None and get_menu_visibility_scope_mode(
         _parse_menu_config(owner_row.menu_config)

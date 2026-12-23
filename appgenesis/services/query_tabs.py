@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import func, select
 
 from appgenesis.models import SidebarMenuSetting
+from appgenesis.services.process_settings.normalizers import menu_row_entity_id_v1
 
 QUERY_TABS_KEY = "query_tabs"
 
@@ -24,7 +25,10 @@ def update_sidebar_menu_query_tab_v1(session: Any, menu_key: str, raw_tab: dict[
     """Cria ou altera uma aba de consulta; com o nome vazio remove a aba indicada."""
     clean_menu_key = str(menu_key or "").strip().lower()
     row = session.execute(
-        select(SidebarMenuSetting).where(func.lower(func.trim(SidebarMenuSetting.menu_key)) == clean_menu_key)
+        select(SidebarMenuSetting).where(
+            func.lower(func.trim(SidebarMenuSetting.menu_key)) == clean_menu_key,
+            SidebarMenuSetting.entity_id == menu_row_entity_id_v1(session, clean_menu_key, local_fields=False),
+        )
     ).scalar_one_or_none()
     if row is None:
         return False, "Menu não encontrado."

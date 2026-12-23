@@ -22,6 +22,7 @@ from starlette.status import (
     HTTP_303_SEE_OTHER,
 )
 from appgenesis.routes.profile.process_settings.common import (
+    protect_default_menu_v1,
     _build_settings_redirect_url,
     _require_menu_settings_owner_v1,
 )
@@ -121,6 +122,7 @@ async def menu_subprocess_save_handler_v1(
         )
 
 @router.post("/settings/menu/menu-move", response_class=HTMLResponse)
+@protect_default_menu_v1("")
 @track_config_transport_v1
 def menu_subprocess_move_handler_v1(
     request: Request,
@@ -170,6 +172,7 @@ def menu_subprocess_move_handler_v1(
         )
 
 @router.post("/settings/menu/menu-delete", response_class=HTMLResponse)
+@protect_default_menu_v1("")
 @track_config_transport_v1
 def menu_subprocess_delete_handler_v1(
     request: Request,

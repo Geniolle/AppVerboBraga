@@ -27,6 +27,7 @@ from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_me
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.routes.profile.process_settings.common import (
+    protect_default_menu_v1,
     open_settings_session_v1,
     purge_hidden_data_after_save_v1,
     _build_settings_redirect_url,
@@ -34,6 +35,7 @@ from appgenesis.routes.profile.process_settings.common import (
 )
 
 @router.post("/settings/menu/process-fields", response_class=HTMLResponse, response_model=None)
+@protect_default_menu_v1("campos-config", fields=True)
 @purge_hidden_data_after_save_v1
 @track_config_transport_v1
 def edit_sidebar_menu_process_fields_handler(
@@ -268,6 +270,7 @@ def edit_sidebar_menu_process_fields_handler(
 
 
 @router.post("/settings/menu/session", response_class=HTMLResponse, response_model=None)
+@protect_default_menu_v1("sessao")
 @track_config_transport_v1
 def edit_sidebar_menu_session_handler(
     request: Request,

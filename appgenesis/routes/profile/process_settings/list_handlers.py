@@ -13,12 +13,14 @@ from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.access_filter import MENU_SESSOES_KEY_V1, can_act_on_menu_v1
 
 from appgenesis.routes.profile.process_settings.common import (
+    protect_default_menu_v1,
     _build_settings_redirect_url,
     _build_settings_editor_stay_redirect_url_v1,
 )
 
 
 @router.post("/settings/menu/process-lists", response_class=HTMLResponse)
+@protect_default_menu_v1("lista", fields=True)
 @track_config_transport_v1
 def edit_sidebar_menu_process_lists_handler(
     request: Request,

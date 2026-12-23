@@ -13,6 +13,7 @@ from typing import Any, Iterable
 from sqlalchemy import func, select
 
 from appgenesis.models import SidebarMenuSetting
+from appgenesis.services.process_settings.normalizers import menu_row_entity_id_v1
 from appgenesis.services.profile import _normalize_process_rule_lookup_text
 
 UNIQUE_FIELDS_KEY = "unique_fields"
@@ -53,7 +54,10 @@ def update_sidebar_menu_unique_fields_v1(session: Any, menu_key: str, raw_fields
     """Grava ou remove (nenhum campo) a regra de duplicados do menu."""
     clean_menu_key = str(menu_key or "").strip().lower()
     row = session.execute(
-        select(SidebarMenuSetting).where(func.lower(func.trim(SidebarMenuSetting.menu_key)) == clean_menu_key)
+        select(SidebarMenuSetting).where(
+            func.lower(func.trim(SidebarMenuSetting.menu_key)) == clean_menu_key,
+            SidebarMenuSetting.entity_id == menu_row_entity_id_v1(session, clean_menu_key, local_fields=False),
+        )
     ).scalar_one_or_none()
     if row is None:
         return False, "Menu não encontrado."

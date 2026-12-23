@@ -1126,3 +1126,22 @@ Só configuração em produção, sem código nem deploy.
 - **Permissões:** só pelas funções e perfis. Sem migration.
 - **Testes:** `tests/test_equipa_v1.py`.
 - **Por fazer, com autorização:** deploy; `scripts/menu_equipa_v1.py criar`; dar o menu ao líder num perfil; validar com ele; só depois `retirar-do-colaborador`.
+
+## 2026-12-23 — Deploys do #1021 e do #1023 e perfil "Adam (Líder)"
+
+- **#1021 (`3b0c23e1`) em produção às 07:03 UTC**, depois de staging e sem migration. Backup `~/backups/appgenesis-prod-pre-3b0c23e1-20261223-070303.sql.gz`; imagem anterior `app-web:rollback-941c0ea1-20261223-070303`.
+- **#1023 (`13376c0c`) em produção às 07:50 UTC**, depois de staging e sem migration. Backup `~/backups/appgenesis-prod-pre-13376c0c-20261223-075026.sql.gz`; imagem anterior `app-web:rollback-3b0c23e1-20261223-075026`. Os backups têm as 40 tabelas; não foi feito restauro de teste.
+- **Perfil "Adam (Líder)" (1001):** o Menu de origem passou de Administrativo para Adam, só com Exibir.
+- **Validado no ecrã com uma conta de líder:** o Adam responde; Administrativo, Transportes e Definições não abrem pelo endereço direto; Colaborador abre.
+
+## 2026-12-23 — Menus Default: a regra da Owner também ao gravar
+
+- **Regra:** uma entidade legado cria e configura os seus menus, só para si. O que é Default da Owner só a Owner altera.
+- **Gravações:** as rotas de menus, campos, listas e regras confirmam de quem é a linha antes de gravar (`protect_default_menu_v1`), e o motivo aparece na mensagem. O ecrã já seguia esta regra.
+- **Campos locais:** a entidade continua a gravar a sua cópia dos campos e das listas de um menu Default. Nome, ordem, estado e regras do menu são da Owner.
+- **Ordem:** mover um menu da entidade troca-o só com os outros menus dela.
+- **Criar:** o nome de um menu eliminado de outra entidade fica reservado.
+- **Sessões em conjunto:** só a Owner. Cada entidade edita uma a uma as que criou.
+- **Corrigido também:** pendência, duplicados, abas de consulta e ações da lista davam erro quando o mesmo menu existia em mais de uma entidade.
+- **Testes:** `tests/test_legado_nao_grava_menu_default_v1.py`. Uma rota de gravação nova tem de ser classificada ali.
+- Sem migration. **Por fazer:** staging e deploy.
