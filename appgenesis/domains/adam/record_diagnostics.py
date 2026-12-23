@@ -14,7 +14,8 @@ def diagnose_record_field(session, ctx, menu, params):
     scope = record_scope_for_menu_v1(session, **access)
     if scope not in {"todos", "proprio"}:
         return result("Registo indisponível neste contexto.", state="SEM_PERMISSAO")
-    record = get_process_record(session, entity_id=ctx.entity_id, menu_key=key, record_id=params["record"])
+    record = get_process_record(session, entity_id=ctx.entity_id, menu_key=key, record_id=params["record"],
+                                viewer_user_id=ctx.user_id)
     if not record or (scope == "proprio" and record.get("created_by_user_id") != ctx.user_id):
         return result("Registo indisponível neste contexto.", state="SEM_PERMISSAO")
     tabs = hidden_tab_keys_v1(session, **access)
