@@ -1,9 +1,12 @@
-"""Menus Lugares da escala e Incompatibilidades da escala (docs/specs/escala-automatica-v1.md, 4.2 e 4.3).
+"""Menu Lugares da escala e opção de acumular funções (docs/specs/escala-automatica-v1.md, 4.2 e 4.3).
 
   python -m scripts.menu_lugares_escala_v1 --menu-escala escala_de_trabalho --menu-equipa equipa --entidade 1 [--gravar]
 
+  python -m scripts.menu_lugares_escala_v1 --acumular --entidade 1 [--gravar]
   python -m scripts.menu_lugares_escala_v1 --rascunho --menu-escala escala_de_trabalho --entidade 1 [--gravar]
 
+--acumular acrescenta a cada função, em Definições > Departamentos, com quem se acumula na mesma data. Não marca
+nenhuma: isso é dado de cada departamento.
 --rascunho cria antes os menus Gerar escala e Rascunho da escala (secção 7) e liga-os à Escala, que já tem de
 estar configurada com scripts/escala_automatica_v1.py.
 
@@ -30,11 +33,12 @@ from appgenesis.services.department_people import DEPARTMENT_MEMBERS_LIST_SOURCE
 from appgenesis.services.department_record_scope import is_department_field_v1
 from appgenesis.services.process_settings.subsequent_field_service import normalize_menu_process_subsequent_fields
 
-SLOTS_LABEL, CONFLICTS_LABEL = "Lugares da escala", "Incompatibilidades da escala"
+SLOTS_LABEL = "Lugares da escala"
 RUNS_LABEL, ITEMS_LABEL = "Gerar escala", "Rascunho da escala"
 EVERY_WEEK = "Todas"
 QUANTITIES = [str(number) for number in range(1, 11)]
-SAME_DEPARTMENT, OTHER_DEPARTMENTS = "Uma função deste departamento", "Qualquer função de outro departamento"
+# Por ordem: nunca, só com funções do mesmo departamento, com qualquer uma que também acumule.
+SHARING_OPTIONS = ["Não acumula", "Só no mesmo departamento", "Pode acumular"]
 RUN_OPTIONS = {"draft": "Calcular o rascunho", "publish": "Publicar na Escala", "undo": "Anular a publicação"}
 
 
@@ -128,23 +132,6 @@ def slots_config(scale: dict, team: dict, base: dict) -> dict:
     return _menu_config(
         base, scale, singular="Lugar", plural="Lugares", icon="event", fields=fields,
         lists=[weekdays, weeks, quantities], rules=[], unique=[field["key"] for field in fields[:-1]],
-    )
-
-
-def conflicts_config(scale: dict, base: dict) -> dict:
-    """Funções que a mesma pessoa não pode acumular na mesma data. Sem registos, nada fica bloqueado."""
-    department, role, _ = _source_fields(scale)
-    reach, reaches = _manual_list("custom_incompativel_com", "Incompatível com", [SAME_DEPARTMENT, OTHER_DEPARTMENTS])
-    other = {**role, "key": "custom_funcao_incompativel", "label": "Função incompatível"}
-    fields = [department, role, reach, other]
-    return _menu_config(
-        base, scale, singular="Conflito de funções", plural="Conflitos de funções", icon="users",
-        fields=fields, lists=[reaches],
-        rules=[{
-            "trigger_field": reach["key"], "field_key": other["key"], "operator": "equals",
-            "trigger_value": SAME_DEPARTMENT, "target_type": "field", "effect": "show",
-        }],
-        unique=[field["key"] for field in fields],
     )
 
 
@@ -260,12 +247,42 @@ def _read(session, menu_key: str, entity_id: int) -> dict:
 
 
 def create_menus(session, *, scale_key: str, team_key: str, entity_id: int) -> dict[str, dict]:
-    """Cria os dois menus (sem commit) e devolve {chave: configuração}."""
+    """Cria o menu Lugares (sem commit) e devolve {chave: configuração}."""
     scale, team = _read(session, scale_key, entity_id), _read(session, team_key, entity_id)
-    return dict((
-        _create(session, SLOTS_LABEL, entity_id, lambda base: slots_config(scale, team, base)),
-        _create(session, CONFLICTS_LABEL, entity_id, lambda base: conflicts_config(scale, base)),
-    ))
+    return dict((_create(session, SLOTS_LABEL, entity_id, lambda base: slots_config(scale, team, base)),))
+
+
+def sharing_config(departments: dict) -> dict:
+    """Configuração de Departamentos com mais um campo na linha de cada função."""
+    config = copy.deepcopy(departments)
+    rules = [r for r in config.get("process_quantity_fields") or [] if r.get("header_key") == "custom_departamentos"]
+    if len(rules) != 1:
+        raise SystemExit("PARADO: Departamentos não tem um só grupo de funções.")
+    rule = rules[0]
+    if len(rule["repeated_field_keys"]) != 1:
+        raise SystemExit("PARADO: o grupo de funções já tem mais do que um campo.")
+    field, options = _manual_list("custom_acumular_no_mesmo_dia", "Acumula no mesmo dia?", SHARING_OPTIONS)
+    key, header = field["key"], rule["header_key"]
+    config["additional_fields"].append(
+        {**field, "header_key": header, "is_required": False, "occupation": "multiply"}
+    )
+    config["process_lists"] = [*(config.get("process_lists") or []), options]
+    rule["repeated_field_keys"].append(key)
+    for name in ("visible_fields", "process_visible_fields"):
+        config[name] = [*(config.get(name) or []), key]
+    for name in ("visible_field_headers", "process_visible_field_header_map"):
+        config[name] = {**(config.get(name) or {}), key: header}
+    rows = config.get("process_visible_field_rows") or []
+    order = max((int(row.get("display_order") or 0) for row in rows), default=0) + 1
+    config["process_visible_field_rows"] = [*rows, {"field_key": key, "header_key": header, "display_order": order}]
+    return config
+
+
+def create_sharing_field(session, *, entity_id: int) -> dict:
+    """Acrescenta a opção de acumular a cada função (sem commit). Só muda a configuração própria da entidade."""
+    config = sharing_config(_read(session, "sessoes", entity_id))
+    _write(session, "sessoes", entity_id, config)
+    return config
 
 
 def _write(session, menu_key: str, entity_id: int, config: dict) -> None:
@@ -307,16 +324,20 @@ def create_draft_menus(session, *, scale_key: str, entity_id: int) -> dict[str, 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--menu-escala", required=True)
+    parser.add_argument("--menu-escala")
     parser.add_argument("--menu-equipa")
     parser.add_argument("--rascunho", action="store_true")
+    parser.add_argument("--acumular", action="store_true")
     parser.add_argument("--entidade", type=int, required=True)
     parser.add_argument("--gravar", action="store_true")
     args = parser.parse_args()
-    if not args.rascunho and not args.menu_equipa:
-        parser.error("indique --menu-equipa, ou --rascunho")
+    if not args.acumular and not (args.menu_escala and (args.rascunho or args.menu_equipa)):
+        parser.error("indique --menu-escala com --menu-equipa ou --rascunho, ou só --acumular")
     with SessionLocal() as session:
-        if args.rascunho:
+        if args.acumular:
+            fields = create_sharing_field(session, entity_id=args.entidade)["additional_fields"]
+            created = {"sessoes": {"additional_fields": fields[-2:]}}
+        elif args.rascunho:
             created = create_draft_menus(session, scale_key=args.menu_escala, entity_id=args.entidade)
         else:
             created = create_menus(

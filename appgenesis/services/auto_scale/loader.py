@@ -22,13 +22,15 @@ from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMe
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services.auto_scale.engine import GAP_INTENTS, Need, Person, Published, ScaleInput
 from appgenesis.services.contactos_view import STATE_STORAGE_KEY
-from appgenesis.services.department_memberships import split_positions
+from appgenesis.services.department_memberships import list_department_role_values, split_positions
 from appgenesis.services.process_records_service import STATE_ACTIVE
 from appgenesis.services.support_account import is_support_account_email
 
 AUTO_SCALE_KEY = "auto_scale"
 # Dentro dos valores de um registo publicado pela escala automática, fora do formulário: de onde veio.
 ORIGIN_KEY = "auto_scale__origin"
+# Com quem uma função se acumula na mesma data (menu_config["auto_scale"]["sharing"]["options"]).
+SHARES_NONE, SHARES_OWN, SHARES_ANY = "none", "own", "any"
 
 
 class ScaleConfigError(ValueError):
@@ -187,7 +189,7 @@ def _people(
 
 
 # ###################################################################################
-# (3) LUGARES, INCOMPATIBILIDADES E ESCALA PUBLICADA
+# (3) LUGARES, FUNÇÕES QUE SE ACUMULAM E ESCALA PUBLICADA
 # ###################################################################################
 def _of_department(rows: Iterable[tuple[Any, dict[str, Any]]], key: str, department: str) -> list[dict[str, Any]]:
     return [values for _, values in rows if _text(values.get(key)).casefold() == department.casefold()]
@@ -210,24 +212,24 @@ def _needs(session: Session, entity_id: int, department: str, config: dict[str, 
     return sorted(needs, key=lambda n: (n.position.casefold(), n.weekday, n.week, n.room))
 
 
-def _conflicts(
-    session: Session, entity_id: int, department: str, config: dict[str, Any]
-) -> tuple[frozenset[frozenset[str]], frozenset[str]]:
-    keys = config.get("conflicts")
+def _sharing(session: Session, entity_id: int, config: dict[str, Any]) -> dict[tuple[str, str], str]:
+    """{(departamento em minúsculas, função): com quem se acumula}. Função por marcar não se acumula."""
+    keys = config.get("sharing")
     if not keys:
-        return frozenset(), frozenset()
-    pairs, exclusive = set(), set()
-    for values in _of_department(_active_records(session, entity_id, keys["menu"]), keys["department"], department):
-        role = _text(values.get(keys["role"]))
-        if _text(values.get(keys["reach"])) == keys["same_department"]:
-            pairs.add(frozenset((role, _text(values.get(keys["other_role"])))))
-        else:
-            exclusive.add(role)
-    return frozenset(pairs), frozenset(exclusive)
+        return {}
+    result = {}
+    values = list_department_role_values(session, entity_id=entity_id, value_key=keys["field"])
+    for (department, role), value in values.items():
+        text = _text(value)
+        if text and text not in keys["options"]:
+            raise ScaleConfigError(f'Acumular funções: "{text}" não está na configuração da escala automática.')
+        result[(_text(department).casefold(), _text(role))] = keys["options"].get(text, SHARES_NONE)
+    return result
 
 
 def _published(
-    records: list[dict[str, Any]], department: str, keys: dict[str, str], people: list[Person]
+    records: list[dict[str, Any]], department: str, keys: dict[str, str], people: list[Person],
+    sharing: dict[tuple[str, str], str],
 ) -> list[Published]:
     by_name = {person.name.casefold(): person.id for person in people}
     result = []
@@ -235,12 +237,14 @@ def _published(
         day = _date(values.get(keys["date"]))
         if day is None:
             continue
-        own = _text(values.get(keys["department"])).casefold() == department.casefold()
+        owner, position = _text(values.get(keys["department"])).casefold(), _text(values.get(keys["role"]))
+        own = owner == department.casefold()
         person_id = by_name.get(_text(values.get(keys["person"])).casefold())
         if own or person_id is not None:
             result.append(Published(
-                date=day, position=_text(values.get(keys["role"])), person_id=person_id,
+                date=day, position=position, person_id=person_id,
                 room=_text(values.get(keys.get("room") or "")), own_department=own,
+                shares=not own and sharing.get((owner, position)) == SHARES_ANY,
             ))
     return result
 
@@ -304,7 +308,8 @@ def load_scale_input(
     needs = _needs(session, entity_id, department, config)
     if not needs:
         raise ScaleConfigError("Este departamento ainda não tem lugares da escala.")
-    conflicts, exclusive = _conflicts(session, entity_id, department, config)
+    sharing = _sharing(session, entity_id, config)
+    levels = {role: level for (owner, role), level in sharing.items() if owner == department.casefold()}
     communion = config.get("communion")
     by_name = {person.name.casefold(): person.id for person in people}
     records = [values for _, values in _active_records(session, entity_id, menu_key)]
@@ -313,10 +318,10 @@ def load_scale_input(
         people=tuple(people),
         needs=tuple(needs),
         start=start,
-        published=(*_published(records, department, config["scale"], people), *held),
+        published=(*_published(records, department, config["scale"], people, sharing), *held),
         kept=held,
-        conflicts=conflicts,
-        exclusive=exclusive,
+        shares_own=frozenset(name for name, level in levels.items() if level != SHARES_NONE),
+        shares_any=frozenset(name for name, level in levels.items() if level == SHARES_ANY),
         closed_dates=frozenset(closed_dates),
         communion_day=(int(communion["weekday"]), int(communion["week"])) if communion else None,
         **_history(records, department, config["scale"], people),

@@ -1,4 +1,4 @@
-"""Lugares e Incompatibilidades da escala: menus em lista, criados por configuração, com as regras no servidor."""
+"""Lugares da escala e opção de acumular funções: criados por configuração, com as regras no servidor."""
 
 from __future__ import annotations
 
@@ -8,16 +8,21 @@ from pathlib import Path
 from urllib.parse import unquote_plus
 
 import pytest
+from jinja2 import Environment, FileSystemLoader
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 from starlette.datastructures import FormData
 
+from appgenesis.admin_subprocesses.multiply_fields import read_multiply_rows_v1
+from appgenesis.admin_subprocesses.registry import DEPARTAMENTOS_ADMIN_CONFIG
+from appgenesis.admin_subprocesses.service import build_admin_subprocess_state
 from appgenesis.dynamic_process_layout import resolve_dynamic_process_layout_config
 from appgenesis.models import Entity, EntityMenuData, SidebarMenuSetting
 from appgenesis.models.department import Department
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services.department_memberships import list_department_role_values, list_department_roles
 from appgenesis.services.department_record_scope import DEPARTMENT_RECORD_SCOPE_V1, DepartmentRecordScope
 from appgenesis.services.process_records_service import list_process_records
 
@@ -28,10 +33,10 @@ _spec = importlib.util.spec_from_file_location(
 script = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(script)
 
-SLOTS, CONFLICTS = "lugares_da_escala", "incompatibilidades_da_escala"
+SLOTS = "lugares_da_escala"
 DEPT, ROLE, ROOM = "custom_departamento", "custom_funcao", "custom_sala"
 DAY, WEEK, QUANTITY = "custom_dia_da_semana", "custom_semana_do_mes", "custom_quantidade"
-REACH, OTHER = "custom_incompativel_com", "custom_funcao_incompativel"
+SHARE = "custom_acumular_no_mesmo_dia"
 
 
 def _list(key, label, source, **extra):
@@ -65,6 +70,18 @@ TEAM = {
 }
 
 
+DEPARTMENTS = {
+    "additional_fields": [{"key": "custom_departamentos", "label": "Departamentos", "field_type": "header"},
+                          {"key": "campo", "label": "Cargo", "field_type": "text", "occupation": "multiply"}],
+    "process_visible_fields": ["custom_departamentos", "campo"],
+    "process_visible_field_rows": [{"field_key": "campo", "header_key": "custom_departamentos", "display_order": 25}],
+    "process_quantity_fields": [{
+        "key": "mult", "label": "Cargo", "mode": "multiply", "header_key": "custom_departamentos",
+        "repeated_field_keys": ["campo"], "max_items": 10, "unique_fields": ["campo"],
+    }],
+}
+
+
 def _roles(*names):
     return json.dumps({"quantity__sessoes__mult": json.dumps([{"campo": name} for name in names])})
 
@@ -80,9 +97,7 @@ def db(monkeypatch):
             Department(id=1, entity_id=1, name="Crianças", is_active=True, dynamic_values=_roles("Professor", "Monitor")),
             Department(id=2, entity_id=1, name="Diaconato", is_active=True, dynamic_values=_roles("Ceia", "Portaria")),
         ])
-        for key, config in (("escala_x", SCALE), ("equipa_x", TEAM), ("sessoes", {"process_quantity_fields": [{
-            "key": "mult", "mode": "multiply", "header_key": "custom_departamentos", "repeated_field_keys": ["campo"],
-        }]})):
+        for key, config in (("escala_x", SCALE), ("equipa_x", TEAM), ("sessoes", DEPARTMENTS)):
             session.add(SidebarMenuSetting(entity_id=1, menu_key=key, menu_label=key, menu_config=json.dumps(config)))
         session.commit()
         session.info["menus"] = script.create_menus(session, scale_key="escala_x", team_key="equipa_x", entity_id=1)
@@ -112,14 +127,10 @@ def _save(session, monkeypatch, menu_key, values, *, scope=None, record_id=""):
 
 
 SLOT = {DEPT: "Diaconato", ROLE: "Ceia", DAY: "Domingo", WEEK: "1.ª semana", QUANTITY: "2"}
-CONFLICT = {DEPT: "Diaconato", ROLE: "Ceia", REACH: script.SAME_DEPARTMENT, OTHER: "Portaria"}
 
 
-@pytest.mark.parametrize("menu_key, tab, columns", [
-    (SLOTS, "Lugares", ["Departamento", "Função", "Sala", "Dia da semana", "Semana do mês", "Quantidade de pessoas", "Estado"]),
-    (CONFLICTS, "Conflitos de funções", ["Departamento", "Função", "Incompatível com", "Função incompatível", "Estado"]),
-])
-def test_menus_nascem_em_lista_partilhada_com_todas_as_colunas(db, menu_key, tab, columns):
+def test_menu_nasce_em_lista_partilhada_com_todas_as_colunas(db):
+    menu_key = SLOTS
     stored = json.loads(db.execute(
         select(SidebarMenuSetting.menu_config).where(SidebarMenuSetting.menu_key == menu_key)
     ).scalar_one())
@@ -129,13 +140,15 @@ def test_menus_nascem_em_lista_partilhada_com_todas_as_colunas(db, menu_key, tab
         field_options=stored["additional_fields"],
     )
     assert layout["is_list_process"] and layout["state_enabled"] and stored["shared_records"]
-    assert [column["label"] for column in layout["list_columns"]] == columns
-    assert stored["additional_fields"][0]["label"] == layout["plural_label"] == tab
+    assert [column["label"] for column in layout["list_columns"]] == [
+        "Departamento", "Função", "Sala", "Dia da semana", "Semana do mês", "Quantidade de pessoas", "Estado",
+    ]
+    assert stored["additional_fields"][0]["label"] == layout["plural_label"] == "Lugares"
     assert (stored["sidebar_section"], stored["visibility_scopes"]) == ("igreja", ["owner", "legado"])
 
 
 def test_listas_e_regras_vem_da_escala_e_da_equipa(db):
-    slots, conflicts = db.info["menus"][SLOTS], db.info["menus"][CONFLICTS]
+    slots = db.info["menus"][SLOTS]
     by_key = {field["key"]: field for field in slots["additional_fields"]}
     assert by_key[DAY]["manual_list_items"] == ["Domingo", "Quarta-feira"]
     assert by_key[WEEK]["manual_list_items"] == ["Todas", "1.ª semana", "Última semana"]
@@ -143,9 +156,6 @@ def test_listas_e_regras_vem_da_escala_e_da_equipa(db):
         "list_salas", "list_dia_da_semana", "list_semana_do_mes", "list_quantidade",
     ]
     assert [(rule["field_key"], rule["trigger_value"]) for rule in slots["subsequent_fields"]] == [(ROOM, "Crianças")]
-    assert [(rule["field_key"], rule["trigger_value"]) for rule in conflicts["subsequent_fields"]] == [
-        (OTHER, script.SAME_DEPARTMENT)
-    ]
 
 
 def test_nao_cria_duas_vezes_e_exige_a_configuracao_da_equipa(db):
@@ -180,18 +190,44 @@ def test_sala_so_e_pedida_no_departamento_que_a_usa(db, monkeypatch):
     assert "mesmos dados" in _save(db, monkeypatch, SLOTS, {**kids, ROOM: "Sala 2"})
 
 
-def test_incompatibilidade_valida_as_duas_funcoes(db, monkeypatch):
-    assert "profile_success" in _save(db, monkeypatch, CONFLICTS, CONFLICT)
-    assert "mesmos dados" in _save(db, monkeypatch, CONFLICTS, CONFLICT)
-    assert "Função incompatível" in _save(db, monkeypatch, CONFLICTS, {**CONFLICT, OTHER: "Monitor"})
-    assert "Preencha" in _save(db, monkeypatch, CONFLICTS, {**CONFLICT, OTHER: ""})
-    others = {DEPT: "Diaconato", ROLE: "Ceia", REACH: script.OTHER_DEPARTMENTS}
-    assert "profile_success" in _save(db, monkeypatch, CONFLICTS, others)
-    assert len(list_process_records(db, entity_id=1, menu_key=CONFLICTS)) == 2
+def test_acumular_e_mais_um_campo_na_linha_de_cada_funcao(db):
+    before = list_department_roles(db, entity_id=1)
+    config = script.create_sharing_field(db, entity_id=1)
+    assert list_department_roles(db, entity_id=1) == before
+    assert list_department_role_values(db, entity_id=1, value_key=SHARE) == {
+        ("Crianças", "Professor"): "", ("Crianças", "Monitor"): "", ("Diaconato", "Ceia"): "", ("Diaconato", "Portaria"): "",
+    }
+    changed = {key for key in {*DEPARTMENTS, *config} if DEPARTMENTS.get(key) != config.get(key)}
+    assert changed == {
+        "additional_fields", "process_lists", "process_quantity_fields", "process_visible_fields", "visible_fields",
+        "process_visible_field_rows", "process_visible_field_header_map", "visible_field_headers",
+    }
+    with pytest.raises(SystemExit, match="mais do que um campo"):
+        script.create_sharing_field(db, entity_id=1)
 
 
-@pytest.mark.parametrize("menu_key, values", [(SLOTS, SLOT), (CONFLICTS, CONFLICT)])
-def test_lider_so_configura_o_seu_departamento(db, monkeypatch, menu_key, values):
+def test_ecra_departamentos_mostra_e_grava_a_opcao(db):
+    config = script.create_sharing_field(db, entity_id=1)
+    setting = {"key": "sessoes", "process_field_options": config["additional_fields"][1:], **config}
+    rows = [{"campo": "Ceia", SHARE: "Pode acumular"}, {"campo": "Portaria"}]
+    row = {"key": "2", "label": "Diaconato", "values": {"quantity__sessoes__mult": json.dumps(rows)}}
+    state = build_admin_subprocess_state(
+        config=DEPARTAMENTOS_ADMIN_CONFIG, rows=[row], edit_key="2", menu_key="sessoes", sidebar_menu_settings=[setting],
+    )
+    block = next(field for field in state.resolved_dynamic_fields if field["field_type"] == "multiply")
+    assert block["rows"] == rows
+    macro = Environment(loader=FileSystemLoader("templates")).get_template("macros/admin_subprocess.html").module
+    html = str(macro.render_admin_subprocess_dynamic_field(block))
+    assert '<option value="">Acumula no mesmo dia?</option>' in html
+    assert [f'value="{option}"' in html for option in script.SHARING_OPTIONS] == [True] * 3
+    form = FormData([(field["input_name"], value) for values in (("Ceia", "Pode acumular"), ("Portaria", ""))
+                     for field, value in zip(block["fields"], values)])
+    saved, error = read_multiply_rows_v1(form, [block])
+    assert error == "" and json.loads(saved["quantity__sessoes__mult"]) == rows
+
+
+def test_lider_so_configura_o_seu_departamento(db, monkeypatch):
+    menu_key, values = SLOTS, SLOT
     own, other = (DepartmentRecordScope(frozenset({name}), frozenset({DEPT}), 1) for name in ("diaconato", "crianças"))
     assert "profile_error" in _save(db, monkeypatch, menu_key, values, scope=other)
     assert list_process_records(db, entity_id=1, menu_key=menu_key) == []

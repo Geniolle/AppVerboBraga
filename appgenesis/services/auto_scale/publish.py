@@ -198,7 +198,9 @@ def _problems(
         if item.own_department:
             taken[(item.date, item.position, item.room)] += 1
         if item.person_id is not None:
-            published[item.person_id].append(Service(item.date, item.position, item.own_department))
+            published[item.person_id].append(Service(
+                item.date, item.position, item.own_department, shares=item.shares,
+            ))
     # (nome, serviço, escolhido pelo motor?) de cada lugar que se vai publicar.
     drafted = [
         (values[keys["person"]].casefold(), Service(date.fromisoformat(values[keys["date"]]), values[keys["role"]]),
