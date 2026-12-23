@@ -15,7 +15,7 @@ A capacidade `knowledge.explain` apresenta orientações e ligações às capaci
 
 ## Administração
 
-A permissão administrativa de edição dá acesso à aba Administrativo → Adam, onde é possível ativar o assistente e configurar execução e monitorização. Um utilizador comum pode utilizar a ajuda e verificar os seus menus se existir um menu ativo com chave técnica `adam` e o perfil conceder Exibir. As capacidades individuais continuam a exigir as permissões funcionais.
+A permissão administrativa de edição dá acesso à aba Administrativo → Adam, onde é possível ativar o assistente e configurar execução e monitorização. Um utilizador comum, como um líder, usa o Adam através de uma função cujo perfil de autorização tenha o Menu de origem **Adam** (na sessão do Administrativo) com Exibir. É uma permissão própria: não cria um menu na barra lateral nem dá acesso ao Administrativo ou às Definições. O perfil antigo, com o Administrativo e o cabeçalho Adam, continua a funcionar até ser alterado. As capacidades individuais continuam a exigir as permissões funcionais.
 
 A ativação e o histórico são guardados no armazenamento por entidade existente (`entity_menu_data`) sob a chave de menu `adam`. Não há nova tabela ou migration. Desativar a opção de execução invalida novos planos e bloqueia a confirmação de planos anteriores. A confirmação expira após dez minutos.
 
