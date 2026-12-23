@@ -30,30 +30,46 @@ function keepSavedDepartmentOptionV1(selectEl, value) {
 }
 
 //###################################################################################
-// PESSOAS DO DEPARTAMENTO: a lista segue o departamento escolhido no mesmo registo
+// PESSOAS E CARGOS DO DEPARTAMENTO: a lista segue o departamento e a pessoa escolhidos no mesmo registo
 //###################################################################################
-function markDepartmentPeopleV1(selectEl, items, departmentFieldKeys) {
+function markDepartmentPeopleV2(selectEl, items, departmentFieldKeys, personFieldKeys) {
   // Mesma marca dos departamentos: um valor gravado que ja nao esta na lista nao se perde ao editar.
   selectEl.dataset.userDepartments = "1";
   selectEl.dataset.departmentPeople = JSON.stringify(departmentFieldKeys);
-  const departmentsByName = new Map(items.map((item) => [String(item.label || ""), String(item.departments || "")]));
+  selectEl.dataset.rolePeople = JSON.stringify(personFieldKeys || []);
+  const itemsByName = new Map(items.map((item) => [String(item.label || ""), item]));
   Array.from(selectEl.options).forEach((option) => {
-    option.dataset.departments = departmentsByName.get(option.value) || "";
+    const item = itemsByName.get(option.value) || {};
+    option.dataset.departments = String(item.departments || "");
+    option.dataset.positions = JSON.stringify(item.positions || {});
   });
 }
 
 // keepSelected: ao abrir um registo, a pessoa gravada fica mesmo que ja nao sirva no departamento.
-function refreshDepartmentPeopleV1(formEl, keepSelected) {
+function refreshDepartmentPeopleV2(formEl, keepSelected) {
   const split = (text) => String(text || "").split(",").map((name) => name.trim().toLowerCase()).filter(Boolean);
-  formEl.querySelectorAll("select[data-department-people]").forEach((selectEl) => {
-    const controls = JSON.parse(selectEl.dataset.departmentPeople)
-      .flatMap((key) => Array.from(formEl.querySelectorAll(`[name="process_field__${key}"]`)));
+  const controlsOf = (keys) => keys
+    .flatMap((key) => Array.from(formEl.querySelectorAll(`[name="process_field__${key}"]`)));
+  const peopleKeys = (selectEl) => JSON.parse(selectEl.dataset.rolePeople || "[]");
+  // As pessoas primeiro: trocar de departamento pode limpar a pessoa de que os cargos dependem.
+  const selects = Array.from(formEl.querySelectorAll("select[data-department-people]"))
+    .sort((first, second) => peopleKeys(first).length - peopleKeys(second).length);
+  selects.forEach((selectEl) => {
+    const controls = controlsOf(JSON.parse(selectEl.dataset.departmentPeople));
     if (!controls.length) {
       return;
     }
     const chosen = controls
       .filter((controlEl) => controlEl.type !== "checkbox" || controlEl.checked)
       .flatMap((controlEl) => split(controlEl.value));
+    // Sem lista de pessoa no formulario, os cargos seguem so o departamento (o servidor valida a pessoa).
+    const peopleEls = controlsOf(peopleKeys(selectEl)).filter((controlEl) => controlEl.options);
+    const assigned = new Set(peopleEls.flatMap((personEl) => {
+      const personOption = Array.from(personEl.options).find((option) => option.value && option.value === personEl.value);
+      return Object.entries(JSON.parse((personOption && personOption.dataset.positions) || "{}"))
+        .filter(([department]) => chosen.includes(department.trim().toLowerCase()))
+        .flatMap(([, roles]) => roles);
+    }));
     const selectedValue = selectEl.value;
     let selectedFits = true;
     Array.from(selectEl.options).forEach((option) => {
@@ -61,7 +77,8 @@ function refreshDepartmentPeopleV1(formEl, keepSelected) {
         return;
       }
       const isSelected = option.value === selectedValue;
-      const fits = split(option.dataset.departments).some((name) => chosen.includes(name)) || (keepSelected && isSelected);
+      const fits = (split(option.dataset.departments).some((name) => chosen.includes(name))
+        && (!peopleEls.length || assigned.has(option.value))) || (keepSelected && isSelected);
       option.hidden = !fits;
       option.disabled = !fits;
       if (isSelected && !fits) {
@@ -74,7 +91,7 @@ function refreshDepartmentPeopleV1(formEl, keepSelected) {
   });
 }
 
-function bindDepartmentPeopleV1(formEl) {
+function bindDepartmentPeopleV2(formEl) {
   if (!formEl || formEl.dataset.boundDepartmentPeople === "1") {
     return;
   }
@@ -82,13 +99,15 @@ function bindDepartmentPeopleV1(formEl) {
   ["input", "change"].forEach((eventName) => {
     formEl.addEventListener(eventName, (event) => {
       const changedKey = String((event.target && event.target.name) || "").replace(/^process_field__/, "");
-      const departmentChanged = Array.from(formEl.querySelectorAll("select[data-department-people]"))
-        .some((selectEl) => JSON.parse(selectEl.dataset.departmentPeople).includes(changedKey));
-      refreshDepartmentPeopleV1(formEl, dynamicProcessPopulatingV1 || !departmentChanged);
+      const sourceChanged = Array.from(formEl.querySelectorAll("select[data-department-people]"))
+        .some((selectEl) => [
+          ...JSON.parse(selectEl.dataset.departmentPeople), ...JSON.parse(selectEl.dataset.rolePeople || "[]"),
+        ].includes(changedKey));
+      refreshDepartmentPeopleV2(formEl, dynamicProcessPopulatingV1 || !sourceChanged);
     });
   });
   // O reset repoe os valores depois deste evento.
-  formEl.addEventListener("reset", () => window.setTimeout(() => refreshDepartmentPeopleV1(formEl, true), 0));
+  formEl.addEventListener("reset", () => window.setTimeout(() => refreshDepartmentPeopleV2(formEl, true), 0));
 }
 
 // Esconde/mostra os campos de um formulario conforme as regras subsequent_fields (desativa os ocultos
@@ -886,7 +905,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
           applyUserDepartmentValueV1(selectEl, editDefaultValue);
         }
         if ((field.departmentFieldKeys || []).length) {
-          markDepartmentPeopleV1(selectEl, field.listOptionItems || [], field.departmentFieldKeys);
+          markDepartmentPeopleV2(
+            selectEl, field.listOptionItems || [], field.departmentFieldKeys, field.personFieldKeys
+          );
         }
 
         renderedInputsByFieldKey.set(fieldKey, selectEl);
@@ -1056,8 +1077,8 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   }
 
   if (dynamicProcessEditFormEl) {
-    bindDepartmentPeopleV1(dynamicProcessEditFormEl);
-    refreshDepartmentPeopleV1(dynamicProcessEditFormEl, true);
+    bindDepartmentPeopleV2(dynamicProcessEditFormEl);
+    refreshDepartmentPeopleV2(dynamicProcessEditFormEl, true);
   }
 
   renderDynamicProcessQuantityGroups(

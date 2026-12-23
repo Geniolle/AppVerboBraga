@@ -21,7 +21,11 @@ from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMe
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.routes.profile.handlers import process_data
 from appgenesis.services.contactos_view import STATE_STORAGE_KEY
-from appgenesis.services.department_people import list_department_people_options, list_department_role_options
+from appgenesis.services.department_people import (
+    list_department_people_options,
+    list_department_role_options,
+    roles_not_assigned_to_person_v1,
+)
 from appgenesis.services.department_record_scope import DEPARTMENT_RECORD_SCOPE_V1, DepartmentRecordScope
 from appgenesis.services.page import _decorate_sidebar_list_field_options_v1
 from appgenesis.services.process_records_service import create_process_record, list_process_records
@@ -71,9 +75,9 @@ def db(monkeypatch):
             })),
         ])
         people = [
-            (1, 1, "Ana", {}, [1]),
-            (1, 2, "Rui", {}, [1, 2]),
-            (1, 3, "Eva", {}, [2]),
+            (1, 1, "Ana", {}, {1: ["Monitor(a)"]}),
+            (1, 2, "Rui", {}, {1: ["Apoio"], 2: ["Bateria", "Apoio"]}),
+            (1, 3, "Eva", {}, {2: None}),
             (1, 4, "Inativa", {"profile_custom_fields": {STATE_STORAGE_KEY: "inativo"}}, [1]),
             (1, 5, "Eliminada", {"deleted_at": datetime(2026, 1, 1, tzinfo=timezone.utc)}, [1]),
             (1, 6, "Suporte", {"email": "suporte.1001@suporte.genesis.invalid"}, [1]),
@@ -88,6 +92,7 @@ def db(monkeypatch):
                 session.add(EntityDepartmentMembership(
                     entity_id=entity_id, id=link_id, entity_member_id=member_id, department_id=department_id,
                     role_name="Colaborador", is_active=True,
+                    positions=departments[department_id] if isinstance(departments, dict) else None,
                 ))
         session.commit()
         yield session
@@ -221,9 +226,45 @@ def test_registo_antigo_continua_editavel_se_o_cargo_deixar_de_existir(db, monke
     )
     db.commit()
     record_id = list_process_records(db, entity_id=1, menu_key=MENU)[0]["record_id"]
-    assert "profile_success" in _save(db, monkeypatch, "Crianças", "Ana", role="Extinto", record_id=record_id)
+    assert "profile_success" in _save(db, monkeypatch, "Crianças", "Rui", role="Extinto", record_id=record_id)
+    assert "não está atribuída a esta pessoa" in _save(
+        db, monkeypatch, "Crianças", "Ana", role="Extinto", record_id=record_id
+    )
     assert "não existe no departamento" in _save(db, monkeypatch, "Louvor", "Rui", role="Extinto", record_id=record_id)
     assert "profile_success" in _save(db, monkeypatch, "Louvor", "Rui", role="Bateria", record_id=record_id)
+
+
+def test_formulario_recebe_os_cargos_de_cada_pessoa(db):
+    setting = _setting()
+    people = _decorated(db, setting)
+    assert [(item["label"], item["positions"]) for item in people["list_option_items"]] == [
+        ("Ana", {"Crianças": ["Monitor(a)"]}), ("Eva", {}),
+        ("Rui", {"Crianças": ["Apoio"], "Louvor": ["Bateria", "Apoio"]}),
+    ]
+    assert setting["process_field_options"][2]["person_field_keys"] == [PERSON]
+
+
+def test_cargos_da_pessoa_so_dos_departamentos_da_funcao(db):
+    field = _decorated(db, _setting(), departments_by_menu={MENU: frozenset({"louvor"})})
+    assert [item["positions"] for item in field["list_option_items"]] == [{}, {"Louvor": ["Bateria", "Apoio"]}]
+
+
+def test_servidor_so_aceita_cargos_atribuidos_a_pessoa(db, monkeypatch):
+    assert "profile_success" in _save(db, monkeypatch, "Louvor", "Rui", role="Bateria")
+    # Ana e so Monitor(a); Eva nao tem cargos; Rui e Apoio em Crianças, mas nao Monitor(a).
+    for department, person, role in (
+        ("Crianças", "Ana", "Apoio"), ("Louvor", "Eva", "Bateria"), ("Crianças", "Rui", "Monitor(a)"),
+    ):
+        assert "não está atribuída a esta pessoa" in _save(db, monkeypatch, department, person, role=role)
+    assert len(list_process_records(db, entity_id=1, menu_key=MENU)) == 1
+
+
+def test_sem_campo_de_pessoa_contam_todos_os_cargos_do_departamento(db):
+    setting = _setting()
+    del setting["process_field_options"][1]
+    assert roles_not_assigned_to_person_v1(
+        db, entity_id=1, process_setting=setting, values={DEPT: "Crianças", ROLE: "Apoio"}, stored_values={}
+    ) == []
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node nao instalado")
@@ -231,7 +272,7 @@ def test_ecra_filtra_pelo_departamento_e_mantem_a_pessoa_gravada():
     source = (ROOT / "static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
     functions = "".join(
         re.search(rf"function {name}\(.*?\n}}\n", source, re.S).group(0)
-        for name in ("markDepartmentPeopleV1", "refreshDepartmentPeopleV1")
+        for name in ("markDepartmentPeopleV2", "refreshDepartmentPeopleV2")
     )
     script = functions + """
 const option = (value) => ({ value, dataset: {}, selected: false, hidden: false, disabled: false });
@@ -245,19 +286,68 @@ const department = { type: "select-one", value: "" };
 const form = {
   querySelectorAll: (query) => (query.startsWith("select[") ? [select] : [department]),
 };
-markDepartmentPeopleV1(select, [
+markDepartmentPeopleV2(select, [
   { label: "Ana", departments: "Crianças" }, { label: "Eva", departments: "Louvor" }, { label: "Rui", departments: "Crianças,Louvor" },
 ], ["dep"]);
 const shown = () => options.filter((item) => item.value && !item.disabled).map((item) => item.value).join();
 const out = {};
-refreshDepartmentPeopleV1(form, true); out.semDepartamento = shown();
-department.value = "Crianças"; refreshDepartmentPeopleV1(form, false); out.criancas = shown();
-select.value = "Ana"; department.value = "Louvor"; refreshDepartmentPeopleV1(form, true);
+refreshDepartmentPeopleV2(form, true); out.semDepartamento = shown();
+department.value = "Crianças"; refreshDepartmentPeopleV2(form, false); out.criancas = shown();
+select.value = "Ana"; department.value = "Louvor"; refreshDepartmentPeopleV2(form, true);
 out.gravada = [select.value, shown()];
-refreshDepartmentPeopleV1(form, false); out.trocou = [select.value, shown()];
+refreshDepartmentPeopleV2(form, false); out.trocou = [select.value, shown()];
 console.log(JSON.stringify(out));
 """
     result = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", check=True)
     assert json.loads(result.stdout) == {
         "semDepartamento": "", "criancas": "Ana,Rui", "gravada": ["Ana", "Ana,Eva,Rui"], "trocou": ["", "Eva,Rui"],
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node nao instalado")
+def test_ecra_mostra_so_os_cargos_da_pessoa_escolhida():
+    source = (ROOT / "static/js/new_user/06_dynamic_process_card.js").read_text(encoding="utf-8")
+    functions = "".join(
+        re.search(rf"function {name}\(.*?\n}}\n", source, re.S).group(0)
+        for name in ("markDepartmentPeopleV2", "refreshDepartmentPeopleV2")
+    )
+    script = functions + """
+const makeSelect = (values) => {
+  const options = ["", ...values].map((value) => ({ value, dataset: {}, selected: false, hidden: false, disabled: false }));
+  return {
+    dataset: {}, options,
+    get value() { return (options.find((item) => item.selected) || options[0]).value; },
+    set value(value) { options.forEach((item) => { item.selected = item.value === value; }); },
+  };
+};
+const department = { type: "select-one", value: "" };
+const person = makeSelect(["Ana", "Rui"]), role = makeSelect(["Monitor(a)", "Apoio", "Bateria"]);
+const byName = { dep: department, pessoa: person, cargo: role };
+const form = {
+  // O cargo aparece antes da pessoa no ecra: a ordem dos campos e configuravel.
+  querySelectorAll: (query) => (query.startsWith("select[") ? [role, person] : [byName[query.match(/__(\\w+)"/)[1]]]),
+};
+markDepartmentPeopleV2(person, [
+  { label: "Ana", departments: "Crianças", positions: { "Crianças": ["Monitor(a)"] } },
+  { label: "Rui", departments: "Crianças,Louvor", positions: { "Crianças": ["Apoio"], Louvor: ["Bateria", "Apoio"] } },
+], ["dep"], []);
+markDepartmentPeopleV2(role, [
+  { label: "Monitor(a)", departments: "Crianças" }, { label: "Apoio", departments: "Crianças,Louvor" },
+  { label: "Bateria", departments: "Louvor" },
+], ["dep"], ["pessoa"]);
+const shown = () => role.options.filter((item) => item.value && !item.disabled).map((item) => item.value).join();
+const out = {};
+department.value = "Crianças"; refreshDepartmentPeopleV2(form, false); out.semPessoa = shown();
+person.value = "Ana"; refreshDepartmentPeopleV2(form, false); out.ana = shown();
+role.value = "Monitor(a)"; person.value = "Rui"; refreshDepartmentPeopleV2(form, false); out.rui = [role.value, shown()];
+department.value = "Louvor"; refreshDepartmentPeopleV2(form, false); out.louvor = shown();
+person.value = "Ana"; refreshDepartmentPeopleV2(form, false); out.limpaPessoaECargo = [person.value, shown()];
+department.value = "Crianças"; person.value = "Ana"; role.value = "Bateria"; refreshDepartmentPeopleV2(form, true);
+out.gravado = [role.value, shown()];
+console.log(JSON.stringify(out));
+"""
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", check=True)
+    assert json.loads(result.stdout) == {
+        "semPessoa": "", "ana": "Monitor(a)", "rui": ["", "Apoio"], "louvor": "Apoio,Bateria",
+        "limpaPessoaECargo": ["", ""], "gravado": ["Bateria", "Monitor(a),Bateria"],
     }

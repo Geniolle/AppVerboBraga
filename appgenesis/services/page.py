@@ -98,6 +98,7 @@ from appgenesis.services.department_people import (
     is_record_role_field_v1,
     list_department_people_options,
     list_department_role_options,
+    record_people_field_keys_v1,
 )
 from appgenesis.services.department_record_scope import (
     DEPARTMENT_RECORD_SCOPE_V1,
@@ -281,6 +282,9 @@ def _decorate_sidebar_list_field_options_v1(
                     if is_record_people or is_record_role:
                         # O formulario filtra as opcoes pelo departamento escolhido nestes campos.
                         field_definition["department_field_keys"] = sorted(department_field_keys_v1(sidebar_item))
+                    if is_record_role:
+                        # E pelos cargos da pessoa escolhida nestes campos.
+                        field_definition["person_field_keys"] = record_people_field_keys_v1(sidebar_item)
                     resolved_options = resolve_field_list_options_v1(
                         active_entity_id=selected_entity_id,
                         current_menu_key=menu_key,
@@ -316,6 +320,7 @@ def _decorate_sidebar_list_field_options_v1(
                                 "value": str(option.get("value") or ""),
                                 "label": str(option.get("label") or option.get("value") or ""),
                                 "departments": str(option.get("departments") or ""),
+                                **({"positions": option.get("positions") or {}} if is_record_people else {}),
                             }
                             for option in resolved_options
                         ]

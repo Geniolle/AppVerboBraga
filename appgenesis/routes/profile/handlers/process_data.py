@@ -29,7 +29,11 @@ from appgenesis.db.session import SessionLocal
 from appgenesis.models import Entity
 from appgenesis.services.pending_records import apply_initial_value_v1
 from appgenesis.services.system_fields import SYSTEM_FIELD_TYPES_V1
-from appgenesis.services.department_people import people_outside_department_v1, roles_outside_department_v1
+from appgenesis.services.department_people import (
+    people_outside_department_v1,
+    roles_not_assigned_to_person_v1,
+    roles_outside_department_v1,
+)
 from appgenesis.services.department_record_scope import DEPARTMENT_RECORD_SCOPE_V1, load_department_record_scope_v1
 from appgenesis.services.process_records_service import (
     uses_entity_records_v1,
@@ -667,6 +671,22 @@ def _save_entity_process_record(
         if role_labels:
             return _redirect(
                 profile_error=f"A opção escolhida não existe no departamento do registo: {', '.join(role_labels)}."
+            )
+        # Com campo de pessoa no registo, o cargo tem de estar atribuido a pessoa escolhida.
+        unassigned_labels = roles_not_assigned_to_person_v1(
+            session,
+            entity_id=entity_id,
+            process_setting=process_setting,
+            values=values,
+            stored_values=stored_values,
+            allowed_departments=department_scope.departments if department_scope else None,
+        )
+        if unassigned_labels:
+            return _redirect(
+                profile_error=(
+                    "A opção escolhida não está atribuída a esta pessoa no departamento do registo: "
+                    f"{', '.join(unassigned_labels)}."
+                )
             )
     # Multiplicar: os itens ficam no proprio registo (values_json), com chave = rule_key.
     for rule in _normalize_process_quantity_rules(process_setting.get("process_quantity_fields")):
