@@ -93,6 +93,8 @@ def test_permission_is_checked_on_confirmation_and_support_denied(db, actor, mon
 def test_adam_tab_grants_access_without_admin(db, actor, monkeypatch):
     # Perfil com Administrativo e separador Adam visivel concede Exibir ao Adam, sem ser administrador.
     monkeypatch.setattr(context, "hidden_tab_keys_v1", lambda *a, **k: frozenset())
+    # Sem a permissao propria do Adam (test_permissao_propria_v1): aqui conta so o separador.
+    monkeypatch.setattr(context, "adam_permission_granted_v1", lambda *a: False)
     actor.admin = False
     actor.visible = {"administrativo"}
     assert context.can_use(db, actor) is True
