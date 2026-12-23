@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 
 from appgenesis.config.settings import settings
 from appgenesis.db.session import SessionLocal
+from appgenesis.services.attendance_consent import delete_entity_attendance_data
 from appgenesis.services.auth import is_admin_user
 from appgenesis.services.navigation_context import build_post_save_return_url_v1, build_return_url_v1
 from appgenesis.services.permissions import (
@@ -153,6 +154,7 @@ def delete_entity(
             )
 
         logo_url_to_remove = entity.logo_url or ""
+        delete_entity_attendance_data(session, entity_id=parsed_entity_id)
         session.execute(
             delete(MemberEntity).where(MemberEntity.entity_id == parsed_entity_id)
         )

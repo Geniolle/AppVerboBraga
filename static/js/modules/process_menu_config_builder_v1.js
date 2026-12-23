@@ -269,6 +269,8 @@
       baseItems = buildAuthorizationProfileItemsV1();
     } else if (cleanMenuKey === "servicos_e_suporte") {
       baseItems = configuredTabItemsV1("servicos_e_suporte");
+    } else if (cleanMenuKey === "presencas") {
+      baseItems = configuredTabItemsV1("presencas");
     }
 
     if (!Array.isArray(baseItems)) {
@@ -279,7 +281,8 @@
       cleanMenuKey === "administrativo" ||
       cleanMenuKey === state.ESTRUTURAS_MENU_KEY_V1 ||
       cleanMenuKey === "perfil_de_autorizacao" ||
-      cleanMenuKey === "servicos_e_suporte"
+      cleanMenuKey === "servicos_e_suporte" ||
+      cleanMenuKey === "presencas"
     ) {
       return baseItems;
     }

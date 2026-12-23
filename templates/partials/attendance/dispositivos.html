@@ -1,0 +1,50 @@
+<section id="presencas-dispositivos-card" class="card entity-panel-card attendance-scope" data-menu-scope="presencas" {% if not (initial_menu == 'presencas' and initial_menu_target == '#presencas-dispositivos-card') %}style="display: none;"{% endif %}>
+  <h3>Dispositivos</h3>
+  {% include "partials/attendance/_messages.html" %}
+  {% if attendance_is_admin %}
+  {% if attendance_device_token %}
+  <div class="profile-success">
+    <p><strong>Token do dispositivo.</strong> Copie-o agora para o agente: não volta a ser mostrado.</p>
+    <label>Token <input type="text" readonly value="{{ attendance_device_token }}"></label>
+  </div>
+  {% endif %}
+  {% if attendance_can_edit %}
+  <form method="post" action="/users/attendance/devices" class="profile-edit-form">
+    <h4>Novo dispositivo</h4>
+    <label>Nome <input type="text" name="name" maxlength="120" required></label>
+    <div class="form-action-row"><button type="submit" class="action-btn">Criar</button></div>
+  </form>
+  {% endif %}
+  <div class="support-casos-table-wrap">
+    <table id="presencas-dispositivos-table">
+      <thead>
+        <tr><th>Nome</th><th>Estado</th><th>Último contacto</th>{% if attendance_can_edit %}<th>Ações</th>{% endif %}</tr>
+      </thead>
+      <tbody>
+        {% for device in attendance_devices %}
+        <tr>
+          <td>{{ device.name }}</td>
+          <td>{% if device.active %}Ativo{% else %}Revogado{% endif %}</td>
+          <td>{{ device.last_seen or '-' }}</td>
+          {% if attendance_can_edit %}
+          <td>
+            {% if device.active %}
+            <form method="post" action="/users/attendance/devices/{{ device.id }}/revogar"
+              data-appgenesis-confirm="1"
+              data-appgenesis-confirm-title="Revogar dispositivo"
+              data-appgenesis-confirm-message="O agente deste dispositivo deixa de conseguir enviar presenças. Continuar?"
+              data-appgenesis-confirm-action-label="Revogar"
+              data-appgenesis-confirm-danger="1">
+              <button type="submit" class="action-btn-cancel">Revogar</button>
+            </form>
+            {% else %}-{% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="presencas-dispositivos-limiter" class="table-limiter"></div>
+  {% endif %}
+</section>

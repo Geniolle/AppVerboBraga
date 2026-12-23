@@ -16,6 +16,9 @@ RUN python -m pip install --no-cache-dir pip==26.2 \
 
 COPY . .
 
+RUN python scripts/operations/download_face_models.py /app/ml_models
+ENV ATTENDANCE_MODELS_DIR=/app/ml_models
+
 EXPOSE 8000
 
 CMD ["python", "-m", "appgenesis.start_web"]

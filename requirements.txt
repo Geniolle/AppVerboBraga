@@ -16,3 +16,5 @@ Babel>=2.14,<3.0
 onnxruntime==1.30.0
 tokenizers==0.23.2
 numpy==2.5.3
+opencv-python-headless>=4.10,<5
+tzdata>=2024.1

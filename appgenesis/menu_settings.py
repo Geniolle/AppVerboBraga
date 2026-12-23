@@ -528,7 +528,7 @@ def get_sidebar_menu_settings(
     # Abas configuradas de cada menu de sistema (o browser nao tem lista propria).
     for setting_row in settings:
         menu_key = str(setting_row.get("key") or "").strip().lower()
-        if menu_key in {"administrativo", "sessoes", "servicos_e_suporte"}:
+        if menu_key in {"administrativo", "sessoes", "servicos_e_suporte", "presencas"}:
             setting_row["process_tabs"] = [
                 {"key": tab.key, "label": tab.label, "target": tab.target}
                 for tab in resolve_process_tabs_v1(menu_key, settings)

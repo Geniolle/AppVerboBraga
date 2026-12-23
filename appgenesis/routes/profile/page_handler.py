@@ -88,6 +88,7 @@ from appgenesis.services.access_filter import (
     can_act_on_menu_v1,
 )
 from appgenesis.services.support_tickets import build_support_context
+from appgenesis.services.attendance_page import build_attendance_page_context
 from appgenesis.services.pending_records import build_pending_blocks_v1
 from appgenesis.services.leader_home import build_leader_home_v1, dedupe_pending_blocks_v1, normalize_leader_blocks_v1
 from appgenesis.services.support_entity_links import build_entity_links_context
@@ -310,6 +311,8 @@ def _resolve_initial_menu_target(
         return "#perfil-pessoal-card", ""
     if clean_menu_key == "servicos_e_suporte":
         return "#suporte-card", ""
+    if clean_menu_key == "presencas":
+        return "#presencas-relatorio-card", ""
     if clean_menu_key == "administrativo":
         if settings_edit_key:
             return "#settings-menu-edit-card", ""
@@ -1620,6 +1623,18 @@ def new_user_page(
     )
     # A render fecha ligações vencidas (escrita): termina a transação para não ficar com lock aberto.
     session.commit()
+    # So calcula Presencas se a entidade tiver o menu (criado pelo admin com a chave "presencas").
+    attendance_context_v1 = build_attendance_page_context(
+        session,
+        query=request.query_params,
+        request_session=request.session,
+        entity_id=selected_entity_id,
+        is_admin=bool(current_user_is_entity_admin),
+        has_menu=any(isinstance(row, dict) and row.get("key") == "presencas" for row in sidebar_menu_settings),
+        menu_key=resolved_menu,
+        support_read_only=bool(entity_permissions.get("support_read_only")),
+        user_id=current_user["id"],
+    )
     support_context_v1["support_link_entity_name"] = (
         request.session.get("entity_name", "") if request.session.get("support_link_entity_id") is not None else ""
     )
@@ -1763,6 +1778,7 @@ def new_user_page(
         ),
         **page_data,
         **support_context_v1,
+        **attendance_context_v1,
         "support_success": support_success,
         "support_error": support_error,
     }

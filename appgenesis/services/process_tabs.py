@@ -586,6 +586,15 @@ def resolve_process_tabs_v1(menu_key: str, sidebar_menu_settings: list[dict[str,
         ]
     elif clean_menu == "servicos_e_suporte":
         return _resolve_headers_tabs_v1("servicos_e_suporte", sidebar_menu_settings, _SUPORTE_HEADER_TABS_V1_TARGETS)
+    elif clean_menu == "presencas":
+        return [
+            ProcessTabConfig("relatorio", "Relatório", "#presencas-relatorio-card", "custom"),
+            ProcessTabConfig("rostos", "Rostos em aberto", "#presencas-rostos-card", "custom"),
+            ProcessTabConfig("cultos", "Cultos", "#presencas-cultos-card", "custom"),
+            ProcessTabConfig("consentimentos", "Consentimentos", "#presencas-consentimentos-card", "custom"),
+            ProcessTabConfig("dispositivos", "Dispositivos", "#presencas-dispositivos-card", "custom"),
+            ProcessTabConfig("configuracao", "Configuração", "#presencas-configuracao-card", "custom"),
+        ]
 
     # 2. Dynamic processes sections resolution (e.g. from header options)
     for setting in sidebar_menu_settings:

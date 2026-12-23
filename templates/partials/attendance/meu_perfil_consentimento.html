@@ -1,0 +1,52 @@
+{% if attendance_my_consent %}
+{% set my_consent = attendance_my_consent %}
+<div id="perfil-reconhecimento-facial" class="attendance-scope">
+  <h3>Reconhecimento facial</h3>
+  {% if attendance_success %}<p class="profile-success">{{ attendance_success }}</p>{% endif %}
+  {% if attendance_error %}<p class="profile-error">{{ attendance_error }}</p>{% endif %}
+  {% if my_consent.mode == "full" %}
+  <p class="field-help">Termo de consentimento (versão {{ my_consent.term_version }})</p>
+  <div class="attendance-term">{{ my_consent.term_text }}</div>
+  {% endif %}
+  {% if my_consent.active %}
+  <p>Consentimento ativo desde {{ my_consent.since }} (versão {{ my_consent.consent_version }} do termo). Assinaturas faciais registadas: {{ my_consent.embeddings }}.</p>
+  {% if my_consent.newer_term %}
+  <p class="field-help">Existe uma versão mais recente do termo (versão {{ my_consent.term_version }}). O seu consentimento continua válido.</p>
+  {% endif %}
+  {% else %}
+  <p>Sem consentimento ativo.{% if my_consent.embeddings %} Assinaturas faciais registadas: {{ my_consent.embeddings }}.{% endif %}</p>
+  {% endif %}
+  {% if my_consent.mode == "full" %}
+  <form method="post" action="/users/attendance/my-consent" enctype="multipart/form-data">
+    <label>Selfie {% if my_consent.active %}(para registar a assinatura facial){% else %}(opcional){% endif %}
+      <input type="file" name="photo" accept="image/*" capture="user"{% if my_consent.active %} required{% endif %}>
+    </label>
+    <p class="field-help">A selfie serve só para gerar a assinatura facial e não é guardada. Máximo 10 MB.</p>
+    <div class="form-action-row">
+      <button type="submit" class="action-btn attendance-btn-auto">{% if my_consent.active %}Enviar selfie{% else %}Aceitar{% endif %}</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="field-help">Não é possível registar novos consentimentos nesta entidade, mas pode revogar o seu a qualquer momento.</p>
+  {% endif %}
+  {% if my_consent.active or my_consent.embeddings %}
+  <form method="post" action="/users/attendance/my-consent/revoke"
+    data-appgenesis-confirm="1"
+    data-appgenesis-confirm-title="Revogar consentimento"
+    data-appgenesis-confirm-message="O consentimento é revogado e as suas assinaturas faciais são apagadas. O histórico de presenças mantém-se. Continuar?"
+    data-appgenesis-confirm-action-label="Revogar"
+    data-appgenesis-confirm-danger="1">
+    <div class="form-action-row">
+      <button type="submit" class="action-btn-cancel">Revogar</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% elif initial_menu == "meu_perfil" and (attendance_success or attendance_error) %}
+{# Depois de revogar sem mais nada a mostrar, o bloco some: a mensagem continua visivel. #}
+<div id="perfil-reconhecimento-facial" class="attendance-scope">
+  <h3>Reconhecimento facial</h3>
+  {% if attendance_success %}<p class="profile-success">{{ attendance_success }}</p>{% endif %}
+  {% if attendance_error %}<p class="profile-error">{{ attendance_error }}</p>{% endif %}
+</div>
+{% endif %}

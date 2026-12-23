@@ -1,0 +1,105 @@
+<section id="presencas-consentimentos-card" class="card entity-panel-card attendance-scope" data-menu-scope="presencas" {% if not (initial_menu == 'presencas' and initial_menu_target == '#presencas-consentimentos-card') %}style="display: none;"{% endif %}>
+  <h3>Consentimentos</h3>
+  {% include "partials/attendance/_messages.html" %}
+  {% if attendance_is_admin %}
+  {% if attendance_can_edit %}
+  <form method="post" action="/users/attendance/consents" enctype="multipart/form-data" class="profile-edit-form">
+    <h4>Registar termo assinado e foto</h4>
+    <label>Membro
+      <select name="member_id" required>
+        <option value=""></option>
+        {% for member in attendance_members %}<option value="{{ member.id }}">{{ member.name }} ({{ member.email }})</option>{% endfor %}
+      </select>
+    </label>
+    <label>Foto do rosto (opcional) <input type="file" name="photo" accept="image/jpeg,image/png" capture="user"></label>
+    <p class="field-help">A foto serve só para gerar a assinatura facial e não é guardada. Máximo 10 MB.</p>
+    <div class="form-action-row"><button type="submit" class="action-btn">Registar</button></div>
+  </form>
+  <form id="presencas-bulk-consent-form" method="post" action="/users/attendance/consents/bulk" class="profile-edit-form">
+    <h4>Termo assinado em papel (sem foto)</h4>
+    <p class="field-help">Marque na tabela os membros que assinaram o termo e registe todos de uma vez.</p>
+    <div class="form-action-row"><button type="submit" class="action-btn">Registar</button></div>
+  </form>
+  {% endif %}
+  <div class="support-casos-table-wrap">
+    <table id="presencas-consentimentos-table">
+      <thead>
+        <tr>
+          {% if attendance_can_edit %}<th><span class="visually-hidden-v1">Selecionar</span></th>{% endif %}
+          <th>Nome</th><th>Email</th><th>Consentimento</th><th>Fotos</th><th>Contar presença</th>
+          {% if attendance_can_edit %}<th>Ações</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for member in attendance_members %}
+        <tr>
+          {% if attendance_can_edit %}
+          <td><input type="checkbox" name="member_ids" value="{{ member.id }}" form="presencas-bulk-consent-form" aria-label="Selecionar {{ member.name }}"></td>
+          {% endif %}
+          <td>{{ member.name }}</td>
+          <td>{{ member.email }}</td>
+          <td>{% if member.has_consent %}Sim{% else %}Não{% endif %}</td>
+          <td>{{ member.embeddings }}</td>
+          <td>
+            {% if attendance_can_edit %}
+            <form method="post" action="/users/attendance/members/{{ member.id }}/acompanhamento">
+              <button type="submit" class="action-btn-cancel" title="Alternar contagem de presença">{% if member.track_attendance %}Sim{% else %}Não{% endif %}</button>
+            </form>
+            {% elif member.track_attendance %}Sim{% else %}Não{% endif %}
+          </td>
+          {% if attendance_can_edit %}
+          <td>
+            <div class="form-action-row">
+              {% if member.has_consent %}
+              <form method="post" action="/users/attendance/members/{{ member.id }}/revogar"
+                data-appgenesis-confirm="1"
+                data-appgenesis-confirm-title="Revogar consentimento"
+                data-appgenesis-confirm-message="O consentimento é revogado e as assinaturas faciais do membro são apagadas. Continuar?"
+                data-appgenesis-confirm-action-label="Revogar"
+                data-appgenesis-confirm-danger="1">
+                <button type="submit" class="action-btn-cancel">Revogar</button>
+              </form>
+              {% endif %}
+              <form method="post" action="/users/attendance/members/{{ member.id }}/apagar"
+                data-appgenesis-confirm="1"
+                data-appgenesis-confirm-title="Apagar dados de presença"
+                data-appgenesis-confirm-message="Apaga consentimentos, assinaturas faciais e presenças do membro nesta entidade. Não pode ser desfeito. Continuar?"
+                data-appgenesis-confirm-action-label="Apagar"
+                data-appgenesis-confirm-danger="1">
+                <label><input type="checkbox" name="confirm" value="sim" required> Confirmo</label>
+                <button type="submit" class="action-btn-cancel">Apagar dados</button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+        {% for member in attendance_former_members %}
+        <tr>
+          {% if attendance_can_edit %}<td></td>{% endif %}
+          <td>{{ member.name }} (ex-membro)</td>
+          <td>{{ member.email }}</td>
+          <td>{% if member.has_consent %}Sim{% else %}Não{% endif %}</td>
+          <td>{{ member.embeddings }}</td>
+          <td>-</td>
+          {% if attendance_can_edit %}
+          <td>
+            <form method="post" action="/users/attendance/members/{{ member.id }}/apagar"
+              data-appgenesis-confirm="1"
+              data-appgenesis-confirm-title="Apagar dados de presença"
+              data-appgenesis-confirm-message="Apaga consentimentos, assinaturas faciais e presenças do ex-membro nesta entidade. Não pode ser desfeito. Continuar?"
+              data-appgenesis-confirm-action-label="Apagar"
+              data-appgenesis-confirm-danger="1">
+              <label><input type="checkbox" name="confirm" value="sim" required> Confirmo</label>
+              <button type="submit" class="action-btn-cancel">Apagar dados</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="presencas-consentimentos-limiter" class="table-limiter"></div>
+  {% endif %}
+</section>

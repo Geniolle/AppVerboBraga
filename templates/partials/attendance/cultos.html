@@ -1,0 +1,59 @@
+<section id="presencas-cultos-card" class="card entity-panel-card attendance-scope" data-menu-scope="presencas" {% if not (initial_menu == 'presencas' and initial_menu_target == '#presencas-cultos-card') %}style="display: none;"{% endif %}>
+  <h3>Cultos</h3>
+  {% include "partials/attendance/_messages.html" %}
+  {% if attendance_is_admin %}
+  {% if attendance_can_edit %}
+  {% set svc = attendance_edit_service %}
+  <form method="post" action="/users/attendance/services" class="profile-edit-form">
+    <h4>{% if svc %}Editar culto{% else %}Novo culto{% endif %}</h4>
+    {% if svc %}<input type="hidden" name="service_id" value="{{ svc.id }}">{% endif %}
+    <label>Nome <input type="text" name="name" maxlength="120" required value="{{ svc.name if svc else '' }}"></label>
+    <label>Dia da semana
+      <select name="weekday">
+        <option value="">Nenhum (culto avulso)</option>
+        {% for value, label in attendance_weekdays %}<option value="{{ value }}"{% if svc and svc.weekday == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Data do culto avulso <input type="date" name="service_date" value="{{ svc.service_date if svc else '' }}"></label>
+    <p class="field-help">Culto semanal: escolha o dia da semana. Culto avulso: escolha "Nenhum" e indique a data.</p>
+    <label>Início <input type="time" name="start_time" required value="{{ svc.start_time if svc else '' }}"></label>
+    <label>Fim <input type="time" name="end_time" required value="{{ svc.end_time if svc else '' }}"></label>
+    <label>Início da captura <input type="time" name="capture_start" required value="{{ svc.capture_start if svc else '' }}"></label>
+    <label>Fim da captura <input type="time" name="capture_end" required value="{{ svc.capture_end if svc else '' }}"></label>
+    <div class="form-action-row">
+      <button type="submit" class="action-btn">Guardar</button>
+      {% if svc %}<a class="action-btn-cancel" href="/users/new?menu=presencas&amp;target=presencas-cultos-card#presencas-cultos-card">Cancelar</a>{% endif %}
+    </div>
+  </form>
+  {% endif %}
+  <div class="support-casos-table-wrap">
+    <table id="presencas-cultos-table">
+      <thead>
+        <tr><th>Nome</th><th>Quando</th><th>Horário</th><th>Captura</th><th>Estado</th>{% if attendance_can_edit %}<th>Ações</th>{% endif %}</tr>
+      </thead>
+      <tbody>
+        {% for service in attendance_services %}
+        <tr>
+          <td>{{ service.name }}</td>
+          <td>{{ service.when_label }}</td>
+          <td>{{ service.start_time }} - {{ service.end_time }}</td>
+          <td>{{ service.capture_start }} - {{ service.capture_end }}</td>
+          <td>{% if service.active %}Ativo{% else %}Inativo{% endif %}</td>
+          {% if attendance_can_edit %}
+          <td>
+            <div class="form-action-row">
+              <a class="action-btn" href="/users/new?menu=presencas&amp;target=presencas-cultos-card&amp;attendance_service={{ service.id }}#presencas-cultos-card">Editar</a>
+              <form method="post" action="/users/attendance/services/{{ service.id }}/estado">
+                <button type="submit" class="action-btn-cancel">{% if service.active %}Desativar{% else %}Ativar{% endif %}</button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="presencas-cultos-limiter" class="table-limiter"></div>
+  {% endif %}
+</section>

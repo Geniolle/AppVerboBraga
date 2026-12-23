@@ -69,5 +69,8 @@ nginx/certs/
 appverbobraga.egg-info/
 graphify-out/
 
+# Modelos de reconhecimento facial (nao versionados)
+ml_models/
+
 # CodeGraph index (local, regenerable)
 .codegraph/
