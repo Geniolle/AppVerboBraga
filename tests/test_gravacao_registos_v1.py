@@ -10,7 +10,7 @@ import test_api_app_v1 as api
 
 from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.services import process_record_save as service
-from appgenesis.services.process_records_service import get_process_record
+from appgenesis.services.process_records_service import get_process_record, list_process_records
 
 ROOT = Path(__file__).resolve().parents[1]
 factory = api.factory
@@ -103,3 +103,15 @@ def test_aba_escondida_e_recusada_antes_de_gravar(factory, monkeypatch):
     with factory() as session:
         assert _save(session, api.ADMIN, _submitted()).message == "Sem acesso a esta aba."
         assert _save(session, api.ADMIN, _submitted(), section="").message == "Sem campos configurados para esta aba."
+
+
+def test_aba_toda_vazia_avisa_em_vez_de_dar_erro(factory):
+    empty = _submitted(**{api.DEPT: "", api.ROOM: "", api.DAY: ""})
+    with factory() as session:
+        before = len(list_process_records(session, entity_id=1, menu_key=api.MENU))
+        created = _save(session, api.ADMIN, empty)
+        assert created == service.SaveResult(False, "Preencha pelo menos um campo.")
+        edited = _save(session, api.ADMIN, empty, action="update", record_id=factory.ids["louvor"])
+        assert edited == service.SaveResult(False, "Preencha pelo menos um campo.")
+        assert len(list_process_records(session, entity_id=1, menu_key=api.MENU)) == before
+        assert _values(session, factory.ids["louvor"])[api.ROOM] == "Sala B"
