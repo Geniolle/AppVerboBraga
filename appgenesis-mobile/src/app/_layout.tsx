@@ -1,6 +1,7 @@
 import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { StyleSheet, useColorScheme, View } from 'react-native';
 
 import { SessionProvider, useSession } from '@/session';
 import { Button, Placeholder, usePalette } from '@/ui';
@@ -10,10 +11,20 @@ void SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   return (
     <SessionProvider>
-      <StatusBar style="auto" />
+      <Bar />
       <Navigator />
     </SessionProvider>
   );
+}
+
+function Bar() {
+  const scheme = useColorScheme();
+  useEffect(() => {
+    // Ao mudar entre claro e escuro com o app aberto, o Android volta à cor antiga: repete-se depois.
+    const timer = setTimeout(() => StatusBar.setStyle('auto'), 600);
+    return () => clearTimeout(timer);
+  }, [scheme]);
+  return <StatusBar style="auto" />;
 }
 
 function Navigator() {

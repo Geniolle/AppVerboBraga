@@ -1385,3 +1385,12 @@ Só configuração em produção, sem código nem deploy.
 
 - **Regra:** ao gravar a Escala à mão, a mesma pessoa só fica em dois lugares no mesmo dia se as funções o permitirem ("Acumula no mesmo dia?", em Definições > Departamentos). Antes só a geração automática o verificava.
 - **Código:** `sharing_conflict_v1` em `appgenesis/services/auto_scale/sharing.py`, chamado por `process_record_save.py` (site e app). **Sem migration nem configuração nova.** **Testes:** `tests/test_solicitar_troca_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — App móvel: menus ligados em produção, revisão e lojas
+
+- **Configuração em produção** (opção Aplicativo, com backup antes): Minhas Escalas e Agenda como atalhos, Ausências, Escala de trabalho, Ensaio, Músicas, Reporte Infantil e Equipa. Muda-se em Definições > Menu.
+- **Correção:** um perfil com "criar" ou "editar", mas só com campos de leitura, abria um formulário vazio no app. O botão deixa de aparecer.
+- **App (0.2.1):** com o teclado aberto, o botão Gravar fica acima dele; a barra do telemóvel continua legível ao mudar para o modo escuro; deixa de se anunciar para iPad, onde nunca foi testado.
+- **Prova num Android simulado** (Android 14, dados inventados), que mostrou os dois primeiros defeitos.
+- **Lojas:** textos, formulários, rascunho da política de privacidade e passos em `docs/app-lojas.md`.
+- **Sem migration.** **Testes:** `tests/test_api_app_v1.py`. **Adam:** sem alteração.

@@ -41,53 +41,56 @@ export function RecordFormScreen({ menu, id = '', tab: firstTab = '' }: { menu: 
   }, [dirty]);
 
   return (
-    <Screen title={id ? 'Editar registo' : 'Novo registo'} subtitle={data?.menu.label} back onBack={() => ask({})}>
-      <Stack.Screen options={{ gestureEnabled: !dirty }} />
-      {data && data.tabs.length > 1 ? (
-        <View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-            {data.tabs.map((item) => (
-              <Chip
-                key={item.key}
-                label={item.label}
-                selected={item.key === (loading && tab ? tab : data.tab)}
-                onPress={() => (item.key === data.tab ? undefined : ask({ tab: item.key }))}
-              />
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
-      {data && !loading && !error ? (
-        <FormBody
-          key={data.tab}
-          form={data}
-          onDirty={() => setDirty(true)}
-          onSaved={(message) => {
-            recordChanged(message);
-            setDirty(false);
-            close();
-          }}
-        />
-      ) : (
-        <Placeholder
-          loading={loading}
-          title="Não foi possível abrir o formulário"
-          message={error}
-          action="Tentar de novo"
-          onAction={() => void reload()}
-        />
-      )}
-      {leaving ? (
-        <Confirm
-          title="Sair sem gravar?"
-          message="O que escreveu neste formulário perde-se."
-          action="Sair sem gravar"
-          danger
-          onConfirm={() => go(leaving)}
-          onClose={() => setLeaving(null)}
-        />
-      ) : null}
-    </Screen>
+    // Por fora do ecrã todo: por dentro, a conta do teclado não incluía o cabeçalho e tapava o Gravar.
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.fill}>
+      <Screen title={id ? 'Editar registo' : 'Novo registo'} subtitle={data?.menu.label} back onBack={() => ask({})}>
+        <Stack.Screen options={{ gestureEnabled: !dirty }} />
+        {data && data.tabs.length > 1 ? (
+          <View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+              {data.tabs.map((item) => (
+                <Chip
+                  key={item.key}
+                  label={item.label}
+                  selected={item.key === (loading && tab ? tab : data.tab)}
+                  onPress={() => (item.key === data.tab ? undefined : ask({ tab: item.key }))}
+                />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+        {data && !loading && !error ? (
+          <FormBody
+            key={data.tab}
+            form={data}
+            onDirty={() => setDirty(true)}
+            onSaved={(message) => {
+              recordChanged(message);
+              setDirty(false);
+              close();
+            }}
+          />
+        ) : (
+          <Placeholder
+            loading={loading}
+            title="Não foi possível abrir o formulário"
+            message={error}
+            action="Tentar de novo"
+            onAction={() => void reload()}
+          />
+        )}
+        {leaving ? (
+          <Confirm
+            title="Sair sem gravar?"
+            message="O que escreveu neste formulário perde-se."
+            action="Sair sem gravar"
+            danger
+            onConfirm={() => go(leaving)}
+            onClose={() => setLeaving(null)}
+          />
+        ) : null}
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -182,7 +185,7 @@ function FormBody({ form, onDirty, onSaved }: { form: api.RecordForm; onDirty: (
     );
   }
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.fill}>
+    <View style={styles.fill}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Card style={styles.card}>
           {drawn.map((field) => (
@@ -204,7 +207,7 @@ function FormBody({ form, onDirty, onSaved }: { form: api.RecordForm; onDirty: (
         <ErrorNote message={error} />
         <Button label="Gravar" busy={saving || updating} onPress={() => void save()} />
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
