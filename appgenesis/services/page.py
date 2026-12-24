@@ -1089,23 +1089,24 @@ def resolve_visible_menu_keys_v1(
     }
 
 
-def get_page_data(
+def resolve_actor_processes_v1(
     session: Session,
-    actor_user_id: int | None = None,
-    actor_login_email: str = "",
-    selected_entity_id: int | None = None,
+    actor_user_id: int | None,
+    actor_login_email: str,
+    selected_entity_id: int | None,
+    *,
+    include_records: bool = True,
 ) -> dict[str, Any]:
+    """Menus, campos e registos que o ator pode ver, ja filtrados. Fonte unica da pagina do site e do app.
+
+    include_records=False: so menus e campos (process_maps fica vazio).
+    """
     actor_context = _resolve_actor_page_context(
         session, actor_user_id, actor_login_email, selected_entity_id
     )
-    permissions = actor_context["permissions"]
-    allowed_entity_ids = actor_context["allowed_entity_ids"]
-    selected_entity_id = actor_context["selected_entity_id"]
-    current_user_is_admin = actor_context["current_user_is_admin"]
-    current_entity_scope = actor_context["current_entity_scope"]
-
+    entity_id = actor_context["selected_entity_id"]
     menu_context = _resolve_sidebar_menu_context(
-        session, current_user_is_admin, current_entity_scope, selected_entity_id
+        session, actor_context["current_user_is_admin"], actor_context["current_entity_scope"], entity_id
     )
     sidebar_menu_settings = menu_context["sidebar_menu_settings"]
     visible_sidebar_menu_keys = _apply_actor_access_filter_v1(
@@ -1113,26 +1114,53 @@ def get_page_data(
         sidebar_menu_settings,
         menu_context["visible_sidebar_menu_keys"],
         actor_user_id=actor_user_id,
-        selected_entity_id=selected_entity_id,
-        current_entity_scope=current_entity_scope,
+        selected_entity_id=entity_id,
+        current_entity_scope=actor_context["current_entity_scope"],
     )
+    process_maps: dict[str, Any] = {}
+    if include_records:
+        process_maps = _resolve_actor_menu_process_maps(
+            session,
+            actor_user_id,
+            sidebar_menu_settings,
+            visible_sidebar_menu_keys,
+            entity_id,
+        )
+        # Criado por / Criado em: calculados na hora, so para quem os tem no Objeto.
+        apply_system_fields_v1(
+            session, sidebar_menu_settings, process_maps["menu_process_history_map"],
+            entity_id=entity_id, user_id=actor_user_id,
+        )
+    return {
+        "actor_context": actor_context,
+        "menu_context": menu_context,
+        "visible_sidebar_menu_keys": visible_sidebar_menu_keys,
+        "process_maps": process_maps,
+    }
 
-    process_maps = _resolve_actor_menu_process_maps(
-        session,
-        actor_user_id,
-        sidebar_menu_settings,
-        visible_sidebar_menu_keys,
-        selected_entity_id,
+
+def get_page_data(
+    session: Session,
+    actor_user_id: int | None = None,
+    actor_login_email: str = "",
+    selected_entity_id: int | None = None,
+) -> dict[str, Any]:
+    actor_processes = resolve_actor_processes_v1(
+        session, actor_user_id, actor_login_email, selected_entity_id
     )
+    actor_context = actor_processes["actor_context"]
+    menu_context = actor_processes["menu_context"]
+    process_maps = actor_processes["process_maps"]
+    permissions = actor_context["permissions"]
+    allowed_entity_ids = actor_context["allowed_entity_ids"]
+    selected_entity_id = actor_context["selected_entity_id"]
+    current_entity_scope = actor_context["current_entity_scope"]
+    sidebar_menu_settings = menu_context["sidebar_menu_settings"]
+    visible_sidebar_menu_keys = actor_processes["visible_sidebar_menu_keys"]
     actor_profile_fields = process_maps["actor_profile_fields"]
     menu_process_values_map = process_maps["menu_process_values_map"]
     menu_process_history_map = process_maps["menu_process_history_map"]
     menu_process_quantity_values_map = process_maps["menu_process_quantity_values_map"]
-    # Criado por / Criado em: calculados na hora, so para quem os tem no Objeto.
-    apply_system_fields_v1(
-        session, sidebar_menu_settings, menu_process_history_map,
-        entity_id=selected_entity_id, user_id=actor_user_id,
-    )
 
     profile_personal_visible_fields = list(MENU_MEU_PERFIL_FIELDS_DEFAULT)
     profile_personal_field_labels = dict(MENU_MEU_PERFIL_FIELD_LABELS)
@@ -1891,6 +1919,7 @@ def build_users_new_url(**query_params: str) -> str:
 
 __all__ = [
     "get_page_data",
+    "resolve_actor_processes_v1",
     "get_home_dashboard_data",
     "get_form_defaults",
     "get_entity_form_defaults",
