@@ -14,6 +14,7 @@
   {# Um card por processo com pendências; o resumo só para quem vê o Administrativo. #}
   {% from "macros/sidebar_icons.html" import sidebar_icon %}
   {% from "macros/home_see_more.html" import see_more %}
+  {% from "macros/home_row_open.html" import row_open %}
   {% set transport_home = transport_state is defined and transport_state.enabled %}
   {% set transport_pending_imports = transport_imports|default([])|selectattr("status", "in", ["pendente", "recebida"])|list|length %}
   {% set cards = home_pending_blocks if home_pending_blocks is defined else pending_blocks|default([]) %}
@@ -33,7 +34,7 @@
       <h2>{{ block.label }}</h2>
       <ul>
         {% for row in block.rows %}
-        <li>{{ row.cells[:-1][:3]|join(" · ") }} <a href="/users/new?menu={{ block.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Responder</a></li>
+        <li>{{ row.cells[:-1][:3]|join(" · ") }} {{ row_open(block.menu_key, row, "Responder", row.cells[:-1][:3]|join(" · ")) }}</li>
         {% endfor %}
       </ul>
       {{ see_more(block.rows) }}

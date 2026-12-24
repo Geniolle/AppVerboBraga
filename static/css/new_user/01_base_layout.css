@@ -1001,6 +1001,31 @@ body {
 .home-process-card-v1 > ul:has(+ .home-list-more-v1:not([open])) > li:nth-child(n + 4) {
   display: none;
 }
+.home-process-card-v1 li:has(> .home-row-open-v1) {
+  position: relative;
+  min-height: 28px;
+  padding: 4px 34px 4px 0;
+}
+.home-row-open-v1 {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #e8f0fe;
+  color: #1d4ed8;
+  transform: translateY(-50%);
+  transition: background 0.15s, color 0.15s;
+}
+.home-row-open-v1:hover,
+.home-row-open-v1:focus-visible {
+  background: #1d4ed8;
+  color: #fff;
+}
 .home-process-card-v1 > .home-list-more-v1 {
   margin: 0 0 4px;
   padding-top: 6px;

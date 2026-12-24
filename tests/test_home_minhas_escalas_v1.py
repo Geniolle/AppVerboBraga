@@ -71,8 +71,8 @@ def test_so_quem_pode_responder(access):
 def test_card_mostra_as_escalas_e_responder(access, total, more):
     html = _render("partials/home_summary_card_v1.html", _blocks([_row(day) for day in range(1, total + 1)]))
     assert f"{total}</p>" in html and html.count("Por confirmar") == 1 and "<h2>Minhas Escalas</h2>" in html
-    assert html.count(">Responder</a>") == total
-    assert "01/01/2027 · Crianças · Monitor <a href=" in html and "open_record=r1#" in html
+    assert html.count('aria-label="Responder: ') == total
+    assert "01/01/2027 · Crianças · Monitor <a class=" in html and "open_record=r1#" in html
     assert ("Ver mais (2)" in html) is more
     assert "Por resolver" not in html and "Sem pendências." not in html
 

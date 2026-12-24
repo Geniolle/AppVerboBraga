@@ -1243,3 +1243,9 @@ Só configuração em produção, sem código nem deploy.
 
 - **Código:** só o template `home_leader_blocks_v1.html`. O assunto aparece uma vez e as linhas ficam por baixo, com 3 e "Ver mais" por grupo.
 - **Sem migration nem configuração.** **Testes:** `tests/test_home_lider_presencas_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — Home: botão com seta em cada linha
+
+- **Porquê:** o texto "Abrir" colado à linha ficava feio e faltava em algumas linhas.
+- **Código:** macro `home_row_open.html` e classe `home-row-open-v1`, nos cards do líder e do colaborador. No líder, a ligação aparece no que o perfil já lhe mostra; as permissões não mudam.
+- **Sem migration nem configuração.** **Adam:** sem alteração.

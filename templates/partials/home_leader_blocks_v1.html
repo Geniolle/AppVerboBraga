@@ -1,5 +1,6 @@
 {# Blocos do líder de departamento (docs/specs/home-lider-v1.md). #}
 {% from "macros/home_see_more.html" import see_more %}
+{% from "macros/home_row_open.html" import row_open %}
 <div class="home-process-grid-v1">
   {% for block in leader_home.blocks %}
   <article class="home-process-card-v1" data-leader-block="{{ block.key }}">
@@ -12,7 +13,7 @@
     <ul>
       {% for row in rows %}
       <li>{{ row.name }}{% if row.date %} · {{ row.date }}{% endif %}
-        {% if row.can_open %}<a href="/users/new?menu={{ row.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Abrir</a>{% endif %}</li>
+        {% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", [row.name, row.date]|select|join(" · ")) }}{% endif %}</li>
       {% endfor %}
     </ul>
     {{ see_more(rows) }}
