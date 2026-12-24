@@ -1,5 +1,5 @@
 name: Android simulado
-# Prova 3, temporaria, so neste ramo: nao vai para o master. O APK de demonstracao usa dados inventados.
+# Prova 5, temporaria, so neste ramo: nao vai para o master. O APK de demonstracao usa dados inventados.
 on:
   push:
     branches: [teste/android-simulado]
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 env:
   # Vazio: compila. Com o numero de uma execucao: reaproveita os APK dela.
-  APK_RUN: "51655164674"
+  APK_RUN: ""
 jobs:
   compilar:
     runs-on: ubuntu-latest
@@ -22,6 +22,8 @@ jobs:
       EXPO_NO_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: feat/app-movel-design
       - uses: actions/setup-node@v4
         if: env.APK_RUN == ''
         with:
