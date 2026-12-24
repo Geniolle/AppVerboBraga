@@ -1,5 +1,5 @@
 name: Android simulado
-# Prova temporaria, so neste ramo: nao vai para o master. O APK de demonstracao usa dados inventados.
+# Prova 3, temporaria, so neste ramo: nao vai para o master. O APK de demonstracao usa dados inventados.
 on:
   push:
     branches: [teste/android-simulado]
