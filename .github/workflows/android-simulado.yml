@@ -1,0 +1,79 @@
+name: Android simulado
+# Prova temporaria, so neste ramo: nao vai para o master. O APK de demonstracao usa dados inventados.
+on:
+  push:
+    branches: [teste/android-simulado]
+    paths: [".github/workflows/android-simulado.yml", "e2e/**", "appgenesis-mobile/**"]
+permissions:
+  contents: write  # guarda as imagens no proprio ramo de teste
+  actions: read    # le o APK verdadeiro da execucao do master
+concurrency:
+  group: android-simulado
+  cancel-in-progress: true
+jobs:
+  provar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_API_URL: http://10.0.2.2:8765
+      APK_RUN: "51641634817"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: appgenesis-mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Real APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$APK_RUN" -n genesis-teste-apk -D real && ls -l real
+      - name: Demo server
+        run: |
+          pip install -q -r requirements.txt pytest==9.1.1
+          pip install -q -e .
+          mkdir -p vazio && echo ok > vazio/index.html
+          nohup python e2e/demo_server.py "$PWD" "$PWD/vazio" 8765 > servidor.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8765/api/mobile/v1/me && break; sleep 2; done
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/mobile/v1/me); cat servidor.log; test "$code" = 401
+      - name: Demo APK
+        working-directory: appgenesis-mobile
+        run: |
+          npm ci --no-audit --no-fund
+          npx expo prebuild -p android --no-install
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          cd android && ./gradlew :app:assembleRelease --no-daemon -q -PreactNativeArchitectures=x86_64
+          cp app/build/outputs/apk/release/app-release.apk ../../demo.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: python3 e2e/android_e2e.py real/genesis-teste.apk demo.apk
+      - name: Keep results
+        if: always()
+        run: |
+          mkdir -p resultado && cp servidor.log resultado/ || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f resultado && git commit -q -m "Resultado da prova no Android simulado" && git push -q
