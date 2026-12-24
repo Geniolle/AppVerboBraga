@@ -1339,3 +1339,8 @@ Só configuração em produção, sem código nem deploy.
 - **Código:** pasta nova `appgenesis-mobile/` (Expo SDK 58, React Native): entrar, Início, Menu, registos, detalhe e conta. Usa `/api/mobile/v1`; o servidor e o site não mudam.
 - **Testes:** `npm run check` em `appgenesis-mobile` (tipos, lint e 11 testes). Ainda não corre no CI. Ecrãs vistos no navegador com dados inventados; falta experimentar em Android, iPhone e com contas reais.
 - **Provisório:** nome e ícone. Falta o identificador das lojas. **Adam:** sem alteração; o app só lê.
+
+## 2026-12-24 — Ausências: porque aguarda o líder
+
+- **Ao abrir uma ausência que aguarda o líder:** por baixo do motivo aparece um aviso com ícone de atenção e cada dia, departamento e função em que o colaborador já está escalado. Sai quando a ausência fica confirmada.
+- **Código:** `mark_absences` em `appgenesis/services/scale_absences.py` põe o texto em `row.notice`; `setRecordNoticeV1` em `04_dynamic_process_lists.js` mostra-o em qualquer processo cujo registo o traga. **Sem migration nem configuração.** **Testes:** `tests/test_ausencia_na_escala_v1.py`. **Adam:** sem alteração.

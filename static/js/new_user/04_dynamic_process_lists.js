@@ -412,6 +412,15 @@ function copyRowWithoutSystemValuesV2(row) {
   return { ...row, values };
 }
 
+// Aviso do registo aberto, por baixo dos campos (texto calculado no servidor, ex.: porque aguarda o lider).
+function setRecordNoticeV1(text) {
+  const noticeEl = document.getElementById("dynamic-process-record-notice");
+  if (noticeEl) {
+    noticeEl.querySelector("span").textContent = text || "";
+    noticeEl.hidden = !text;
+  }
+}
+
 function hasEditableProcessFieldV1(formEl) {
   // Nao usar offsetParent: grupos fechados escondem campos que continuam editaveis.
   // [data-multi-trigger]: lista de escolha multipla; os seus interruptores tem pointer-events none por estilo.
@@ -516,6 +525,7 @@ function populateDynamicProcessListFormV5(sectionFields, row, layoutConfig, opti
     }
   }
 
+  setRecordNoticeV1(options && options.asCopy ? "" : row && row.notice);
   const populatedRecordId = String(row && row.record_id || "").trim();
   const anchorRowEl = [dynamicProcessActiveBodyEl, dynamicProcessInactiveBodyEl]
     .filter(Boolean)
@@ -535,6 +545,7 @@ function openDynamicProcessCreateInlineV2(sectionFields, layoutConfig, bodyEl) {
     return;
   }
   dynamicProcessEditFormEl.reset();
+  setRecordNoticeV1("");
   // Uma consulta anterior deixa o formulario bloqueado: criar comeca editavel.
   applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, false);
   dynamicProcessEditFormEl.classList.remove("dynamic-process-view-only-v1");
@@ -1037,6 +1048,7 @@ function dynamicProcessInlineHasChangesV1() {
 
 // Devolve o formulario a sua posicao original e fecha a edicao inline.
 function closeDynamicProcessInlineFormV1() {
+  setRecordNoticeV1("");
   if (dynamicProcessEditFormEl && dynamicProcessInlineOriginV1 && dynamicProcessInlineOriginV1.parent) {
     const origin = dynamicProcessInlineOriginV1;
     const anchor = origin.next && origin.next.parentNode === origin.parent ? origin.next : null;
