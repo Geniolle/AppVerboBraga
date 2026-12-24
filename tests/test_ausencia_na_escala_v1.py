@@ -9,7 +9,7 @@ from urllib.parse import unquote_plus
 import pytest
 from starlette.datastructures import FormData
 
-import tests.test_solicitar_troca_v1 as base
+import test_solicitar_troca_v1 as base
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.routes.profile.handlers import process_data
 from appgenesis.routes.profile.handlers.scale_absence import apply_scale_absence_v1
