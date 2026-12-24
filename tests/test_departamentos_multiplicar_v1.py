@@ -87,6 +87,24 @@ def test_formulario_mostra_linhas_com_mais_e_menos(db):
     assert 'name="process_field__custom_cargo"' not in html
 
 
+def test_cada_coluna_mostra_o_seu_titulo_quando_a_linha_tem_varios_campos():
+    macro = Environment(loader=FileSystemLoader("templates")).get_template(
+        "macros/admin_subprocess.html"
+    ).module.render_admin_subprocess_dynamic_field
+    acumula = {"key": "custom_acumula", "label": "Acumula no mesmo dia?", "field_type": "text", "size": 30}
+    cargo = {"key": "custom_cargo", "label": "Cargo", "field_type": "text", "size": 30}
+    rule = {**RULE, "repeated_field_keys": ["custom_cargo", "custom_acumula"]}
+
+    def head(fields, rule):
+        html = str(macro(group_multiply_fields_v1(fields, [rule], "sessoes")[0]))
+        return html[:html.index("data-admin-multiply-rows")]
+
+    varios = head([cargo, acumula], rule)
+    assert "<span>Cargo</span><span>Acumula no mesmo dia?</span>" in varios and "<label>" not in varios
+    um = head([cargo], RULE)
+    assert "<label>Cargo</label>" in um and "admin-multiply-head-v1" not in um
+
+
 def test_sem_regra_o_campo_continua_simples(db):
     state = _state(db, {**SETTING, "process_quantity_fields": []})
     assert [field["key"] for field in state.resolved_dynamic_fields] == [key for key, _ in FIELDS]

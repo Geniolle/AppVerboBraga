@@ -786,6 +786,24 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   width: 100%;
 }
 
+/* Titulos das colunas, alinhados com os campos: a direita fica o espaco do botao "-" (30px) e do gap. */
+.admin-multiply-head-v1 {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding-right: 38px;
+  color: #12213a;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.admin-multiply-head-v1 > span {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Editor inline: abre logo abaixo da linha clicada (mesmo padrao de Campos adicionais e Perfil de autorizacao). */
 .admin-subprocess-inline-editor-row > td {
   padding: 12px 16px;

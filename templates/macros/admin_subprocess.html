@@ -210,7 +210,14 @@
 {# Campo com Ocupacao = Multiplicar (Configuracao dos campos): linhas com "-" e um "+" por baixo. #}
 {% macro render_admin_subprocess_multiply(block) %}
   <div class="field admin-subprocess-field-v1 admin-multiply-field-v1" data-admin-subprocess-field-key="{{ block.key }}" data-admin-multiply data-admin-multiply-max="{{ block.rule.max_items }}">
+    {% if block.fields|length > 1 %}
+    {# Varios campos por linha: um titulo por coluna. Cada campo ja tem o seu aria-label. #}
+    <div class="admin-multiply-head-v1" aria-hidden="true">
+      {% for field in block.fields %}<span>{{ field.label }}{% if field.required and loop.first %} *{% endif %}</span>{% endfor %}
+    </div>
+    {% else %}
     <label>{{ block.label }}{% if block.fields[0].required %} *{% endif %}</label>
+    {% endif %}
     <div class="admin-profile-multi-rows-v1" data-admin-multiply-rows>
       {% for row in block.rows %}{{ render_admin_subprocess_multiply_row(block, row) }}{% endfor %}
     </div>
