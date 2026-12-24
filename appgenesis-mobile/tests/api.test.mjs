@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import test, { beforeEach } from 'node:test';
+
+import './alias.mjs';
+
+const api = await import('../src/api.ts');
+const vault = await import('../src/vault.web.ts');
+
+const ended = { status: 401, body: { detail: { code: 'SESSAO_TERMINADA', message: 'Entre novamente.' } } };
+const profile = { user: { id: 1, name: 'Ana', email: 'a@x.pt' }, entity: { id: 1, name: 'Um', logo_url: '' } };
+const device = { name: 'T', platform: 'android', app_version: '1' };
+const enter = () => api.login('a@x.pt', 'p', '', device);
+let server;
+
+// Servidor de imitação com a regra real: cada token de renovação serve uma vez.
+beforeEach(() => {
+  server = { access: 1, refresh: 1, refreshes: 0, expiresIn: 900, offline: false, closed: false };
+  globalThis.fetch = async (url, init) => {
+    if (server.offline) throw new TypeError('Network request failed');
+    const path = url.replace('/api/mobile/v1', '');
+    const data = init.body ? JSON.parse(init.body) : {};
+    const tokens = () => ({
+      access_token: `a${server.access}`, refresh_token: `r${server.refresh}`, expires_in: server.expiresIn,
+    });
+    const reply = ({ status = 200, body }) => ({ ok: status < 400, status, json: async () => body });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    if (path === '/auth/login') return reply({ body: { status: 'ok', ...tokens(), ...profile } });
+    if (path === '/auth/logout') return reply({ body: { status: 'ok' } });
+    if (path === '/auth/refresh') {
+      server.refreshes += 1;
+      if (server.closed || data.refresh_token !== `r${server.refresh}`) return reply(ended);
+      server.access += 1;
+      server.refresh += 1;
+      return reply({ body: tokens() });
+    }
+    if (server.closed || init.headers.Authorization !== `Bearer a${server.access}`) return reply(ended);
+    return reply({ body: path === '/me' ? profile : { menus: [] } });
+  };
+});
+
+test('acesso recusado: vários pedidos ao mesmo tempo fazem uma só renovação', async () => {
+  await enter();
+  server.access += 1; // o servidor deixou de aceitar o de acesso
+  await Promise.all([api.getMenus(), api.getMenus(), api.getMenus()]);
+  assert.equal(server.refreshes, 1);
+  assert.equal(await vault.readRefreshToken(), 'r2');
+});
+
+test('quase a expirar renova antes de pedir, uma só vez', async () => {
+  server.expiresIn = 10;
+  await enter();
+  server.expiresIn = 900;
+  await Promise.all([api.getMenus(), api.getMenus()]);
+  assert.equal(server.refreshes, 1);
+});
+
+test('sem internet a sessão fica guardada', async () => {
+  let closed = 0;
+  api.setSessionEndedHandler(() => (closed += 1));
+  server.expiresIn = 10;
+  await enter();
+  server.offline = true;
+  await assert.rejects(api.getMenus(), { code: 'SEM_LIGACAO' });
+  assert.equal(await vault.readRefreshToken(), 'r1');
+  server.offline = false;
+  await api.getMenus();
+  assert.equal(closed, 0);
+});
+
+test('aparelho desligado: termina e apaga o token', async () => {
+  let closed = 0;
+  api.setSessionEndedHandler(() => (closed += 1));
+  await enter();
+  server.closed = true;
+  await assert.rejects(api.getMenus(), { code: api.SESSION_ENDED });
+  assert.deepEqual([closed, await vault.readRefreshToken()], [1, null]);
+});
+
+test('sair funciona sem internet e apaga o token', async () => {
+  await enter();
+  server.offline = true;
+  await api.logout();
+  assert.equal(await vault.readRefreshToken(), null);
+  await assert.rejects(api.getMenus(), { code: api.SESSION_ENDED });
+});
