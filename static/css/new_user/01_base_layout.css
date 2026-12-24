@@ -982,6 +982,31 @@ body {
 .home-process-more-v1[open] .process-field-layout-chevron-v1 {
   transform: rotate(180deg);
 }
+/* Um card aberto não estica os outros da mesma linha. */
+.home-process-grid-v1:has(details[open]) {
+  align-items: start;
+}
+/* Listas dos cards: 5 linhas, o resto em "Ver mais" (docs/specs/home-lider-v1.md). */
+.home-process-card-v1 > ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.home-process-card-v1 > ul:has(+ .home-list-more-v1:not([open])) > li:nth-child(n + 6) {
+  display: none;
+}
+.home-process-card-v1 > .home-list-more-v1 {
+  margin: 0 0 8px;
+  padding-top: 8px;
+}
+.home-list-more-v1 summary {
+  margin-bottom: 0;
+  color: var(--primary);
+  font-weight: 600;
+}
+.home-list-more-v1[open] .home-list-more-closed-v1,
+.home-list-more-v1:not([open]) .home-list-more-open-v1 {
+  display: none;
+}
 .home-process-list-v1 {
   width: 100%;
 }

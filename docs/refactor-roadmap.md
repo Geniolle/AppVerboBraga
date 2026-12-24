@@ -1208,3 +1208,9 @@ Só configuração em produção, sem código nem deploy.
 - **Configuração:** `own_records_view.confirmed` diz qual a opção que confirma. Sem ela, qualquer resposta conta como confirmada.
 - **Sem migration.** **Testes:** `tests/test_home_lider_presencas_v1.py`. **Adam:** sem alteração.
 - **Por fazer em produção, com backup e autorização:** deploy e gravar `confirmed` no menu Minhas Escalas.
+
+## 2026-12-24 — Home do líder: "Ver mais" nas listas
+
+- **Porquê:** com muitas pessoas, um card esticava todos os outros.
+- **Código:** macro `see_more` em `home_leader_blocks_v1.html`, com o mesmo abrir e fechar dos cards de pendências, e CSS em `01_base_layout.css`. Sem JavaScript.
+- **Sem migration.** **Testes:** `tests/test_home_lider_presencas_v1.py`. **Adam:** sem alteração.

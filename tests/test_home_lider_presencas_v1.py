@@ -132,6 +132,17 @@ def test_sem_opcao_que_confirma_qualquer_resposta_serve(db):
     assert (block["refused"], [r["name"] for r in block["waiting"]]) == ([], ["Ana"])
 
 
+@pytest.mark.parametrize("people, more", [(5, False), (8, True)])
+def test_lista_comprida_tem_ver_mais_logo_a_seguir(db, people, more):
+    for number in range(people):
+        _add(db, f"r{number}", f"Pessoa {number}", "2027-01-10")
+    html = " ".join(_html(_home(db)).split())
+    assert ("Ver mais (3)" in html) is more and ("Ver menos" in html) is more
+    # O CSS que esconde as linhas depende de o botão vir colado à lista.
+    assert ('</ul> <details class="home-process-more-v1 home-list-more-v1">' in html) is more
+    assert html.count("Pessoa ") == people
+
+
 def test_ecra_vazio_e_com_nomes(db):
     assert "Ninguém por confirmar." in _html(_home(db))
     _add(db, "a", "Ana", "2027-01-10")

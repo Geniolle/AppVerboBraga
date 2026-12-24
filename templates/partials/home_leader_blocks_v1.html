@@ -1,4 +1,12 @@
 {# Blocos do líder de departamento (docs/specs/home-lider-v1.md). #}
+{# Lista com mais de 5 linhas: o CSS esconde as restantes até abrir. Vem logo a seguir à </ul>. #}
+{% macro see_more(rows) %}{% if rows|length > 5 %}
+    <details class="home-process-more-v1 home-list-more-v1">
+      <summary>
+        <span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg></span>
+        <span class="home-list-more-closed-v1">Ver mais ({{ rows|length - 5 }})</span><span class="home-list-more-open-v1">Ver menos</span>
+      </summary>
+    </details>{% endif %}{% endmacro %}
 <div class="home-process-grid-v1">
   {% for block in leader_home.blocks %}
   <article class="home-process-card-v1" data-leader-block="{{ block.key }}">
@@ -12,6 +20,7 @@
         {% if row.can_open %}<a href="/users/new?menu={{ row.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Abrir</a>{% endif %}</li>
       {% endfor %}
     </ul>
+    {{ see_more(block.rows) }}
     {% else %}
     <p class="home-process-empty-v1">Nada pendente da sua equipa.</p>
     {% endif %}
@@ -27,6 +36,7 @@
         {% if row.can_open %}<a href="/users/new?menu={{ row.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Abrir</a>{% endif %}</li>
       {% endfor %}
     </ul>
+    {{ see_more(block.refused) }}
     {% endif %}
     {% if block.waiting %}
     <p class="home-process-last-v1"><strong>Sem resposta</strong></p>
@@ -35,6 +45,7 @@
       <li>{{ row.name }} · {{ row.dates }}{% if row.department %} · {{ row.department }}{% endif %}</li>
       {% endfor %}
     </ul>
+    {{ see_more(block.waiting) }}
     {% endif %}
     {% if not block.total %}
     <p class="home-process-empty-v1">Ninguém por confirmar.</p>
@@ -50,6 +61,7 @@
       <li>{{ item.name }} · {{ item.period }}{% if item.departments %} · {{ item.departments }}{% endif %}</li>
       {% endfor %}
     </ul>
+    {{ see_more(block.absences) }}
     {% else %}
     <p class="home-process-empty-v1">Ninguém ausente nos próximos 14 dias.</p>
     {% endif %}
@@ -75,6 +87,7 @@
       <li>{{ person.name }}{% if person.departments %} · {{ person.departments }}{% endif %}</li>
       {% endfor %}
     </ul>
+    {{ see_more(block.missing) }}
     {% elif block.total %}
     <p class="home-process-last-v1">Todos preencheram a disponibilidade mensal.</p>
     {% else %}
