@@ -1281,3 +1281,10 @@ Só configuração em produção, sem código nem deploy.
 - **Porquê:** com várias entidades, o login só sabia em qual entrar depois de testar a palavra-passe em todas.
 - **Código:** `services/login_directory.py`, campo opcional "Entidade" (`@`) no login e na redefinição da palavra-passe, link `GET /entrar/{diretorio}` e campo na ficha da entidade. Sem diretório, o login funciona como antes.
 - **Migration:** `entity_login_directory01` (coluna única e opcional em `entities`, sem dados). **Testes:** `tests/test_diretorio_no_login_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — API do aplicativo, etapa 1 (só leitura)
+
+- **Porquê:** o app Android/iPhone precisa de uma ligação própria, com as mesmas permissões do site.
+- **Código:** `routes/mobile_routes.py` (`/api/mobile/v1`), `mobile_sessions.py`, `mobile_views.py` e `mobile_settings.py`. `resolve_actor_processes_v1` saiu de `get_page_data`, sem mudar o comportamento: site e app leem da mesma função.
+- **Configuração:** opção **Aplicativo** em Definições > Menu > Geral. Sem ela ligada, o menu não aparece no app.
+- **Migration:** `mobile_sessions01` (tabela nova, sem dados). **Testes:** `tests/test_api_app_v1.py`. **Spec:** `docs/specs/api-app-v1.md`. **Adam:** sem alteração; avaliar quando o app gravar registos.
