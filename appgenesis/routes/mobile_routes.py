@@ -187,9 +187,10 @@ def mobile_refresh(data: RefreshInput) -> dict[str, Any]:
 
 
 @router.post("/auth/logout")
-def mobile_logout(request: Request) -> dict[str, Any]:
-    with _authenticated(request) as (session, actor):
-        mobile_sessions.revoke_device(session, actor, actor.session_id)
+def mobile_logout(data: RefreshInput) -> dict[str, Any]:
+    with SessionLocal() as session:
+        if not mobile_sessions.close_with_refresh_token(session, data.refresh_token):
+            raise _error(401, "SESSAO_TERMINADA", "Entre novamente.")
         return {"status": "ok"}
 
 
