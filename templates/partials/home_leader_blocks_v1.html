@@ -6,17 +6,19 @@
     {% if block.key == "pendencias" %}
     <h2>{{ block.title }}</h2>
     <p class="home-process-count-v1">{{ block.rows|length }}</p>
-    {% if block.rows %}
+    {% for label in block.rows|map(attribute="label")|unique %}
+    {% set rows = block.rows|selectattr("label", "equalto", label)|list %}
+    <p class="home-process-last-v1"><strong>{{ label }}</strong></p>
     <ul>
-      {% for row in block.rows %}
-      <li><strong>{{ row.label }}</strong> · {{ row.name }}{% if row.date %} · {{ row.date }}{% endif %}
+      {% for row in rows %}
+      <li>{{ row.name }}{% if row.date %} · {{ row.date }}{% endif %}
         {% if row.can_open %}<a href="/users/new?menu={{ row.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Abrir</a>{% endif %}</li>
       {% endfor %}
     </ul>
-    {{ see_more(block.rows) }}
+    {{ see_more(rows) }}
     {% else %}
     <p class="home-process-empty-v1">Nada pendente da sua equipa.</p>
-    {% endif %}
+    {% endfor %}
     {% elif block.key == "presencas" %}
     <h2>{{ block.title }}</h2>
     <p class="home-process-count-v1">{{ block.total }} <small>{{ "colaborador" if block.total == 1 else "colaboradores" }}</small></p>

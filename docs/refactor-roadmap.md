@@ -1238,3 +1238,8 @@ Só configuração em produção, sem código nem deploy.
 - **Porquê:** com pendências de vários processos, não se percebia o que era cada linha.
 - **Código:** cada linha é assunto, nome e data. O assunto vem da configuração: Título das Pendências do processo ou `own_records_view.title`.
 - **Configuração:** Reporte Infantil com "Reporte ocorrência" e Minhas Escalas com "Confirmação de escala". Sem migration. **Adam:** sem alteração.
+
+## 2026-12-24 — Home do líder: "Para resolver" agrupado por assunto
+
+- **Código:** só o template `home_leader_blocks_v1.html`. O assunto aparece uma vez e as linhas ficam por baixo, com 3 e "Ver mais" por grupo.
+- **Sem migration nem configuração.** **Testes:** `tests/test_home_lider_presencas_v1.py`. **Adam:** sem alteração.

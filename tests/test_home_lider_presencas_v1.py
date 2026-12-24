@@ -114,7 +114,8 @@ def test_abrir_so_o_que_o_perfil_ja_mostra(db, visible, shown, can_open):
     })
     assert _block(home, "pendencias")["rows"][0]["can_open"] is can_open
     html = _html(home)
-    assert ("open_record=c" in html) is can_open and "<strong>Assunto da escala</strong> · Bruno · 03/01" in html
+    assert ("open_record=c" in html) is can_open and "<strong>Assunto da escala</strong>" in html
+    assert "<li>Bruno · 03/01" in html
     assert "Não posso" not in html
     # O sino só leva o que o líder pode abrir; no Home não se repete num card à parte.
     bell = lh.refused_pending_blocks_v1(home)
@@ -140,6 +141,17 @@ def test_sem_opcao_que_confirma_qualquer_resposta_serve(db):
     link = {key: value for key, value in LINK.items() if key != "confirmed"}
     home = _home(db, menus=[MENUS[0], {"key": "minhas", "menu_config": {"own_records_view": link}}])
     assert (home["refused"], [r["name"] for r in _block(home)["waiting"]]) == ([], ["Ana"])
+
+
+def test_para_resolver_agrupa_por_assunto():
+    rows = [{"label": label, "name": name, "date": "03/01", "can_open": False}
+            for label, name in (("Escala", "Ana"), ("Reporte", "Bruno"), ("Escala", "Caio"), ("Escala", "Dora"),
+                                ("Escala", "Eva"))]
+    html = _html({"blocks": [{"key": "pendencias", "title": "Para resolver", "rows": rows}]})
+    assert html.count("<strong>Escala</strong>") == html.count("<strong>Reporte</strong>") == 1
+    order = [html.index(text) for text in ("Escala", "Ana", "Caio", "Dora", "Eva", "Ver mais (1)", "Reporte", "Bruno")]
+    assert order == sorted(order) and html.count("Ver mais") == 1
+    assert "Nada pendente" not in html
 
 
 def test_sem_titulo_o_assunto_e_o_nome_do_menu(db):
