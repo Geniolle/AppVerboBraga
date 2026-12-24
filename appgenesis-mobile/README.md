@@ -40,3 +40,4 @@ O ficheiro `genesis-teste-apk` fica 14 dias na página da execução, em **Actio
 ## Por decidir antes de enviar às lojas
 
 Nome, ícone e identificador (`ios.bundleIdentifier`, `android.package`). O nome, o ícone e o `android.package` atuais são provisórios.
+Textos, imagens, formulários e passos: `docs/app-lojas.md`.
