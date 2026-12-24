@@ -33,7 +33,7 @@ Nada depende do nome do menu ou dos campos.
 
 | Menu | Chave em `menu_config` | Conteúdo |
 |---|---|---|
-| Minhas Escalas | `own_records_view` | `menu`, `person`, `date`, `department`, `answer`, `confirmed` (a opção que confirma) |
+| Minhas Escalas | `own_records_view` | `menu`, `person`, `date`, `department`, `answer`, `confirmed` (a opção que confirma), `title` (assunto que o líder vê quando alguém responde que não) |
 | Escala de trabalho | `answer_field` | `field`, `resets_with` |
 
 Rótulos, opções e cores da Presença editam-se em Definições > Menu. As opções estão nos dois menus: ao mudar uma, mudar a outra. Se mudar o texto da opção que confirma, mudar também `confirmed`.

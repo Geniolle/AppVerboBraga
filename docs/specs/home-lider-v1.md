@@ -11,7 +11,7 @@ Aparecem antes dos cards de pendências e do resumo do sistema.
 
 | Chave | Conteúdo |
 |---|---|
-| `pendencias` | registos pendentes (regra de Pendências do processo) criados por liderados, nos menus visíveis; só processo, autor e data; **Abrir** só para quem já recebe a pendência desse processo. À cabeça, por data, quem está escalado e **respondeu que não**: nome, data, resposta e **Abrir**, que leva a esse registo da Escala para o líder trocar a pessoa. Também entra no sino. Sai quando a pessoa é trocada, muda a resposta ou a data passa |
+| `pendencias` | registos pendentes (regra de Pendências do processo) criados por liderados, nos menus visíveis; só assunto, autor e data; **Abrir** só para quem já recebe a pendência desse processo. À cabeça, por data, quem está escalado e **respondeu que não**: assunto, nome, data e **Abrir**, que leva a esse registo da Escala para o líder trocar a pessoa. Também entra no sino. Sai quando a pessoa é trocada, muda a resposta ou a data passa. O assunto é o Título das Pendências do processo e, na escala, `own_records_view.title` (vazio = nome do menu) |
 | `presencas` | quem está escalado nos departamentos liderados, de hoje em diante, e ainda não respondeu, com as datas. O número conta pessoas. Não inclui o próprio líder. Lê a ligação de `docs/specs/minhas-escalas-v1.md`; numa entidade sem escala, o bloco não aparece |
 | `a_seguir` | 14 dias: ausências dos liderados (em curso incluídas, só nome e período; datas = dois primeiros campos de data do processo Ausências) e, para quem vê a Agenda, reuniões dos departamentos liderados e eventos sem departamento-alvo (máximo 5) |
 | `equipa` | número de liderados e quem não preencheu a disponibilidade mensal nos departamentos liderados |

@@ -9,7 +9,7 @@
     {% if block.rows %}
     <ul>
       {% for row in block.rows %}
-      <li>{% if row.answer %}{{ row.name }} · {{ row.date }}{% if row.department %} · {{ row.department }}{% endif %} · <strong>{{ row.answer }}</strong>{% else %}{{ row.label }} · {{ row.name }}{% if row.date %} · {{ row.date }}{% endif %}{% endif %}
+      <li><strong>{{ row.label }}</strong> · {{ row.name }}{% if row.date %} · {{ row.date }}{% endif %}
         {% if row.can_open %}<a href="/users/new?menu={{ row.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Abrir</a>{% endif %}</li>
       {% endfor %}
     </ul>

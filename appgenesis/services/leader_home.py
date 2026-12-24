@@ -226,7 +226,7 @@ def _pending(
             created = _date(record.get("created_at"))
             found.append({
                 "menu_key": menu_key,
-                "label": str(item.get("label") or menu_key),
+                "label": rule["title"] or str(item.get("label") or menu_key),
                 "name": names[record["created_by_user_id"]],
                 "date": f"{created:%d/%m}" if created else "",
                 "record_id": record["record_id"],
@@ -251,13 +251,14 @@ def _unconfirmed(
     many = len(team["departments"]) > 1
     refused, waiting = [], {}
     for menu_config in configs:
+        title = str(own_records_config(menu_config).get("title") or "").strip()
         for row in list_unconfirmed_records(
             session, entity_id=entity_id, menu_config=menu_config, departments=team["departments"],
             viewer_user_id=user_id, today=today,
         ):
-            day, department = f"{row['date']:%d/%m}", row["department"] if many else ""
+            day = f"{row['date']:%d/%m}"
             if not row["answer"]:
-                days = waiting.setdefault((row["name"], department), [])
+                days = waiting.setdefault((row["name"], row["department"] if many else ""), [])
                 if day not in days:
                     days.append(day)
                 continue
@@ -267,8 +268,8 @@ def _unconfirmed(
                  if row["menu_key"] in visible and record.get("record_id") == row["record_id"]), None,
             )
             refused.append({
-                "name": row["name"], "date": day, "department": department, "answer": row["answer"],
-                "label": str(menus[row["menu_key"]].get("label") or row["menu_key"]),
+                "name": row["name"], "date": day, "answer": row["answer"],
+                "label": title or str(menus[row["menu_key"]].get("label") or row["menu_key"]),
                 "icon_key": (menus[row["menu_key"]].get("menu_config") or {}).get("sidebar_icon") or "",
                 "menu_key": row["menu_key"], "record_id": row["record_id"], "can_open": opened is not None,
                 "section_key": (opened or {}).get("section_key") or "",
@@ -294,7 +295,8 @@ def refused_pending_blocks_v1(leader_home: dict[str, Any] | None) -> list[dict[s
         })
         block["rows"].append({
             "record_id": row["record_id"], "section_key": row["section_key"],
-            "cells": [row["name"], row["date"], row["answer"], row["department"] or "-"],
+            # A resposta fica no fim: o sino não a mostra, o título já diz o assunto.
+            "cells": [row["name"], row["date"], row["answer"]],
         })
     return list(blocks.values())
 

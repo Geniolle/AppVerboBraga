@@ -1232,3 +1232,9 @@ Só configuração em produção, sem código nem deploy.
 - **Porquê:** quem responde que não pode obriga a trocar a pessoa, e isso tem de saltar à vista.
 - **Código:** as respostas negativas passam do bloco `presencas` para `pendencias` ("Para resolver") e para o sino (`refused_pending_blocks_v1` em `leader_home.py`).
 - **Sem migration nem configuração.** **Testes:** `tests/test_home_lider_presencas_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — Home do líder: assunto em cada linha de "Para resolver"
+
+- **Porquê:** com pendências de vários processos, não se percebia o que era cada linha.
+- **Código:** cada linha é assunto, nome e data. O assunto vem da configuração: Título das Pendências do processo ou `own_records_view.title`.
+- **Configuração:** Reporte Infantil com "Reporte ocorrência" e Minhas Escalas com "Confirmação de escala". Sem migration. **Adam:** sem alteração.
