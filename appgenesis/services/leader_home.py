@@ -232,6 +232,7 @@ def _pending(
                 "record_id": record["record_id"],
                 "section_key": record.get("section_key") or "",
                 "can_open": record["record_id"] in shown,
+                "tone": "amarelo",
             })
     return found
 
@@ -285,6 +286,7 @@ def _unconfirmed(
             refused.append({
                 **_record(row), "answer": row["answer"],
                 "label": title or str(menus[row["menu_key"]].get("label") or row["menu_key"]),
+                "tone": "vermelho",
             })
         for row in list_department_swaps(
             session, entity_id=entity_id, menu_config=menu_config, departments=team["departments"], today=today

@@ -155,6 +155,22 @@ def test_para_resolver_agrupa_por_assunto():
     assert "Nada pendente" not in html
 
 
+def test_recusada_a_vermelho_e_outras_pendencias_a_amarelo(db):
+    _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
+    db.add(ProcessRecord(entity_id=1, menu_key="reporte", record_id="r", state="ativo", created_by_user_id=103,
+                         values_json=json.dumps({"caso": "Sim"})))
+    db.flush()
+    rule = {"title": "Reporte", "field_key": "caso", "value": "Sim", "done_field_key": "feito",
+            "done_value": "Sim"}
+    menus = [*MENUS, {"key": "reporte", "menu_config": {lh.PENDING_RULE_KEY: rule}}]
+    home = _home(db, menus=menus, visible_menu_keys=["reporte"])
+    assert [(r["label"], r["tone"]) for r in _block(home, "pendencias")["rows"]] == [
+        ("Assunto da escala", "vermelho"), ("Reporte", "amarelo"),
+    ]
+    html = _html(home)
+    assert html.count("dynamic-process-badge-vermelho-v1") == html.count("dynamic-process-badge-amarelo-v1") == 1
+
+
 def test_sem_titulo_o_assunto_e_o_nome_do_menu(db):
     _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
     link = {key: value for key, value in LINK.items() if key != "title"}

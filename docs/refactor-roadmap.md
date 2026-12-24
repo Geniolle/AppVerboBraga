@@ -1309,3 +1309,8 @@ Só configuração em produção, sem código nem deploy.
 - **Código:** `home_leader_blocks_v1.html` e `home_summary_card_v1.html` usam `home-process-title-v1` (título e número na mesma linha). "colaboradores" e "liderados" passam para a dica do número.
 - **Sem migration nem configuração.** **Testes:** `tests/test_home_numero_no_titulo_v1.py`. **Adam:** sem alteração.
 - **Configuração em produção (com backup):** o líder vê só a Escala de trabalho; Gerar escala e Lugares ficam para o administrador; Rascunho da escala escondido (não entra no cálculo seguinte).
+
+## 2026-12-24 — Home do líder: cores em "Para resolver"
+
+- **Etiquetas:** escala recusada a vermelho; as outras pendências (ex.: reportes) a amarelo. A cor vem do tipo de pendência, não do nome do processo.
+- **Código:** `appgenesis/services/leader_home.py`. **Sem migration nem configuração.** **Testes:** `tests/test_home_lider_presencas_v1.py`. **Adam:** sem alteração.

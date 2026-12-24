@@ -960,7 +960,7 @@ body {
   color: var(--muted);
   font-size: 13px;
 }
-/* "Para resolver": nome do processo em etiqueta. Cinzento separa os grupos; vermelho só numa troca fora do prazo. */
+/* "Para resolver": nome do processo em etiqueta. Vermelho: escala sem pessoa (recusada ou troca fora do prazo); amarelo: as outras pendências. */
 .home-process-subject-v1 {
   margin: 10px 0 2px;
 }
