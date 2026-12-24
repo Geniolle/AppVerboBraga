@@ -6,7 +6,7 @@ Regras e exemplos: docs/specs/api-app-v1.md
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import Any, Callable, Iterator
+from typing import Annotated, Any, Callable, Iterator, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -24,7 +24,7 @@ from appgenesis.domains.auth.use_cases import (
     execute_entity_login_choice,
     execute_login,
 )
-from appgenesis.services import mobile_sessions, mobile_views
+from appgenesis.services import mobile_forms, mobile_sessions, mobile_views
 from appgenesis.services.auth_attempts import reserve_auth_attempt
 from appgenesis.services.process_settings.normalizers import (
     _MENU_REQUEST_ENTITY_ID_V1,
@@ -56,6 +56,10 @@ class MobileRoute(APIRoute):
                 response = JSONResponse(
                     {"detail": {"code": "PEDIDO_INVALIDO", "message": "O pedido está incompleto ou inválido."}},
                     status_code=422,
+                )
+            except mobile_forms.MobileFormError as error:
+                response = JSONResponse(
+                    {"detail": {"code": error.code, "message": error.message}}, status_code=error.status_code
                 )
             except HTTPException as error:
                 response = JSONResponse({"detail": error.detail}, status_code=error.status_code, headers=error.headers)
@@ -218,7 +222,7 @@ def mobile_revoke_device(request: Request, device_id: str) -> dict[str, Any]:
 
 
 # ###################################################################################
-# (5) MENUS E REGISTOS (SO LEITURA)
+# (5) MENUS E REGISTOS: LER
 # ###################################################################################
 @router.get("/menus")
 def mobile_menus(request: Request) -> dict[str, Any]:
@@ -252,3 +256,63 @@ def mobile_record(request: Request, menu_key: str, record_id: str) -> dict[str, 
         if result is None:
             raise _error(404, "NAO_ENCONTRADO", "Registo não encontrado.")
         return result
+
+
+# ###################################################################################
+# (6) MENUS E REGISTOS: CRIAR, EDITAR, ESTADO E ELIMINAR
+# ###################################################################################
+FieldKey = Annotated[str, Field(max_length=120)]
+FieldValue = Annotated[str, Field(max_length=mobile_forms.LONGTEXT_MAX)]
+FieldValues = Annotated[dict[FieldKey, FieldValue], Field(max_length=300)]
+
+
+class FormInput(BaseModel):
+    record_id: str = Field("", max_length=64)
+    tab: str = Field("", max_length=120)
+    values: FieldValues = {}
+
+
+class CreateInput(BaseModel):
+    tab: str = Field(max_length=120)
+    values: FieldValues
+
+
+class UpdateInput(BaseModel):
+    values: FieldValues
+
+
+class StateInput(BaseModel):
+    state: Literal["ativo", "inativo"]
+
+
+@router.post("/menus/{menu_key}/form")
+def mobile_form(request: Request, menu_key: str, data: FormInput) -> dict[str, Any]:
+    """Campos e opcoes para os valores atuais. Nao grava nada; e POST para os valores nao irem no endereco."""
+    with _authenticated(request) as (session, actor):
+        return mobile_forms.get_app_form(
+            session, actor, menu_key, record_id=data.record_id, tab=data.tab, values=data.values
+        )
+
+
+@router.post("/menus/{menu_key}/records")
+def mobile_create_record(request: Request, menu_key: str, data: CreateInput) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        return mobile_forms.save_app_record(session, actor, menu_key, tab=data.tab, values=data.values)
+
+
+@router.post("/menus/{menu_key}/records/{record_id}")
+def mobile_update_record(request: Request, menu_key: str, record_id: str, data: UpdateInput) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        return mobile_forms.save_app_record(session, actor, menu_key, record_id=record_id, values=data.values)
+
+
+@router.post("/menus/{menu_key}/records/{record_id}/state")
+def mobile_record_state(request: Request, menu_key: str, record_id: str, data: StateInput) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        return mobile_forms.set_app_record_state(session, actor, menu_key, record_id, data.state)
+
+
+@router.post("/menus/{menu_key}/records/{record_id}/delete")
+def mobile_delete_record(request: Request, menu_key: str, record_id: str) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        return mobile_forms.delete_app_record(session, actor, menu_key, record_id)
