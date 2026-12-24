@@ -1,7 +1,7 @@
 # Gravação de registos de processo (v1)
 
 As regras para criar, editar, mudar o estado e eliminar registos partilhados por entidade estão num serviço, separado do
-formulário do site. O site já o usa; o app vai usar o mesmo quando passar a gravar. Nenhuma regra se escreve duas vezes.
+formulário do site. O site e o app usam o mesmo. Nenhuma regra se escreve duas vezes.
 
 ## Onde está cada parte
 
@@ -10,6 +10,7 @@ formulário do site. O site já o usa; o app vai usar o mesmo quando passar a gr
 | `appgenesis/services/process_field_rules.py` | Regras de cada campo (tipo, obrigatório, linhas, número, data, estado). Sem base de dados |
 | `appgenesis/services/process_record_save.py` | Acesso à aba e à ação, regras do registo e gravação. Devolve `SaveResult` |
 | `appgenesis/routes/profile/handlers/process_data.py` | Lê o formulário, valida a permissão no menu, chama o serviço e redireciona |
+| `appgenesis/services/mobile_forms.py` | O mesmo para o app: junta os valores que o app não mostra e chama o serviço |
 
 Os serviços não importam FastAPI nem nada de `appgenesis/routes`.
 
