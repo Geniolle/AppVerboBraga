@@ -26,6 +26,8 @@ Os serviços não importam FastAPI nem nada de `appgenesis/routes`.
 `SaveResult` tem `ok`, `message` (texto para a pessoa) e `record_id` (o registo gravado; vazio quando é recusado).
 O serviço faz o `commit` quando grava.
 
+Um registo sem nenhum valor é recusado com "Preencha pelo menos um campo.", ao criar e ao editar.
+
 ## Fora do serviço
 
 Os processos guardados na ficha da pessoa (sem registos partilhados), como "Meus dados", continuam na rota do site.
