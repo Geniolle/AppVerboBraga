@@ -96,6 +96,7 @@
       <li>{{ item.date }} · {{ item.time }} · {{ item.title }}{% if item.department %} · {{ item.department }}{% endif %}</li>
       {% endfor %}
     </ul>
+    {{ see_more(block.events) }}
     {% else %}
     <p class="home-process-empty-v1">Sem eventos nos próximos 14 dias.</p>
     {% endif %}

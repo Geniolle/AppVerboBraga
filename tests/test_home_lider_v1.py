@@ -138,14 +138,21 @@ def _event(title, day, target="", state="ativo"):
                                        "custom_departamento_alvo": target}}
 
 
-def test_agenda_so_departamentos_liderados_e_eventos_gerais(db):
+def test_agenda_mostra_todos_os_departamentos_que_o_perfil_deixa_ver(db):
     records = [_event("Reunião Louvor", "2026-12-23", "Louvor"), _event("Culto", "2026-12-27"),
                _event("Reunião alheia", "2026-12-23", "Diaconato"), _event("Longe", "2027-03-01"),
                _event("Cancelado", "2026-12-23", state="inativo")]
     records += [_event(f"Extra {n}", "2026-12-30") for n in range(6)]
     kwargs = {"entity_id": 1, "user_id": 101, "today": TODAY, "history_map": {"agenda": records}}
-    events = _block(lh.build_leader_home_v1(db, visible_menu_keys=["agenda"], **kwargs), "a_seguir")["events"]
-    assert [e["title"] for e in events][:2] == ["Reunião Louvor", "Culto"] and len(events) == 5
+    home = lh.build_leader_home_v1(db, visible_menu_keys=["agenda"], **kwargs)
+    events = _block(home, "a_seguir")["events"]
+    assert [(e["title"], e["department"]) for e in events][:3] == [
+        ("Reunião Louvor", "Louvor"), ("Reunião alheia", "Diaconato"), ("Culto", ""),
+    ]
+    assert len(events) == 9
+    env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    html = env.get_template("partials/home_leader_blocks_v1.html").render(leader_home=home)
+    assert "Reunião alheia · Diaconato" in html and "Ver mais (6)" in html
     assert _block(lh.build_leader_home_v1(db, **kwargs), "a_seguir")["events"] == []
 
 

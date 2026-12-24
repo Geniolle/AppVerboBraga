@@ -30,7 +30,6 @@ from appgenesis.services.scale_swaps import list_department_swaps
 
 ABSENCE_MENU_KEY = "ausencias"
 AHEAD_DAYS = 14
-MAX_EVENTS = 5
 BLOCKS_CONFIG_KEY = "leader_blocks"
 DEFAULT_TITLES = {
     "pendencias": "Para resolver", "presencas": "Escalas por confirmar", "a_seguir": "A seguir (14 dias)",
@@ -179,9 +178,8 @@ def _absences(
     return [{"name": name, "period": period, "departments": dept} for _, name, period, dept in sorted(found)]
 
 
-def _events(records: list[dict[str, Any]], departments: list[str], today: date) -> list[dict[str, str]]:
-    """Reuniões dos departamentos liderados e eventos sem departamento-alvo."""
-    led = {name.strip().casefold() for name in departments}
+def _events(records: list[dict[str, Any]], today: date) -> list[dict[str, str]]:
+    """Eventos de todos os departamentos nos próximos dias. records já vem filtrado pelo perfil de quem vê."""
     found = []
     for record in records:
         values = record.get("values") or {}
@@ -192,13 +190,11 @@ def _events(records: list[dict[str, Any]], departments: list[str], today: date) 
         target = str(values.get(agenda.AGENDA_TARGET_DEPARTMENT_FIELD) or "").strip()
         if not title or when is None or not today <= when <= today + timedelta(days=AHEAD_DAYS):
             continue
-        if target and target.casefold() not in led:
-            continue
         time_text = agenda._format_agenda_time(values.get(agenda.AGENDA_START_TIME_FIELD))
         found.append((when, time_text, title, target))
     return [
         {"date": f"{when:%d/%m}", "time": time_text, "title": title, "department": target}
-        for when, time_text, title, target in sorted(found)[:MAX_EVENTS]
+        for when, time_text, title, target in sorted(found)
     ]
 
 
@@ -395,7 +391,7 @@ def build_leader_home_v1(
             records = (history_map or {}).get("agenda") or [] if "agenda" in visible else []
             data = {
                 "absences": _absences(session, entity_id, team, sidebar_menu_settings, today),
-                "events": _events(records, team["departments"], today),
+                "events": _events(records, today),
             }
         blocks.append({"key": key, "title": block["title"], **data})
     if not blocks and not refused and not absences:

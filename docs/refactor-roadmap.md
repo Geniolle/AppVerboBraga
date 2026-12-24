@@ -1326,3 +1326,9 @@ Só configuração em produção, sem código nem deploy.
 - **"Aguardando confirmação":** as datas de cada colaborador passam para a linha por baixo do nome.
 - **Código:** `home_leader_blocks_v1.html`. **Sem migration.** **Testes:** `tests/test_home_lider_presencas_v1.py`. **Adam:** sem alteração.
 - **Configuração em produção (com backup):** o card "À espera de resposta" passa a "Aguardando confirmação".
+
+## 2026-12-24 — Home do líder: agenda de todos os departamentos
+
+- **"A seguir":** mostra os eventos dos próximos 14 dias de todos os departamentos, com o departamento ao lado. Antes só os departamentos liderados, e o card parecia vazio.
+- **Acesso:** continua a ser o do perfil (menu Agenda e a sua Condição). Sai o limite de 5; entra "Ver mais".
+- **Código:** `appgenesis/services/leader_home.py`. **Sem migration nem configuração.** **Testes:** `tests/test_home_lider_v1.py`. **Adam:** sem alteração.
