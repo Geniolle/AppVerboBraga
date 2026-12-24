@@ -1357,3 +1357,9 @@ Só configuração em produção, sem código nem deploy.
 - **CI:** `.github/workflows/app-mobile.yml` corre `npm run check` e gera o APK quando `appgenesis-mobile/` muda. O APK fica 14 dias nos ficheiros da execução.
 - **App:** identificador provisório `pt.appgenesis.teste`; sem permissões de armazenamento nem de janelas por cima de outros apps; `expo-system-ui` para o modo escuro.
 - **Riscos:** o APK liga-se à produção, só de leitura (entrar cria uma sessão), por decisão do utilizador. A chave de assinatura é a de teste, pública: não serve para a loja.
+
+## 2026-12-24 — Home do líder: ausências dentro de "Para resolver"
+
+- **"Ausências por confirmar"** deixa de ser um card à parte e passa a ser o primeiro grupo de "Para resolver", com etiqueta amarela. Entra no número do card. A escolha de quem fica e o botão são os mesmos.
+- **Com o bloco "Para resolver" desligado** na configuração, continuam a ter card próprio.
+- **Código:** `home_leader_blocks_v1.html` e `01_base_layout.css`. **Sem migration nem configuração.** **Testes:** `tests/test_ausencia_na_escala_v1.py`. **Adam:** sem alteração.
