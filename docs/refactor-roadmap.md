@@ -1350,3 +1350,10 @@ Só configuração em produção, sem código nem deploy.
 
 - **Ao abrir uma ausência que aguarda o líder:** por baixo do motivo aparece um aviso com ícone de atenção e cada dia, departamento e função em que o colaborador já está escalado. Sai quando a ausência fica confirmada.
 - **Código:** `mark_absences` em `appgenesis/services/scale_absences.py` põe o texto em `row.notice`; `setRecordNoticeV1` em `04_dynamic_process_lists.js` mostra-o em qualquer processo cujo registo o traga. **Sem migration nem configuração.** **Testes:** `tests/test_ausencia_na_escala_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — App móvel: APK de teste gerado no GitHub
+
+- **Porquê:** experimentar o app num Android antes das lojas.
+- **CI:** `.github/workflows/app-mobile.yml` corre `npm run check` e gera o APK quando `appgenesis-mobile/` muda. O APK fica 14 dias nos ficheiros da execução.
+- **App:** identificador provisório `pt.appgenesis.teste`; sem permissões de armazenamento nem de janelas por cima de outros apps; `expo-system-ui` para o modo escuro.
+- **Riscos:** o APK liga-se à produção, só de leitura (entrar cria uma sessão), por decisão do utilizador. A chave de assinatura é a de teste, pública: não serve para a loja.

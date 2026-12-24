@@ -1,0 +1,68 @@
+name: App móvel
+on:
+  push:
+    branches: [master]
+    paths: ["appgenesis-mobile/**", ".github/workflows/app-mobile.yml"]
+  pull_request:
+    paths: ["appgenesis-mobile/**", ".github/workflows/app-mobile.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: appgenesis-mobile
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: appgenesis-mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+  apk:
+    # APK só para testes: assinado com a chave de teste pública do modelo do Expo, não serve para a loja.
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_API_URL: https://verbodavidabraga.pt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: appgenesis-mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: npm ci --no-audit --no-fund
+      - name: Create Android project
+        run: npx expo prebuild -p android --no-install
+      - name: Build APK
+        working-directory: appgenesis-mobile/android
+        run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+      - name: Check APK
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt2" dump badging "$apk" | grep -E "^package|dkVersion|^uses-permission|^application-label:"
+          "$tools/apksigner" verify --print-certs "$apk"
+          unzip -p "$apk" assets/index.android.bundle | grep -a -q "$EXPO_PUBLIC_API_URL"
+          if "$tools/aapt2" dump badging "$apk" | grep -E "SYSTEM_ALERT_WINDOW|EXTERNAL_STORAGE"; then exit 1; fi
+          mv "$apk" genesis-teste.apk
+          sha256sum genesis-teste.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genesis-teste-apk
+          path: appgenesis-mobile/genesis-teste.apk
+          if-no-files-found: error
+          retention-days: 14

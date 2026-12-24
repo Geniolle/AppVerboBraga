@@ -17,6 +17,15 @@ npm start
 A versão web serve só para testar os ecrãs. A API não aceita pedidos de outra origem, por isso o app compilado
 (`npx expo export -p web`) tem de ser servido na mesma morada que a API.
 
+## APK de teste
+
+O GitHub corre `npm run check` e gera o APK em cada pedido que muda esta pasta (`.github/workflows/app-mobile.yml`).
+O ficheiro `genesis-teste-apk` fica 14 dias na página da execução, em **Actions > App móvel**.
+
+- Liga-se à **produção**. Entrar no app cria uma sessão real; os registos são só de leitura.
+- Usa o identificador provisório `pt.appgenesis.teste` e uma chave de teste pública. Instalar só o ficheiro
+  descarregado do GitHub e desinstalá-lo antes de instalar a versão da loja.
+
 ## Regras
 
 - **Sessão:** só o token de renovação fica guardado, no cofre do telemóvel (`src/vault.ts`). Muda a cada uso, por isso
@@ -29,4 +38,4 @@ A versão web serve só para testar os ecrãs. A API não aceita pedidos de outr
 
 ## Por decidir antes de enviar às lojas
 
-Nome, ícone e identificador (`ios.bundleIdentifier`, `android.package`). O nome e o ícone atuais são provisórios.
+Nome, ícone e identificador (`ios.bundleIdentifier`, `android.package`). O nome, o ícone e o `android.package` atuais são provisórios.
