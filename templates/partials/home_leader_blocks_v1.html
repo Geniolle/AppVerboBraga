@@ -55,7 +55,7 @@
     {% if block.waiting %}
     <ul>
       {% for row in block.waiting %}
-      <li>{{ row.name }} · {{ row.dates }}{% if row.department %} · {{ row.department }}{% endif %}</li>
+      <li>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}<span class="home-row-dates-v1">{{ row.dates }}</span></li>
       {% endfor %}
     </ul>
     {{ see_more(block.waiting) }}

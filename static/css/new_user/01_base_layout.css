@@ -1016,6 +1016,10 @@ body {
   min-height: 28px;
   padding: 4px 34px 4px 0;
 }
+.home-row-dates-v1 {
+  display: block;
+  color: var(--muted);
+}
 .home-row-open-v1 {
   position: absolute;
   top: 50%;
