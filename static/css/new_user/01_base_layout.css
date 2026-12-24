@@ -933,19 +933,25 @@ body {
   font-size: 13px;
   font-weight: 600;
 }
+/* Título e quantidade na mesma linha, para o número não gastar uma linha do card. */
+.home-process-title-v1 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.home-process-head-v1 + .home-process-title-v1 {
+  margin-top: 10px;
+}
 .home-process-count-v1 {
-  margin: 8px 0 4px;
-  font-size: 28px;
+  margin: 0;
+  font-size: 22px;
   color: #0f172a;
   font-weight: 700;
   line-height: 1;
 }
-.home-process-count-v1 small {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 400;
-}
-.home-process-card-v1 > h2 {
+.home-process-card-v1 > h2,
+.home-process-title-v1 > h2 {
   margin: 0;
   font-size: 15px;
 }
