@@ -303,3 +303,33 @@ def test_aviso_fica_por_baixo_dos_campos_e_sai_ao_criar_copiar_ou_fechar():
     assert 'setRecordNoticeV1(options && options.asCopy ? "" : row && row.notice);' in lists
     for name in ("openDynamicProcessCreateInlineV2", "closeDynamicProcessInlineFormV1"):
         assert 'setRecordNoticeV1("");' in lists.split(f"function {name}(")[1].split("\n}\n")[0]
+
+
+def test_ausencias_ficam_dentro_do_para_resolver(db):
+    record_id = _add(db, ANA, 7)
+    _post(db, ANA, 5, 9)
+    home = base._leader(db, visible_menu_keys=[SCALE], history_map={SCALE: [{"record_id": record_id}]})
+    html = base._render("partials/home_leader_blocks_v1.html", leader_home=home)
+    card = html.split('data-leader-block="pendencias"')[1].split("</article>")[0]
+    assert 'data-leader-block="ausencias"' not in html and html.count("Ausências por confirmar") == 1
+    assert "Ausências por confirmar" in card and f'name="person__{record_id}"' in card
+    rows = next(block["rows"] for block in home["blocks"] if block["key"] == "pendencias")
+    assert f'<p class="home-process-count-v1">{len(rows) + 1}</p>' in card and "Nada pendente" not in card
+
+
+def test_com_o_para_resolver_desligado_as_ausencias_tem_card_proprio(db):
+    record_id = _add(db, ANA, 7)
+    _post(db, ANA, 5, 9)
+    home = base._leader(db)
+    home["blocks"] = [block for block in home["blocks"] if block["key"] != "pendencias"]
+    html = base._render("partials/home_leader_blocks_v1.html", leader_home=home)
+    assert 'data-leader-block="ausencias"' in html and f'name="person__{record_id}"' in html
+
+
+def test_mais_de_tres_ausencias_ficam_em_ver_mais(db):
+    record_id = _add(db, ANA, 7)
+    _post(db, ANA, 5, 9)
+    home = base._leader(db)
+    home["absences"] = home["absences"] * 5
+    html = base._render("partials/home_leader_blocks_v1.html", leader_home=home)
+    assert "Ver mais (2)" in html and html.count(f'name="person__{record_id}"') == 5

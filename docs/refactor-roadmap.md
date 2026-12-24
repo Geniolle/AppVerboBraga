@@ -1344,3 +1344,9 @@ Só configuração em produção, sem código nem deploy.
 
 - **Ao abrir uma ausência que aguarda o líder:** por baixo do motivo aparece um aviso com ícone de atenção e cada dia, departamento e função em que o colaborador já está escalado. Sai quando a ausência fica confirmada.
 - **Código:** `mark_absences` em `appgenesis/services/scale_absences.py` põe o texto em `row.notice`; `setRecordNoticeV1` em `04_dynamic_process_lists.js` mostra-o em qualquer processo cujo registo o traga. **Sem migration nem configuração.** **Testes:** `tests/test_ausencia_na_escala_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — Home do líder: ausências dentro de "Para resolver"
+
+- **"Ausências por confirmar"** deixa de ser um card à parte e passa a ser o primeiro grupo de "Para resolver", com etiqueta amarela. Entra no número do card. A escolha de quem fica e o botão são os mesmos.
+- **Com o bloco "Para resolver" desligado** na configuração, continuam a ter card próprio.
+- **Código:** `home_leader_blocks_v1.html` e `01_base_layout.css`. **Sem migration nem configuração.** **Testes:** `tests/test_ausencia_na_escala_v1.py`. **Adam:** sem alteração.

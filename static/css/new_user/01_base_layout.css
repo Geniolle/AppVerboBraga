@@ -1093,6 +1093,15 @@ body {
   padding-top: 10px;
   border-top: 1px solid #e2e8f0;
 }
+.home-process-card-v1 > .home-absence-list-v1 {
+  padding-left: 0;
+  list-style: none;
+}
+.home-absence-list-v1 > li:first-child > .home-absence-form-v1 {
+  margin-top: 0;
+  padding-top: 4px;
+  border-top: 0;
+}
 .home-absence-form-v1 p {
   position: relative;
   margin: 0 0 8px;

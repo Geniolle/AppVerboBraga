@@ -1,13 +1,11 @@
 {# Blocos do líder de departamento (docs/specs/home-lider-v1.md). #}
 {% from "macros/home_see_more.html" import see_more %}
 {% from "macros/home_row_open.html" import row_open %}
-<div class="home-process-grid-v1">
-  {% if leader_home.absences %}
-  {# Ausências em dias de escala: escolher já quem fica no lugar confirma a ausência. #}
-  <article class="home-process-card-v1" data-leader-block="ausencias">
-    <div class="home-process-title-v1"><h2>Ausências por confirmar</h2><p class="home-process-count-v1">{{ leader_home.absences|length }}</p></div>
-    {% for absence in leader_home.absences %}
-    <form class="home-absence-form-v1" method="post" action="/users/profile/scale-absence">
+{# Ausências em dias de escala: escolher já quem fica no lugar confirma a ausência. #}
+{% macro absence_list(absences) %}
+    <ul class="home-absence-list-v1">
+      {% for absence in absences %}
+      <li><form class="home-absence-form-v1" method="post" action="/users/profile/scale-absence">
       <input type="hidden" name="menu_key" value="{{ absence.menu_key }}">
       <input type="hidden" name="record_id" value="{{ absence.record_id }}">
       <input type="hidden" name="absence_action" value="replace">
@@ -29,14 +27,27 @@
       {% endif %}
       {% endfor %}
       {% if absence.can_save %}<button type="submit" class="scale-swap-btn-v1" aria-label="Substituir {{ absence.name }} e confirmar a ausência">Substituir e confirmar</button>{% endif %}
-    </form>
-    {% endfor %}
+    </form></li>
+      {% endfor %}
+    </ul>
+    {{ see_more(absences) }}
+{% endmacro %}
+<div class="home-process-grid-v1">
+  {% if leader_home.absences and not leader_home.blocks|selectattr("key", "equalto", "pendencias")|list %}
+  {# Com o bloco "Para resolver" desligado, continuam a ter de ser decididas. #}
+  <article class="home-process-card-v1" data-leader-block="ausencias">
+    <div class="home-process-title-v1"><h2>Ausências por confirmar</h2><p class="home-process-count-v1">{{ leader_home.absences|length }}</p></div>
+    {{ absence_list(leader_home.absences) }}
   </article>
   {% endif %}
   {% for block in leader_home.blocks %}
   <article class="home-process-card-v1" data-leader-block="{{ block.key }}">
     {% if block.key == "pendencias" %}
-    <div class="home-process-title-v1"><h2>{{ block.title }}</h2><p class="home-process-count-v1">{{ block.rows|length }}</p></div>
+    <div class="home-process-title-v1"><h2>{{ block.title }}</h2><p class="home-process-count-v1">{{ block.rows|length + leader_home.absences|length }}</p></div>
+    {% if leader_home.absences %}
+    <p class="home-process-subject-v1"><span class="dynamic-process-badge-v1 dynamic-process-badge-amarelo-v1"><strong>Ausências por confirmar</strong></span></p>
+    {{ absence_list(leader_home.absences) }}
+    {% endif %}
     {% for label in block.rows|map(attribute="label")|unique %}
     {% set rows = block.rows|selectattr("label", "equalto", label)|list %}
     <p class="home-process-subject-v1"><span class="dynamic-process-badge-v1 dynamic-process-badge-{{ rows[0].tone or "cinza" }}-v1"><strong>{{ label }}</strong></span></p>
@@ -48,7 +59,7 @@
     </ul>
     {{ see_more(rows) }}
     {% else %}
-    <p class="home-process-empty-v1">Nada pendente da sua equipa.</p>
+    {% if not leader_home.absences %}<p class="home-process-empty-v1">Nada pendente da sua equipa.</p>{% endif %}
     {% endfor %}
     {% elif block.key == "presencas" %}
     <div class="home-process-title-v1"><h2>{{ block.title }}</h2><p class="home-process-count-v1" title="{{ block.total }} {{ "colaborador" if block.total == 1 else "colaboradores" }}">{{ block.total }}</p></div>
