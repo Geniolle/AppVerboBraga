@@ -1394,3 +1394,13 @@ Só configuração em produção, sem código nem deploy.
 - **Prova num Android simulado** (Android 14, dados inventados), que mostrou os dois primeiros defeitos.
 - **Lojas:** textos, formulários, rascunho da política de privacidade e passos em `docs/app-lojas.md`.
 - **Sem migration.** **Testes:** `tests/test_api_app_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — App móvel: novo design (0.3.0)
+
+- **Início:** o próximo compromisso fica em destaque, com quanto falta; a agenda e a escala passam a listas simples; o que está vazio fica no fim.
+- **Cartões:** o campo "Título…", "Assunto" ou "Tema" dá o título, em vez do tipo ("Reunião"). Os nomes dos campos só aparecem quando fazem falta (datas, números, sim ou não).
+- **Listas:** "Novo registo" flutua e deixa a lista ocupar o ecrã; "A seguir" e "Anteriores" numa só peça.
+- **Detalhe:** título no topo; Inativar e Eliminar lado a lado, menos fortes do que Editar.
+- **Formulário e calendário:** ícones de data e de lista; setas para mudar de mês.
+- **Barra de baixo:** "Escalas" em vez de "Minhas Esca…". O leitor de ecrã continua a dizer o nome completo.
+- **Só o app:** nada muda no servidor nem na configuração. **Sem migration.** **Testes:** `appgenesis-mobile/tests/format.test.mjs`. **Adam:** sem alteração.
