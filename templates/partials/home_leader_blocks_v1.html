@@ -34,6 +34,16 @@
     {% if not block.total %}
     <p class="home-process-empty-v1">Ninguém por confirmar.</p>
     {% endif %}
+    {% if block.swaps %}
+    <p class="home-process-last-v1"><strong>Solicitações pendentes</strong></p>
+    <ul>
+      {% for row in block.swaps %}
+      <li>{{ row.name }} · {{ row.date }}{% if row.department %} · {{ row.department }}{% endif %}
+        {% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", row.name ~ " · " ~ row.date) }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {{ see_more(block.swaps) }}
+    {% endif %}
     {% elif block.key == "a_seguir" %}
     <h2>{{ block.title }}</h2>
     <p class="home-process-last-v1"><strong>Ausências</strong></p>

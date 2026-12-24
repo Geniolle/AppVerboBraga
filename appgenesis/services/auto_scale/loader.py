@@ -292,9 +292,12 @@ def _history(
 # ###################################################################################
 def load_scale_input(
     session: Session, *, entity_id: int, menu_key: str, department_id: int, start: date,
-    closed_dates: Iterable[date] = (), kept: Iterable[KeptPlace] = (),
+    closed_dates: Iterable[date] = (), kept: Iterable[KeptPlace] = (), require_needs: bool = True,
 ) -> LoadedScale:
-    """Tudo o que o motor precisa de um departamento. Raises ScaleConfigError."""
+    """Tudo o que o motor precisa de um departamento. Raises ScaleConfigError.
+
+    require_needs=False: só pessoas e serviços, para um departamento escalado à mão (sem lugares definidos).
+    """
     config = load_auto_scale_config(session, entity_id=entity_id, menu_key=menu_key)
     department = session.scalar(
         select(Department.name).where(
@@ -305,8 +308,8 @@ def load_scale_input(
         raise ScaleConfigError("Departamento não encontrado.")
     department = _text(department)
     people, missing = _people(session, entity_id, department_id, config)
-    needs = _needs(session, entity_id, department, config)
-    if not needs:
+    needs = _needs(session, entity_id, department, config) if require_needs else []
+    if require_needs and not needs:
         raise ScaleConfigError("Este departamento ainda não tem lugares da escala.")
     sharing = _sharing(session, entity_id, config)
     levels = {role: level for (owner, role), level in sharing.items() if owner == department.casefold()}

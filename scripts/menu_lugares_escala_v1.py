@@ -332,6 +332,7 @@ def own_scales_config(scale: dict, base: dict, scale_key: str) -> tuple[dict, di
     config[OWN_RECORDS_VIEW_KEY] = {
         "menu": scale_key, "person": person["key"], "date": day["key"], "department": department["key"],
         "answer": answer["key"], "confirmed": next(iter(ANSWERS)), "title": "Confirmação de escala",
+        "swap": {"title": "Solicitação de troca", "leader_days": 7},
     }
     source = copy.deepcopy(scale)
     _add_field(source, copy.deepcopy(answer), copy.deepcopy(answers), scale["visible_field_headers"][day["key"]])

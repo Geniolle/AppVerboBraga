@@ -1376,6 +1376,10 @@ function appendDynamicProcessListCellV1(trEl, row, column, layoutConfig) {
   } else {
     tdEl.textContent = cellText;
   }
+  // Na celula da resposta, que se ve sempre: a das acoes tem largura fixa e no telemovel fica fora do ecra.
+  if (row && row.swap && row.swap_field === column.key && row.record_id && !isMenuReadOnlyV1()) {
+    tdEl.appendChild(createScaleSwapFormV1(row));
+  }
   trEl.appendChild(tdEl);
 }
 
@@ -1405,6 +1409,44 @@ function findDynamicProcessBadgeRuleV1(rules, cellText, values) {
 function isListActionOffV1(layoutConfig, action) {
   const off = layoutConfig && Array.isArray(layoutConfig.actionsOff) ? layoutConfig.actionsOff : [];
   return off.includes(action);
+}
+
+// Minhas Escalas: numa escala confirmada, pedir troca; com o pedido aberto, cancelar.
+// row.swap vem do servidor. A confirmacao e o envio sao os dos formularios com data-appgenesis-confirm.
+function createScaleSwapFormV1(row) {
+  const requested = row.swap === "requested";
+  const formEl = document.createElement("form");
+  formEl.className = "scale-swap-form-v1";
+  formEl.method = "post";
+  formEl.action = "/users/profile/scale-swap";
+  Object.entries({
+    "data-appgenesis-confirm": "1",
+    "data-appgenesis-confirm-title": requested ? "Cancelar o pedido de troca" : "Solicitar troca",
+    "data-appgenesis-confirm-message": requested
+      ? "O pedido deixa de aparecer aos colegas e a escala continua a ser sua."
+      : "Os colegas com a mesma função vão receber o pedido. Até alguém aceitar, a escala continua a ser sua.",
+    "data-appgenesis-confirm-action-label": requested ? "Cancelar o pedido" : "Solicitar",
+    "data-appgenesis-confirm-cancel-label": "Voltar"
+  }).forEach(([name, value]) => formEl.setAttribute(name, value));
+  Object.entries({
+    menu_key: dynamicProcessMenuKeyInputEl ? dynamicProcessMenuKeyInputEl.value : "",
+    section_key: row.section_key,
+    record_id: row.record_id,
+    swap_action: requested ? "cancel" : "request"
+  }).forEach(([name, value]) => {
+    const inputEl = document.createElement("input");
+    inputEl.type = "hidden";
+    inputEl.name = name;
+    inputEl.value = String(value || "");
+    formEl.appendChild(inputEl);
+  });
+  const buttonEl = document.createElement("button");
+  buttonEl.type = "submit";
+  buttonEl.className = requested ? "scale-swap-btn-v1 scale-swap-requested-v1" : "scale-swap-btn-v1";
+  buttonEl.textContent = requested ? "Troca solicitada" : "Solicitar troca";
+  buttonEl.title = requested ? "Cancelar o pedido de troca" : "Solicitar troca";
+  formEl.appendChild(buttonEl);
+  return formEl;
 }
 
 function createDynamicProcessListActionsCellV5(row, sectionFields, layoutConfig) {
