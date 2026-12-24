@@ -154,7 +154,7 @@ def test_reset_response_uniform_when_delivery_fails_and_throttled_after_three(st
     factory, _ = store
     calls = []
 
-    def prepare(session, base_url, email):
+    def prepare(session, base_url, email, login_directory):
         calls.append(email)
         if email == "pessoa@example.test":
             return [PasswordResetMessage(email, "Pessoa", "https://testserver/password/reset")]

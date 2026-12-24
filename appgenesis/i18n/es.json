@@ -6,6 +6,8 @@
     },
     "login": {
       "title": "Entrar en su cuenta",
+      "entity": "Entidad",
+      "entity_placeholder": "opcional",
       "email": "Correo electrónico",
       "email_placeholder": "ejemplo: juan@dominio.com",
       "password": "Contraseña",

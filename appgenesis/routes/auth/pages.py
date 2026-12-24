@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from appgenesis.db.session import SessionLocal
 from appgenesis.domains.auth.use_cases import resolve_signup_entity_lock
 from appgenesis.services.auth import render_login
+from appgenesis.services.login_directory import find_entity_by_login_directory_v1, remember_login_directory_v1
 from appgenesis.services.session import get_current_user, get_session_user_id
 
 from appgenesis.routes.auth.router import router
@@ -15,6 +16,18 @@ def home_page(request: Request) -> RedirectResponse:
     if get_session_user_id(request) is None:
         return RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
     return RedirectResponse(url="/users/new?menu=home", status_code=status.HTTP_302_FOUND)
+
+@router.get("/entrar/{login_directory}", response_class=HTMLResponse)
+def entity_login_link(request: Request, login_directory: str) -> RedirectResponse:
+    """Link de entrada de uma entidade: guarda o diretorio no navegador e abre o login normal."""
+    response = RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
+    response.headers["Cache-Control"] = "no-store"
+    with SessionLocal() as session:
+        entity = find_entity_by_login_directory_v1(session, login_directory)
+        if entity is not None:
+            remember_login_directory_v1(request, response, entity.login_directory)
+    return response
+
 
 @router.get("/login", response_class=HTMLResponse)
 def login_page(

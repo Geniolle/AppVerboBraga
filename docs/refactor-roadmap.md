@@ -1275,3 +1275,9 @@ Só configuração em produção, sem código nem deploy.
 - **Porquê:** uma pessoa escalada podia marcar ausência sem o líder saber.
 - **Código:** `scale_absences.py` e `POST /users/profile/scale-absence`. A ausência grava-se e aguarda; o líder escolhe na Home quem fica, com a sugestão de `candidates_for` (motor da escala); depois fica confirmada e a pessoa é avisada.
 - **Sem migration nem configuração.** **Testes:** `tests/test_ausencia_na_escala_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — Diretório de acesso da entidade no login
+
+- **Porquê:** com várias entidades, o login só sabia em qual entrar depois de testar a palavra-passe em todas.
+- **Código:** `services/login_directory.py`, campo opcional "Entidade" (`@`) no login e na redefinição da palavra-passe, link `GET /entrar/{diretorio}` e campo na ficha da entidade. Sem diretório, o login funciona como antes.
+- **Migration:** `entity_login_directory01` (coluna única e opcional em `entities`, sem dados). **Testes:** `tests/test_diretorio_no_login_v1.py`. **Adam:** sem alteração.

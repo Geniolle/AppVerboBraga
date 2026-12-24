@@ -8,6 +8,7 @@ Regras:
 - Com varias entidades candidatas, so sao devolvidas as que a senha confirma,
   para nao revelar em que entidades o e-mail existe.
 - Sem password_hash (sem migracao de senhas) o login e recusado.
+- Com entity_id (diretorio indicado no login) so essa entidade e consultada.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ def normalize_login_email(raw_email: str | None) -> str:
     return str(raw_email or "").strip().lower()
 
 
-def _active_candidates(session: Session, login_email: str) -> list[EntityUser]:
+def _active_candidates(session: Session, login_email: str, entity_id: int | None = None) -> list[EntityUser]:
     return list(
         session.scalars(
             select(EntityUser)
@@ -51,20 +52,23 @@ def _active_candidates(session: Session, login_email: str) -> list[EntityUser]:
                 EntityUser.account_status == UserAccountStatus.ACTIVE.value,
                 EntityUser.password_hash.is_not(None),
                 Entity.is_active.is_(True),
+                *([EntityUser.entity_id == entity_id] if entity_id is not None else []),
             )
             .order_by(EntityUser.entity_id.asc())
         ).all()
     )
 
 
-def authenticate_entity_login(session: Session, raw_email: str, raw_password: str) -> EntityLoginResult:
+def authenticate_entity_login(
+    session: Session, raw_email: str, raw_password: str, entity_id: int | None = None
+) -> EntityLoginResult:
     clean_email = normalize_login_email(raw_email)
     if not clean_email or not raw_password:
         return EntityLoginResult()
 
     confirmed = [
         candidate
-        for candidate in _active_candidates(session, clean_email)
+        for candidate in _active_candidates(session, clean_email, entity_id)
         if verify_password(raw_password, candidate.password_hash or "")
     ]
 
@@ -88,9 +92,12 @@ def set_entity_user_password(session: Session, entity_id: int, entity_user_id: i
         legacy_user.session_version = uuid4().hex
 
 
-def active_entity_users_for_email(session: Session, raw_email: str) -> list[EntityUser]:
+def active_entity_users_for_email(
+    session: Session, raw_email: str, entity_id: int | None = None
+) -> list[EntityUser]:
     """Logins ativos (utilizador e entidade) do e-mail, para envio de redefinicao por entidade."""
-    return _active_candidates_for_reset(session, normalize_login_email(raw_email))
+    users = _active_candidates_for_reset(session, normalize_login_email(raw_email))
+    return [user for user in users if entity_id is None or int(user.entity_id) == entity_id]
 
 
 def _active_candidates_for_reset(session: Session, login_email: str) -> list[EntityUser]:

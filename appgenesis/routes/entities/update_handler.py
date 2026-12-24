@@ -25,6 +25,7 @@ from appgenesis.services.entities import (
     save_entity_logo_upload,
     validate_entity_required_fields_v1,
 )
+from appgenesis.services.login_directory import validate_login_directory_v1
 from appgenesis.services.navigation_context import build_post_save_return_url_v1, build_return_url_v1
 from appgenesis.services.page import build_users_new_url
 from appgenesis.services.permissions import (
@@ -53,6 +54,7 @@ def update_entity(
     country: str = Form(...),
     phone: str = Form(...),
     description: str | None = Form(default=None),
+    login_directory: str | None = Form(default=None),
     entity_status: str = Form("active"),
     entity_profile_scope: str = Form(settings.ENTITY_PROFILE_SCOPE_LEGADO),
     remove_logo: str | None = Form(default=None),
@@ -77,6 +79,7 @@ def update_entity(
         phone=phone,
         entity_profile_scope=entity_profile_scope,
         description=description,
+        login_directory=login_directory,
     )
     clean_name = entity_form_data["name"]
     clean_profile_scope = entity_form_data["profile_scope"]
@@ -197,7 +200,12 @@ def update_entity(
             clean_name,
             ignore_entity_id=parsed_entity_id,
         )
-        if duplicate_id is not None:
+        directory_error = validate_login_directory_v1(
+            session,
+            entity_form_data.get("login_directory", ""),
+            ignore_entity_id=parsed_entity_id,
+        )
+        if duplicate_id is not None or directory_error:
             return RedirectResponse(
                 url=build_return_url_v1(
                     return_menu=return_menu,
@@ -205,7 +213,9 @@ def update_entity(
                     default_menu="administrativo",
                     default_admin_tab="entidade",
                     default_hash="#edit-entity-card",
-                    entity_error="Já existe outra entidade com este nome.",
+                    entity_error=(
+                        "Já existe outra entidade com este nome." if duplicate_id is not None else directory_error
+                    ),
                     entity_edit_id=str(parsed_entity_id),
                 ),
                 status_code=status.HTTP_303_SEE_OTHER,

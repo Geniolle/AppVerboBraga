@@ -18,16 +18,17 @@ from appgenesis.domains.auth.use_cases import (
 from appgenesis.routes.auth.router import router
 from appgenesis.services.auth import parse_password_reset_token, send_password_reset_email
 from appgenesis.services.auth_attempts import reserve_auth_attempt
+from appgenesis.services.login_directory import normalize_login_directory_v1, remembered_login_directory_v1
 from appgenesis.web.templates import templates
 
 
 logger = logging.getLogger(__name__)
 
 
-def _send_password_reset(base_url: str, email: str) -> None:
+def _send_password_reset(base_url: str, email: str, login_directory: str = "") -> None:
     try:
         with SessionLocal() as session:
-            messages = prepare_password_reset_messages(session, base_url, email)
+            messages = prepare_password_reset_messages(session, base_url, email, login_directory)
     except SQLAlchemyError:
         logger.error("Password reset request failed while accessing the database")
         return
@@ -43,13 +44,17 @@ def render_password_reset_request_v1(
     error: str = "",
     success: str = "",
     status_code: int = status.HTTP_200_OK,
+    login_directory: str | None = None,
 ) -> HTMLResponse:
+    if login_directory is None:
+        login_directory = remembered_login_directory_v1(request)
     return templates.TemplateResponse(
         request,
         "password_reset_request.html",
         {
             "request": request,
             "email": email,
+            "login_directory": normalize_login_directory_v1(login_directory),
             "error": error,
             "success": success,
         },
@@ -93,6 +98,7 @@ def password_reset_request_submit_v1(
     request: Request,
     background_tasks: BackgroundTasks,
     email: str = Form(...),
+    login_directory: str = Form(""),
 ) -> HTMLResponse:
     clean_email = (email or "").strip().lower()
 
@@ -102,6 +108,7 @@ def password_reset_request_submit_v1(
             email=clean_email,
             error="Informe um email valido.",
             status_code=status.HTTP_400_BAD_REQUEST,
+            login_directory=login_directory,
         )
 
     with SessionLocal() as session:
@@ -111,12 +118,13 @@ def password_reset_request_submit_v1(
             request,
             error="Demasiados pedidos. Aguarde antes de tentar novamente.",
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            login_directory=login_directory,
         )
         response.headers["Retry-After"] = str(retry_after)
         response.headers["Cache-Control"] = "no-store"
         return response
 
-    background_tasks.add_task(_send_password_reset, str(request.base_url), clean_email)
+    background_tasks.add_task(_send_password_reset, str(request.base_url), clean_email, login_directory)
     return render_password_reset_request_v1(
         request,
         email="",

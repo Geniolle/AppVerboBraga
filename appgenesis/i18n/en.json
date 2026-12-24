@@ -6,6 +6,8 @@
     },
     "login": {
       "title": "Sign in to your account",
+      "entity": "Organization",
+      "entity_placeholder": "optional",
       "email": "Email",
       "email_placeholder": "example: john@domain.com",
       "password": "Password",

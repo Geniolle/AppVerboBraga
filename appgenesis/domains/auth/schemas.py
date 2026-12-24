@@ -9,6 +9,7 @@ class LoginFormInput:
     password: str
     entity_id: str
     login_mode: str
+    login_directory: str = ""
 
 
 @dataclass(frozen=True)

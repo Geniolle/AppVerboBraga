@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.config.settings import settings
 from appgenesis.models import Entity
+from appgenesis.services.login_directory import normalize_login_directory_v1
 
 def save_entity_logo_upload(entity_logo_file: UploadFile | None) -> tuple[str, str]:
     if entity_logo_file is None or not entity_logo_file.filename:
@@ -114,6 +115,7 @@ def clean_entity_form_data_v1(
     phone: Any = "",
     entity_profile_scope: Any = settings.ENTITY_PROFILE_SCOPE_LEGADO,
     description: Any = None,
+    login_directory: Any = None,
     created_at_text: str = "",
 ) -> tuple[dict[str, str], bool]:
     clean_profile_scope, invalid_profile_scope = normalize_entity_profile_scope_v1(
@@ -137,6 +139,9 @@ def clean_entity_form_data_v1(
         "description": normalize_entity_text_v1(description),
         "created_at": created_at_text,
     }
+    # So entra quando o formulario tem o campo: os outros formularios nao o apagam.
+    if login_directory is not None:
+        form_data["login_directory"] = normalize_login_directory_v1(login_directory)
 
     return form_data, invalid_profile_scope
 
@@ -162,6 +167,9 @@ def apply_entity_form_data_v1(
         setattr(entity, field_key, normalize_entity_text_v1(form_data.get(field_key)) or None)
 
     entity.acronym = normalize_entity_text_v1(form_data.get("acronym")) or None
+
+    if "login_directory" in form_data:
+        entity.login_directory = form_data["login_directory"] or None
 
     if include_profile_scope:
         entity.profile_scope = normalize_entity_text_v1(

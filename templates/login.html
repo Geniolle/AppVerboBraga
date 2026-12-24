@@ -197,6 +197,12 @@
         <a href="/login?mode=login&lang={{ current_lang }}">{{ t('auth.signup.login_link') }}</a>
       </p>
     {% else %}
+      {% if login_entity %}
+        <div class="login-entity">
+          {% if login_entity.logo_url %}<img src="{{ login_entity.logo_url }}" alt="">{% endif %}
+          <strong>{{ login_entity.name }}</strong>
+        </div>
+      {% endif %}
       <h1>{{ t('auth.login.title') }}</h1>
 
       {% if success %}
@@ -209,11 +215,16 @@
       <form method="post" action="/login">
         <input type="hidden" name="login_mode" value="login">
         <div class="field">
+          <label for="login_directory">{{ t('auth.login.entity') }}</label>
+          <div class="directory-field">
+            <span aria-hidden="true">@</span>
+            <input id="login_directory" name="login_directory" maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" value="{{ login_directory }}" placeholder="{{ t('auth.login.entity_placeholder') }}">
+          </div>
+        </div>
+        <div class="field">
           <label for="email">{{ t('auth.login.email') }}</label>
           <input id="email" name="email" type="email" required value="{{ email }}" placeholder="{{ t('auth.login.email_placeholder') }}">
         </div>
-
-        {# Entidade definida automaticamente no backend pelo email do utilizador. #}
 
         <div class="field-row">
           <label for="password">{{ t('auth.login.password') }}</label>

@@ -33,6 +33,7 @@ from appgenesis.services.i18n import (
     persist_request_language,
     translate_auth_runtime_message,
 )
+from appgenesis.services.login_directory import find_entity_by_login_directory_v1, remembered_login_directory_v1
 from appgenesis.services.passwords import hash_password, verify_password
 from appgenesis.services.user_member import (
     ensure_user_for_member,
@@ -749,10 +750,26 @@ def render_login(
     signup_data: dict[str, str] | None = None,
     status_code: int = status.HTTP_200_OK,
 ) -> HTMLResponse:
-    with SessionLocal() as session:
-        entities = get_entities_for_auth(session)
     if mode not in {"login", "signup"}:
         mode = "login"
+    # Nome e logotipo so aparecem para o diretorio guardado neste navegador; um diretorio escrito a mao
+    # volta ao ecra tal como foi escrito, exista ou nao.
+    login_entity = None
+    with SessionLocal() as session:
+        entities = get_entities_for_auth(session)
+        if mode == "login":
+            entity = find_entity_by_login_directory_v1(session, remembered_login_directory_v1(request))
+            if entity is not None:
+                login_entity = {
+                    "name": entity.name,
+                    "logo_url": entity.logo_url or "",
+                    "login_directory": entity.login_directory,
+                }
+    login_directory = (login_data or {}).get("login_directory")
+    if login_directory is None:
+        login_directory = login_entity["login_directory"] if login_entity else ""
+    elif login_entity and login_entity["login_directory"] != login_directory:
+        login_entity = None
 
     language_context = get_template_language_context(request)
     translator = language_context["t"]
@@ -764,6 +781,8 @@ def render_login(
         "email": email,
         "mode": mode,
         "login_data": login_data or get_login_defaults(),
+        "login_directory": login_directory,
+        "login_entity": login_entity,
         "signup_data": signup_data or get_signup_defaults(),
         "signup_country_options": get_signup_country_options(),
         "entities": entities,

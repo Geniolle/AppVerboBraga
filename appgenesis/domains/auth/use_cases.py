@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from fastapi import Request, status
@@ -39,6 +39,7 @@ from appgenesis.services.auth import (
     upsert_user_by_email,
 )
 from appgenesis.services.i18n import resolve_user_language_after_auth
+from appgenesis.services.login_directory import find_entity_by_login_directory_v1, normalize_login_directory_v1
 from appgenesis.services.phone_country import (
     build_international_phone_value,
     normalize_country_code,
@@ -86,6 +87,7 @@ def execute_login(session: Session, request: Request, form: LoginFormInput) -> L
     clean_entity_id = form.entity_id.strip() if requested_mode == "admin" else ""
     login_data = {
         "entity_id": clean_entity_id,
+        "login_directory": normalize_login_directory_v1(form.login_directory),
     }
 
     if not clean_email or not clean_password:
@@ -207,10 +209,26 @@ def _execute_entity_admin_login(
 def _execute_entity_login(
     session: Session, clean_email: str, clean_password: str, login_data: dict[str, Any]
 ) -> LoginResult:
-    result = authenticate_entity_login(session, clean_email, clean_password)
+    failure = LoginFailure(
+        error="Credenciais inválidas.",
+        email=clean_email,
+        mode="login",
+        login_data=login_data,
+        status_code=status.HTTP_401_UNAUTHORIZED,
+    )
+    entity_id: int | None = None
+    if login_data.get("login_directory"):
+        # Diretorio desconhecido da o mesmo erro da palavra-passe errada: nao revela que entidades existem.
+        entity = find_entity_by_login_directory_v1(session, login_data["login_directory"])
+        if entity is None:
+            return failure
+        entity_id = int(entity.id)
+
+    result = authenticate_entity_login(session, clean_email, clean_password, entity_id)
 
     if result.user is not None:
-        return _entity_login_success(session, result.user)
+        outcome = _entity_login_success(session, result.user)
+        return replace(outcome, login_data=login_data) if isinstance(outcome, LoginFailure) else outcome
 
     if result.choices:
         choices = []
@@ -229,13 +247,7 @@ def _execute_entity_login(
         )
         return LoginChoiceRequired(email=clean_email, choices=choices, token=token)
 
-    return LoginFailure(
-        error="Credenciais inválidas.",
-        email=clean_email,
-        mode="login",
-        login_data=login_data,
-        status_code=status.HTTP_401_UNAUTHORIZED,
-    )
+    return failure
 
 
 def execute_entity_login_choice(
@@ -635,10 +647,16 @@ class PasswordResetMessage:
 
 
 def prepare_password_reset_messages(
-    session: Session, base_url: str, clean_email: str
+    session: Session, base_url: str, clean_email: str, login_directory: str = ""
 ) -> list[PasswordResetMessage]:
+    entity_id: int | None = None
+    if normalize_login_directory_v1(login_directory):
+        entity = find_entity_by_login_directory_v1(session, login_directory)
+        if entity is None:
+            return []
+        entity_id = int(entity.id)
     messages = []
-    for entity_user in active_entity_users_for_email(session, clean_email):
+    for entity_user in active_entity_users_for_email(session, clean_email, entity_id):
         token = build_password_reset_token(
             int(entity_user.id),
             str(entity_user.login_email),

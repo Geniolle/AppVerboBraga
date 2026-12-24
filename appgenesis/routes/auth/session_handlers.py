@@ -18,6 +18,7 @@ from appgenesis.domains.auth.use_cases import (
 from appgenesis.services.auth import render_login
 from appgenesis.services.auth_attempts import reserve_auth_attempt
 from appgenesis.web.templates import templates
+from appgenesis.services.login_directory import remember_login_directory_v1
 from appgenesis.services.i18n import persist_user_language_after_auth, persist_user_language_selection
 from appgenesis.services.session import get_entity_context_for_user, set_authenticated_session, set_session_entity_context
 from appgenesis.shared.results import RedirectOutcome
@@ -31,8 +32,15 @@ def login_v1(
     password: str = Form(...),
     entity_id: str = Form(""),
     login_mode: str = Form("login"),
+    login_directory: str = Form(""),
 ) -> HTMLResponse:
-    form = LoginFormInput(email=email, password=password, entity_id=entity_id, login_mode=login_mode)
+    form = LoginFormInput(
+        email=email,
+        password=password,
+        entity_id=entity_id,
+        login_mode=login_mode,
+        login_directory=login_directory,
+    )
 
     with SessionLocal() as session:
         reservation = reserve_auth_attempt(session, request, "login", email)
@@ -43,7 +51,7 @@ def login_v1(
                 error="Demasiadas tentativas. Aguarde antes de tentar novamente.",
                 email=email.strip().lower(),
                 mode="admin" if login_mode.strip().lower() == "admin" else "login",
-                login_data={"entity_id": entity_id},
+                login_data={"entity_id": entity_id, "login_directory": login_directory},
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             )
             response.headers["Retry-After"] = str(retry_after)
@@ -67,14 +75,18 @@ def login_v1(
 
         if isinstance(result, LoginChoiceRequired):
             reservation.release_account(session)
-            return templates.TemplateResponse(
+            response = templates.TemplateResponse(
                 request,
                 "login_entity_choice.html",
                 {"request": request, "choices": result.choices, "token": result.token, "error": ""},
             )
+            remember_login_directory_v1(request, response, login_directory)
+            return response
 
         assert isinstance(result, LoginSuccess)
         response = _finish_login(request, session, result)
+        if login_mode.strip().lower() != "admin":
+            remember_login_directory_v1(request, response, login_directory)
         reservation.release_account(session)
         return response
 
