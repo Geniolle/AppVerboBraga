@@ -1302,3 +1302,10 @@ Só configuração em produção, sem código nem deploy.
 - **Código:** as regras saíram de `handlers/process_data.py` para `services/process_record_save.py` e `services/process_field_rules.py`. A rota fica a ler o formulário e a redirecionar. Sem mudança de comportamento.
 - **Fora deste passo:** os processos guardados na ficha da pessoa continuam na rota. O app ainda não grava.
 - **Sem migration nem configuração.** **Testes:** `tests/test_gravacao_registos_v1.py`. **Spec:** `docs/specs/gravacao-registos-v1.md`. **Adam:** sem alteração.
+
+## 2026-12-24 — Home: quantidade ao lado do título
+
+- **Porquê:** o número por baixo do título gastava uma linha em cada card.
+- **Código:** `home_leader_blocks_v1.html` e `home_summary_card_v1.html` usam `home-process-title-v1` (título e número na mesma linha). "colaboradores" e "liderados" passam para a dica do número.
+- **Sem migration nem configuração.** **Testes:** `tests/test_home_numero_no_titulo_v1.py`. **Adam:** sem alteração.
+- **Configuração em produção (com backup):** o líder vê só a Escala de trabalho; Gerar escala e Lugares ficam para o administrador; Rascunho da escala escondido (não entra no cálculo seguinte).

@@ -5,8 +5,7 @@
   {% if leader_home.absences %}
   {# Ausências em dias de escala: escolher já quem fica no lugar confirma a ausência. #}
   <article class="home-process-card-v1" data-leader-block="ausencias">
-    <h2>Ausências por confirmar</h2>
-    <p class="home-process-count-v1">{{ leader_home.absences|length }}</p>
+    <div class="home-process-title-v1"><h2>Ausências por confirmar</h2><p class="home-process-count-v1">{{ leader_home.absences|length }}</p></div>
     {% for absence in leader_home.absences %}
     <form class="home-absence-form-v1" method="post" action="/users/profile/scale-absence">
       <input type="hidden" name="menu_key" value="{{ absence.menu_key }}">
@@ -37,8 +36,7 @@
   {% for block in leader_home.blocks %}
   <article class="home-process-card-v1" data-leader-block="{{ block.key }}">
     {% if block.key == "pendencias" %}
-    <h2>{{ block.title }}</h2>
-    <p class="home-process-count-v1">{{ block.rows|length }}</p>
+    <div class="home-process-title-v1"><h2>{{ block.title }}</h2><p class="home-process-count-v1">{{ block.rows|length }}</p></div>
     {% for label in block.rows|map(attribute="label")|unique %}
     {% set rows = block.rows|selectattr("label", "equalto", label)|list %}
     <p class="home-process-subject-v1"><span class="dynamic-process-badge-v1 dynamic-process-badge-{{ rows[0].tone or "cinza" }}-v1"><strong>{{ label }}</strong></span></p>
@@ -53,8 +51,7 @@
     <p class="home-process-empty-v1">Nada pendente da sua equipa.</p>
     {% endfor %}
     {% elif block.key == "presencas" %}
-    <h2>{{ block.title }}</h2>
-    <p class="home-process-count-v1">{{ block.total }} <small>{{ "colaborador" if block.total == 1 else "colaboradores" }}</small></p>
+    <div class="home-process-title-v1"><h2>{{ block.title }}</h2><p class="home-process-count-v1" title="{{ block.total }} {{ "colaborador" if block.total == 1 else "colaboradores" }}">{{ block.total }}</p></div>
     {% if block.waiting %}
     <ul>
       {% for row in block.waiting %}
@@ -103,9 +100,8 @@
     <p class="home-process-empty-v1">Sem eventos nos próximos 14 dias.</p>
     {% endif %}
     {% elif block.key == "equipa" %}
-    <h2>{{ block.title }}</h2>
+    <div class="home-process-title-v1"><h2>{{ block.title }}</h2><p class="home-process-count-v1" title="{{ block.total }} {{ "liderado" if block.total == 1 else "liderados" }}">{{ block.total }}</p></div>
     <p class="home-process-last-v1">{{ leader_home.departments|join(", ") }}</p>
-    <p class="home-process-count-v1">{{ block.total }} <small>{{ "liderado" if block.total == 1 else "liderados" }}</small></p>
     {% if block.missing %}
     <p class="home-process-last-v1">Sem disponibilidade mensal preenchida ({{ block.missing|length }}):</p>
     <ul>

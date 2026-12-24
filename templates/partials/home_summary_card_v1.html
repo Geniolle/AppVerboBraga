@@ -30,8 +30,7 @@
       </header>
       {% if block.own %}
       {# O que é do próprio: as linhas à vista, a mais próxima primeiro. #}
-      <p class="home-process-count-v1">{{ total }}</p>
-      <h2>{{ block.label }}</h2>
+      <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ total }}</p></div>
       <ul>
         {% for row in block.rows %}
         <li>{{ row.cells[:-1][:3]|join(" · ") }} {{ row_open(block.menu_key, row, "Responder", row.cells[:-1][:3]|join(" · ")) }}</li>
@@ -40,8 +39,7 @@
       {{ see_more(block.rows) }}
       {% elif block.accepted %}
       {# Quem pediu a troca fica a saber quem a aceitou, até carregar em OK. #}
-      <p class="home-process-count-v1">{{ total }}</p>
-      <h2>{{ block.label }}</h2>
+      <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ total }}</p></div>
       <ul>
         {% for row in block.rows %}
         <li class="home-swap-row-v1"><span>{{ row.cells[:-1]|join(" · ") }}</span>
@@ -56,8 +54,7 @@
       {{ see_more(block.rows) }}
       {% elif block.absence_waiting or block.absence_confirmed %}
       {# A minha ausência em dias de escala: em aberto até o líder pôr outra pessoa; depois, confirmada até OK. #}
-      <p class="home-process-count-v1">{{ total }}</p>
-      <h2>{{ block.label }}</h2>
+      <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ total }}</p></div>
       <ul>
         {% for row in block.rows %}
         {% if block.absence_waiting %}
@@ -76,8 +73,7 @@
       {{ see_more(block.rows) }}
       {% elif block.swap %}
       {# Pedidos de troca de colegas: o primeiro a aceitar fica com a escala. #}
-      <p class="home-process-count-v1">{{ total }}</p>
-      <h2>{{ block.label }}</h2>
+      <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ total }}</p></div>
       <ul>
         {% for row in block.rows %}
         <li class="home-swap-row-v1"><span>{{ row.cells[:3]|join(" · ") }}</span>
@@ -91,8 +87,7 @@
       </ul>
       {{ see_more(block.rows) }}
       {% else %}
-      <p class="home-process-count-v1">{{ total }}</p>
-      <h2>{{ block.label }}</h2>
+      <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ total }}</p></div>
       <p class="home-process-last-v1">Última: {{ latest.cells[:3]|join(" · ") }}</p>
       {% if total == 1 %}
       <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu={{ block.menu_key|urlencode }}&amp;dynamic_process_section={{ latest.section_key|urlencode }}&amp;open_record={{ latest.record_id|urlencode }}#dynamic-process-card">Abrir →</a></div>
@@ -129,8 +124,7 @@
         {% if support_is_owner and support_owner_unread_count %}<span class="home-process-pill-v1">Por responder</span>
         {% elif not support_is_owner and support_entity_unread_count %}<span class="home-process-pill-v1">Resposta nova</span>{% endif %}
       </header>
-      <p class="home-process-count-v1">{{ open_tickets }}</p>
-      <h2>{{ support_home_menu.label }}</h2>
+      <div class="home-process-title-v1"><h2>{{ support_home_menu.label }}</h2><p class="home-process-count-v1">{{ open_tickets }}</p></div>
       {% if support_is_owner %}
       <p class="home-process-last-v1">Tickets em aberto</p>
       <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu=servicos_e_suporte#suporte-card">Ver tickets →</a></div>
@@ -147,8 +141,7 @@
         <span class="home-process-icon-v1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg></span>
         {% if transport_state.open_requests or transport_pending_imports %}<span class="home-process-pill-v1">Por resolver</span>{% endif %}
       </header>
-      <p class="home-process-count-v1">{{ transport_state.open_requests|length }}</p>
-      <h2>Transportes · {{ transport_state.environment_label }}</h2>
+      <div class="home-process-title-v1"><h2>Transportes · {{ transport_state.environment_label }}</h2><p class="home-process-count-v1">{{ transport_state.open_requests|length }}</p></div>
       <p class="home-process-last-v1">{% if transport_state.current %}Request atual: {{ transport_state.current.code }} – {{ transport_state.current.description }}{% else %}Sem request atual: a gravação de configuração está bloqueada.{% endif %}</p>
       <p class="home-process-last-v1">Requests abertas{% if transport_pending_imports %} · {{ transport_pending_imports }} importação(ões) por aplicar{% endif %}</p>
       <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu=administrativo&amp;admin_tab=transportes#transportes-card">Abrir →</a></div>
