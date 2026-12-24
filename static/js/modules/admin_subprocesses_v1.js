@@ -585,6 +585,11 @@
         });
     });
 
+    // No telemóvel a tabela desliza na horizontal: não se escondem colunas nem se compacta
+    if (window.matchMedia("(max-width: 768px)").matches) {
+      return;
+    }
+
     // Hide optional columns by priority until table fits or all are hidden
     for (let i = 0; i < optionalKeys.length; i++) {
       if (tableEl.scrollWidth <= wrap.clientWidth + 2) {
@@ -611,7 +616,23 @@
     }
   }
 
+  // Largura visível de cada lista, usada em CSS pelo formulário aberto dentro da tabela no telemóvel
+  function initAdminListVisibleWidthV1() {
+    if (typeof ResizeObserver !== "function") {
+      return;
+    }
+    const observer = new ResizeObserver(function (entries) {
+      entries.forEach(function (entry) {
+        entry.target.style.setProperty("--admin-list-visible-width-v1", entry.target.clientWidth + "px");
+      });
+    });
+    document.querySelectorAll(".admin-subprocess-table-wrap-v1").forEach(function (wrap) {
+      observer.observe(wrap);
+    });
+  }
+
   function initAdminResponsiveColumnsV1() {
+    initAdminListVisibleWidthV1();
     const tables = Array.from(
       document.querySelectorAll("table[data-admin-responsive-table=\"1\"]")
     );

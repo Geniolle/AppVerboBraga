@@ -546,6 +546,45 @@ table[data-admin-responsive-table="1"] td.admin-col-main-v1 {
   padding-right: 4px;
 }
 
+/* Telemóvel: a lista mostra todas as colunas e desliza na horizontal; as ações ficam fixas à direita. */
+@media (max-width: 768px) {
+  .content .admin-subprocess-table-wrap-v1 {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .content .admin-subprocess-table-wrap-v1 > table {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .content .admin-subprocess-table-wrap-v1 > table :is(th, td).admin-col-actions-v1 {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    width: 64px;
+    min-width: 64px;
+    padding-left: 8px;
+    padding-right: 8px;
+    background: #ffffff;
+    box-shadow: -8px 0 8px -8px rgba(15, 23, 42, 0.25);
+  }
+
+  /* O formulário aberto dentro da lista fica do tamanho do ecrã e não desliza com a tabela. */
+  .content .admin-subprocess-table-wrap-v1 tr:is(.dynamic-process-inline-editor-row, .admin-subprocess-inline-editor-row, .auth-profile-inline-editor-row) > td {
+    overflow: visible;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .content .admin-subprocess-table-wrap-v1 tr:is(.dynamic-process-inline-editor-row, .admin-subprocess-inline-editor-row, .auth-profile-inline-editor-row) > td > * {
+    position: sticky;
+    left: 16px;
+    box-sizing: border-box;
+    width: calc(var(--admin-list-visible-width-v1, 100%) - 32px) !important;
+  }
+}
+
 /* Sortable-table specificity overrides for center-aligned columns */
 [data-admin-sortable-table] th.admin-col-system-v1,
 [data-admin-sortable-table] td.admin-col-system-v1,
