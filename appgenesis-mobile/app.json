@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Gênesis",
+    "slug": "appgenesis-mobile",
+    "scheme": "appgenesis",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": { "supportsTablet": true },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#3f51b5",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-foreground.png"
+      }
+    },
+    "web": { "output": "single", "favicon": "./assets/icon.png" },
+    "plugins": ["expo-router", "expo-status-bar", "expo-secure-store"],
+    "experiments": { "typedRoutes": true }
+  }
+}
