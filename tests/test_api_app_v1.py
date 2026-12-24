@@ -322,8 +322,60 @@ def test_aparelhos_so_se_veem_e_fecham_os_da_propria_conta(client):
     assert client.get(f"{API}/me", headers=_auth(tablet)).status_code == 200
     assert client.post(f"{API}/devices/{tablet_id}/revoke", headers=_auth(phone)).status_code == 200
     assert client.get(f"{API}/me", headers=_auth(tablet)).status_code == 401
-    assert client.post(f"{API}/auth/logout", headers=_auth(phone)).status_code == 200
+    assert _logout(client, phone["refresh_token"]).status_code == 200
     assert client.get(f"{API}/me", headers=_auth(phone)).status_code == 401
+
+
+def _logout(client, token):
+    return client.post(f"{API}/auth/logout", json={"refresh_token": token})
+
+
+def test_sair_funciona_com_o_token_de_acesso_expirado(client, monkeypatch):
+    first = _login(client, COLABORADOR).json()["refresh_token"]
+    # A resposta desta renovacao "perdeu-se": o app so tem o token anterior.
+    current = _refresh(client, first).json()["refresh_token"]
+    now = mobile_sessions.time()
+    monkeypatch.setattr(mobile_sessions, "time", lambda: now + 3600)
+    assert _logout(client, first).status_code == 200
+    assert _refresh(client, current).status_code == 401
+
+
+def test_sair_exige_o_token_do_proprio_aparelho(client):
+    tokens = _login(client, COLABORADOR).json()
+    session_id = tokens["refresh_token"].partition(".")[0]
+    for token in ("", "abc", f"{session_id}.inventado", session_id, tokens["access_token"]):
+        assert _logout(client, token).status_code == 401
+    assert client.get(f"{API}/me", headers=_auth(tokens)).status_code == 200
+
+
+def test_limite_de_aparelhos_fecha_o_mais_antigo(client, monkeypatch):
+    now = mobile_sessions.time()
+    other = _login(client, LIDER).json()
+    opened = []
+    for index in range(mobile_sessions.MAX_DEVICES + 1):
+        monkeypatch.setattr(mobile_sessions, "time", lambda index=index: now + index)
+        opened.append(_login(client, COLABORADOR).json())
+    statuses = [client.get(f"{API}/me", headers=_auth(tokens)).status_code for tokens in opened]
+    assert statuses == [401] + [200] * mobile_sessions.MAX_DEVICES
+    assert client.get(f"{API}/me", headers=_auth(other)).status_code == 200
+
+
+def test_aparelhos_de_outra_entidade_da_mesma_conta_tambem_se_veem_e_fecham(client, factory):
+    with factory() as session:
+        session.add(MemberEntity(member_id=COLABORADOR, entity_id=2, status="active"))
+        session.add(EntityMember(entity_id=2, id=50, legacy_member_id=COLABORADOR, full_name="Colaborador Teste"))
+        session.flush()
+        session.add(EntityUser(
+            entity_id=2, id=50, member_id=50, login_email="u1@x.pt", account_status="active", password_hash=PASSWORD_HASH))
+        session.get(Entity, 1).login_directory, session.get(Entity, 2).login_directory = "entidade-um", "entidade-dois"
+        session.commit()
+    one = _login(client, COLABORADOR, login_directory="entidade-um").json()
+    two = _login(client, COLABORADOR, login_directory="entidade-dois").json()
+    devices = client.get(f"{API}/devices", headers=_auth(one)).json()["devices"]
+    assert {device["entity_name"] for device in devices} == {"Entidade Um", "Entidade Dois"}
+    other_id = next(device["id"] for device in devices if not device["current"])
+    assert client.post(f"{API}/devices/{other_id}/revoke", headers=_auth(one)).status_code == 200
+    assert client.get(f"{API}/me", headers=_auth(two)).status_code == 401
 
 
 # ###################################################################################
@@ -382,6 +434,24 @@ def test_pesquisa_nao_revela_campos_ocultos(client):
     assert _records(client, COLABORADOR, q="segredo").json()["total"] == 0
     assert _records(client, COLABORADOR, q="escondido").json()["total"] == 0
     assert _records(client, COLABORADOR, q="sala a").json()["total"] == 1
+
+
+@pytest.mark.parametrize("field_key, value, colaborador, admin", [
+    (NOTE, "segredo", None, 1),        # fora do Objeto do colaborador: nem a aba aparece
+    (REASON, "escondido", 0, 0),       # campo subsequente que nao se mostra neste registo
+    (ROOM, "sala a", 1, 1),
+])
+def test_aba_de_consulta_nao_revela_campos_ocultos(client, factory, field_key, value, colaborador, admin):
+    tab = {"key": "consulta_1", "label": "Consulta", "source_section": TAB, "field_key": field_key, "value": value}
+    with factory() as session:
+        row = session.scalars(select(SidebarMenuSetting).where(
+            SidebarMenuSetting.menu_key == MENU, SidebarMenuSetting.entity_id == 1)).one()
+        row.menu_config = json.dumps(_config(**ON, query_tabs=[tab]))
+        session.commit()
+    for user, expected in ((COLABORADOR, colaborador), (ADMIN, admin)):
+        data = _records(client, user, tab="consulta_1").json()
+        assert ("consulta_1" in {item["key"] for item in data["tabs"]}) is (expected is not None)
+        assert data["total"] == (expected or 0)
 
 
 def test_abas_estado_e_paginas(client):
