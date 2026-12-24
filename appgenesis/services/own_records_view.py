@@ -3,13 +3,14 @@
 Um menu de lista sem registos próprios: mostra os de outro menu em que a pessoa escolhida é o utilizador, de hoje
 em diante, e deixa-o responder num só campo. A resposta fica no registo de origem. Tudo por configuração:
 
-  menu da vista:     own_records_view = {menu, person, date, department, answer}
+  menu da vista:     own_records_view = {menu, person, date, department, answer, confirmed}
   menu de origem:    answer_field = {field, resets_with}
 """
 
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any, Optional
 
 from sqlalchemy import select
@@ -130,6 +131,46 @@ def list_own_records(
     return sorted(records, key=lambda record: str(record["values"].get(config["date"]) or ""))
 
 
+def list_unconfirmed_records(
+    session: Session, *, entity_id: int, menu_config: Any, departments: list[str], viewer_user_id: Optional[int],
+    today: date,
+) -> list[dict[str, Any]]:
+    """Para o líder: registos destes departamentos, de hoje em diante, sem a resposta que confirma. Sem os dele.
+
+    Cada linha: {name, date, department, answer, record_id, menu_key}. Sem `confirmed` na configuração, qualquer
+    resposta serve.
+    """
+    config = own_records_config(menu_config)
+    if config is None or not config.get("department"):
+        return []
+    led = {_text(name).casefold() for name in departments}
+    mine, confirmed = _viewer(session, entity_id, viewer_user_id)[0], _text(config.get("confirmed"))
+    found = []
+    for record_id, raw in session.execute(
+        select(ProcessRecord.record_id, ProcessRecord.values_json).where(
+            ProcessRecord.entity_id == int(entity_id), ProcessRecord.menu_key == config["menu"],
+            ProcessRecord.state == STATE_ACTIVE,
+        )
+    ):
+        values = json.loads(raw or "{}")
+        name, department = _text(values.get(config["person"])), _text(values.get(config["department"]))
+        answer = _text(values.get(config["answer"]))
+        try:
+            when = date.fromisoformat(_text(values.get(config["date"]))[:10])
+        except ValueError:
+            continue
+        if (
+            when < today or not name or name.casefold() == mine or department.casefold() not in led
+            or (answer and (not confirmed or answer == confirmed))
+        ):
+            continue
+        found.append({
+            "name": name, "date": when, "department": department, "answer": answer, "record_id": record_id,
+            "menu_key": config["menu"],
+        })
+    return sorted(found, key=lambda row: (row["date"], row["name"].casefold(), row["department"]))
+
+
 # ###################################################################################
 # (2) RESPONDER
 # ###################################################################################
@@ -198,4 +239,7 @@ def mark_answer_fields(menu_setting: dict[str, Any]) -> None:
             ]
 
 
-__all__ = ["keep_answer", "list_own_records", "mark_answer_fields", "own_records_config", "save_own_answer"]
+__all__ = [
+    "keep_answer", "list_own_records", "list_unconfirmed_records", "mark_answer_fields", "own_records_config",
+    "save_own_answer",
+]

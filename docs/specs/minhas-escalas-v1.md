@@ -17,6 +17,7 @@ O menu **Minhas Escalas** tem uma aba, **Atribuídos a mim**: cada pessoa vê s�
 
 - O campo **Presença** é opcional e só de leitura: quem responde é a pessoa.
 - Editar a escala mantém a resposta. Trocar a pessoa ou a data limpa-a. Um registo novo ou copiado nasce sem resposta.
+- Quem não confirmou aparece ao líder na Home: `docs/specs/home-lider-v1.md`, bloco `presencas`.
 - Responder "Não posso" não tira a pessoa da escala: quem decide a troca é o líder.
 
 ## Permissões
@@ -31,10 +32,10 @@ Nada depende do nome do menu ou dos campos.
 
 | Menu | Chave em `menu_config` | Conteúdo |
 |---|---|---|
-| Minhas Escalas | `own_records_view` | `menu`, `person`, `date`, `department`, `answer` |
+| Minhas Escalas | `own_records_view` | `menu`, `person`, `date`, `department`, `answer`, `confirmed` (a opção que confirma) |
 | Escala de trabalho | `answer_field` | `field`, `resets_with` |
 
-Rótulos, opções e cores da Presença editam-se em Definições > Menu. As opções estão nos dois menus: ao mudar uma, mudar a outra.
+Rótulos, opções e cores da Presença editam-se em Definições > Menu. As opções estão nos dois menus: ao mudar uma, mudar a outra. Se mudar o texto da opção que confirma, mudar também `confirmed`.
 
 `python -m scripts.menu_lugares_escala_v1 --minhas-escalas --menu-escala <menu> --entidade <id>` cria o menu na entidade Owner e acrescenta a Presença à Escala da entidade indicada. Só grava com `--gravar`. O perfil e a função criam-se à parte, em Administrativo.
 
