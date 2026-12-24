@@ -1,0 +1,261 @@
+// Um campo do formulário, conforme o tipo que o servidor indica.
+import { useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Switch, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+
+import type { FormField } from '@/api';
+import { maskTime, monthWeeks, splitChoices } from '@/form';
+import { dateParts, displayValue, todayIso } from '@/format';
+import { Button, Chip, Icon, Sheet, Text, usePalette } from '@/ui';
+
+type FieldProps = { field: FormField; value: string; onChange: (value: string) => void; error?: string };
+const SEARCH_FROM = 9;
+const KEYBOARDS: Record<string, KeyboardTypeOptions> = {
+  number: 'numbers-and-punctuation', email: 'email-address', phone: 'phone-pad', time: 'number-pad',
+};
+
+export function FieldInput(props: FieldProps) {
+  const { field, value, error } = props;
+  if (!field.editable) {
+    return (
+      <View style={styles.field}>
+        <Text size="small" bold>{field.label}</Text>
+        <Text>{displayValue({ ...field, tab: '', in_list: false }, value) || '–'}</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.field}>
+      {field.type === 'flag' ? null : (
+        <Text size="small" bold>{field.required ? `${field.label} (obrigatório)` : field.label}</Text>
+      )}
+      <Control {...props} />
+      {error ? <Text size="small" tone="error">{error}</Text> : null}
+    </View>
+  );
+}
+
+function Control({ field, value, onChange, error }: FieldProps) {
+  const palette = usePalette();
+  if (field.type === 'flag') {
+    return (
+      <View style={styles.flag}>
+        <Text bold style={styles.fill}>{field.label}</Text>
+        <Switch
+          accessibilityLabel={field.label}
+          value={['1', 'sim', 'true'].includes(value.toLowerCase())}
+          onValueChange={(next) => onChange(next ? '1' : '0')}
+          trackColor={{ true: palette.primary, false: palette.line }}
+          thumbColor="#ffffff"
+        />
+      </View>
+    );
+  }
+  if (field.type === 'list') return <Choice field={field} value={value} onChange={onChange} error={error} />;
+  if (field.type === 'date') return <DateChoice field={field} value={value} onChange={onChange} error={error} />;
+  const long = field.type === 'longtext';
+  const plainText = field.type === 'text' || long;
+  return (
+    <TextInput
+      accessibilityLabel={field.label}
+      value={value}
+      onChangeText={(text) => onChange(field.type === 'time' ? maskTime(text) : text)}
+      keyboardType={KEYBOARDS[field.type] ?? 'default'}
+      autoCapitalize={plainText ? 'sentences' : 'none'}
+      autoCorrect={plainText}
+      multiline={long}
+      maxLength={field.max_length}
+      placeholder={field.type === 'time' ? 'hh:mm' : undefined}
+      placeholderTextColor={palette.muted}
+      style={[
+        styles.box, styles.input, long && styles.long,
+        { backgroundColor: palette.card, borderColor: error ? palette.error : palette.line, color: palette.text },
+      ]}
+    />
+  );
+}
+
+function Opener({ label, text, error, onPress }: { label: string; text: string; error?: string; onPress: () => void }) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${text || 'por escolher'}`}
+      onPress={onPress}
+      style={[styles.box, styles.opener, { backgroundColor: palette.card, borderColor: error ? palette.error : palette.line }]}>
+      <Text size="title" tone={text ? 'text' : 'muted'} style={styles.fill}>{text || 'Escolher'}</Text>
+      <Icon name="ui-next" color={palette.muted} />
+    </Pressable>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Listas
+// ---------------------------------------------------------------------------
+function Choice({ field, value, onChange, error }: FieldProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Opener label={field.label} text={value} error={error} onPress={() => setOpen(true)} />
+      {open ? <Options field={field} value={value} onChange={onChange} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function Options({ field, value, onChange, onClose }: FieldProps & { onClose: () => void }) {
+  const palette = usePalette();
+  const [search, setSearch] = useState('');
+  const [chosen, setChosen] = useState(() => (field.multiple ? splitChoices(value) : [value].filter(Boolean)));
+  const options = field.options ?? [];
+  const shown = options.filter((option) => option.toLowerCase().includes(search.trim().toLowerCase()));
+  const finish = (next: string) => {
+    onClose();
+    if (next !== value) onChange(next);
+  };
+  const press = (option: string) => {
+    if (!field.multiple) return finish(option);
+    setChosen(chosen.includes(option) ? chosen.filter((item) => item !== option) : [...chosen, option]);
+  };
+  return (
+    <Sheet title={field.label} onClose={onClose}>
+      {options.length >= SEARCH_FROM ? (
+        <TextInput
+          accessibilityLabel={`Pesquisar em ${field.label}`}
+          placeholder="Pesquisar"
+          placeholderTextColor={palette.muted}
+          value={search}
+          onChangeText={setSearch}
+          autoCorrect={false}
+          style={[styles.box, styles.input, { backgroundColor: palette.card, borderColor: palette.line, color: palette.text }]}
+        />
+      ) : null}
+      <FlatList
+        data={shown}
+        keyExtractor={(option) => option}
+        keyboardShouldPersistTaps="handled"
+        style={styles.options}
+        renderItem={({ item }) => {
+          const selected = chosen.includes(item);
+          return (
+            <Pressable
+              accessibilityRole={field.multiple ? 'checkbox' : 'button'}
+              accessibilityLabel={item}
+              accessibilityState={field.multiple ? { checked: selected } : { selected }}
+              onPress={() => press(item)}
+              style={[styles.option, { borderBottomColor: palette.line }, selected && { backgroundColor: palette.tint }]}>
+              <Text size="title" bold={selected} style={styles.fill}>{item}</Text>
+              {selected ? <Text size="small" bold tone="primary">Escolhido</Text> : null}
+            </Pressable>
+          );
+        }}
+        ListEmptyComponent={
+          <Text tone="muted">{search ? 'Nada encontrado.' : 'Sem opções. Preencha primeiro os outros campos.'}</Text>
+        }
+      />
+      {field.multiple ? (
+        <Button label="Concluir" onPress={() => finish(options.filter((option) => chosen.includes(option)).join(', '))} />
+      ) : value ? (
+        <Button plain label="Limpar" onPress={() => finish('')} />
+      ) : null}
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Datas
+// ---------------------------------------------------------------------------
+function DateChoice({ field, value, onChange, error }: FieldProps) {
+  const [open, setOpen] = useState(false);
+  const parts = dateParts(value);
+  const text = parts ? `${value.slice(8)}/${value.slice(5, 7)}/${value.slice(0, 4)}, ${parts.weekday}` : value;
+  const finish = (next: string) => {
+    setOpen(false);
+    if (next !== value) onChange(next);
+  };
+  return (
+    <>
+      <Opener label={field.label} text={text} error={error} onPress={() => setOpen(true)} />
+      {open ? (
+        <Sheet title={field.label} onClose={() => setOpen(false)}>
+          <Calendar value={parts ? value : ''} onPick={finish} />
+          {value ? <Button plain label="Limpar" onPress={() => finish('')} /> : null}
+        </Sheet>
+      ) : null}
+    </>
+  );
+}
+
+function Calendar({ value, onPick }: { value: string; onPick: (iso: string) => void }) {
+  const palette = usePalette();
+  const today = todayIso();
+  const start = value || today;
+  const [view, setView] = useState({ year: Number(start.slice(0, 4)), month: Number(start.slice(5, 7)) - 1 });
+  const move = (months: number) => {
+    const next = new Date(view.year, view.month + months, 1);
+    setView({ year: next.getFullYear(), month: next.getMonth() });
+  };
+  const weeks = monthWeeks(view.year, view.month);
+  const title = dateParts(weeks[1]?.[0])?.monthTitle ?? '';
+  return (
+    <View style={styles.calendar}>
+      <Text accessibilityRole="header" accessibilityLiveRegion="polite" size="title" bold style={styles.center}>{title}</Text>
+      <View style={styles.moves}>
+        <Chip label="− Ano" selected={false} onPress={() => move(-12)} />
+        <Chip label="− Mês" selected={false} onPress={() => move(-1)} />
+        <Chip label="+ Mês" selected={false} onPress={() => move(1)} />
+        <Chip label="+ Ano" selected={false} onPress={() => move(12)} />
+      </View>
+      <View style={styles.week}>
+        {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((name) => (
+          <Text key={name} size="small" tone="muted" maxFontSizeMultiplier={1.2} style={styles.dayName}>{name}</Text>
+        ))}
+      </View>
+      {weeks.map((week) => (
+        <View key={week.find(Boolean)} style={styles.week}>
+          {week.map((iso, index) => {
+            if (!iso) return <View key={`vazio-${index}`} style={styles.day} />;
+            const day = dateParts(iso)?.day;
+            const selected = iso === value;
+            return (
+              <Pressable
+                key={iso}
+                accessibilityRole="button"
+                accessibilityLabel={`${day} de ${title}`}
+                accessibilityState={{ selected }}
+                onPress={() => onPick(iso)}
+                style={[
+                  styles.day,
+                  iso === today && { backgroundColor: palette.tint },
+                  selected && { backgroundColor: palette.primary },
+                ]}>
+                <Text bold={selected || iso === today} maxFontSizeMultiplier={1.3} tone={selected ? 'onPrimary' : 'text'}>
+                  {day}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1, minWidth: 0 },
+  center: { textAlign: 'center' },
+  field: { gap: 6 },
+  box: { minHeight: 52, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14 },
+  input: { fontSize: 17 },
+  long: { minHeight: 120, paddingVertical: 12, textAlignVertical: 'top' },
+  opener: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 },
+  flag: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  options: { flexGrow: 0, flexShrink: 1 },
+  option: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, paddingHorizontal: 10, paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 8,
+  },
+  calendar: { gap: 6 },
+  moves: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  week: { flexDirection: 'row' },
+  dayName: { flex: 1, textAlign: 'center' },
+  day: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+});

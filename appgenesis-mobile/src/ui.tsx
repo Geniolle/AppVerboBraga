@@ -3,6 +3,9 @@ import { usePathname, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text as NativeText,
@@ -109,6 +112,47 @@ export function ErrorNote({ message }: { message: string }) {
   );
 }
 
+export function Notice({ message }: { message: string }) {
+  const palette = usePalette();
+  if (!message) return null;
+  return (
+    <View accessibilityLiveRegion="polite" style={[styles.note, { backgroundColor: palette.tint }]}>
+      <Text>{message}</Text>
+    </View>
+  );
+}
+
+/** Folha que sobe do fundo: opções, calendário e confirmações. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.sheetArea}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Fechar" onPress={onClose} style={styles.backdrop} />
+        <View
+          accessibilityViewIsModal
+          style={[styles.sheet, { backgroundColor: palette.bg, paddingBottom: insets.bottom + 16 }]}>
+          <Text accessibilityRole="header" size="heading" bold>{title}</Text>
+          {children}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+export function Confirm({
+  title, message, action, danger, onConfirm, onClose,
+}: { title: string; message: string; action: string; danger?: boolean; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <Text>{message}</Text>
+      <Button label={action} tone={danger ? 'error' : 'primary'} onPress={() => { onClose(); onConfirm(); }} />
+      <Button plain label="Cancelar" onPress={onClose} />
+    </Sheet>
+  );
+}
+
 /** Vazio, erro ou a carregar: ocupa o lugar do conteúdo e diz o que fazer. */
 export function Placeholder({
   loading, title, message, action, onAction,
@@ -129,7 +173,9 @@ export function Placeholder({
 // ---------------------------------------------------------------------------
 // Moldura: título em cima, navegação em baixo
 // ---------------------------------------------------------------------------
-export function Screen({ title, subtitle, back, children }: { title: string; subtitle?: string; back?: boolean; children: ReactNode }) {
+export function Screen({
+  title, subtitle, back, onBack, children,
+}: { title: string; subtitle?: string; back?: boolean; onBack?: () => void; children: ReactNode }) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -139,7 +185,7 @@ export function Screen({ title, subtitle, back, children }: { title: string; sub
     <View style={[styles.fill, { backgroundColor: palette.bg, paddingTop: insets.top }]}>
       <View style={styles.header}>
         {back ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={goBack} style={styles.touch}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={onBack ?? goBack} style={styles.touch}>
             <Icon name="ui-back" color={palette.text} />
           </Pressable>
         ) : null}
@@ -257,4 +303,10 @@ const styles = StyleSheet.create({
   record: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   date: { width: 52, borderRadius: 12, alignItems: 'center', paddingVertical: 6 },
   dateDay: { lineHeight: 24 },
+  sheetArea: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: {
+    maxHeight: '85%', width: '100%', maxWidth: 560, alignSelf: 'center', gap: 12, padding: 16,
+    borderTopLeftRadius: 22, borderTopRightRadius: 22,
+  },
 });

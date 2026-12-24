@@ -32,7 +32,7 @@ from appgenesis.routes.profile.process_settings import subsequent_field_handlers
 from appgenesis.services import access_filter, mobile_sessions, mobile_settings
 from appgenesis.services.auth import hash_password
 from appgenesis.services.page import get_page_data
-from appgenesis.services.process_records_service import create_process_record
+from appgenesis.services.process_records_service import create_process_record, get_process_record
 
 API = "/api/mobile/v1"
 PASSWORD = "senha-forte-1"
@@ -45,7 +45,7 @@ TAB, DEPT, ROOM, NOTE, REASON, DAY = (
 FIELDS = [
     {"key": TAB, "label": "Registo", "field_type": "header"},
     {"key": DEPT, "label": "Departamento", "field_type": "list", "list_source_type": "automatic_sessions",
-     "automatic_source_field_key": "custom_departamentos"},
+     "automatic_source_process_key": "departamentos", "automatic_source_field_key": "custom_departamentos"},
     {"key": ROOM, "label": "Sala", "field_type": "text"},
     {"key": NOTE, "label": "Nota do líder", "field_type": "text"},
     {"key": REASON, "label": "Motivo", "field_type": "text"},
@@ -564,3 +564,283 @@ def test_formulario_so_para_quem_criou_o_menu_e_nunca_nos_de_sistema():
     assert mobile_settings.mobile_settings_editor_v1(setting, 2) is None
     assert mobile_settings.mobile_settings_editor_v1({**setting, "key": "sessoes"}, 1) is None
     assert mobile_settings.mobile_settings_editor_v1(None, 1) is None
+
+
+# ###################################################################################
+# (4) CRIAR, EDITAR, ESTADO E ELIMINAR
+# ###################################################################################
+def _post(client, user, path, **body):
+    return client.post(f"{API}/menus/{MENU}{path}", headers=_auth(_login(client, user).json()), json=body)
+
+
+def _values(factory, record_id):
+    with factory() as session:
+        row = get_process_record(session, entity_id=1, menu_key=MENU, record_id=record_id)
+        return row and row["values"]
+
+
+def _change_config(factory, change):
+    with factory() as session:
+        row = session.scalars(select(SidebarMenuSetting).where(
+            SidebarMenuSetting.menu_key == MENU, SidebarMenuSetting.entity_id == 1)).one()
+        config = json.loads(row.menu_config)
+        change(config)
+        row.menu_config = json.dumps(config)
+        session.commit()
+
+
+def _by_key(response):
+    return {field["key"]: field for field in response.json()["fields"]}
+
+
+NEW = {DEPT: "Crianças", ROOM: "Sala C", DAY: "2027-02-01"}
+
+
+@pytest.mark.parametrize("path, body", [
+    ("/form", {}), ("/records", {"tab": TAB, "values": NEW}), ("/records/x", {"values": NEW}),
+    ("/records/x/state", {"state": "inativo"}), ("/records/x/delete", {}),
+])
+def test_gravar_sem_token_nao_responde(client, path, body):
+    assert client.post(f"{API}/menus/{MENU}{path}", json=body).status_code == 401
+
+
+def test_criar_editar_inativar_e_eliminar(client, factory):
+    created = _post(client, ADMIN, "/records", tab=TAB, values=NEW)
+    assert created.status_code == 200, created.text
+    record_id = created.json()["record_id"]
+    assert _values(factory, record_id) == NEW
+    # So vai o que mudou: o resto fica como estava.
+    assert _post(client, ADMIN, f"/records/{record_id}", values={ROOM: "Sala D"}).status_code == 200
+    assert _values(factory, record_id) == {**NEW, ROOM: "Sala D"}
+    # Ativo nao se elimina, como no site.
+    assert _post(client, ADMIN, f"/records/{record_id}/delete").status_code == 403
+    assert _post(client, ADMIN, f"/records/{record_id}/state", state="inativo").status_code == 200
+    assert _records(client, ADMIN, state="inativo").json()["total"] == 1
+    assert _post(client, ADMIN, f"/records/{record_id}/delete").status_code == 200
+    assert _values(factory, record_id) is None
+
+
+def test_colaborador_so_de_leitura_nao_grava_nada(client, factory):
+    mine = factory.ids["meu"]
+    before = _values(factory, mine)
+    assert _records(client, COLABORADOR).json()["create_tabs"] == []
+    headers = _auth(_login(client, COLABORADOR).json())
+    assert client.get(f"{API}/menus/{MENU}/records/{mine}", headers=headers).json()["actions"] == []
+    for path, body in (
+        ("/form", {}), ("/form", {"record_id": mine}), ("/records", {"tab": TAB, "values": NEW}),
+        (f"/records/{mine}", {"values": {ROOM: "X"}}), (f"/records/{mine}/state", {"state": "inativo"}),
+        (f"/records/{mine}/delete", {}),
+    ):
+        response = _post(client, COLABORADOR, path, **body)
+        assert response.status_code == 403 and response.json()["detail"]["code"] == "SEM_PERMISSAO", path
+    assert _values(factory, mine) == before and _records(client, ADMIN).json()["total"] == 3
+
+
+def test_lider_so_mexe_no_seu_departamento_e_nao_elimina(client, factory):
+    headers = _auth(_login(client, LIDER).json())
+    detail = client.get(f"{API}/menus/{MENU}/records/{factory.ids['criancas']}", headers=headers).json()
+    assert detail["actions"] == ["editar", "estado"]
+    for name in ("meu", "louvor", "outra"):
+        for path, body in (("", {"values": {ROOM: "X"}}), ("/state", {"state": "inativo"}), ("/delete", {})):
+            assert _post(client, LIDER, f"/records/{factory.ids[name]}{path}", **body).status_code == 404, (name, path)
+        assert _post(client, LIDER, "/form", record_id=factory.ids[name]).status_code == 404
+    assert _post(client, LIDER, f"/records/{factory.ids['criancas']}", values={ROOM: "Sala N"}).status_code == 200
+    # Criar ou passar para outro departamento e recusado.
+    for response in (
+        _post(client, LIDER, "/records", tab=TAB, values={**NEW, DEPT: "Louvor"}),
+        _post(client, LIDER, f"/records/{factory.ids['criancas']}", values={DEPT: "Louvor"}),
+    ):
+        assert response.status_code == 422 and response.json()["detail"]["code"] == "RECUSADO"
+    assert _values(factory, factory.ids["criancas"])[DEPT] == "Crianças"
+
+
+def test_menus_fora_do_app_nao_gravam(client):
+    headers = _auth(_login(client, ADMIN).json())
+    for menu in ("administrativo", "sessoes", "empresa", HIDDEN_MENU, "nao_existe"):
+        for path, body in (("form", {}), ("records", {"tab": TAB, "values": NEW}), ("records/x/delete", {})):
+            assert client.post(f"{API}/menus/{menu}/{path}", headers=headers, json=body).status_code == 404
+
+
+def _edit_profile(monkeypatch):
+    # O colaborador passa a editar os seus, sem ver a Nota e com a Data so de leitura.
+    profile = {**PROFILES[0], "authorization_level": "v2:exibir,criar,editar", "objeto": ",".join(
+        [f"{MENU}.{key}" for key in (DEPT, ROOM, REASON)] + [f"{MENU}.{DAY}:v"])}
+    monkeypatch.setattr(access_filter.AuthorizationProfileAdminRepository, "list_rows",
+                        lambda self, s, context=None: [profile, PROFILES[1]])
+
+
+def test_campos_que_a_pessoa_nao_ve_ficam_como_estavam(client, factory, monkeypatch):
+    _edit_profile(monkeypatch)
+    mine = factory.ids["meu"]
+    form = _post(client, COLABORADOR, "/form", record_id=mine)
+    fields = _by_key(form)
+    assert NOTE not in fields and "segredo" not in form.text
+    assert (fields[DAY]["editable"], fields[ROOM]["editable"]) == (False, True)
+    assert _post(client, COLABORADOR, f"/records/{mine}", values={ROOM: "Sala Z"}).status_code == 200
+    after = _values(factory, mine)
+    assert (after[ROOM], after[NOTE], after[DAY]) == ("Sala Z", "segredo", "2027-01-10")
+    for values in ({NOTE: "mudei"}, {DAY: "2028-01-01"}, {"custom_inventado": "x"}):
+        refused = _post(client, COLABORADOR, f"/records/{mine}", values=values)
+        assert refused.status_code == 422 and "segredo" not in refused.text
+    assert _values(factory, mine) == after
+    # Registos de outras pessoas continuam a nao existir.
+    assert _post(client, COLABORADOR, f"/records/{factory.ids['louvor']}", values={ROOM: "X"}).status_code == 404
+
+
+def test_formulario_segue_as_regras_e_o_que_se_esconde_nao_se_grava(client, factory):
+    fields = _by_key(_post(client, ADMIN, "/form", tab=TAB))
+    assert REASON not in fields and fields[ROOM]["refresh"] is True and fields[DAY]["refresh"] is False
+    assert REASON in _by_key(_post(client, ADMIN, "/form", tab=TAB, values={ROOM: "Anulada"}))
+    children = factory.ids["criancas"]
+    assert _by_key(_post(client, ADMIN, "/form", record_id=children))[REASON]["value"] == "chuva"
+    assert _post(client, ADMIN, f"/records/{children}", values={ROOM: "Sala A"}).status_code == 200
+    assert REASON not in _values(factory, children)
+
+
+def test_campo_fora_do_formulario_nao_conta_nem_abre_outros(client, factory):
+    # O motivo so existe com "Anulada"; a nota so existe com motivo. Mandar os dois a mao nao grava nenhum.
+    def change(config):
+        config["subsequent_fields"].append({
+            "key": "r2", "trigger_field": REASON, "operator": "is_not_empty", "trigger_value": "", "field_key": NOTE})
+
+    _change_config(factory, change)
+    created = _post(client, ADMIN, "/records", tab=TAB, values={**NEW, REASON: "chuva", NOTE: "x"})
+    assert created.status_code == 200, created.text
+    assert _values(factory, created.json()["record_id"]) == NEW
+
+
+def test_valores_que_o_formulario_do_site_nao_deixa_escolher(client, factory):
+    _change_config(factory, lambda config: config["additional_fields"].__setitem__(1, {
+        "key": DEPT, "label": "Departamento", "field_type": "list", "list_source_type": "manual",
+        "manual_list_items": ["Crianças", "Louvor"], "is_required": True}))
+    form = _by_key(_post(client, ADMIN, "/form", tab=TAB))
+    assert form[DEPT]["options"] == ["Crianças", "Louvor"] and form[DEPT]["required"] is True
+    for values, label in (
+        ({DEPT: "Inventado"}, "Departamento"), ({DEPT: ""}, "Departamento"), ({DAY: "31/02/2027"}, "Data"),
+        ({DAY: "2027-02-31"}, "Data"), ({ROOM: "x" * 300}, "Sala"),
+    ):
+        response = _post(client, ADMIN, "/records", tab=TAB, values={**NEW, **values})
+        assert response.status_code == 422 and label in response.json()["detail"]["message"], values
+    assert _records(client, ADMIN).json()["total"] == 3
+    assert _post(client, ADMIN, "/records", tab=TAB, values=NEW).status_code == 200
+
+
+def test_valor_gravado_que_saiu_da_lista_nao_se_perde(client, factory):
+    _change_config(factory, lambda config: config["additional_fields"].__setitem__(1, {
+        "key": DEPT, "label": "Departamento", "field_type": "list", "list_source_type": "manual",
+        "manual_list_items": ["Novo"]}))
+    louvor = factory.ids["louvor"]
+    assert _by_key(_post(client, ADMIN, "/form", record_id=louvor))[DEPT]["options"] == ["Novo", "Louvor"]
+    assert _post(client, ADMIN, f"/records/{louvor}", values={ROOM: "Sala K"}).status_code == 200
+    assert _values(factory, louvor)[DEPT] == "Louvor"
+
+
+def test_o_que_o_app_nao_desenha_nao_se_apaga(client, factory):
+    rows = json.dumps([{"nome": "Santo", "tom": "D"}])
+    items = json.dumps([{NOTE: "a"}, {NOTE: "b"}])
+
+    def change(config):
+        config["additional_fields"][4].update(field_type="rows", row_fields=[{"key": "nome"}, {"key": "tom"}])
+        config["subsequent_fields"] = []
+        config["process_quantity_fields"] = [{
+            "key": "grupo_1", "label": "Grupo", "mode": "multiply", "max_items": 5, "header_key": TAB,
+            "repeated_field_keys": [NOTE]}]
+
+    _change_config(factory, change)
+    with factory() as session:
+        record_id = create_process_record(
+            session, entity_id=1, menu_key=MENU, section_key=TAB, created_by_user_id=ADMIN,
+            values={**NEW, REASON: rows, "grupo_1": items})
+        session.commit()
+    fields = _by_key(_post(client, ADMIN, "/form", record_id=record_id))
+    assert (fields[REASON]["supported"], fields[REASON]["editable"], fields[REASON]["value"]) == (False, False, "")
+    assert _post(client, ADMIN, f"/records/{record_id}", values={ROOM: "Sala E"}).status_code == 200
+    after = _values(factory, record_id)
+    assert after[ROOM] == "Sala E" and json.loads(after[REASON]) == json.loads(rows)
+    assert json.loads(after["grupo_1"]) == json.loads(items)
+
+
+def test_obrigatorio_que_o_app_nao_desenha_manda_para_o_site(client, factory):
+    def change(config):
+        config["additional_fields"][4].update(field_type="rows", row_fields=[{"key": "nome"}], is_required=True)
+        config["subsequent_fields"] = []
+
+    _change_config(factory, change)
+    assert _post(client, ADMIN, "/form", tab=TAB).json()["site_only"] is True
+    response = _post(client, ADMIN, "/records", tab=TAB, values=NEW)
+    assert response.status_code == 409 and response.json()["detail"]["code"] == "SO_NO_SITE"
+
+
+def test_acoes_desligadas_no_processo_valem_no_app(client, factory):
+    _change_config(factory, lambda config: config.update(list_actions_off={TAB: ["editar", "eliminar"]}))
+    louvor = factory.ids["louvor"]
+    headers = _auth(_login(client, ADMIN).json())
+    assert "editar" not in client.get(f"{API}/menus/{MENU}/records/{louvor}", headers=headers).json()["actions"]
+    assert _post(client, ADMIN, f"/records/{louvor}", values={ROOM: "X"}).status_code == 403
+
+
+def test_gravar_so_na_entidade_do_token(client, factory):
+    assert _post(client, OUTRA, f"/records/{factory.ids['louvor']}", values={ROOM: "X"}).status_code == 404
+    assert _post(client, ADMIN, f"/records/{factory.ids['outra']}", values={ROOM: "X"}).status_code == 404
+
+
+def test_pedidos_de_gravacao_invalidos(client, factory):
+    path = f"/records/{factory.ids['louvor']}"
+    for body in ({}, {"values": None}, {"values": {ROOM: ["a"]}}, {"values": {ROOM: "x" * 20001}},
+                 {"values": {f"k{n}": "" for n in range(301)}}):
+        assert _post(client, ADMIN, path, **body).status_code == 422
+    assert _post(client, ADMIN, f"{path}/state", state="apagado").status_code == 422
+
+
+def test_minhas_escalas_so_se_responde(client, factory, monkeypatch):
+    mine_menu, person, answer = "minhas_x", "custom_quem", "custom_resposta"
+    fields = [
+        {"key": TAB, "label": "Registo", "field_type": "header"},
+        {"key": person, "label": "Pessoa", "field_type": "text"},
+        {"key": DAY, "label": "Data", "field_type": "date"},
+        {"key": answer, "label": "Presença", "field_type": "list", "list_source_type": "manual",
+         "manual_list_items": ["Sim", "Não posso"]},
+    ]
+    keys = [field["key"] for field in fields[1:]]
+    config = _config(
+        **ON, additional_fields=fields, visible_fields=keys, process_visible_fields=keys, subsequent_fields=[],
+        visible_field_headers={key: TAB for key in keys},
+        process_visible_field_rows=[{"field_key": key, "header_key": TAB} for key in keys],
+        own_records_view={"menu": MENU, "person": person, "date": DAY, "answer": answer})
+    with factory() as session:
+        session.add(SidebarMenuSetting(
+            entity_id=1, menu_key=mine_menu, menu_label="Minhas escalas", menu_config=json.dumps(config)))
+        ids = [create_process_record(
+            session, entity_id=1, menu_key=MENU, section_key=TAB, created_by_user_id=ADMIN,
+            values={person: name, DAY: "2099-01-10", NOTE: "segredo"}) for name in ("Colaborador Teste", "Líder Teste")]
+        session.commit()
+    profile = {**PROFILES[0], "key": "p_minhas", "menu_origin": mine_menu, "authorization_level": "v2:exibir,editar",
+               "objeto": ",".join(f"{mine_menu}.{key}" for key in keys)}
+    monkeypatch.setattr(access_filter.AuthorizationProfileAdminRepository, "list_rows",
+                        lambda self, s, context=None: [*PROFILES, profile])
+    monkeypatch.setattr(access_filter.FunctionsAdminRepository, "list_rows", lambda self, s, context=None: [
+        {**FUNCTIONS[0], "authorization_profiles": ["p_col", "p_minhas"]}, *FUNCTIONS[1:]])
+    headers = _auth(_login(client, COLABORADOR).json())
+    base = f"{API}/menus/{mine_menu}"
+
+    def call(path, **body):
+        return client.post(f"{base}{path}", headers=headers, json=body)
+
+    page = client.get(f"{base}/records", headers=headers).json()
+    assert [record["id"] for record in page["records"]] == ids[:1] and page["create_tabs"] == []
+    assert client.get(f"{base}/records/{ids[0]}", headers=headers).json()["actions"] == ["responder"]
+    form = _by_key(call("/form", record_id=ids[0]))
+    assert [key for key, field in form.items() if field["editable"]] == [answer]
+    assert form[answer]["options"] == ["Sim", "Não posso"]
+    assert call(f"/records/{ids[0]}", values={answer: "Sim"}).status_code == 200
+    # A resposta fica no registo de origem e nada mais muda.
+    assert _values(factory, ids[0]) == {person: "Colaborador Teste", DAY: "2099-01-10", NOTE: "segredo", answer: "Sim"}
+    for path, body, status in (
+        (f"/records/{ids[0]}", {"values": {DAY: "2099-02-02"}}, 422),
+        (f"/records/{ids[0]}", {"values": {answer: "Talvez"}}, 422),
+        (f"/records/{ids[1]}", {"values": {answer: "Sim"}}, 404),
+        (f"/records/{ids[0]}/state", {"state": "inativo"}, 403), (f"/records/{ids[0]}/delete", {}, 403),
+        ("/records", {"tab": TAB, "values": {answer: "Sim"}}, 403),
+    ):
+        assert call(path, **body).status_code == status, (path, body)
+    assert answer not in _values(factory, ids[1])

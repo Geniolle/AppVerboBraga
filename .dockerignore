@@ -4,6 +4,7 @@ __pycache__/
 *.pyd
 *.db
 .env
+.env.*
 .git
 .gitignore
 .venv/

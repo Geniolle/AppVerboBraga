@@ -1,7 +1,6 @@
 # API do aplicativo (v1)
 
-Ligação do app Android/iPhone ao Gênesis. Etapa 1: login, aparelhos, menus e **leitura** de registos.
-O app ainda não grava nada por aqui.
+Ligação do app Android/iPhone ao Gênesis: login, aparelhos, menus e registos (ver, criar, editar, mudar o estado e eliminar).
 
 ## Regras
 
@@ -45,12 +44,36 @@ O app ainda não grava nada por aqui.
 | POST | `/devices/{id}/revoke` | Fechar um aparelho da própria conta |
 | GET | `/menus` | Menus do app, ordem, ícone, atalhos e ações do perfil |
 | GET | `/menus/{menu}/records` | Abas, campos e registos. `tab`, `state`, `q`, `limit` (máx. 100), `offset` |
-| GET | `/menus/{menu}/records/{id}` | Um registo |
+| GET | `/menus/{menu}/records/{id}` | Um registo e as ações que a pessoa tem nele |
+| POST | `/menus/{menu}/form` | Formulário para os valores atuais. Não grava. `record_id`, `tab`, `values` |
+| POST | `/menus/{menu}/records` | Criar: `tab` e `values` |
+| POST | `/menus/{menu}/records/{id}` | Editar: `values`, só com o que mudou |
+| POST | `/menus/{menu}/records/{id}/state` | `state`: `ativo` ou `inativo` |
+| POST | `/menus/{menu}/records/{id}/delete` | Eliminar um registo inativo |
 
 Erros: `{"detail": {"code": "SESSAO_TERMINADA", "message": "Entre novamente."}}`. O app decide pelo `code`.
 
 `kind: "site"` num menu, ou `supported: false` num campo, quer dizer que o app não o sabe desenhar: mostra o nome e
 aponta para o site.
+
+## Gravar
+
+Código: `services/mobile_forms.py`. Quem grava é o serviço do site (`docs/specs/gravacao-registos-v1.md`); aqui não há regras de
+negócio repetidas.
+
+1. **O servidor diz o que mostrar.** `/form` devolve os campos visíveis para aqueles valores, com opções, `required`, `editable` e
+   `refresh`. Quando muda um campo com `refresh: true`, o app volta a pedir o formulário.
+2. **Só se mexe no que se vê.** Um registo que a pessoa não vê responde 404. `create_tabs` e `actions` dizem o que pode fazer; o
+   servidor volta a verificar ao gravar.
+3. **Nada se apaga por o app não o mostrar.** Campos escondidos pelo perfil, listas de linhas e grupos Multiplicar mantêm o valor
+   gravado. Um campo escondido pelos Campos Subsequentes perde o valor, como no site.
+4. **Opções iguais às do site**, incluindo pessoas e funções por departamento. Um valor fora da lista é recusado; um valor já gravado
+   que saiu da lista mantém-se.
+5. **"Os meus registos"** (ex.: Minhas escalas): só se altera a resposta (`actions: ["responder"]`).
+6. **Só no site:** Equipa, Contactos, processos guardados na ficha da pessoa e registos novos com um campo obrigatório que o app não
+   desenha (`site_only: true`).
+
+Erros: `RECUSADO` (422, a mensagem é para a pessoa), `SEM_PERMISSAO` (403), `NAO_ENCONTRADO` (404) e `SO_NO_SITE` (409).
 
 ## Opção Aplicativo (Definições > Menu > editar > Geral)
 
@@ -65,10 +88,12 @@ Só a entidade dona do menu altera a opção; num menu partilhado, é a que o cr
 
 ## Limites conhecidos
 
-- Grupos Multiplicar e campos de linhas (`rows`) vão com `supported: false`.
+- Grupos Multiplicar e campos de linhas (`rows`) vão com `supported: false`: não se veem nem se alteram no app.
+- Criar não é repetível sem risco: se a resposta se perder, o app pede para confirmar na lista antes de repetir.
 - Menus com ecrã próprio (Home, Meus dados, Serviços e suporte) vão com `kind: "site"`.
 - Cada pedido de registos carrega os menus todos, como a página do site. Rever se ficar lento.
 
 ## Testes
 
-`tests/test_api_app_v1.py`: colaborador, líder e administrador contra os registos da página do site.
+`tests/test_api_app_v1.py`: colaborador, líder e administrador contra os registos da página do site, e a gravação
+com cada perfil.

@@ -34,6 +34,10 @@ beforeEach(() => {
       return reply({ body: tokens() });
     }
     if (server.closed || init.headers.Authorization !== `Bearer a${server.access}`) return reply(ended);
+    if (init.method === 'POST') {
+      server.writes = [...(server.writes ?? []), { path, data }];
+      if (server.lost) throw new TypeError('Network request failed');
+    }
     return reply({ body: path === '/me' ? profile : { menus: [] } });
   };
 });
@@ -82,4 +86,18 @@ test('sair funciona sem internet e apaga o token', async () => {
   await api.logout();
   assert.equal(await vault.readRefreshToken(), null);
   await assert.rejects(api.getMenus(), { code: api.SESSION_ENDED });
+});
+
+test('gravar: resposta perdida não se repete sozinha e avisa para confirmar', async () => {
+  await enter();
+  server.lost = true;
+  await assert.rejects(api.createRecord('escala x', 'aba', { a: '1' }), { code: 'SEM_LIGACAO', message: /veja na lista/ });
+  assert.deepEqual(server.writes, [{ path: '/menus/escala%20x/records', data: { tab: 'aba', values: { a: '1' } } }]);
+});
+
+test('gravar com o acesso expirado renova e grava uma só vez', async () => {
+  await enter();
+  server.access += 1;
+  await api.updateRecord('m', 'r1', { a: '2' });
+  assert.deepEqual([server.refreshes, server.writes.length], [1, 1]);
 });

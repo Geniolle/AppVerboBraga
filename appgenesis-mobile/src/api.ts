@@ -23,16 +23,48 @@ export type Field = {
   supported: boolean;
 };
 export type AppRecord = { id: string; tab: string; state: string; values: Record<string, string> };
+export type Tab = { key: string; label: string };
 export type RecordPage = {
   menu: { key: string; label: string };
-  tabs: { key: string; label: string }[];
+  tabs: Tab[];
+  create_tabs: Tab[];
   fields: Field[];
   records: AppRecord[];
   total: number;
   limit: number;
   offset: number;
 };
-export type RecordDetail = { menu: { key: string; label: string }; fields: Field[]; record: AppRecord };
+export type RecordAction = 'editar' | 'responder' | 'estado' | 'eliminar';
+export type RecordDetail = {
+  menu: { key: string; label: string };
+  fields: Field[];
+  record: AppRecord;
+  actions: RecordAction[];
+};
+export type FormField = {
+  key: string;
+  label: string;
+  type: string;
+  supported: boolean;
+  editable: boolean;
+  required: boolean;
+  /** Ao mudar, muda outros campos: pede-se o formulário outra vez. */
+  refresh: boolean;
+  value: string;
+  options?: string[];
+  multiple?: boolean;
+  max_length?: number;
+};
+export type RecordForm = {
+  menu: { key: string; label: string };
+  tab: string;
+  tabs: Tab[];
+  record_id: string;
+  fields: FormField[];
+  site_only: boolean;
+};
+export type FormRequest = { record_id?: string; tab?: string; values?: Record<string, string> };
+export type Saved = { message: string; record_id: string };
 export type Device = {
   id: string;
   name: string;
@@ -237,3 +269,35 @@ export async function getAllRecords(menu: string, query: RecordQuery = {}): Prom
   }
   return { ...first, records };
 }
+
+// ---------------------------------------------------------------------------
+// Gravação
+// ---------------------------------------------------------------------------
+const recordsPath = (menu: string, id = '') =>
+  `/menus/${encodeURIComponent(menu)}/records${id ? `/${encodeURIComponent(id)}` : ''}`;
+
+export const getForm = (menu: string, request: FormRequest) =>
+  authorized<RecordForm>(`/menus/${encodeURIComponent(menu)}/form`, { method: 'POST', body: JSON.stringify(request) });
+
+async function write(path: string, data: unknown = {}): Promise<Saved> {
+  try {
+    return await authorized<Saved>(path, { method: 'POST', body: JSON.stringify(data) });
+  } catch (error) {
+    // A resposta pode perder-se depois de o servidor gravar: repetir às cegas criava dois registos.
+    if (error instanceof ApiError && error.code === 'SEM_LIGACAO') {
+      throw new ApiError(error.code, 'A ligação falhou. Antes de repetir, veja na lista se já ficou gravado.');
+    }
+    throw error;
+  }
+}
+
+export const createRecord = (menu: string, tab: string, values: Record<string, string>) =>
+  write(recordsPath(menu), { tab, values });
+
+export const updateRecord = (menu: string, id: string, values: Record<string, string>) =>
+  write(recordsPath(menu, id), { values });
+
+export const setRecordState = (menu: string, id: string, state: 'ativo' | 'inativo') =>
+  write(`${recordsPath(menu, id)}/state`, { state });
+
+export const deleteRecord = (menu: string, id: string) => write(`${recordsPath(menu, id)}/delete`);

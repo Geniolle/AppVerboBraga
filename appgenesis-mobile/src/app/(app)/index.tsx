@@ -5,6 +5,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import * as api from '@/api';
 import { splitByDate, toCard } from '@/format';
 import { useSession, useSignedIn } from '@/session';
+import { useChanges } from '@/useChanges';
 import { useLoad } from '@/useLoad';
 import { Button, Card, ErrorNote, menuPath, Placeholder, RecordCard, Screen, Text } from '@/ui';
 
@@ -39,6 +40,7 @@ export default function Home() {
     );
   }, [menus]);
   const { data, loading, reload } = useLoad(load);
+  useChanges(reload);
   if (!signedIn) return null;
 
   const refresh = () => {

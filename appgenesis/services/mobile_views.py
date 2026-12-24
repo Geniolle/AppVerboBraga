@@ -1,4 +1,4 @@
-"""Menus e registos para o app (so leitura). docs/specs/api-app-v1.md
+"""Menus e registos que o app mostra. Criar e editar: mobile_forms.py. docs/specs/api-app-v1.md
 
 Parte sempre de resolve_actor_processes_v1, a mesma funcao da pagina do site: menus, abas, campos e registos
 ja vem filtrados pelas funcoes e perfis. Aqui so se reduz mais (opcao Aplicativo) e se da forma ao JSON:
@@ -216,6 +216,8 @@ def list_app_records(
     session: Any, actor: MobileActor, menu_key: str, *, tab: str = "", state: str = "", query: str = "",
     limit: int = 50, offset: int = 0,
 ) -> dict[str, Any] | None:
+    from appgenesis.services.mobile_forms import list_create_tabs  # mobile_forms usa este modulo
+
     loaded = _record_menu(session, actor, menu_key)
     if loaded is None:
         return None
@@ -237,6 +239,7 @@ def list_app_records(
     return {
         "menu": {"key": _key(setting.get("key")), "label": str(setting.get("label") or "")},
         "tabs": tabs,
+        "create_tabs": list_create_tabs(session, actor, setting),
         "fields": fields,
         "records": rows[start:start + size],
         "total": len(rows),
@@ -246,6 +249,8 @@ def list_app_records(
 
 
 def get_app_record(session: Any, actor: MobileActor, menu_key: str, record_id: str) -> dict[str, Any] | None:
+    from appgenesis.services.mobile_forms import list_record_actions
+
     loaded = _record_menu(session, actor, menu_key)
     if loaded is None:
         return None
@@ -258,6 +263,7 @@ def get_app_record(session: Any, actor: MobileActor, menu_key: str, record_id: s
         "menu": {"key": _key(setting.get("key")), "label": str(setting.get("label") or "")},
         "fields": fields,
         "record": _serialize_record(setting, fields, record),
+        "actions": list_record_actions(session, actor, setting, record),
     }
 
 

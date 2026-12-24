@@ -1358,6 +1358,15 @@ Só configuração em produção, sem código nem deploy.
 - **App:** identificador provisório `pt.appgenesis.teste`; sem permissões de armazenamento nem de janelas por cima de outros apps; `expo-system-ui` para o modo escuro.
 - **Riscos:** o APK liga-se à produção, só de leitura (entrar cria uma sessão), por decisão do utilizador. A chave de assinatura é a de teste, pública: não serve para a loja.
 
+## 2026-12-24 — App móvel: criar e editar registos
+
+- **Porquê:** o app só mostrava dados. Colaborador, líder e administrador passam a fazer o dia a dia no telemóvel.
+- **Servidor:** `services/mobile_forms.py` e cinco endereços em `/api/mobile/v1` (formulário, criar, editar, estado, eliminar). Grava pelo mesmo serviço do site, com as mesmas permissões. O que o app não mostra nunca se apaga.
+- **App (0.2.0):** formulários, calendário, listas, confirmações e "Responder" em Minhas escalas.
+- **Fica no site:** configuração, Equipa, Contactos, Meus dados, listas de linhas e grupos Multiplicar.
+- **Imagem Docker:** cópias `.env.*` deixam de entrar.
+- **Sem migration nem configuração.** **Testes:** `tests/test_api_app_v1.py` e `npm run check`. **Spec:** `docs/specs/api-app-v1.md`. **Adam:** sem alteração.
+
 ## 2026-12-24 — Home do líder: ausências dentro de "Para resolver"
 
 - **"Ausências por confirmar"** deixa de ser um card à parte e passa a ser o primeiro grupo de "Para resolver", com etiqueta amarela. Entra no número do card. A escolha de quem fica e o botão são os mesmos.
