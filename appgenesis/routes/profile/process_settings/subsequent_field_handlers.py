@@ -13,6 +13,7 @@ from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.pending_records import update_sidebar_menu_pending_rule_v1
 from appgenesis.services.leader_home import update_leader_blocks_v1
 from appgenesis.services.list_actions import update_sidebar_menu_list_actions_v1
+from appgenesis.services.mobile_settings import update_mobile_app_settings_v1
 from appgenesis.services.query_tabs import update_sidebar_menu_query_tab_v1
 from appgenesis.services.expiry_records import update_sidebar_menu_expiry_field_v1
 from appgenesis.services.unique_records import update_sidebar_menu_unique_fields_v1
@@ -418,6 +419,66 @@ def edit_sidebar_menu_list_actions_handler(
                 redirect_menu=redirect_menu,
                 settings_edit_key=clean_menu_key,
                 settings_tab="campos-subsequentes",
+                return_url=return_url,
+            ),
+            status_code=HTTP_303_SEE_OTHER,
+        )
+
+
+@router.post("/settings/menu/mobile-app", response_class=HTMLResponse)
+@track_config_transport_v1
+def edit_sidebar_menu_mobile_app_handler(
+    request: Request,
+    menu_key: str = Form(...),
+    mobile_enabled: str = Form(""),
+    mobile_shortcut: str = Form(""),
+    mobile_order: str = Form(""),
+    mobile_view: str = Form("lista"),
+    redirect_menu: str = Form("administrativo"),
+    redirect_target: str = Form("#settings-menu-edit-card"),
+    return_url: str = Form(""),
+) -> RedirectResponse:
+    clean_menu_key = resolve_menu_key_alias(menu_key)
+
+    with open_settings_session_v1(SessionLocal) as session:
+        current_user = get_current_user(request, session)
+        if current_user is None:
+            return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=HTTP_302_FOUND)
+
+        entity_id = get_session_entity_id(request)
+        if can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=entity_id, menu_key=MENU_SESSOES_KEY_V1, action="editar"):
+            ok, error_message = update_mobile_app_settings_v1(
+                session,
+                clean_menu_key,
+                entity_id=entity_id,
+                enabled=mobile_enabled == "1",
+                shortcut=mobile_shortcut == "1",
+                order=mobile_order,
+                view=mobile_view,
+            )
+        else:
+            ok, error_message = False, "Sem permissão para configurar o aplicativo."
+
+        if not ok:
+            return RedirectResponse(
+                url=_build_settings_redirect_url(
+                    error_message=error_message,
+                    redirect_menu=redirect_menu,
+                    redirect_target=redirect_target,
+                    settings_edit_key=clean_menu_key,
+                    settings_action="edit",
+                    settings_tab="geral",
+                    return_url=return_url,
+                ),
+                status_code=HTTP_303_SEE_OTHER,
+            )
+
+        return RedirectResponse(
+            url=_build_settings_editor_stay_redirect_url_v1(
+                success_message="Aplicativo atualizado com sucesso.",
+                redirect_menu=redirect_menu,
+                settings_edit_key=clean_menu_key,
+                settings_tab="geral",
                 return_url=return_url,
             ),
             status_code=HTTP_303_SEE_OTHER,

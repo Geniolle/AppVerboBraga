@@ -83,6 +83,7 @@ PROCESS_EDITOR_FORM_ACTIONS = [
     "/settings/menu/unique-fields",
     "/settings/menu/expiry-field",
     "/settings/menu/leader-blocks",
+    "/settings/menu/mobile-app",
 ]
 
 

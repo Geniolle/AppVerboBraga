@@ -52,6 +52,9 @@ async def csrf_middleware(request: Request, call_next):
     # O endpoint de entrega interna valida corpo, timestamp e HMAC antes de gravar.
     if request.method == "POST" and request.url.path == "/internal/transportes/receive-v1":
         return await call_next(request)
+    # A API do app so aceita o token enviado no cabecalho, nunca o cookie: outro site nao o consegue usar.
+    if request.url.path.startswith("/api/mobile/v1/"):
+        return await call_next(request)
     if _same_origin(request):
         return await call_next(request)
     return JSONResponse(

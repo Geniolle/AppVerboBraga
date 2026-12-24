@@ -100,6 +100,7 @@ from appgenesis.services.leader_home import (
 from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
+from appgenesis.services.mobile_settings import mobile_settings_editor_v1
 from appgenesis.services.request_cache import request_cache
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.sidebar_section_ownership import (
@@ -1725,6 +1726,7 @@ def new_user_page(
             else []
         ),
         "settings_list_actions": LIST_ACTIONS,
+        "settings_mobile_app": mobile_settings_editor_v1(settings_edit_data, selected_entity_id),
         "process_list_source_menus": process_list_source_menus_v1,
         "process_list_source_subprocess_map": process_list_source_subprocess_map_v1,
         "selected_entity_number": str(selected_entity_number) if selected_entity_number is not None else "",

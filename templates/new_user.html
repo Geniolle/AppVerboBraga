@@ -1758,6 +1758,42 @@
               </div>
             </form>
             {% endif %}
+            {% if settings_mobile_app %}
+            <form method="post" action="/settings/menu/mobile-app" class="admin-subsection" id="settings-mobile-app-form">
+              <input type="hidden" name="menu_key" value="{{ settings_edit_data.key }}">
+              <input type="hidden" name="redirect_menu" value="{{ settings_edit_origin_menu }}">
+              <input type="hidden" name="redirect_target" value="#settings-menu-edit-card">
+              <input type="hidden" name="return_url" value="{{ settings_edit_return_url }}">
+              <h3>Aplicativo</h3>
+              <p class="field-hint">O aplicativo mostra só os menus ligados aqui, e cada pessoa vê apenas os que o seu perfil já permite no site.</p>
+              <div class="entity-config-fields-grid-v1">
+                <div class="field entity-calendar-toggle-field-v1">
+                  <label class="profile-custom-flag-control"><input type="checkbox" name="mobile_enabled" value="1" {% if settings_mobile_app.enabled %}checked{% endif %}> <span>Mostrar no aplicativo</span></label>
+                </div>
+                <div class="field entity-calendar-toggle-field-v1">
+                  <label class="profile-custom-flag-control"><input type="checkbox" name="mobile_shortcut" value="1" {% if settings_mobile_app.shortcut %}checked{% endif %}> <span>Atalho na barra de baixo (máximo {{ settings_mobile_app.max_shortcuts }})</span></label>
+                </div>
+                <div class="field">
+                  <label for="settings-mobile-order">Ordem</label>
+                  <input id="settings-mobile-order" name="mobile_order" type="number" min="1" max="999" value="{{ settings_mobile_app.order }}">
+                </div>
+                <div class="field">
+                  <label for="settings-mobile-view">Mostrar registos em</label>
+                  <select id="settings-mobile-view" name="mobile_view">
+                    {% for view_key, view_label in settings_mobile_app.views %}
+                    {% if view_key != "calendario" or settings_mobile_app.has_date %}
+                    <option value="{{ view_key }}" {% if settings_mobile_app.view == view_key %}selected{% endif %}>{{ view_label }}</option>
+                    {% endif %}
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+              <div class="form-action-row">
+                <button type="submit" class="action-btn">Guardar</button>
+                <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+              </div>
+            </form>
+            {% endif %}
           </div>
           {% if settings_has_process_fields %}
 
