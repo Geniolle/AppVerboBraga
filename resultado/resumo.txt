@@ -1,0 +1,64 @@
+OK: APK real: instala
+FALHOU: APK real: abre no ecrã de entrada
+    não apareceu «Entrar». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: APK real: fala com o servidor de produção
+    não apareceu «Email». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: APK real: não falha
+    E/AndroidRuntime( 3614): FATAL EXCEPTION: main
+E/AndroidRuntime( 3614): Process: pt.appgenesis.teste, PID: 3614
+E/AndroidRuntime( 3614): yu2: couldn't find DSO to load: libreactnative.so
+E/AndroidRuntime( 3614): 	existing SO sources: 
+E/AndroidRuntime( 3614): 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~uOlH1vMEb0YK3dEx92vx6w==/pt.appgenesis.teste-XR7it2ooWeQPdPdOWgBHoA==/lib/arm64 flags = 0]]
+E/AndroidRuntime( 3614): 		SoSource 1: DirectApkSoSource[root = [/data/app/~~uOlH1vMEb0YK3dEx92vx6w==/pt.appgenesis.teste-XR7it2ooWeQPdPdOWgBHoA==/base.apk!/lib/x86_64]]
+E/AndroidRuntime( 3614): 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+E/AndroidRuntime( 3614): 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+E/AndroidRuntime( 3614): 	Native lib dir: /data/app/~~uOlH1vMEb0YK3dEx92vx6w==/pt.appgenesis.teste-XR7it2ooWeQPdPdOWgBHoA==/lib/arm64
+E/AndroidRuntime( 3614): 
+E/AndroidRuntime( 3614): 	at com.facebook.soloader.SoLoader.b(r8-map-id-434cb5fde6ed44d227a91cbcde96810721a135f75000183b20818efe453eb5a0:111)
+E/AndroidRuntime( 3614): 	at com.facebook.soloader.SoLoader.o(r8-map-id-434cb5fde6ed44d227a91cbcde96810721a135f75000183b20818efe453eb5a0:157)
+E/AndroidRuntime( 3614): 	at com.facebook.soloader.SoLoader.n(r8-map-id-434cb5fde6ed44d227a91cbcde96810721a135f75000183b20818efe453eb5a0:3)
+E/AndroidRuntime( 3614): 	at com.facebook.soloader.SoLoader.l(r8-map-id-434cb5fde6ed44d227a91cbcde96810721a135f75000183b20818efe453eb5a0:333)
+E/AndroidRuntime( 3614): 	at com.facebook.soloader.SoLoader.m(r8-map-id-434cb5fde6ed44d227a91cbcde96810721a135f75000183b20818efe453eb5a0:6)
+E/AndroidRuntime( 3614): 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-434cb5fde6ed44d227a91cbcde96810721a135f75000183b20818efe453eb5a0:3)
+E/AndroidRuntime( 3614): 	at pt.appgenesis.teste.MainApplication.onCreate(r8-map-id-434cb5fde6ed44d227a91cbcde96810721a135f75000183b20818efe453eb5a0:65)
+E/AndroidRuntime( 3614): 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1316)
+E/AndroidRuntime( 3614): 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:6998)
+E/AndroidRuntime( 3614): 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+E/AndroidRuntime( 3614): 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2236)
+E/AndroidRuntime( 3614): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+E/AndroidRuntime( 3614): 	at android.os.Looper.loopOnce(Looper.java:205)
+E/AndroidRuntime( 3614): 	at android.os.Looper.loop(Looper.java:294)
+E/AndroidRuntime( 3614): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+E/AndroidRuntime( 3614): 	at java.lang.reflect.Method.invoke(Native Method)
+E/AndroidRuntime( 3614): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+E/AndroidRuntime( 3614): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+OK: Demonstração: instala
+FALHOU: Abre
+    não apareceu «Entrar». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Líder entra e vê o Início
+    não apareceu «Email». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Lista de Ausências
+    não apareceu «Menu». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Avisa o obrigatório em falta
+    não apareceu «Novo registo». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Preenche data, lista, várias escolhas, hora e interruptor
+    não apareceu «Data início: ». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Grava um registo novo
+    não apareceu «Gravar». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Edita, com o botão Voltar do Android protegido
+    não apareceu «Outro». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Inativa e elimina
+    não apareceu «Agenda». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Músicas: abas e pesquisa
+    não apareceu «Menu». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Fecha e volta a abrir sem pedir a palavra-passe
+    não apareceu «Olá, Tiago». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Sem internet avisa e recupera
+    não apareceu «Tentar de novo». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Modo escuro e letra grande
+    não apareceu «Olá, Tiago». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Conta e sair
+    não apareceu «Olá, Tiago». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+FALHOU: Colaborador com duas entidades não vê a nota do líder
+    não apareceu «Email». No ecrã: ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+OK: Não houve falhas do app
