@@ -3,7 +3,7 @@
 So estrutura, sem dados. Guarda o hash do token de renovacao, nunca o token.
 
 Revision ID: mobile_sessions01
-Revises: entity_login_directory01
+Revises: entity_login_directory02
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import context, op
 
 revision = "mobile_sessions01"
-down_revision = "entity_login_directory01"
+down_revision = "entity_login_directory02"
 branch_labels = None
 depends_on = None
 
