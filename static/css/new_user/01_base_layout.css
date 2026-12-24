@@ -1106,7 +1106,7 @@ body {
 }
 /* No telemóvel, a lista com estado cabe no ecrã: etiqueta por baixo da data e ações à vista. */
 @media (max-width: 768px) {
-  .record-state-badge-v1 {
+  .dynamic-process-badge-v1.record-state-badge-v1 {
     display: block;
     width: fit-content;
     margin: 6px 0 0;
