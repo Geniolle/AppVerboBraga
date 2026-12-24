@@ -472,3 +472,38 @@ def test_escalas_sem_lider_so_para_quem_edita_todos_os_registos(db, monkeypatch)
     assert _see(visible=()) == []
     scope["value"] = "departamento"
     assert _see() == []
+
+
+# ###################################################################################
+# GRAVAR À MÃO: MAIS DO QUE UM LUGAR NO MESMO DIA
+# ###################################################################################
+@pytest.mark.parametrize("levels, other, blocked", [
+    ({}, ("Crianças", "Professor"), True),  # por marcar não acumula: duas salas é erro
+    ({("Crianças", "Professor"): "Dentro"}, ("Crianças", "Professor"), False),  # pode estar em duas salas
+    ({("Crianças", "Professor"): "Dentro"}, ("Crianças", "Monitor"), True),  # as duas têm de o permitir
+    ({("Crianças", "Professor"): "Dentro", ("Crianças", "Monitor"): "Sim"}, ("Crianças", "Monitor"), False),
+    ({("Crianças", "Professor"): "Dentro", ("Louvor", "Baixo"): "Sim"}, ("Louvor", "Baixo"), True),
+    ({("Crianças", "Professor"): "Sim", ("Louvor", "Baixo"): "Sim"}, ("Louvor", "Baixo"), False),
+])
+def test_a_mao_so_se_repete_a_pessoa_no_dia_se_as_funcoes_o_permitirem(db, access, levels, other, blocked):
+    from appgenesis.services.auto_scale.sharing import sharing_conflict_v1
+
+    config = {**AUTO, "sharing": {"field": "acumula", "options": {"Dentro": "own", "Sim": "any"}},
+              "scale": {**AUTO["scale"], "room": "sala"}}
+    access["sharing"] = levels
+    there = {"dep": other[0], "quem": NAMES[ANA], "fun": other[1], "dia": _day(10), "sala": "Sala 1"}
+    mine = {**there, "dep": "Crianças", "fun": "Professor", "sala": "Sala 2"}
+
+    def _check(values, *, stored=None, record_id="", menu_config=None):
+        return sharing_conflict_v1(
+            db, entity_id=1, menu_config=menu_config or {"auto_scale": config}, values=values,
+            stored_values=stored or {}, records=[{"record_id": "r1", "values": there}], record_id=record_id,
+        )
+
+    message = _check(mine)
+    assert bool(message) is blocked
+    assert not blocked or (message.startswith(NAMES[ANA]) and "Sala 1" in message)
+    assert _check({**mine, "dia": _day(11)}) == "" and _check({**mine, "quem": NAMES[EVA]}) == ""
+    # O próprio registo não conta, e um antigo continua a poder ser editado sem mexer no lugar.
+    assert _check(mine, record_id="r1") == "" and _check({**mine, "sala": "Sala 3"}, stored=mine) == ""
+    assert _check(mine, menu_config={"outro": 1}) == ""

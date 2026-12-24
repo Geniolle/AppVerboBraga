@@ -1380,3 +1380,8 @@ Só configuração em produção, sem código nem deploy.
 - **Quem edita todos os registos da escala:** card com as escalas por confirmar ou recusadas dos departamentos sem líder.
 - **Velocidade:** a memória do pedido passa a valer na página inteira (`cached_request`) e reconhece a mesma leitura feita por outro repositório igual. Continua a nunca passar de um pedido para outro.
 - **Sem migration nem configuração nova.** **Testes:** `tests/test_home_minhas_escalas_v1.py`, `tests/test_solicitar_troca_v1.py`, `tests/test_request_cache_v1.py`. **Adam:** sem alteração de regras; aproveita a mesma memória.
+
+## 2026-12-24 — Escala à mão: erro quando a pessoa já está noutro lugar
+
+- **Regra:** ao gravar a Escala à mão, a mesma pessoa só fica em dois lugares no mesmo dia se as funções o permitirem ("Acumula no mesmo dia?", em Definições > Departamentos). Antes só a geração automática o verificava.
+- **Código:** `sharing_conflict_v1` em `appgenesis/services/auto_scale/sharing.py`, chamado por `process_record_save.py` (site e app). **Sem migration nem configuração nova.** **Testes:** `tests/test_solicitar_troca_v1.py`. **Adam:** sem alteração.

@@ -128,7 +128,8 @@ Substitui a aba `Excluse`, que diz que funções **não** se podem acumular no m
 
 - **As duas funções têm de o permitir.** A regra vale nos dois sentidos. Na `Excluse`, 18 pares estavam proibidos só num, e o resultado dependia de quem era escalado primeiro.
 - **Por marcar não acumula:** um esquecimento deixa um lugar por preencher, em vez de pôr alguém em dois sítios. E marcar as que podem dá menos trabalho: 16 das 34 funções da folha.
-- **A mesma função duas vezes na mesma data** é sempre recusada, por exemplo em duas salas.
+- **A mesma função duas vezes na mesma data**, por exemplo em duas salas: ao gerar a escala é sempre recusada. À mão, só se a função acumular (qualquer opção menos "Não acumula").
+- **Ao gravar a Escala à mão** (criar, mudar a pessoa, a data ou a função, ou reativar) vale a mesma regra. Se não se acumulam, não grava e a mensagem diz onde a pessoa já está. Um registo antigo continua a poder ser editado sem mexer nesses campos. Código: `appgenesis/services/auto_scale/sharing.py`.
 - **Comparação com a folha:** Diaconato com "Pode acumular", Louvor com "Só no mesmo departamento" e Crianças com "Não acumula" dão o mesmo que a `Excluse` nos 105 pares destes três departamentos.
 - **Limite conhecido:** ao entrarem mais departamentos, esta opção é mais rígida do que a folha (ex.: a folha deixa o Louvor acumular com Ministro) e não distingue pares isolados (ex.: Ministro com Auxiliar). Decide-se na etapa 7.
 - Num par sincronizado, cada pessoa ocupa o seu lugar. A regra continua a valer para cada uma.

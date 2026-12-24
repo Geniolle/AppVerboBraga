@@ -18,6 +18,7 @@ from appgenesis.models import Entity, Member, User
 from appgenesis.services.access_filter import hidden_tab_keys_v1, object_field_levels_v1, record_scope_for_menu_v1
 from appgenesis.services.auth import is_admin_user
 from appgenesis.services.auto_scale.drafts import ScaleConfigError, prepare_draft_values, sync_draft
+from appgenesis.services.auto_scale.sharing import sharing_conflict_v1
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
 from appgenesis.services.department_people import (
@@ -704,11 +705,17 @@ def save_process_record_v1(
             [] if was_active and unique_signature_v1(keys, final_values) == unique_signature_v1(keys, stored_values) else keys
             for keys in (unique_field_keys, slot_field_keys)
         )
-        if not unique_keys and not slot_keys:
+        has_sharing = bool(((process_setting.get("menu_config") or {}).get("auto_scale") or {}).get("sharing"))
+        if not unique_keys and not slot_keys and not has_sharing:
             return None
         # shortcut: sem indice unico na BD; dois pedidos no mesmo instante podem passar os dois.
-        records = list_process_records(session, entity_id=entity_id, menu_key=menu_key, state="ativo")
         own_id = record_id if stored_record else ""
+        records = list_process_records(session, entity_id=entity_id, menu_key=menu_key, state="ativo")
+        # Escala: a mesma pessoa em dois lugares no mesmo dia, so se as funcoes o permitirem.
+        conflict = sharing_conflict_v1(
+            session, entity_id=entity_id, menu_config=process_setting.get("menu_config"), values=final_values,
+            stored_values=stored_values if was_active else {}, records=records, record_id=own_id,
+        )
         if has_duplicate_v1(unique_keys, final_values, records, own_id):
             return _refused(f"Já existe um registo com os mesmos dados: {_rule_labels(unique_keys)}.")
         hidden_keys = get_hidden_process_targets_from_rules(
@@ -716,7 +723,7 @@ def save_process_record_v1(
         )
         if slot_keys and is_slot_taken_v1(slot_keys, final_values, records, own_id, hidden_keys):
             return _refused(f"Esta vaga já está ocupada por outro registo: {_rule_labels(slot_keys)}.")
-        return None
+        return _refused(conflict) if conflict else None
 
     if history_action in {"update", "toggle_status"}:
         if not record_id:
