@@ -4,6 +4,9 @@ A regra vive na configuração do menu (menu_config["pending_rule"]): um registo
 pendente quando o campo que abre tem o valor indicado e o campo que fecha ainda não tem o seu.
 Quem recebe sai das permissões (pode alterar o campo que fecha nos registos de outros), nunca
 de nomes de funções. docs/specs/pendencias-home-sino-v1.md
+
+Uma vista "os meus registos" (own_records_view) não precisa de regra: está pendente o que o próprio ainda
+não respondeu. docs/specs/minhas-escalas-v1.md
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from sqlalchemy import func, select
 
 from appgenesis.models import SidebarMenuSetting
 from appgenesis.services import access_filter
+from appgenesis.services.own_records_view import own_records_config
 from appgenesis.services.profile import _normalize_process_rule_lookup_text
 
 PENDING_RULE_KEY = "pending_rule"
@@ -70,12 +74,15 @@ def apply_initial_value_v1(
 # ###################################################################################
 # (2) BLOCOS DO HOME
 # ###################################################################################
-def _is_recipient(session: Any, *, entity_id: int, user_id: int, menu_key: str, done_field: str) -> bool:
+def _is_recipient(
+    session: Any, *, entity_id: int, user_id: int, menu_key: str, done_field: str, own: bool = False
+) -> bool:
     scope = {"entity_id": entity_id, "user_id": user_id, "menu_key": menu_key}
     if not access_filter.can_act_on_menu_v1(session, action="editar", **scope):
         return False
     # "departamento": o historico ja so traz os registos dos departamentos do utilizador.
-    if access_filter.record_scope_for_menu_v1(session, **scope) not in {
+    # own: a lista já só traz o que é de quem está a ver, seja qual for a Condição.
+    if not own and access_filter.record_scope_for_menu_v1(session, **scope) not in {
         "todos", access_filter.DEPARTMENT_RECORD_SCOPE_V1
     }:
         return False
@@ -111,12 +118,19 @@ def build_pending_blocks_v1(
     blocks: list[dict[str, Any]] = []
     for item in sidebar_menu_settings:
         menu_key = str(item.get("key") or "").strip().lower()
+        label = str(item.get("label") or menu_key)
+        own = own_records_config(item.get("menu_config"))
         rule = normalize_pending_rule_v1((item.get("menu_config") or {}).get(PENDING_RULE_KEY))
-        if not rule or menu_key not in visible:
+        if not (own or rule) or menu_key not in visible:
             continue
-        records = [row for row in history_map.get(menu_key) or [] if is_record_pending_v1(rule, row)]
+        done_field = own["answer"] if own else rule["done_field_key"]
+        records = [
+            row for row in history_map.get(menu_key) or []
+            if (not str((row.get("values") or {}).get(done_field) or "").strip() if own
+                else is_record_pending_v1(rule, row))
+        ]
         if not records or not _is_recipient(
-            session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, done_field=rule["done_field_key"]
+            session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, done_field=done_field, own=bool(own)
         ):
             continue
         fields = {str(f.get("key") or "").lower(): f for f in item.get("process_field_options") or []}
@@ -125,14 +139,16 @@ def build_pending_blocks_v1(
             for column in item.get("process_list_columns") or []
             if column.get("source_kind") == "field" and column.get("field_key")
         ]
-        keys = list(dict.fromkeys([*keys, rule["done_field_key"]]))
-        keys = [key for key in keys if key in fields]
+        # O campo que fecha fica sempre no fim: o sino não o mostra.
+        keys = [key for key in dict.fromkeys(keys) if key in fields and key != done_field]
+        keys += [done_field] if done_field in fields else []
         blocks.append(
             {
                 "menu_key": menu_key,
-                "label": str(item.get("label") or menu_key),
+                "label": label,
+                "own": bool(own),
                 "icon_key": (item.get("menu_config") or {}).get("sidebar_icon") or "",
-                "title": rule["title"] or str(item.get("label") or menu_key),
+                "title": f"{label} por confirmar" if own else rule["title"] or label,
                 "columns": [fields[key].get("label") or key for key in keys],
                 "rows": [
                     {

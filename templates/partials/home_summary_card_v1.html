@@ -13,6 +13,7 @@
   {% if leader_home|default(none) %}{% include "partials/home_leader_blocks_v1.html" %}{% endif %}
   {# Um card por processo com pendências; o resumo só para quem vê o Administrativo. #}
   {% from "macros/sidebar_icons.html" import sidebar_icon %}
+  {% from "macros/home_see_more.html" import see_more %}
   {% set transport_home = transport_state is defined and transport_state.enabled %}
   {% set transport_pending_imports = transport_imports|default([])|selectattr("status", "in", ["pendente", "recebida"])|list|length %}
   {% set cards = home_pending_blocks if home_pending_blocks is defined else pending_blocks|default([]) %}
@@ -24,8 +25,19 @@
     <article class="home-process-card-v1">
       <header class="home-process-head-v1">
         <span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.menu_key) }}</span>
-        <span class="home-process-pill-v1">Por resolver</span>
+        <span class="home-process-pill-v1">{{ "Por confirmar" if block.own else "Por resolver" }}</span>
       </header>
+      {% if block.own %}
+      {# O que é do próprio: as linhas à vista, a mais próxima primeiro. #}
+      <p class="home-process-count-v1">{{ total }}</p>
+      <h2>{{ block.label }}</h2>
+      <ul>
+        {% for row in block.rows %}
+        <li>{{ row.cells[:-1][:3]|join(" · ") }} <a href="/users/new?menu={{ block.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Responder</a></li>
+        {% endfor %}
+      </ul>
+      {{ see_more(block.rows) }}
+      {% else %}
       <p class="home-process-count-v1">{{ total }}</p>
       <h2>{{ block.label }}</h2>
       <p class="home-process-last-v1">Última: {{ latest.cells[:3]|join(" · ") }}</p>
@@ -52,6 +64,7 @@
         </table>
         <div id="home-pending-{{ block.menu_key }}-limiter" class="table-limiter"></div>
       </details>
+      {% endif %}
       {% endif %}
     </article>
     {% endfor %}

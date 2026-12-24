@@ -1,0 +1,8 @@
+{# Lista com mais de 3 linhas: o CSS esconde as restantes até abrir. Vem logo a seguir à </ul>. #}
+{% macro see_more(rows) %}{% if rows|length > 3 %}
+    <details class="home-process-more-v1 home-list-more-v1">
+      <summary>
+        <span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg></span>
+        <span class="home-list-more-closed-v1">Ver mais ({{ rows|length - 3 }})</span><span class="home-list-more-open-v1">Ver menos</span>
+      </summary>
+    </details>{% endif %}{% endmacro %}
