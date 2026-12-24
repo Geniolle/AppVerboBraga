@@ -1332,3 +1332,10 @@ Só configuração em produção, sem código nem deploy.
 - **"A seguir":** mostra os eventos dos próximos 14 dias de todos os departamentos, com o departamento ao lado. Antes só os departamentos liderados, e o card parecia vazio.
 - **Acesso:** continua a ser o do perfil (menu Agenda e a sua Condição). Sai o limite de 5; entra "Ver mais".
 - **Código:** `appgenesis/services/leader_home.py`. **Sem migration nem configuração.** **Testes:** `tests/test_home_lider_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — App móvel: primeiros ecrãs, só de leitura
+
+- **Porquê:** etapa 2 do app Android/iPhone. A configuração continua só no site.
+- **Código:** pasta nova `appgenesis-mobile/` (Expo SDK 58, React Native): entrar, Início, Menu, registos, detalhe e conta. Usa `/api/mobile/v1`; o servidor e o site não mudam.
+- **Testes:** `npm run check` em `appgenesis-mobile` (tipos, lint e 11 testes). Ainda não corre no CI. Ecrãs vistos no navegador com dados inventados; falta experimentar em Android, iPhone e com contas reais.
+- **Provisório:** nome e ícone. Falta o identificador das lojas. **Adam:** sem alteração; o app só lê.
