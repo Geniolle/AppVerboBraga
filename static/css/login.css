@@ -349,6 +349,38 @@ h1 {
 }
 
 
+/* Entidade do link de entrada (logotipo e nome) e campo do diretorio com "@" fixo. */
+.login-entity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  font-size: 18px;
+}
+
+.login-entity img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.directory-field {
+  position: relative;
+}
+
+.directory-field span {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.directory-field input {
+  padding-left: 36px;
+}
+
 /* Campo de palavra-passe com icone de olho (mostrar/ocultar). */
 .password-field {
   position: relative;

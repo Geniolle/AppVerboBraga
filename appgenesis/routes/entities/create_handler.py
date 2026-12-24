@@ -27,6 +27,7 @@ from appgenesis.services.entities import (
     save_entity_logo_upload,
     validate_entity_required_fields_v1,
 )
+from appgenesis.services.login_directory import validate_login_directory_v1
 from appgenesis.services.navigation_context import build_return_url_v1
 from appgenesis.services.support_account import ensure_support_account
 from appgenesis.services.page import (
@@ -62,6 +63,7 @@ def create_entity(
     entity_profile_scope: str = Form(settings.ENTITY_PROFILE_SCOPE_LEGADO),
     entity_logo_file: UploadFile | None = File(default=None),
     description: str | None = Form(default=None),
+    login_directory: str = Form(""),
     return_menu: str = Form(""),
     return_admin_tab: str = Form(""),
     return_target: str = Form(""),
@@ -81,6 +83,7 @@ def create_entity(
         phone=phone,
         entity_profile_scope=entity_profile_scope,
         description=description,
+        login_directory=login_directory,
         created_at_text=date.today().strftime("%d/%m/%Y"),
     )
     clean_name = entity_form_data["name"]
@@ -171,7 +174,8 @@ def create_entity(
             )
 
         existing_entity = get_duplicate_entity_name_id_v1(session, clean_name)
-        if existing_entity is not None:
+        directory_error = validate_login_directory_v1(session, entity_form_data["login_directory"])
+        if existing_entity is not None or directory_error:
             context = {
                 "request": request,
                 "errors": [],
@@ -184,7 +188,9 @@ def create_entity(
                 "current_user_is_owner_admin": current_user_is_admin,
                 "user_personal_data": user_personal_data,
                 "entity_success": "",
-                "entity_error": "Já existe uma entidade com este nome.",
+                "entity_error": (
+                    "Já existe uma entidade com este nome." if existing_entity is not None else directory_error
+                ),
                 "next_entity_number": str(next_entity_number),
                 "profile_success": "",
                 "profile_error": "",

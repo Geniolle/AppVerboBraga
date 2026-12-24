@@ -1334,6 +1334,10 @@
                     <label for="entity_logo_file">Imagem/ícone da entidade (ficheiro opcional)</label>
                     <input id="entity_logo_file" name="entity_logo_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml">
                   </div>
+                  <div class="field">
+                    <label for="entity_login_directory">Diretório de acesso (opcional)</label>
+                    <input id="entity_login_directory" name="login_directory" minlength="3" maxlength="30" autocapitalize="none" spellcheck="false" value="{{ entity_form_data.login_directory }}">
+                  </div>
                 </div>
 
                 <div class="form-action-row">
@@ -1483,6 +1487,13 @@
                   <input id="edit_entity_remove_logo" type="hidden" name="remove_logo" value="">
                 </div>
                 <small class="entity-logo-hint">PNG, JPG ou WEBP, até 5MB.</small>
+              </div>
+              <div class="field">
+                <label for="edit_entity_login_directory">Diretório de acesso (opcional)</label>
+                <input id="edit_entity_login_directory" name="login_directory" minlength="3" maxlength="30" autocapitalize="none" spellcheck="false" value="{{ entity_edit_data.login_directory }}">
+                {% if entity_edit_data.login_directory %}
+                <small class="field-help">Link: {{ request.url.netloc }}/entrar/{{ entity_edit_data.login_directory }}</small>
+                {% endif %}
               </div>
             </div>
 

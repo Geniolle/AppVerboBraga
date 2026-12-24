@@ -1716,6 +1716,7 @@ def get_entity_form_defaults() -> dict[str, str]:
         "country": "",
         "phone": "",
         "description": "",
+        "login_directory": "",
         "profile_scope": settings.ENTITY_PROFILE_SCOPE_LEGADO,
         "created_at": date.today().strftime("%d/%m/%Y"),
     }
@@ -1737,6 +1738,7 @@ def get_entity_edit_defaults() -> dict[str, str]:
         "country": "",
         "phone": "",
         "description": "",
+        "login_directory": "",
         "profile_scope": settings.ENTITY_PROFILE_SCOPE_LEGADO,
         "created_at": "",
         "logo_url": "",
@@ -1775,6 +1777,7 @@ def get_entity_edit_data(
         "country": entity.country or "",
         "phone": entity.phone or "",
         "description": entity.description or "",
+        "login_directory": entity.login_directory or "",
         "profile_scope": entity.profile_scope or settings.ENTITY_PROFILE_SCOPE_LEGADO,
         "created_at": entity.created_at.strftime("%d/%m/%Y") if entity.created_at else "",
         "logo_url": entity.logo_url or "",
