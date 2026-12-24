@@ -129,10 +129,23 @@ def _record_tab(menu: _Menu, record: dict[str, Any]) -> str:
     return _key(record.get("section_key")) or (menu.tabs[0]["key"] if menu.tabs else "")
 
 
+def _fillable(menu: _Menu, tab: str) -> bool:
+    # Perfil com "criar" ou "editar", mas so com campos de leitura: o formulario abria vazio.
+    definitions = _definitions(menu.setting)
+    return any(
+        not definition.get("object_readonly") and not str(definition.get("auto_fill") or "").strip()
+        and not isinstance(definition.get("auto_document_number"), dict)
+        and definition.get("is_process_condition") is not True
+        for field in _visible_fields(menu.setting)
+        if field["tab"] == tab and field["type"] not in SYSTEM_FIELD_TYPES_V1
+        for definition in [definitions.get(field["key"]) or {}]
+    )
+
+
 def _create_tabs(menu: _Menu) -> list[dict[str, Any]]:
     if "criar" not in menu.granted or own_records_config(menu.setting.get("menu_config")):
         return []
-    return menu.tabs
+    return [tab for tab in menu.tabs if _fillable(menu, tab["key"])]
 
 
 def _record_actions(session: Any, actor: MobileActor, menu: _Menu, record: dict[str, Any]) -> list[str]:
@@ -153,7 +166,7 @@ def _record_actions(session: Any, actor: MobileActor, menu: _Menu, record: dict[
         )
 
     actions = []
-    if "editar" not in off and _allowed("editar"):
+    if "editar" not in off and _allowed("editar") and _fillable(menu, tab):
         actions.append("editar")
     if (
         not own and _allowed("editar") and menu.setting.get("process_record_state_enabled")
