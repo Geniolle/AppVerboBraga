@@ -161,6 +161,16 @@ def _report(db, record_id, author, *, status="", entity_id=1):
     db.flush()
 
 
+@pytest.mark.parametrize("title, label", [("", "Reporte Infantil"), ("Assunto X", "Assunto X")])
+def test_o_assunto_da_pendencia_vem_da_regra(db, monkeypatch, title, label):
+    monkeypatch.setattr(lh, "_is_recipient", lambda *a, **k: True)
+    _report(db, "a", 201)
+    rule = {**PENDING_MENU[0]["menu_config"]["pending_rule"], "title": title}
+    home = lh.build_leader_home_v1(db, entity_id=1, user_id=101, today=TODAY, visible_menu_keys=["app_reporte"],
+                                   sidebar_menu_settings=[{**PENDING_MENU[0], "menu_config": {"pending_rule": rule}}])
+    assert [r["label"] for r in _block(home, "pendencias")["rows"]] == [label]
+
+
 @pytest.mark.parametrize("can_open", [True, False])
 def test_pendencias_so_dos_liderados_e_abrir_so_com_permissao(db, monkeypatch, can_open):
     monkeypatch.setattr(lh, "_is_recipient", lambda *a, **k: can_open)

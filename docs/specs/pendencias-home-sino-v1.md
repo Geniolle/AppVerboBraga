@@ -8,7 +8,7 @@ Fica na configuração do processo (`menu_config.pending_rule`), editada em Defi
 | `field_key`, `value` | o que abre a pendência (ex.: Informar incidente = Sim) |
 | `done_field_key`, `done_value` | o que a fecha (ex.: Status incidente = Concluído) |
 | `initial_value` | opcional: ao gravar um registo que abre a pendência sem o campo que fecha, este fica com este valor (ex.: Em espera) |
-| `title` | título do bloco no Home (vazio = nome do menu) |
+| `title` | assunto da pendência no sino e em "Para resolver" do líder (vazio = nome do menu) |
 
 Pendente = registo ativo, com o campo que abre no valor indicado e o campo que fecha ainda sem o seu. Acentos e maiúsculas não contam; num campo sim/não escreve-se "Sim" ou "Não".
 

@@ -20,7 +20,8 @@ from appgenesis.services import leader_home as lh
 
 TODAY = date(2026, 12, 24)
 SCALE = "escala_x"
-LINK = {"menu": SCALE, "person": "quem", "date": "dia", "department": "dep", "answer": "presenca", "confirmed": "Sim"}
+LINK = {"menu": SCALE, "person": "quem", "date": "dia", "department": "dep", "answer": "presenca", "confirmed": "Sim",
+        "title": "Assunto da escala"}
 MENUS = [{"key": SCALE, "menu_config": {}}, {"key": "minhas", "menu_config": {"own_records_view": LINK}}]
 
 
@@ -113,12 +114,14 @@ def test_abrir_so_o_que_o_perfil_ja_mostra(db, visible, shown, can_open):
     })
     assert _block(home, "pendencias")["rows"][0]["can_open"] is can_open
     html = _html(home)
-    assert ("open_record=c" in html) is can_open and "Bruno · 03/01 · <strong>Não posso</strong>" in html
+    assert ("open_record=c" in html) is can_open and "<strong>Assunto da escala</strong> · Bruno · 03/01" in html
+    assert "Não posso" not in html
     # O sino só leva o que o líder pode abrir; no Home não se repete num card à parte.
     bell = lh.refused_pending_blocks_v1(home)
     assert [row["cells"] for block in bell for row in block["rows"]] == (
-        [["Bruno", "03/01", "Não posso", "-"]] if can_open else []
+        [["Bruno", "03/01", "Não posso"]] if can_open else []
     )
+    assert [block["title"] for block in bell] == (["Assunto da escala"] if can_open else [])
     assert lh.dedupe_pending_blocks_v1(bell, home) == []
     assert "Nota interna" not in html
 
@@ -137,6 +140,13 @@ def test_sem_opcao_que_confirma_qualquer_resposta_serve(db):
     link = {key: value for key, value in LINK.items() if key != "confirmed"}
     home = _home(db, menus=[MENUS[0], {"key": "minhas", "menu_config": {"own_records_view": link}}])
     assert (home["refused"], [r["name"] for r in _block(home)["waiting"]]) == ([], ["Ana"])
+
+
+def test_sem_titulo_o_assunto_e_o_nome_do_menu(db):
+    _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
+    link = {key: value for key, value in LINK.items() if key != "title"}
+    home = _home(db, menus=[{**MENUS[0], "label": "Escala"}, {"key": "minhas", "menu_config": {"own_records_view": link}}])
+    assert _block(home, "pendencias")["rows"][0]["label"] == "Escala"
 
 
 def test_trocar_a_pessoa_ou_mudar_a_resposta_resolve(db):

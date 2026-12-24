@@ -3,7 +3,7 @@
 Um menu de lista sem registos próprios: mostra os de outro menu em que a pessoa escolhida é o utilizador, de hoje
 em diante, e deixa-o responder num só campo. A resposta fica no registo de origem. Tudo por configuração:
 
-  menu da vista:     own_records_view = {menu, person, date, department, answer, confirmed}
+  menu da vista:     own_records_view = {menu, person, date, department, answer, confirmed, title}
   menu de origem:    answer_field = {field, resets_with}
 """
 
