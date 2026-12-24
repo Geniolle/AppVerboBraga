@@ -62,8 +62,8 @@ def _home(db, user_id=101, menus=MENUS, **kwargs):
     )
 
 
-def _block(home):
-    return next((block for block in home["blocks"] if block["key"] == "presencas"), None)
+def _block(home, key="presencas"):
+    return next((block for block in home["blocks"] if block["key"] == key), None)
 
 
 def _html(home):
@@ -85,10 +85,11 @@ def test_so_quem_nao_confirmou_de_hoje_em_diante_nos_meus_departamentos(db):
     _add(db, "outra_entidade", "Dora", "2027-01-03", entity_id=2)
     _add(db, "outro_menu", "Dora", "2027-01-03", menu="rascunho")
     _add(db, "proprio", "Lia Líder", "2027-01-03")
-    block = _block(_home(db))
-    assert block["total"] == 2
+    home = _home(db)
+    block = _block(home)
+    assert block["total"] == 1
     assert block["waiting"] == [{"name": "Ana", "department": "", "dates": "24/12, 10/01"}]
-    assert [(r["name"], r["date"], r["answer"], r["can_open"]) for r in block["refused"]] == [
+    assert [(r["name"], r["date"], r["answer"], r["can_open"]) for r in _block(home, "pendencias")["rows"]] == [
         ("Bruno", "03/01", "Não posso", False)
     ]
 
@@ -110,9 +111,15 @@ def test_abrir_so_o_que_o_perfil_ja_mostra(db, visible, shown, can_open):
     home = _home(db, visible_menu_keys=visible, history_map={
         SCALE: [{"record_id": key, "section_key": "aba"} for key in shown]
     })
-    assert _block(home)["refused"][0]["can_open"] is can_open
+    assert _block(home, "pendencias")["rows"][0]["can_open"] is can_open
     html = _html(home)
-    assert ("open_record=c" in html) is can_open and "Bruno · 03/01" in html
+    assert ("open_record=c" in html) is can_open and "Bruno · 03/01 · <strong>Não posso</strong>" in html
+    # O sino só leva o que o líder pode abrir; no Home não se repete num card à parte.
+    bell = lh.refused_pending_blocks_v1(home)
+    assert [row["cells"] for block in bell for row in block["rows"]] == (
+        [["Bruno", "03/01", "Não posso", "-"]] if can_open else []
+    )
+    assert lh.dedupe_pending_blocks_v1(bell, home) == []
     assert "Nota interna" not in html
 
 
@@ -128,8 +135,28 @@ def test_sem_opcao_que_confirma_qualquer_resposta_serve(db):
     _add(db, "a", "Ana", "2027-01-10")
     _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
     link = {key: value for key, value in LINK.items() if key != "confirmed"}
-    block = _block(_home(db, menus=[MENUS[0], {"key": "minhas", "menu_config": {"own_records_view": link}}]))
-    assert (block["refused"], [r["name"] for r in block["waiting"]]) == ([], ["Ana"])
+    home = _home(db, menus=[MENUS[0], {"key": "minhas", "menu_config": {"own_records_view": link}}])
+    assert (home["refused"], [r["name"] for r in _block(home)["waiting"]]) == ([], ["Ana"])
+
+
+def test_trocar_a_pessoa_ou_mudar_a_resposta_resolve(db):
+    _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
+    assert len(_block(_home(db), "pendencias")["rows"]) == 1
+    record = db.query(ProcessRecord).one()
+    for values in ({"quem": "Ana"}, {"quem": "Bruno", "presenca": "Sim"}):
+        record.values_json = json.dumps({"dia": "2027-01-03", "dep": "Crianças", **values})
+        db.flush()
+        assert _block(_home(db), "pendencias")["rows"] == []
+
+
+def test_com_o_bloco_desligado_a_troca_aparece_num_card(db):
+    _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
+    off = {"leader_blocks": [{"key": key, "enabled": False} for key in lh.DEFAULT_TITLES]}
+    home = _home(db, menus=[*MENUS, {"key": "home", "menu_config": off}], visible_menu_keys=[SCALE],
+                 history_map={SCALE: [{"record_id": "c", "section_key": "aba"}]})
+    assert home["blocks"] == []
+    assert len(lh.dedupe_pending_blocks_v1(lh.refused_pending_blocks_v1(home), home)) == 1
+    assert lh.refused_pending_blocks_v1(None) == []
 
 
 @pytest.mark.parametrize("people, more", [(3, False), (6, True)])
@@ -149,7 +176,6 @@ def test_ecra_vazio_e_com_nomes(db):
     html = _html(_home(db))
     assert "Escalas por confirmar" in html and "Ana · 10/01" in html and "Ninguém por confirmar." not in html
     assert "Responderam que não" not in html and "Sem resposta" not in html
-    # Com os dois grupos, cada um tem o seu subtítulo.
+    assert "Nada pendente da sua equipa." in html
     _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
-    html = _html(_home(db))
-    assert "Responderam que não" in html and "Sem resposta" in html
+    assert "Nada pendente da sua equipa." not in _html(_home(db))

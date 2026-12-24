@@ -18,7 +18,7 @@ O menu **Minhas Escalas** tem uma aba, **Atribuídos a mim**: cada pessoa vê s�
 
 - O campo **Presença** é opcional e só de leitura: quem responde é a pessoa.
 - Editar a escala mantém a resposta. Trocar a pessoa ou a data limpa-a. Um registo novo ou copiado nasce sem resposta.
-- Quem não confirmou aparece ao líder na Home: `docs/specs/home-lider-v1.md`, bloco `presencas`.
+- O líder vê na Home quem ainda não respondeu (bloco `presencas`) e, em "Para resolver" e no sino, quem respondeu "Não posso": `docs/specs/home-lider-v1.md`.
 - Responder "Não posso" não tira a pessoa da escala: quem decide a troca é o líder.
 
 ## Permissões
