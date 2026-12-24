@@ -106,7 +106,7 @@ def write(label, text):
 
 def hide_keyboard():
     if "mInputShown=true" in adb("shell", "dumpsys", "input_method"):
-        adb("shell", "input", "keyevent", "111")
+        adb("shell", "input", "keyevent", "4")
         time.sleep(1)
 
 
@@ -239,15 +239,15 @@ def fill():
     tap("Concluir")
     adb("shell", "input", "swipe", "540", "1500", "540", "700", "300")
     time.sleep(1)
+    tap("Já avisei o líder")
     write("Hora", "0930")
     shot("hora-com-teclado")
-    hide_keyboard()
-    tap("Já avisei o líder")
-    shot("formulario-cheio")
 
 
 def save():
-    tap("Gravar")
+    # Com o teclado aberto: o Gravar tem de se ver por cima dele.
+    assert "mInputShown=true" in adb("shell", "dumpsys", "input_method"), "o teclado devia estar aberto"
+    tap("Gravar", scroll=False)
     wait("Registo criado com sucesso.", 20)
     shot("criado")
 
@@ -327,8 +327,15 @@ def offline():
 
 def looks():
     adb("shell", "cmd", "uimode", "night", "yes")
-    time.sleep(4)
-    shot("escuro-inicio")
+    time.sleep(1)
+    shot("escuro-1s")
+    time.sleep(5)
+    shot("escuro-6s")
+    adb("shell", "am", "force-stop", APP)
+    launch()
+    wait("Olá, Tiago", 60)
+    time.sleep(3)
+    shot("escuro-aberto-de-novo")
     adb("shell", "cmd", "uimode", "night", "no")
     adb("shell", "settings", "put", "system", "font_scale", "1.3")
     time.sleep(4)
