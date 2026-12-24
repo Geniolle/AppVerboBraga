@@ -21,7 +21,6 @@ from appgenesis.services.expiry_records import _menu_configs_v1
 from appgenesis.services.own_records_view import list_unconfirmed_records, own_records_config
 from appgenesis.services.pending_records import (
     PENDING_RULE_KEY,
-    _is_recipient,
     is_record_pending_v1,
     normalize_pending_rule_v1,
 )
@@ -202,9 +201,10 @@ def _events(records: list[dict[str, Any]], departments: list[str], today: date) 
 
 
 def _pending(
-    session: Any, entity_id: int, user_id: int, team: dict[str, Any], menu_settings: Any, visible: set[str]
+    session: Any, entity_id: int, team: dict[str, Any], menu_settings: Any, visible: set[str],
+    history_map: dict[str, list[dict[str, Any]]],
 ) -> list[dict[str, Any]]:
-    """Pendências abertas criadas por liderados. Sem permissão de resolver: só processo, autor e data."""
+    """Pendências abertas criadas por liderados. Só assunto, autor e data; abre o que o perfil já mostra."""
     names = {p["user_id"]: p["name"] for p in team["people"] if p["user_id"]}
     found = []
     for item in menu_settings:
@@ -219,9 +219,7 @@ def _pending(
         ]
         if not records:
             continue
-        can_open = _is_recipient(
-            session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, done_field=rule["done_field_key"]
-        )
+        shown = {record.get("record_id") for record in history_map.get(menu_key) or []}
         for record in records:
             created = _date(record.get("created_at"))
             found.append({
@@ -231,7 +229,7 @@ def _pending(
                 "date": f"{created:%d/%m}" if created else "",
                 "record_id": record["record_id"],
                 "section_key": record.get("section_key") or "",
-                "can_open": can_open,
+                "can_open": record["record_id"] in shown,
             })
     return found
 
@@ -349,7 +347,9 @@ def build_leader_home_v1(
         key = block["key"]
         if key == "pendencias":
             # Primeiro as trocas: têm data marcada.
-            data = {"rows": [*refused, *_pending(session, entity_id, user_id, team, sidebar_menu_settings, visible)]}
+            data = {"rows": [
+                *refused, *_pending(session, entity_id, team, sidebar_menu_settings, visible, history_map or {}),
+            ]}
         elif key == "presencas":
             if unconfirmed is None:
                 continue

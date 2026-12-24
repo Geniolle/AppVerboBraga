@@ -162,8 +162,7 @@ def _report(db, record_id, author, *, status="", entity_id=1):
 
 
 @pytest.mark.parametrize("title, label", [("", "Reporte Infantil"), ("Assunto X", "Assunto X")])
-def test_o_assunto_da_pendencia_vem_da_regra(db, monkeypatch, title, label):
-    monkeypatch.setattr(lh, "_is_recipient", lambda *a, **k: True)
+def test_o_assunto_da_pendencia_vem_da_regra(db, title, label):
     _report(db, "a", 201)
     rule = {**PENDING_MENU[0]["menu_config"]["pending_rule"], "title": title}
     home = lh.build_leader_home_v1(db, entity_id=1, user_id=101, today=TODAY, visible_menu_keys=["app_reporte"],
@@ -172,20 +171,21 @@ def test_o_assunto_da_pendencia_vem_da_regra(db, monkeypatch, title, label):
 
 
 @pytest.mark.parametrize("can_open", [True, False])
-def test_pendencias_so_dos_liderados_e_abrir_so_com_permissao(db, monkeypatch, can_open):
-    monkeypatch.setattr(lh, "_is_recipient", lambda *a, **k: can_open)
+def test_pendencias_so_dos_liderados_e_abre_o_que_o_perfil_mostra(db, can_open):
+    history = {"app_reporte": [{"record_id": "a"}] if can_open else []}
     _report(db, "a", 201)
     _report(db, "resolvida", 201, status="Concluído")
     _report(db, "alheia", 401)
     _report(db, "outra_entidade", 201, entity_id=2)
     home = lh.build_leader_home_v1(db, entity_id=1, user_id=101, today=TODAY,
-                                   visible_menu_keys=["app_reporte"], sidebar_menu_settings=PENDING_MENU)
+                                   visible_menu_keys=["app_reporte"], sidebar_menu_settings=PENDING_MENU,
+                                   history_map=history)
     rows = _block(home, "pendencias")["rows"]
     assert [(r["record_id"], r["name"], r["can_open"]) for r in rows] == [("a", "Ana", can_open)]
     assert "Dado de criança" not in str(home)
     env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
     html = env.get_template("partials/home_leader_blocks_v1.html").render(leader_home=home)
-    assert ("open_record=a" in html) is can_open
+    assert ("open_record=a" in html) is can_open and ('aria-label="Abrir: Ana' in html) is can_open
     hidden = lh.build_leader_home_v1(db, entity_id=1, user_id=101, sidebar_menu_settings=PENDING_MENU)
     assert _block(hidden, "pendencias")["rows"] == []
 
