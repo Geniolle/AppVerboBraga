@@ -12,6 +12,7 @@ from appgenesis.admin_subprocesses.rotulos import load_rotulos_v1, rotulos_edito
 from appgenesis.services.phone_country import list_phone_country_options
 from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, mark_contactos_readonly_fields
 from appgenesis.services.equipa_view import EQUIPA_MENU_KEY, mark_equipa_readonly_fields
+from appgenesis.services.own_records_view import list_own_records, mark_answer_fields, own_records_config
 from appgenesis.services.dados_organizativos import (
     entity_work_days_v1,
     get_dados_organizativos_v1,
@@ -559,13 +560,17 @@ def _resolve_actor_menu_process_maps(
             menu_process_quantity_values_map[menu_key] = quantity_values_by_rule
         if uses_entity_records_v1(menu_key, sidebar_item.get("menu_config")):
             # Processos partilhados por entidade (ex.: Agenda): registos na tabela process_records.
-            menu_history_rows = (
-                list_process_records(
+            if selected_entity_id is None:
+                menu_history_rows = []
+            elif own_records_config(sidebar_item.get("menu_config")):
+                menu_history_rows = list_own_records(
+                    session, entity_id=selected_entity_id, menu_config=sidebar_item["menu_config"],
+                    viewer_user_id=actor_user_id,
+                )
+            else:
+                menu_history_rows = list_process_records(
                     session, entity_id=selected_entity_id, menu_key=menu_key, viewer_user_id=actor_user_id
                 )
-                if selected_entity_id is not None
-                else []
-            )
             # Condicao do perfil: "Registo do utilizador" mostra so os registos criados pelo proprio utilizador.
             record_scope = record_scope_for_menu_v1(
                 session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
@@ -1023,6 +1028,7 @@ def _apply_actor_access_filter_v1(
         if isinstance(_row, dict):
             mark_contactos_readonly_fields(_row, _meu_perfil_fields, _contactos_levels)
             mark_equipa_readonly_fields(_row, _equipa_levels)
+            mark_answer_fields(_row)
     if allowed_menu_keys is None:
         return visible_sidebar_menu_keys
     # Com o filtro, a permissao vem da funcao (nao de requires_admin).

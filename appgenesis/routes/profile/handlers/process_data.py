@@ -61,6 +61,7 @@ from appgenesis.services.process_record_actions import Reason, record_action_rea
 from appgenesis.services.dados_organizativos import date_allowed_by_entity_calendar_v1, entity_work_days_v1
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.equipa_view import editable_fields, is_equipa_view, team_rule, update_team_member
+from appgenesis.services.own_records_view import keep_answer, own_records_config, save_own_answer
 from appgenesis.services.auth import is_admin_user
 from appgenesis.services.user_system import normalize_user_system_type_v1
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
@@ -400,6 +401,42 @@ def _save_equipa_v1(
     return _redirect(profile_success="Registo atualizado com sucesso.")
 
 
+def _save_own_answer_v1(
+    *,
+    session: Session,
+    submitted_form: Any,
+    menu_config: dict[str, Any],
+    menu_key: str,
+    history_action: str,
+    record_id: str,
+    entity_id: int,
+    user_id: int,
+) -> RedirectResponse:
+    """Vista "os meus registos": só se grava a resposta, e só num registo de quem responde."""
+
+    def _redirect(**params: Any) -> RedirectResponse:
+        return RedirectResponse(
+            url=_build_post_save_redirect_url_v6(submitted_form, menu=menu_key, **params),
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    answer_key = own_records_config(menu_config)["answer"]
+    levels = object_field_levels_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    if history_action != "update" or (levels is not None and not levels.get(answer_key)):
+        return _redirect(profile_error="Aqui só pode responder às suas escalas.")
+    try:
+        found = save_own_answer(
+            session, entity_id=entity_id, menu_config=menu_config, viewer_user_id=user_id, record_id=record_id,
+            answer=submitted_form.get(f"process_field__{answer_key}"),
+        )
+    except ValueError as exc:
+        return _redirect(profile_error=str(exc))
+    if not found:
+        return _redirect(profile_error="Registo não encontrado.")
+    session.commit()
+    return _redirect(profile_success="Resposta guardada com sucesso.")
+
+
 def _save_entity_process_record(
     *,
     session: Session,
@@ -419,6 +456,17 @@ def _save_entity_process_record(
             session=session,
             submitted_form=submitted_form,
             process_setting=process_setting,
+            menu_key=menu_key,
+            history_action=history_action,
+            record_id=record_id,
+            entity_id=entity_id,
+            user_id=user_id,
+        )
+    if own_records_config(process_setting.get("menu_config")):
+        return _save_own_answer_v1(
+            session=session,
+            submitted_form=submitted_form,
+            menu_config=process_setting["menu_config"],
             menu_key=menu_key,
             history_action=history_action,
             record_id=record_id,
@@ -783,6 +831,7 @@ def _save_entity_process_record(
         new_state = None
 
     apply_initial_value_v1(process_setting.get("menu_config"), values, stored_values)
+    keep_answer(process_setting.get("menu_config"), values, stored_values)
 
     unique_field_keys = normalize_unique_fields_v1((process_setting.get("menu_config") or {}).get(UNIQUE_FIELDS_KEY))
 

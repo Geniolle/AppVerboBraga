@@ -4,11 +4,13 @@
 
   python -m scripts.menu_lugares_escala_v1 --acumular --entidade 1 [--gravar]
   python -m scripts.menu_lugares_escala_v1 --rascunho --menu-escala escala_de_trabalho --entidade 1 [--gravar]
+  python -m scripts.menu_lugares_escala_v1 --minhas-escalas --menu-escala escala_de_trabalho --entidade 1 [--gravar]
 
 --acumular acrescenta a cada função, em Definições > Departamentos, com quem se acumula na mesma data. Não marca
 nenhuma: isso é dado de cada departamento.
 --rascunho cria antes os menus Gerar escala e Rascunho da escala (secção 7) e liga-os à Escala, que já tem de
 estar configurada com scripts/escala_automatica_v1.py.
+--minhas-escalas cria o menu Minhas Escalas (docs/specs/minhas-escalas-v1.md) e acrescenta à Escala o campo Presença.
 
 Sem --gravar, mostra o que faria e não grava. --entidade é o id interno. O departamento, a função e a sala são
 cópias dos campos da Escala; os dias e as semanas são os da Equipa. Os rótulos e as listas são só o valor
@@ -31,10 +33,13 @@ from appgenesis.services.auto_scale.loader import AUTO_SCALE_KEY
 from appgenesis.services.department_memberships import DEPARTMENT_ROLES_LIST_SOURCE
 from appgenesis.services.department_people import DEPARTMENT_MEMBERS_LIST_SOURCE
 from appgenesis.services.department_record_scope import is_department_field_v1
+from appgenesis.services.own_records_view import ANSWER_FIELD_KEY, OWN_RECORDS_VIEW_KEY
 from appgenesis.services.process_settings.subsequent_field_service import normalize_menu_process_subsequent_fields
 
 SLOTS_LABEL = "Lugares da escala"
 RUNS_LABEL, ITEMS_LABEL = "Gerar escala", "Rascunho da escala"
+OWN_LABEL, OWN_TAB = "Minhas Escalas", "Atribuídos a mim"
+ANSWERS = {"Confirmada": "verde", "Não posso": "vermelho"}
 EVERY_WEEK = "Todas"
 QUANTITIES = [str(number) for number in range(1, 11)]
 # Por ordem: nunca, só com funções do mesmo departamento, com qualquer uma que também acumule.
@@ -262,12 +267,16 @@ def sharing_config(departments: dict) -> dict:
     if len(rule["repeated_field_keys"]) != 1:
         raise SystemExit("PARADO: o grupo de funções já tem mais do que um campo.")
     field, options = _manual_list("custom_acumular_no_mesmo_dia", "Acumula no mesmo dia?", SHARING_OPTIONS)
-    key, header = field["key"], rule["header_key"]
-    config["additional_fields"].append(
-        {**field, "header_key": header, "is_required": False, "occupation": "multiply"}
-    )
+    rule["repeated_field_keys"].append(field["key"])
+    _add_field(config, {**field, "occupation": "multiply"}, options, rule["header_key"])
+    return config
+
+
+def _add_field(config: dict, field: dict, options: dict, header: str) -> None:
+    """Acrescenta um campo opcional no fim da aba."""
+    key = field["key"]
+    config["additional_fields"].append({**field, "header_key": header, "is_required": False})
     config["process_lists"] = [*(config.get("process_lists") or []), options]
-    rule["repeated_field_keys"].append(key)
     for name in ("visible_fields", "process_visible_fields"):
         config[name] = [*(config.get(name) or []), key]
     for name in ("visible_field_headers", "process_visible_field_header_map"):
@@ -275,7 +284,54 @@ def sharing_config(departments: dict) -> dict:
     rows = config.get("process_visible_field_rows") or []
     order = max((int(row.get("display_order") or 0) for row in rows), default=0) + 1
     config["process_visible_field_rows"] = [*rows, {"field_key": key, "header_key": header, "display_order": order}]
-    return config
+
+
+def own_scales_config(scale: dict, base: dict, scale_key: str) -> tuple[dict, dict]:
+    """(menu Minhas Escalas, Escala com o campo Presença)."""
+    department, role, slot_fields = _source_fields(scale)
+    person = _find(
+        scale["additional_fields"], lambda field: field.get("list_source_type") == DEPARTMENT_MEMBERS_LIST_SOURCE,
+        "a Escala não tem um só campo com a fonte Pessoas do mesmo departamento.",
+    )
+    day = _find(
+        scale["additional_fields"], lambda field: field.get("field_type") == "date",
+        "a Escala não tem um só campo de data.",
+    )
+    answer, answers = _manual_list("custom_presenca", "Presença", list(ANSWERS))
+    if scale.get(ANSWER_FIELD_KEY) or any(field["key"] == answer["key"] for field in scale["additional_fields"]):
+        raise SystemExit("PARADO: a Escala já tem o campo Presença.")
+    answer["list_badge_rules"] = [
+        {"operator": "equals", "value": value, "color": color} for value, color in ANSWERS.items()
+    ]
+    # Texto, e não lista: só se mostram, e as listas da Escala levariam nomes de outras pessoas.
+    shown = [{"key": f["key"], "label": f["label"], "field_type": "text"} for f in (department, role, *slot_fields)]
+    config = _menu_config(
+        base, scale, singular="Escala", plural=OWN_TAB, icon="event", lists=[answers], rules=[], unique=[],
+        fields=[{"key": day["key"], "label": day["label"], "field_type": "date"}, *shown, answer],
+    )
+    slot_keys = {field["key"] for field in slot_fields}
+    for field in config["additional_fields"]:
+        field["is_required"] = field["key"] == answer["key"]
+        if field["key"] in slot_keys:
+            field["visible_when"] = {"trigger_field": field["key"], "operator": "is_not_empty", "trigger_value": ""}
+    config["subsequent_fields"] = []
+    config["process_list_config"]["state_enabled"] = False
+    # A data e a resposta ficam também em ecrãs estreitos.
+    config["process_list_config"]["columns"] = [
+        {"field_key": field["key"], "source_kind": "field", "always_visible": field["key"] in {day["key"], answer["key"]},
+         "responsive_priority": at}
+        for at, field in enumerate(config["additional_fields"][1:])
+    ]
+    config["process_list_config"]["include_remaining_fields"] = False
+    config["list_actions_off"] = {config["additional_fields"][0]["key"]: ["copiar", "eliminar"]}
+    config[OWN_RECORDS_VIEW_KEY] = {
+        "menu": scale_key, "person": person["key"], "date": day["key"], "department": department["key"],
+        "answer": answer["key"],
+    }
+    source = copy.deepcopy(scale)
+    _add_field(source, copy.deepcopy(answer), copy.deepcopy(answers), scale["visible_field_headers"][day["key"]])
+    source[ANSWER_FIELD_KEY] = {"field": answer["key"], "resets_with": [person["key"], day["key"]]}
+    return config, source
 
 
 def create_sharing_field(session, *, entity_id: int) -> dict:
@@ -322,21 +378,38 @@ def create_draft_menus(session, *, scale_key: str, entity_id: int) -> dict[str, 
     return created
 
 
+def create_own_scales_menu(session, *, scale_key: str, entity_id: int) -> dict[str, dict]:
+    """Cria Minhas Escalas e acrescenta a Presença à Escala (sem commit)."""
+    scale = _read(session, scale_key, entity_id)
+    changed = {}
+
+    def _build(base: dict) -> dict:
+        config, changed["scale"] = own_scales_config(scale, base, scale_key)
+        return config
+
+    key, config = _create(session, OWN_LABEL, entity_id, _build)
+    _write(session, scale_key, entity_id, changed["scale"])
+    return {key: config, scale_key: changed["scale"]}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--menu-escala")
     parser.add_argument("--menu-equipa")
     parser.add_argument("--rascunho", action="store_true")
     parser.add_argument("--acumular", action="store_true")
+    parser.add_argument("--minhas-escalas", action="store_true")
     parser.add_argument("--entidade", type=int, required=True)
     parser.add_argument("--gravar", action="store_true")
     args = parser.parse_args()
-    if not args.acumular and not (args.menu_escala and (args.rascunho or args.menu_equipa)):
-        parser.error("indique --menu-escala com --menu-equipa ou --rascunho, ou só --acumular")
+    if not args.acumular and not (args.menu_escala and (args.rascunho or args.minhas_escalas or args.menu_equipa)):
+        parser.error("indique --menu-escala com --menu-equipa, --rascunho ou --minhas-escalas, ou só --acumular")
     with SessionLocal() as session:
         if args.acumular:
             fields = create_sharing_field(session, entity_id=args.entidade)["additional_fields"]
             created = {"sessoes": {"additional_fields": fields[-2:]}}
+        elif args.minhas_escalas:
+            created = create_own_scales_menu(session, scale_key=args.menu_escala, entity_id=args.entidade)
         elif args.rascunho:
             created = create_draft_menus(session, scale_key=args.menu_escala, entity_id=args.entidade)
         else:
