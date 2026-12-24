@@ -12,6 +12,7 @@ Aparecem antes dos cards de pendências e do resumo do sistema.
 | Chave | Conteúdo |
 |---|---|
 | `pendencias` | registos pendentes (regra de Pendências do processo) criados por liderados, nos menus visíveis; só processo, autor e data; **Abrir** só para quem já recebe a pendência desse processo |
+| `presencas` | quem está escalado nos departamentos liderados, de hoje em diante, e não confirmou: primeiro quem respondeu que não (com **Abrir**, se o perfil do líder já mostra esse registo), depois quem não respondeu, com as datas. O número conta pessoas. Não inclui o próprio líder. Lê a ligação de `docs/specs/minhas-escalas-v1.md`; numa entidade sem escala, o bloco não aparece |
 | `a_seguir` | 14 dias: ausências dos liderados (em curso incluídas, só nome e período; datas = dois primeiros campos de data do processo Ausências) e, para quem vê a Agenda, reuniões dos departamentos liderados e eventos sem departamento-alvo (máximo 5) |
 | `equipa` | número de liderados e quem não preencheu a disponibilidade mensal nos departamentos liderados |
 

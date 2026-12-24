@@ -331,7 +331,7 @@ def own_scales_config(scale: dict, base: dict, scale_key: str) -> tuple[dict, di
     config["sidebar_section"], config["visibility_scopes"] = SHARED_SECTION, list(MENU_VISIBILITY_SCOPES)
     config[OWN_RECORDS_VIEW_KEY] = {
         "menu": scale_key, "person": person["key"], "date": day["key"], "department": department["key"],
-        "answer": answer["key"],
+        "answer": answer["key"], "confirmed": next(iter(ANSWERS)),
     }
     source = copy.deepcopy(scale)
     _add_field(source, copy.deepcopy(answer), copy.deepcopy(answers), scale["visible_field_headers"][day["key"]])

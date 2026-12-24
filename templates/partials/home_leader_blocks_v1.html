@@ -15,6 +15,30 @@
     {% else %}
     <p class="home-process-empty-v1">Nada pendente da sua equipa.</p>
     {% endif %}
+    {% elif block.key == "presencas" %}
+    <h2>{{ block.title }}</h2>
+    <p class="home-process-count-v1">{{ block.total }}</p>
+    <p class="home-process-last-v1">{{ "colaborador" if block.total == 1 else "colaboradores" }}</p>
+    {% if block.refused %}
+    <p class="home-process-last-v1"><strong>Responderam que não</strong></p>
+    <ul>
+      {% for row in block.refused %}
+      <li>{{ row.name }} · {{ row.date }}{% if row.department %} · {{ row.department }}{% endif %} · {{ row.answer }}
+        {% if row.can_open %}<a href="/users/new?menu={{ row.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Abrir</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if block.waiting %}
+    <p class="home-process-last-v1"><strong>Sem resposta</strong></p>
+    <ul>
+      {% for row in block.waiting %}
+      <li>{{ row.name }} · {{ row.dates }}{% if row.department %} · {{ row.department }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if not block.total %}
+    <p class="home-process-empty-v1">Ninguém por confirmar.</p>
+    {% endif %}
     {% elif block.key == "a_seguir" %}
     <h2>{{ block.title }}</h2>
     <p class="home-process-last-v1"><strong>Ausências</strong></p>

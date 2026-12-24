@@ -1,0 +1,140 @@
+"""Home do líder: quem está escalado nos departamentos que lidera e ainda não confirmou."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+
+import pytest
+from jinja2 import Environment, FileSystemLoader
+from sqlalchemy import create_engine
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.orm import Session
+
+from appgenesis.models import EntityMember, SidebarMenuSetting, User
+from appgenesis.models.department import Department
+from appgenesis.models.entity_scoped import EntityDepartmentMembership
+from appgenesis.models.process_record import ProcessRecord
+from appgenesis.services import leader_home as lh
+
+TODAY = date(2026, 12, 24)
+SCALE = "escala_x"
+LINK = {"menu": SCALE, "person": "quem", "date": "dia", "department": "dep", "answer": "presenca", "confirmed": "Sim"}
+MENUS = [{"key": SCALE, "menu_config": {}}, {"key": "minhas", "menu_config": {"own_records_view": LINK}}]
+
+
+@compiles(JSONB, "sqlite")
+def _jsonb_sqlite(*_args, **_kwargs):
+    return "JSON"
+
+
+@pytest.fixture()
+def db():
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    for model in (User, Department, EntityMember, EntityDepartmentMembership, ProcessRecord, SidebarMenuSetting):
+        model.__table__.create(engine)
+    with Session(engine) as session:
+        session.add_all([Department(id=key, entity_id=1, name=name, is_active=True)
+                         for key, name in ((1, "Crianças"), (2, "Louvor"), (3, "Diaconato"))])
+        for key, name in ((1, "Lia Líder"), (2, "Rui Líder"), (3, "Ana")):
+            session.add(EntityMember(entity_id=1, id=key, full_name=name, legacy_member_id=key))
+            session.add(User(id=100 + key, member_id=key, login_email=f"u{key}@x.pt", password_hash="x"))
+        for person, department, role in ((1, 1, "Líder"), (2, 1, "Líder"), (2, 2, "Líder"), (3, 1, "Colaborador")):
+            session.add(EntityDepartmentMembership(
+                entity_id=1, id=person * 10 + department, entity_member_id=person, department_id=department,
+                role_name=role, is_active=True,
+            ))
+        session.flush()
+        yield session
+
+
+def _add(db, record_id, who, day, *, answer="", department="Crianças", state="ativo", entity_id=1, menu=SCALE):
+    db.add(ProcessRecord(entity_id=entity_id, menu_key=menu, record_id=record_id, state=state, values_json=json.dumps(
+        {"quem": who, "dia": day, "dep": department, "presenca": answer, "nota": "Nota interna"}
+    )))
+    db.flush()
+
+
+def _home(db, user_id=101, menus=MENUS, **kwargs):
+    return lh.build_leader_home_v1(
+        db, entity_id=1, user_id=user_id, today=TODAY, sidebar_menu_settings=menus, **kwargs
+    )
+
+
+def _block(home):
+    return next((block for block in home["blocks"] if block["key"] == "presencas"), None)
+
+
+def _html(home):
+    env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    return env.get_template("partials/home_leader_blocks_v1.html").render(leader_home=home)
+
+
+def test_so_quem_nao_confirmou_de_hoje_em_diante_nos_meus_departamentos(db):
+    _add(db, "a", "Ana", "2027-01-10")
+    _add(db, "b", "Ana", "2026-12-24")
+    _add(db, "b2", "Ana", "2026-12-24")
+    _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
+    _add(db, "confirmou", "Caio", "2027-01-03", answer="Sim")
+    _add(db, "passou", "Dora", "2026-12-23")
+    _add(db, "inativo", "Dora", "2027-01-03", state="inativo")
+    _add(db, "sem_data", "Dora", "")
+    _add(db, "vazio", "", "2027-01-03")
+    _add(db, "outro_departamento", "Dora", "2027-01-03", department="Louvor")
+    _add(db, "outra_entidade", "Dora", "2027-01-03", entity_id=2)
+    _add(db, "outro_menu", "Dora", "2027-01-03", menu="rascunho")
+    _add(db, "proprio", "Lia Líder", "2027-01-03")
+    block = _block(_home(db))
+    assert block["total"] == 2
+    assert block["waiting"] == [{"name": "Ana", "department": "", "dates": "24/12, 10/01"}]
+    assert [(r["name"], r["date"], r["answer"], r["can_open"]) for r in block["refused"]] == [
+        ("Bruno", "03/01", "Não posso", False)
+    ]
+
+
+def test_com_mais_de_um_departamento_diz_qual(db):
+    _add(db, "a", "Ana", "2027-01-10")
+    _add(db, "b", "Ana", "2027-01-17", department="Louvor")
+    _add(db, "c", "Ana", "2027-01-17", department="Diaconato")
+    block = _block(_home(db, user_id=102))
+    assert [(r["department"], r["dates"]) for r in block["waiting"]] == [("Crianças", "10/01"), ("Louvor", "17/01")]
+    assert block["total"] == 1
+
+
+@pytest.mark.parametrize("visible, shown, can_open", [
+    ([SCALE], ["c"], True), ([], ["c"], False), ([SCALE], ["outro"], False),
+])
+def test_abrir_so_o_que_o_perfil_ja_mostra(db, visible, shown, can_open):
+    _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
+    home = _home(db, visible_menu_keys=visible, history_map={
+        SCALE: [{"record_id": key, "section_key": "aba"} for key in shown]
+    })
+    assert _block(home)["refused"][0]["can_open"] is can_open
+    html = _html(home)
+    assert ("open_record=c" in html) is can_open and "Bruno · 03/01" in html
+    assert "Nota interna" not in html
+
+
+def test_quem_nao_lidera_nao_ve_e_sem_escala_nao_ha_bloco(db):
+    _add(db, "a", "Ana", "2027-01-10")
+    assert _home(db, user_id=103) is None
+    assert _block(_home(db, menus=[])) is None
+    # Menu partilhado pelo Owner numa entidade que não tem a Escala.
+    assert _block(_home(db, menus=MENUS[1:])) is None
+
+
+def test_sem_opcao_que_confirma_qualquer_resposta_serve(db):
+    _add(db, "a", "Ana", "2027-01-10")
+    _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
+    link = {key: value for key, value in LINK.items() if key != "confirmed"}
+    block = _block(_home(db, menus=[MENUS[0], {"key": "minhas", "menu_config": {"own_records_view": link}}]))
+    assert (block["refused"], [r["name"] for r in block["waiting"]]) == ([], ["Ana"])
+
+
+def test_ecra_vazio_e_com_nomes(db):
+    assert "Ninguém por confirmar." in _html(_home(db))
+    _add(db, "a", "Ana", "2027-01-10")
+    html = _html(_home(db))
+    assert "Escalas por confirmar" in html and "Ana · 10/01" in html and "Sem resposta" in html
+    assert "Responderam que não" not in html and "Ninguém por confirmar." not in html

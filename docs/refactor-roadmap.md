@@ -1200,3 +1200,11 @@ Só configuração em produção, sem código nem deploy.
 - **Regra nova:** `AGENTS.md`, secção 15.
 - **Produção:** menu, campo e acesso criados, e menu passado para o Owner, em 2026-12-24, com backup. Sem migration.
 - **Testes:** `tests/test_minhas_escalas_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — Home do líder: escalas por confirmar
+
+- **Porquê:** o líder só via a Presença abrindo a Escala de trabalho, registo a registo.
+- **Código:** bloco `presencas` em `leader_home.py`, com `list_unconfirmed_records` em `own_records_view.py`. Título, ordem e mostrar editam-se nos Blocos do líder, como os outros.
+- **Configuração:** `own_records_view.confirmed` diz qual a opção que confirma. Sem ela, qualquer resposta conta como confirmada.
+- **Sem migration.** **Testes:** `tests/test_home_lider_presencas_v1.py`. **Adam:** sem alteração.
+- **Por fazer em produção, com backup e autorização:** deploy e gravar `confirmed` no menu Minhas Escalas.

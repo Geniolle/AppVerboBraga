@@ -181,7 +181,7 @@ def test_pendencias_so_dos_liderados_e_abrir_so_com_permissao(db, monkeypatch, c
 
 
 def test_blocos_ligar_titulo_e_ordem(db):
-    assert [b["key"] for b in lh.normalize_leader_blocks_v1(None)] == ["pendencias", "a_seguir", "equipa"]
+    assert [b["key"] for b in lh.normalize_leader_blocks_v1(None)] == ["pendencias", "presencas", "a_seguir", "equipa"]
     db.add(SidebarMenuSetting(entity_id=1, menu_key="home", menu_label="Home", menu_config='{"outra": 1}'))
     db.flush()
     ok, error = lh.update_leader_blocks_v1(db, [

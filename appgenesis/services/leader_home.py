@@ -18,6 +18,7 @@ from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services import agenda_weekly_summary as agenda
 from appgenesis.services.equipa_view import load_led_memberships
 from appgenesis.services.expiry_records import _menu_configs_v1
+from appgenesis.services.own_records_view import list_unconfirmed_records, own_records_config
 from appgenesis.services.pending_records import (
     PENDING_RULE_KEY,
     _is_recipient,
@@ -30,7 +31,10 @@ ABSENCE_MENU_KEY = "ausencias"
 AHEAD_DAYS = 14
 MAX_EVENTS = 5
 BLOCKS_CONFIG_KEY = "leader_blocks"
-DEFAULT_TITLES = {"pendencias": "Para resolver", "a_seguir": "A seguir (14 dias)", "equipa": "A minha equipa"}
+DEFAULT_TITLES = {
+    "pendencias": "Para resolver", "presencas": "Escalas por confirmar", "a_seguir": "A seguir (14 dias)",
+    "equipa": "A minha equipa",
+}
 
 
 # ###################################################################################
@@ -232,6 +236,51 @@ def _pending(
     return found
 
 
+def _unconfirmed(
+    session: Any, entity_id: int, user_id: int, team: dict[str, Any], menu_settings: Any, visible: set[str],
+    history_map: dict[str, list[dict[str, Any]]], today: date,
+) -> dict[str, Any] | None:
+    """Quem ainda não confirmou a escala. None = a entidade não tem um menu de escala com resposta."""
+    menus = {str(item.get("key") or "").strip().lower(): item for item in menu_settings}
+    configs = [
+        item.get("menu_config") for item in menu_settings
+        if (own_records_config(item.get("menu_config")) or {}).get("menu") in menus
+    ]
+    if not configs:
+        return None
+    many = len(team["departments"]) > 1
+    refused, waiting = [], {}
+    for menu_config in configs:
+        for row in list_unconfirmed_records(
+            session, entity_id=entity_id, menu_config=menu_config, departments=team["departments"],
+            viewer_user_id=user_id, today=today,
+        ):
+            day, department = f"{row['date']:%d/%m}", row["department"] if many else ""
+            if not row["answer"]:
+                days = waiting.setdefault((row["name"], department), [])
+                if day not in days:
+                    days.append(day)
+                continue
+            # Abre só o que o perfil do líder já lhe mostra nesse menu.
+            opened = next(
+                (record for record in history_map.get(row["menu_key"]) or []
+                 if row["menu_key"] in visible and record.get("record_id") == row["record_id"]), None,
+            )
+            refused.append({
+                "name": row["name"], "date": day, "department": department, "answer": row["answer"],
+                "menu_key": row["menu_key"], "record_id": row["record_id"], "can_open": opened is not None,
+                "section_key": (opened or {}).get("section_key") or "",
+            })
+    return {
+        "total": len({row["name"] for row in refused} | {name for name, _ in waiting}),
+        "refused": refused,
+        "waiting": [
+            {"name": name, "department": department, "dates": ", ".join(days)}
+            for (name, department), days in waiting.items()
+        ],
+    }
+
+
 def dedupe_pending_blocks_v1(
     pending_blocks: list[dict[str, Any]], leader_home: dict[str, Any] | None
 ) -> list[dict[str, Any]]:
@@ -277,6 +326,12 @@ def build_leader_home_v1(
         key = block["key"]
         if key == "pendencias":
             data = {"rows": _pending(session, entity_id, user_id, team, sidebar_menu_settings, visible)}
+        elif key == "presencas":
+            data = _unconfirmed(
+                session, entity_id, user_id, team, sidebar_menu_settings, visible, history_map or {}, today
+            )
+            if data is None:
+                continue
         elif key == "equipa":
             data = _team_block(team)
         else:
