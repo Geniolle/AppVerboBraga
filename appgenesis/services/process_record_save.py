@@ -49,6 +49,7 @@ from appgenesis.services.process_field_rules import (
 )
 from appgenesis.services.process_record_actions import Reason, record_action_reasons_v1
 from appgenesis.services.process_records_service import (
+    EmptyRecordError,
     create_process_record,
     delete_process_record,
     get_process_record,
@@ -816,7 +817,7 @@ def save_process_record_v1(
             created_by_user_id=user_id,
         )
         draft_message = sync_draft(session, **draft_context, record_id=created_id, user_id=user_id)
-    except ScaleConfigError as exc:
+    except (ScaleConfigError, EmptyRecordError) as exc:
         session.rollback()
         return _refused(str(exc))
     session.commit()

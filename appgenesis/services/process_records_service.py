@@ -94,6 +94,10 @@ def _to_dict(row: ProcessRecord, expiry_field: str = "") -> dict[str, Any]:
     }
 
 
+class EmptyRecordError(ValueError):
+    """Registo sem nenhum valor: a mensagem e para mostrar a quem grava."""
+
+
 def list_process_records(
     session: Session,
     *,
@@ -160,7 +164,7 @@ def create_process_record(
         raise ValueError("Equipa: as pessoas entram no departamento em Contactos")
     clean_values = _normalize_values(values)
     if not clean_values:
-        raise ValueError("registo sem valores")
+        raise EmptyRecordError("Preencha pelo menos um campo.")
     now = datetime.now(timezone.utc)
     record_id = uuid.uuid4().hex
     session.add(
@@ -204,7 +208,7 @@ def update_process_record(
     if values is not None:
         clean_values = _normalize_values(values)
         if not clean_values:
-            raise ValueError("registo sem valores")
+            raise EmptyRecordError("Preencha pelo menos um campo.")
         row.values_json = json.dumps(clean_values, ensure_ascii=False)
     if state is not None:
         row.state = _normalize_state(state)
@@ -238,6 +242,7 @@ def _find_row(session: Session, *, entity_id: Any, menu_key: Any, record_id: Any
 
 
 __all__ = [
+    "EmptyRecordError",
     "ENTITY_RECORD_MENU_KEYS",
     "SHARED_RECORDS_CONFIG_KEY",
     "uses_entity_records_v1",
