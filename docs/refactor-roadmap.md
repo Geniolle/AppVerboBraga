@@ -1183,3 +1183,12 @@ Só configuração em produção, sem código nem deploy.
 - **Sem migration nem configuração nova.** Os outros menus não mudam.
 - **Testes:** `tests/test_auto_scale_drafts_v1.py`, `tests/test_pessoas_do_departamento_v1.py`. **Adam:** sem alteração.
 - **Por fazer:** staging, deploy e validação com um líder.
+
+## 2026-12-24 — Minhas Escalas: ver as minhas e responder
+
+- **Porquê:** cada pessoa precisa de ver as suas próximas escalas e dizer se pode servir; o líder precisa de ver a resposta.
+- **Código:** `own_records_view.py` é uma vista por configuração (`own_records_view` no menu, `answer_field` na Escala). Lista em `page.py`, resposta em `process_data.py`, um só cartão em `applyOwnRecordsLayoutV1`.
+- **Script:** `menu_lugares_escala_v1 --minhas-escalas` cria o menu e o campo Presença.
+- **Sem migration.** Sem a configuração, nenhum menu muda.
+- **Testes:** `tests/test_minhas_escalas_v1.py`. **Adam:** sem alteração. **Especificação:** `docs/specs/minhas-escalas-v1.md`.
+- **Por fazer em produção, com backup e autorização:** deploy, criar o menu e o campo, criar o perfil e juntá-lo à função que todos têm.

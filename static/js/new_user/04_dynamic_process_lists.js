@@ -306,6 +306,11 @@ function applyQueryTabLayoutV1(layoutConfig, queryTab, label, processSetting) {
   };
 }
 
+// Vista "os meus registos": como uma aba de consulta, mas com um so cartao (sem ativos/inativos).
+function applyOwnRecordsLayoutV1(layoutConfig, label, processSetting) {
+  return { ...applyQueryTabLayoutV1(layoutConfig, { columns: [] }, label, processSetting), activeTitle: label };
+}
+
 function splitDynamicProcessListRowsV2(rows, layoutConfig) {
   const normalizedRows = Array.isArray(rows) ? rows.filter((row) => row && typeof row === "object") : [];
   return normalizedRows.reduce((accumulator, row) => {

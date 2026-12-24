@@ -609,7 +609,10 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   const queryTab = selectedSection && selectedSection.queryTab ? selectedSection.queryTab : null;
   const dataSectionKey = queryTab ? queryTab.sourceKey : String(selectedSection ? (selectedSection.key || "") : "");
   const baseLayoutConfig = getDynamicProcessLayoutConfig(processSetting, menuLabel, sectionLabel);
-  const viewLayoutConfig = queryTab ? applyQueryTabLayoutV1(baseLayoutConfig, queryTab, sectionLabel, processSetting) : baseLayoutConfig;
+  const tabLayoutConfig = queryTab ? applyQueryTabLayoutV1(baseLayoutConfig, queryTab, sectionLabel, processSetting) : baseLayoutConfig;
+  const viewLayoutConfig = processSetting && processSetting.own_records_view
+    ? applyOwnRecordsLayoutV1(tabLayoutConfig, sectionLabel, processSetting)
+    : tabLayoutConfig;
   const listActionsOff = (processSetting && processSetting.menu_config && processSetting.menu_config.list_actions_off) || {};
   const layoutConfig = {
     ...viewLayoutConfig,
@@ -1165,7 +1168,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
       layoutConfig,
       title: layoutConfig.activeTitle,
       emptyMessage: layoutConfig.emptyActiveMessage,
-      onCreate: queryTab
+      onCreate: layoutConfig.noCreate
         ? null
         : () => openDynamicProcessCreateInlineV2(sectionFieldsWithRules, layoutConfig, dynamicProcessActiveBodyEl)
     });
