@@ -1,0 +1,35 @@
+"""Gera src/icons.ts a partir do catalogo de icones do site, para o app mostrar os mesmos desenhos.
+
+Correr na raiz do repositorio: python appgenesis-mobile/scripts/generate_icons.py
+"""
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from appgenesis.services.sidebar_icon_catalog import ICON_CATALOG  # noqa: E402
+
+# So do app: navegacao e botoes. Material Design Icons (Apache 2.0), como o catalogo.
+APP_ICONS = {
+    "ui-menu": '<path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/>',
+    "ui-back": '<path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>',
+    "ui-next": '<path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>',
+    "ui-search": '<path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 '
+                 '4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/>',
+    "ui-phone": '<path d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 '
+                '19H7V5h10v14z"/>',
+}
+
+icons = {key: str(entry["svg"]) for key, entry in ICON_CATALOG.items()} | APP_ICONS
+lines = [
+    "// Gerado por scripts/generate_icons.py. Nao editar a mao.",
+    "// Material Design Icons, licenca Apache 2.0. Todos em viewBox 0 0 24 24.",
+    "export const ICONS: Record<string, string> = {",
+    *(f"  {json.dumps(key)}: {json.dumps(svg)}," for key, svg in icons.items()),
+    "};",
+    "",
+]
+(ROOT / "appgenesis-mobile" / "src" / "icons.ts").write_text("\n".join(lines), encoding="utf-8", newline="\n")
