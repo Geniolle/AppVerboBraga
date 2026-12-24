@@ -897,9 +897,11 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 22px;
+  padding: 16px 18px;
   border: 1px solid #e2e8f0;
-  border-radius: 18px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.45;
   background: #fff;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
 }
@@ -913,15 +915,15 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 13px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   background: #e8f0fe;
   color: #1d4ed8;
 }
 .home-process-icon-v1 svg {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 .home-process-pill-v1 {
   padding: 5px 12px;
@@ -932,20 +934,25 @@ body {
   font-weight: 600;
 }
 .home-process-count-v1 {
-  margin: 18px 0 0;
-  font-size: 52px;
+  margin: 8px 0 4px;
+  font-size: 28px;
   color: #0f172a;
   font-weight: 700;
   line-height: 1;
 }
+.home-process-count-v1 small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
 .home-process-card-v1 > h2 {
-  margin: 8px 0 0;
-  font-size: 17px;
+  margin: 0;
+  font-size: 15px;
 }
 .home-process-last-v1 {
   margin: 2px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 .home-process-foot-v1 {
   margin-top: auto;
@@ -986,21 +993,22 @@ body {
 .home-process-grid-v1:has(details[open]) {
   align-items: start;
 }
-/* Listas dos cards: 5 linhas, o resto em "Ver mais" (docs/specs/home-lider-v1.md). */
+/* Listas dos cards: 3 linhas, o resto em "Ver mais" (docs/specs/home-lider-v1.md). */
 .home-process-card-v1 > ul {
-  margin: 8px 0 0;
-  padding-left: 18px;
+  margin: 4px 0 0;
+  padding-left: 16px;
 }
-.home-process-card-v1 > ul:has(+ .home-list-more-v1:not([open])) > li:nth-child(n + 6) {
+.home-process-card-v1 > ul:has(+ .home-list-more-v1:not([open])) > li:nth-child(n + 4) {
   display: none;
 }
 .home-process-card-v1 > .home-list-more-v1 {
-  margin: 0 0 8px;
-  padding-top: 8px;
+  margin: 0 0 4px;
+  padding-top: 6px;
 }
 .home-list-more-v1 summary {
   margin-bottom: 0;
   color: var(--primary);
+  font-size: 13px;
   font-weight: 600;
 }
 .home-list-more-v1[open] .home-list-more-closed-v1,
