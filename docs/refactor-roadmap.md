@@ -1226,3 +1226,9 @@ Só configuração em produção, sem código nem deploy.
 - **Porquê:** a pessoa só sabia que tinha de responder se abrisse Minhas Escalas.
 - **Código:** `pending_records.py` passa a contar como pendente o que falta responder numa vista `own_records_view`. Alimenta o card da Home e o sino, sem configuração nova. A macro `see_more` passou para `templates/macros/home_see_more.html`.
 - **Sem migration.** **Testes:** `tests/test_home_minhas_escalas_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — Home do líder: "Não posso" é uma pendência
+
+- **Porquê:** quem responde que não pode obriga a trocar a pessoa, e isso tem de saltar à vista.
+- **Código:** as respostas negativas passam do bloco `presencas` para `pendencias` ("Para resolver") e para o sino (`refused_pending_blocks_v1` em `leader_home.py`).
+- **Sem migration nem configuração.** **Testes:** `tests/test_home_lider_presencas_v1.py`. **Adam:** sem alteração.

@@ -239,15 +239,15 @@ def _pending(
 def _unconfirmed(
     session: Any, entity_id: int, user_id: int, team: dict[str, Any], menu_settings: Any, visible: set[str],
     history_map: dict[str, list[dict[str, Any]]], today: date,
-) -> dict[str, Any] | None:
-    """Quem ainda não confirmou a escala. None = a entidade não tem um menu de escala com resposta."""
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """(quem ainda não respondeu à escala, quem respondeu que não). None = não há menu de escala com resposta."""
     menus = {str(item.get("key") or "").strip().lower(): item for item in menu_settings}
     configs = [
         item.get("menu_config") for item in menu_settings
         if (own_records_config(item.get("menu_config")) or {}).get("menu") in menus
     ]
     if not configs:
-        return None
+        return None, []
     many = len(team["departments"]) > 1
     refused, waiting = [], {}
     for menu_config in configs:
@@ -268,17 +268,35 @@ def _unconfirmed(
             )
             refused.append({
                 "name": row["name"], "date": day, "department": department, "answer": row["answer"],
+                "label": str(menus[row["menu_key"]].get("label") or row["menu_key"]),
+                "icon_key": (menus[row["menu_key"]].get("menu_config") or {}).get("sidebar_icon") or "",
                 "menu_key": row["menu_key"], "record_id": row["record_id"], "can_open": opened is not None,
                 "section_key": (opened or {}).get("section_key") or "",
             })
     return {
-        "total": len({row["name"] for row in refused} | {name for name, _ in waiting}),
-        "refused": refused,
+        "total": len({name for name, _ in waiting}),
         "waiting": [
             {"name": name, "department": department, "dates": ", ".join(days)}
             for (name, department), days in waiting.items()
         ],
-    }
+    }, refused
+
+
+def refused_pending_blocks_v1(leader_home: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """As trocas por fazer, no formato das pendências: entram no sino e, com o bloco desligado, num card do Home."""
+    blocks: dict[str, dict[str, Any]] = {}
+    for row in (leader_home or {}).get("refused", []):
+        if not row["can_open"]:
+            continue
+        block = blocks.setdefault(row["menu_key"], {
+            "menu_key": row["menu_key"], "label": row["label"], "title": row["label"], "icon_key": row["icon_key"],
+            "own": False, "columns": [], "rows": [],
+        })
+        block["rows"].append({
+            "record_id": row["record_id"], "section_key": row["section_key"],
+            "cells": [row["name"], row["date"], row["answer"], row["department"] or "-"],
+        })
+    return list(blocks.values())
 
 
 def dedupe_pending_blocks_v1(
@@ -319,19 +337,21 @@ def build_leader_home_v1(
          if str(item.get("key") or "").strip().lower() == "home"),
         None,
     )
+    unconfirmed, refused = _unconfirmed(
+        session, entity_id, user_id, team, sidebar_menu_settings, visible, history_map or {}, today
+    )
     blocks = []
     for block in normalize_leader_blocks_v1(home_config):
         if not block["enabled"]:
             continue
         key = block["key"]
         if key == "pendencias":
-            data = {"rows": _pending(session, entity_id, user_id, team, sidebar_menu_settings, visible)}
+            # Primeiro as trocas: têm data marcada.
+            data = {"rows": [*refused, *_pending(session, entity_id, user_id, team, sidebar_menu_settings, visible)]}
         elif key == "presencas":
-            data = _unconfirmed(
-                session, entity_id, user_id, team, sidebar_menu_settings, visible, history_map or {}, today
-            )
-            if data is None:
+            if unconfirmed is None:
                 continue
+            data = unconfirmed
         elif key == "equipa":
             data = _team_block(team)
         else:
@@ -342,4 +362,6 @@ def build_leader_home_v1(
                 "events": _events(records, team["departments"], today),
             }
         blocks.append({"key": key, "title": block["title"], **data})
-    return {"departments": team["departments"], "blocks": blocks} if blocks else None
+    if not blocks and not refused:
+        return None
+    return {"departments": team["departments"], "blocks": blocks, "refused": refused}

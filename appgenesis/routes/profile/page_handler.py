@@ -89,7 +89,12 @@ from appgenesis.services.access_filter import (
 )
 from appgenesis.services.support_tickets import build_support_context
 from appgenesis.services.pending_records import build_pending_blocks_v1
-from appgenesis.services.leader_home import build_leader_home_v1, dedupe_pending_blocks_v1, normalize_leader_blocks_v1
+from appgenesis.services.leader_home import (
+    build_leader_home_v1,
+    dedupe_pending_blocks_v1,
+    normalize_leader_blocks_v1,
+    refused_pending_blocks_v1,
+)
 from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
@@ -1642,6 +1647,8 @@ def new_user_page(
         sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
         history_map=dict(page_data.get("menu_process_history_map") or {}),
     )
+    # Trocas de escala por fazer: primeiro no sino, para o lider as ver em qualquer pagina.
+    pending_blocks = [*refused_pending_blocks_v1(leader_home), *pending_blocks]
     # Card de suporte no Home, para quem tem o menu (nome e icone seguem a configuracao).
     support_home_menu = None
     if "servicos_e_suporte" in visible_menu_keys:
