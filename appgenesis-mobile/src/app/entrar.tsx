@@ -1,12 +1,16 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
-import { useRef, useState, type ComponentRef, type Ref } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import {
+  Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as api from '@/api';
 import { useSession } from '@/session';
-import { Button, ErrorNote, Text, usePalette } from '@/ui';
+import { Button, ErrorNote, Icon, Text, usePalette } from '@/ui';
+
+import logo from '../../assets/icon.png';
 
 const device: api.DeviceInfo = {
   name: Device.deviceName ?? Device.modelName ?? 'Telemóvel',
@@ -61,19 +65,24 @@ export default function SignIn() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.form}>
-          <Text accessibilityRole="header" bold tone="primary" style={styles.brand}>Gênesis</Text>
+          <Image source={logo} accessible={false} style={styles.logo} />
+          <Text accessibilityRole="header" bold style={styles.brand}>Gênesis</Text>
           {choice ? (
             <>
               <Text size="heading" bold>Escolha a entidade</Text>
               <Text tone="muted">A sua conta dá acesso a mais do que uma.</Text>
               <ErrorNote message={error} />
               {choice.entities.map((entity) => (
-                <Button
+                <Pressable
                   key={entity.entity_id}
-                  label={entity.entity_name}
-                  busy={busy}
+                  accessibilityRole="button"
+                  accessibilityState={{ busy, disabled: busy }}
+                  disabled={busy}
                   onPress={() => void run(() => api.chooseEntity(choice.token, entity, device))}
-                />
+                  style={({ pressed }) => [styles.entity, { backgroundColor: palette.card, opacity: pressed || busy ? 0.6 : 1 }]}>
+                  <Text size="title" bold style={styles.fill}>{entity.entity_name}</Text>
+                  <Icon name="ui-next" color={palette.muted} />
+                </Pressable>
               ))}
               <Button plain label="Voltar" onPress={() => { setChoice(null); setError(''); }} />
             </>
@@ -90,16 +99,19 @@ export default function SignIn() {
                 label="Palavra-passe" value={password} onChangeText={setPassword} inputRef={passwordInput}
                 secureTextEntry={!showPassword} autoComplete="current-password" textContentType="password"
                 returnKeyType="go" onSubmitEditing={submit}
-              />
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Esconder palavra-passe' : 'Mostrar palavra-passe'}
+                  onPress={() => setShowPassword(!showPassword)}
+                  style={styles.show}>
+                  <Text size="small" bold tone="primary">{showPassword ? 'Esconder' : 'Mostrar'}</Text>
+                </Pressable>
+              </Input>
               {showDirectory ? (
                 <Input label="Entidade" value={directory} onChangeText={setDirectory} placeholder="@entidade" maxLength={31} />
               ) : null}
               <Button label="Entrar" busy={busy} onPress={submit} />
-              <Button
-                plain
-                label={showPassword ? 'Esconder palavra-passe' : 'Mostrar palavra-passe'}
-                onPress={() => setShowPassword(!showPassword)}
-              />
               {showDirectory ? null : (
                 <Button plain label="Indicar a entidade (opcional)" onPress={() => setShowDirectory(true)} />
               )}
@@ -111,20 +123,25 @@ export default function SignIn() {
   );
 }
 
-function Input({ label, inputRef, ...props }: TextInputProps & { label: string; inputRef?: Ref<InputHandle> }) {
+function Input({
+  label, inputRef, children, ...props
+}: TextInputProps & { label: string; inputRef?: Ref<InputHandle>; children?: ReactNode }) {
   const palette = usePalette();
   return (
     <View style={styles.field}>
       <Text size="small" bold>{label}</Text>
-      <TextInput
-        ref={inputRef}
-        accessibilityLabel={label}
-        autoCapitalize="none"
-        autoCorrect={false}
-        placeholderTextColor={palette.muted}
-        {...props}
-        style={[styles.input, { backgroundColor: palette.card, borderColor: palette.line, color: palette.text }]}
-      />
+      <View style={[styles.box, { backgroundColor: palette.card, borderColor: palette.line }]}>
+        <TextInput
+          ref={inputRef}
+          accessibilityLabel={label}
+          autoCapitalize="none"
+          autoCorrect={false}
+          placeholderTextColor={palette.muted}
+          {...props}
+          style={[styles.input, { color: palette.text }]}
+        />
+        {children}
+      </View>
     </View>
   );
 }
@@ -132,8 +149,12 @@ function Input({ label, inputRef, ...props }: TextInputProps & { label: string; 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24 },
-  form: { gap: 14, width: '100%', maxWidth: 440, alignSelf: 'center' },
-  brand: { fontSize: 40, lineHeight: 48, letterSpacing: -0.8 },
+  form: { gap: 16, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  logo: { width: 68, height: 68, borderRadius: 18 },
+  brand: { fontSize: 34, lineHeight: 42 },
+  entity: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 12 },
+  show: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 },
   field: { gap: 6 },
-  input: { minHeight: 52, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontSize: 17 },
+  box: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 16 },
+  input: { flex: 1, minWidth: 0, minHeight: 54, paddingHorizontal: 16, fontSize: 17 },
 });
