@@ -1,0 +1,19 @@
+import * as SecureStore from 'expo-secure-store';
+
+// Só o token de renovação fica guardado: Keychain no iPhone, Keystore no Android.
+const KEY = 'refresh_token';
+const OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+
+export async function readRefreshToken(): Promise<string | null> {
+  try {
+    return await SecureStore.getItemAsync(KEY, OPTIONS);
+  } catch {
+    // Cofre ilegível (ex.: cópia de segurança noutro telemóvel): entra-se de novo.
+    return null;
+  }
+}
+
+export async function writeRefreshToken(token: string | null): Promise<void> {
+  if (token === null) await SecureStore.deleteItemAsync(KEY, OPTIONS);
+  else await SecureStore.setItemAsync(KEY, token, OPTIONS);
+}
