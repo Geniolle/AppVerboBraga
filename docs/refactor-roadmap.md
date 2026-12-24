@@ -1315,3 +1315,8 @@ Só configuração em produção, sem código nem deploy.
 - **Porquê:** criar um registo com todos os campos vazios, numa aba sem campos obrigatórios, dava erro 500.
 - **Código:** `EmptyRecordError` em `process_records_service.py`; `process_record_save.py` responde "Preencha pelo menos um campo." ao criar e ao editar. Nada é gravado.
 - **Sem migration nem configuração.** **Testes:** `tests/test_gravacao_registos_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — Home do líder: cores em "Para resolver"
+
+- **Etiquetas:** escala recusada a vermelho; as outras pendências (ex.: reportes) a amarelo. A cor vem do tipo de pendência, não do nome do processo.
+- **Código:** `appgenesis/services/leader_home.py`. **Sem migration nem configuração.** **Testes:** `tests/test_home_lider_presencas_v1.py`. **Adam:** sem alteração.
