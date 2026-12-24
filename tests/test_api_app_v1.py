@@ -687,6 +687,19 @@ def test_campos_que_a_pessoa_nao_ve_ficam_como_estavam(client, factory, monkeypa
     assert _post(client, COLABORADOR, f"/records/{factory.ids['louvor']}", values={ROOM: "X"}).status_code == 404
 
 
+def test_so_com_campos_de_leitura_nao_ha_formulario_vazio(client, factory, monkeypatch):
+    # O perfil da criar e editar, mas todos os campos sao so de leitura.
+    profile = {**PROFILES[0], "authorization_level": "v2:exibir,criar,editar"}
+    monkeypatch.setattr(access_filter.AuthorizationProfileAdminRepository, "list_rows",
+                        lambda self, s, context=None: [profile, PROFILES[1]])
+    mine = factory.ids["meu"]
+    assert _records(client, COLABORADOR).json()["create_tabs"] == []
+    headers = _auth(_login(client, COLABORADOR).json())
+    assert "editar" not in client.get(f"{API}/menus/{MENU}/records/{mine}", headers=headers).json()["actions"]
+    for body in ({"tab": TAB}, {"record_id": mine}):
+        assert _post(client, COLABORADOR, "/form", **body).status_code == 403
+
+
 def test_formulario_segue_as_regras_e_o_que_se_esconde_nao_se_grava(client, factory):
     fields = _by_key(_post(client, ADMIN, "/form", tab=TAB))
     assert REASON not in fields and fields[ROOM]["refresh"] is True and fields[DAY]["refresh"] is False
