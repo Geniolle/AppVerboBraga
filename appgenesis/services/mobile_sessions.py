@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.config.settings import settings
 from appgenesis.domains.auth.use_cases import LoginSuccess
+from appgenesis.models import Entity
 from appgenesis.models.mobile_session import MobileSession
 from appgenesis.services.session import credential_version, get_current_user, get_session_entity_id
 
@@ -29,6 +30,8 @@ IDLE_SECONDS = 30 * 24 * 3600
 ABSOLUTE_SECONDS = 180 * 24 * 3600
 # A resposta da renovacao pode perder-se na rede: o token anterior ainda serve durante este tempo.
 ROTATION_GRACE_SECONDS = 60
+# Por conta, somando todas as entidades. Ao passar o limite fecha-se o aparelho ha mais tempo sem uso.
+MAX_DEVICES = 10
 
 
 @dataclass(frozen=True)
@@ -130,6 +133,16 @@ def open_mobile_session(session: Session, login: LoginSuccess, device: dict[str,
             or_(MobileSession.revoked_at.is_not(None), MobileSession.expires_at <= now),
         )
     )
+    keep = (
+        select(MobileSession.id).where(MobileSession.user_id == login.user.id)
+        .order_by(MobileSession.last_seen_at.desc(), MobileSession.created_at.desc(), MobileSession.id)
+        .limit(MAX_DEVICES - 1)
+    )
+    session.execute(
+        delete(MobileSession).where(
+            MobileSession.user_id == login.user.id, MobileSession.id.not_in(session.scalars(keep).all())
+        )
+    )
     entity_id, entity_user_id, entity_version = login.entity_credential
     session_id, secret = secrets.token_hex(16), secrets.token_urlsafe(32)
     row = MobileSession(
@@ -185,23 +198,46 @@ def rotate_refresh_token(session: Session, token: str) -> MobileTokens | None:
     return MobileTokens(_access_token(session_id, now), f"{session_id}.{new_secret}", ACCESS_SECONDS)
 
 
+def close_with_refresh_token(session: Session, token: str) -> bool:
+    """Sair do app. Usa o token de renovacao: o de acesso dura 15 minutos e pode ja ter expirado."""
+    session_id, _, secret = str(token or "").partition(".")
+    if not session_id.isalnum():
+        return False
+    row = session.scalar(select(MobileSession).where(MobileSession.id == session_id).with_for_update())
+    received = _digest("refresh", secret)
+    # O anterior tambem serve: a ultima renovacao pode ter-se perdido na rede.
+    if row is None or not any(
+        hmac.compare_digest(received, known) for known in (row.refresh_hash, row.previous_refresh_hash) if known
+    ):
+        session.rollback()
+        return False
+    row.revoked_at = row.revoked_at or int(time())
+    session.commit()
+    return True
+
+
 def _own_open_sessions(actor: MobileActor) -> Any:
+    """Todos os aparelhos da conta, tambem os que entraram por outra entidade."""
     return select(MobileSession).where(
         MobileSession.user_id == actor.user_id,
-        MobileSession.entity_id == actor.entity_id,
         MobileSession.revoked_at.is_(None),
         MobileSession.expires_at > int(time()),
     )
 
 
 def list_devices(session: Session, actor: MobileActor) -> list[dict[str, Any]]:
-    rows = session.scalars(_own_open_sessions(actor).order_by(MobileSession.last_seen_at.desc(), MobileSession.id))
+    rows = session.scalars(
+        _own_open_sessions(actor).order_by(MobileSession.last_seen_at.desc(), MobileSession.id)
+    ).all()
+    names = select(Entity.id, Entity.name).where(Entity.id.in_({row.entity_id for row in rows}))
+    entity_names = {entity_id: name for entity_id, name in session.execute(names)}
     return [
         {
             "id": row.id,
             "name": row.device_name,
             "platform": row.platform,
             "app_version": row.app_version,
+            "entity_name": entity_names.get(row.entity_id) or "",
             "created_at": row.created_at,
             "last_seen_at": row.last_seen_at,
             "current": row.id == actor.session_id,
@@ -225,9 +261,11 @@ def revoke_device(session: Session, actor: MobileActor, device_id: str) -> bool:
 
 __all__ = [
     "ACCESS_SECONDS",
+    "MAX_DEVICES",
     "MobileActor",
     "MobileTokens",
     "authenticate_access_token",
+    "close_with_refresh_token",
     "list_devices",
     "open_mobile_session",
     "revoke_device",

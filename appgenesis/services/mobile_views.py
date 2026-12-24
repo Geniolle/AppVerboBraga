@@ -142,18 +142,31 @@ def _tabs(setting: dict[str, Any], fields: list[dict[str, Any]]) -> list[dict[st
         {"key": key, "label": labels[key]} for key in dict.fromkeys(field["tab"] for field in fields) if key in labels
     ]
     visible_tabs = {tab["key"] for tab in tabs}
+    field_keys = {field["key"] for field in fields}
     query_tabs = (setting.get("menu_config") or {}).get(QUERY_TABS_KEY) or []
     return tabs + [
         {"key": _key(tab.get("key")), "label": str(tab.get("label") or "")}
         for tab in query_tabs
         if isinstance(tab, dict) and _key(tab.get("source_section")) in visible_tabs
+        # A aba diria quais os registos que cumprem a condicao: so para quem ve esse campo.
+        and _key(tab.get("field_key")) in field_keys
     ]
 
 
 # ###################################################################################
 # (3) REGISTOS
 # ###################################################################################
-def _in_tab(setting: dict[str, Any], tabs: list[dict[str, Any]], tab_key: str, record: dict[str, Any]) -> bool:
+def _shown_keys(setting: dict[str, Any], fields: list[dict[str, Any]], record: dict[str, Any]) -> list[str]:
+    # Campos subsequentes e campos ocultos pela funcao: decidem-se com os valores deste registo.
+    hidden = get_hidden_process_targets_from_rules(setting.get("process_subsequent_fields"), record.get("values") or {})
+    return filter_process_fields_by_hidden_targets(
+        [field["key"] for field in fields], hidden, {field["key"]: field["tab"] for field in fields}
+    )
+
+
+def _in_tab(
+    setting: dict[str, Any], fields: list[dict[str, Any]], tabs: list[dict[str, Any]], tab_key: str, record: dict[str, Any]
+) -> bool:
     # Registo antigo sem aba: pertence a primeira.
     section = _key(record.get("section_key")) or (tabs[0]["key"] if tabs else "")
     query_tab = next(
@@ -163,20 +176,19 @@ def _in_tab(setting: dict[str, Any], tabs: list[dict[str, Any]], tab_key: str, r
     )
     if query_tab is None:
         return section == tab_key
-    value = str((record.get("values") or {}).get(_key(query_tab.get("field_key"))) or "").strip()
+    field_key = _key(query_tab.get("field_key"))
+    value = str((record.get("values") or {}).get(field_key) or "").strip()
     return (
-        section == _key(query_tab.get("source_section"))
+        field_key in _shown_keys(setting, fields, record)
+        and section == _key(query_tab.get("source_section"))
         and value.casefold() == str(query_tab.get("value") or "").strip().casefold()
     )
 
 
 def _serialize_record(setting: dict[str, Any], fields: list[dict[str, Any]], record: dict[str, Any]) -> dict[str, Any]:
     values = record.get("values") or {}
-    # Campos subsequentes e campos ocultos pela funcao: decidem-se com os valores deste registo.
-    hidden = get_hidden_process_targets_from_rules(setting.get("process_subsequent_fields"), values)
-    shown = filter_process_fields_by_hidden_targets(
-        [field["key"] for field in fields if field["supported"]], hidden, {field["key"]: field["tab"] for field in fields}
-    )
+    supported = {field["key"] for field in fields if field["supported"]}
+    shown = [key for key in _shown_keys(setting, fields, record) if key in supported]
     return {
         "id": str(record.get("record_id") or ""),
         "tab": _key(record.get("section_key")),
@@ -213,7 +225,7 @@ def list_app_records(
     clean_tab, clean_state, needle = _key(tab), _key(state), str(query or "").strip().casefold()
     rows = [
         _serialize_record(setting, fields, record) for record in records
-        if not clean_tab or _in_tab(setting, tabs, clean_tab, record)
+        if not clean_tab or _in_tab(setting, fields, tabs, clean_tab, record)
     ]
     # A pesquisa so ve o que a pessoa ve: corre depois de retirar os campos ocultos.
     rows = [
