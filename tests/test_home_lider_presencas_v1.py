@@ -132,7 +132,7 @@ def test_sem_opcao_que_confirma_qualquer_resposta_serve(db):
     assert (block["refused"], [r["name"] for r in block["waiting"]]) == ([], ["Ana"])
 
 
-@pytest.mark.parametrize("people, more", [(5, False), (8, True)])
+@pytest.mark.parametrize("people, more", [(3, False), (6, True)])
 def test_lista_comprida_tem_ver_mais_logo_a_seguir(db, people, more):
     for number in range(people):
         _add(db, f"r{number}", f"Pessoa {number}", "2027-01-10")

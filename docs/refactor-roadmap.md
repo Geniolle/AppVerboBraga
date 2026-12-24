@@ -1214,3 +1214,9 @@ Só configuração em produção, sem código nem deploy.
 - **Porquê:** com muitas pessoas, um card esticava todos os outros.
 - **Código:** macro `see_more` em `home_leader_blocks_v1.html`, com o mesmo abrir e fechar dos cards de pendências, e CSS em `01_base_layout.css`. Sem JavaScript.
 - **Sem migration.** **Testes:** `tests/test_home_lider_presencas_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — Home: cards mais compactos
+
+- **Porquê:** número e espaços grandes demais para a informação que mostram.
+- **Código:** só CSS e a macro `see_more`. As listas passam de 5 para 3 linhas; o número e a sua legenda ficam na mesma linha. Vale para todos os cards do Home.
+- **Sem migration.** **Adam:** sem alteração.

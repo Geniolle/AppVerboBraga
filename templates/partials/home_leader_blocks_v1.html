@@ -1,10 +1,10 @@
 {# Blocos do líder de departamento (docs/specs/home-lider-v1.md). #}
-{# Lista com mais de 5 linhas: o CSS esconde as restantes até abrir. Vem logo a seguir à </ul>. #}
-{% macro see_more(rows) %}{% if rows|length > 5 %}
+{# Lista com mais de 3 linhas: o CSS esconde as restantes até abrir. Vem logo a seguir à </ul>. #}
+{% macro see_more(rows) %}{% if rows|length > 3 %}
     <details class="home-process-more-v1 home-list-more-v1">
       <summary>
         <span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg></span>
-        <span class="home-list-more-closed-v1">Ver mais ({{ rows|length - 5 }})</span><span class="home-list-more-open-v1">Ver menos</span>
+        <span class="home-list-more-closed-v1">Ver mais ({{ rows|length - 3 }})</span><span class="home-list-more-open-v1">Ver menos</span>
       </summary>
     </details>{% endif %}{% endmacro %}
 <div class="home-process-grid-v1">
@@ -26,8 +26,7 @@
     {% endif %}
     {% elif block.key == "presencas" %}
     <h2>{{ block.title }}</h2>
-    <p class="home-process-count-v1">{{ block.total }}</p>
-    <p class="home-process-last-v1">{{ "colaborador" if block.total == 1 else "colaboradores" }}</p>
+    <p class="home-process-count-v1">{{ block.total }} <small>{{ "colaborador" if block.total == 1 else "colaboradores" }}</small></p>
     {% if block.refused %}
     <p class="home-process-last-v1"><strong>Responderam que não</strong></p>
     <ul>
@@ -78,8 +77,7 @@
     {% elif block.key == "equipa" %}
     <h2>{{ block.title }}</h2>
     <p class="home-process-last-v1">{{ leader_home.departments|join(", ") }}</p>
-    <p class="home-process-count-v1">{{ block.total }}</p>
-    <p class="home-process-last-v1">{{ "liderado" if block.total == 1 else "liderados" }}</p>
+    <p class="home-process-count-v1">{{ block.total }} <small>{{ "liderado" if block.total == 1 else "liderados" }}</small></p>
     {% if block.missing %}
     <p class="home-process-last-v1">Sem disponibilidade mensal preenchida ({{ block.missing|length }}):</p>
     <ul>
