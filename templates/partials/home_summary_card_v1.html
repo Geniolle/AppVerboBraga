@@ -26,17 +26,48 @@
     <article class="home-process-card-v1">
       <header class="home-process-head-v1">
         <span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.menu_key) }}</span>
-        <span class="home-process-pill-v1">{{ "Por confirmar" if block.own else ("Por responder" if block.swap else ("Novo" if block.accepted or block.absence_confirmed else ("Aguarda o líder" if block.absence_waiting else "Por resolver"))) }}</span>
+        <span class="home-process-pill-v1{% if block.confirmed %} home-pill-ok-v1{% endif %}">{{ "Por confirmar" if block.own else "Confirmado" if block.confirmed else "Sem líder" if block.leaderless else ("Por responder" if block.swap else ("Novo" if block.accepted or block.absence_confirmed else ("Aguarda o líder" if block.absence_waiting else "Por resolver"))) }}</span>
       </header>
       {% if block.own %}
       {# O que é do próprio: as linhas à vista, a mais próxima primeiro. #}
       <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ total }}</p></div>
       <ul>
         {% for row in block.rows %}
-        <li>{{ row.cells[:-1][:3]|join(" · ") }} {{ row_open(block.menu_key, row, "Responder", row.cells[:-1][:3]|join(" · ")) }}</li>
+        {% if block.answers %}
+        <li class="home-answer-row-v1"><span>{{ row.about }}</span>
+          {% for answer in block.answers %}
+          <form method="post" action="/users/profile/scale-swap"{% if not answer.confirms %} data-appgenesis-confirm="1" data-appgenesis-confirm-title="{{ answer.value }}" data-appgenesis-confirm-message="{{ row.about }}: o líder terá de escolher outra pessoa." data-appgenesis-confirm-action-label="{{ answer.value }}"{% endif %}>
+            <input type="hidden" name="menu_key" value="{{ block.menu_key }}">
+            <input type="hidden" name="record_id" value="{{ row.record_id }}">
+            <input type="hidden" name="swap_action" value="answer">
+            <input type="hidden" name="answer" value="{{ answer.value }}">
+            <button type="submit" class="scale-swap-btn-v1{% if not answer.confirms %} home-answer-no-v1{% endif %}" aria-label="{{ answer.label }}: {{ row.about }}">{{ answer.label }}</button>
+          </form>
+          {% endfor %}</li>
+        {% else %}
+        <li>{{ row.about }} {{ row_open(block.menu_key, row, "Responder", row.about) }}</li>
+        {% endif %}
         {% endfor %}
       </ul>
       {{ see_more(block.rows) }}
+      {% elif block.confirmed %}
+      <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ total }}</p></div>
+      <ul>
+        {% for row in block.rows %}
+        <li>{{ row.about }}{% if row.swap_requested %}<span class="home-row-dates-v1">Troca solicitada</span>{% endif %} {{ row_open(block.menu_key, row, "Abrir", row.about) }}</li>
+        {% endfor %}
+      </ul>
+      {{ see_more(block.rows) }}
+      {% elif block.leaderless %}
+      {# Departamentos sem líder: ninguém mais vê quem falta responder ou recusou. #}
+      <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ block.rows|sum(attribute="refused") + block.rows|sum(attribute="waiting") }}</p></div>
+      <ul>
+        {% for row in block.rows %}
+        <li>{{ row.department }}{% if row.refused %} · {{ row.refused }} {{ "recusada" if row.refused == 1 else "recusadas" }}{% endif %}{% if row.waiting %} · {{ row.waiting }} por confirmar{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {{ see_more(block.rows) }}
+      <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu={{ block.menu_key|urlencode }}#dynamic-process-card">Abrir →</a></div>
       {% elif block.accepted %}
       {# Quem pediu a troca fica a saber quem a aceitou, até carregar em OK. #}
       <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ total }}</p></div>

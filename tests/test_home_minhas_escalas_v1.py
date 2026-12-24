@@ -12,7 +12,9 @@ FIELDS = [("dia", "Data", "date"), ("dep", "Departamento", "text"), ("fun", "Fun
           ("sala", "Sala", "text"), ("resp", "Presença", "list")]
 SETTING = {
     "key": MENU, "label": "Minhas Escalas",
-    "menu_config": {"own_records_view": {"menu": "escala_x", "person": "quem", "date": "dia", "answer": "resp"}},
+    "menu_config": {"own_records_view": {"menu": "escala_x", "person": "quem", "date": "dia", "answer": "resp",
+                                         "confirmed": "Confirmada"},
+                    "additional_fields": [{"key": "resp", "manual_list_items": ["Confirmada", "Não posso"]}]},
     "process_field_options": [{"key": key, "label": label, "field_type": kind} for key, label, kind in FIELDS],
     "process_list_columns": [{"field_key": key, "source_kind": "field"} for key, *_ in FIELDS],
 }
@@ -53,7 +55,7 @@ def test_so_o_que_falta_responder_pela_ordem_das_datas(access):
     blocks = _blocks([_row(3), _row(6, "Confirmada"), _row(10, "Não posso"), _row(13, ""), _row(17, " ")])
     assert [row["record_id"] for row in blocks[0]["rows"]] == ["r3", "r13", "r17"]
     assert blocks[0]["own"] and blocks[0]["title"] == "Minhas Escalas por confirmar"
-    assert blocks[0]["rows"][0]["cells"] == ["03/01/2027", "Crianças", "Monitor", "-", "-"]
+    assert blocks[0]["rows"][0]["cells"] == ["03/01", "Crianças", "Monitor", "-", "-"]
     assert _blocks([_row(6, "Confirmada")]) == [] and _blocks([]) == []
 
 
@@ -71,8 +73,9 @@ def test_so_quem_pode_responder(access):
 def test_card_mostra_as_escalas_e_responder(access, total, more):
     html = _render("partials/home_summary_card_v1.html", _blocks([_row(day) for day in range(1, total + 1)]))
     assert f"{total}</p>" in html and html.count("Por confirmar") == 1 and "<h2>Minhas Escalas</h2>" in html
-    assert html.count('aria-label="Responder: ') == total
-    assert "01/01/2027 · Crianças · Monitor <a class=" in html and "open_record=r1#" in html
+    assert html.count('name="swap_action" value="answer"') == 2 * total and html.count('data-appgenesis-confirm="1"') == total
+    assert "<span>01/01 · Crianças · Monitor</span>" in html
+    assert 'aria-label="Confirmar: 01/01 · Crianças · Monitor"' in html and 'value="Não posso"' in html
     assert ("Ver mais (2)" in html) is more
     assert "Por resolver" not in html and "Sem pendências." not in html
 
@@ -80,9 +83,38 @@ def test_card_mostra_as_escalas_e_responder(access, total, more):
 def test_sino_conta_e_abre_a_escala(access):
     html = _render("partials/app_shell/user_avatar_v1.html", _blocks([_row(3), _row(10)]))
     assert '<span class="support-alert-badge">2</span>' in html
-    assert "<strong>Minhas Escalas por confirmar</strong>03/01/2027 · Crianças · Monitor" in html
+    assert "<strong>Minhas Escalas por confirmar</strong>03/01 · Crianças · Monitor" in html
     assert "open_record=r3#" in html
 
 
 def test_sem_nada_por_responder_a_home_diz_que_nao_ha_pendencias(access):
     assert "Sem pendências." in _render("partials/home_summary_card_v1.html", _blocks([_row(3, "Confirmada")]))
+
+
+def test_sem_opcoes_de_resposta_abre_se_o_registo(access, monkeypatch):
+    monkeypatch.setitem(SETTING["menu_config"], "additional_fields", [])
+    html = _render("partials/home_summary_card_v1.html", _blocks([_row(3)]))
+    assert 'aria-label="Responder: 03/01 · Crianças · Monitor"' in html and "open_record=r3#" in html
+
+
+def test_duas_escalas_no_mesmo_dia_distinguem_se_pela_sala(access):
+    rows = [_row(3), {**_row(3), "record_id": "outra"}]
+    rows[0]["values"]["sala"], rows[1]["values"]["sala"] = "Sala 1", "Sala 2"
+    assert [row["about"] for row in _blocks(rows)[0]["rows"]] == [
+        "03/01 · Crianças · Monitor · Sala 1", "03/01 · Crianças · Monitor · Sala 2"
+    ]
+
+
+def test_as_ja_confirmadas_aparecem_sem_contar_como_pendencia(access):
+    history = {MENU: [_row(3, "Confirmada"), _row(6, "Não posso"), _row(10), _row(13, "Confirmada")]}
+    who = {"sidebar_menu_settings": [SETTING], "history_map": history}
+    blocks = pr.own_confirmed_blocks_v1(visible_menu_keys={MENU}, skip={"r13"}, **who)
+    assert [row["record_id"] for row in blocks[0]["rows"]] == ["r3"]
+    assert pr.own_confirmed_blocks_v1(visible_menu_keys=(), **who) == []
+    html = _render("partials/home_summary_card_v1.html", blocks)
+    assert "Troca solicitada" not in html
+    history[MENU][0]["swap"] = "requested"
+    asked = _render("partials/home_summary_card_v1.html", pr.own_confirmed_blocks_v1(visible_menu_keys={MENU}, **who))
+    assert asked.count("Troca solicitada") == 1
+    assert "Confirmado</span>" in html and 'aria-label="Abrir: 03/01 · Crianças · Monitor"' in html
+    assert "Por resolver" not in html and "Sem pendências." not in html

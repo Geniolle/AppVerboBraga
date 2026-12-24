@@ -11,7 +11,8 @@ O menu **Minhas Escalas** tem uma aba, **Atribuídos a mim**: cada pessoa vê s�
 - O registo da Escala guarda o nome. Se houver duas pessoas com o mesmo nome na entidade, só contam os departamentos onde quem está a ver tem vínculo ativo.
 - Só saem do servidor os campos que a vista tem: Data, Departamento, Função, Sala e Presença.
 - Só a Presença se altera, e só com as opções da lista. Não se cria, copia, elimina nem inativa nada aqui. O servidor confirma sempre que o registo é de quem responde.
-- O que falta responder aparece à própria pessoa na Home (um card com 3 escalas, a mais próxima primeiro, "Ver mais" e **Responder**) e no sino. Sai quando ela responde, com qualquer das opções, ou quando a data passa.
+- O que falta responder aparece à própria pessoa na Home (um card com 3 escalas, a mais próxima primeiro, "Ver mais" e um botão por cada opção de resposta; as que não confirmam pedem confirmação) e no sino. Cada linha mostra tudo o que está preenchido, incluindo a sala. Sai quando ela responde, com qualquer das opções, ou quando a data passa.
+- As já confirmadas, de hoje em diante, ficam num card à parte com a etiqueta "Confirmado". Não contam como pendência nem entram no sino.
 - Pode mudar-se a resposta enquanto a data não passar.
 
 ## Solicitar troca

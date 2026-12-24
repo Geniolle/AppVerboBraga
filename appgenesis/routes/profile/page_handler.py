@@ -88,7 +88,7 @@ from appgenesis.services.access_filter import (
     can_act_on_menu_v1,
 )
 from appgenesis.services.support_tickets import build_support_context
-from appgenesis.services.pending_records import build_pending_blocks_v1
+from appgenesis.services.pending_records import build_pending_blocks_v1, own_confirmed_blocks_v1
 from appgenesis.services.scale_absences import leader_absence_blocks, own_absence_blocks
 from appgenesis.services.scale_swaps import swap_pending_blocks_v1
 from appgenesis.services.leader_home import (
@@ -96,12 +96,13 @@ from appgenesis.services.leader_home import (
     dedupe_pending_blocks_v1,
     normalize_leader_blocks_v1,
     refused_pending_blocks_v1,
+    leaderless_scale_blocks_v1,
 )
 from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
 from appgenesis.services.mobile_settings import mobile_settings_editor_v1
-from appgenesis.services.request_cache import request_cache
+from appgenesis.services.request_cache import cached_request
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.services.sidebar_section_ownership import (
     can_manage_section,
@@ -584,6 +585,7 @@ def _menu_missing_actions_by_menu_v1(session: Any, request: Request, menu_keys: 
 
 
 @router.get("/users/new", response_class=HTMLResponse)
+@cached_request
 def new_user_page(
     request: Request,
     success: str | None = None,
@@ -681,8 +683,8 @@ def new_user_page(
     }:
         clean_settings_tab = ""
 
-    # Memoria do pedido: menus, funcoes e perfis leem-se uma vez (sem ela, cerca de 2500 consultas por pagina).
-    with request_cache(), SessionLocal() as session:
+    # Memoria do pedido (cached_request): menus, funcoes e perfis leem-se uma vez, tambem depois deste bloco.
+    with SessionLocal() as session:
         current_user = get_current_user(request, session)
         if current_user is None:
             return RedirectResponse(
@@ -1671,6 +1673,17 @@ def new_user_page(
         *leader_absence_blocks((leader_home or {}).get("absences") or []), *refused_pending_blocks_v1(leader_home),
         *absence_confirmed, *swap_blocks, *(block for block in pending_blocks if block["rows"]),
     ]
+    # So no Home, sem contar no sino: as minhas escalas ja confirmadas e as escalas que nenhum lider acompanha.
+    info_blocks = [
+        *leaderless_scale_blocks_v1(
+            session, entity_id=selected_entity_id, user_id=current_user["id"], visible_menu_keys=visible_menu_keys,
+            sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
+        ),
+        *own_confirmed_blocks_v1(
+            sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])), visible_menu_keys=visible_menu_keys,
+            history_map=dict(page_data.get("menu_process_history_map") or {}), skip=absent_scales,
+        ),
+    ]
     # Card de suporte no Home, para quem tem o menu (nome e icone seguem a configuracao).
     support_home_menu = None
     if "servicos_e_suporte" in visible_menu_keys:
@@ -1686,7 +1699,7 @@ def new_user_page(
         "support_home_menu": support_home_menu,
         "pending_blocks": pending_blocks,
         "leader_home": leader_home,
-        "home_pending_blocks": dedupe_pending_blocks_v1([*absence_waiting, *pending_blocks], leader_home),
+        "home_pending_blocks": dedupe_pending_blocks_v1([*absence_waiting, *pending_blocks, *info_blocks], leader_home),
         "leader_block_settings": normalize_leader_blocks_v1((settings_edit_data or {}).get("menu_config")),
         "show_system_summary": "administrativo" in visible_menu_keys,
         "pending_total": sum(len(block["rows"]) for block in pending_blocks),

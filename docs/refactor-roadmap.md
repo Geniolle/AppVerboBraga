@@ -1363,3 +1363,11 @@ Só configuração em produção, sem código nem deploy.
 - **"Ausências por confirmar"** deixa de ser um card à parte e passa a ser o primeiro grupo de "Para resolver", com etiqueta amarela. Entra no número do card. A escolha de quem fica e o botão são os mesmos.
 - **Com o bloco "Para resolver" desligado** na configuração, continuam a ter card próprio.
 - **Código:** `home_leader_blocks_v1.html` e `01_base_layout.css`. **Sem migration nem configuração.** **Testes:** `tests/test_ausencia_na_escala_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — Home: responder à escala, escalas confirmadas e página mais rápida
+
+- **Colaborador:** responde a cada escala no próprio card, sem abrir o registo; a sala aparece, para duas escalas do mesmo dia não parecerem iguais; as confirmadas ficam num card próprio.
+- **Líder:** em "Para resolver", cada ocorrência mostra o seu resumo em vez da data em que foi criada.
+- **Quem edita todos os registos da escala:** card com as escalas por confirmar ou recusadas dos departamentos sem líder.
+- **Velocidade:** a memória do pedido passa a valer na página inteira (`cached_request`) e reconhece a mesma leitura feita por outro repositório igual. Continua a nunca passar de um pedido para outro.
+- **Sem migration nem configuração nova.** **Testes:** `tests/test_home_minhas_escalas_v1.py`, `tests/test_solicitar_troca_v1.py`, `tests/test_request_cache_v1.py`. **Adam:** sem alteração de regras; aproveita a mesma memória.

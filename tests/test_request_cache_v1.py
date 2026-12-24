@@ -116,3 +116,27 @@ def test_erro_repoe_o_estado_anterior():
         pass
     read(session, 1)
     assert len(calls) == 2
+
+
+def test_a_mesma_leitura_por_outro_repositorio_igual_vem_da_memoria() -> None:
+    from types import SimpleNamespace
+
+    from appgenesis.admin_subprocesses.repositories.functions_repository import FunctionsAdminRepository
+    from appgenesis.services.request_cache import cached_request, memo
+
+    reads: list[str] = []
+
+    @memo("linhas_teste")
+    def rows(repository, entity_id: int) -> int:
+        reads.append(repr(repository))
+        return entity_id
+
+    @cached_request
+    def page() -> None:
+        for key in ("funcoes", "funcoes", "outra"):
+            rows(FunctionsAdminRepository(SimpleNamespace(key=key)), 1)
+
+    page()
+    assert len(reads) == 2
+    page()
+    assert len(reads) == 4  # nunca passa de um pedido para outro

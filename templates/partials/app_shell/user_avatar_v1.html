@@ -21,7 +21,7 @@
           {% if bell_shown.count < 5 %}
           {% set bell_shown.count = bell_shown.count + 1 %}
           <li>
-            <span><strong>{{ block.title }}</strong>{{ row.cells[:-1][:3]|join(" · ") }}</span>
+            <span><strong>{{ block.title }}</strong>{{ row.about or row.cells[:-1][:3]|join(" · ") }}</span>
             {% if block.href %}<a href="{{ block.href }}">Ver</a>
             {% else %}<a href="/users/new?menu={{ block.menu_key|urlencode }}&amp;dynamic_process_section={{ row.section_key|urlencode }}&amp;open_record={{ row.record_id|urlencode }}#dynamic-process-card">Abrir</a>{% endif %}
           </li>

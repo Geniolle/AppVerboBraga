@@ -53,8 +53,8 @@
     <p class="home-process-subject-v1"><span class="dynamic-process-badge-v1 dynamic-process-badge-{{ rows[0].tone or "cinza" }}-v1"><strong>{{ label }}</strong></span></p>
     <ul>
       {% for row in rows %}
-      <li>{{ row.name }}{% if row.date %} · {{ row.date }}{% endif %}
-        {% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", [row.name, row.date]|select|join(" · ")) }}{% endif %}</li>
+      <li>{{ row.name }}{% if row.detail %}<span class="home-row-dates-v1">{{ row.detail }}</span>{% elif row.date %} · {{ row.date }}{% endif %}
+        {% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", [row.name, row.detail or row.date]|select|join(" · ")) }}{% endif %}</li>
       {% endfor %}
     </ul>
     {{ see_more(rows) }}

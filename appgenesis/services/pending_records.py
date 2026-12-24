@@ -90,13 +90,53 @@ def _is_recipient(
     return levels is None or levels.get(done_field, False)
 
 
-def _display(value: Any, field_type: str) -> str:
+def _display(value: Any, field_type: str, *, short: bool = False) -> str:
     text = str(value or "").strip()
     if field_type == "flag":
         return "Sim" if _norm(text) == "sim" else "Não"
     if field_type == "date" and len(text) == 10 and text[4] == "-" and text[7] == "-":
-        return f"{text[8:]}/{text[5:7]}/{text[:4]}"
+        return f"{text[8:]}/{text[5:7]}" if short else f"{text[8:]}/{text[5:7]}/{text[:4]}"
     return text or "-"
+
+
+def _list_fields(item: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """(campos por chave, chaves de Exibir na lista que são campos)."""
+    fields = {str(f.get("key") or "").lower(): f for f in item.get("process_field_options") or []}
+    keys = [
+        str(column.get("field_key") or "").lower()
+        for column in item.get("process_list_columns") or []
+        if column.get("source_kind") == "field" and column.get("field_key")
+    ]
+    return fields, [key for key in dict.fromkeys(keys) if key in fields]
+
+
+def record_summary_v1(item: dict[str, Any], record: dict[str, Any], *, skip: Any = (), limit: int | None = 3) -> str:
+    """O que distingue o registo, numa linha: as primeiras colunas da lista que estão preenchidas."""
+    fields, keys = _list_fields(item)
+    values = record.get("values") or {}
+    cells = [
+        _display(values.get(key), str(fields[key].get("field_type") or ""), short=True) for key in keys if key not in skip
+    ]
+    return " · ".join([cell for cell in cells if cell != "-"][:limit])
+
+
+def _answer_options(menu_config: Any, own: dict[str, Any]) -> list[dict[str, Any]]:
+    """Botões do Home: as opções da lista do campo da resposta. Só as que não confirmam pedem confirmação."""
+    field = next(
+        (f for f in (menu_config or {}).get("additional_fields") or []
+         if isinstance(f, dict) and str(f.get("key") or "").strip().lower() == own["answer"]), {},
+    )
+    # Sem "confirmed" na configuração, nenhuma opção é especial.
+    confirmed = _norm(own.get("confirmed"))
+    options = [" ".join(str(option or "").split()) for option in field.get("manual_list_items") or []]
+    return [
+        {
+            "value": option, "confirms": not confirmed or _norm(option) == confirmed,
+            # No botão, a ação e não o estado.
+            "label": "Confirmar" if confirmed and _norm(option) == confirmed else option,
+        }
+        for option in options if option
+    ]
 
 
 def build_pending_blocks_v1(
@@ -133,20 +173,16 @@ def build_pending_blocks_v1(
             session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, done_field=done_field, own=bool(own)
         ):
             continue
-        fields = {str(f.get("key") or "").lower(): f for f in item.get("process_field_options") or []}
-        keys = [
-            str(column.get("field_key") or "").lower()
-            for column in item.get("process_list_columns") or []
-            if column.get("source_kind") == "field" and column.get("field_key")
-        ]
+        fields, keys = _list_fields(item)
         # O campo que fecha fica sempre no fim: o sino não o mostra.
-        keys = [key for key in dict.fromkeys(keys) if key in fields and key != done_field]
+        keys = [key for key in keys if key != done_field]
         keys += [done_field] if done_field in fields else []
         blocks.append(
             {
                 "menu_key": menu_key,
                 "label": label,
                 "own": bool(own),
+                "answers": _answer_options(item.get("menu_config"), own) if own else [],
                 "icon_key": (item.get("menu_config") or {}).get("sidebar_icon") or "",
                 "title": f"{label} por confirmar" if own else rule["title"] or label,
                 "columns": [fields[key].get("label") or key for key in keys],
@@ -154,8 +190,13 @@ def build_pending_blocks_v1(
                     {
                         "record_id": row.get("record_id"),
                         "section_key": row.get("section_key") or "",
+                        # Do próprio: tudo o que está preenchido, para duas escalas do mesmo dia não parecerem iguais.
+                        "about": record_summary_v1(item, row, skip={done_field}, limit=None) if own else "",
                         "cells": [
-                            _display((row.get("values") or {}).get(key), str(fields[key].get("field_type") or ""))
+                            _display(
+                                (row.get("values") or {}).get(key), str(fields[key].get("field_type") or ""),
+                                short=bool(own),
+                            )
                             for key in keys
                         ],
                     }
@@ -163,6 +204,36 @@ def build_pending_blocks_v1(
                 ],
             }
         )
+    return blocks
+
+
+def own_confirmed_blocks_v1(
+    *, sidebar_menu_settings: list[dict[str, Any]], visible_menu_keys: Any,
+    history_map: dict[str, list[dict[str, Any]]], skip: Any = (),
+) -> list[dict[str, Any]]:
+    """O que o próprio já confirmou, de hoje em diante (a lista da vista só traz isso). Informa: não é pendência."""
+    visible, blocks = set(visible_menu_keys or []), []
+    for item in sidebar_menu_settings:
+        menu_key = str(item.get("key") or "").strip().lower()
+        own = own_records_config(item.get("menu_config"))
+        if not own or not own.get("confirmed") or menu_key not in visible:
+            continue
+        rows = [
+            {
+                "record_id": row.get("record_id"), "section_key": row.get("section_key") or "",
+                "about": record_summary_v1(item, row, skip={own["answer"]}, limit=None), "cells": [],
+                "swap_requested": row.get("swap") == "requested",
+            }
+            for row in history_map.get(menu_key) or []
+            if row.get("record_id") not in skip
+            and _norm((row.get("values") or {}).get(own["answer"])) == _norm(own["confirmed"])
+        ]
+        if rows:
+            label = str(item.get("label") or menu_key)
+            blocks.append({
+                "menu_key": menu_key, "label": label, "title": label, "own": False, "confirmed": True, "columns": [],
+                "icon_key": (item.get("menu_config") or {}).get("sidebar_icon") or "", "rows": rows,
+            })
     return blocks
 
 
