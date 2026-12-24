@@ -1340,6 +1340,12 @@ Só configuração em produção, sem código nem deploy.
 - **Testes:** `npm run check` em `appgenesis-mobile` (tipos, lint e 11 testes). Ainda não corre no CI. Ecrãs vistos no navegador com dados inventados; falta experimentar em Android, iPhone e com contas reais.
 - **Provisório:** nome e ícone. Falta o identificador das lojas. **Adam:** sem alteração; o app só lê.
 
+## 2026-12-24 — CI: menos minutos gastos
+
+- **Porquê:** num repositório privado os minutos do GitHub Actions são limitados; em dezembro gastaram-se cerca de 6000 em 24 dias (estimativa).
+- **CI:** depois do merge corre só `test`; a suíte completa do `master` corre uma vez por dia. Um commit novo cancela a execução anterior do mesmo PR. PR só de documentação ou de `appgenesis-mobile/` salta os testes do site (`scripts/ci_scope.py`, na dúvida corre tudo).
+- **Risco:** uma falha de ecrã causada por dois PRs juntos pode só aparecer na suíte diária. **Testes:** `tests/test_ci_scope_v1.py`. **Adam:** sem alteração.
+
 ## 2026-12-24 — Ausências: porque aguarda o líder
 
 - **Ao abrir uma ausência que aguarda o líder:** por baixo do motivo aparece um aviso com ícone de atenção e cada dia, departamento e função em que o colaborador já está escalado. Sai quando a ausência fica confirmada.
