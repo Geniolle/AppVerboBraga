@@ -38,7 +38,7 @@
     {{ see_more(block.refused) }}
     {% endif %}
     {% if block.waiting %}
-    <p class="home-process-last-v1"><strong>Sem resposta</strong></p>
+    {% if block.refused %}<p class="home-process-last-v1"><strong>Sem resposta</strong></p>{% endif %}
     <ul>
       {% for row in block.waiting %}
       <li>{{ row.name }} · {{ row.dates }}{% if row.department %} · {{ row.department }}{% endif %}</li>
