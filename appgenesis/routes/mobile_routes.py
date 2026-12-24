@@ -1,0 +1,253 @@
+"""API do app, versao 1. So JSON e so "Authorization: Bearer"; a sessao do site (cookie) e ignorada.
+
+Regras e exemplos: docs/specs/api-app-v1.md
+"""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from typing import Any, Callable, Iterator
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from appgenesis.db.session import SessionLocal
+from appgenesis.domains.auth.schemas import LoginFormInput
+from appgenesis.domains.auth.use_cases import (
+    LoginChoiceRequired,
+    LoginFailure,
+    LoginSuccess,
+    execute_entity_login_choice,
+    execute_login,
+)
+from appgenesis.services import mobile_sessions, mobile_views
+from appgenesis.services.auth_attempts import reserve_auth_attempt
+from appgenesis.services.process_settings.normalizers import (
+    _MENU_REQUEST_ENTITY_ID_V1,
+    set_menu_request_entity_id_v1,
+)
+from appgenesis.services.request_cache import request_cache
+
+MOBILE_API_PREFIX = "/api/mobile/v1"
+
+
+# ###################################################################################
+# (1) RESPOSTAS
+# ###################################################################################
+def _error(status_code: int, code: str, message: str, headers: dict[str, str] | None = None) -> HTTPException:
+    return HTTPException(status_code, detail={"code": code, "message": message}, headers=headers)
+
+
+class MobileRoute(APIRoute):
+    """Erros sempre no mesmo formato e nenhuma resposta em cache."""
+
+    def get_route_handler(self) -> Callable[[Request], Any]:
+        handler = super().get_route_handler()
+
+        async def wrapped(request: Request) -> Response:
+            try:
+                response = await handler(request)
+            except RequestValidationError:
+                # A resposta padrao repete o que foi enviado (incluindo a palavra-passe).
+                response = JSONResponse(
+                    {"detail": {"code": "PEDIDO_INVALIDO", "message": "O pedido está incompleto ou inválido."}},
+                    status_code=422,
+                )
+            except HTTPException as error:
+                response = JSONResponse({"detail": error.detail}, status_code=error.status_code, headers=error.headers)
+            response.headers["Cache-Control"] = "no-store"
+            return response
+
+        return wrapped
+
+
+router = APIRouter(prefix=MOBILE_API_PREFIX, tags=["mobile"], route_class=MobileRoute)
+
+
+# ###################################################################################
+# (2) PEDIDO AUTENTICADO
+# ###################################################################################
+@contextmanager
+def _authenticated(request: Request) -> Iterator[tuple[Session, mobile_sessions.MobileActor]]:
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    with request_cache(), SessionLocal() as session:
+        actor = (
+            mobile_sessions.authenticate_access_token(session, token.strip()) if scheme.lower() == "bearer" else None
+        )
+        if actor is None:
+            raise _error(401, "SESSAO_TERMINADA", "Entre novamente.", {"WWW-Authenticate": "Bearer"})
+        # O middleware le a entidade do cookie; aqui vale a do token.
+        context_token = set_menu_request_entity_id_v1(actor.entity_id)
+        try:
+            yield session, actor
+        finally:
+            _MENU_REQUEST_ENTITY_ID_V1.reset(context_token)
+
+
+# ###################################################################################
+# (3) LOGIN
+# ###################################################################################
+class DeviceInput(BaseModel):
+    name: str = Field("", max_length=200)
+    platform: str = Field("", max_length=50)
+    app_version: str = Field("", max_length=50)
+
+
+class LoginInput(BaseModel):
+    email: str = Field(max_length=255)
+    password: str = Field(max_length=1024)
+    login_directory: str = Field("", max_length=100)
+    device: DeviceInput = DeviceInput()
+
+
+class ChooseEntityInput(BaseModel):
+    token: str = Field(max_length=20000)
+    entity_id: int
+    entity_user_id: int
+    device: DeviceInput = DeviceInput()
+
+
+class RefreshInput(BaseModel):
+    refresh_token: str = Field(max_length=200)
+
+
+class _NoSiteSession:
+    """execute_login so usa a sessao do pedido para saber se ja ha login no site: no app nunca ha."""
+
+    def __init__(self) -> None:
+        self.session: dict[str, Any] = {}
+
+
+def _tokens(tokens: mobile_sessions.MobileTokens) -> dict[str, Any]:
+    return {
+        "access_token": tokens.access_token,
+        "refresh_token": tokens.refresh_token,
+        "token_type": "Bearer",
+        "expires_in": tokens.expires_in,
+    }
+
+
+def _profile(actor: mobile_sessions.MobileActor) -> dict[str, Any]:
+    return {
+        "user": {"id": actor.entity_user_id, "name": actor.full_name, "email": actor.login_email},
+        "entity": {"id": actor.entity_id, "name": actor.entity_name, "logo_url": actor.entity_logo_url},
+    }
+
+
+def _login_response(session: Session, result: Any, device: DeviceInput) -> dict[str, Any]:
+    if isinstance(result, LoginChoiceRequired):
+        return {"status": "escolher_entidade", "token": result.token, "entities": result.choices}
+    if isinstance(result, LoginFailure):
+        raise _error(result.status_code, "LOGIN_RECUSADO", result.error)
+    assert isinstance(result, LoginSuccess)
+    tokens, actor = mobile_sessions.open_mobile_session(session, result, device.model_dump())
+    if actor is None:
+        raise _error(403, "LOGIN_RECUSADO", "Não tem permissão para entrar nesta entidade.")
+    return {"status": "ok", **_tokens(tokens), **_profile(actor)}
+
+
+@router.post("/auth/login")
+def mobile_login(request: Request, data: LoginInput) -> dict[str, Any]:
+    with SessionLocal() as session:
+        # Mesmo limite de tentativas do login do site, na mesma contagem.
+        reservation = reserve_auth_attempt(session, request, "login", data.email)
+        if reservation.retry_after is not None:
+            raise _error(
+                429, "DEMASIADAS_TENTATIVAS", "Demasiadas tentativas. Aguarde antes de tentar novamente.",
+                {"Retry-After": str(reservation.retry_after)},
+            )
+        form = LoginFormInput(
+            email=data.email, password=data.password, entity_id="", login_mode="login",
+            login_directory=data.login_directory,
+        )
+        result = execute_login(session, _NoSiteSession(), form)
+        response = _login_response(session, result, data.device)
+        reservation.release_account(session)
+        return response
+
+
+@router.post("/auth/choose-entity")
+def mobile_choose_entity(data: ChooseEntityInput) -> dict[str, Any]:
+    with SessionLocal() as session:
+        result = execute_entity_login_choice(session, data.token, data.entity_id, data.entity_user_id)
+        return _login_response(session, result, data.device)
+
+
+@router.post("/auth/refresh")
+def mobile_refresh(data: RefreshInput) -> dict[str, Any]:
+    with SessionLocal() as session:
+        tokens = mobile_sessions.rotate_refresh_token(session, data.refresh_token)
+        if tokens is None:
+            raise _error(401, "SESSAO_TERMINADA", "Entre novamente.")
+        return _tokens(tokens)
+
+
+@router.post("/auth/logout")
+def mobile_logout(request: Request) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        mobile_sessions.revoke_device(session, actor, actor.session_id)
+        return {"status": "ok"}
+
+
+# ###################################################################################
+# (4) CONTA E APARELHOS
+# ###################################################################################
+@router.get("/me")
+def mobile_me(request: Request) -> dict[str, Any]:
+    with _authenticated(request) as (_session, actor):
+        return _profile(actor)
+
+
+@router.get("/devices")
+def mobile_devices(request: Request) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        return {"devices": mobile_sessions.list_devices(session, actor)}
+
+
+@router.post("/devices/{device_id}/revoke")
+def mobile_revoke_device(request: Request, device_id: str) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        if not mobile_sessions.revoke_device(session, actor, device_id):
+            raise _error(404, "NAO_ENCONTRADO", "Aparelho não encontrado.")
+        return {"status": "ok"}
+
+
+# ###################################################################################
+# (5) MENUS E REGISTOS (SO LEITURA)
+# ###################################################################################
+@router.get("/menus")
+def mobile_menus(request: Request) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        return {"menus": mobile_views.list_app_menus(session, actor)}
+
+
+@router.get("/menus/{menu_key}/records")
+def mobile_records(
+    request: Request,
+    menu_key: str,
+    tab: str = Query("", max_length=120),
+    state: str = Query("", max_length=20),
+    q: str = Query("", max_length=120),
+    limit: int = Query(50, ge=1, le=mobile_views.MAX_PAGE_SIZE),
+    offset: int = Query(0, ge=0),
+) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        result = mobile_views.list_app_records(
+            session, actor, menu_key, tab=tab, state=state, query=q, limit=limit, offset=offset
+        )
+        if result is None:
+            raise _error(404, "NAO_ENCONTRADO", "Menu não disponível no aplicativo.")
+        return result
+
+
+@router.get("/menus/{menu_key}/records/{record_id}")
+def mobile_record(request: Request, menu_key: str, record_id: str) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        result = mobile_views.get_app_record(session, actor, menu_key, record_id)
+        if result is None:
+            raise _error(404, "NAO_ENCONTRADO", "Registo não encontrado.")
+        return result
