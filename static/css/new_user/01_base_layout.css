@@ -1104,6 +1104,28 @@ body {
 .record-state-badge-v1 {
   margin-left: 8px;
 }
+/* No telemóvel, a lista com estado cabe no ecrã: etiqueta por baixo da data e ações à vista. */
+@media (max-width: 768px) {
+  .record-state-badge-v1 {
+    display: block;
+    width: fit-content;
+    margin: 6px 0 0;
+  }
+
+  .card .admin-subprocess-table-v1:has(.record-state-badge-v1) {
+    min-width: 0;
+  }
+
+  .card .admin-subprocess-table-v1:has(.record-state-badge-v1) :is(th, td) {
+    min-width: 0;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .card .admin-subprocess-table-v1:has(.record-state-badge-v1) :is(th, td).admin-col-actions-v1 {
+    width: 64px;
+  }
+}
 .home-process-card-v1 > .home-list-more-v1 {
   margin: 0 0 4px;
   padding-top: 6px;
