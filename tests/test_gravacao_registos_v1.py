@@ -6,11 +6,11 @@ import ast
 from pathlib import Path
 
 import pytest
+import test_api_app_v1 as api
 
 from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.services import process_record_save as service
 from appgenesis.services.process_records_service import get_process_record
-from tests import test_api_app_v1 as api
 
 ROOT = Path(__file__).resolve().parents[1]
 factory = api.factory
