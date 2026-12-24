@@ -1288,3 +1288,10 @@ Só configuração em produção, sem código nem deploy.
 - **Código:** `routes/mobile_routes.py` (`/api/mobile/v1`), `mobile_sessions.py`, `mobile_views.py` e `mobile_settings.py`. `resolve_actor_processes_v1` saiu de `get_page_data`, sem mudar o comportamento: site e app leem da mesma função.
 - **Configuração:** opção **Aplicativo** em Definições > Menu > Geral. Sem ela ligada, o menu não aparece no app.
 - **Migration:** `mobile_sessions01` (tabela nova, sem dados). **Testes:** `tests/test_api_app_v1.py`. **Spec:** `docs/specs/api-app-v1.md`. **Adam:** sem alteração; avaliar quando o app gravar registos.
+
+## 2026-12-24 — Todas as entidades com diretório de acesso
+
+- **Porquê:** o diretório é para todas as entidades do tenant, não só para as que o preencherem.
+- **Código:** `build_login_directory_v1` cria-o a partir do nome quando a entidade ainda não tem um, ao criar e ao guardar a ficha. No login o campo continua opcional.
+- **Migration:** `entity_login_directory02` preenche as entidades sem diretório; não altera os já definidos. **Testes:** `tests/test_diretorio_em_todas_as_entidades_v1.py`. **Adam:** sem alteração.
+- **Configuração em produção (com backup):** Verbo Braga com `verbobraga`; na Home do líder, "Escala recusada" e "À espera de resposta".

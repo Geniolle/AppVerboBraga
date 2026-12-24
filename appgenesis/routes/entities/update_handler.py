@@ -25,7 +25,7 @@ from appgenesis.services.entities import (
     save_entity_logo_upload,
     validate_entity_required_fields_v1,
 )
-from appgenesis.services.login_directory import validate_login_directory_v1
+from appgenesis.services.login_directory import build_login_directory_v1, validate_login_directory_v1
 from appgenesis.services.navigation_context import build_post_save_return_url_v1, build_return_url_v1
 from appgenesis.services.page import build_users_new_url
 from appgenesis.services.permissions import (
@@ -299,6 +299,12 @@ def update_entity(
             if current_logo_url.startswith("/static/entities/"):
                 delete_old_logo_after_commit = current_logo_url
 
+        # Vazio mantem o diretorio atual; so se cria um quando a entidade ainda nao tem.
+        entity_form_data["login_directory"] = (
+            entity_form_data.get("login_directory")
+            or entity.login_directory
+            or build_login_directory_v1(session, clean_name, ignore_entity_id=parsed_entity_id)
+        )
         apply_entity_form_data_v1(
             entity,
             entity_form_data,
