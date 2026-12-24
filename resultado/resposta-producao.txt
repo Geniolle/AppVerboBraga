@@ -1,0 +1,1 @@
+Gênesis | Use o mesmo email e palavra-passe do site. | Credenciais inválidas. | Email | teste-app@exemplo.invalid | Palavra-passe | •••••••••• | Entrar | Mostrar palavra-passe | Indicar a entidade (opcional)
