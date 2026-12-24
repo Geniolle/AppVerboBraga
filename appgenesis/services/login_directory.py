@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any
 
 from fastapi import Request, Response
@@ -49,6 +50,18 @@ def validate_login_directory_v1(
     if session.scalar(stmt.limit(1)) is not None:
         return "Já existe outra entidade com este diretório de acesso."
     return ""
+
+
+def build_login_directory_v1(session: Session, name: Any, *, ignore_entity_id: int | None = None) -> str:
+    """Diretorio livre a partir do nome da entidade: todas tem um, mesmo quando o campo fica vazio."""
+    plain = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode("ascii").lower()
+    base = re.sub(r"[^a-z0-9]", "", plain)[:26]
+    if len(base) < 3:
+        base = "entidade"
+    value, number = base, 2
+    while validate_login_directory_v1(session, value, ignore_entity_id=ignore_entity_id):
+        value, number = f"{base}-{number}", number + 1
+    return value
 
 
 def remembered_login_directory_v1(request: Request) -> str:

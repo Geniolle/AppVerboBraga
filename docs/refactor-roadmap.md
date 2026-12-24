@@ -1281,3 +1281,10 @@ Só configuração em produção, sem código nem deploy.
 - **Porquê:** com várias entidades, o login só sabia em qual entrar depois de testar a palavra-passe em todas.
 - **Código:** `services/login_directory.py`, campo opcional "Entidade" (`@`) no login e na redefinição da palavra-passe, link `GET /entrar/{diretorio}` e campo na ficha da entidade. Sem diretório, o login funciona como antes.
 - **Migration:** `entity_login_directory01` (coluna única e opcional em `entities`, sem dados). **Testes:** `tests/test_diretorio_no_login_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — Todas as entidades com diretório de acesso
+
+- **Porquê:** o diretório é para todas as entidades do tenant, não só para as que o preencherem.
+- **Código:** `build_login_directory_v1` cria-o a partir do nome quando a entidade ainda não tem um, ao criar e ao guardar a ficha. No login o campo continua opcional.
+- **Migration:** `entity_login_directory02` preenche as entidades sem diretório; não altera os já definidos. **Testes:** `tests/test_diretorio_em_todas_as_entidades_v1.py`. **Adam:** sem alteração.
+- **Configuração em produção (com backup):** Verbo Braga com `verbobraga`; na Home do líder, "Escala recusada" e "À espera de resposta".

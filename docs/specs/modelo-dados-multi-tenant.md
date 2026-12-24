@@ -198,8 +198,8 @@ Fluxo:
 
 Recomendado: passo 5 com password única por tentativa, para não enumerar entidades.
 
-**Diretório de acesso (opcional):** `entities.login_directory`, único, em minúsculas (3 a 30 letras sem acento, números ou hífen), definido na ficha da entidade.
-- Campo **Entidade** no login, com `@` fixo. Preenchido: só se valida a password dessa entidade. Vazio: fluxo acima.
+**Diretório de acesso:** `entities.login_directory`, único, em minúsculas (3 a 30 letras sem acento, números ou hífen). Todas as entidades têm um: define-se na ficha e, se a entidade ainda não tiver, é criado a partir do nome (`build_login_directory_v1`).
+- Campo **Entidade** no login, opcional, com `@` fixo. Preenchido: só se valida a password dessa entidade. Vazio: fluxo acima.
 - Diretório inexistente dá o mesmo "Credenciais inválidas". Na redefinição da palavra-passe, a mensagem é sempre a mesma e só essa entidade envia email.
 - `GET /entrar/{diretorio}` guarda o diretório num cookie (1 ano) e abre o login já preenchido, com nome e logotipo da entidade. O nome só aparece por este link ou depois de entrar com o diretório.
 - Entrar com o campo vazio apaga o diretório guardado.

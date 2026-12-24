@@ -27,7 +27,7 @@ from appgenesis.services.entities import (
     save_entity_logo_upload,
     validate_entity_required_fields_v1,
 )
-from appgenesis.services.login_directory import validate_login_directory_v1
+from appgenesis.services.login_directory import build_login_directory_v1, validate_login_directory_v1
 from appgenesis.services.navigation_context import build_return_url_v1
 from appgenesis.services.support_account import ensure_support_account
 from appgenesis.services.page import (
@@ -267,6 +267,8 @@ def create_entity(
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
+        if not entity_form_data["login_directory"]:
+            entity_form_data["login_directory"] = build_login_directory_v1(session, clean_name)
         entity = Entity(
             entity_number=next_entity_number,
             logo_url=stored_logo_url or None,
