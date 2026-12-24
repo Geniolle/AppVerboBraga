@@ -206,6 +206,12 @@ def list_absences():
     open_menu("Ausências")
     wait("Novo registo")
     shot("ausencias")
+    tap("Anteriores")
+    time.sleep(2)
+    shot("ausencias-anteriores")
+    tap("A seguir")
+    time.sleep(2)
+    shot("ausencias-a-seguir")
 
 
 def required():
@@ -222,7 +228,7 @@ def fill():
     month = date.today().month % 12
     year = date.today().year + (1 if month == 0 else 0)
     tap("Data início: ", part=True)
-    tap("+ Mês")
+    tap("Mês seguinte")
     shot("calendario")
     tap(f"15 de {MONTHS[month]} {year}")
     tap("Motivo: ", part=True)
@@ -296,7 +302,9 @@ def remove():
 
 
 def songs():
-    open_menu("Músicas")
+    tap("Menu", seconds=20)
+    shot("menu")
+    tap("Músicas")
     wait("Repertório")
     shot("musicas")
     write("Pesquisar em Músicas", "07")
