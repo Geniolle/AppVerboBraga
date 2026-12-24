@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from appgenesis.routes.profile.handlers.profile_common import _normalize_process_quantity_rules
+from appgenesis.services.process_field_rules import _normalize_process_quantity_rules
 from appgenesis.services.process_settings.additional_field_service import _sync_multiply_group_rule_v1
 from appgenesis.services.process_settings.multiply_link import apply_multiply_quantity_link_v1
 

@@ -72,7 +72,7 @@ def test_sync_ignores_non_list_fields():
 
 
 def test_quantity_rule_normalizer_accepts_multiply_unique_mode():
-    source = _read("appgenesis/routes/profile/handlers/profile_common.py")
+    source = _read("appgenesis/services/process_field_rules.py")
     assert '"multiply_unique"' in source
 
 

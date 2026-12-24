@@ -22,6 +22,7 @@ from appgenesis.models import Entity, EntityMenuData, SidebarMenuSetting
 from appgenesis.models.department import Department
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services import process_record_save
 from appgenesis.services.department_memberships import list_department_role_values, list_department_roles
 from appgenesis.services.department_record_scope import DEPARTMENT_RECORD_SCOPE_V1, DepartmentRecordScope
 from appgenesis.services.process_records_service import list_process_records
@@ -108,10 +109,10 @@ def db(monkeypatch):
 def _save(session, monkeypatch, menu_key, values, *, scope=None, record_id=""):
     config = session.info["menus"][menu_key]
     monkeypatch.setattr(
-        process_data, "record_scope_for_menu_v1", lambda *a, **k: DEPARTMENT_RECORD_SCOPE_V1 if scope else "todos"
+        process_record_save, "record_scope_for_menu_v1", lambda *a, **k: DEPARTMENT_RECORD_SCOPE_V1 if scope else "todos"
     )
-    monkeypatch.setattr(process_data, "load_department_record_scope_v1", lambda *a, **k: scope)
-    monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: None)
+    monkeypatch.setattr(process_record_save, "load_department_record_scope_v1", lambda *a, **k: scope)
+    monkeypatch.setattr(process_record_save, "object_field_levels_v1", lambda *a, **k: None)
     response = process_data._save_entity_process_record(
         session=session,
         submitted_form=FormData([(f"process_field__{key}", value) for key, value in values.items()]),

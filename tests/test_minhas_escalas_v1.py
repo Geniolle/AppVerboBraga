@@ -23,6 +23,7 @@ from appgenesis.models.department import Department
 from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember, EntitySequence
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services import process_record_save
 from appgenesis.services import own_records_view as view
 from appgenesis.services.process_records_service import create_process_record, get_process_record, list_process_records
 
@@ -123,9 +124,9 @@ def _stored(db, record_id):
 def _post(db, monkeypatch, menu, record_id, values, *, user_id=ANA, action="update", levels=None):
     config = db.info["menus"][menu]
     for name in ("people_outside_department_v1", "roles_outside_department_v1", "roles_not_assigned_to_person_v1"):
-        monkeypatch.setattr(process_data, name, lambda *a, **k: [])
-    monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
-    monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
+        monkeypatch.setattr(process_record_save, name, lambda *a, **k: [])
+    monkeypatch.setattr(process_record_save, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    monkeypatch.setattr(process_record_save, "object_field_levels_v1", lambda *a, **k: levels)
     response = process_data._save_entity_process_record(
         session=db, submitted_form=FormData([(f"process_field__{key}", value) for key, value in values.items()]),
         process_setting={

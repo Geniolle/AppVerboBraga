@@ -1,7 +1,7 @@
 """Campos numericos de processo nao aceitam valor negativo (cliente e servidor)."""
 
 from new_user_js_source import read_new_user_js
-from appgenesis.routes.profile.handlers.process_data import _is_negative_number_v1
+from appgenesis.services.process_field_rules import _is_negative_number_v1
 
 
 def test_server_rejects_negative_numbers() -> None:

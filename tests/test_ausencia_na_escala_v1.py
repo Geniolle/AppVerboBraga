@@ -12,6 +12,7 @@ from starlette.datastructures import FormData
 import test_solicitar_troca_v1 as base
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services import process_record_save
 from appgenesis.routes.profile.handlers.scale_absence import apply_scale_absence_v1
 from appgenesis.services import leader_home as lh
 from appgenesis.services import scale_absences as absences
@@ -43,8 +44,8 @@ def menus(monkeypatch):
             raise absences.ScaleConfigError("não")
 
     monkeypatch.setattr(absences, "_check_access", check)
-    monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
-    monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: None)
+    monkeypatch.setattr(process_record_save, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    monkeypatch.setattr(process_record_save, "object_field_levels_v1", lambda *a, **k: None)
     return state
 
 

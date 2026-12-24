@@ -8,6 +8,7 @@ import pytest
 from starlette.datastructures import FormData
 
 from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services import process_record_save
 from appgenesis.services.unique_records import (
     has_duplicate_v1,
     normalize_unique_fields_v1,
@@ -38,15 +39,15 @@ def _record(record_id, state="ativo", **values):
 def _save(monkeypatch, *, records, submitted=None, action="create", record_id="", levels=ALL, extra=(), setting=SETTING,
           base=BASE, field_keys=(*KEYS, "custom_status")):
     saved = {}
-    monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
-    monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
+    monkeypatch.setattr(process_record_save, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    monkeypatch.setattr(process_record_save, "object_field_levels_v1", lambda *a, **k: levels)
     monkeypatch.setattr(
-        process_data, "get_process_record",
+        process_record_save, "get_process_record",
         lambda *a, **k: next((r for r in records if r["record_id"] == k["record_id"]), None),
     )
-    monkeypatch.setattr(process_data, "list_process_records", lambda *a, **k: [r for r in records if r["state"] == "ativo"])
-    monkeypatch.setattr(process_data, "create_process_record", lambda session, **k: saved.update(k))
-    monkeypatch.setattr(process_data, "update_process_record", lambda session, **k: saved.update(k) or True)
+    monkeypatch.setattr(process_record_save, "list_process_records", lambda *a, **k: [r for r in records if r["state"] == "ativo"])
+    monkeypatch.setattr(process_record_save, "create_process_record", lambda session, **k: saved.update(k))
+    monkeypatch.setattr(process_record_save, "update_process_record", lambda session, **k: saved.update(k) or True)
 
     class _Session:
         def commit(self):
@@ -126,7 +127,7 @@ def test_quem_nao_ve_o_estado_nao_o_muda(monkeypatch):
 
 @pytest.mark.parametrize("deleted, outcome", [(True, "profile_success"), (False, "profile_error")])
 def test_eliminar_nao_cria_registo(monkeypatch, deleted, outcome):
-    monkeypatch.setattr(process_data, "delete_process_record", lambda *a, **k: deleted)
+    monkeypatch.setattr(process_record_save, "delete_process_record", lambda *a, **k: deleted)
     saved, location = _save(monkeypatch, records=[], action="delete", record_id="1")
     assert saved == {} and outcome in location
 
@@ -134,7 +135,7 @@ def test_eliminar_nao_cria_registo(monkeypatch, deleted, outcome):
 @pytest.mark.parametrize("action, off", [("update", "editar"), ("delete", "eliminar")])
 def test_acao_desligada_na_aba_do_registo_e_recusada(monkeypatch, action, off):
     deleted = []
-    monkeypatch.setattr(process_data, "delete_process_record", lambda *a, **k: deleted.append(1) or True)
+    monkeypatch.setattr(process_record_save, "delete_process_record", lambda *a, **k: deleted.append(1) or True)
     setting = {**SETTING, "menu_config": {**SETTING.get("menu_config", {}), "list_actions_off": {"sala": [off]}}}
     saved, location = _save(
         monkeypatch, records=[{**_record("1"), "section_key": "sala"}], action=action, record_id="1", setting=setting
