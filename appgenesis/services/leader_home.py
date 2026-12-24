@@ -25,6 +25,7 @@ from appgenesis.services.pending_records import (
     normalize_pending_rule_v1,
 )
 from appgenesis.services.process_records_service import list_process_records
+from appgenesis.services.scale_absences import list_leader_absences
 from appgenesis.services.scale_swaps import list_department_swaps
 
 ABSENCE_MENU_KEY = "ausencias"
@@ -237,11 +238,12 @@ def _pending(
 
 def _unconfirmed(
     session: Any, entity_id: int, user_id: int, team: dict[str, Any], menu_settings: Any, visible: set[str],
-    history_map: dict[str, list[dict[str, Any]]], today: date,
+    history_map: dict[str, list[dict[str, Any]]], today: date, absent: set[str],
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     """(por confirmar e trocas solicitadas, o que o líder tem de resolver). None = não há menu de escala com resposta.
 
     Por resolver: quem respondeu que não e as trocas que ninguém aceitou a poucos dias da data.
+    absent: escalas de quem está ausente, que o líder decide no cartão das ausências; aqui não se repetem.
     """
     menus = {str(item.get("key") or "").strip().lower(): item for item in menu_settings}
     configs = [
@@ -272,6 +274,8 @@ def _unconfirmed(
             session, entity_id=entity_id, menu_config=menu_config, departments=team["departments"],
             viewer_user_id=user_id, today=today,
         ):
+            if row["record_id"] in absent:
+                continue
             day = f"{row['date']:%d/%m}"
             if not row["answer"]:
                 days = waiting.setdefault((row["name"], row["department"] if many else ""), [])
@@ -285,6 +289,8 @@ def _unconfirmed(
         for row in list_department_swaps(
             session, entity_id=entity_id, menu_config=menu_config, departments=team["departments"], today=today
         ):
+            if row["record_id"] in absent:
+                continue
             # Cor da etiqueta: amarelo enquanto um colega pode aceitar, vermelho quando já é o líder a decidir.
             tone = "vermelho" if row["urgent"] else "amarelo"
             swaps.append({**_record(row), "department": row["department"] if many else "", "tone": tone})
@@ -330,6 +336,8 @@ def dedupe_pending_blocks_v1(
     }
     result = []
     for block in pending_blocks:
+        if block.get("bell_only"):
+            continue
         rows = [row for row in block["rows"] if (block["menu_key"], row["record_id"]) not in shown]
         if rows:
             result.append({**block, "rows": rows})
@@ -356,8 +364,13 @@ def build_leader_home_v1(
          if str(item.get("key") or "").strip().lower() == "home"),
         None,
     )
+    absences = list_leader_absences(
+        session, entity_id=entity_id, user_id=user_id, menu_settings=sidebar_menu_settings,
+        history_map=history_map, visible=visible,
+    )
     unconfirmed, refused = _unconfirmed(
-        session, entity_id, user_id, team, sidebar_menu_settings, visible, history_map or {}, today
+        session, entity_id, user_id, team, sidebar_menu_settings, visible, history_map or {}, today,
+        {place["record_id"] for absence in absences for place in absence["places"]},
     )
     blocks = []
     for block in normalize_leader_blocks_v1(home_config):
@@ -383,6 +396,6 @@ def build_leader_home_v1(
                 "events": _events(records, team["departments"], today),
             }
         blocks.append({"key": key, "title": block["title"], **data})
-    if not blocks and not refused:
+    if not blocks and not refused and not absences:
         return None
-    return {"departments": team["departments"], "blocks": blocks, "refused": refused}
+    return {"departments": team["departments"], "blocks": blocks, "refused": refused, "absences": absences}

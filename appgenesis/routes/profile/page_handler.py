@@ -89,6 +89,7 @@ from appgenesis.services.access_filter import (
 )
 from appgenesis.services.support_tickets import build_support_context
 from appgenesis.services.pending_records import build_pending_blocks_v1
+from appgenesis.services.scale_absences import leader_absence_blocks, own_absence_blocks
 from appgenesis.services.scale_swaps import swap_pending_blocks_v1
 from appgenesis.services.leader_home import (
     build_leader_home_v1,
@@ -1656,7 +1657,19 @@ def new_user_page(
         sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
         visible_menu_keys=visible_menu_keys,
     )
-    pending_blocks = [*refused_pending_blocks_v1(leader_home), *swap_blocks, *pending_blocks]
+    # Ausencias em dias de escala: o lider decide; quem a pediu acompanha no Home e ja nao tem de responder a escala.
+    absence_confirmed, absence_waiting, absent_scales = own_absence_blocks(
+        session, entity_id=selected_entity_id, user_id=current_user["id"],
+        menu_settings=list(page_data.get("sidebar_menu_settings", [])),
+    )
+    pending_blocks = [
+        {**block, "rows": [row for row in block["rows"] if not (block["own"] and row["record_id"] in absent_scales)]}
+        for block in pending_blocks
+    ]
+    pending_blocks = [
+        *leader_absence_blocks((leader_home or {}).get("absences") or []), *refused_pending_blocks_v1(leader_home),
+        *absence_confirmed, *swap_blocks, *(block for block in pending_blocks if block["rows"]),
+    ]
     # Card de suporte no Home, para quem tem o menu (nome e icone seguem a configuracao).
     support_home_menu = None
     if "servicos_e_suporte" in visible_menu_keys:
@@ -1672,7 +1685,7 @@ def new_user_page(
         "support_home_menu": support_home_menu,
         "pending_blocks": pending_blocks,
         "leader_home": leader_home,
-        "home_pending_blocks": dedupe_pending_blocks_v1(pending_blocks, leader_home),
+        "home_pending_blocks": dedupe_pending_blocks_v1([*absence_waiting, *pending_blocks], leader_home),
         "leader_block_settings": normalize_leader_blocks_v1((settings_edit_data or {}).get("menu_config")),
         "show_system_summary": "administrativo" in visible_menu_keys,
         "pending_total": sum(len(block["rows"]) for block in pending_blocks),

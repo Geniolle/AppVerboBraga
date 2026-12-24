@@ -20,7 +20,7 @@ from appgenesis.routes.profile.handlers.scale_swap import apply_scale_swap_v1
 from appgenesis.services import leader_home as lh
 from appgenesis.services import scale_swaps as swaps
 from appgenesis.services.auto_scale.loader import ORIGIN_KEY
-from appgenesis.services.own_records_view import SWAP_REQUEST_KEY, keep_answer, list_own_records, save_own_answer
+from appgenesis.services.own_records_view import SWAP_ACCEPTED_KEY, SWAP_REQUEST_KEY, keep_answer, list_own_records, save_own_answer
 from appgenesis.services.process_records_service import create_process_record, get_process_record
 
 TODAY = date.today()
@@ -250,12 +250,14 @@ def test_quem_aceita_fica_com_a_escala_ja_confirmada(db):
     _do(db, ANA, "request", record_id)
     before = _values(db, record_id)
     assert "profile_success" in _do(db, BRUNO, "accept", record_id)
-    assert _values(db, record_id) == {
+    after = _values(db, record_id)
+    assert after.pop(SWAP_ACCEPTED_KEY)
+    assert after == {
         **{k: v for k, v in before.items() if k != SWAP_REQUEST_KEY}, "quem": NAMES[BRUNO], "resp": YES,
     }
     assert _swap_state(db, ANA) == [] and _swap_state(db, BRUNO) == ["available"]
-    # Só o primeiro fica: o pedido fechou para todos.
-    assert _who_sees(db) == set()
+    # Só o primeiro fica: o pedido fechou para todos. Fica o aviso a quem pediu.
+    assert _who_sees(db) == {ANA}
     assert "profile_error" in _do(db, EVA, "accept", record_id)
     assert _values(db, record_id)["quem"] == NAMES[BRUNO]
 
@@ -290,6 +292,55 @@ def test_o_lider_editar_so_fecha_o_pedido_se_trocar_a_pessoa_ou_a_data(change, k
     values = {"quem": "Ana", "dia": "2030-01-08", **change}
     keep_answer({"answer_field": {"field": "resp", "resets_with": ["quem", "dia"]}}, values, stored)
     assert (SWAP_REQUEST_KEY in values, "resp" in values) == (kept, kept)
+
+
+def _accepted(db, person):
+    return [row["cells"][:-1] for block in _blocks(db, person) if block.get("accepted") for row in block["rows"]]
+
+
+def test_quem_pediu_sabe_quem_aceitou_ate_carregar_em_ok(db):
+    record_id = _add(db, ANA, 10)
+    _do(db, ANA, "request", record_id)
+    _do(db, BRUNO, "accept", record_id)
+    when = TODAY + timedelta(10)
+    assert _accepted(db, ANA) == [[f"Bruno Exemplo ficou com {when:%d/%m}", "Professor"]]
+    assert all(_accepted(db, person) == [] for person in NAMES if person != ANA)
+    # Só quem pediu tira o aviso.
+    assert "profile_error" in _do(db, BRUNO, "seen", record_id) and _accepted(db, ANA)
+    assert _do(db, ANA, "seen", record_id) == {}
+    after = _values(db, record_id)
+    assert _blocks(db, ANA) == [] and SWAP_ACCEPTED_KEY not in after and after["quem"] == NAMES[BRUNO]
+    assert "profile_error" in _do(db, ANA, "seen", record_id)
+
+
+def test_segunda_troca_do_mesmo_lugar_avisa_cada_um(db):
+    record_id = _add(db, ANA, 10)
+    for asks, takes in ((ANA, BRUNO), (BRUNO, EVA)):
+        _do(db, asks, "request", record_id)
+        assert "profile_success" in _do(db, takes, "accept", record_id)
+    assert _accepted(db, ANA)[0][0].startswith("Bruno Exemplo ficou com")
+    assert _accepted(db, BRUNO)[0][0].startswith("Eva Exemplo ficou com")
+    _do(db, ANA, "seen", record_id)
+    assert _accepted(db, ANA) == [] and len(_accepted(db, BRUNO)) == 1
+
+
+def test_o_aviso_acaba_quando_a_data_passa_e_nao_sai_na_lista(db):
+    notice = '[{"from": "Ana Exemplo", "to": "Bruno Exemplo", "date": "%s", "role": "Professor"}]'
+    _add(db, BRUNO, -1, **{SWAP_ACCEPTED_KEY: notice % _day(-1)})
+    assert _accepted(db, ANA) == []
+    _add(db, BRUNO, 10, **{SWAP_ACCEPTED_KEY: notice % _day(10)})
+    assert len(_accepted(db, ANA)) == 1
+    record = list_own_records(db, entity_id=1, menu_config=VIEW, viewer_user_id=100 + BRUNO)[0]
+    assert SWAP_ACCEPTED_KEY not in record["values"]
+
+
+def test_o_aviso_fica_mesmo_que_o_lider_edite_a_escala():
+    stored = {"quem": "Bruno", "dia": "2030-01-08", "resp": YES, SWAP_ACCEPTED_KEY: "[]x"}
+    for values in ({"quem": "Bruno", "dia": "2030-01-08"}, {"quem": "Eva", "dia": "2030-01-08"}):
+        # O que vier no formulário não conta.
+        values[SWAP_ACCEPTED_KEY] = "falso"
+        keep_answer({"answer_field": {"field": "resp", "resets_with": ["quem", "dia"]}}, values, stored)
+        assert values[SWAP_ACCEPTED_KEY] == "[]x"
 
 
 # ###################################################################################
@@ -355,6 +406,18 @@ def test_home_do_colega_tem_aceitar_com_confirmacao_e_o_sino_conta(db):
     bell = _render("partials/app_shell/user_avatar_v1.html", pending_blocks=blocks, pending_total=1)
     assert "<strong>Troca</strong>Ana Exemplo" in bell and "menu=home#home-summary-card" in bell
     assert "open_record" not in bell
+
+
+def test_home_e_sino_mostram_a_troca_aceite(db):
+    record_id = _add(db, ANA, 10)
+    _do(db, ANA, "request", record_id)
+    _do(db, BRUNO, "accept", record_id)
+    blocks = _blocks(db, ANA)
+    html = _render("partials/home_summary_card_v1.html", pending_blocks=blocks)
+    assert "<h2>Troca aceite</h2>" in html and "Bruno Exemplo ficou com" in html
+    assert 'value="seen"' in html and ">OK</button>" in html and ">Aceitar</button>" not in html
+    bell = _render("partials/app_shell/user_avatar_v1.html", pending_blocks=blocks, pending_total=1)
+    assert "<strong>Troca aceite</strong>Bruno Exemplo ficou com" in bell
 
 
 def test_lista_tem_o_botao_e_a_rota_existe():

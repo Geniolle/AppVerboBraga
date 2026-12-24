@@ -13,6 +13,7 @@ from appgenesis.services.phone_country import list_phone_country_options
 from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, mark_contactos_readonly_fields
 from appgenesis.services.equipa_view import EQUIPA_MENU_KEY, mark_equipa_readonly_fields
 from appgenesis.services.own_records_view import list_own_records, mark_answer_fields, own_records_config
+from appgenesis.services.scale_absences import mark_absences
 from appgenesis.services.dados_organizativos import (
     entity_work_days_v1,
     get_dados_organizativos_v1,
@@ -621,6 +622,9 @@ def _resolve_actor_menu_process_maps(
             menu_history_rows = parse_menu_process_records(actor_profile_fields.get(history_storage_key))
             if menu_history_rows:
                 menu_process_history_map[menu_key] = menu_history_rows
+    mark_absences(
+        session, entity_id=selected_entity_id, history_map=menu_process_history_map, menu_settings=sidebar_menu_settings
+    )
     department_options = _active_department_options_v1(session, selected_entity_id)
     _decorate_sidebar_list_field_options_v1(
         sidebar_menu_settings=sidebar_menu_settings,

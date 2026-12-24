@@ -2,7 +2,8 @@
 
 Quem confirmou e afinal não pode pede a troca. Os colegas com a mesma função, que podem servir nesse dia, veem o
 pedido no Home e no sino; o primeiro que aceitar fica com o lugar, já confirmado. O pedido vive no registo de
-origem (SWAP_REQUEST_KEY), por isso trocar a pessoa ou a data à mão também o fecha. Ligado por configuração:
+origem (SWAP_REQUEST_KEY), por isso trocar a pessoa ou a data à mão também o fecha. Quem pediu recebe depois o aviso
+"Troca aceite" (SWAP_ACCEPTED_KEY), até carregar em OK ou a data passar. Ligado por configuração:
 
   menu da vista:     own_records_view.swap = {title, leader_days}
 
@@ -28,6 +29,7 @@ from appgenesis.services.auto_scale.engine import Person, ScaleInput, Service, d
 from appgenesis.services.auto_scale.loader import AUTO_SCALE_KEY, ScaleConfigError, load_menu_config, load_scale_input
 from appgenesis.services.expiry_records import is_expired_v1
 from appgenesis.services.own_records_view import (
+    SWAP_ACCEPTED_KEY,
     SWAP_REQUEST_KEY,
     _is_mine,
     _text,
@@ -39,6 +41,7 @@ from appgenesis.services.process_records_service import STATE_ACTIVE, update_pro
 
 DEFAULT_TITLE = "Solicitação de troca"
 DEFAULT_LEADER_DAYS = 7
+ACCEPTED_TITLE = "Troca aceite"
 # O descanso de 7 dias orienta a geração da escala; não impede quem se oferece para ajudar.
 _ALLOWED_BLOCKS = {"", "rest"}
 
@@ -68,20 +71,51 @@ def _is_open(config: dict[str, Any], values: dict[str, Any]) -> bool:
     )
 
 
-def _open_requests(session: Session, entity_id: int, config: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
-    """(registo, valores) por ordem de data."""
+def _records_with(session: Session, entity_id: int, config: dict[str, Any], key: str) -> list[tuple[str, dict[str, Any]]]:
     rows = session.execute(
         select(ProcessRecord.record_id, ProcessRecord.values_json).where(
             ProcessRecord.entity_id == int(entity_id), ProcessRecord.menu_key == config["menu"],
-            ProcessRecord.state == STATE_ACTIVE,
-            ProcessRecord.values_json.contains(SWAP_REQUEST_KEY, autoescape=True),
+            ProcessRecord.state == STATE_ACTIVE, ProcessRecord.values_json.contains(key, autoescape=True),
         )
     )
-    found = [(record_id, json.loads(raw or "{}")) for record_id, raw in rows]
+    return [(record_id, json.loads(raw or "{}")) for record_id, raw in rows]
+
+
+def _open_requests(session: Session, entity_id: int, config: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """(registo, valores) por ordem de data."""
+    found = _records_with(session, entity_id, config, SWAP_REQUEST_KEY)
     return sorted(
         ((record_id, values) for record_id, values in found if _is_open(config, values)),
         key=lambda item: (str(item[1][config["date"]]), _text(item[1][config["person"]]).casefold()),
     )
+
+
+def _notices(values: dict[str, Any]) -> list[dict[str, str]]:
+    """Trocas aceites deste lugar que quem pediu ainda não viu: [{from, to, date, role}]."""
+    return json.loads(values.get(SWAP_ACCEPTED_KEY) or "[]")
+
+
+def _notice_is_mine(config: dict[str, Any], viewer: Any, values: dict[str, Any], notice: dict[str, str]) -> bool:
+    """A mesma regra de "a escala é minha", com a pessoa e a data que lá estavam quando pediu."""
+    return _is_mine(config, viewer, {**values, config["person"]: notice["from"], config["date"]: notice["date"]})
+
+
+def _accepted_rows(session: Session, entity_id: int, user_id: int, config: dict[str, Any]) -> list[dict[str, Any]]:
+    """As minhas trocas que alguém aceitou, por ordem de data."""
+    records = _records_with(session, entity_id, config, SWAP_ACCEPTED_KEY)
+    if not records:
+        return []
+    viewer = _viewer(session, entity_id, user_id)
+    mine = [
+        (notice["date"], record_id, notice) for record_id, values in records for notice in _notices(values)
+        if _notice_is_mine(config, viewer, values, notice)
+    ]
+    # A última célula não se mostra no sino.
+    return [
+        {"record_id": record_id, "section_key": "",
+         "cells": [f"{notice['to']} ficou com {date.fromisoformat(day):%d/%m}", notice["role"], "-"]}
+        for day, record_id, notice in sorted(mine, key=lambda item: item[:2])
+    ]
 
 
 def list_department_swaps(
@@ -177,7 +211,7 @@ def swap_pending_blocks_v1(
     session: Session, *, entity_id: Optional[int], user_id: Optional[int], sidebar_menu_settings: Any,
     visible_menu_keys: Any,
 ) -> list[dict[str, Any]]:
-    """Pedidos de colegas que esta pessoa pode aceitar, no formato das pendências (Home e sino)."""
+    """Trocas minhas que alguém aceitou e pedidos de colegas que posso aceitar, no formato das pendências."""
     blocks, visible = [], set(visible_menu_keys or ())
     for item in sidebar_menu_settings or []:
         menu_key, menu_config = str(item.get("key") or "").strip().lower(), item.get("menu_config")
@@ -185,10 +219,18 @@ def swap_pending_blocks_v1(
         if not swap or menu_key not in visible or entity_id is None or user_id is None:
             continue
         config = own_records_config(menu_config)
-        requests = _open_requests(session, entity_id, config)
-        if not requests or not can_answer_v1(
+        requests, accepted = _open_requests(session, entity_id, config), _accepted_rows(session, entity_id, user_id, config)
+        if not (requests or accepted) or not can_answer_v1(
             session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, menu_config=menu_config
         ):
+            continue
+        base = {
+            "menu_key": menu_key, "own": False, "columns": [], "href": "/users/new?menu=home#home-summary-card",
+            "icon_key": (menu_config or {}).get("sidebar_icon") or "",
+        }
+        if accepted:
+            blocks.append({**base, "label": ACCEPTED_TITLE, "title": ACCEPTED_TITLE, "accepted": True, "rows": accepted})
+        if not requests:
             continue
         me, rows = _Me(session, entity_id, user_id, config), []
         for record_id, values in requests:
@@ -200,11 +242,7 @@ def swap_pending_blocks_v1(
                              "cells": [_text(values[config["person"]]), f"{when:%d/%m}", role, "-"]})
         if rows:
             title = swap.get("title") or DEFAULT_TITLE
-            blocks.append({
-                "menu_key": menu_key, "label": title, "title": title, "own": False, "swap": True, "columns": [],
-                "icon_key": (menu_config or {}).get("sidebar_icon") or "", "rows": rows,
-                "href": "/users/new?menu=home#home-summary-card",
-            })
+            blocks.append({**base, "label": title, "title": title, "swap": True, "rows": rows})
     return blocks
 
 
@@ -256,14 +294,39 @@ def accept_swap(
     if row is None or not _is_open(config, values):
         raise ValueError("Este pedido de troca já não está disponível.")
     me = _Me(session, entity_id, viewer_user_id, config)
-    if not me.role(values):
+    role = me.role(values)
+    if not role:
         raise ValueError("Não pode ficar com esta escala: não tem esta função, está ausente ou já serve nesse dia.")
     del values[SWAP_REQUEST_KEY]
+    day = values[config["date"]][:10]
+    notice = {"from": _text(values[config["person"]]), "to": me.name, "date": day, "role": role}
     update_process_record(
         session, entity_id=entity_id, menu_key=config["menu"], record_id=row.record_id,
-        values={**values, config["person"]: me.name, config["answer"]: _text(config["confirmed"])},
+        values={
+            **values, config["person"]: me.name, config["answer"]: _text(config["confirmed"]),
+            SWAP_ACCEPTED_KEY: json.dumps([*_notices(values), notice], ensure_ascii=False),
+        },
     )
-    return f"{date.fromisoformat(values[config['date']][:10]):%d/%m/%Y}"
+    return f"{date.fromisoformat(day):%d/%m/%Y}"
 
 
-__all__ = ["accept_swap", "can_answer_v1", "list_department_swaps", "request_swap", "swap_pending_blocks_v1"]
+def dismiss_accepted(
+    session: Session, *, entity_id: int, menu_config: Any, viewer_user_id: int, record_id: Any
+) -> None:
+    """OK no aviso "Troca aceite": só quem pediu o tira, e só o seu. Raises ValueError."""
+    config = _swap_settings(menu_config)
+    row, values = _locked(session, entity_id, config, record_id)
+    viewer, notices = _viewer(session, entity_id, viewer_user_id), _notices(values)
+    kept = [notice for notice in notices if not _notice_is_mine(config, viewer, values, notice)]
+    if len(kept) == len(notices):
+        raise ValueError("Este aviso já não está disponível.")
+    values.pop(SWAP_ACCEPTED_KEY)
+    if kept:
+        values[SWAP_ACCEPTED_KEY] = json.dumps(kept, ensure_ascii=False)
+    update_process_record(session, entity_id=entity_id, menu_key=config["menu"], record_id=row.record_id, values=values)
+
+
+__all__ = [
+    "accept_swap", "can_answer_v1", "dismiss_accepted", "list_department_swaps", "request_swap",
+    "swap_pending_blocks_v1",
+]

@@ -22,10 +22,24 @@ Para quem já confirmou e afinal vai faltar.
 - **Quem recebe:** no card "Solicitação de troca" da Home e no sino, os colegas com vínculo ativo no mesmo departamento e com a mesma função, que possam servir nesse dia.
 - **Quem não recebe nem pode aceitar:** quem está ausente ou faz anos nesse dia, quem já tem a mesma função nessa data e quem já serve noutra função que não se acumula (`docs/specs/escala-automatica-v1.md`, 4.3). O descanso de 7 dias não impede: vale ao gerar a escala, não para quem se oferece.
 - **Aceitar:** o primeiro a aceitar fica com o lugar, já Confirmado, e quem pediu sai dessa data. É uma substituição: não se trocam datas. O servidor volta a verificar tudo nesse momento, com o mesmo bloqueio de Publicar.
+- **Aviso a quem pediu:** no card "Troca aceite" da Home e no sino, com quem ficou, a data e a função. Sai com **OK** ou quando a data passa.
 - **Líder:** vê os pedidos em aberto em "Solicitações pendentes", no bloco `presencas`. A `leader_days` dias da data (7), o pedido passa também para "Para resolver" e para o sino dele, para trocar a pessoa à mão.
 - **O pedido fecha** quando alguém aceita, quando é cancelado, quando a pessoa muda a resposta, quando o líder troca a pessoa ou a data, ou quando a data passa.
 - Se os dados do departamento não permitirem verificar as regras (por exemplo, dois nomes iguais), ninguém recebe o pedido e ele fica com o líder.
 - Na fila da escala automática conta como uma troca à mão: a vez é de quem ficou.
+
+## Ausências
+
+- A ausência grava-se sempre. Se a pessoa estiver na escala num desses dias, do primeiro ao último, a ausência **aguarda o líder**: a mensagem ao gravar diz o dia, a função e o departamento, e não é preciso marcá-la outra vez.
+- **Quem se ausenta** vê na Home o card "Ausência em aberto" e, no menu Ausências, a etiqueta **Aguarda o líder** (amarela) ou **Confirmada** (verde). Quando a ausência fica confirmada, recebe na Home e no sino "Ausência confirmada", até **OK** ou a ausência acabar. Enquanto aguarda, deixa de lhe ser pedido que responda a essas escalas.
+- **Líder:** vê o card "Ausências por confirmar" na Home, em primeiro lugar, e no sino, com o nome, o período e cada escala dos departamentos que lidera. O motivo não aparece. Em cada uma escolhe quem fica e carrega em **Substituir e confirmar**.
+- **Quem se pode escolher:** as regras de aceitar uma troca. Vem já escolhida a pessoa que a rotina da escala automática poria no lugar. Quem serviu há menos de 7 dias aparece no fim, com essa indicação. O servidor volta a verificar tudo ao gravar, com o mesmo bloqueio de Publicar.
+- **Quem entra** ainda tem de confirmar: a escala aparece-lhe por responder.
+- **Fica confirmada** quando a pessoa já não estiver em nenhuma escala desses dias, seja pela Home, pelo menu Escala ou porque um colega aceitou a troca. Com escalas de vários departamentos, faltam todos os líderes. O estado calcula-se da Escala: se voltarem a pôr a pessoa nesses dias, volta a aguardar.
+- Só contam as escalas ativas de hoje em diante. Uma ausência em aberto já conta como ausência na escala automática e nas trocas.
+- Um departamento sem líder não tem quem receba o pedido: resolve-se no menu Escala.
+- **Permissões:** o líder precisa de Editar na Escala, nesse departamento, como se a alterasse à mão.
+- Sem configuração nova: usa `auto_scale.absences` e `auto_scale.scale` da Escala e `own_records_view`.
 
 ## Na Escala de trabalho
 
@@ -57,6 +71,7 @@ Rótulos, opções e cores da Presença editam-se em Definições > Menu. As op�
 
 - `appgenesis/services/own_records_view.py`: lista, resposta e campos só de leitura.
 - Ligado em `services/page.py` e `routes/profile/handlers/process_data.py`.
-- Trocas: `appgenesis/services/scale_swaps.py` e a rota `POST /users/profile/scale-swap` (`routes/profile/handlers/scale_swap.py`). O pedido é a chave interna `scale_swap__request` no registo da Escala: não sai no formulário nem passa para as cópias.
+- Trocas: `appgenesis/services/scale_swaps.py` e a rota `POST /users/profile/scale-swap` (`routes/profile/handlers/scale_swap.py`). O pedido é a chave interna `scale_swap__request` no registo da Escala e o aviso de aceite é `scale_swap__accepted`: não saem no formulário nem passam para as cópias.
+- Ausências: `appgenesis/services/scale_absences.py` e a rota `POST /users/profile/scale-absence` (`routes/profile/handlers/scale_absence.py`). A chave interna `scale_absence__waiting`, no registo da ausência, só serve para o aviso de confirmada.
 - No ecrã, `applyOwnRecordsLayoutV1` mostra um só cartão, com o nome da aba e sem criar.
-- Testes: `tests/test_minhas_escalas_v1.py` e `tests/test_solicitar_troca_v1.py`.
+- Testes: `tests/test_minhas_escalas_v1.py` , `tests/test_solicitar_troca_v1.py` e `tests/test_ausencia_na_escala_v1.py`.

@@ -1376,6 +1376,13 @@ function appendDynamicProcessListCellV1(trEl, row, column, layoutConfig) {
   } else {
     tdEl.textContent = cellText;
   }
+  // Estado calculado no servidor (ex.: ausencia a espera do lider), junto do campo indicado.
+  if (row && row.badge && row.badge.field === column.key) {
+    const stateEl = document.createElement("span");
+    stateEl.className = "dynamic-process-badge-v1 record-state-badge-v1 dynamic-process-badge-" + row.badge.tone + "-v1";
+    stateEl.textContent = row.badge.label;
+    tdEl.appendChild(stateEl);
+  }
   // Na celula da resposta, que se ve sempre: a das acoes tem largura fixa e no telemovel fica fora do ecra.
   if (row && row.swap && row.swap_field === column.key && row.record_id && !isMenuReadOnlyV1()) {
     tdEl.appendChild(createScaleSwapFormV1(row));
