@@ -3,6 +3,7 @@
 from starlette.datastructures import FormData
 
 from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services import process_record_save
 from appgenesis.services.process_settings.subsequent_field_service import (
     normalize_menu_process_subsequent_fields,
 )
@@ -60,17 +61,17 @@ class _FakeSession:
 
 def _save(monkeypatch, stored_values, submitted):
     captured = {}
-    monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
-    monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: None)
+    monkeypatch.setattr(process_record_save, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    monkeypatch.setattr(process_record_save, "object_field_levels_v1", lambda *a, **k: None)
     monkeypatch.setattr(
-        process_data, "get_process_record", lambda *a, **k: {"values": dict(stored_values)}
+        process_record_save, "get_process_record", lambda *a, **k: {"values": dict(stored_values)}
     )
 
     def _fake_update(session, **kwargs):
         captured.update(kwargs["values"])
         return True
 
-    monkeypatch.setattr(process_data, "update_process_record", _fake_update)
+    monkeypatch.setattr(process_record_save, "update_process_record", _fake_update)
     process_setting = {
         "process_field_options": [
             {"key": "custom_status_incidente", "label": "Status incidente", "field_type": "list"},

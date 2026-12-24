@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from appgenesis.models import Base, SidebarMenuSetting
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services import process_record_save
 from appgenesis.services import expiry_records
 from appgenesis.services.process_records_service import (
     create_process_record,
@@ -59,7 +60,7 @@ def test_ecra_poe_vencidos_nos_inativos():
 
 
 def test_vencido_nao_se_reativa_a_mao(monkeypatch):
-    monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    monkeypatch.setattr(process_record_save, "record_scope_for_menu_v1", lambda *a, **k: "todos")
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     with Session(engine) as session:

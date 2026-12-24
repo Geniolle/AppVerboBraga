@@ -5,6 +5,7 @@ from pathlib import Path
 from starlette.datastructures import FormData
 
 from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services import process_record_save
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,12 +31,12 @@ def _save(monkeypatch, *, action, levels, submitted, stored=None):
         captured.update(kwargs["values"])
         return True
 
-    monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: "todos")
-    monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
-    monkeypatch.setattr(process_data, "_logged_user_full_name_v1", lambda *a, **k: "Utilizador Atual")
-    monkeypatch.setattr(process_data, "get_process_record", lambda *a, **k: {"values": dict(stored or {})})
-    monkeypatch.setattr(process_data, "create_process_record", _capture)
-    monkeypatch.setattr(process_data, "update_process_record", _capture)
+    monkeypatch.setattr(process_record_save, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    monkeypatch.setattr(process_record_save, "object_field_levels_v1", lambda *a, **k: levels)
+    monkeypatch.setattr(process_record_save, "_logged_user_full_name_v1", lambda *a, **k: "Utilizador Atual")
+    monkeypatch.setattr(process_record_save, "get_process_record", lambda *a, **k: {"values": dict(stored or {})})
+    monkeypatch.setattr(process_record_save, "create_process_record", _capture)
+    monkeypatch.setattr(process_record_save, "update_process_record", _capture)
     response = process_data._save_entity_process_record(
         session=_FakeSession(),
         submitted_form=FormData([(f"process_field__{key}", value) for key, value in submitted.items()]),

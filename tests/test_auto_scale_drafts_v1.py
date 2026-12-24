@@ -22,6 +22,7 @@ from appgenesis.models.department import Department
 from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services import process_record_save
 from appgenesis.services.auto_scale import drafts, publish
 from appgenesis.services.auto_scale.loader import ORIGIN_KEY, load_scale_input
 from appgenesis.services.auto_scale.engine import Need, Person, Published, ScaleInput, generate
@@ -92,7 +93,7 @@ DEPARTMENTS = {
 @pytest.fixture()
 def db(monkeypatch):
     monkeypatch.setattr(drafts, "_today", lambda: date(2027, 1, 1))
-    monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: None)
+    monkeypatch.setattr(process_record_save, "object_field_levels_v1", lambda *a, **k: None)
     monkeypatch.setattr(publish, "object_field_levels_v1", lambda *a, **k: None)
     monkeypatch.setattr(publish, "record_scope_for_menu_v1", lambda *a, **k: "todos")
     monkeypatch.setattr(publish, "can_act_on_menu_v1", lambda *a, **k: True)
@@ -154,9 +155,9 @@ def _config(session, menu_key):
 def _save(session, monkeypatch, menu_key, values, *, record_id="", action="", state="", scope=None):
     config = _config(session, menu_key)
     monkeypatch.setattr(
-        process_data, "record_scope_for_menu_v1", lambda *a, **k: DEPARTMENT_RECORD_SCOPE_V1 if scope else "todos"
+        process_record_save, "record_scope_for_menu_v1", lambda *a, **k: DEPARTMENT_RECORD_SCOPE_V1 if scope else "todos"
     )
-    monkeypatch.setattr(process_data, "load_department_record_scope_v1", lambda *a, **k: scope)
+    monkeypatch.setattr(process_record_save, "load_department_record_scope_v1", lambda *a, **k: scope)
     form = [(f"process_field__{key}", value) for key, value in values.items()]
     response = process_data._save_entity_process_record(
         session=session,

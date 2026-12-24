@@ -47,14 +47,14 @@ class _FakeMultiForm:
 
 
 def test_submitted_list_checkbox_values_joined() -> None:
-    from appgenesis.routes.profile.handlers.process_data import _submitted_process_field_value_v1
+    from appgenesis.services.process_field_rules import _submitted_process_field_value_v1
 
     form = _FakeMultiForm({"process_field__x": ["Sessões", "Departamentos"]})
     assert _submitted_process_field_value_v1(form, "process_field__x", "list") == "Sessões, Departamentos"
 
 
 def test_submitted_text_value_unchanged() -> None:
-    from appgenesis.routes.profile.handlers.process_data import _submitted_process_field_value_v1
+    from appgenesis.services.process_field_rules import _submitted_process_field_value_v1
 
     form = _FakeMultiForm({"process_field__t": [" abc "]})
     assert _submitted_process_field_value_v1(form, "process_field__t", "text") == "abc"

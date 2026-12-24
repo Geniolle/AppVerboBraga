@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from appgenesis.routes.profile.handlers.process_data import (
+from appgenesis.services.process_field_rules import (
     _record_state_from_status_value_v1,
     _record_status_label_v1,
 )

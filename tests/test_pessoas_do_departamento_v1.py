@@ -20,6 +20,7 @@ from appgenesis.models.department import Department
 from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services import process_record_save
 from appgenesis.services.contactos_view import STATE_STORAGE_KEY
 from appgenesis.services.department_people import (
     list_department_people_options,
@@ -109,10 +110,10 @@ def _decorated(session, setting, *, visible=(MENU,), departments_by_menu=None, f
 
 def _save(session, monkeypatch, department, person, *, role="", record_id="", scope=None):
     monkeypatch.setattr(
-        process_data, "record_scope_for_menu_v1", lambda *a, **k: DEPARTMENT_RECORD_SCOPE_V1 if scope else "todos"
+        process_record_save, "record_scope_for_menu_v1", lambda *a, **k: DEPARTMENT_RECORD_SCOPE_V1 if scope else "todos"
     )
-    monkeypatch.setattr(process_data, "load_department_record_scope_v1", lambda *a, **k: scope)
-    monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: None)
+    monkeypatch.setattr(process_record_save, "load_department_record_scope_v1", lambda *a, **k: scope)
+    monkeypatch.setattr(process_record_save, "object_field_levels_v1", lambda *a, **k: None)
     response = process_data._save_entity_process_record(
         session=session,
         submitted_form=FormData([(f"process_field__{DEPT}", department), (f"process_field__{PERSON}", person),

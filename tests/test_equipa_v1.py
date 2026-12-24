@@ -17,6 +17,7 @@ from appgenesis.models import SidebarMenuSetting, User
 from appgenesis.models.department import Department
 from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember, EntitySequence
 from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services import process_record_save
 from appgenesis.services import equipa_view as ev
 from appgenesis.services import process_records_service as records
 from appgenesis.services.department_memberships import replace_member_departments
@@ -207,7 +208,7 @@ def test_gravar_nao_cria_nem_tira_vinculos(db):
 # (3) ROTA E PERFIL
 # ###################################################################################
 def _post(monkeypatch, db, *, levels=None, action="update", record_id="p2", funcs="Monitor(a)", user_id=LIDER):
-    monkeypatch.setattr(process_data, "object_field_levels_v1", lambda *a, **k: levels)
+    monkeypatch.setattr(process_record_save, "object_field_levels_v1", lambda *a, **k: levels)
     monkeypatch.setattr(process_data, "_build_post_save_redirect_url_v6", lambda form, **params: json.dumps(params))
     row = {DEPT: "Crianças", ROLE: "Colaborador", FUNCS: funcs}
     response = process_data._save_entity_process_record(

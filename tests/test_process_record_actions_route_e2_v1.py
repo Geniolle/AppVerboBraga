@@ -1,10 +1,10 @@
 """E2 ligada à rota de eliminar: a rota recusa exatamente pelos motivos do serviço (paridade)."""
-from appgenesis.routes.profile.handlers import process_data
+from appgenesis.services import process_record_save
 
 
 def _codes(monkeypatch, record, *, scope="todos", user_id=5, action="eliminar"):
-    monkeypatch.setattr(process_data, "record_scope_for_menu_v1", lambda *a, **k: scope)
-    reasons = process_data._record_action_reasons_v1(
+    monkeypatch.setattr(process_record_save, "record_scope_for_menu_v1", lambda *a, **k: scope)
+    reasons = process_record_save._record_action_reasons_v1(
         object(), action=action, entity_id=1, user_id=user_id, menu_key="app_reporte", record=record,
     )
     return [r.code for r in reasons]

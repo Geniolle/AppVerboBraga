@@ -41,13 +41,15 @@ def test_quantity_service_preserves_stored_multiply_rules():
 
 def test_process_save_applies_multiply_rule_before_repeated_fields_are_removed():
     source = _read("appgenesis/routes/profile/handlers/process_data.py")
-    assert "section_field_keys_for_rules = list(section_field_keys)" in source
+    service = _read("appgenesis/services/process_record_save.py")
+    assert "[key for key in section_field_keys_for_rules if key not in repeated_field_keys]" in service
     assert "in section_field_keys_for_rules" in source
 
 
 def test_entity_record_save_stores_multiply_items_in_record_values():
     source = _read("appgenesis/routes/profile/handlers/process_data.py")
-    assert "values[rule_key] = json.dumps(record_items, ensure_ascii=False)" in source
+    service = _read("appgenesis/services/process_record_save.py")
+    assert "values[rule_key] = json.dumps(record_items, ensure_ascii=False)" in service
     assert "limited_quantity = max(0, min(len(parsed_payload), int(rule.get(\"max_items\") or 1)))" in source
 
 

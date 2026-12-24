@@ -1296,6 +1296,13 @@ Só configuração em produção, sem código nem deploy.
 - **Migration:** `entity_login_directory02` preenche as entidades sem diretório; não altera os já definidos. **Testes:** `tests/test_diretorio_em_todas_as_entidades_v1.py`. **Adam:** sem alteração.
 - **Configuração em produção (com backup):** Verbo Braga com `verbobraga`; na Home do líder, "Escala recusada" e "À espera de resposta".
 
+## 2026-12-24 — Regras de gravação separadas do formulário
+
+- **Porquê:** o app vai criar e editar registos com as mesmas regras do site, sem as copiar.
+- **Código:** as regras saíram de `handlers/process_data.py` para `services/process_record_save.py` e `services/process_field_rules.py`. A rota fica a ler o formulário e a redirecionar. Sem mudança de comportamento.
+- **Fora deste passo:** os processos guardados na ficha da pessoa continuam na rota. O app ainda não grava.
+- **Sem migration nem configuração.** **Testes:** `tests/test_gravacao_registos_v1.py`. **Spec:** `docs/specs/gravacao-registos-v1.md`. **Adam:** sem alteração.
+
 ## 2026-12-24 — Home: quantidade ao lado do título
 
 - **Porquê:** o número por baixo do título gastava uma linha em cada card.
