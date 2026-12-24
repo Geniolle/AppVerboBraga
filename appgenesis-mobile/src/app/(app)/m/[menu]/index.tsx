@@ -1,12 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as api from '@/api';
 import { splitByDate, toCard, type CardData } from '@/format';
 import { useSignedIn } from '@/session';
+import { useChanges } from '@/useChanges';
 import { useLoad } from '@/useLoad';
-import { Chip, ErrorNote, Icon, menuPath, Placeholder, RecordCard, Screen, Text, usePalette } from '@/ui';
+import { Button, Chip, ErrorNote, Icon, menuPath, Notice, Placeholder, RecordCard, Screen, Text, usePalette } from '@/ui';
 
 const PAGE = 50;
 type Row = { type: 'month'; key: string; title: string } | { type: 'card'; key: string; card: CardData };
@@ -40,6 +42,7 @@ export default function Records() {
 function RecordList({ menu }: { menu: api.Menu }) {
   const router = useRouter();
   const palette = usePalette();
+  const insets = useSafeAreaInsets();
   const calendar = menu.view === 'calendario';
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
@@ -59,6 +62,7 @@ function RecordList({ menu }: { menu: api.Menu }) {
     [calendar, menu.key, query],
   );
   const { data, error, loading, reload } = useLoad(load);
+  const notice = useChanges(reload);
 
   // Páginas seguintes da lista. Pertencem à página que as pediu: mudar de filtro deita-as fora.
   const [more, setMore] = useState<{ page: api.RecordPage; records: api.AppRecord[]; error: string } | null>(null);
@@ -144,7 +148,7 @@ function RecordList({ menu }: { menu: api.Menu }) {
             />
           )
         }
-        ListHeaderComponent={error && data ? <ErrorNote message={error} /> : undefined}
+        ListHeaderComponent={error && data ? <ErrorNote message={error} /> : <Notice message={notice} />}
         ListEmptyComponent={
           loading ? (
             <Placeholder loading />
@@ -168,6 +172,18 @@ function RecordList({ menu }: { menu: api.Menu }) {
           </View>
         }
       />
+      {data?.create_tabs.length ? (
+        // Sem a barra de baixo, o botão fica acima da navegação do telemóvel.
+        <View style={[styles.create, !menu.shortcut && { paddingBottom: insets.bottom + 10 }]}>
+          <Button
+            label="Novo registo"
+            onPress={() => {
+              const chosen = data.create_tabs.some((item) => item.key === tab) ? `?tab=${encodeURIComponent(tab)}` : '';
+              router.push(`${menuPath(menu)}/novo${chosen}`);
+            }}
+          />
+        </View>
+      ) : null}
     </Screen>
   );
 }
@@ -180,4 +196,5 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10 },
   month: { marginTop: 8 },
   footer: { gap: 8 },
+  create: { paddingHorizontal: 16, paddingVertical: 10 },
 });
