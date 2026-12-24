@@ -32,6 +32,7 @@ Não copiar as classes `admin-profile-multi-*` para o formulário de processo: s
 
 - O formulário de Definições > Departamentos segue a mesma regra: campo do cabeçalho Departamentos com Ocupação = Multiplicar abre com linhas `−` / `+`. Uso previsto: os cargos de cada departamento (ex.: Crianças: Professor(a) e Monitor(a)). Os cargos são dados de cada departamento, nunca lista fixa no código.
 - Vale também para grupo de campos (uma linha com vários campos), Chave única, Multiplicar com opções únicas e o máximo da regra, validados no servidor (`appgenesis/admin_subprocesses/multiply_fields.py`).
+- Linha com vários campos: cada coluna mostra o seu título por cima, com o rótulo do campo (ex.: Cargo e Acumula no mesmo dia?). Com um só campo, o título é o do bloco.
 - Só leitura, Fonte Contactos e campo de quantidade não se aplicam aqui.
 - As linhas ficam em `departments.dynamic_values`, chave `quantity__sessoes__<regra>`. Pedido que não envia o bloco (ex.: Adam) mantém as linhas gravadas.
 - Outro subprocesso só ativa com `supports_multiply_fields=True` no registry, e só se o repositório gravar essas chaves.
