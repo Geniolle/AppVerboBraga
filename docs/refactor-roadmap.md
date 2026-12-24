@@ -1263,3 +1263,15 @@ Só configuração em produção, sem código nem deploy.
 - **Porquê:** em "Para resolver", o nome do processo confundia-se com as linhas, e não se via que trocas já passaram do prazo.
 - **Código:** `home_leader_blocks_v1.html` usa as etiquetas `dynamic-process-badge` das listas. Assunto em cinzento; troca em amarelo no prazo e em vermelho a partir de `leader_days` (`tone` em `leader_home.py`).
 - **Sem migration nem configuração.** **Adam:** sem alteração.
+
+## 2026-12-24 — Solicitar troca: aviso a quem pediu
+
+- **Porquê:** quando alguém aceitava, a data só desaparecia da lista de quem pediu.
+- **Código:** ao aceitar, `scale_swaps.py` guarda o aviso no registo (`scale_swap__accepted`). Card "Troca aceite" na Home e no sino, até **OK** (ação `seen`) ou a data passar.
+- **Sem migration nem configuração.** **Testes:** `tests/test_solicitar_troca_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-24 — Ausências em dias de escala
+
+- **Porquê:** uma pessoa escalada podia marcar ausência sem o líder saber.
+- **Código:** `scale_absences.py` e `POST /users/profile/scale-absence`. A ausência grava-se e aguarda; o líder escolhe na Home quem fica, com a sugestão de `candidates_for` (motor da escala); depois fica confirmada e a pessoa é avisada.
+- **Sem migration nem configuração.** **Testes:** `tests/test_ausencia_na_escala_v1.py`. **Adam:** sem alteração.

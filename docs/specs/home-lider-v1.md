@@ -16,6 +16,8 @@ Aparecem antes dos cards de pendências e do resumo do sistema.
 | `a_seguir` | 14 dias: ausências dos liderados (em curso incluídas, só nome e período; datas = dois primeiros campos de data do processo Ausências) e, para quem vê a Agenda, reuniões dos departamentos liderados e eventos sem departamento-alvo (máximo 5) |
 | `equipa` | número de liderados e quem não preencheu a disponibilidade mensal nos departamentos liderados |
 
+Antes dos blocos, só quando há alguma, o card **Ausências por confirmar**: ausências de quem está na escala, para o líder escolher quem fica (`docs/specs/minhas-escalas-v1.md`, "Ausências"). Essas escalas não se repetem em `pendencias` nem em `presencas`.
+
 **Configuração:** Definições > Menu > Home > Geral > Blocos do líder (mostrar, título, ordem), gravada em `menu_config.leader_blocks`. Permissão: Editar em Sessões.
 
 **Listas compridas:** mostram 3 linhas e "Ver mais (N)", que abre e fecha só essa lista. Com um card aberto, os outros não esticam. Uma lista nova num card usa a mesma macro, `see_more` (`templates/macros/home_see_more.html`).

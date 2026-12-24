@@ -27,6 +27,8 @@ OWN_RECORDS_VIEW_KEY = "own_records_view"
 ANSWER_FIELD_KEY = "answer_field"
 # Dentro dos valores do registo de origem, fora do formulário: pedido de troca em aberto (scale_swaps.py).
 SWAP_REQUEST_KEY = "scale_swap__request"
+# Avisos "Troca aceite" que quem pediu ainda não viu.
+SWAP_ACCEPTED_KEY = "scale_swap__accepted"
 
 
 def _text(value: Any) -> str:
@@ -229,15 +231,15 @@ def save_own_answer(
 def keep_answer(menu_config: Any, values: dict[str, Any], stored_values: dict[str, Any]) -> None:
     """Menu de origem: a resposta é só da pessoa. Quem edita não a muda; trocar a pessoa ou a data limpa-a.
 
-    O pedido de troca acompanha a resposta.
+    O pedido de troca acompanha a resposta. O aviso de troca aceite conta o que já aconteceu: fica sempre.
     """
     config = _answer_config(menu_config)
     if not config:
         return
     same = all(_text(values.get(k)) == _text(stored_values.get(k)) for k in config.get("resets_with") or [])
-    for key in (config["field"], SWAP_REQUEST_KEY):
+    for key in (config["field"], SWAP_REQUEST_KEY, SWAP_ACCEPTED_KEY):
         values.pop(key, None)
-        if same and stored_values.get(key):
+        if (same or key == SWAP_ACCEPTED_KEY) and stored_values.get(key):
             values[key] = stored_values[key]
 
 
@@ -266,7 +268,7 @@ def mark_answer_fields(menu_setting: dict[str, Any]) -> None:
 
 
 __all__ = [
-    "SWAP_REQUEST_KEY", "swap_config",
+    "SWAP_ACCEPTED_KEY", "SWAP_REQUEST_KEY", "swap_config",
     "keep_answer", "list_own_records", "list_unconfirmed_records", "mark_answer_fields", "own_records_config",
     "save_own_answer",
 ]

@@ -62,6 +62,7 @@ from appgenesis.services.dados_organizativos import date_allowed_by_entity_calen
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.equipa_view import editable_fields, is_equipa_view, team_rule, update_team_member
 from appgenesis.services.own_records_view import keep_answer, own_records_config, save_own_answer
+from appgenesis.services.scale_absences import track_absence
 from appgenesis.services.auth import is_admin_user
 from appgenesis.services.user_system import normalize_user_system_type_v1
 from appgenesis.services.entity_scoped_sync import get_or_create_profile_entity_member
@@ -449,6 +450,7 @@ def _save_entity_process_record(
     record_id: str,
     entity_id: int,
     user_id: int,
+    menu_settings: Any = (),
 ) -> RedirectResponse:
     """Criar, editar, mudar estado ou eliminar um registo de processo partilhado por entidade."""
     if is_equipa_view(menu_key):
@@ -882,6 +884,10 @@ def _save_entity_process_record(
             merged_values = dict(stored_values)
             if status_field_key in field_meta_by_key and requested_state in {"ativo", "inativo"}:
                 merged_values[status_field_key] = _record_status_label_v1(requested_state)
+            absence_message = track_absence(
+                session, entity_id=entity_id, menu_key=menu_key, values=merged_values,
+                user_id=(stored_record or {}).get("created_by_user_id"), menu_settings=menu_settings,
+            ) if requested_state == "ativo" else ""
             try:
                 changed = update_process_record(
                     session,
@@ -909,6 +915,10 @@ def _save_entity_process_record(
                 values = prepare_draft_values(
                     session, **draft_context, values=values, stored_values=stored_values, record_id=record_id
                 )
+                absence_message = track_absence(
+                    session, entity_id=entity_id, menu_key=menu_key, values=values,
+                    user_id=(stored_record or {}).get("created_by_user_id"), menu_settings=menu_settings,
+                )
                 changed = update_process_record(
                     session,
                     entity_id=entity_id,
@@ -932,7 +942,7 @@ def _save_entity_process_record(
             session.rollback()
             return _redirect(profile_error=str(exc))
         session.commit()
-        return _redirect(profile_success=draft_message or "Registo atualizado com sucesso.")
+        return _redirect(profile_success=draft_message or absence_message or "Registo atualizado com sucesso.")
 
     if is_contactos_view(menu_key):
         return _redirect(profile_error="Contactos é só de exibição: a pessoa entra por conta ou convite.")
@@ -943,6 +953,10 @@ def _save_entity_process_record(
         return duplicate
     try:
         values = prepare_draft_values(session, **draft_context, values=values, stored_values={})
+        absence_message = track_absence(
+            session, entity_id=entity_id, menu_key=menu_key, values=values, user_id=user_id,
+            menu_settings=menu_settings,
+        )
         created_id = create_process_record(
             session,
             entity_id=entity_id,
@@ -957,7 +971,7 @@ def _save_entity_process_record(
         session.rollback()
         return _redirect(profile_error=str(exc))
     session.commit()
-    return _redirect(profile_success=draft_message or "Registo criado com sucesso.")
+    return _redirect(profile_success=draft_message or absence_message or "Registo criado com sucesso.")
 
 
 @router.post("/users/profile/process-data")
@@ -1124,6 +1138,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 record_id=requested_history_record_id,
                 entity_id=get_session_entity_id(request),
                 user_id=current_user["id"],
+                menu_settings=sidebar_menu_settings,
             )
 
         field_meta_by_key: dict[str, dict[str, Any]] = {}
