@@ -954,6 +954,10 @@ body {
   color: var(--muted);
   font-size: 13px;
 }
+/* "Para resolver": nome do processo em etiqueta. Cinzento separa os grupos; vermelho só numa troca fora do prazo. */
+.home-process-subject-v1 {
+  margin: 10px 0 2px;
+}
 .home-process-foot-v1 {
   margin-top: auto;
   padding-top: 18px;

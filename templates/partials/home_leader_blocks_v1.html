@@ -9,7 +9,7 @@
     <p class="home-process-count-v1">{{ block.rows|length }}</p>
     {% for label in block.rows|map(attribute="label")|unique %}
     {% set rows = block.rows|selectattr("label", "equalto", label)|list %}
-    <p class="home-process-last-v1"><strong>{{ label }}</strong></p>
+    <p class="home-process-subject-v1"><span class="dynamic-process-badge-v1 dynamic-process-badge-{{ rows[0].tone or "cinza" }}-v1"><strong>{{ label }}</strong></span></p>
     <ul>
       {% for row in rows %}
       <li>{{ row.name }}{% if row.date %} · {{ row.date }}{% endif %}
@@ -38,7 +38,8 @@
     <p class="home-process-last-v1"><strong>Solicitações pendentes</strong></p>
     <ul>
       {% for row in block.swaps %}
-      <li>{{ row.name }} · {{ row.date }}{% if row.department %} · {{ row.department }}{% endif %}
+      <li>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}
+        <span class="dynamic-process-badge-v1 dynamic-process-badge-{{ row.tone }}-v1" title="{{ "Prazo ultrapassado: decida quem fica" if row.tone == "vermelho" else "No prazo: à espera de um colega" }}">{{ row.date }}</span>
         {% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", row.name ~ " · " ~ row.date) }}{% endif %}</li>
       {% endfor %}
     </ul>

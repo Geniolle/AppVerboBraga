@@ -285,9 +285,11 @@ def _unconfirmed(
         for row in list_department_swaps(
             session, entity_id=entity_id, menu_config=menu_config, departments=team["departments"], today=today
         ):
-            swaps.append({**_record(row), "department": row["department"] if many else ""})
+            # Cor da etiqueta: amarelo enquanto um colega pode aceitar, vermelho quando já é o líder a decidir.
+            tone = "vermelho" if row["urgent"] else "amarelo"
+            swaps.append({**_record(row), "department": row["department"] if many else "", "tone": tone})
             if row["urgent"]:
-                refused.append({**_record(row), "answer": "", "label": row["title"]})
+                refused.append({**_record(row), "answer": "", "label": row["title"], "tone": tone})
     return {
         "total": len({name for name, _ in waiting}),
         "waiting": [

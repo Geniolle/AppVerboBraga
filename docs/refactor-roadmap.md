@@ -1257,3 +1257,9 @@ Só configuração em produção, sem código nem deploy.
 - **Home:** card "Solicitação de troca" para os colegas e "Solicitações pendentes" para o líder, com passagem a "Para resolver" a 7 dias da data.
 - **Configuração:** `own_records_view.swap` em Minhas Escalas. Sem migration. **Testes:** `tests/test_solicitar_troca_v1.py`.
 - **Adam:** sem alteração. Pedir e aceitar são ações da própria pessoa no seu ecrã, com permissão de Editar no menu; não há configuração nova que o Adam deva gerir.
+
+## 2026-12-24 — Home do líder: etiquetas por processo e prazo da troca
+
+- **Porquê:** em "Para resolver", o nome do processo confundia-se com as linhas, e não se via que trocas já passaram do prazo.
+- **Código:** `home_leader_blocks_v1.html` usa as etiquetas `dynamic-process-badge` das listas. Assunto em cinzento; troca em amarelo no prazo e em vermelho a partir de `leader_days` (`tone` em `leader_home.py`).
+- **Sem migration nem configuração.** **Adam:** sem alteração.

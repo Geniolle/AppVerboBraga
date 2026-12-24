@@ -149,6 +149,7 @@ def test_para_resolver_agrupa_por_assunto():
                                 ("Escala", "Eva"))]
     html = _html({"blocks": [{"key": "pendencias", "title": "Para resolver", "rows": rows}]})
     assert html.count("<strong>Escala</strong>") == html.count("<strong>Reporte</strong>") == 1
+    assert html.count("dynamic-process-badge-cinza-v1") == 2
     order = [html.index(text) for text in ("Escala", "Ana", "Caio", "Dora", "Eva", "Ver mais (1)", "Reporte", "Bruno")]
     assert order == sorted(order) and html.count("Ver mais") == 1
     assert "Nada pendente" not in html

@@ -312,6 +312,9 @@ def test_lider_ve_sempre_e_decide_a_sete_dias(db, days, urgent):
     html = _render("partials/home_leader_blocks_v1.html", leader_home=home)
     assert "<strong>Solicitações pendentes</strong>" in html
     assert html.count(f"open_record={record_id}") == (2 if urgent else 1)
+    # Amarelo no prazo; vermelho a partir de leader_days, nos dois cartões.
+    assert html.count("dynamic-process-badge-amarelo-v1") == (0 if urgent else 1)
+    assert html.count("dynamic-process-badge-vermelho-v1") == (2 if urgent else 0)
 
 
 def test_nao_posso_e_troca_ficam_em_assuntos_separados(db):
