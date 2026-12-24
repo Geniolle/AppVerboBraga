@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 env:
   # Vazio: compila. Com o numero de uma execucao: reaproveita os APK dela.
-  APK_RUN: ""
+  APK_RUN: "51655164674"
 jobs:
   compilar:
     runs-on: ubuntu-latest
