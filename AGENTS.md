@@ -200,6 +200,7 @@ Antes de concluir qualquer alteração, validar:
 | Campos do tipo Lista, campos dinâmicos, `auto_fill` | `docs/specs/campos-lista-e-campos-dinamicos.md` |
 | Escolher uma pessoa ou uma função do departamento num registo | `docs/specs/pessoas-do-departamento-v1.md` |
 | Mostrar a cada pessoa só os registos que lhe estão atribuídos e deixá-la responder | `docs/specs/minhas-escalas-v1.md` |
+| Gravar registos de processo (site e app) | `docs/specs/gravacao-registos-v1.md` |
 | Permissões, funções, perfis de autorização | `docs/specs/acesso-por-funcoes.md` |
 | Meus dados (abas e campos) | `docs/specs/meus-dados-abas-configuraveis.md` |
 
