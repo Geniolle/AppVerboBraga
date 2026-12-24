@@ -9,7 +9,7 @@ import { FieldInput } from '@/fields';
 import { mergeValues, missingFields, valuesOf, valuesToSend, type Values } from '@/form';
 import { recordChanged } from '@/useChanges';
 import { useLoad } from '@/useLoad';
-import { Button, Card, Chip, Confirm, ErrorNote, menuPath, Placeholder, Screen, Text } from '@/ui';
+import { Button, Chip, Confirm, ErrorNote, menuPath, Placeholder, Screen, Text } from '@/ui';
 
 const TYPING_MS = 500;
 const messageOf = (reason: unknown) => (reason instanceof Error ? reason.message : 'Não foi possível gravar.');
@@ -187,7 +187,7 @@ function FormBody({ form, onDirty, onSaved }: { form: api.RecordForm; onDirty: (
   return (
     <View style={styles.fill}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        <Card style={styles.card}>
+        <View style={styles.fields}>
           {drawn.map((field) => (
             <FieldInput
               key={field.key}
@@ -198,7 +198,7 @@ function FormBody({ form, onDirty, onSaved }: { form: api.RecordForm; onDirty: (
             />
           ))}
           {drawn.some((field) => field.editable) ? null : <Text tone="muted">Não há campos para preencher aqui.</Text>}
-        </Card>
+        </View>
         {onSite.length ? (
           <Text size="small" tone="muted">Só no site, por agora: {onSite.map((field) => field.label).join(', ')}.</Text>
         ) : null}
@@ -213,8 +213,8 @@ function FormBody({ form, onDirty, onSaved }: { form: api.RecordForm; onDirty: (
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  tabs: { gap: 8, paddingHorizontal: 16, paddingBottom: 10 },
-  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
-  card: { gap: 18, paddingVertical: 16 },
-  footer: { paddingHorizontal: 16, paddingTop: 10, gap: 10 },
+  tabs: { gap: 8, paddingHorizontal: 20, paddingBottom: 10 },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 16 },
+  fields: { gap: 20 },
+  footer: { paddingHorizontal: 20, paddingTop: 10, gap: 10 },
 });

@@ -74,7 +74,9 @@ function Control({ field, value, onChange, error }: FieldProps) {
   );
 }
 
-function Opener({ label, text, error, onPress }: { label: string; text: string; error?: string; onPress: () => void }) {
+function Opener({
+  label, text, icon, error, onPress,
+}: { label: string; text: string; icon: string; error?: string; onPress: () => void }) {
   const palette = usePalette();
   return (
     <Pressable
@@ -83,7 +85,7 @@ function Opener({ label, text, error, onPress }: { label: string; text: string; 
       onPress={onPress}
       style={[styles.box, styles.opener, { backgroundColor: palette.card, borderColor: error ? palette.error : palette.line }]}>
       <Text size="title" tone={text ? 'text' : 'muted'} style={styles.fill}>{text || 'Escolher'}</Text>
-      <Icon name="ui-next" color={palette.muted} />
+      <Icon name={icon} color={palette.muted} />
     </Pressable>
   );
 }
@@ -95,7 +97,7 @@ function Choice({ field, value, onChange, error }: FieldProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Opener label={field.label} text={value} error={error} onPress={() => setOpen(true)} />
+      <Opener label={field.label} text={value} icon="ui-down" error={error} onPress={() => setOpen(true)} />
       {open ? <Options field={field} value={value} onChange={onChange} onClose={() => setOpen(false)} /> : null}
     </>
   );
@@ -143,7 +145,7 @@ function Options({ field, value, onChange, onClose }: FieldProps & { onClose: ()
               onPress={() => press(item)}
               style={[styles.option, { borderBottomColor: palette.line }, selected && { backgroundColor: palette.tint }]}>
               <Text size="title" bold={selected} style={styles.fill}>{item}</Text>
-              {selected ? <Text size="small" bold tone="primary">Escolhido</Text> : null}
+              {selected ? <Icon name="ui-check" color={palette.primary} /> : null}
             </Pressable>
           );
         }}
@@ -173,7 +175,7 @@ function DateChoice({ field, value, onChange, error }: FieldProps) {
   };
   return (
     <>
-      <Opener label={field.label} text={text} error={error} onPress={() => setOpen(true)} />
+      <Opener label={field.label} text={text} icon="event" error={error} onPress={() => setOpen(true)} />
       {open ? (
         <Sheet title={field.label} onClose={() => setOpen(false)}>
           <Calendar value={parts ? value : ''} onPick={finish} />
@@ -197,12 +199,14 @@ function Calendar({ value, onPick }: { value: string; onPick: (iso: string) => v
   const title = dateParts(weeks[1]?.[0])?.monthTitle ?? '';
   return (
     <View style={styles.calendar}>
-      <Text accessibilityRole="header" accessibilityLiveRegion="polite" size="title" bold style={styles.center}>{title}</Text>
       <View style={styles.moves}>
-        <Chip label="− Ano" selected={false} onPress={() => move(-12)} />
-        <Chip label="− Mês" selected={false} onPress={() => move(-1)} />
-        <Chip label="+ Mês" selected={false} onPress={() => move(1)} />
-        <Chip label="+ Ano" selected={false} onPress={() => move(12)} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={() => move(-1)} style={styles.arrow}>
+          <Icon name="ui-prev" size={28} color={palette.primary} />
+        </Pressable>
+        <Text accessibilityRole="header" accessibilityLiveRegion="polite" size="title" bold style={[styles.fill, styles.center]}>{title}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Mês seguinte" onPress={() => move(1)} style={styles.arrow}>
+          <Icon name="ui-next" size={28} color={palette.primary} />
+        </Pressable>
       </View>
       <View style={styles.week}>
         {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((name) => (
@@ -235,6 +239,10 @@ function Calendar({ value, onPick }: { value: string; onPick: (iso: string) => v
           })}
         </View>
       ))}
+      <View style={styles.years}>
+        <Chip label="Ano anterior" selected={false} onPress={() => move(-12)} />
+        <Chip label="Ano seguinte" selected={false} onPress={() => move(12)} />
+      </View>
     </View>
   );
 }
@@ -243,7 +251,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   center: { textAlign: 'center' },
   field: { gap: 6 },
-  box: { minHeight: 52, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14 },
+  box: { minHeight: 54, borderWidth: 1, borderRadius: 16, paddingHorizontal: 16 },
   input: { fontSize: 17 },
   long: { minHeight: 120, paddingVertical: 12, textAlignVertical: 'top' },
   opener: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 },
@@ -254,8 +262,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 8,
   },
   calendar: { gap: 6 },
-  moves: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  moves: { flexDirection: 'row', alignItems: 'center' },
+  arrow: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  years: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 6 },
   week: { flexDirection: 'row' },
   dayName: { flex: 1, textAlign: 'center' },
-  day: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  day: { flex: 1, minHeight: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

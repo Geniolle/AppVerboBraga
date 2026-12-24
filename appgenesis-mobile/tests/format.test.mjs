@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import './alias.mjs';
 
-const { dateParts, displayValue, initials, linkFor, splitByDate, toCard } = await import('../src/format.ts');
+const { dateParts, displayValue, initials, linkFor, shortLabel, splitByDate, toCard, whenText } = await import('../src/format.ts');
 
 const field = (key, type, extra = {}) => ({ key, label: key, type, tab: 't', in_list: true, supported: true, ...extra });
 const FIELDS = [
@@ -25,6 +25,22 @@ test('o cartão usa as colunas da lista', () => {
   assert.equal(card.title, 'Sala A');
   assert.equal(card.date.day, '10');
   assert.ok(!JSON.stringify(card).includes('interna'));
+});
+
+test('o título escrito por alguém passa à frente do tipo', () => {
+  const fields = [field('tipo', 'list'), field('organizador', 'text'), field('t', 'text', { label: 'Título da agenda' }), field('tom', 'text')];
+  const card = toCard(record('1', { tipo: 'Reunião', organizador: 'Pastoreio', t: 'Planear o ano' }), fields);
+  assert.equal(card.title, 'Planear o ano');
+  assert.equal(card.titleKey, 't');
+  assert.deepEqual(card.lines, ['Reunião', 'Pastoreio']);
+  assert.deepEqual(toCard(record('2', { tipo: 'Cântico', tom: 'C' }), fields).lines, ['tom: C']);
+});
+
+test('quanto falta e nomes curtos', () => {
+  const when = ['2026-12-20', '2026-12-24', '2026-12-25', '2027-01-05'].map((iso) => whenText(iso, '2026-12-24'));
+  assert.deepEqual(when, ['A decorrer', 'Hoje', 'Amanhã', 'Daqui a 12 dias']);
+  assert.equal(dateParts('2026-12-28').long, 'Segunda, 28 de dezembro');
+  assert.deepEqual([shortLabel('Minhas Escalas'), shortLabel('Agenda')], ['Escalas', 'Agenda']);
 });
 
 test('sem colunas escolhidas, o cartão usa os outros campos visíveis', () => {

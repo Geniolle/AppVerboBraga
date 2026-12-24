@@ -4,7 +4,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 
 import type { Menu } from '@/api';
 import { useSession, useSignedIn } from '@/session';
-import { Card, ErrorNote, Icon, menuPath, Placeholder, Screen, Text, usePalette } from '@/ui';
+import { ErrorNote, Icon, menuPath, Placeholder, Screen, Text, usePalette } from '@/ui';
 
 export default function MenuScreen() {
   const router = useRouter();
@@ -32,14 +32,15 @@ export default function MenuScreen() {
         <ErrorNote message={error} />
         {menus.length === 0 ? (
           <Placeholder
+            icon="ui-menu"
             title="Ainda não há menus no aplicativo"
             message="Quem administra a entidade escolhe-os no site, em Definições."
           />
         ) : null}
         {[...sections].map(([section, items]) => (
           <View key={section} style={styles.section}>
-            {section ? <Text accessibilityRole="header" bold tone="muted">{section}</Text> : null}
-            <Card style={styles.list}>
+            {section ? <Text accessibilityRole="header" size="small" bold tone="muted">{section}</Text> : null}
+            <View>
               {items.map((menu, index) => {
                 const onSite = menu.kind === 'site';
                 return (
@@ -58,14 +59,14 @@ export default function MenuScreen() {
                       <Icon name={menu.icon} color={palette.primary} />
                     </View>
                     <View style={styles.label}>
-                      <Text size="title">{menu.label}</Text>
+                      <Text size="title" bold>{menu.label}</Text>
                       {onSite ? <Text size="small" tone="muted">Por agora, use este menu no site</Text> : null}
                     </View>
                     {onSite ? null : <Icon name="ui-next" color={palette.muted} />}
                   </Pressable>
                 );
               })}
-            </Card>
+            </View>
           </View>
         ))}
       </ScrollView>
@@ -74,10 +75,9 @@ export default function MenuScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 18 },
-  section: { gap: 8 },
-  list: { paddingVertical: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingVertical: 8 },
-  icon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: 20, paddingBottom: 28, gap: 24 },
+  section: { gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 68, paddingVertical: 10 },
+  icon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   label: { flex: 1 },
 });

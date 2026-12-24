@@ -8,19 +8,22 @@ import { splitByDate, toCard, type CardData } from '@/format';
 import { useSignedIn } from '@/session';
 import { useChanges } from '@/useChanges';
 import { useLoad } from '@/useLoad';
-import { Button, Chip, ErrorNote, Icon, menuPath, Notice, Placeholder, RecordCard, Screen, Text, usePalette } from '@/ui';
+import {
+  Chip, ErrorNote, FloatingButton, Icon, menuPath, Notice, Placeholder, RecordRow, Screen, Segments, Text, usePalette,
+} from '@/ui';
 
 const PAGE = 50;
-type Row = { type: 'month'; key: string; title: string } | { type: 'card'; key: string; card: CardData };
+type Row = { type: 'month'; key: string; title: string } | { type: 'card'; key: string; card: CardData; first: boolean };
 
 function withMonths(cards: CardData[]): Row[] {
   const rows: Row[] = [];
   let current: string | null = null;
   for (const card of cards) {
     const month = card.date?.monthKey ?? '';
-    if (month !== current) rows.push({ type: 'month', key: `mes-${month}`, title: card.date?.monthTitle ?? 'Sem data' });
+    const first = month !== current;
+    if (first) rows.push({ type: 'month', key: `mes-${month}`, title: card.date?.monthTitle ?? 'Sem data' });
     current = month;
-    rows.push({ type: 'card', key: card.id, card });
+    rows.push({ type: 'card', key: card.id, card, first });
   }
   return rows;
 }
@@ -91,17 +94,17 @@ function RecordList({ menu }: { menu: api.Menu }) {
       const { next, past } = splitByDate(data);
       return withMonths(second ? past : next);
     }
-    return [...data.records, ...(extra?.records ?? [])].map((record) => ({
-      type: 'card', key: record.id, card: toCard(record, data.fields),
+    return [...data.records, ...(extra?.records ?? [])].map((record, index) => ({
+      type: 'card', key: record.id, card: toCard(record, data.fields), first: index === 0,
     }));
   }, [calendar, data, extra, second]);
 
-  const [firstLabel, secondLabel] = calendar ? ['A seguir', 'Anteriores'] : ['Ativos', 'Inativos'];
+  const labels: [string, string] = calendar ? ['A seguir', 'Anteriores'] : ['Ativos', 'Inativos'];
   const emptyTitle = search ? 'Nada encontrado' : calendar && !second ? 'Nada marcado a partir de hoje' : 'Sem registos';
   return (
     <Screen title={menu.label} back={!menu.shortcut}>
       <View style={styles.filters}>
-        <View style={[styles.search, { backgroundColor: palette.card, borderColor: palette.line }]}>
+        <View style={[styles.search, { backgroundColor: palette.card }]}>
           <Icon name="ui-search" color={palette.muted} />
           <TextInput
             accessibilityLabel={`Pesquisar em ${menu.label}`}
@@ -116,13 +119,12 @@ function RecordList({ menu }: { menu: api.Menu }) {
             style={[styles.searchInput, { color: palette.text }]}
           />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label={firstLabel ?? ''} selected={!second} onPress={() => setSecond(false)} />
-          <Chip label={secondLabel ?? ''} selected={second} onPress={() => setSecond(true)} />
-        </ScrollView>
+        <View style={styles.segments}>
+          <Segments labels={labels} second={second} onChange={setSecond} />
+        </View>
         {data && data.tabs.length > 1 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            <Chip label="Todas as abas" selected={!tab} onPress={() => setTab('')} />
+            <Chip label="Tudo" selected={!tab} onPress={() => setTab('')} />
             {data.tabs.map((item) => (
               <Chip key={item.key} label={item.label} selected={tab === item.key} onPress={() => setTab(item.key)} />
             ))}
@@ -140,10 +142,11 @@ function RecordList({ menu }: { menu: api.Menu }) {
         onEndReachedThreshold={0.4}
         renderItem={({ item }) =>
           item.type === 'month' ? (
-            <Text accessibilityRole="header" bold style={styles.month}>{item.title}</Text>
+            <Text accessibilityRole="header" bold tone="primary" style={styles.month}>{item.title}</Text>
           ) : (
-            <RecordCard
+            <RecordRow
               card={item.card}
+              first={item.first}
               onPress={() => router.push(`${menuPath(menu)}/${encodeURIComponent(item.card.id)}`)}
             />
           )
@@ -157,7 +160,11 @@ function RecordList({ menu }: { menu: api.Menu }) {
               <Placeholder title="Não foi possível carregar" message={error} action="Tentar de novo" onAction={() => void reload()} />
             )
           ) : (
-            <Placeholder title={emptyTitle} message={search ? `Não há registos com "${search}".` : undefined} />
+            <Placeholder
+              icon={search ? 'ui-search' : menu.icon}
+              title={emptyTitle}
+              message={search ? `Não há registos com "${search}".` : undefined}
+            />
           )
         }
         ListFooterComponent={
@@ -173,28 +180,28 @@ function RecordList({ menu }: { menu: api.Menu }) {
         }
       />
       {data?.create_tabs.length ? (
-        // Sem a barra de baixo, o botão fica acima da navegação do telemóvel.
-        <View style={[styles.create, !menu.shortcut && { paddingBottom: insets.bottom + 10 }]}>
-          <Button
-            label="Novo registo"
-            onPress={() => {
-              const chosen = data.create_tabs.some((item) => item.key === tab) ? `?tab=${encodeURIComponent(tab)}` : '';
-              router.push(`${menuPath(menu)}/novo${chosen}`);
-            }}
-          />
-        </View>
+        <FloatingButton
+          label="Novo registo"
+          // Sem a barra de baixo, o botão fica acima da navegação do telemóvel.
+          bottom={menu.shortcut ? 16 : insets.bottom + 16}
+          onPress={() => {
+            const chosen = data.create_tabs.some((item) => item.key === tab) ? `?tab=${encodeURIComponent(tab)}` : '';
+            router.push(`${menuPath(menu)}/novo${chosen}`);
+          }}
+        />
       ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  filters: { gap: 10, paddingBottom: 10 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, paddingHorizontal: 12, borderWidth: 1, borderRadius: 14 },
+  filters: { gap: 12, paddingBottom: 8 },
+  segments: { paddingHorizontal: 20 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, paddingHorizontal: 14, borderRadius: 14 },
   searchInput: { flex: 1, minWidth: 0, minHeight: 48, fontSize: 16 },
-  chips: { gap: 8, paddingHorizontal: 16 },
-  list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10 },
-  month: { marginTop: 8 },
-  footer: { gap: 8 },
-  create: { paddingHorizontal: 16, paddingVertical: 10 },
+  chips: { gap: 8, paddingHorizontal: 20 },
+  // Espaço para o último registo não ficar por baixo do botão.
+  list: { paddingHorizontal: 20, paddingBottom: 112 },
+  month: { marginTop: 18, marginBottom: 2 },
+  footer: { gap: 8, paddingTop: 12 },
 });

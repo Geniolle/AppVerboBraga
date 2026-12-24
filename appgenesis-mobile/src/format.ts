@@ -8,8 +8,11 @@ const MONTHS = [
 const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-export type DateParts = { day: string; weekday: string; month: string; monthKey: string; monthTitle: string };
+export type DateParts = {
+  day: string; weekday: string; month: string; monthKey: string; monthTitle: string; long: string;
+};
 
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const pad = (value: number) => String(value).padStart(2, '0');
 
 export function todayIso(now = new Date()): string {
@@ -24,14 +27,26 @@ export function dateParts(value: string | undefined): DateParts | null {
   // 2027-02-31 passaria a março: não é uma data.
   if (date.getMonth() !== Number(month) - 1 || date.getDate() !== Number(day)) return null;
   const monthName = MONTHS[date.getMonth()] ?? '';
+  const weekday = WEEKDAYS[date.getDay()] ?? '';
   return {
     day: String(date.getDate()),
-    weekday: WEEKDAYS[date.getDay()] ?? '',
+    weekday,
     month: monthName.slice(0, 3),
     monthKey: `${year}-${month}`,
-    monthTitle: `${monthName.charAt(0).toUpperCase()}${monthName.slice(1)} ${year}`,
+    monthTitle: `${capital(monthName)} ${year}`,
+    long: `${capital(weekday)}, ${date.getDate()} de ${monthName}`,
   };
 }
+
+/** Quanto falta para uma data do calendário. */
+export function whenText(iso: string, today = todayIso()): string {
+  if (iso < today) return 'A decorrer';
+  const days = Math.round((Date.parse(iso) - Date.parse(today)) / 86_400_000);
+  return days === 0 ? 'Hoje' : days === 1 ? 'Amanhã' : `Daqui a ${days} dias`;
+}
+
+/** Nome curto para a barra de baixo: "Minhas Escalas" não cabe, "Escalas" sim. */
+export const shortLabel = (label: string) => capital(label.replace(/^(minhas?|meus?)\s+/i, ''));
 
 export function displayValue(field: Field, value: string | undefined): string {
   const text = (value ?? '').trim();
@@ -57,6 +72,8 @@ export function linkFor(field: Field, value: string): string | null {
 export type CardData = {
   id: string;
   title: string;
+  /** Campo que deu o título; vazio se não houver nenhum. */
+  titleKey: string;
   lines: string[];
   date: DateParts | null;
   dateIso: string;
@@ -64,6 +81,10 @@ export type CardData = {
   inactive: boolean;
 };
 
+// "Reunião" repete-se em todos os cartões; o título que alguém escreveu é que os distingue.
+const isTitle = (field: Field) => /^(t[ií]tulo|assunto|tema)(\s|$)/i.test(field.label);
+// Sem o nome do campo, uma data, um número, um "Sim" ou uma letra não se percebem.
+const needsLabel = (field: Field, text: string) => ['date', 'flag', 'number'].includes(field.type) || text.length < 3;
 const isText = (field: Field) => !['flag', 'date', 'time'].includes(field.type);
 
 /** Cartão de um registo: título, até duas informações, data e estado. */
@@ -75,17 +96,21 @@ export function toCard(record: AppRecord, fields: Field[]): CardData {
   const dates = filled.filter((field) => field.type === 'date' && dateParts(record.values[field.key]));
   const main = dates.find((field) => field.in_list) ?? dates[0];
   const texts = shown.filter((field) => field !== main);
-  const titleField = texts.find(isText);
+  const titleField = texts.find((field) => isText(field) && isTitle(field)) ?? texts.find(isText);
   // Todas as datas contam: uma ausência que ainda decorre não é "anterior".
   const isoDates = dates.map((field) => record.values[field.key] ?? '').sort();
   const first = main ? (record.values[main.key] ?? '') : '';
   return {
     id: record.id,
     title: titleField ? displayValue(titleField, record.values[titleField.key]) : 'Registo',
+    titleKey: titleField?.key ?? '',
     lines: texts
       .filter((field) => field !== titleField)
       .slice(0, 2)
-      .map((field) => `${field.label}: ${displayValue(field, record.values[field.key])}`),
+      .map((field) => {
+        const text = displayValue(field, record.values[field.key]);
+        return needsLabel(field, text) ? `${field.label}: ${text}` : text;
+      }),
     date: dateParts(first),
     dateIso: first,
     lastDateIso: isoDates[isoDates.length - 1] ?? '',
