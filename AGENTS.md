@@ -26,7 +26,7 @@ Resumo do projeto e de onde ele corre. Manter esta secção atualizada sempre qu
 | Ambiente | Onde | Como correr |
 |---|---|---|
 | Local (dev) | PC, `docker compose up -d --build` | `docker compose exec web ...` (secção 2) |
-| CI | GitHub Actions (`.github/workflows/ci.yml`): job `test` (pytest sem Selenium, pyflakes, `node --check`) e job `browser` (Postgres vazio, `scripts/ci_seed_browser.py`, Chrome headless) | automático em cada PR |
+| CI | GitHub Actions (`.github/workflows/ci.yml`): job `test` (pytest sem Selenium, pyflakes, `node --check`) e job `browser` (Postgres vazio, `scripts/ci_seed_browser.py`, Chrome headless) | automático em cada PR; no `master`, `test` após o merge e os dois uma vez por dia. PR só de documentação ou do app salta os testes do site (`scripts/ci_scope.py`) |
 | Staging (testes) | servidor **Genesys**, `https://staging.verbodavidabraga.pt`, clone `/opt/appgenesis/staging`, BD própria sem dados pessoais | `sudo docker compose -p appgenesis-staging -f docker-compose.staging.yml ...` |
 | Produção | servidor **Genesys** (abaixo) | `sudo docker compose -f docker-compose.prod.yml ...` |
 
