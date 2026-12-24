@@ -1138,3 +1138,26 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   background: #fef3c7;
   color: #92400e;
 }
+
+/* Aviso do registo aberto, por baixo dos campos (ex.: porque a ausencia aguarda o lider). */
+.record-notice-v1 {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #92400e;
+  /* O formulario abre dentro da tabela, que no telemovel nao quebra linhas e alinha a direita. */
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.record-notice-v1[hidden] {
+  display: none;
+}
+.record-notice-v1 svg {
+  flex: none;
+}

@@ -34,6 +34,7 @@ from appgenesis.services.process_records_service import STATE_ACTIVE, update_pro
 # Nos valores da ausência, fora do formulário: ficou à espera do líder e a pessoa ainda não viu a confirmação.
 WAITING_KEY = "scale_absence__waiting"
 WAITING, CONFIRMED = "Aguarda o líder", "Confirmada"
+WAITING_REASON = "Aguarda o líder porque o colaborador já está escalado em:"
 LEADER_TITLE, WAITING_TITLE, CONFIRMED_TITLE = "Ausências por confirmar", "Ausência em aberto", "Ausência confirmada"
 _HOME = "/users/new?menu=home#home-summary-card"
 
@@ -198,7 +199,7 @@ def track_absence(
 def mark_absences(
     session: Session, *, entity_id: Optional[int], history_map: dict[str, list[dict[str, Any]]], menu_settings: Any
 ) -> None:
-    """Etiqueta de estado nas ausências da lista, junto da data de fim."""
+    """Etiqueta de estado nas ausências da lista e, ao abrir a que aguarda o líder, o motivo (dia, departamento, função)."""
     if not history_map:
         return
     for link in _links(menu_settings, entity_id):
@@ -213,6 +214,9 @@ def mark_absences(
             if row is not None:
                 label, tone = (WAITING, "amarelo") if absence.places else (CONFIRMED, "verde")
                 row["badge"] = {"field": link.end, "label": label, "tone": tone}
+                if absence.places:
+                    where = (filter(None, [f"{p.date:%d/%m}", p.department, p.role]) for p in absence.places)
+                    row["notice"] = f"{WAITING_REASON} {'; '.join(' · '.join(parts) for parts in where)}."
 
 
 def own_absence_blocks(

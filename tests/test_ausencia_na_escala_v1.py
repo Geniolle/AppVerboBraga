@@ -75,11 +75,15 @@ def _leader(db, person=LIA, **kwargs):
     return absences.list_leader_absences(db, entity_id=1, user_id=100 + person, menu_settings=MENUS, **kwargs)
 
 
-def _badge(db):
+def _row(db):
     row = _absence(db)
     history = {ABSENCES: [{"record_id": row.record_id, "state": row.state, "created_by_user_id": row.created_by_user_id}]}
     absences.mark_absences(db, entity_id=1, history_map=history, menu_settings=MENUS)
-    return history[ABSENCES][0].get("badge", {}).get("label")
+    return history[ABSENCES][0]
+
+
+def _badge(db):
+    return _row(db).get("badge", {}).get("label")
 
 
 def _do(db, person, action, choices=None, menu=None):
@@ -278,3 +282,24 @@ def test_lista_mostra_o_estado_e_a_rota_existe():
     from appgenesis.routes.profile.router import router
 
     assert any(getattr(route, "path", "") == "/users/profile/scale-absence" for route in router.routes)
+
+
+def test_registo_aberto_diz_porque_aguarda_o_lider(db):
+    first, second = _add(db, ANA, 6), _add(db, ANA, 20)
+    _post(db, ANA, 1, 25)
+    days = [f"{base.TODAY + timedelta(day):%d/%m} · Crianças · Professor" for day in (6, 20)]
+    assert _row(db)["notice"] == f"{absences.WAITING_REASON} {'; '.join(days)}."
+    _do(db, LIA, "replace", {first: str(BRUNO), second: ""})
+    assert _row(db)["notice"] == f"{absences.WAITING_REASON} {days[1]}."
+    _do(db, LIA, "replace", {second: str(BRUNO)})
+    assert _badge(db) == "Confirmada" and "notice" not in _row(db)
+
+
+def test_aviso_fica_por_baixo_dos_campos_e_sai_ao_criar_copiar_ou_fechar():
+    page = open("templates/new_user.html", encoding="utf-8").read()
+    grid = page.index('id="dynamic-process-edit-grid"')
+    assert grid < page.index('id="dynamic-process-record-notice"') < page.index('id="dynamic-process-submit-btn"')
+    lists = open("static/js/new_user/04_dynamic_process_lists.js", encoding="utf-8").read()
+    assert 'setRecordNoticeV1(options && options.asCopy ? "" : row && row.notice);' in lists
+    for name in ("openDynamicProcessCreateInlineV2", "closeDynamicProcessInlineFormV1"):
+        assert 'setRecordNoticeV1("");' in lists.split(f"function {name}(")[1].split("\n}\n")[0]
