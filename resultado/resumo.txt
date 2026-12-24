@@ -8,14 +8,10 @@ OK: Líder entra e vê o Início
 OK: Lista de Ausências
 OK: Avisa o obrigatório em falta
 OK: Preenche data, lista, várias escolhas, hora e interruptor
-FALHOU: Grava um registo novo
-    não apareceu «Registo criado com sucesso.». No ecrã: ['Voltar', 'Novo registo', 'Ausências', 'Data fim: por escolher', 'Escolher', 'Motivo (obrigatório)', 'Motivo: Outro', 'Outro', 'Explique o motivo', 'Apoio a um familiar', 'Cultos em que falta', 'Cultos em que falta: Domingo de manhã, Quarta à noite', 'Domingo de manhã, Quarta à noite', 'Hora', '09:30', 'Já avisei o líder', 'Já avisei o líder', 'Gravar', 'Gravar']
-FALHOU: Edita, com o botão Voltar do Android protegido
-    não apareceu «Editar». No ecrã: ['Fechar', 'Motivo', 'Viagem', 'Viagem', 'Trabalho', 'Trabalho', 'Saúde', 'Saúde', 'Outro', 'Outro', 'Escolhido', 'Limpar', 'Limpar']
-FALHOU: Inativa e elimina
-    não apareceu «Agenda». No ecrã: ['Voltar', 'Novo registo', 'Ausências', 'Data início: 15/01/2027, sexta', '15/01/2027, sexta', 'Data fim', 'Data fim: por escolher', 'Escolher', 'Motivo (obrigatório)', 'Motivo: Outro', 'Outro', 'Explique o motivo', 'Apoio a um familiar', 'Cultos em que falta', 'Cultos em que falta: Domingo de manhã, Quarta à noite', 'Domingo de manhã, Quarta à noite', 'Hora', '09:30', 'Já avisei o líder', 'Já avisei o líder', 'Gravar', 'Gravar']
-FALHOU: Músicas: abas e pesquisa
-    não apareceu «Menu». No ecrã: ['Voltar', 'Novo registo', 'Ausências', 'Data início: 15/01/2027, sexta', '15/01/2027, sexta', 'Data fim', 'Data fim: por escolher', 'Escolher', 'Motivo (obrigatório)', 'Motivo: Outro', 'Outro', 'Explique o motivo', 'Apoio a um familiar', 'Cultos em que falta', 'Cultos em que falta: Domingo de manhã, Quarta à noite', 'Domingo de manhã, Quarta à noite', 'Hora', '09:30', 'Já avisei o líder', 'Já avisei o líder', 'Gravar', 'Gravar']
+OK: Grava um registo novo
+OK: Edita, com o botão Voltar do Android protegido
+OK: Inativa e elimina
+OK: Músicas: abas e pesquisa
 OK: Fecha e volta a abrir sem pedir a palavra-passe
 OK: Sem internet avisa e recupera
 OK: Modo escuro e letra grande
