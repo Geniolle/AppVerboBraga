@@ -30,7 +30,7 @@ def shot(name):
 
 
 def nodes():
-    for _ in range(6):
+    for _ in range(20):
         adb("shell", "rm", "-f", "/sdcard/ui.xml")
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
         text = adb("exec-out", "cat", "/sdcard/ui.xml", raw=True).decode(errors="replace")
@@ -41,6 +41,14 @@ def nodes():
                 if x2 > x1 and y2 > y1:
                     found.append({"text": item.get("text"), "desc": item.get("content-desc"), "cls": item.get("class"),
                                   "checked": item.get("checked"), "box": (x1, y1, x2, y2)})
+            # Aviso do proprio simulador (o lancador, nao o app): carrega em "Wait" e volta a ler.
+            if any("isn't responding" in (n["text"] or "") and "nesis" not in n["text"] for n in found):
+                button = next((n for n in found if n["text"] == "Wait"), None)
+                if button:
+                    x1, y1, x2, y2 = button["box"]
+                    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+                time.sleep(3)
+                continue
             return found
         time.sleep(1)
     raise AssertionError("não consegui ler o ecrã")
@@ -162,6 +170,9 @@ def prod_reaches_server():
     (OUT / "resposta-producao.txt").write_text(text, encoding="utf-8")
     assert "internet" not in text.lower() and "ligação" not in text.lower(), text
 
+
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+time.sleep(60)  # o simulador ainda se esta a arrumar
 
 step("APK real: instala", lambda: install(PROD))
 step("APK real: abre no ecrã de entrada", prod_open)
