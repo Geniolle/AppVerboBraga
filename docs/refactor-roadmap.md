@@ -1220,3 +1220,9 @@ Só configuração em produção, sem código nem deploy.
 - **Porquê:** número e espaços grandes demais para a informação que mostram.
 - **Código:** só CSS e a macro `see_more`. As listas passam de 5 para 3 linhas; o número e a sua legenda ficam na mesma linha. Vale para todos os cards do Home.
 - **Sem migration.** **Adam:** sem alteração.
+
+## 2026-12-24 — Home do colaborador: escalas por confirmar
+
+- **Porquê:** a pessoa só sabia que tinha de responder se abrisse Minhas Escalas.
+- **Código:** `pending_records.py` passa a contar como pendente o que falta responder numa vista `own_records_view`. Alimenta o card da Home e o sino, sem configuração nova. A macro `see_more` passou para `templates/macros/home_see_more.html`.
+- **Sem migration.** **Testes:** `tests/test_home_minhas_escalas_v1.py`. **Adam:** sem alteração.

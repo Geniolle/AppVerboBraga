@@ -18,6 +18,6 @@ Aparecem antes dos cards de pendências e do resumo do sistema.
 
 **Configuração:** Definições > Menu > Home > Geral > Blocos do líder (mostrar, título, ordem), gravada em `menu_config.leader_blocks`. Permissão: Editar em Sessões.
 
-**Listas compridas:** mostram 3 linhas e "Ver mais (N)", que abre e fecha só essa lista. Com um card aberto, os outros não esticam. Uma lista nova num card usa a mesma macro, `see_more`.
+**Listas compridas:** mostram 3 linhas e "Ver mais (N)", que abre e fecha só essa lista. Com um card aberto, os outros não esticam. Uma lista nova num card usa a mesma macro, `see_more` (`templates/macros/home_see_more.html`).
 
 Um bloco sem dados continua visível com uma frase curta. Código: `appgenesis/services/leader_home.py`; markup: `templates/partials/home_leader_blocks_v1.html`.

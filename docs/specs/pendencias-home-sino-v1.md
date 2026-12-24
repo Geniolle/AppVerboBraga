@@ -12,6 +12,8 @@ Fica na configuração do processo (`menu_config.pending_rule`), editada em Defi
 
 Pendente = registo ativo, com o campo que abre no valor indicado e o campo que fecha ainda sem o seu. Acentos e maiúsculas não contam; num campo sim/não escreve-se "Sim" ou "Não".
 
+**Sem regra:** numa vista "os meus registos" (`docs/specs/minhas-escalas-v1.md`) está pendente o que a própria pessoa ainda não respondeu. Vê quem pode Editar esse menu e alterar o campo da resposta. O card tem o selo "Por confirmar" e mostra logo as linhas, cada uma com **Responder**.
+
 ## Quem vê
 Só pelas permissões, nunca pelo nome da função: menu visível, ação **Editar**, Condição "todos os registos" e Objeto com alteração do campo que fecha nos registos de outras pessoas.
 
