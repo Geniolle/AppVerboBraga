@@ -34,7 +34,7 @@ def group_multiply_fields_v1(
 
     Regra com campos fora desta aba e ignorada: os campos continuam simples.
     """
-    from appgenesis.routes.profile.handlers.profile_common import _normalize_process_quantity_rules
+    from appgenesis.services.process_field_rules import _normalize_process_quantity_rules
 
     field_by_key = {str(field.get("key") or ""): field for field in fields}
     block_by_field: dict[str, dict[str, Any]] = {}
