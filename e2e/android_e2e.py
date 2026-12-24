@@ -239,7 +239,12 @@ def fill():
     tap("Concluir")
     adb("shell", "input", "swipe", "540", "1500", "540", "700", "300")
     time.sleep(1)
-    tap("Já avisei o líder")
+    switch = next(n for n in wait("Já avisei o líder") if "Switch" in n["cls"])
+    x1, y1, x2, y2 = switch["box"]
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    time.sleep(1)
+    switch = next(n for n in wait("Já avisei o líder") if "Switch" in n["cls"])
+    assert switch["checked"] == "true", "o interruptor não ligou"
     write("Hora", "0930")
     shot("hora-com-teclado")
 
@@ -266,6 +271,7 @@ def edit():
     tap("Gravar")
     wait("Registo atualizado com sucesso.", 20)
     wait("Trabalho")
+    wait("Sim")
     shot("editado")
     gone("Apoio a um familiar", part=True)
 
