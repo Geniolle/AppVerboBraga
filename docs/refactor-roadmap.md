@@ -1309,3 +1309,9 @@ Só configuração em produção, sem código nem deploy.
 - **Código:** `home_leader_blocks_v1.html` e `home_summary_card_v1.html` usam `home-process-title-v1` (título e número na mesma linha). "colaboradores" e "liderados" passam para a dica do número.
 - **Sem migration nem configuração.** **Testes:** `tests/test_home_numero_no_titulo_v1.py`. **Adam:** sem alteração.
 - **Configuração em produção (com backup):** o líder vê só a Escala de trabalho; Gerar escala e Lugares ficam para o administrador; Rascunho da escala escondido (não entra no cálculo seguinte).
+
+## 2026-12-24 — Gravar uma aba vazia mostra um aviso
+
+- **Porquê:** criar um registo com todos os campos vazios, numa aba sem campos obrigatórios, dava erro 500.
+- **Código:** `EmptyRecordError` em `process_records_service.py`; `process_record_save.py` responde "Preencha pelo menos um campo." ao criar e ao editar. Nada é gravado.
+- **Sem migration nem configuração.** **Testes:** `tests/test_gravacao_registos_v1.py`. **Adam:** sem alteração.
