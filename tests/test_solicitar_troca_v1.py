@@ -426,3 +426,49 @@ def test_lista_tem_o_botao_e_a_rota_existe():
     from appgenesis.routes.profile.router import router
 
     assert any(getattr(route, "path", "") == "/users/profile/scale-swap" for route in router.routes)
+
+
+# ###################################################################################
+# RESPONDER NO HOME E DEPARTAMENTOS SEM LÍDER
+# ###################################################################################
+def _answer(db, person, record_id, answer):
+    return apply_scale_swap_v1(db, entity_id=1, user_id=100 + person, menu_key=MENU, menu_config=VIEW,
+                               action="answer", record_id=record_id, answer=answer)
+
+
+def test_responder_no_home_so_a_minha_escala_e_so_com_opcoes_da_lista(db, access):
+    record_id = _add(db, ANA, 10, answer="")
+    before = _values(db, record_id)
+    assert "profile_error" in _answer(db, BRUNO, record_id, YES)
+    assert "profile_error" in _answer(db, ANA, record_id, "Talvez")
+    assert _values(db, record_id) == before
+    assert "profile_success" in _answer(db, ANA, record_id, YES)
+    assert _values(db, record_id) == {**before, "resp": YES}
+    access["levels"] = {"resp": False}
+    assert "profile_error" in _answer(db, ANA, record_id, NO)
+    assert _values(db, record_id)["resp"] == YES
+
+
+def test_escalas_sem_lider_so_para_quem_edita_todos_os_registos(db, monkeypatch):
+    scope = {"value": "todos"}
+    monkeypatch.setattr(lh.access_filter, "record_scope_for_menu_v1", lambda *a, **k: scope["value"])
+    _add(db, ANA, 10, answer="")  # Crianças tem líder
+    _add(db, DORA, 10, role="Baixo", department="Louvor", answer="")
+    _add(db, BRUNO, 11, role="Baixo", department="Louvor", answer=NO)
+    _add(db, BRUNO, 12, role="Baixo", department="Louvor", answer=YES)
+    _add(db, DORA, -1, role="Baixo", department="Louvor", answer="")
+
+    def _see(visible=(SCALE,)):
+        return lh.leaderless_scale_blocks_v1(
+            db, entity_id=1, user_id=100, sidebar_menu_settings=MENUS, visible_menu_keys=visible
+        )
+
+    assert [(r["department"], r["refused"], r["waiting"]) for r in _see()[0]["rows"]] == [("Louvor", 1, 1)]
+    env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    env.globals["sidebar_icon_custom_svg"] = lambda *_: ""
+    html = " ".join(env.get_template("partials/home_summary_card_v1.html").render(
+        initial_menu="home", show_system_summary=False, pending_blocks=_see()).split())
+    assert "Sem líder</span>" in html and "<li>Louvor · 1 recusada · 1 por confirmar</li>" in html
+    assert _see(visible=()) == []
+    scope["value"] = "departamento"
+    assert _see() == []

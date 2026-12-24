@@ -13,6 +13,10 @@ class BaseAdminSubprocessRepository(ABC):
     def __init__(self, config: AdminSubprocessConfig) -> None:
         self.config = config
 
+    def __repr__(self) -> str:
+        # Sem o endereco do objeto: entra na chave da memoria do pedido (request_cache) e cada leitura cria o seu.
+        return f"{type(self).__name__}({getattr(self.config, 'key', '')})"
+
     @abstractmethod
     def list_rows(self, session: Any, context: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         raise NotImplementedError

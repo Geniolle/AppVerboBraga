@@ -14,8 +14,12 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 
 from appgenesis.models import User
+from appgenesis.models.department import Department
+from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember
 from appgenesis.models.process_record import ProcessRecord
+from appgenesis.services import access_filter
 from appgenesis.services import agenda_weekly_summary as agenda
+from appgenesis.services.department_memberships import LEADER_ROLE
 from appgenesis.services.equipa_view import load_led_memberships
 from appgenesis.services.expiry_records import _menu_configs_v1
 from appgenesis.services.own_records_view import list_unconfirmed_records, own_records_config
@@ -23,6 +27,7 @@ from appgenesis.services.pending_records import (
     PENDING_RULE_KEY,
     is_record_pending_v1,
     normalize_pending_rule_v1,
+    record_summary_v1,
 )
 from appgenesis.services.process_records_service import list_process_records
 from appgenesis.services.scale_absences import list_leader_absences
@@ -202,7 +207,7 @@ def _pending(
     session: Any, entity_id: int, team: dict[str, Any], menu_settings: Any, visible: set[str],
     history_map: dict[str, list[dict[str, Any]]],
 ) -> list[dict[str, Any]]:
-    """Pendências abertas criadas por liderados. Só assunto, autor e data; abre o que o perfil já mostra."""
+    """Pendências abertas criadas por liderados. O resumo e o Abrir só nas que o perfil do líder já mostra."""
     names = {p["user_id"]: p["name"] for p in team["people"] if p["user_id"]}
     found = []
     for item in menu_settings:
@@ -217,7 +222,7 @@ def _pending(
         ]
         if not records:
             continue
-        shown = {record.get("record_id") for record in history_map.get(menu_key) or []}
+        shown = {record.get("record_id"): record for record in history_map.get(menu_key) or []}
         for record in records:
             created = _date(record.get("created_at"))
             found.append({
@@ -225,6 +230,9 @@ def _pending(
                 "label": rule["title"] or str(item.get("label") or menu_key),
                 "name": names[record["created_by_user_id"]],
                 "date": f"{created:%d/%m}" if created else "",
+                "detail": record_summary_v1(
+                    item, shown[record["record_id"]], skip={rule["field_key"], rule["done_field_key"]}
+                ) if record["record_id"] in shown else "",
                 "record_id": record["record_id"],
                 "section_key": record.get("section_key") or "",
                 "can_open": record["record_id"] in shown,
@@ -302,6 +310,59 @@ def _unconfirmed(
         ],
         "swaps": swaps,
     }, refused
+
+
+def leaderless_scale_blocks_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, sidebar_menu_settings: Any, visible_menu_keys: Any,
+    today: date | None = None,
+) -> list[dict[str, Any]]:
+    """Escalas por confirmar ou recusadas nos departamentos sem líder, que ninguém acompanha.
+
+    Vê quem pode Editar todos os registos do menu da escala (Condição do perfil "todos").
+    """
+    if entity_id is None or user_id is None:
+        return []
+    today = today or datetime.now(ZoneInfo("Europe/Lisbon")).date()
+    menus = {str(item.get("key") or "").strip().lower(): item for item in sidebar_menu_settings}
+    visible, blocks = set(visible_menu_keys or ()), []
+    for item in sidebar_menu_settings:
+        config = own_records_config(item.get("menu_config")) or {}
+        source = config.get("menu")
+        if not config.get("department") or source not in menus or source not in visible:
+            continue
+        scope = {"entity_id": entity_id, "user_id": user_id, "menu_key": source}
+        if access_filter.record_scope_for_menu_v1(session, **scope) != "todos" or not access_filter.can_act_on_menu_v1(
+            session, action="editar", **scope
+        ):
+            continue
+        link = EntityDepartmentMembership
+        led = (
+            select(link.department_id)
+            .join(EntityMember, (EntityMember.entity_id == link.entity_id) & (EntityMember.id == link.entity_member_id))
+            .where(link.entity_id == int(entity_id), link.role_name == LEADER_ROLE, link.is_active.is_(True),
+                   EntityMember.deleted_at.is_(None))
+        )
+        departments = list(session.scalars(select(Department.name).where(
+            Department.entity_id == int(entity_id), Department.is_active.is_(True), Department.id.not_in(led),
+        )))
+        counts: dict[str, list[int]] = {}
+        for row in list_unconfirmed_records(
+            session, entity_id=entity_id, menu_config=item.get("menu_config"), departments=departments,
+            viewer_user_id=None, today=today,
+        ) if departments else []:
+            counts.setdefault(row["department"], [0, 0])[0 if row["answer"] else 1] += 1
+        if counts:
+            label = str(menus[source].get("label") or source)
+            blocks.append({
+                "menu_key": source, "label": label, "title": label, "own": False, "leaderless": True, "columns": [],
+                "icon_key": (menus[source].get("menu_config") or {}).get("sidebar_icon") or "",
+                "rows": [
+                    {"record_id": "", "section_key": "", "cells": [], "department": name, "refused": refused,
+                     "waiting": waiting}
+                    for name, (refused, waiting) in sorted(counts.items())
+                ],
+            })
+    return blocks
 
 
 def refused_pending_blocks_v1(leader_home: dict[str, Any] | None) -> list[dict[str, Any]]:

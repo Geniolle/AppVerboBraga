@@ -1053,6 +1053,22 @@ body {
   text-align: right;
   vertical-align: middle;
 }
+/* Verde: já confirmado, nada por fazer. */
+.home-process-pill-v1.home-pill-ok-v1 {
+  background: #dcfce7;
+  color: #166534;
+}
+/* Responder à própria escala sem sair do Home: a escala numa linha, as respostas por baixo. */
+.home-answer-row-v1 {
+  margin-bottom: 8px;
+}
+.home-answer-row-v1 > span {
+  display: block;
+}
+.home-answer-row-v1 form {
+  display: inline-block;
+  margin: 5px 6px 0 0;
+}
 .scale-swap-btn-v1 {
   padding: 5px 12px;
   border: 0;
@@ -1071,6 +1087,10 @@ body {
 .scale-swap-btn-v1:focus-visible {
   background: #1d4ed8;
   color: #fff;
+}
+.scale-swap-btn-v1.home-answer-no-v1:not(:hover, :focus-visible) {
+  background: #f1f5f9;
+  color: #475569;
 }
 .scale-swap-form-v1 {
   display: inline-block;

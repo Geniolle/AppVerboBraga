@@ -1551,7 +1551,7 @@ def get_sidebar_menu_settings_v4(
     return settings
 
 
-get_sidebar_menu_settings = get_sidebar_menu_settings_v4
+get_sidebar_menu_settings = memo("get_sidebar_menu_settings_v4")(get_sidebar_menu_settings_v4)
 
 
 # //###################################################################################

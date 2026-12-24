@@ -37,6 +37,17 @@ def request_cache() -> Iterator[None]:
         _STORE.reset(token)
 
 
+def cached_request(fn: Callable[..., T]) -> Callable[..., T]:
+    """Decorador de uma rota: a memoria vale do principio ao fim do pedido."""
+
+    @wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> T:
+        with request_cache():
+            return fn(*args, **kwargs)
+
+    return wrapper
+
+
 @contextmanager
 def bypass_request_cache() -> Iterator[None]:
     """Desliga a memoria neste bloco (escritas e verificacoes depois de bloqueio)."""
@@ -89,7 +100,7 @@ def memo(name: str) -> Callable[[Callable[..., T]], Callable[..., T]]:
     return decorator
 
 
-__all__ = ["bypass_request_cache", "clear_request_cache", "memo", "request_cache"]
+__all__ = ["bypass_request_cache", "cached_request", "clear_request_cache", "memo", "request_cache"]
 
 
 def clear_request_cache() -> None:
