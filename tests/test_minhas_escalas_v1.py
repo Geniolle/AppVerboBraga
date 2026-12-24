@@ -17,6 +17,7 @@ from sqlalchemy.pool import StaticPool
 from starlette.datastructures import FormData
 
 from appgenesis.dynamic_process_layout import resolve_dynamic_process_layout_config
+from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import Entity, EntityMenuData, SidebarMenuSetting, User
 from appgenesis.models.department import Department
 from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember, EntitySequence
@@ -38,6 +39,7 @@ DEPT, PERSON, ROLE, ROOM, DAY = (
 )
 ANSWER, ORIGIN = "custom_presenca", "auto_scale__origin"
 ANA, BRUNO, NOBODY = 101, 102, 999
+OWNER, OTHER = 2, 3
 TODAY = date.today()
 FIELDS = [
     {"key": HEADER, "label": "Atribuir", "field_type": "header"},
@@ -50,7 +52,7 @@ FIELDS = [
     {"key": DAY, "label": "Data", "field_type": "date"},
 ]
 SCALE = {
-    "shared_records": True, "additional_fields": FIELDS,
+    "shared_records": True, "sidebar_section": "igreja", "additional_fields": FIELDS,
     "visible_field_headers": {field["key"]: HEADER for field in FIELDS[1:]},
     "single_slot_fields": [DEPT, ROLE, ROOM, DAY],
 }
@@ -68,7 +70,11 @@ def db():
                   EntityDepartmentMembership, EntitySequence, ProcessRecord):
         model.__table__.create(engine)
     with Session(engine) as session:
-        session.add(Entity(id=1, name="Entidade Teste"))
+        session.add_all([
+            Entity(id=1, name="Entidade Teste", profile_scope="legado", is_active=True),
+            Entity(id=OWNER, name="Entidade Owner", profile_scope="owner", is_active=True),
+            Entity(id=OTHER, name="Outra Entidade", profile_scope="legado", is_active=True),
+        ])
         session.add_all([Department(id=1, entity_id=1, name="Crianças", is_active=True),
                          Department(id=2, entity_id=1, name="Louvor", is_active=True)])
         session.add(SidebarMenuSetting(
@@ -234,6 +240,18 @@ def test_menu_nasce_em_lista_com_uma_aba(db):
     assert config["additional_fields"][0]["label"] == "Atribuídos a mim"
     # Nenhuma lista de pessoas ou de cargos vai para o browser de quem só vê as suas escalas.
     assert {f.get("list_source_type") for f in config["additional_fields"]} == {None, "manual"}
+
+
+@pytest.mark.parametrize("entity_id", [1, OWNER, OTHER])
+def test_menu_e_do_owner_em_geral_e_aparece_em_todas_as_entidades(db, entity_id):
+    menus = {row["key"]: row for row in get_sidebar_menu_settings(db, active_entity_id=entity_id)}
+    assert (menus[MENU]["owner_entity_id"], menus[MENU]["sidebar_section_key"]) == (OWNER, "geral")
+    assert (SCALE_MENU in menus) == (entity_id == 1)
+
+
+def test_menu_nao_se_cria_duas_vezes(db):
+    with pytest.raises(SystemExit, match="já existe"):
+        script.create_own_scales_menu(db, scale_key=SCALE_MENU, entity_id=1)
 
 
 def test_escala_so_ganha_o_campo_presenca(db):

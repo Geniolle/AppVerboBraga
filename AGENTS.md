@@ -217,6 +217,7 @@ Antes de concluir qualquer alteração, validar:
 ## 15) Acesso e multi-entidade
 
 - Todo o acesso passa por função, sem exceções (Owner incluído). Detalhe em `docs/specs/acesso-por-funcoes.md`.
+- **Menus da secção Geral são do Owner.** Criam-se na entidade Owner, com visibilidade Default, para aparecerem em todas as entidades do tenant, e o acesso vai na função que todos têm (Dados Básicos). Referência: Agenda, Ausências, Minhas Escalas.
 - Entidade identifica-se pelo Nº (`entity_number`); `id` é interno. Toda a consulta respeita a entidade ativa, owner e legado.
 
 ## 16) Testes

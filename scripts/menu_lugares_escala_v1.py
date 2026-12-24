@@ -10,7 +10,8 @@
 nenhuma: isso é dado de cada departamento.
 --rascunho cria antes os menus Gerar escala e Rascunho da escala (secção 7) e liga-os à Escala, que já tem de
 estar configurada com scripts/escala_automatica_v1.py.
---minhas-escalas cria o menu Minhas Escalas (docs/specs/minhas-escalas-v1.md) e acrescenta à Escala o campo Presença.
+--minhas-escalas cria o menu Minhas Escalas (docs/specs/minhas-escalas-v1.md) na entidade Owner, em Geral e para todas as
+entidades, e acrescenta o campo Presença à Escala da entidade indicada.
 
 Sem --gravar, mostra o que faria e não grava. --entidade é o id interno. O departamento, a função e a sala são
 cópias dos campos da Escala; os dias e as semanas são os da Equipa. Os rótulos e as listas são só o valor
@@ -34,11 +35,13 @@ from appgenesis.services.department_memberships import DEPARTMENT_ROLES_LIST_SOU
 from appgenesis.services.department_people import DEPARTMENT_MEMBERS_LIST_SOURCE
 from appgenesis.services.department_record_scope import is_department_field_v1
 from appgenesis.services.own_records_view import ANSWER_FIELD_KEY, OWN_RECORDS_VIEW_KEY
+from appgenesis.services.process_settings.normalizers import MENU_VISIBILITY_SCOPES, active_owner_entity_id_v1
 from appgenesis.services.process_settings.subsequent_field_service import normalize_menu_process_subsequent_fields
 
 SLOTS_LABEL = "Lugares da escala"
 RUNS_LABEL, ITEMS_LABEL = "Gerar escala", "Rascunho da escala"
 OWN_LABEL, OWN_TAB = "Minhas Escalas", "Atribuídos a mim"
+SHARED_SECTION = "geral"
 ANSWERS = {"Confirmada": "verde", "Não posso": "vermelho"}
 EVERY_WEEK = "Todas"
 QUANTITIES = [str(number) for number in range(1, 11)]
@@ -324,6 +327,8 @@ def own_scales_config(scale: dict, base: dict, scale_key: str) -> tuple[dict, di
     ]
     config["process_list_config"]["include_remaining_fields"] = False
     config["list_actions_off"] = {config["additional_fields"][0]["key"]: ["copiar", "eliminar"]}
+    # Menu de Geral: é do Owner e aparece em todas as entidades, seja qual for a secção da Escala.
+    config["sidebar_section"], config["visibility_scopes"] = SHARED_SECTION, list(MENU_VISIBILITY_SCOPES)
     config[OWN_RECORDS_VIEW_KEY] = {
         "menu": scale_key, "person": person["key"], "date": day["key"], "department": department["key"],
         "answer": answer["key"],
@@ -379,15 +384,23 @@ def create_draft_menus(session, *, scale_key: str, entity_id: int) -> dict[str, 
 
 
 def create_own_scales_menu(session, *, scale_key: str, entity_id: int) -> dict[str, dict]:
-    """Cria Minhas Escalas e acrescenta a Presença à Escala (sem commit)."""
+    """Cria Minhas Escalas na entidade Owner e acrescenta a Presença à Escala da entidade (sem commit)."""
     scale = _read(session, scale_key, entity_id)
+    owner_id = active_owner_entity_id_v1(session)
+    if owner_id is None:
+        raise SystemExit("PARADO: não há entidade Owner ativa.")
+    if session.execute(
+        text("SELECT 1 FROM sidebar_menu_settings WHERE menu_label = :label AND NOT COALESCE(is_deleted, false)"),
+        {"label": OWN_LABEL},
+    ).first():
+        raise SystemExit(f"PARADO: o menu {OWN_LABEL} já existe.")
     changed = {}
 
     def _build(base: dict) -> dict:
         config, changed["scale"] = own_scales_config(scale, base, scale_key)
         return config
 
-    key, config = _create(session, OWN_LABEL, entity_id, _build)
+    key, config = _create(session, OWN_LABEL, owner_id, _build)
     _write(session, scale_key, entity_id, changed["scale"])
     return {key: config, scale_key: changed["scale"]}
 

@@ -1192,3 +1192,11 @@ Só configuração em produção, sem código nem deploy.
 - **Sem migration.** Sem a configuração, nenhum menu muda.
 - **Testes:** `tests/test_minhas_escalas_v1.py`. **Adam:** sem alteração. **Especificação:** `docs/specs/minhas-escalas-v1.md`.
 - **Por fazer em produção, com backup e autorização:** deploy, criar o menu e o campo, criar o perfil e juntá-lo à função que todos têm.
+
+## 2026-12-24 — Minhas Escalas passa a menu do Owner, em Geral
+
+- **Porquê:** os menus de Geral têm de aparecer em todas as entidades do tenant. O script criava este na entidade da Escala, em Igreja.
+- **Script:** `--minhas-escalas` cria o menu na entidade Owner, em Geral e com visibilidade Default, e para se o menu já existir. A Presença continua a entrar na Escala da entidade indicada.
+- **Regra nova:** `AGENTS.md`, secção 15.
+- **Produção:** menu, campo e acesso criados, e menu passado para o Owner, em 2026-12-24, com backup. Sem migration.
+- **Testes:** `tests/test_minhas_escalas_v1.py`. **Adam:** sem alteração.

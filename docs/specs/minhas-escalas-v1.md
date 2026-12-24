@@ -7,7 +7,7 @@ O menu **Minhas Escalas** tem uma aba, **Atribuídos a mim**: cada pessoa vê s�
 ## Regras
 
 - É uma vista: não tem registos próprios. Lê os da Escala de trabalho e grava lá a resposta.
-- Aparecem os registos ativos da entidade, com data de hoje ou posterior (dia de Lisboa), em que o Colaborador é a pessoa ligada à conta. A data mais próxima vem primeiro. Sem data, não aparece.
+- Aparecem os registos ativos da entidade em que a pessoa está a trabalhar, com data de hoje ou posterior (dia de Lisboa), em que o Colaborador é a pessoa ligada à conta. A data mais próxima vem primeiro. Sem data, não aparece.
 - O registo da Escala guarda o nome. Se houver duas pessoas com o mesmo nome na entidade, só contam os departamentos onde quem está a ver tem vínculo ativo.
 - Só saem do servidor os campos que a vista tem: Data, Departamento, Função, Sala e Presença.
 - Só a Presença se altera, e só com as opções da lista. Não se cria, copia, elimina nem inativa nada aqui. O servidor confirma sempre que o registo é de quem responde.
@@ -21,7 +21,9 @@ O menu **Minhas Escalas** tem uma aba, **Atribuídos a mim**: cada pessoa vê s�
 
 ## Permissões
 
-Vêm das funções e perfis: Exibir mostra o menu, Editar deixa responder. O perfil usa a condição Todos os registos, porque a vista já só traz os do próprio.
+O menu é da entidade Owner, em Geral e com visibilidade Default: aparece em todas as entidades, como Agenda e Ausências. Só o Owner configura os campos.
+
+O acesso vem das funções e perfis: Exibir mostra o menu, Editar deixa responder. O perfil é do Owner e está na função que todos têm (Dados Básicos). O perfil usa a condição Todos os registos, porque a vista já só traz os do próprio.
 
 ## Configuração
 
@@ -34,7 +36,7 @@ Nada depende do nome do menu ou dos campos.
 
 Rótulos, opções e cores da Presença editam-se em Definições > Menu. As opções estão nos dois menus: ao mudar uma, mudar a outra.
 
-`python -m scripts.menu_lugares_escala_v1 --minhas-escalas --menu-escala <menu> --entidade <id>` cria o menu e acrescenta a Presença à Escala. Só grava com `--gravar`. O perfil e a função criam-se à parte, em Administrativo.
+`python -m scripts.menu_lugares_escala_v1 --minhas-escalas --menu-escala <menu> --entidade <id>` cria o menu na entidade Owner e acrescenta a Presença à Escala da entidade indicada. Só grava com `--gravar`. O perfil e a função criam-se à parte, em Administrativo.
 
 ## Implementação
 
