@@ -282,6 +282,7 @@ Sempre que o trabalho for uma refatoração ou correção em várias partes, seg
 ### Rodapé de paginação "Mais / Menos"
 
 - Toda tabela ou lista paginada (administrativa, lista de processo ou editor de configuração) usa o rodapé "Mais / Menos": seletor 5/10/20/50 à esquerda, "Mais" e `[ visíveis / total ]` no centro, "Menos" à direita.
+- Lista dentro de um card do Home: 5 linhas e "Ver mais (N)" (`see_more`, `docs/specs/home-lider-v1.md`). Um card nunca cresce com a quantidade de dados nem estica os outros.
 - Não criar paginação própria (setas, anterior/seguinte, números de página) nem sobrepor o CSS do rodapé por cartão.
 - Nunca apagar o conteúdo do rodapé (`innerHTML = ""`); depois de redesenhar linhas, chamar `enhanceProcessShellTables(cartão)`.
 - Especificação completa: `docs/specs/rodape-paginacao-mais-menos.md`.
