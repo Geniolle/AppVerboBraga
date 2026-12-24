@@ -17,11 +17,6 @@ from appgenesis.services.session import (
 )
 from appgenesis.models import User
 
-def _normalize_process_field_required(raw_required: Any) -> bool:
-    if isinstance(raw_required, bool):
-        return raw_required
-    clean_value = str(raw_required or "").strip().lower()
-    return clean_value in {"1", "true", "sim", "yes", "on"}
 
 def _normalize_lookup_text(raw_value: Any) -> str:
     normalized = (
@@ -50,57 +45,6 @@ def _normalize_process_state(raw_value: Any) -> str:
 # APPGENESIS_MEU_PERFIL_SUBSEQUENT_RULES_RESOLVER_V1_END
 
 
-def _normalize_process_quantity_rules(raw_rules: Any) -> list[dict[str, Any]]:
-    if not isinstance(raw_rules, list):
-        return []
-
-    normalized_rules: list[dict[str, Any]] = []
-    for raw_rule in raw_rules:
-        if not isinstance(raw_rule, dict):
-            continue
-        rule_key = str(raw_rule.get("key") or "").strip().lower()
-        header_key = str(raw_rule.get("header_key") or "").strip().lower()
-        item_label = str(raw_rule.get("item_label") or "").strip() or "Item"
-        try:
-            max_items = int(str(raw_rule.get("max_items") or "").strip())
-        except (TypeError, ValueError):
-            max_items = 1
-        repeated_field_keys: list[str] = []
-        seen_repeated_keys: set[str] = set()
-        for raw_field_key in raw_rule.get("repeated_field_keys") or []:
-            clean_field_key = str(raw_field_key or "").strip().lower()
-            if not clean_field_key or clean_field_key in seen_repeated_keys:
-                continue
-            seen_repeated_keys.add(clean_field_key)
-            repeated_field_keys.append(clean_field_key)
-        # Multiplicar: sem campo origem; o numero de blocos vem de + e -. Regras sem modo valido sao ignoradas.
-        rule_mode = str(raw_rule.get("mode") or "").strip().lower()
-        if rule_mode not in {"multiply", "multiply_unique"} or not rule_key or not repeated_field_keys:
-            continue
-        normalized_rules.append(
-            {
-                "key": rule_key,
-                "label": str(raw_rule.get("label") or rule_key).strip() or rule_key,
-                "mode": rule_mode,
-                "repeated_field_keys": repeated_field_keys,
-                "header_key": header_key,
-                "quantity_field_key": str(raw_rule.get("quantity_field_key") or "").strip().lower(),
-                "max_items": max(1, min(max_items, 50)),
-                "item_label": item_label,
-                "read_only_source": str(raw_rule.get("read_only_source") or "").strip().lower(),
-                "read_only_fields": [
-                    str(key or "").strip().lower()
-                    for key in (raw_rule.get("read_only_fields") or [])
-                    if str(key or "").strip().lower() in repeated_field_keys
-                ],
-                "unique_fields": [
-                    str(key or "").strip().lower()
-                    for key in (raw_rule.get("unique_fields") or [])
-                    if str(key or "").strip().lower() in repeated_field_keys
-                ],
-            }
-        )
-    return normalized_rules
 # APPGENESIS_RETURN_URL_POST_SAVE_V4_END
 
 

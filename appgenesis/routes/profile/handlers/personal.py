@@ -41,6 +41,10 @@ from appgenesis.services.entity_scoped_sync import (
     resolve_profile_entity_id,
 )
 from appgenesis.services.session import get_session_entity_id
+from appgenesis.services.process_field_rules import (
+    _normalize_process_field_required,
+    _normalize_process_quantity_rules,
+)
 from appgenesis.services.process_settings.hidden_data_purge import purge_hidden_process_data
 from appgenesis.services.profile import (
     mirror_meu_perfil_custom_fields_to_member_columns,
@@ -65,8 +69,6 @@ from appgenesis.routes.profile.router import router
 from appgenesis.routes.profile.handlers.profile_common import (
     _build_post_save_redirect_url_v6,
     _menu_action_denied_v1,
-    _normalize_process_field_required,
-    _normalize_process_quantity_rules,
 )
 MEU_PERFIL_BUILTIN_DUPLICATE_LABELS = {
     **dict(MENU_MEU_PERFIL_FIELD_LABELS),
