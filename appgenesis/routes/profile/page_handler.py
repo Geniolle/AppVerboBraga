@@ -89,6 +89,7 @@ from appgenesis.services.access_filter import (
 )
 from appgenesis.services.support_tickets import build_support_context
 from appgenesis.services.pending_records import build_pending_blocks_v1
+from appgenesis.services.scale_swaps import swap_pending_blocks_v1
 from appgenesis.services.leader_home import (
     build_leader_home_v1,
     dedupe_pending_blocks_v1,
@@ -1647,8 +1648,15 @@ def new_user_page(
         sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
         history_map=dict(page_data.get("menu_process_history_map") or {}),
     )
-    # Trocas de escala por fazer: primeiro no sino, para o lider as ver em qualquer pagina.
-    pending_blocks = [*refused_pending_blocks_v1(leader_home), *pending_blocks]
+    # Trocas de escala: primeiro no sino, para se verem em qualquer pagina (lider: por fazer; colega: por aceitar).
+    swap_blocks = swap_pending_blocks_v1(
+        session,
+        entity_id=selected_entity_id,
+        user_id=current_user["id"],
+        sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
+        visible_menu_keys=visible_menu_keys,
+    )
+    pending_blocks = [*refused_pending_blocks_v1(leader_home), *swap_blocks, *pending_blocks]
     # Card de suporte no Home, para quem tem o menu (nome e icone seguem a configuracao).
     support_home_menu = None
     if "servicos_e_suporte" in visible_menu_keys:

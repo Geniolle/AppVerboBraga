@@ -1249,3 +1249,11 @@ Só configuração em produção, sem código nem deploy.
 - **Porquê:** o texto "Abrir" colado à linha ficava feio e faltava em algumas linhas.
 - **Código:** macro `home_row_open.html` e classe `home-row-open-v1`, nos cards do líder e do colaborador. No líder, a ligação aparece no que o perfil já lhe mostra; as permissões não mudam.
 - **Sem migration nem configuração.** **Adam:** sem alteração.
+
+## 2026-12-24 — Minhas Escalas: Solicitar troca
+
+- **Porquê:** quem já confirmou e afinal vai faltar não tinha como avisar nem quem o substituísse.
+- **Código:** `scale_swaps.py` (pedir, cancelar, aceitar, quem pode) e `routes/profile/handlers/scale_swap.py`. As regras são as da escala automática (`date_block`). O pedido vive no registo da Escala.
+- **Home:** card "Solicitação de troca" para os colegas e "Solicitações pendentes" para o líder, com passagem a "Para resolver" a 7 dias da data.
+- **Configuração:** `own_records_view.swap` em Minhas Escalas. Sem migration. **Testes:** `tests/test_solicitar_troca_v1.py`.
+- **Adam:** sem alteração. Pedir e aceitar são ações da própria pessoa no seu ecrã, com permissão de Editar no menu; não há configuração nova que o Adam deva gerir.

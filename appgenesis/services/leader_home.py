@@ -25,6 +25,7 @@ from appgenesis.services.pending_records import (
     normalize_pending_rule_v1,
 )
 from appgenesis.services.process_records_service import list_process_records
+from appgenesis.services.scale_swaps import list_department_swaps
 
 ABSENCE_MENU_KEY = "ausencias"
 AHEAD_DAYS = 14
@@ -238,7 +239,10 @@ def _unconfirmed(
     session: Any, entity_id: int, user_id: int, team: dict[str, Any], menu_settings: Any, visible: set[str],
     history_map: dict[str, list[dict[str, Any]]], today: date,
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
-    """(quem ainda não respondeu à escala, quem respondeu que não). None = não há menu de escala com resposta."""
+    """(por confirmar e trocas solicitadas, o que o líder tem de resolver). None = não há menu de escala com resposta.
+
+    Por resolver: quem respondeu que não e as trocas que ninguém aceitou a poucos dias da data.
+    """
     menus = {str(item.get("key") or "").strip().lower(): item for item in menu_settings}
     configs = [
         item.get("menu_config") for item in menu_settings
@@ -247,7 +251,21 @@ def _unconfirmed(
     if not configs:
         return None, []
     many = len(team["departments"]) > 1
-    refused, waiting = [], {}
+    refused, waiting, swaps = [], {}, []
+
+    def _record(row: dict[str, Any]) -> dict[str, Any]:
+        """Ligação ao registo. Abre só o que o perfil do líder já lhe mostra nesse menu."""
+        opened = next(
+            (record for record in history_map.get(row["menu_key"]) or []
+             if row["menu_key"] in visible and record.get("record_id") == row["record_id"]), None,
+        )
+        return {
+            "name": row["name"], "date": f"{row['date']:%d/%m}", "menu_key": row["menu_key"],
+            "record_id": row["record_id"], "can_open": opened is not None,
+            "section_key": (opened or {}).get("section_key") or "",
+            "icon_key": (menus[row["menu_key"]].get("menu_config") or {}).get("sidebar_icon") or "",
+        }
+
     for menu_config in configs:
         title = str(own_records_config(menu_config).get("title") or "").strip()
         for row in list_unconfirmed_records(
@@ -260,34 +278,33 @@ def _unconfirmed(
                 if day not in days:
                     days.append(day)
                 continue
-            # Abre só o que o perfil do líder já lhe mostra nesse menu.
-            opened = next(
-                (record for record in history_map.get(row["menu_key"]) or []
-                 if row["menu_key"] in visible and record.get("record_id") == row["record_id"]), None,
-            )
             refused.append({
-                "name": row["name"], "date": day, "answer": row["answer"],
+                **_record(row), "answer": row["answer"],
                 "label": title or str(menus[row["menu_key"]].get("label") or row["menu_key"]),
-                "icon_key": (menus[row["menu_key"]].get("menu_config") or {}).get("sidebar_icon") or "",
-                "menu_key": row["menu_key"], "record_id": row["record_id"], "can_open": opened is not None,
-                "section_key": (opened or {}).get("section_key") or "",
             })
+        for row in list_department_swaps(
+            session, entity_id=entity_id, menu_config=menu_config, departments=team["departments"], today=today
+        ):
+            swaps.append({**_record(row), "department": row["department"] if many else ""})
+            if row["urgent"]:
+                refused.append({**_record(row), "answer": "", "label": row["title"]})
     return {
         "total": len({name for name, _ in waiting}),
         "waiting": [
             {"name": name, "department": department, "dates": ", ".join(days)}
             for (name, department), days in waiting.items()
         ],
+        "swaps": swaps,
     }, refused
 
 
 def refused_pending_blocks_v1(leader_home: dict[str, Any] | None) -> list[dict[str, Any]]:
     """As trocas por fazer, no formato das pendências: entram no sino e, com o bloco desligado, num card do Home."""
-    blocks: dict[str, dict[str, Any]] = {}
+    blocks: dict[tuple[str, str], dict[str, Any]] = {}
     for row in (leader_home or {}).get("refused", []):
         if not row["can_open"]:
             continue
-        block = blocks.setdefault(row["menu_key"], {
+        block = blocks.setdefault((row["menu_key"], row["label"]), {
             "menu_key": row["menu_key"], "label": row["label"], "title": row["label"], "icon_key": row["icon_key"],
             "own": False, "columns": [], "rows": [],
         })

@@ -3,7 +3,7 @@
 Um menu de lista sem registos próprios: mostra os de outro menu em que a pessoa escolhida é o utilizador, de hoje
 em diante, e deixa-o responder num só campo. A resposta fica no registo de origem. Tudo por configuração:
 
-  menu da vista:     own_records_view = {menu, person, date, department, answer, confirmed, title}
+  menu da vista:     own_records_view = {menu, person, date, department, answer, confirmed, title, swap}
   menu de origem:    answer_field = {field, resets_with}
 """
 
@@ -25,6 +25,8 @@ from appgenesis.services.process_records_service import STATE_ACTIVE, update_pro
 
 OWN_RECORDS_VIEW_KEY = "own_records_view"
 ANSWER_FIELD_KEY = "answer_field"
+# Dentro dos valores do registo de origem, fora do formulário: pedido de troca em aberto (scale_swaps.py).
+SWAP_REQUEST_KEY = "scale_swap__request"
 
 
 def _text(value: Any) -> str:
@@ -39,6 +41,13 @@ def own_records_config(menu_config: Any) -> Optional[dict[str, str]]:
     """Ligação ao menu de origem, ou None se este menu não for uma vista."""
     config = menu_config.get(OWN_RECORDS_VIEW_KEY) if isinstance(menu_config, dict) else None
     return config if isinstance(config, dict) and all(config.get(k) for k in ("menu", "person", "date", "answer")) else None
+
+
+def swap_config(menu_config: Any) -> dict[str, Any]:
+    """Opções de "Solicitar troca", ou {} se estiver desligado. Precisa da resposta que confirma."""
+    config = own_records_config(menu_config) or {}
+    swap = config.get("swap")
+    return swap if isinstance(swap, dict) and swap and config.get("confirmed") else {}
 
 
 def _answer_config(menu_config: Any) -> dict[str, Any]:
@@ -117,12 +126,22 @@ def list_own_records(
     fields = [field for field in menu_config.get("additional_fields") or [] if isinstance(field, dict)]
     section = next((_key(field) for field in fields if field.get("field_type") == "header"), "")
     keys = {_key(field) for field in fields}
+    swaps = bool(swap_config(menu_config))
+
+    def _swap_state(values: dict[str, Any]) -> str:
+        """"requested" | "available" | "": o botão que a linha mostra."""
+        if not swaps or _text(values.get(config["answer"])) != _text(config["confirmed"]):
+            return ""
+        return "requested" if values.get(SWAP_REQUEST_KEY) else "available"
+
     records = [
         {
             **record,
             "section_key": section,
             # Condição "Registo do utilizador": a lista já é só de quem está a ver.
             "created_by_user_id": viewer_user_id,
+            "swap": _swap_state(record["values"]),
+            "swap_field": config["answer"],
             "values": {key: value for key, value in record["values"].items() if key in keys},
         }
         for record in _active_with_name(session, entity_id, config["menu"], viewer[0])
@@ -198,6 +217,9 @@ def save_own_answer(
     clean = _text(answer)
     if clean not in {_text(option) for option in field.get("manual_list_items") or []}:
         raise ValueError(f"{field.get('label') or config['answer']}: escolha uma opção da lista.")
+    if clean != _text(config.get("confirmed")):
+        # Já não confirma: passa a ser o líder a trocar, e o pedido aos colegas fecha.
+        values.pop(SWAP_REQUEST_KEY, None)
     return update_process_record(
         session, entity_id=entity_id, menu_key=config["menu"], record_id=row.record_id,
         values={**values, config["answer"]: clean},
@@ -205,14 +227,18 @@ def save_own_answer(
 
 
 def keep_answer(menu_config: Any, values: dict[str, Any], stored_values: dict[str, Any]) -> None:
-    """Menu de origem: a resposta é só da pessoa. Quem edita não a muda; trocar a pessoa ou a data limpa-a."""
+    """Menu de origem: a resposta é só da pessoa. Quem edita não a muda; trocar a pessoa ou a data limpa-a.
+
+    O pedido de troca acompanha a resposta.
+    """
     config = _answer_config(menu_config)
     if not config:
         return
-    values.pop(config["field"], None)
-    answer = stored_values.get(config["field"])
-    if answer and all(_text(values.get(k)) == _text(stored_values.get(k)) for k in config.get("resets_with") or []):
-        values[config["field"]] = answer
+    same = all(_text(values.get(k)) == _text(stored_values.get(k)) for k in config.get("resets_with") or [])
+    for key in (config["field"], SWAP_REQUEST_KEY):
+        values.pop(key, None)
+        if same and stored_values.get(key):
+            values[key] = stored_values[key]
 
 
 # ###################################################################################
@@ -240,6 +266,7 @@ def mark_answer_fields(menu_setting: dict[str, Any]) -> None:
 
 
 __all__ = [
+    "SWAP_REQUEST_KEY", "swap_config",
     "keep_answer", "list_own_records", "list_unconfirmed_records", "mark_answer_fields", "own_records_config",
     "save_own_answer",
 ]
