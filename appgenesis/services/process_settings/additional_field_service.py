@@ -60,6 +60,8 @@ ADDITIONAL_FIELD_KEEP_UPPERCASE_TOKENS = {"EBVV", "RHEMA"}
 
 AUTO_FILL_LOGGED_USER_V1 = "utilizador_logado"
 AUTO_FILL_LOGGED_ENTITY_V1 = "entidade_logada"
+# Lista: ao criar vem preenchida quando so ha uma opcao; depois de gravada nao muda (ex.: Escala > Departamento).
+AUTO_FILL_INHERITED_V1 = "herdado"
 
 def _normalize_sentence_case_label_keep_acronyms(raw_label: str) -> str:
     words = _normalize_sentence_case_text(raw_label).split(" ")
@@ -710,6 +712,7 @@ PROCESS_FIELD_LAYOUT_KEYS_V1 = (
 LAYOUT_AUTO_FILL_BY_TYPE_V1 = {
     "nome": AUTO_FILL_LOGGED_USER_V1,
     "number": AUTO_FILL_LOGGED_ENTITY_V1,
+    "list": AUTO_FILL_INHERITED_V1,
 }
 
 
@@ -1562,6 +1565,8 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
         # Numero: preenchido com o Nº da entidade logada.
         if item_type == "number" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_LOGGED_ENTITY_V1:
             normalized_item["auto_fill"] = AUTO_FILL_LOGGED_ENTITY_V1
+        if item_type == "list" and str(raw_item.get("auto_fill") or "").strip().lower() == AUTO_FILL_INHERITED_V1:
+            normalized_item["auto_fill"] = AUTO_FILL_INHERITED_V1
 
         auto_number_rule = raw_item.get("auto_document_number")
         if isinstance(auto_number_rule, dict) and item_type == "text":

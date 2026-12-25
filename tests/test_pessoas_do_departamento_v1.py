@@ -390,3 +390,16 @@ console.log(JSON.stringify(out));
         "semPessoa": "", "ana": "Monitor(a)", "rui": ["", "Apoio"], "louvor": "Apoio,Bateria",
         "limpaPessoaECargo": ["", ""], "gravado": ["Bateria", "Monitor(a),Bateria"],
     }
+
+
+@pytest.mark.parametrize("auto_fill, expected", [("herdado", ["Louvor"]), ("", ["Crianças", "Louvor"])])
+def test_departamento_herdado_so_oferece_os_do_perfil(db, monkeypatch, auto_fill, expected):
+    options = [{"value": name, "label": name} for name in ("Crianças", "Louvor")]
+    monkeypatch.setattr("appgenesis.services.page.resolve_field_list_options_v1", lambda **k: options)
+    setting = _setting()
+    setting["process_field_options"][0] |= {
+        "list_source_type": "automatic_sessions", "automatic_source_field_key": "custom_departamentos",
+        "auto_fill": auto_fill,
+    }
+    field = _decorated(db, setting, departments_by_menu={MENU: frozenset({"louvor"})}, field=0)
+    assert [option["value"] for option in field["resolved_list_options"]] == expected

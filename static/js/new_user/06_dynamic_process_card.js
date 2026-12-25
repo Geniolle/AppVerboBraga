@@ -911,7 +911,7 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
           selectEl.appendChild(optionEl);
         });
 
-        if (field.listSourceType === "user_departments") {
+        if (field.listSourceType === "user_departments" || field.autoFill === "herdado") {
           applyUserDepartmentValueV1(selectEl, editDefaultValue);
         }
         if ((field.departmentFieldKeys || []).length) {

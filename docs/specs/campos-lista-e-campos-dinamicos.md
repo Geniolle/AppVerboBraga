@@ -101,4 +101,10 @@ Nos processos dinâmicos e subprocessos admin que renderizam campos vindos de co
 - Campo adicional de texto com `"auto_fill": "utilizador_logado"` na `menu_config` do processo: o formulário mostra o nome do utilizador logado e o campo fica só leitura.
 - O servidor grava sempre o nome do utilizador logado (ignora o valor enviado), nos processos por membro e nos registos por entidade.
 - Uso atual: Geral › Ausências › Ausência › Nome do colaborador.
-- Configura-se nos dados (ainda não há opção no editor do processo).
+- Configura-se em Definições > Menu, no campo: **Preencher automaticamente**.
+
+### Campo herdado (`"auto_fill": "herdado"`)
+
+- Só em campos do tipo Lista, em processos com lista de registos. Uso atual: Escala de trabalho › Departamento.
+- **Ao criar:** com uma só opção vem preenchido e bloqueado; com várias, escolhe-se.
+- **Depois de gravado:** não muda. O servidor mantém o valor, no site e no app, mesmo que venha outro. Um registo antigo sem valor ainda se pode preencher.

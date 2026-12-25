@@ -248,10 +248,11 @@
     }
   }
 
-  // Preenchimento automatico permitido por tipo de campo (Texto -> utilizador, Numero -> entidade).
+  // Preenchimento automatico permitido por tipo de campo (Texto -> utilizador, Numero -> entidade, Lista -> herdado).
   const AUTO_FILL_OPCOES_POR_TIPO_V1 = {
     nome: [{ value: "utilizador_logado", label: "Utilizador logado (Nome)" }],
-    number: [{ value: "entidade_logada", label: "Nº da entidade logada (Número)" }]
+    number: [{ value: "entidade_logada", label: "Nº da entidade logada (Número)" }],
+    list: [{ value: "herdado", label: "Herdado (não muda depois de gravado)" }]
   };
 
   function reconstruirOpcoesAutoFill_v7(elements, tipo) {

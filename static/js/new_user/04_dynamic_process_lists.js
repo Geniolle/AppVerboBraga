@@ -849,6 +849,16 @@ function applyAutoFillLoggedUserV2(formEl) {
   });
 }
 
+// Campo "herdado": ao editar vale o gravado; ao criar, a unica opcao que houver. Vazio: tem de se escolher.
+function getInheritedFieldValueV1(containerEl, savedValue) {
+  const selectEl = containerEl.dataset.autoFill === "herdado" ? containerEl.querySelector("select") : null;
+  if (!selectEl) {
+    return "";
+  }
+  const options = Array.from(selectEl.options).filter((option) => option.value);
+  return String(savedValue || (options.length === 1 ? options[0].value : ""));
+}
+
 // Regra "so leitura" dos Campos subsequentes: so na edicao de um registo gravado.
 // Campo bloqueado mostra o valor gravado (repoe-o se o utilizador voltar a bloquear na mesma edicao).
 function applyProcessReadonlyRulesV3(formEl) {
@@ -872,7 +882,8 @@ function applyProcessReadonlyRulesV3(formEl) {
   );
   formEl.querySelectorAll("[data-process-field-key]").forEach((containerEl) => {
     const fieldKey = normalizeMenuKey(containerEl.dataset.processFieldKey);
-    const locked = lockedTargets.has(fieldKey);
+    const inheritedValue = getInheritedFieldValueV1(containerEl, savedValues[fieldKey]);
+    const locked = lockedTargets.has(fieldKey) || Boolean(inheritedValue);
     const wasLocked = containerEl.classList.contains("process-field-rule-locked-v1");
     if (!locked && !wasLocked) {
       return;
@@ -881,7 +892,7 @@ function applyProcessReadonlyRulesV3(formEl) {
     containerEl.classList.toggle("process-field-rule-lock-icon-v1", lockIconTargets.has(fieldKey));
     containerEl.querySelectorAll("input:not([type='hidden']), select, textarea").forEach((controlEl) => {
       if (locked) {
-        const savedValue = String(savedValues[fieldKey] || "");
+        const savedValue = String(inheritedValue || savedValues[fieldKey] || "");
         if (controlEl.type === "checkbox") {
           controlEl.checked = isTruthyFlagValue(savedValue);
         } else if (controlEl.type !== "date" && controlEl.value !== savedValue && !controlEl.closest(".dynamic-process-rows-container-v1")) {

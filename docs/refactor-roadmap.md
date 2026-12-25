@@ -1420,3 +1420,8 @@ Só configuração em produção, sem código nem deploy.
 - **Card:** em "Ausências por confirmar" deixa de haver lista de pessoas e botão. Cada escala tem a seta que a abre no menu Escala. Trocar lá a pessoa confirma a ausência, como já acontecia.
 - **Abrir um registo:** a lista mostra as linhas até ao registo, e o formulário fica por baixo da linha dele. Vale para todas as setas "Abrir" (`revealTableRow` em `process_shell_runtime_v1.js`).
 - **Retirado:** `replace_absent`, `candidates_for` e a ação `replace` de `POST /users/profile/scale-absence`. **Sem migration nem configuração nova.** **Testes:** `tests/test_ausencia_na_escala_v1.py` e `tests/test_abrir_registo_uma_vez_v1.py`. **Adam:** sem alteração.
+
+## 2026-12-25 — Campo de lista herdado
+
+- **Opção nova** em Definições > Menu, "Preencher automaticamente: Herdado", para campos de lista: preenche-se ao criar e não muda depois de gravado. Usa-se no Departamento da Escala de trabalho.
+- **Código:** `AUTO_FILL_INHERITED_V1`; o servidor mantém o valor em `process_record_save.py` e o ecrã usa o bloqueio dos Campos subsequentes. **Sem migration.** **Testes:** `tests/test_campos_ocultos_por_perfil_v1.py`. **Adam:** o campo continua a contar como campo a preencher.
