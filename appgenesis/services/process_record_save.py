@@ -69,6 +69,7 @@ from appgenesis.services.profile import (
     parse_menu_process_quantity_values,
 )
 from appgenesis.services.scale_absences import track_absence
+from appgenesis.services.process_settings.additional_field_service import AUTO_FILL_INHERITED_V1
 from appgenesis.services.system_fields import SYSTEM_FIELD_TYPES_V1
 from appgenesis.services.unique_records import (
     SINGLE_SLOT_FIELDS_KEY,
@@ -468,8 +469,10 @@ def save_process_record_v1(
                 values[field_key] = stored_locked_value
             continue
         auto_fill_kind = str(meta.get("auto_fill") or "").strip().lower()
+        # Herdado: o servidor nao inventa valor ao criar, so nao deixa mudar o gravado.
+        filled_by_server = auto_fill_kind not in {"", AUTO_FILL_INHERITED_V1}
         # Campo fora do Objeto do perfil nao esta no formulario: mantem o gravado e nunca e obrigatorio.
-        if object_levels is not None and field_key not in object_levels and not auto_fill_kind:
+        if object_levels is not None and field_key not in object_levels and not filled_by_server:
             stored_hidden_value = str(stored_values.get(field_key) or "")
             if stored_hidden_value:
                 values[field_key] = stored_hidden_value
@@ -484,7 +487,7 @@ def save_process_record_v1(
         # Editar nao troca quem criou: o valor automatico gravado mantem-se.
         if auto_fill_locked and stored_values.get(field_key):
             raw_value = str(stored_values[field_key])
-        if field_key in readonly_object_keys and not str(meta.get("auto_fill") or "").strip():
+        if field_key in readonly_object_keys and not filled_by_server:
             stored_value = str(stored_values.get(field_key) or "")
             if field_type == "flag":
                 changed_value = ("1" if raw_value == "1" else "0") != ("1" if stored_value == "1" else "0")

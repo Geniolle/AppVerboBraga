@@ -12,6 +12,7 @@ from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.equipa_view import is_equipa_view
 from appgenesis.services.list_actions import disabled_list_actions_v1
 from appgenesis.services.page import _apply_actor_access_filter_v1
+from appgenesis.services.process_settings.additional_field_service import AUTO_FILL_INHERITED_V1
 from appgenesis.services.process_settings.normalizers import SIDEBAR_MENU_KEYS
 from appgenesis.services.process_tabs import resolve_process_tabs_v1
 from appgenesis.services.profile import (
@@ -120,7 +121,8 @@ def _tab_evidence(setting, tab_key, label, tab_fields, fields, conditions):
         option, text = field["option"], field["label"]
         if key in conditions:
             text += f" ({conditions[key]})"
-        if field["type"] in SYSTEM_FIELD_TYPES_V1 or option.get("auto_fill") or option.get("auto_document_number"):
+        automatic = option.get("auto_fill") not in (None, "", AUTO_FILL_INHERITED_V1)
+        if field["type"] in SYSTEM_FIELD_TYPES_V1 or automatic or option.get("auto_document_number"):
             groups["automatic"].append(text)
         elif option.get("object_readonly"):
             groups["view_only"].append(text)

@@ -1,7 +1,12 @@
 """Processo de lista: campos fora do Objeto do perfil, auto_fill gravado e preenchimento na edicao."""
 
+import json
+import re
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
 from starlette.datastructures import FormData
 
 from appgenesis.routes.profile.handlers import process_data
@@ -111,3 +116,59 @@ def test_ecra_mostra_o_valor_gravado_no_auto_fill_ao_editar():
     body = lists[start : lists.index("\n}\n", start)]
     assert "savedValuesV1" in body
     assert 'value === "update"' in body
+
+
+def _inherited(monkeypatch, **kwargs):
+    monkeypatch.setitem(PROCESS_SETTING, "process_field_options", [
+        {"key": "custom_dep", "label": "Departamento", "field_type": "list", "auto_fill": "herdado", "is_required": True},
+        {"key": "custom_resumo", "label": "Resumo", "field_type": "text"},
+    ])
+    return _save(monkeypatch, **kwargs)
+
+
+def test_campo_herdado_escolhe_se_ao_criar_e_depois_nao_muda(monkeypatch):
+    sent = {"custom_dep": "Louvor", "custom_resumo": "Novo"}
+    saved, _ = _inherited(monkeypatch, action="create", levels=None, submitted=sent)
+    assert saved == sent
+    saved, location = _inherited(
+        monkeypatch, action="update", levels=None, submitted=sent, stored={"custom_dep": "Crianças"},
+    )
+    assert "profile_error" not in location and saved == {"custom_dep": "Crianças", "custom_resumo": "Novo"}
+    # Um registo antigo sem valor ainda se pode preencher.
+    saved, _ = _inherited(monkeypatch, action="update", levels=None, submitted=sent, stored={"custom_resumo": "x"})
+    assert saved["custom_dep"] == "Louvor"
+
+
+def test_campo_herdado_vazio_ou_so_de_leitura_nao_grava(monkeypatch):
+    _, location = _inherited(monkeypatch, action="create", levels=None, submitted={"custom_resumo": "x"})
+    assert "profile_error" in location
+    _, location = _inherited(
+        monkeypatch, action="create", levels={"custom_dep": False, "custom_resumo": True}, submitted={"custom_dep": "Louvor"},
+    )
+    assert "profile_error" in location
+
+
+def test_herdado_so_vale_em_listas_e_guarda_se_na_configuracao():
+    from appgenesis.services.process_settings.additional_field_service import normalize_menu_process_additional_fields as norm
+
+    rows = {row["key"]: row for row in norm([
+        {"key": "custom_dep", "label": "Departamento", "field_type": "list", "auto_fill": "herdado"},
+        {"key": "custom_x", "label": "X", "field_type": "text", "auto_fill": "herdado"},
+    ])}
+    assert rows["custom_dep"]["auto_fill"] == "herdado" and "auto_fill" not in rows["custom_x"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node não instalado")
+@pytest.mark.parametrize("kind, options, saved, expected", [
+    ("herdado", ["Crianças"], "", "Crianças"), ("herdado", ["Crianças", "Louvor"], "", ""),
+    ("herdado", ["Crianças", "Louvor"], "Louvor", "Louvor"), ("", ["Crianças"], "Crianças", ""),
+])
+def test_ecra_bloqueia_o_herdado_quando_ja_tem_valor(kind, options, saved, expected):
+    function = re.search(r"function getInheritedFieldValueV1.*?\n}", _js("04_dynamic_process_lists.js"), re.S).group(0)
+    data = json.dumps({"kind": kind, "options": [{"value": value} for value in ["", *options]], "saved": saved})
+    script = f"""{function}
+const d = {data};
+const el = {{ dataset: {{ autoFill: d.kind }}, querySelector: () => ({{ options: d.options }}) }};
+console.log(JSON.stringify(getInheritedFieldValueV1(el, d.saved)));"""
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", check=True)
+    assert json.loads(result.stdout) == expected

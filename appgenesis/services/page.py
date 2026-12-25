@@ -22,6 +22,7 @@ from appgenesis.services.dados_organizativos import (
     load_dados_empresa_config_v1,
 )
 from appgenesis.services.function_hidden_rules import function_hide_rules_by_menu_v1
+from appgenesis.services.process_settings.additional_field_service import AUTO_FILL_INHERITED_V1
 from appgenesis.services.system_fields import apply_system_fields_v1
 from appgenesis.services.contactos_view import admin_storage_key
 from appgenesis.services.access_filter import (
@@ -104,6 +105,7 @@ from appgenesis.services.department_people import (
     record_people_field_keys_v1,
 )
 from appgenesis.services.department_record_scope import (
+    is_department_field_v1,
     DEPARTMENT_RECORD_SCOPE_V1,
     department_field_keys_v1,
     load_department_record_scope_v1,
@@ -311,6 +313,11 @@ def _decorate_sidebar_list_field_options_v1(
                     )
                     if is_record_role:
                         resolved_options = _record_department_options(menu_key, list_department_role_options)
+                    if (
+                        str(field_definition.get("auto_fill") or "").strip().lower() == AUTO_FILL_INHERITED_V1
+                        and is_department_field_v1(field_definition)
+                    ):
+                        resolved_options = _in_scope(resolved_options, menu_key)
                     field_definition["resolved_list_options"] = [
                         dict(option)
                         for option in resolved_options

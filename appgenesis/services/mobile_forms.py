@@ -42,6 +42,7 @@ from appgenesis.services.profile import (
 )
 from appgenesis.services.query_tabs import QUERY_TABS_KEY
 from appgenesis.services.request_cache import bypass_request_cache
+from appgenesis.services.process_settings.additional_field_service import AUTO_FILL_INHERITED_V1
 from appgenesis.services.system_fields import SYSTEM_FIELD_TYPES_V1
 
 CREATE, UPDATE, STATE, DELETE = "create", "update", "toggle_status", "delete"
@@ -129,11 +130,15 @@ def _record_tab(menu: _Menu, record: dict[str, Any]) -> str:
     return _key(record.get("section_key")) or (menu.tabs[0]["key"] if menu.tabs else "")
 
 
+def _is_inherited(definition: dict[str, Any]) -> bool:
+    return _key(definition.get("auto_fill")) == AUTO_FILL_INHERITED_V1
+
+
 def _fillable(menu: _Menu, tab: str) -> bool:
     # Perfil com "criar" ou "editar", mas so com campos de leitura: o formulario abria vazio.
     definitions = _definitions(menu.setting)
     return any(
-        not definition.get("object_readonly") and not str(definition.get("auto_fill") or "").strip()
+        not definition.get("object_readonly") and _key(definition.get("auto_fill")) in {"", AUTO_FILL_INHERITED_V1}
         and not isinstance(definition.get("auto_document_number"), dict)
         and definition.get("is_process_condition") is not True
         for field in _visible_fields(menu.setting)
@@ -267,7 +272,8 @@ def _form_fields(
             options = _option_items(definition)
             # Quem serve num so departamento ja o tem escolhido, como no site.
             if (
-                _key(definition.get("list_source_type")) == "user_departments" and len(options) == 1
+                (_key(definition.get("list_source_type")) == "user_departments" or _is_inherited(definition))
+                and len(options) == 1
                 and field["key"] not in values and not definition.get("object_readonly")
             ):
                 values[field["key"]] = options[0]["name"]
@@ -292,7 +298,10 @@ def _form_fields(
                 continue
             editable = bool(
                 field["supported"] and not definition.get("object_readonly") and key not in locked
-                and not str(definition.get("auto_fill") or "").strip()
+                and (not _key(definition.get("auto_fill")) or (
+                    _is_inherited(definition) and not stored.get(key)
+                    and not (creating and len(_option_items(definition)) == 1)
+                ))
                 and not isinstance(definition.get("auto_document_number"), dict)
                 and not (
                     definition.get("editable_when")
