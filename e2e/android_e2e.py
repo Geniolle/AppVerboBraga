@@ -193,8 +193,53 @@ def login_leader():
     hide_keyboard()
     tap("Entrar")
     wait("Olá, Tiago", 40)
-    time.sleep(3)
+    wait("Para resolver", 20)
+    time.sleep(2)
     shot("inicio")
+
+
+def swipe(times=1):
+    for _ in range(times):
+        adb("shell", "input", "swipe", "540", "1700", "540", "600", "400")
+        time.sleep(1.2)
+
+
+def home_cards():
+    order, seen = ["Para resolver", "Escalas por confirmar", "A seguir (14 dias)", "A minha equipa"], []
+    for part in range(1, 8):
+        for name in order:
+            if name not in seen and matches(name, nodes()):
+                seen.append(name)
+        if part > 1:
+            shot(f"inicio-parte-{part}")
+        if len(seen) == len(order):
+            break
+        swipe()
+    assert seen == order, f"ordem no ecrã: {seen}"
+    adb("shell", "am", "force-stop", APP)
+    launch()
+    wait("Para resolver", 60)
+
+
+def home_open():
+    tap("Abrir Bruno Sales", part=True)
+    wait("Editar", 20)
+    shot("cartao-abre-registo")
+    back()
+    wait("Para resolver", 20)
+
+
+def home_replace():
+    tap("sugestão", part=True)
+    wait("Decidir depois")
+    shot("escolher-substituto")
+    tap("Decidir depois")
+    tap("Decidir depois", part=True)
+    tap("sugestão", part=True)
+    tap("Substituir e confirmar: Marta Reis")
+    wait("Escala alterada.", 25, part=True)
+    time.sleep(2)
+    shot("ausencia-resolvida")
 
 
 def open_menu(label):
@@ -383,7 +428,19 @@ def worker():
     wait("Olá, Marta", 40)
     time.sleep(3)
     shot("colaborador-inicio")
-    tap("Escala")
+    wait("Minhas Escalas")
+    tap("Confirmar: ", part=True)
+    wait("Resposta guardada com sucesso.", 20)
+    time.sleep(2)
+    shot("colaborador-confirmou")
+    tap("Não posso: ", part=True)
+    wait("terá de escolher outra pessoa", part=True)
+    shot("colaborador-nao-posso")
+    tap("Cancelar")
+    adb("shell", "am", "force-stop", APP)
+    launch()
+    wait("Olá, Marta", 60)
+    tap("Minhas Escalas")
     time.sleep(3)
     shot("colaborador-escala")
     gone("Chegar vinte minutos", part=True)
@@ -392,6 +449,9 @@ def worker():
 step("Demonstração: instala", lambda: install(DEMO))
 step("Abre", demo_open)
 step("Líder entra e vê o Início", login_leader)
+step("Início: cartões do site pela mesma ordem", home_cards)
+step("Início: abre um registo do cartão", home_open)
+step("Início: o líder escolhe quem substitui", home_replace)
 step("Lista de Ausências", list_absences)
 step("Avisa o obrigatório em falta", required)
 step("Preenche data, lista, várias escolhas, hora e interruptor", fill)
