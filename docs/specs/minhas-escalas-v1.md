@@ -33,10 +33,9 @@ Para quem já confirmou e afinal vai faltar.
 
 - A ausência grava-se sempre. Se a pessoa estiver na escala num desses dias, do primeiro ao último, a ausência **aguarda o líder**: a mensagem ao gravar diz o dia, a função e o departamento, e não é preciso marcá-la outra vez.
 - **Quem se ausenta** vê na Home o card "Ausência em aberto" e, no menu Ausências, a etiqueta **Aguarda o líder** (amarela) ou **Confirmada** (verde). Ao abrir a que aguarda, por baixo dos campos aparece um aviso com o motivo: o dia, o departamento e a função em que já está escalado. Quando a ausência fica confirmada, recebe na Home e no sino "Ausência confirmada", até **OK** ou a ausência acabar. Enquanto aguarda, deixa de lhe ser pedido que responda a essas escalas.
-- **Líder:** vê o grupo "Ausências por confirmar" na Home, no cimo de "Para resolver", e no sino, com o nome, o período e cada escala dos departamentos que lidera. O motivo não aparece. Em cada uma escolhe quem fica e carrega em **Substituir e confirmar**.
-- **Quem se pode escolher:** as regras de aceitar uma troca. Vem já escolhida a pessoa que a rotina da escala automática poria no lugar. Quem serviu há menos de 7 dias aparece no fim, com essa indicação. O servidor volta a verificar tudo ao gravar, com o mesmo bloqueio de Publicar.
+- **Líder:** vê o grupo "Ausências por confirmar" na Home, no cimo de "Para resolver", e no sino, com o nome, o período e cada escala dos departamentos que lidera. O motivo não aparece. A seta de cada linha abre essa escala no menu Escala, onde troca a pessoa.
 - **Quem entra** ainda tem de confirmar: a escala aparece-lhe por responder.
-- **Fica confirmada** quando a pessoa já não estiver em nenhuma escala desses dias, seja pela Home, pelo menu Escala ou porque um colega aceitou a troca. Com escalas de vários departamentos, faltam todos os líderes. O estado calcula-se da Escala: se voltarem a pôr a pessoa nesses dias, volta a aguardar.
+- **Fica confirmada** quando a pessoa já não estiver em nenhuma escala desses dias, seja pelo menu Escala ou porque um colega aceitou a troca. Com escalas de vários departamentos, faltam todos os líderes. O estado calcula-se da Escala: se voltarem a pôr a pessoa nesses dias, volta a aguardar.
 - Só contam as escalas ativas de hoje em diante. Uma ausência em aberto já conta como ausência na escala automática e nas trocas.
 - Um departamento sem líder não tem quem receba o pedido: resolve-se no menu Escala.
 - **Permissões:** o líder precisa de Editar na Escala, nesse departamento, como se a alterasse à mão.

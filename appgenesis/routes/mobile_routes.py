@@ -262,12 +262,10 @@ def mobile_record(request: Request, menu_key: str, record_id: str) -> dict[str, 
 # (5B) INICIO: OS CARTOES DO HOME DO SITE
 # ###################################################################################
 class HomeActionInput(BaseModel):
-    action: Literal["answer", "accept", "seen_swap", "seen_absence", "replace"]
+    action: Literal["answer", "accept", "seen_swap", "seen_absence"]
     menu: str = Field(max_length=120)
     record_id: str = Field(max_length=64)
     answer: str = Field("", max_length=255)
-    # {registo da escala: pessoa que fica no lugar}
-    choices: Annotated[dict[Annotated[str, Field(max_length=64)], Annotated[str, Field(max_length=20)]], Field(max_length=50)] = {}
 
 
 @router.get("/home")
@@ -281,7 +279,6 @@ def mobile_home_action(request: Request, data: HomeActionInput) -> dict[str, Any
     with _authenticated(request) as (session, actor):
         message = mobile_home.run_home_action(
             session, actor, action=data.action, menu_key=data.menu, record_id=data.record_id, answer=data.answer,
-            choices=data.choices,
         )
         return {"message": message, "record_id": data.record_id}
 

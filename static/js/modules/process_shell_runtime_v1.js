@@ -1113,6 +1113,17 @@
       render();
     }
 
+    // Mostra as linhas que faltarem até esta, em páginas inteiras. Uma linha fora do filtro não muda nada.
+    function revealRow(rowEl) {
+      const rowIndex = filteredRows.indexOf(rowEl);
+      if (destroyed || rowIndex < visibleCount) {
+        return;
+      }
+
+      visibleCount = Math.min(filteredRows.length, Math.ceil((rowIndex + 1) / pageSize) * pageSize);
+      render();
+    }
+
     function handlePageSizeChange() {
       pageSize = readPageSize();
       visibleCount = Math.min(filteredRows.length, pageSize);
@@ -1182,6 +1193,7 @@
       render,
       loadMore,
       loadLess,
+      revealRow,
       reset,
       setRowsFilter,
       clearRowsFilter,
@@ -2552,11 +2564,19 @@
     }
   }
 
+  function revealTableRow(rowEl) {
+    const controller = rowEl ? tableControllersByTable.get(rowEl.closest("table")) : null;
+    if (controller) {
+      controller.revealRow(rowEl);
+    }
+  }
+
   global.AppGenesisProcessShell = {
     ...(global.AppGenesisProcessShell || {}),
     createProcessHeaderController,
     createLoadMoreTableController,
     enhanceLoadMoreTables,
+    revealTableRow,
     createSearchableTableController,
     enhanceSearchableTableCards,
     createTableActionsMenuController,

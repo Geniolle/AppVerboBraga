@@ -1,4 +1,4 @@
-"""Ausências em dias de escala: o líder escolhe quem fica no lugar e a pessoa tira o aviso (minhas-escalas-v1.md)."""
+"""Ausências em dias de escala: a pessoa tira o aviso "Ausência confirmada" (docs/specs/minhas-escalas-v1.md)."""
 
 from __future__ import annotations
 
@@ -38,8 +38,4 @@ async def scale_absence(request: Request) -> RedirectResponse:
             session, entity_id=entity_id, user_id=current_user["id"], menu_key=menu_key,
             action=action, record_id=str(form.get("record_id") or "").strip(),
             menu_settings=get_sidebar_menu_settings(session, active_entity_id=entity_id),
-            choices={
-                key.removeprefix("person__"): str(value).strip()
-                for key, value in form.items() if key.startswith("person__")
-            },
         ))

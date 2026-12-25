@@ -529,7 +529,7 @@ class _Attempt:
 class _Plan:
     """O que não muda entre tentativas: grupos, filas, calendário e lugares por preencher."""
 
-    def __init__(self, data: ScaleInput, horizon: int = HORIZON_DAYS):
+    def __init__(self, data: ScaleInput):
         self.data = data
         self.positions = list(dict.fromkeys(need.position for need in data.needs))
         groups = list(dict.fromkeys((need.position, need.weekday) for need in data.needs))
@@ -556,7 +556,7 @@ class _Plan:
         for item in data.kept:
             self.kept[((item.position, item.date.weekday()), item.date)] += 1
         self._slots: dict[tuple[tuple[str, int], date], list[Slot]] = {}
-        days = (data.start + timedelta(days=offset) for offset in range(horizon))
+        days = (data.start + timedelta(days=offset) for offset in range(HORIZON_DAYS))
         self.calendar: dict[tuple[str, int], list[date]] = {group: [] for group in self.groups}
         for day in days:
             for group in self.groups:
@@ -630,18 +630,6 @@ def generate(data: ScaleInput) -> ScaleResult:
                 grew = True
         if not grew:
             return _result(plan, attempt, pending)
-
-
-def candidates_for(data: ScaleInput, position: str, day: date, room: str = "") -> list[int]:
-    """Quem a geração poria neste lugar vago, por ordem. Vazio: lugar não definido ou ninguém pelas regras todas."""
-    plan, group = _Plan(data, horizon=0), (position, day.weekday())
-    slots = plan.open_slots(group, day) if group in plan.queue else []
-    slot = next((slot for slot in slots if slot.room == room), None)
-    if slot is None:
-        return []
-    attempt = _Attempt(data, plan, {group: [day]})
-    attempt.slots = [slot]
-    return list(attempt.run().decisions[slot].candidates)
 
 
 def _pending(attempt: _Attempt, group: tuple[str, int]) -> list[Person]:

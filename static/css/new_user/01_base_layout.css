@@ -1107,39 +1107,6 @@ body {
     margin: 6px 0 0;
   }
 }
-/* Ausências em dias de escala: o líder escolhe quem fica (docs/specs/minhas-escalas-v1.md). */
-.home-absence-form-v1 {
-  margin: 8px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid #e2e8f0;
-}
-.home-process-card-v1 > .home-absence-list-v1 {
-  padding-left: 0;
-  list-style: none;
-}
-.home-absence-list-v1 > li:first-child > .home-absence-form-v1 {
-  margin-top: 0;
-  padding-top: 4px;
-  border-top: 0;
-}
-.home-absence-form-v1 p {
-  position: relative;
-  margin: 0 0 8px;
-}
-.home-absence-form-v1 .home-absence-empty-v1 {
-  padding-right: 34px;
-  color: #92400e;
-}
-.home-absence-form-v1 label {
-  display: block;
-  margin: 0 0 10px;
-  font-size: 13px;
-}
-.home-absence-form-v1 select {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-}
 .record-state-badge-v1 {
   margin-left: 8px;
 }

@@ -1414,3 +1414,9 @@ Só configuração em produção, sem código nem deploy.
 - **Só no site:** apoio, transportes e resumo do sistema.
 - **Ordem de publicação:** servidor antes do APK 0.4.0. A versão 0.3.0 continua a funcionar.
 - **Sem migration nem configuração.** **Testes:** `tests/test_home_app_v1.py` e `npm run check`. **Spec:** `docs/specs/api-app-v1.md`. **Adam:** sem alteração.
+
+## 2026-12-25 — Home do líder: ausências com seta em vez de campo
+
+- **Card:** em "Ausências por confirmar" deixa de haver lista de pessoas e botão. Cada escala tem a seta que a abre no menu Escala. Trocar lá a pessoa confirma a ausência, como já acontecia.
+- **Abrir um registo:** a lista mostra as linhas até ao registo, e o formulário fica por baixo da linha dele. Vale para todas as setas "Abrir" (`revealTableRow` em `process_shell_runtime_v1.js`).
+- **Retirado:** `replace_absent`, `candidates_for` e a ação `replace` de `POST /users/profile/scale-absence`. **Sem migration nem configuração nova.** **Testes:** `tests/test_ausencia_na_escala_v1.py` e `tests/test_abrir_registo_uma_vez_v1.py`. **Adam:** sem alteração.
