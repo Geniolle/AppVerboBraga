@@ -1,119 +1,111 @@
 import { useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import * as api from '@/api';
-import { splitByDate, toCard, todayIso, whenText, type CardData } from '@/format';
+import { splitByDate, toCard, type CardData } from '@/format';
+import { HomeCard } from '@/HomeCard';
 import { useSession, useSignedIn } from '@/session';
-import { useChanges } from '@/useChanges';
+import { recordChanged, useChanges } from '@/useChanges';
 import { useLoad } from '@/useLoad';
-import { Card, ErrorNote, menuPath, Placeholder, RecordRow, Screen, Text, usePalette } from '@/ui';
+import { Card, ErrorNote, menuPath, Notice, Placeholder, RecordRow, Screen, Text } from '@/ui';
 
-const BLOCKS = 2;
 const PER_BLOCK = 3;
-// Mais um: o primeiro pode subir para o destaque.
-const LOADED = PER_BLOCK + 1;
 
 type BlockData = { menu: api.Menu; cards: CardData[]; error: string };
 
-async function loadBlock(menu: api.Menu) {
-  if (menu.view === 'calendario') {
-    return splitByDate(await api.getAllRecords(menu.key, { state: 'ativo' })).next.slice(0, LOADED);
+/** Um menu com erro não esconde o resto. */
+async function loadBlock(menu: api.Menu): Promise<BlockData> {
+  try {
+    if (menu.view === 'calendario') {
+      const all = await api.getAllRecords(menu.key, { state: 'ativo' });
+      return { menu, cards: splitByDate(all).next.slice(0, PER_BLOCK), error: '' };
+    }
+    const page = await api.getRecords(menu.key, { state: 'ativo', limit: PER_BLOCK });
+    return { menu, cards: page.records.map((record) => toCard(record, page.fields)), error: '' };
+  } catch (error) {
+    return { menu, cards: [], error: error instanceof Error ? error.message : 'Não foi possível carregar.' };
   }
-  const page = await api.getRecords(menu.key, { state: 'ativo', limit: LOADED });
-  return page.records.map((record) => toCard(record, page.fields));
 }
 
-/** O próximo compromisso. O que já decorre só aparece se não houver mais nada marcado. */
-function pickNext(blocks: BlockData[], today: string) {
-  const order = (iso: string) => (iso < today ? `9${iso}` : iso);
-  return blocks
-    .filter((block) => block.menu.view === 'calendario')
-    .flatMap((block) => block.cards.filter((card) => card.dateIso).map((card) => ({ menu: block.menu, card })))
-    .sort((a, b) => order(a.card.dateIso).localeCompare(order(b.card.dateIso)))[0];
-}
-
+/** Primeiro os cartões do Home do site, pela ordem do servidor; por baixo, só os atalhos que nenhum deles resume. */
 export default function Home() {
   const signedIn = useSignedIn();
   const { reloadMenus } = useSession();
   const menus = signedIn?.menus;
   const load = useCallback(async () => {
-    const recordMenus = (menus ?? []).filter((menu) => menu.kind === 'registos');
-    const shortcuts = recordMenus.filter((menu) => menu.shortcut);
-    const chosen = (shortcuts.length ? shortcuts : recordMenus).slice(0, BLOCKS);
-    // Um menu com erro não esconde o outro.
-    return Promise.all(
-      chosen.map(async (menu) => {
-        try {
-          return { menu, cards: await loadBlock(menu), error: '' };
-        } catch (error) {
-          return { menu, cards: [], error: error instanceof Error ? error.message : 'Não foi possível carregar.' };
-        }
-      }),
-    );
+    const cards = await api.getHome();
+    const covered = new Set(cards.flatMap((card) => card.menus));
+    const others = (menus ?? []).filter((menu) => menu.kind === 'registos' && menu.shortcut && !covered.has(menu.key));
+    const blocks = await Promise.all(others.map(loadBlock));
+    return { cards, blocks: blocks.filter((block) => block.cards.length || block.error) };
   }, [menus]);
-  const { data, loading, reload } = useLoad(load);
-  useChanges(reload);
+  const { data, error, loading, reload } = useLoad(load);
+  const changed = useChanges(reload);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState({ message: '', error: '' });
   if (!signedIn) return null;
 
   const refresh = () => {
-    // Menus novos voltam a carregar os blocos; sem ligação, os blocos mostram o erro.
+    setResult({ message: '', error: '' });
+    // Menus novos voltam a carregar o ecrã; sem ligação, o ecrã mostra o erro.
     reloadMenus().catch(() => void reload());
   };
-  const next = pickNext(data ?? [], todayIso());
-  const blocks = (data ?? []).map((block) => {
-    const promoted = next?.menu.key === block.menu.key;
-    const cards = block.cards.filter((card) => !promoted || card.id !== next.card.id).slice(0, PER_BLOCK);
-    return { ...block, cards, promoted };
-  });
-  // O que está vazio fica no fim.
-  blocks.sort((a, b) => Number(!a.cards.length && !a.error) - Number(!b.cards.length && !b.error));
+  const act = async (button: api.HomeButton, choices?: Record<string, string>) => {
+    setBusy(true);
+    setResult({ message: '', error: '' });
+    try {
+      const saved = await api.runHomeAction(button, choices);
+      recordChanged('');
+      setResult({ message: saved.message, error: '' });
+    } catch (reason) {
+      setResult({ message: '', error: reason instanceof Error ? reason.message : 'Não foi possível gravar.' });
+    }
+    // Também depois de um erro: outra pessoa pode ter decidido entretanto.
+    await reload();
+    setBusy(false);
+  };
   const firstName = signedIn.profile.user.name.split(' ')[0];
   return (
     <Screen title={`Olá, ${firstName}`} subtitle={signedIn.profile.entity.name}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={loading && data !== null} onRefresh={refresh} />}>
-        {data === null ? <Placeholder loading /> : null}
-        {data?.length === 0 ? (
-          <Placeholder
-            icon="ui-menu"
-            title="Ainda não há menus no aplicativo"
-            message="Quem administra a entidade escolhe-os no site, em Definições."
-            action="Atualizar"
-            onAction={refresh}
-          />
-        ) : null}
-        {next ? <Next {...next} /> : null}
-        {blocks.map((block) => <Block key={block.menu.key} {...block} />)}
-      </ScrollView>
+      <View style={styles.notes}>
+        <Notice message={result.message || changed} />
+        <ErrorNote message={result.error || (data ? error : '')} />
+      </View>
+      {data ? (
+        <ScrollView
+          contentContainerStyle={styles.content}
+          refreshControl={<RefreshControl refreshing={loading && !busy} onRefresh={refresh} />}>
+          {data.cards.map((card) => (
+            <HomeCard key={card.key} card={card} busy={busy} onAction={(button, choices) => void act(button, choices)} />
+          ))}
+          {!data.cards.length && menus?.length ? <Card><Text tone="muted">Sem pendências.</Text></Card> : null}
+          {data.blocks.map((block) => <Block key={block.menu.key} {...block} />)}
+          {!data.cards.length && !menus?.length ? (
+            <Placeholder
+              icon="ui-menu"
+              title="Ainda não há menus no aplicativo"
+              message="Quem administra a entidade escolhe-os no site, em Definições."
+              action="Atualizar"
+              onAction={refresh}
+            />
+          ) : null}
+        </ScrollView>
+      ) : (
+        <Placeholder
+          loading={loading}
+          title="Não foi possível abrir o Início"
+          message={error}
+          action="Tentar de novo"
+          onAction={refresh}
+        />
+      )}
     </Screen>
   );
 }
 
-function Next({ menu, card }: { menu: api.Menu; card: CardData }) {
+function Block({ menu, cards, error }: BlockData) {
   const router = useRouter();
-  const palette = usePalette();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => router.push(`${menuPath(menu)}/${encodeURIComponent(card.id)}`)}
-      style={({ pressed }) => [styles.next, { backgroundColor: palette.primary, opacity: pressed ? 0.85 : 1 }]}>
-      <View style={styles.nextTop}>
-        <Text size="small" tone="onPrimary">A seguir</Text>
-        <Text size="small" bold tone="onPrimary">{whenText(card.dateIso)}</Text>
-      </View>
-      <Text bold tone="onPrimary" numberOfLines={3} style={styles.nextTitle}>{card.title}</Text>
-      <Text tone="onPrimary">{card.date?.long}</Text>
-      {card.lines.length ? <Text tone="onPrimary" numberOfLines={2}>{card.lines.join(', ')}</Text> : null}
-    </Pressable>
-  );
-}
-
-function Block({ menu, cards, error, promoted }: BlockData & { promoted: boolean }) {
-  const router = useRouter();
-  const calendar = menu.view === 'calendario';
-  const empty = promoted ? 'Nada mais marcado.' : calendar ? 'Nada marcado a partir de hoje.' : 'Ainda não há registos.';
   return (
     <View>
       <View style={styles.heading}>
@@ -127,7 +119,6 @@ function Block({ menu, cards, error, promoted }: BlockData & { promoted: boolean
         </Pressable>
       </View>
       <ErrorNote message={error} />
-      {!error && !cards.length ? <Card><Text tone="muted">{empty}</Text></Card> : null}
       {cards.map((card, index) => (
         <RecordRow
           key={card.id}
@@ -142,10 +133,8 @@ function Block({ menu, cards, error, promoted }: BlockData & { promoted: boolean
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
-  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 28, gap: 24 },
-  next: { borderRadius: 24, padding: 22, gap: 4 },
-  nextTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginBottom: 14 },
-  nextTitle: { fontSize: 24, lineHeight: 31 },
+  notes: { paddingHorizontal: 20, gap: 8 },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 28, gap: 16 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   all: { minHeight: 44, justifyContent: 'center' },
 });
