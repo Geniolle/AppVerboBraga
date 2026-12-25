@@ -1404,3 +1404,13 @@ Só configuração em produção, sem código nem deploy.
 - **Formulário e calendário:** ícones de data e de lista; setas para mudar de mês.
 - **Barra de baixo:** "Escalas" em vez de "Minhas Esca…". O leitor de ecrã continua a dizer o nome completo.
 - **Só o app:** nada muda no servidor nem na configuração. **Sem migration.** **Testes:** `appgenesis-mobile/tests/format.test.mjs`. **Adam:** sem alteração.
+
+## 2026-12-25 — App móvel: o Início mostra os cartões do Home do site (0.4.0)
+
+- **Pedido:** o Início do app não mostrava os cartões da página Home; devia seguir aquela ordem.
+- **App:** o Início mostra os mesmos cartões, pela mesma ordem, com os mesmos botões: confirmar ou recusar uma escala, aceitar uma troca, escolher quem substitui uma ausência. Sai o destaque azul "A seguir".
+- **API:** `GET /home` e `POST /home/actions`.
+- **Código:** `services/home_cards.py` monta os dados para a página e para o app; `services/scale_actions.py` tem as regras das trocas e ausências, antes dentro dos handlers da página; `services/mobile_home.py` dá a forma do app. O site não muda.
+- **Só no site:** apoio, transportes e resumo do sistema.
+- **Ordem de publicação:** servidor antes do APK 0.4.0. A versão 0.3.0 continua a funcionar.
+- **Sem migration nem configuração.** **Testes:** `tests/test_home_app_v1.py` e `npm run check`. **Spec:** `docs/specs/api-app-v1.md`. **Adam:** sem alteração.
