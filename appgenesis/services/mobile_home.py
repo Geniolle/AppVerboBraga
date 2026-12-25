@@ -1,0 +1,245 @@
+"""Os cartoes do Home do site no app, pela mesma ordem. docs/specs/api-app-v1.md
+
+Os dados e os filtros sao os da pagina (home_cards.py). Aqui so se da a forma: cartao > grupos > linhas > botoes, e o
+app desenha sem conhecer os processos. "Abrir" so sai para registos que o app sabe mostrar a esta pessoa.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from appgenesis.menu_settings import get_sidebar_menu_settings
+from appgenesis.models import User
+from appgenesis.services.access_filter import resolve_menu_actions_v1
+from appgenesis.services.home_cards import build_home_blocks_v1
+from appgenesis.services.mobile_forms import _denied, _refused
+from appgenesis.services.mobile_sessions import MobileActor
+from appgenesis.services.mobile_views import _app_menu_settings, _is_record_menu, _key, _load
+from appgenesis.services.request_cache import bypass_request_cache
+from appgenesis.services.scale_absences import LEADER_TITLE
+from appgenesis.services.scale_actions import ABSENCE_REQUIRED, apply_scale_absence_v1, apply_scale_swap_v1
+
+SWAP_ACTIONS = {"answer": "answer", "accept": "accept", "seen_swap": "seen"}
+ABSENCE_ACTIONS = {"replace": "replace", "seen_absence": "seen"}
+AMARELO, VERMELHO, VERDE = "amarelo", "vermelho", "verde"
+
+
+def _join(*parts: Any) -> str:
+    return " · ".join(str(part) for part in parts if part)
+
+
+class _Shape:
+    """app_menus: menus com registos ligados ao app, que esta pessoa ve."""
+
+    def __init__(self, app_menus: set[str]) -> None:
+        self.app_menus = app_menus
+
+    def open(self, menu_key: str, record_id: str = "", allowed: bool = True) -> dict[str, str] | None:
+        return {"menu": menu_key, "record": record_id} if allowed and menu_key in self.app_menus else None
+
+    @staticmethod
+    def row(text: str, detail: str = "", *, tag: tuple[str, str] | None = None, open: Any = None, **extra: Any) -> dict[str, Any]:
+        return {
+            "text": text, "detail": detail, "tag": {"label": tag[0], "tone": tag[1]} if tag else None, "open": open,
+            "buttons": [], "places": [], **extra,
+        }
+
+    @staticmethod
+    def button(action: str, menu_key: str, record_id: str, label: str, about: str, **extra: Any) -> dict[str, Any]:
+        """about: a que linha pertence, para quem usa leitor de ecra."""
+        return {"action": action, "menu": menu_key, "record": record_id, "label": label, "about": about,
+                "answer": "", "soft": False, "confirm": None, **extra}
+
+    @staticmethod
+    def group(rows: list[dict[str, Any]], title: str = "", tone: str = "", empty: str = "") -> dict[str, Any]:
+        return {"title": title, "tone": tone, "rows": rows, "empty": empty}
+
+    @staticmethod
+    def card(key: str, title: str, groups: list[dict[str, Any]], *, count: int | None = None, **extra: Any) -> dict[str, Any]:
+        """menus: menus que o cartao ja resume, para o app nao os repetir por baixo."""
+        return {"key": key, "title": title, "count": count, "note": "", "icon": "", "tag": None, "open": None, "menus": [],
+                "groups": groups, **extra}
+
+    # ###################################################################################
+    # (1) BLOCOS DO LIDER
+    # ###################################################################################
+    def absences(self, absences: list[dict[str, Any]]) -> dict[str, Any]:
+        rows = []
+        for absence in absences:
+            places = [
+                {
+                    "record": place["record_id"], "label": _join(place["date"], place["role"], place["department"]),
+                    "options": [{"id": str(option["id"]), "label": option["label"]} for option in place["options"]],
+                    "empty": "" if place["options"] else (
+                        "Ninguém disponível" if place["can_edit"] else "Sem permissão para alterar a escala"),
+                    "open": None if place["options"] else self.open(place["menu_key"], place["record_id"], place["can_open"]),
+                }
+                for place in absence["places"]
+            ]
+            rows.append(self.row(
+                absence["name"], f"Ausente {absence['period']}", places=places,
+                buttons=[self.button("replace", absence["menu_key"], absence["record_id"], "Substituir e confirmar",
+                                     absence["name"])] if absence["can_save"] else [],
+            ))
+        return self.group(rows, LEADER_TITLE, AMARELO)
+
+    def leader_block(self, block: dict[str, Any], home: dict[str, Any]) -> dict[str, Any]:
+        key, title, absences = block["key"], block["title"], home["absences"]
+        if key == "pendencias":
+            groups = [self.absences(absences)] if absences else []
+            for label in dict.fromkeys(row["label"] for row in block["rows"]):
+                rows = [row for row in block["rows"] if row["label"] == label]
+                groups.append(self.group([
+                    self.row(row["name"], row.get("detail") or row["date"],
+                             open=self.open(row["menu_key"], row["record_id"], row["can_open"]))
+                    for row in rows
+                ], label, rows[0]["tone"] or AMARELO))
+            return self.card(key, title, groups or [self.group([], empty="Nada pendente da sua equipa.")],
+                             count=len(block["rows"]) + len(absences))
+        if key == "presencas":
+            groups = [self.group([self.row(_join(row["name"], row["department"]), row["dates"]) for row in block["waiting"]],
+                                 empty="" if block["total"] else "Ninguém por confirmar.")]
+            if block["swaps"]:
+                groups.append(self.group([
+                    self.row(_join(row["name"], row["department"]),
+                             "Prazo ultrapassado: decida quem fica" if row["tone"] == VERMELHO else "À espera de um colega",
+                             tag=(row["date"], row["tone"]), open=self.open(row["menu_key"], row["record_id"], row["can_open"]))
+                    for row in block["swaps"]
+                ], "Solicitações pendentes"))
+            return self.card(key, title, groups, count=block["total"])
+        if key == "equipa":
+            missing = block["missing"]
+            empty = "Todos preencheram a disponibilidade mensal." if block["total"] else "Ainda não há liderados."
+            return self.card(key, title, [self.group(
+                [self.row(person["name"], person["departments"]) for person in missing],
+                f"Sem disponibilidade mensal preenchida ({len(missing)})" if missing else "", empty="" if missing else empty,
+            )], count=block["total"], note=", ".join(home["departments"]))
+        away = block["absences"]
+        return self.card(key, title, [
+            self.group([self.row(_join(item["name"], item["departments"]), item["period"]) for item in away or []], "Ausências",
+                       empty="Ausências não configuradas." if away is None else "Ninguém ausente nos próximos 14 dias."),
+            self.group([self.row(item["title"], _join(item["date"], item["time"], item["department"])) for item in block["events"]],
+                       "Agenda", empty="Sem eventos nos próximos 14 dias."),
+        ], menus=["agenda"])
+
+    def leader(self, home: dict[str, Any] | None) -> list[dict[str, Any]]:
+        if not home:
+            return []
+        cards = []
+        if home["absences"] and not any(block["key"] == "pendencias" for block in home["blocks"]):
+            group = {**self.absences(home["absences"]), "title": ""}
+            cards.append(self.card("ausencias", LEADER_TITLE, [group], count=len(home["absences"])))
+        return cards + [self.leader_block(block, home) for block in home["blocks"]]
+
+    # ###################################################################################
+    # (2) UM CARTAO POR PROCESSO
+    # ###################################################################################
+    def process(self, block: dict[str, Any], index: int) -> dict[str, Any]:
+        menu, rows = block["menu_key"], block["rows"]
+
+        def about(row: dict[str, Any], limit: int | None = -1) -> str:
+            return _join(*row["cells"][:limit])
+
+        tag, menus, open_menu, count = ("Por resolver", AMARELO), [], None, len(rows)
+        if block["own"]:
+            tag, menus = ("Por confirmar", AMARELO), [menu]
+            shaped = [
+                self.row(row["about"], open=None if block["answers"] else self.open(menu, row["record_id"]), buttons=[
+                    self.button(
+                        "answer", menu, row["record_id"], answer["label"], row["about"], answer=answer["value"],
+                        soft=not answer["confirms"], confirm=None if answer["confirms"] else {
+                            "title": answer["value"], "message": f"{row['about']}: o líder terá de escolher outra pessoa.",
+                        },
+                    ) for answer in block["answers"]
+                ]) for row in rows
+            ]
+        elif block.get("confirmed"):
+            tag, menus = ("Confirmado", VERDE), [menu]
+            shaped = [self.row(row["about"], "Troca solicitada" if row["swap_requested"] else "",
+                               open=self.open(menu, row["record_id"])) for row in rows]
+        elif block.get("leaderless"):
+            tag, open_menu = ("Sem líder", AMARELO), self.open(menu)
+            count = sum(row["refused"] + row["waiting"] for row in rows)
+            shaped = [
+                self.row(row["department"], _join(
+                    row["refused"] and f"{row['refused']} {'recusada' if row['refused'] == 1 else 'recusadas'}",
+                    row["waiting"] and f"{row['waiting']} por confirmar",
+                )) for row in rows
+            ]
+        elif block.get("accepted"):
+            tag = ("Novo", VERDE)
+            shaped = [self.row(about(row), buttons=[self.button("seen_swap", menu, row["record_id"], "OK", about(row), soft=True)])
+                      for row in rows]
+        elif block.get("absence_waiting"):
+            tag = ("Aguarda o líder", AMARELO)
+            shaped = [self.row(about(row)) for row in rows]
+        elif block.get("absence_confirmed"):
+            tag = ("Novo", VERDE)
+            shaped = [self.row(about(row), buttons=[self.button("seen_absence", menu, row["record_id"], "OK", about(row), soft=True)])
+                      for row in rows]
+        elif block.get("swap"):
+            tag = ("Por responder", AMARELO)
+            shaped = [
+                self.row(about(row, 3), buttons=[self.button(
+                    "accept", menu, row["record_id"], "Aceitar", about(row, 3), confirm={
+                        "title": "Aceitar a troca",
+                        "message": f"Fica com a escala de {row['cells'][0]} em {row['cells'][1]} ({row['cells'][2]}), já confirmada.",
+                    },
+                )]) for row in rows
+            ]
+        else:
+            shaped = [
+                self.row(about(row, 3), _join(*(cell for cell in row["cells"][3:] if cell != "-")),
+                         open=self.open(menu, row["record_id"])) for row in rows
+            ]
+        return self.card(
+            f"{menu}-{index}", block["label"], [self.group(shaped)], count=count, icon=block["icon_key"],
+            tag={"label": tag[0], "tone": tag[1]}, open=open_menu, menus=menus,
+        )
+
+
+def list_home_cards(session: Any, actor: MobileActor) -> list[dict[str, Any]]:
+    processes = _load(session, actor, include_records=True)
+    blocks = build_home_blocks_v1(
+        session, entity_id=actor.entity_id, user_id=actor.user_id,
+        sidebar_menu_settings=processes["menu_context"]["sidebar_menu_settings"],
+        visible_menu_keys={_key(key) for key in processes["visible_sidebar_menu_keys"]},
+        history_map=processes["process_maps"]["menu_process_history_map"],
+    )
+    shape = _Shape({_key(row.get("key")) for row in _app_menu_settings(processes) if _is_record_menu(row)})
+    return [
+        *shape.leader(blocks["leader_home"]),
+        *(shape.process(block, index) for index, block in enumerate(blocks["home_pending_blocks"])),
+    ]
+
+
+def run_home_action(
+    session: Any, actor: MobileActor, *, action: str, menu_key: str, record_id: str, answer: str, choices: dict[str, str]
+) -> str:
+    """Os botoes dos cartoes, com as mesmas permissoes e o mesmo servico do site. Devolve a mensagem."""
+    clean_key = _key(menu_key)
+    swap = action in SWAP_ACTIONS
+    required = ("editar",) if swap else ABSENCE_REQUIRED[ABSENCE_ACTIONS[action]]
+    who = {"entity_id": actor.entity_id, "user_id": actor.user_id, "menu_key": clean_key, "record_id": record_id}
+    # Escrita: permissoes e regras leem-se agora, nao da memoria do pedido.
+    with bypass_request_cache():
+        user = session.get(User, actor.user_id)
+        granted = resolve_menu_actions_v1(
+            session, entity_id=actor.entity_id, user_system_type=getattr(user, "system_type", ""), menu_key=clean_key,
+            user_id=actor.user_id,
+        )
+        if not any(item in granted for item in required):
+            raise _denied()
+        settings = get_sidebar_menu_settings(session, active_entity_id=actor.entity_id)
+        if swap:
+            config = next((row.get("menu_config") for row in settings if _key(row.get("key")) == clean_key), None)
+            result = apply_scale_swap_v1(session, menu_config=config, action=SWAP_ACTIONS[action], answer=answer, **who)
+        else:
+            result = apply_scale_absence_v1(
+                session, action=ABSENCE_ACTIONS[action], choices=choices, menu_settings=settings, **who)
+    if "profile_error" in result:
+        raise _refused(result["profile_error"])
+    return result.get("profile_success", "")
+
+
+__all__ = ["list_home_cards", "run_home_action"]
