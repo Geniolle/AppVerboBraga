@@ -26,10 +26,12 @@ import { useSignedIn } from '@/session';
 const LIGHT = {
   bg: '#ffffff', card: '#f4f5f9', line: '#dfe2ea', text: '#171a26', muted: '#5f6678',
   primary: '#3f51b5', onPrimary: '#ffffff', tint: '#e9ecfb', error: '#a02a2a', errorBg: '#fdeeee',
+  warn: '#6b4e00', warnBg: '#fdf0c8', ok: '#1c6538', okBg: '#def3e4',
 };
 const DARK: typeof LIGHT = {
   bg: '#101218', card: '#1a1d26', line: '#2f3443', text: '#f1f2f7', muted: '#a0a6b8',
   primary: '#aeb6ff', onPrimary: '#14172b', tint: '#262b49', error: '#ffb0a8', errorBg: '#3b1f1f',
+  warn: '#f3d98b', warnBg: '#3b3317', ok: '#98dbae', okBg: '#1a3625',
 };
 export type Palette = typeof LIGHT;
 export const usePalette = (): Palette => (useColorScheme() === 'dark' ? DARK : LIGHT);
@@ -66,10 +68,25 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, { backgroundColor: palette.card }, style]}>{children}</View>;
 }
 
+// Cores das etiquetas do site: vermelho quando falta uma pessoa, amarelo no que está por resolver.
+const TAG_TONES: Record<string, ['error' | 'warn' | 'ok', 'errorBg' | 'warnBg' | 'okBg']> = {
+  vermelho: ['error', 'errorBg'], amarelo: ['warn', 'warnBg'], verde: ['ok', 'okBg'],
+};
+
+export function Tag({ label, tone }: { label: string; tone: string }) {
+  const palette = usePalette();
+  const [color, background] = TAG_TONES[tone] ?? ['muted', 'tint'];
+  return (
+    <View style={[styles.tag, { backgroundColor: palette[background] }]}>
+      <Text size="small" bold tone={color}>{label}</Text>
+    </View>
+  );
+}
+
 export function Button({
-  label, onPress, busy, plain, soft, tone = 'primary', style,
+  label, accessibilityLabel, onPress, busy, plain, soft, tone = 'primary', style,
 }: {
-  label: string; onPress: () => void; busy?: boolean; plain?: boolean; soft?: boolean;
+  label: string; accessibilityLabel?: string; onPress: () => void; busy?: boolean; plain?: boolean; soft?: boolean;
   tone?: 'primary' | 'error'; style?: StyleProp<ViewStyle>;
 }) {
   const palette = usePalette();
@@ -78,6 +95,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ busy, disabled: busy }}
       disabled={busy}
       onPress={onPress}
@@ -338,6 +356,7 @@ export function RecordRow({ card, first, onPress }: { card: CardData; first?: bo
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   card: { borderRadius: 20, padding: 18 },
+  tag: { alignSelf: 'flex-start', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
   button: { minHeight: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 10 },
   chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: 'center' },
   segments: { flexDirection: 'row', borderRadius: 14, padding: 4 },

@@ -51,3 +51,11 @@ export function monthWeeks(year: number, month: number): string[][] {
   while (cells.length % 7) cells.push('');
   return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
 }
+
+/** Textos para escolher uma pessoa: a primeira é a sugestão e dois nomes iguais ficam distintos. */
+export function choiceLabels(options: { label: string }[]): string[] {
+  return options.map(({ label }, index) => {
+    const before = options.slice(0, index).filter((option) => option.label === label).length;
+    return `${label}${before ? ` (${before + 1})` : ''}${index === 0 ? ' · sugestão' : ''}`;
+  });
+}
