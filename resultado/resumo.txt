@@ -5,6 +5,9 @@ OK: APK real: não falha
 OK: Demonstração: instala
 OK: Abre
 OK: Líder entra e vê o Início
+OK: Início: cartões do site pela mesma ordem
+OK: Início: abre um registo do cartão
+OK: Início: o líder escolhe quem substitui
 OK: Lista de Ausências
 OK: Avisa o obrigatório em falta
 OK: Preenche data, lista, várias escolhas, hora e interruptor
