@@ -20,7 +20,7 @@ from appgenesis.services.scale_absences import LEADER_TITLE
 from appgenesis.services.scale_actions import ABSENCE_REQUIRED, apply_scale_absence_v1, apply_scale_swap_v1
 
 SWAP_ACTIONS = {"answer": "answer", "accept": "accept", "seen_swap": "seen"}
-ABSENCE_ACTIONS = {"replace": "replace", "seen_absence": "seen"}
+ABSENCE_ACTIONS = {"seen_absence": "seen"}
 AMARELO, VERMELHO, VERDE = "amarelo", "vermelho", "verde"
 
 
@@ -64,23 +64,12 @@ class _Shape:
     # (1) BLOCOS DO LIDER
     # ###################################################################################
     def absences(self, absences: list[dict[str, Any]]) -> dict[str, Any]:
-        rows = []
-        for absence in absences:
-            places = [
-                {
-                    "record": place["record_id"], "label": _join(place["date"], place["role"], place["department"]),
-                    "options": [{"id": str(option["id"]), "label": option["label"]} for option in place["options"]],
-                    "empty": "" if place["options"] else (
-                        "Ninguém disponível" if place["can_edit"] else "Sem permissão para alterar a escala"),
-                    "open": None if place["options"] else self.open(place["menu_key"], place["record_id"], place["can_open"]),
-                }
-                for place in absence["places"]
-            ]
-            rows.append(self.row(
-                absence["name"], f"Ausente {absence['period']}", places=places,
-                buttons=[self.button("replace", absence["menu_key"], absence["record_id"], "Substituir e confirmar",
-                                     absence["name"])] if absence["can_save"] else [],
-            ))
+        # Uma linha por escala: abre-a para trocar a pessoa.
+        rows = [
+            self.row(_join(place["name"], f"ausente {place['period']}"), place["detail"],
+                     open=self.open(place["menu_key"], place["record_id"], place["can_open"]))
+            for absence in absences for place in absence["places"]
+        ]
         return self.group(rows, LEADER_TITLE, AMARELO)
 
     def leader_block(self, block: dict[str, Any], home: dict[str, Any]) -> dict[str, Any]:
@@ -214,7 +203,7 @@ def list_home_cards(session: Any, actor: MobileActor) -> list[dict[str, Any]]:
 
 
 def run_home_action(
-    session: Any, actor: MobileActor, *, action: str, menu_key: str, record_id: str, answer: str, choices: dict[str, str]
+    session: Any, actor: MobileActor, *, action: str, menu_key: str, record_id: str, answer: str
 ) -> str:
     """Os botoes dos cartoes, com as mesmas permissoes e o mesmo servico do site. Devolve a mensagem."""
     clean_key = _key(menu_key)
@@ -235,8 +224,7 @@ def run_home_action(
             config = next((row.get("menu_config") for row in settings if _key(row.get("key")) == clean_key), None)
             result = apply_scale_swap_v1(session, menu_config=config, action=SWAP_ACTIONS[action], answer=answer, **who)
         else:
-            result = apply_scale_absence_v1(
-                session, action=ABSENCE_ACTIONS[action], choices=choices, menu_settings=settings, **who)
+            result = apply_scale_absence_v1(session, action=ABSENCE_ACTIONS[action], menu_settings=settings, **who)
     if "profile_error" in result:
         raise _refused(result["profile_error"])
     return result.get("profile_success", "")

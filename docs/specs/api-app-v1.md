@@ -44,7 +44,7 @@ Ligação do app Android/iPhone ao Gênesis: login, aparelhos, menus e registos 
 | POST | `/devices/{id}/revoke` | Fechar um aparelho da própria conta |
 | GET | `/menus` | Menus do app, ordem, ícone, atalhos e ações do perfil |
 | GET | `/home` | Cartões do Início, já na ordem do Home do site |
-| POST | `/home/actions` | Botão de um cartão: `action`, `menu`, `record_id`, `answer`, `choices` |
+| POST | `/home/actions` | Botão de um cartão: `action`, `menu`, `record_id`, `answer` |
 | GET | `/menus/{menu}/records` | Abas, campos e registos. `tab`, `state`, `q`, `limit` (máx. 100), `offset` |
 | GET | `/menus/{menu}/records/{id}` | Um registo e as ações que a pessoa tem nele |
 | POST | `/menus/{menu}/form` | Formulário para os valores atuais. Não grava. `record_id`, `tab`, `values` |
@@ -84,7 +84,7 @@ Erros: `RECUSADO` (422, a mensagem é para a pessoa), `SEM_PERMISSAO` (403), `NA
 - **Forma:** `mobile_home.py` devolve cartão > grupos > linhas > botões. O app desenha sem conhecer os processos: um processo novo no Home do site aparece no app sem versão nova.
 - **`open`** só vem para registos que a pessoa pode abrir no app; sem ele, a linha é só texto.
 - **`menus`** diz que menus o cartão já resume. O app mostra por baixo só os atalhos que nenhum cartão resume.
-- **Ações:** `answer` (responder à escala), `accept` (aceitar uma troca), `seen_swap`, `seen_absence`, `replace` (substituir quem se ausenta; `choices` = registo da escala → pessoa). São as mesmas regras e permissões da página (`services/scale_actions.py`).
+- **Ações:** `answer` (responder à escala), `accept` (aceitar uma troca), `seen_swap`, `seen_absence`. Uma ausência por confirmar traz `open` para a escala, onde o líder troca a pessoa; `places` vem sempre vazio (o app 0.4.0 ainda o lê). São as mesmas regras e permissões da página (`services/scale_actions.py`).
 - **Só no site:** apoio, transportes e resumo do sistema.
 
 ## Opção Aplicativo (Definições > Menu > editar > Geral)

@@ -1,36 +1,16 @@
 {# Blocos do líder de departamento (docs/specs/home-lider-v1.md). #}
 {% from "macros/home_see_more.html" import see_more %}
 {% from "macros/home_row_open.html" import row_open %}
-{# Ausências em dias de escala: escolher já quem fica no lugar confirma a ausência. #}
+{# Ausências em dias de escala: a seta abre essa escala. Trocar lá a pessoa confirma a ausência. #}
 {% macro absence_list(absences) %}
-    <ul class="home-absence-list-v1">
-      {% for absence in absences %}
-      <li><form class="home-absence-form-v1" method="post" action="/users/profile/scale-absence">
-      <input type="hidden" name="menu_key" value="{{ absence.menu_key }}">
-      <input type="hidden" name="record_id" value="{{ absence.record_id }}">
-      <input type="hidden" name="absence_action" value="replace">
-      <p><strong>{{ absence.name }}</strong> · ausente {{ absence.period }}</p>
-      {% for place in absence.places %}
-      {% set about = [place.date, place.role, place.department]|select|join(" · ") %}
-      {% if place.options %}
-      <label>{{ about }}
-        <select name="person__{{ place.record_id }}" data-appgenesis-keep-order>
-          {% for option in place.options %}
-          <option value="{{ option.id }}"{% if loop.first %} selected{% endif %}>{{ option.label }}{% if loop.first %} · sugestão{% endif %}</option>
-          {% endfor %}
-          <option value="">Decidir depois</option>
-        </select>
-      </label>
-      {% else %}
-      <p class="home-absence-empty-v1">{{ about }}: {{ "ninguém disponível" if place.can_edit else "sem permissão para alterar a escala" }}
-        {% if place.can_open %}{{ row_open(place.menu_key, place, "Abrir a escala", about) }}{% endif %}</p>
-      {% endif %}
-      {% endfor %}
-      {% if absence.can_save %}<button type="submit" class="scale-swap-btn-v1" aria-label="Substituir {{ absence.name }} e confirmar a ausência">Substituir e confirmar</button>{% endif %}
-    </form></li>
+    {% set places = absences|map(attribute="places")|sum(start=[]) %}
+    <ul>
+      {% for place in places %}
+      <li>{{ place.name }} · ausente {{ place.period }}<span class="home-row-dates-v1">{{ place.detail }}</span>
+        {% if place.can_open %}{{ row_open(place.menu_key, place, "Abrir a escala", place.name ~ " · " ~ place.detail) }}{% endif %}</li>
       {% endfor %}
     </ul>
-    {{ see_more(absences) }}
+    {{ see_more(places) }}
 {% endmacro %}
 <div class="home-process-grid-v1">
   {% if leader_home.absences and not leader_home.blocks|selectattr("key", "equalto", "pendencias")|list %}

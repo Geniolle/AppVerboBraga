@@ -1722,9 +1722,15 @@ function openRequestedProcessRecordV1(bodyEl) {
   if (!entry) {
     return;
   }
+  const recordId = pendingOpenRecordIdV1;
   pendingOpenRecordIdV1 = "";
   // Depois de a lista acabar de ser montada (paginacao e menu de acoes).
   window.setTimeout(() => {
+    // O formulario abre por baixo da linha do registo: a linha tem de estar a vista.
+    const rowEl = Array.from(bodyEl.rows).find((item) => item.dataset.recordId === recordId);
+    if (window.AppGenesisProcessShell && window.AppGenesisProcessShell.revealTableRow) {
+      window.AppGenesisProcessShell.revealTableRow(rowEl);
+    }
     populateDynamicProcessListFormV5(entry.sectionFields, entry.row, entry.layoutConfig, {
       viewOnly: isMenuReadOnlyV1(),
     });

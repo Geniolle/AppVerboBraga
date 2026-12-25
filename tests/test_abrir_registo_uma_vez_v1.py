@@ -23,3 +23,19 @@ console.log([takeOpenRecordParamV1(), takeOpenRecordParamV1(), window.location.h
 """ % function
     result = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
     assert result.stdout.strip() == "abc||http://x/users/new?menu=a#card"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node não instalado")
+@pytest.mark.parametrize("row, shown", [(0, 5), (4, 5), (5, 10), (12, 15), (21, 22), (99, 5)])
+def test_a_lista_mostra_a_linha_do_registo_aberto(row, shown):
+    shell = SOURCE.parents[1] / "modules/process_shell_runtime_v1.js"
+    function = re.search(r"    function revealRow.*?\n    }", shell.read_text(encoding="utf-8"), re.S).group(0)
+    script = """
+let visibleCount = 5; const pageSize = 5, destroyed = false, filteredRows = [...Array(22).keys()], render = () => {};
+%s
+revealRow(%d);
+console.log(visibleCount);
+""" % (function, row)
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == str(shown)
+    assert "revealTableRow(rowEl)" in SOURCE.read_text(encoding="utf-8")

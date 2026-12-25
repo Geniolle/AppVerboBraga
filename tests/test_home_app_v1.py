@@ -11,6 +11,7 @@ import test_api_app_v1 as api
 import test_solicitar_troca_v1 as troca
 from appgenesis.models import SidebarMenuSetting
 from appgenesis.models.entity_scoped import EntityDepartmentMembership
+from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services import access_filter
 from appgenesis.services import scale_swaps
 from appgenesis.services.home_cards import build_home_blocks_v1
@@ -214,24 +215,21 @@ def test_troca_aceita_um_colega_e_quem_pediu_tira_o_aviso(home, factory):
     assert "Troca aceite" not in _titles(home.cards(COLABORADOR))
 
 
-def test_ausencia_o_lider_escolhe_quem_fica_e_a_pessoa_tira_o_aviso(home):
+def test_ausencia_o_lider_abre_a_escala_e_a_pessoa_tira_o_aviso(home, factory):
     scale = home.scale(7, YES)
     absence = home.add(ABSENCES, {"custom_de": _day(6), "custom_ate": _day(8), "scale_absence__waiting": "1"}, author=COLABORADOR)
     assert ("Ausência em aberto", "Aguarda o líder") in [(c["title"], c["tag"]["label"]) for c in home.cards(COLABORADOR)]
     solve = home.cards(LIDER)[0]
     row = _rows(solve)[0]
-    assert solve["count"] == 1 and solve["groups"][0]["title"] == "Ausências por confirmar" and row["text"] == "Colaborador Teste"
-    place = row["places"][0]
-    assert place["record"] == scale and [option["id"] for option in place["options"]] == [str(COLEGA)]
-    button = row["buttons"][0]
-    assert (button["action"], button["menu"], button["record"]) == ("replace", SCALE, absence)
-    # Quem não lidera não decide, e sem escolha nada muda.
-    assert home.act(COLABORADOR, "replace", SCALE, absence, choices={scale: str(COLEGA)}).status_code == 403
-    assert home.act(LIDER, "replace", SCALE, absence, choices={scale: ""}).status_code == 422
-    assert home.act(LIDER, "replace", SCALE, absence, choices={scale: str(ADMIN)}).status_code == 422
-    assert home.values(scale)["quem"] == "Colaborador Teste"
-    assert "confirmada" in home.act(LIDER, "replace", SCALE, absence, choices={scale: str(COLEGA)}).json()["message"]
-    assert home.values(scale)["quem"] == "Colega Teste"
+    assert solve["count"] == 1 and solve["groups"][0]["title"] == "Ausências por confirmar" and row["text"].startswith("Colaborador Teste · ausente ")
+    assert row["open"] == {"menu": SCALE, "record": scale} and row["places"] == row["buttons"] == []
+    # A troca faz-se no menu Escala: o Home já não a aceita.
+    assert home.act(LIDER, "replace", SCALE, absence).status_code == 422
+    with factory() as session:
+        record = session.query(ProcessRecord).filter_by(record_id=scale).one()
+        record.values_json = json.dumps({**json.loads(record.values_json), "quem": "Colega Teste"})
+        session.commit()
+    assert "Ausências por confirmar" not in [group["title"] for card in home.cards(LIDER) for group in card["groups"]]
     notice = next(card for card in home.cards(COLABORADOR) if card["title"] == "Ausência confirmada")
     assert _rows(notice)[0]["buttons"][0]["action"] == "seen_absence"
     assert home.act(COLABORADOR, "seen_absence", ABSENCES, absence).status_code == 200
