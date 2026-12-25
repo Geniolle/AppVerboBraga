@@ -65,6 +65,47 @@ export type RecordForm = {
 };
 export type FormRequest = { record_id?: string; tab?: string; values?: Record<string, string> };
 export type Saved = { message: string; record_id: string };
+/** Início: os cartões do Home do site. O app desenha-os sem conhecer os processos. */
+export type HomeLink = { menu: string; record: string };
+export type HomeTag = { label: string; tone: string };
+export type HomeButton = {
+  action: string;
+  menu: string;
+  record: string;
+  label: string;
+  about: string;
+  answer: string;
+  soft: boolean;
+  confirm: { title: string; message: string } | null;
+};
+export type HomePlace = {
+  record: string;
+  label: string;
+  options: { id: string; label: string }[];
+  empty: string;
+  open: HomeLink | null;
+};
+export type HomeRow = {
+  text: string;
+  detail: string;
+  tag: HomeTag | null;
+  open: HomeLink | null;
+  buttons: HomeButton[];
+  places: HomePlace[];
+};
+export type HomeGroup = { title: string; tone: string; rows: HomeRow[]; empty: string };
+export type HomeCard = {
+  key: string;
+  title: string;
+  count: number | null;
+  note: string;
+  icon: string;
+  tag: HomeTag | null;
+  open: HomeLink | null;
+  /** Menus que este cartão já resume. */
+  menus: string[];
+  groups: HomeGroup[];
+};
 export type Device = {
   id: string;
   name: string;
@@ -241,6 +282,8 @@ export async function logout(): Promise<void> {
 // ---------------------------------------------------------------------------
 export const getMenus = () => authorized<{ menus: Menu[] }>('/menus').then((data) => data.menus);
 
+export const getHome = () => authorized<{ cards: HomeCard[] }>('/home').then((data) => data.cards);
+
 export const getDevices = () => authorized<{ devices: Device[] }>('/devices').then((data) => data.devices);
 
 export const revokeDevice = (id: string) =>
@@ -299,5 +342,10 @@ export const updateRecord = (menu: string, id: string, values: Record<string, st
 
 export const setRecordState = (menu: string, id: string, state: 'ativo' | 'inativo') =>
   write(`${recordsPath(menu, id)}/state`, { state });
+
+export const runHomeAction = (button: HomeButton, choices: Record<string, string> = {}) =>
+  write('/home/actions', {
+    action: button.action, menu: button.menu, record_id: button.record, answer: button.answer, choices,
+  });
 
 export const deleteRecord = (menu: string, id: string) => write(`${recordsPath(menu, id)}/delete`);

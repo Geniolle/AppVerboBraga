@@ -38,13 +38,6 @@ export function dateParts(value: string | undefined): DateParts | null {
   };
 }
 
-/** Quanto falta para uma data do calendário. */
-export function whenText(iso: string, today = todayIso()): string {
-  if (iso < today) return 'A decorrer';
-  const days = Math.round((Date.parse(iso) - Date.parse(today)) / 86_400_000);
-  return days === 0 ? 'Hoje' : days === 1 ? 'Amanhã' : `Daqui a ${days} dias`;
-}
-
 /** Nome curto para a barra de baixo: "Minhas Escalas" não cabe, "Escalas" sim. */
 export const shortLabel = (label: string) => capital(label.replace(/^(minhas?|meus?)\s+/i, ''));
 

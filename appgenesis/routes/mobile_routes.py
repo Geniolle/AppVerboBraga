@@ -24,7 +24,7 @@ from appgenesis.domains.auth.use_cases import (
     execute_entity_login_choice,
     execute_login,
 )
-from appgenesis.services import mobile_forms, mobile_sessions, mobile_views
+from appgenesis.services import mobile_forms, mobile_home, mobile_sessions, mobile_views
 from appgenesis.services.auth_attempts import reserve_auth_attempt
 from appgenesis.services.process_settings.normalizers import (
     _MENU_REQUEST_ENTITY_ID_V1,
@@ -256,6 +256,34 @@ def mobile_record(request: Request, menu_key: str, record_id: str) -> dict[str, 
         if result is None:
             raise _error(404, "NAO_ENCONTRADO", "Registo não encontrado.")
         return result
+
+
+# ###################################################################################
+# (5B) INICIO: OS CARTOES DO HOME DO SITE
+# ###################################################################################
+class HomeActionInput(BaseModel):
+    action: Literal["answer", "accept", "seen_swap", "seen_absence", "replace"]
+    menu: str = Field(max_length=120)
+    record_id: str = Field(max_length=64)
+    answer: str = Field("", max_length=255)
+    # {registo da escala: pessoa que fica no lugar}
+    choices: Annotated[dict[Annotated[str, Field(max_length=64)], Annotated[str, Field(max_length=20)]], Field(max_length=50)] = {}
+
+
+@router.get("/home")
+def mobile_home_cards(request: Request) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        return {"cards": mobile_home.list_home_cards(session, actor)}
+
+
+@router.post("/home/actions")
+def mobile_home_action(request: Request, data: HomeActionInput) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        message = mobile_home.run_home_action(
+            session, actor, action=data.action, menu_key=data.menu, record_id=data.record_id, answer=data.answer,
+            choices=data.choices,
+        )
+        return {"message": message, "record_id": data.record_id}
 
 
 # ###################################################################################

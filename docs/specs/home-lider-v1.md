@@ -25,3 +25,5 @@ No cimo de `pendencias`, só quando há alguma, o grupo **Ausências por confirm
 **Departamentos sem líder:** o que ninguém confirmou ou foi recusado aparece num card com o nome do menu da escala e a etiqueta "Sem líder", por departamento, a quem pode Editar esse menu com a Condição "todos os registos". Não entra no sino. Código: `leaderless_scale_blocks_v1`.
 
 Um bloco sem dados continua visível com uma frase curta. Código: `appgenesis/services/leader_home.py`; markup: `templates/partials/home_leader_blocks_v1.html`.
+
+O app mostra os mesmos blocos pela mesma ordem: `docs/specs/api-app-v1.md`.

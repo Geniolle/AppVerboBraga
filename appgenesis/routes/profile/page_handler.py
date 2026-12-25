@@ -88,16 +88,8 @@ from appgenesis.services.access_filter import (
     can_act_on_menu_v1,
 )
 from appgenesis.services.support_tickets import build_support_context
-from appgenesis.services.pending_records import build_pending_blocks_v1, own_confirmed_blocks_v1
-from appgenesis.services.scale_absences import leader_absence_blocks, own_absence_blocks
-from appgenesis.services.scale_swaps import swap_pending_blocks_v1
-from appgenesis.services.leader_home import (
-    build_leader_home_v1,
-    dedupe_pending_blocks_v1,
-    normalize_leader_blocks_v1,
-    refused_pending_blocks_v1,
-    leaderless_scale_blocks_v1,
-)
+from appgenesis.services.home_cards import build_home_blocks_v1
+from appgenesis.services.leader_home import normalize_leader_blocks_v1
 from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
@@ -1636,7 +1628,7 @@ def new_user_page(
         request.session.get("entity_name", "") if request.session.get("support_link_entity_id") is not None else ""
     )
     # Pendencias dos processos (bloco no Home e contador no sino).
-    pending_blocks = build_pending_blocks_v1(
+    home_blocks = build_home_blocks_v1(
         session,
         entity_id=selected_entity_id,
         user_id=current_user["id"],
@@ -1644,46 +1636,7 @@ def new_user_page(
         visible_menu_keys=visible_menu_keys,
         history_map=dict(page_data.get("menu_process_history_map") or {}),
     )
-    leader_home = build_leader_home_v1(
-        session,
-        entity_id=selected_entity_id,
-        user_id=current_user["id"],
-        visible_menu_keys=visible_menu_keys,
-        sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
-        history_map=dict(page_data.get("menu_process_history_map") or {}),
-    )
-    # Trocas de escala: primeiro no sino, para se verem em qualquer pagina (lider: por fazer; colega: por aceitar).
-    swap_blocks = swap_pending_blocks_v1(
-        session,
-        entity_id=selected_entity_id,
-        user_id=current_user["id"],
-        sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
-        visible_menu_keys=visible_menu_keys,
-    )
-    # Ausencias em dias de escala: o lider decide; quem a pediu acompanha no Home e ja nao tem de responder a escala.
-    absence_confirmed, absence_waiting, absent_scales = own_absence_blocks(
-        session, entity_id=selected_entity_id, user_id=current_user["id"],
-        menu_settings=list(page_data.get("sidebar_menu_settings", [])),
-    )
-    pending_blocks = [
-        {**block, "rows": [row for row in block["rows"] if not (block["own"] and row["record_id"] in absent_scales)]}
-        for block in pending_blocks
-    ]
-    pending_blocks = [
-        *leader_absence_blocks((leader_home or {}).get("absences") or []), *refused_pending_blocks_v1(leader_home),
-        *absence_confirmed, *swap_blocks, *(block for block in pending_blocks if block["rows"]),
-    ]
-    # So no Home, sem contar no sino: as minhas escalas ja confirmadas e as escalas que nenhum lider acompanha.
-    info_blocks = [
-        *leaderless_scale_blocks_v1(
-            session, entity_id=selected_entity_id, user_id=current_user["id"], visible_menu_keys=visible_menu_keys,
-            sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])),
-        ),
-        *own_confirmed_blocks_v1(
-            sidebar_menu_settings=list(page_data.get("sidebar_menu_settings", [])), visible_menu_keys=visible_menu_keys,
-            history_map=dict(page_data.get("menu_process_history_map") or {}), skip=absent_scales,
-        ),
-    ]
+    pending_blocks = home_blocks["pending_blocks"]
     # Card de suporte no Home, para quem tem o menu (nome e icone seguem a configuracao).
     support_home_menu = None
     if "servicos_e_suporte" in visible_menu_keys:
@@ -1698,8 +1651,8 @@ def new_user_page(
         "request": request,
         "support_home_menu": support_home_menu,
         "pending_blocks": pending_blocks,
-        "leader_home": leader_home,
-        "home_pending_blocks": dedupe_pending_blocks_v1([*absence_waiting, *pending_blocks, *info_blocks], leader_home),
+        "leader_home": home_blocks["leader_home"],
+        "home_pending_blocks": home_blocks["home_pending_blocks"],
         "leader_block_settings": normalize_leader_blocks_v1((settings_edit_data or {}).get("menu_config")),
         "show_system_summary": "administrativo" in visible_menu_keys,
         "pending_total": sum(len(block["rows"]) for block in pending_blocks),
