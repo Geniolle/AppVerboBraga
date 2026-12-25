@@ -101,3 +101,12 @@ test('gravar com o acesso expirado renova e grava uma só vez', async () => {
   await api.updateRecord('m', 'r1', { a: '2' });
   assert.deepEqual([server.refreshes, server.writes.length], [1, 1]);
 });
+
+test('um botão do Início manda só o que o servidor lhe deu e a escolha da pessoa', async () => {
+  await enter();
+  const button = { action: 'replace', menu: 'escala', record: 'r1', answer: '', label: 'Substituir', about: 'Ana', soft: false, confirm: null };
+  await api.runHomeAction(button, { e1: '7' });
+  assert.deepEqual(server.writes, [
+    { path: '/home/actions', data: { action: 'replace', menu: 'escala', record_id: 'r1', answer: '', choices: { e1: '7' } } },
+  ]);
+});

@@ -38,3 +38,9 @@ test('horas e calendário', () => {
   const leap = form.monthWeeks(2028, 1);
   assert.deepEqual([leap[0].indexOf('2028-02-01'), leap.flat().filter(Boolean).length], [1, 29]);
 });
+
+test('escolher quem fica: a primeira é a sugestão e nomes iguais ficam distintos', () => {
+  const options = ['Ana', 'Rui', 'Rui'].map((label, index) => ({ id: String(index), label }));
+  assert.deepEqual(form.choiceLabels(options), ['Ana · sugestão', 'Rui', 'Rui (2)']);
+  assert.deepEqual(form.choiceLabels([]), []);
+});

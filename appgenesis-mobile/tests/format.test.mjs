@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import './alias.mjs';
 
-const { dateParts, displayValue, initials, linkFor, shortLabel, splitByDate, toCard, whenText } = await import('../src/format.ts');
+const { dateParts, displayValue, initials, linkFor, shortLabel, splitByDate, toCard } = await import('../src/format.ts');
 
 const field = (key, type, extra = {}) => ({ key, label: key, type, tab: 't', in_list: true, supported: true, ...extra });
 const FIELDS = [
@@ -36,9 +36,7 @@ test('o título escrito por alguém passa à frente do tipo', () => {
   assert.deepEqual(toCard(record('2', { tipo: 'Cântico', tom: 'C' }), fields).lines, ['tom: C']);
 });
 
-test('quanto falta e nomes curtos', () => {
-  const when = ['2026-12-20', '2026-12-24', '2026-12-25', '2027-01-05'].map((iso) => whenText(iso, '2026-12-24'));
-  assert.deepEqual(when, ['A decorrer', 'Hoje', 'Amanhã', 'Daqui a 12 dias']);
+test('data por extenso e nomes curtos', () => {
   assert.equal(dateParts('2026-12-28').long, 'Segunda, 28 de dezembro');
   assert.deepEqual([shortLabel('Minhas Escalas'), shortLabel('Agenda')], ['Escalas', 'Agenda']);
 });
