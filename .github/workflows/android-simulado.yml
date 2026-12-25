@@ -1,5 +1,5 @@
 name: Android simulado
-# Prova 5, temporaria, so neste ramo: nao vai para o master. O APK de demonstracao usa dados inventados.
+# Prova 6, temporaria, so neste ramo: nao vai para o master. O APK de demonstracao usa dados inventados.
 on:
   push:
     branches: [teste/android-simulado]
@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: feat/app-movel-design
+          ref: feat/app-movel-home
       - uses: actions/setup-node@v4
         if: env.APK_RUN == ''
         with:
@@ -86,10 +86,12 @@ jobs:
         run: gh run download "${APK_RUN:-$GITHUB_RUN_ID}" -n apks-simulador -D apks && ls -l apks
       - name: Demo server
         run: |
-          pip install -q -r requirements.txt pytest==9.1.1
-          pip install -q -e .
+          git fetch -q --depth 1 origin feat/app-movel-home
+          git worktree add -q /tmp/app FETCH_HEAD
+          pip install -q -r /tmp/app/requirements.txt pytest==9.1.1
+          pip install -q -e /tmp/app
           mkdir -p vazio && echo ok > vazio/index.html
-          nohup python e2e/demo_server.py "$PWD" "$PWD/vazio" 8765 > servidor.log 2>&1 &
+          nohup python e2e/demo_server.py /tmp/app "$PWD/vazio" 8765 > servidor.log 2>&1 &
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8765/api/mobile/v1/me && break; sleep 2; done
           code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/mobile/v1/me); cat servidor.log; test "$code" = 401
       - name: Enable KVM
