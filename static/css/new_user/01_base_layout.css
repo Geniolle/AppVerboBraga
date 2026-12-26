@@ -1749,11 +1749,10 @@ label {
   line-height: 1;
   margin: 0;
 }
-/* Card de processo: subtítulo, data à direita em cada linha e botão de contorno no rodapé. */
-.home-process-subtitle-v1 {
-  margin: 0 0 8px;
-  font-size: 13px;
-  color: var(--text-secondary);
+/* Card de processo: data à direita em cada linha e botão de contorno no rodapé. */
+/* Datas de "Aguardando confirmação" ficam abaixo do nome. */
+.home-row-dates-abaixo-v1 {
+  display: block;
 }
 .home-process-card-v1 > ul > li {
   display: flex;

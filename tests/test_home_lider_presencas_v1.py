@@ -219,7 +219,7 @@ def test_ecra_vazio_e_com_nomes(db):
     assert "Ninguém por confirmar." in _html(_home(db))
     _add(db, "a", "Ana", "2027-01-10")
     html = _html(_home(db))
-    assert "Escalas por confirmar" in html and 'Ana<span class="home-row-dates-v1">10/01</span>' in html and "Ninguém por confirmar." not in html
+    assert "Escalas por confirmar" in html and 'Ana<span class="home-row-dates-v1 home-row-dates-abaixo-v1">10/01</span>' in html and "Ninguém por confirmar." not in html
     assert "Responderam que não" not in html and "Sem resposta" not in html
     assert "Nada pendente da sua equipa." in html
     _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
