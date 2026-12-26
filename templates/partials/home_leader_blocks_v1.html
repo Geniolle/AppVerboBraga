@@ -7,7 +7,7 @@
     {% set places = absences|map(attribute="places")|sum(start=[]) %}
     <ul>
       {% for place in places %}
-      <li><span>{{ place.name }}<span class="home-row-dates-v1">{{ place.detail }}</span></span><span class="home-row-date-v1">ausente {{ place.period }}</span></li>
+      <li><span>{{ place.name }}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">ausente {{ place.period }}</span>{% if place.detail %}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">{{ place.detail }}</span>{% endif %}</span></li>
       {% endfor %}
     </ul>
 {% endmacro %}
@@ -33,7 +33,7 @@
     <div class="home-process-title-v1"><span class="home-process-icon-v1 home-process-icon-{{ tone }}-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(rows[0].icon_key) or sidebar_icon(rows[0].menu_key) }}</span><h2><strong>{{ label }}</strong></h2><p class="home-process-count-v1">{{ rows|length }}</p></div>
     <ul>
       {% for row in rows %}
-      <li><span>{{ row.name }}{% if row.role %}<span class="home-row-role-v1"> · {{ row.role }}</span>{% endif %}{% if row.detail %}<span class="home-row-dates-v1">{{ row.detail }}</span>{% endif %}</span>{% if row.date %}<span class="home-row-date-v1">{{ row.date }}</span>{% endif %}</li>
+      <li><span>{{ row.name }}{% if row.role or row.detail %}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">{% if row.role %}{{ row.role }}{% endif %}{% if row.role and row.detail %} · {% endif %}{{ row.detail }}</span>{% endif %}{% if row.date %}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">{{ row.date }}</span>{% endif %}</span></li>
       {% endfor %}
     </ul>
     {{ card_footer(rows, rows) }}
