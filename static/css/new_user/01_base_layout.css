@@ -970,7 +970,14 @@ body {
 .home-process-foot-v1 {
   margin-top: auto;
   padding-top: 18px;
-  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+/* "Ver mais" dentro do rodapé: fica à esquerda, na mesma linha do botão. */
+.home-process-foot-v1 .home-process-more-v1 {
+  margin: 0 auto 0 0;
+  padding: 0;
 }
 .home-process-open-v1 {
   display: inline-block;
@@ -1011,7 +1018,8 @@ body {
   margin: 4px 0 0;
   padding-left: 16px;
 }
-.home-process-card-v1 > ul:has(+ .home-list-more-v1:not([open])) > li:nth-child(n + 4) {
+.home-process-card-v1 > ul:has(+ .home-list-more-v1:not([open])) > li:nth-child(n + 4),
+.home-process-card-v1 > ul:has(+ .home-process-foot-v1 > .home-list-more-v1:not([open])) > li:nth-child(n + 4) {
   display: none;
 }
 .home-process-card-v1 li:has(> .home-row-open-v1) {

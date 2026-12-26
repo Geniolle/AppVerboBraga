@@ -277,3 +277,13 @@ def test_sem_ver_a_escala_nao_ha_seta(db):
     _post(db, ANA, 5, 9)
     html = base._render("partials/home_leader_blocks_v1.html", leader_home=base._leader(db))
     assert "Ana Exemplo" in html and "ausente" in html and "open_record" not in html
+
+
+def test_ver_mais_fica_no_rodape_do_card(db):
+    record_id = _add(db, ANA, 7)
+    _post(db, ANA, 5, 9)
+    home = base._leader(db, visible_menu_keys=[SCALE], history_map={SCALE: [{"record_id": record_id}]})
+    home["absences"] = home["absences"] * 5
+    html = base._render("partials/home_leader_blocks_v1.html", leader_home=home)
+    # O "Ver mais" está dentro do rodapé, ao lado do botão, e não logo a seguir à lista.
+    assert '<div class="home-process-foot-v1"> <details class="home-process-more-v1' in html
