@@ -154,7 +154,7 @@ def list_own_records(
 
 def list_unconfirmed_records(
     session: Session, *, entity_id: int, menu_config: Any, departments: list[str], viewer_user_id: Optional[int],
-    today: date,
+    today: date, role_key: str = "",
 ) -> list[dict[str, Any]]:
     """Para o líder: registos destes departamentos, de hoje em diante, sem a resposta que confirma. Sem os dele.
 
@@ -166,8 +166,7 @@ def list_unconfirmed_records(
         return []
     led = {_text(name).casefold() for name in departments}
     mine, confirmed = _viewer(session, entity_id, viewer_user_id)[0], _text(config.get("confirmed"))
-    # Perfil (função) de quem está na escala: campo "role" da configuração da escala automática.
-    role_key = _text(((menu_config.get("auto_scale") or {}).get("scale") or {}).get("role"))
+
     found = []
     for record_id, raw in session.execute(
         select(ProcessRecord.record_id, ProcessRecord.values_json).where(
