@@ -31,10 +31,14 @@
     <ul>
       {% for row in rows %}
       <li>{{ row.name }}{% if row.detail %}<span class="home-row-dates-v1">{{ row.detail }}</span>{% elif row.date %} · {{ row.date }}{% endif %}
-        {% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", [row.name, row.detail or row.date]|select|join(" · ")) }}{% endif %}</li>
+        {% if row.can_open and rows|length > 1 %}{{ row_open(row.menu_key, row, "Abrir", [row.name, row.detail or row.date]|select|join(" · ")) }}{% endif %}</li>
       {% endfor %}
     </ul>
     {{ see_more(rows) }}
+    {# Uma só pendência: o botão no rodapé abre-a, no lugar da seta. #}
+    {% if rows|length == 1 and rows[0].can_open %}
+    <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu={{ rows[0].menu_key|urlencode }}&amp;dynamic_process_section={{ rows[0].section_key|urlencode }}&amp;open_record={{ rows[0].record_id|urlencode }}#dynamic-process-card" aria-label="Abrir: {{ [rows[0].name, rows[0].detail or rows[0].date]|select|join(" · ") }}">Abrir →</a></div>
+    {% endif %}
   </article>
   {% endfor %}
   {% if not block.rows and not leader_home.absences %}
