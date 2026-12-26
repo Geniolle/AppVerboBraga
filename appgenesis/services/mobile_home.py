@@ -130,8 +130,11 @@ class _Shape:
     def leader(self, home: dict[str, Any] | None) -> list[dict[str, Any]]:
         if not home:
             return []
-        cards = []
-        # Como no site: o cartao de ausencias existe sempre que houver ausencias, com o bloco "Para resolver" ligado ou nao.
+        # Como no site (vermelho primeiro): processos com uma linha vermelha vêm antes das ausencias.
+        # Os restantes processos ficam no lugar do bloco "Para resolver", depois os outros blocos.
+        pending = {block["key"]: self.pending_cards(block, home) for block in home["blocks"] if block["key"] == "pendencias"}
+        red = [card for cards_of_block in pending.values() for card in cards_of_block if card.get("tone") == VERMELHO]
+        cards = list(red)
         absences = home["absences"]
         if absences:
             places = [place for absence in absences for place in absence["places"]]
@@ -147,7 +150,7 @@ class _Shape:
             ))
         for block in home["blocks"]:
             if block["key"] == "pendencias":
-                cards.extend(self.pending_cards(block, home))
+                cards.extend(card for card in pending[block["key"]] if card.get("tone") != VERMELHO)
             else:
                 cards.append(self.leader_block(block, home))
         return cards

@@ -161,9 +161,16 @@ def test_lider_ve_os_mesmos_blocos_do_site_pela_mesma_ordem(home, factory):
             session, entity_id=1, user_id=LIDER, sidebar_menu_settings=page["sidebar_menu_settings"],
             visible_menu_keys=set(page["visible_sidebar_menu_keys"]), history_map=page["menu_process_history_map"])
     leader = blocks["leader_home"]
-    site = ["Ausências por confirmar"] if leader["absences"] else []
+    # Vermelho primeiro (como o site): processos com uma linha vermelha, depois as ausências, depois o resto.
+    pending_rows = [row for block in leader["blocks"] if block["key"] == "pendencias" for row in block["rows"]]
+    red = {row["label"] for row in pending_rows if row["tone"] == "vermelho"}
+    site = [label for label in dict.fromkeys(row["label"] for row in pending_rows) if label in red]
+    site += ["Ausências por confirmar"] if leader["absences"] else []
     for block in leader["blocks"]:
-        site += list(dict.fromkeys(row["label"] for row in block["rows"])) if block["key"] == "pendencias" else [block["title"]]
+        if block["key"] == "pendencias":
+            site += [label for label in dict.fromkeys(row["label"] for row in block["rows"]) if label not in red]
+        else:
+            site.append(block["title"])
     assert _titles(cards) == site + [block["label"] for block in blocks["home_pending_blocks"]]
     assert waiting not in json.dumps(cards)
 
@@ -239,6 +246,14 @@ def test_ausencia_o_lider_abre_a_escala_e_a_pessoa_tira_o_aviso(home, factory):
     assert _rows(notice)[0]["buttons"][0]["action"] == "seen_absence"
     assert home.act(COLABORADOR, "seen_absence", ABSENCES, absence).status_code == 200
     assert home.cards(COLABORADOR) == []
+
+
+def test_vermelho_primeiro_antes_das_ausencias(home):
+    home.scale(9, NO)
+    home.scale(7, YES)
+    home.add(ABSENCES, {"custom_de": _day(6), "custom_ate": _day(8), "scale_absence__waiting": "1"}, author=COLABORADOR)
+    titles = _titles(home.cards(LIDER))
+    assert titles[:2] == ["Confirmação", "Ausências por confirmar"]
 
 
 def test_departamento_sem_lider_aparece_a_quem_ve_tudo(home, factory):
