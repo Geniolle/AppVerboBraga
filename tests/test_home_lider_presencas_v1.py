@@ -150,13 +150,13 @@ def test_para_resolver_agrupa_por_assunto():
                                 ("Escala", "Eva"))]
     html = _html({"blocks": [{"key": "pendencias", "title": "Para resolver", "rows": rows}]})
     assert html.count("<strong>Escala</strong>") == html.count("<strong>Reporte</strong>") == 1
-    assert html.count("dynamic-process-badge-cinza-v1") == 2
+    assert html.count("home-process-icon-amarelo-v1") == 2
     order = [html.index(text) for text in ("Escala", "Ana", "Caio", "Dora", "Eva", "Ver mais (1)", "Reporte", "Bruno")]
     assert order == sorted(order) and html.count("Ver mais") == 1
     # Um card por processo: nome do processo e contagem ao lado; sem o nome "Para resolver".
     assert html.count('data-leader-block="pendencias"') == 2 and "Para resolver" not in html
     # Cada card tem o ícone do processo, como o card de pendências do Home.
-    assert html.count('class="home-process-icon-v1"') == 2
+    assert html.count('class="home-process-icon-v1 home-process-icon-amarelo-v1"') == 2
     assert '<p class="home-process-count-v1">4</p>' in html and '<p class="home-process-count-v1">1</p>' in html
     assert "Nada pendente" not in html
 
@@ -174,7 +174,7 @@ def test_recusada_a_vermelho_e_outras_pendencias_a_amarelo(db):
         ("Assunto da escala", "vermelho"), ("Reporte", "amarelo"),
     ]
     html = _html(home)
-    assert html.count("dynamic-process-badge-vermelho-v1") == html.count("dynamic-process-badge-amarelo-v1") == 1
+    assert html.count("home-process-icon-vermelho-v1") == html.count("home-process-icon-amarelo-v1") == 1
 
 
 def test_sem_titulo_o_assunto_e_o_nome_do_menu(db):
