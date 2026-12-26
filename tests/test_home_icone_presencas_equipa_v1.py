@@ -44,3 +44,13 @@ def test_sem_processo_no_menu_nao_ha_icone():
         {"key": "equipa", "title": "A minha equipa", "total": 0, "missing": [], "icon_menu_key": "", "icon_key": ""},
     ])
     assert "home-process-icon-v1" not in _card(html, "equipa")
+
+
+def test_cards_sem_contagem_de_pessoas_e_datas_abaixo_do_nome():
+    html = _render([
+        {"key": "presencas", "title": "Aguardando confirmação", "total": 1,
+         "waiting": [{"name": "Ana", "department": "", "dates": "27/12, 30/12"}], "swaps": [],
+         "icon_menu_key": "escala_de_trabalho", "icon_key": ""},
+    ])
+    assert "pessoa" not in html
+    assert '<span>Ana<span class="home-row-dates-v1 home-row-dates-abaixo-v1">27/12, 30/12</span></span>' in html

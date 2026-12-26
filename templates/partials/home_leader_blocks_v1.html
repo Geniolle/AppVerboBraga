@@ -3,7 +3,6 @@
 {% from "macros/home_row_open.html" import row_open %}
 {% from "macros/sidebar_icons.html" import sidebar_icon %}
 {# Ausências em dias de escala: a linha mostra o período; o rodapé abre a escala. Trocar lá a pessoa confirma a ausência. #}
-{% macro people_line(rows) %}{% set n = rows|map(attribute="name")|unique|list|length %}{{ n }} {{ "pessoa" if n == 1 else "pessoas" }}{% endmacro %}
 {% macro absence_list(absences) %}
     {% set places = absences|map(attribute="places")|sum(start=[]) %}
     <ul>
@@ -32,7 +31,6 @@
   {% set tone = "vermelho" if rows|selectattr("tone", "equalto", "vermelho")|list else "amarelo" %}
   <article class="home-process-card-v1" data-leader-block="pendencias">
     <div class="home-process-title-v1"><span class="home-process-icon-v1 home-process-icon-{{ tone }}-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(rows[0].icon_key) or sidebar_icon(rows[0].menu_key) }}</span><h2><strong>{{ label }}</strong></h2><p class="home-process-count-v1">{{ rows|length }}</p></div>
-    <p class="home-process-subtitle-v1">{{ people_line(rows) }}</p>
     <ul>
       {% for row in rows %}
       <li><span>{{ row.name }}{% if row.detail %}<span class="home-row-dates-v1">{{ row.detail }}</span>{% endif %}</span>{% if row.date %}<span class="home-row-date-v1">{{ row.date }}</span>{% endif %}</li>
@@ -53,7 +51,6 @@
   {% set places = leader_home.absences|map(attribute="places")|sum(start=[]) %}
   <article class="home-process-card-v1" data-leader-block="ausencias">
     <div class="home-process-title-v1"><span class="home-process-icon-v1 home-process-icon-amarelo-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(leader_home.absences[0].icon_key) or sidebar_icon(leader_home.absences[0].icon_menu_key) }}</span><h2><strong>Ausências por confirmar</strong></h2><p class="home-process-count-v1">{{ leader_home.absences|length }}</p></div>
-    <p class="home-process-subtitle-v1">{{ people_line(places) }}</p>
     {{ absence_list(leader_home.absences) }}
     {{ card_footer(places, places) }}
   </article>
@@ -75,7 +72,7 @@
     {% if block.waiting %}
     <ul>
       {% for row in block.waiting %}
-      <li>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}<span class="home-row-dates-v1">{{ row.dates }}</span></li>
+      <li><span>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">{{ row.dates }}</span></span></li>
       {% endfor %}
     </ul>
     {{ see_more_foot(block.waiting) }}
