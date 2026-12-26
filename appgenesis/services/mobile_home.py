@@ -72,19 +72,35 @@ class _Shape:
         ]
         return self.group(rows, LEADER_TITLE, AMARELO)
 
-    def leader_block(self, block: dict[str, Any], home: dict[str, Any]) -> dict[str, Any]:
-        key, title, absences = block["key"], block["title"], home["absences"]
-        if key == "pendencias":
-            groups = [self.absences(absences)] if absences else []
-            for label in dict.fromkeys(row["label"] for row in block["rows"]):
-                rows = [row for row in block["rows"] if row["label"] == label]
-                groups.append(self.group([
-                    self.row(row["name"], row.get("detail") or row["date"],
+    def pending_cards(self, block: dict[str, Any], home: dict[str, Any]) -> list[dict[str, Any]]:
+        # Um cartao por processo, como no site: nome do processo, contagem, pessoas e Abrir.
+        if not block["rows"]:
+            return [] if home["absences"] else [self.card(
+                block["key"], block["title"], [self.group([], empty="Nada pendente da sua equipa.")])]
+        cards = []
+        for label in dict.fromkeys(row["label"] for row in block["rows"]):
+            rows = [row for row in block["rows"] if row["label"] == label]
+            openable = [row for row in rows if row["can_open"]]
+            people = len({row["name"] for row in rows})
+            # Vermelho se alguma linha estiver sem pessoa; senao amarelo. So o icone muda de cor.
+            tone = VERMELHO if any(row["tone"] == VERMELHO for row in rows) else AMARELO
+            open_row = openable[0] if openable else None
+            cards.append(self.card(
+                f"{block['key']}-{label}", label,
+                [self.group([
+                    self.row(row["name"], _join(row.get("detail"), row["date"]),
                              open=self.open(row["menu_key"], row["record_id"], row["can_open"]))
                     for row in rows
-                ], label, rows[0]["tone"] or AMARELO))
-            return self.card(key, title, groups or [self.group([], empty="Nada pendente da sua equipa.")],
-                             count=len(block["rows"]) + len(absences))
+                ])],
+                count=len(rows), icon=rows[0].get("icon_key") or "", tone=tone,
+                note=f"{people} {'pessoa' if people == 1 else 'pessoas'}",
+                open=None if open_row is None else self.open(
+                    open_row["menu_key"], open_row["record_id"] if len(openable) == 1 else ""),
+            ))
+        return cards
+
+    def leader_block(self, block: dict[str, Any], home: dict[str, Any]) -> dict[str, Any]:
+        key, title = block["key"], block["title"]
         if key == "presencas":
             groups = [self.group([self.row(_join(row["name"], row["department"]), row["dates"]) for row in block["waiting"]],
                                  empty="" if block["total"] else "Ninguém por confirmar.")]
@@ -95,14 +111,14 @@ class _Shape:
                              tag=(row["date"], row["tone"]), open=self.open(row["menu_key"], row["record_id"], row["can_open"]))
                     for row in block["swaps"]
                 ], "Solicitações pendentes"))
-            return self.card(key, title, groups, count=block["total"])
+            return self.card(key, title, groups, count=block["total"], icon=block.get("icon_key") or "")
         if key == "equipa":
             missing = block["missing"]
             empty = "Todos preencheram a disponibilidade mensal." if block["total"] else "Ainda não há liderados."
             return self.card(key, title, [self.group(
                 [self.row(person["name"], person["departments"]) for person in missing],
                 f"Sem disponibilidade mensal preenchida ({len(missing)})" if missing else "", empty="" if missing else empty,
-            )], count=block["total"], note=", ".join(home["departments"]))
+            )], count=block["total"], note=", ".join(home["departments"]), icon=block.get("icon_key") or "")
         away = block["absences"]
         return self.card(key, title, [
             self.group([self.row(_join(item["name"], item["departments"]), item["period"]) for item in away or []], "Ausências",
@@ -115,10 +131,26 @@ class _Shape:
         if not home:
             return []
         cards = []
-        if home["absences"] and not any(block["key"] == "pendencias" for block in home["blocks"]):
-            group = {**self.absences(home["absences"]), "title": ""}
-            cards.append(self.card("ausencias", LEADER_TITLE, [group], count=len(home["absences"])))
-        return cards + [self.leader_block(block, home) for block in home["blocks"]]
+        # Como no site: o cartao de ausencias existe sempre que houver ausencias, com o bloco "Para resolver" ligado ou nao.
+        absences = home["absences"]
+        if absences:
+            places = [place for absence in absences for place in absence["places"]]
+            people = len({place["name"] for place in places})
+            openable = [place for place in places if place["can_open"]]
+            open_place = openable[0] if openable else None
+            cards.append(self.card(
+                "ausencias", LEADER_TITLE, [{**self.absences(absences), "title": ""}], count=len(absences),
+                icon=absences[0].get("icon_key") or "", tone=AMARELO,
+                note=f"{people} {'pessoa' if people == 1 else 'pessoas'}",
+                open=None if open_place is None else self.open(
+                    open_place["menu_key"], open_place["record_id"] if len(openable) == 1 else ""),
+            ))
+        for block in home["blocks"]:
+            if block["key"] == "pendencias":
+                cards.extend(self.pending_cards(block, home))
+            else:
+                cards.append(self.leader_block(block, home))
+        return cards
 
     # ###################################################################################
     # (2) UM CARTAO POR PROCESSO

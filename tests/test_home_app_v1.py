@@ -143,23 +143,28 @@ def test_lider_ve_os_mesmos_blocos_do_site_pela_mesma_ordem(home, factory):
     report = home.add(REPORT, {"sala": "Sala 2", "caso": "1", "fim": ""}, author=COLABORADOR)
     home.add(ABSENCES, {"custom_de": _day(3), "custom_ate": _day(5)}, author=COLABORADOR)
     cards = home.cards(LIDER)
-    assert _titles(cards)[:4] == ["Para resolver", "Escalas por confirmar", "A seguir (14 dias)", "A minha equipa"]
-    solve, unconfirmed, ahead, team = cards[:4]
-    assert solve["count"] == 2 and [(g["title"], g["tone"]) for g in solve["groups"]] == [
-        ("Confirmação", "vermelho"), ("Reporte ocorrência", "amarelo")]
-    assert _rows(solve)[0]["open"] == {"menu": SCALE, "record": refused}
-    assert _rows(solve, 1)[0]["text"] == "Colaborador Teste" and _rows(solve, 1)[0]["open"] == {"menu": REPORT, "record": report}
+    # Como no site: um cartão por processo em "Para resolver", depois os outros blocos. Sem ausência em dia de escala, não há cartão de ausências.
+    assert _titles(cards)[:5] == [
+        "Confirmação", "Reporte ocorrência", "Escalas por confirmar", "A seguir (14 dias)", "A minha equipa"]
+    confirm_card, report_card, unconfirmed, ahead, team = cards[:5]
+    assert confirm_card["count"] == 1 and confirm_card["tone"] == "vermelho"
+    assert _rows(confirm_card)[0]["open"] == {"menu": SCALE, "record": refused}
+    assert report_card["count"] == 1 and report_card["tone"] == "amarelo"
+    assert _rows(report_card)[0]["text"] == "Colaborador Teste" and _rows(report_card)[0]["open"] == {"menu": REPORT, "record": report}
     assert unconfirmed["count"] == 1 and _rows(unconfirmed)[0]["detail"] == _short(11)
     assert _rows(ahead)[0]["detail"] == f"{_short(3)} a {_short(5)}" and "agenda" in ahead["menus"]
     assert team["count"] == 2 and team["note"] == "Crianças" and len(_rows(team)) == 2
-    # Os mesmos dados que a página recebe.
+    # Os mesmos dados que a página recebe, na mesma ordem.
     with factory() as session:
         page = get_page_data(session, LIDER, "u2@x.pt", 1)
         blocks = build_home_blocks_v1(
             session, entity_id=1, user_id=LIDER, sidebar_menu_settings=page["sidebar_menu_settings"],
             visible_menu_keys=set(page["visible_sidebar_menu_keys"]), history_map=page["menu_process_history_map"])
-    assert _titles(cards) == [block["title"] for block in blocks["leader_home"]["blocks"]] + [
-        block["label"] for block in blocks["home_pending_blocks"]]
+    leader = blocks["leader_home"]
+    site = ["Ausências por confirmar"] if leader["absences"] else []
+    for block in leader["blocks"]:
+        site += list(dict.fromkeys(row["label"] for row in block["rows"])) if block["key"] == "pendencias" else [block["title"]]
+    assert _titles(cards) == site + [block["label"] for block in blocks["home_pending_blocks"]]
     assert waiting not in json.dumps(cards)
 
 
@@ -221,7 +226,7 @@ def test_ausencia_o_lider_abre_a_escala_e_a_pessoa_tira_o_aviso(home, factory):
     assert ("Ausência em aberto", "Aguarda o líder") in [(c["title"], c["tag"]["label"]) for c in home.cards(COLABORADOR)]
     solve = home.cards(LIDER)[0]
     row = _rows(solve)[0]
-    assert solve["count"] == 1 and solve["groups"][0]["title"] == "Ausências por confirmar" and row["text"].startswith("Colaborador Teste · ausente ")
+    assert solve["count"] == 1 and solve["title"] == "Ausências por confirmar" and row["text"].startswith("Colaborador Teste · ausente ")
     assert row["open"] == {"menu": SCALE, "record": scale} and row["places"] == row["buttons"] == []
     # A troca faz-se no menu Escala: o Home já não a aceita.
     assert home.act(LIDER, "replace", SCALE, absence).status_code == 422
@@ -229,7 +234,7 @@ def test_ausencia_o_lider_abre_a_escala_e_a_pessoa_tira_o_aviso(home, factory):
         record = session.query(ProcessRecord).filter_by(record_id=scale).one()
         record.values_json = json.dumps({**json.loads(record.values_json), "quem": "Colega Teste"})
         session.commit()
-    assert "Ausências por confirmar" not in [group["title"] for card in home.cards(LIDER) for group in card["groups"]]
+    assert "Ausências por confirmar" not in [card["title"] for card in home.cards(LIDER)]
     notice = next(card for card in home.cards(COLABORADOR) if card["title"] == "Ausência confirmada")
     assert _rows(notice)[0]["buttons"][0]["action"] == "seen_absence"
     assert home.act(COLABORADOR, "seen_absence", ABSENCES, absence).status_code == 200

@@ -82,6 +82,7 @@ Erros: `RECUSADO` (422, a mensagem é para a pessoa), `SEM_PERMISSAO` (403), `NA
 - **Mesma origem:** `build_home_blocks_v1` (`services/home_cards.py`) monta os dados para a página e para o app. A ordem, os títulos e os blocos ligados vêm de Definições > Home, como no site.
 - **Ordem:** blocos do líder (por omissão: Para resolver, Aguardando confirmação, A seguir, A minha equipa) e depois os cartões de cada processo.
 - **Forma:** `mobile_home.py` devolve cartão > grupos > linhas > botões. O app desenha sem conhecer os processos: um processo novo no Home do site aparece no app sem versão nova.
+- **Cartões do líder, como no site:** o cartão "Ausências por confirmar" existe sempre que houver ausências (com ou sem "Para resolver" ligado); "Para resolver" tem um cartão por processo. Ícone (`icon`) e cor do ícone (`tone`: `vermelho`, `amarelo` ou vazio) vêm do servidor.
 - **`open`** só vem para registos que a pessoa pode abrir no app; sem ele, a linha é só texto.
 - **`menus`** diz que menus o cartão já resume. O app mostra por baixo só os atalhos que nenhum cartão resume.
 - **Ações:** `answer` (responder à escala), `accept` (aceitar uma troca), `seen_swap`, `seen_absence`. Uma ausência por confirmar traz `open` para a escala, onde o líder troca a pessoa; `places` vem sempre vazio (o app 0.4.0 ainda o lê). São as mesmas regras e permissões da página (`services/scale_actions.py`).
