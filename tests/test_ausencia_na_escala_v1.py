@@ -287,3 +287,10 @@ def test_ver_mais_fica_no_rodape_do_card(db):
     html = base._render("partials/home_leader_blocks_v1.html", leader_home=home)
     # O "Ver mais" está dentro do rodapé, ao lado do botão, e não logo a seguir à lista.
     assert '<div class="home-process-foot-v1"> <details class="home-process-more-v1' in html
+
+
+def test_ausencia_nome_em_cima_e_datas_lado_a_lado(db):
+    _add(db, ANA, 7)
+    _post(db, ANA, 5, 9)
+    html = base._render("partials/home_leader_blocks_v1.html", leader_home=base._leader(db))
+    assert 'class="home-row-stack-v1"><span>Ana Exemplo</span><span class="home-row-pair-v1">' in html
