@@ -242,16 +242,15 @@ def test_aviso_fica_por_baixo_dos_campos_e_sai_ao_criar_copiar_ou_fechar():
         assert 'setRecordNoticeV1("");' in lists.split(f"function {name}(")[1].split("\n}\n")[0]
 
 
-def test_ausencias_ficam_dentro_do_para_resolver(db):
+def test_ausencias_tem_card_proprio_com_o_para_resolver_ligado(db):
     record_id = _add(db, ANA, 7)
     _post(db, ANA, 5, 9)
     home = base._leader(db, visible_menu_keys=[SCALE], history_map={SCALE: [{"record_id": record_id}]})
     html = base._render("partials/home_leader_blocks_v1.html", leader_home=home)
-    card = html.split('data-leader-block="pendencias"')[1].split("</article>")[0]
-    assert 'data-leader-block="ausencias"' not in html and html.count("Ausências por confirmar") == 1
-    assert "Ausências por confirmar" in card and f"open_record={record_id}#" in card
-    rows = next(block["rows"] for block in home["blocks"] if block["key"] == "pendencias")
-    assert f'<p class="home-process-count-v1">{len(rows) + 1}</p>' in card and "Nada pendente" not in card
+    card = html.split('data-leader-block="ausencias"')[1].split("</article>")[0]
+    assert html.count("Ausências por confirmar") == 1 and 'data-leader-block="pendencias"' not in html
+    assert f'<p class="home-process-count-v1">{len(home["absences"])}</p>' in card and f"open_record={record_id}#" in card
+    assert "Nada pendente" not in html
 
 
 def test_com_o_para_resolver_desligado_as_ausencias_tem_card_proprio(db):
