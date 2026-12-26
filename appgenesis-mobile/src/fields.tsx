@@ -68,7 +68,7 @@ function Control({ field, value, onChange, error }: FieldProps) {
       placeholderTextColor={palette.muted}
       style={[
         styles.box, styles.input, long && styles.long,
-        { backgroundColor: palette.card, borderColor: error ? palette.error : palette.line, color: palette.text },
+        { backgroundColor: palette.bg, borderColor: error ? palette.error : palette.primary, color: palette.text },
       ]}
     />
   );
@@ -83,7 +83,7 @@ function Opener({
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${text || 'por escolher'}`}
       onPress={onPress}
-      style={[styles.box, styles.opener, { backgroundColor: palette.card, borderColor: error ? palette.error : palette.line }]}>
+      style={[styles.box, styles.opener, { backgroundColor: palette.bg, borderColor: error ? palette.error : palette.primary }]}>
       <Text size="title" tone={text ? 'text' : 'muted'} style={styles.fill}>{text || 'Escolher'}</Text>
       <Icon name={icon} color={palette.muted} />
     </Pressable>
@@ -127,7 +127,7 @@ function Options({ field, value, onChange, onClose }: FieldProps & { onClose: ()
           value={search}
           onChangeText={setSearch}
           autoCorrect={false}
-          style={[styles.box, styles.input, { backgroundColor: palette.card, borderColor: palette.line, color: palette.text }]}
+          style={[styles.box, styles.input, { backgroundColor: palette.bg, borderColor: palette.primary, color: palette.text }]}
         />
       ) : null}
       <FlatList
