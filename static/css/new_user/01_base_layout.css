@@ -1741,3 +1741,35 @@ label {
   line-height: 1;
   margin: 0;
 }
+/* Card de processo: subtítulo, data à direita em cada linha e botão de contorno no rodapé. */
+.home-process-subtitle-v1 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.home-process-card-v1 > ul > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.home-row-date-v1 {
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.home-process-btn-v1 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0.5px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  text-decoration: none;
+}
+.home-process-btn-v1:hover {
+  background: var(--fill-ghost-hover);
+}

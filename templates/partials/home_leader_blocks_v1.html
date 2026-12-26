@@ -2,23 +2,40 @@
 {% from "macros/home_see_more.html" import see_more %}
 {% from "macros/home_row_open.html" import row_open %}
 {% from "macros/sidebar_icons.html" import sidebar_icon %}
-{# Ausências em dias de escala: a seta abre essa escala. Trocar lá a pessoa confirma a ausência. #}
+{# Ausências em dias de escala: a linha mostra o período; o rodapé abre a escala. Trocar lá a pessoa confirma a ausência. #}
+{% macro people_line(rows) %}{% set n = rows|map(attribute="name")|unique|list|length %}{{ n }} {{ "pessoa" if n == 1 else "pessoas" }}{% endmacro %}
 {% macro absence_list(absences) %}
     {% set places = absences|map(attribute="places")|sum(start=[]) %}
     <ul>
       {% for place in places %}
-      <li>{{ place.name }} · ausente {{ place.period }}<span class="home-row-dates-v1">{{ place.detail }}</span>
-        {% if place.can_open %}{{ row_open(place.menu_key, place, "Abrir a escala", place.name ~ " · " ~ place.detail) }}{% endif %}</li>
+      <li><span>{{ place.name }}<span class="home-row-dates-v1">{{ place.detail }}</span></span><span class="home-row-date-v1">ausente {{ place.period }}</span></li>
       {% endfor %}
     </ul>
     {{ see_more(places) }}
 {% endmacro %}
+{# Rodapé: com uma linha abre o registo; com várias abre o processo com a lista. #}
+{% macro card_footer(rows) %}
+    {% set openable = rows|selectattr("can_open")|list %}
+    {% if openable %}
+    {% set first = openable[0] %}
+    <div class="home-process-foot-v1">
+      {% if openable|length == 1 %}
+      <a class="home-process-btn-v1" href="/users/new?menu={{ first.menu_key|urlencode }}&amp;dynamic_process_section={{ first.section_key|urlencode }}&amp;open_record={{ first.record_id|urlencode }}#dynamic-process-card">Abrir <span aria-hidden="true">→</span></a>
+      {% else %}
+      <a class="home-process-btn-v1" href="/users/new?menu={{ first.menu_key|urlencode }}&amp;dynamic_process_section={{ first.section_key|urlencode }}#dynamic-process-card">Ver as {{ openable|length }} <span aria-hidden="true">→</span></a>
+      {% endif %}
+    </div>
+    {% endif %}
+{% endmacro %}
 <div class="home-process-grid-v1">
   {% if leader_home.absences %}
   {# Sempre card próprio, com ou sem o bloco "Para resolver" ligado. #}
+  {% set places = leader_home.absences|map(attribute="places")|sum(start=[]) %}
   <article class="home-process-card-v1" data-leader-block="ausencias">
     <div class="home-process-title-v1"><span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(leader_home.absences[0].icon_key) or sidebar_icon(leader_home.absences[0].icon_menu_key) }}</span><h2><span class="dynamic-process-badge-v1 dynamic-process-badge-amarelo-v1"><strong>Ausências por confirmar</strong></span></h2><p class="home-process-count-v1">{{ leader_home.absences|length }}</p></div>
+    <p class="home-process-subtitle-v1">{{ people_line(places) }}</p>
     {{ absence_list(leader_home.absences) }}
+    {{ card_footer(places) }}
   </article>
   {% endif %}
   {% for block in leader_home.blocks %}
@@ -28,17 +45,14 @@
   {% set rows = block.rows|selectattr("label", "equalto", label)|list %}
   <article class="home-process-card-v1" data-leader-block="pendencias">
     <div class="home-process-title-v1"><span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(rows[0].icon_key) or sidebar_icon(rows[0].menu_key) }}</span><h2><span class="dynamic-process-badge-v1 dynamic-process-badge-{{ rows[0].tone or "cinza" }}-v1"><strong>{{ label }}</strong></span></h2><p class="home-process-count-v1">{{ rows|length }}</p></div>
+    <p class="home-process-subtitle-v1">{{ people_line(rows) }}</p>
     <ul>
       {% for row in rows %}
-      <li>{{ row.name }}{% if row.detail %}<span class="home-row-dates-v1">{{ row.detail }}</span>{% elif row.date %} · {{ row.date }}{% endif %}
-        {% if row.can_open and rows|length > 1 %}{{ row_open(row.menu_key, row, "Abrir", [row.name, row.detail or row.date]|select|join(" · ")) }}{% endif %}</li>
+      <li><span>{{ row.name }}{% if row.detail %}<span class="home-row-dates-v1">{{ row.detail }}</span>{% endif %}</span>{% if row.date %}<span class="home-row-date-v1">{{ row.date }}</span>{% endif %}</li>
       {% endfor %}
     </ul>
     {{ see_more(rows) }}
-    {# Uma só pendência: o botão no rodapé abre-a, no lugar da seta. #}
-    {% if rows|length == 1 and rows[0].can_open %}
-    <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu={{ rows[0].menu_key|urlencode }}&amp;dynamic_process_section={{ rows[0].section_key|urlencode }}&amp;open_record={{ rows[0].record_id|urlencode }}#dynamic-process-card" aria-label="Abrir: {{ [rows[0].name, rows[0].detail or rows[0].date]|select|join(" · ") }}">Abrir →</a></div>
-    {% endif %}
+    {{ card_footer(rows) }}
   </article>
   {% endfor %}
   {% if not block.rows and not leader_home.absences %}
