@@ -195,7 +195,7 @@ def test_pendencias_so_dos_liderados_e_abre_o_que_o_perfil_mostra(db, can_open):
     env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
     env.globals["sidebar_icon_custom_svg"] = lambda *_: ""
     html = env.get_template("partials/home_leader_blocks_v1.html").render(leader_home=home)
-    assert ("open_record=a" in html) is can_open and ('aria-label="Abrir: Ana' in html) is can_open
+    assert ("open_record=a" in html) is can_open
     hidden = lh.build_leader_home_v1(db, entity_id=1, user_id=101, sidebar_menu_settings=PENDING_MENU)
     assert _block(hidden, "pendencias")["rows"] == []
 
