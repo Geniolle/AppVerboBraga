@@ -1789,3 +1789,8 @@ label {
   background: #fdeaea;
   color: #c0392b;
 }
+/* Escala recusada: o perfil (função) de quem recusou fica ao lado do nome. */
+.home-row-role-v1 {
+  color: var(--text-muted);
+  font-size: 13px;
+}
