@@ -34,6 +34,8 @@ from appgenesis.services.scale_absences import list_leader_absences
 from appgenesis.services.scale_swaps import list_department_swaps
 
 ABSENCE_MENU_KEY = "ausencias"
+# Ícone do card "A minha equipa": o do processo Meus dados (chave do menu, como no menu lateral).
+TEAM_ICON_MENU_KEY = "meu_perfil"
 AHEAD_DAYS = 14
 BLOCKS_CONFIG_KEY = "leader_blocks"
 DEFAULT_TITLES = {
@@ -242,6 +244,15 @@ def _pending(
     return found
 
 
+def _menu_icon(menu_settings: Any, menu_key: str) -> dict[str, str]:
+    """Ícone do menu lateral de um processo; vazio se o menu não existir nesta entidade."""
+    item = next((i for i in menu_settings if str(i.get("key") or "").strip().lower() == menu_key), None)
+    return {
+        "icon_menu_key": menu_key if item else "",
+        "icon_key": ((item or {}).get("menu_config") or {}).get("sidebar_icon") or "",
+    }
+
+
 def _unconfirmed(
     session: Any, entity_id: int, user_id: int, team: dict[str, Any], menu_settings: Any, visible: set[str],
     history_map: dict[str, list[dict[str, Any]]], today: date, absent: set[str],
@@ -303,6 +314,8 @@ def _unconfirmed(
             swaps.append({**_record(row), "department": row["department"] if many else "", "tone": tone})
             if row["urgent"]:
                 refused.append({**_record(row), "answer": "", "label": row["title"], "tone": tone})
+    # Ícone: o processo de origem da vista (Escala de trabalho).
+    source = str((own_records_config(configs[0]) or {}).get("menu") or "")
     return {
         "total": len({name for name, _ in waiting}),
         "waiting": [
@@ -310,6 +323,7 @@ def _unconfirmed(
             for (name, department), days in waiting.items()
         ],
         "swaps": swaps,
+        **_menu_icon(menu_settings, source),
     }, refused
 
 
@@ -447,7 +461,7 @@ def build_leader_home_v1(
                 continue
             data = unconfirmed
         elif key == "equipa":
-            data = _team_block(team)
+            data = {**_team_block(team), **_menu_icon(sidebar_menu_settings, TEAM_ICON_MENU_KEY)}
         else:
             # history_map já vem filtrado pela Condição do perfil.
             records = (history_map or {}).get("agenda") or [] if "agenda" in visible else []
