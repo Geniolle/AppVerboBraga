@@ -1729,3 +1729,15 @@ label {
   width: 20px;
   height: 20px;
 }
+
+/* Card de processo: número grande à direita do título; botão no rodapé para uma só pendência. */
+.home-process-title-v1 > h2 {
+  flex: 1;
+  min-width: 0;
+}
+.home-process-title-v1 > .home-process-count-v1 {
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1;
+  margin: 0;
+}
