@@ -6,3 +6,5 @@
         <span class="home-list-more-closed-v1">Ver mais ({{ rows|length - 3 }})</span><span class="home-list-more-open-v1">Ver menos</span>
       </summary>
     </details>{% endif %}{% endmacro %}
+{# Mesmo que see_more, mas dentro do rodapé do card: fica junto ao botão "Abrir". #}
+{% macro see_more_foot(rows) %}{% if rows|length > 3 %}<div class="home-process-foot-v1">{{ see_more(rows) }}</div>{% endif %}{% endmacro %}

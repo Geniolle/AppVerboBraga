@@ -210,8 +210,8 @@ def test_lista_comprida_tem_ver_mais_logo_a_seguir(db, people, more):
         _add(db, f"r{number}", f"Pessoa {number}", "2027-01-10")
     html = " ".join(_html(_home(db)).split())
     assert ("Ver mais (3)" in html) is more and ("Ver menos" in html) is more
-    # O CSS que esconde as linhas depende de o botão vir colado à lista.
-    assert ('</ul> <details class="home-process-more-v1 home-list-more-v1">' in html) is more
+    # "Ver mais" fica no rodapé do card; o CSS esconde as linhas a partir do seletor ul + rodapé.
+    assert ('<div class="home-process-foot-v1"> <details class="home-process-more-v1 home-list-more-v1">' in html) is more
     assert html.count("Pessoa ") == people
 
 

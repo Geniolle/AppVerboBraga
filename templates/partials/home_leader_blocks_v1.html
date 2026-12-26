@@ -1,5 +1,5 @@
 {# Blocos do líder de departamento (docs/specs/home-lider-v1.md). #}
-{% from "macros/home_see_more.html" import see_more %}
+{% from "macros/home_see_more.html" import see_more, see_more_foot %}
 {% from "macros/home_row_open.html" import row_open %}
 {% from "macros/sidebar_icons.html" import sidebar_icon %}
 {# Ausências em dias de escala: a linha mostra o período; o rodapé abre a escala. Trocar lá a pessoa confirma a ausência. #}
@@ -11,14 +11,14 @@
       <li><span>{{ place.name }}<span class="home-row-dates-v1">{{ place.detail }}</span></span><span class="home-row-date-v1">ausente {{ place.period }}</span></li>
       {% endfor %}
     </ul>
-    {{ see_more(places) }}
 {% endmacro %}
-{# Rodapé: com uma linha abre o registo; com várias abre o processo com a lista. #}
-{% macro card_footer(rows) %}
+{# Rodapé: "Ver mais" à esquerda; com uma linha o botão abre o registo, com várias abre o processo com a lista. #}
+{% macro card_footer(rows, more) %}
     {% set openable = rows|selectattr("can_open")|list %}
-    {% if openable %}
-    {% set first = openable[0] %}
+    {% if openable or more|length > 3 %}
+    {% set first = openable[0] if openable else none %}
     <div class="home-process-foot-v1">
+      {{ see_more(more) }}
       {% if openable|length == 1 %}
       <a class="home-process-btn-v1" href="/users/new?menu={{ first.menu_key|urlencode }}&amp;dynamic_process_section={{ first.section_key|urlencode }}&amp;open_record={{ first.record_id|urlencode }}#dynamic-process-card">Abrir <span aria-hidden="true">→</span></a>
       {% else %}
@@ -35,7 +35,7 @@
     <div class="home-process-title-v1"><span class="home-process-icon-v1 home-process-icon-amarelo-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(leader_home.absences[0].icon_key) or sidebar_icon(leader_home.absences[0].icon_menu_key) }}</span><h2><strong>Ausências por confirmar</strong></h2><p class="home-process-count-v1">{{ leader_home.absences|length }}</p></div>
     <p class="home-process-subtitle-v1">{{ people_line(places) }}</p>
     {{ absence_list(leader_home.absences) }}
-    {{ card_footer(places) }}
+    {{ card_footer(places, places) }}
   </article>
   {% endif %}
   {% for block in leader_home.blocks %}
@@ -53,8 +53,7 @@
       <li><span>{{ row.name }}{% if row.detail %}<span class="home-row-dates-v1">{{ row.detail }}</span>{% endif %}</span>{% if row.date %}<span class="home-row-date-v1">{{ row.date }}</span>{% endif %}</li>
       {% endfor %}
     </ul>
-    {{ see_more(rows) }}
-    {{ card_footer(rows) }}
+    {{ card_footer(rows, rows) }}
   </article>
   {% endfor %}
   {% if not block.rows and not leader_home.absences %}
@@ -72,7 +71,7 @@
       <li>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}<span class="home-row-dates-v1">{{ row.dates }}</span></li>
       {% endfor %}
     </ul>
-    {{ see_more(block.waiting) }}
+    {{ see_more_foot(block.waiting) }}
     {% endif %}
     {% if not block.total %}
     <p class="home-process-empty-v1">Ninguém por confirmar.</p>
@@ -124,7 +123,7 @@
       <li>{{ person.name }}{% if person.departments %} · {{ person.departments }}{% endif %}</li>
       {% endfor %}
     </ul>
-    {{ see_more(block.missing) }}
+    {{ see_more_foot(block.missing) }}
     {% elif block.total %}
     <p class="home-process-last-v1">Todos preencheram a disponibilidade mensal.</p>
     {% else %}
