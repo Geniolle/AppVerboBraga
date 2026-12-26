@@ -100,6 +100,8 @@ export type HomeCard = {
   count: number | null;
   note: string;
   icon: string;
+  /** Cor do ícone: vermelho, amarelo ou vazio (cor normal). Só o ícone muda de cor. */
+  tone?: string;
   tag: HomeTag | null;
   open: HomeLink | null;
   /** Menus que este cartão já resume. */

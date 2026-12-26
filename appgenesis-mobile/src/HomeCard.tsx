@@ -15,11 +15,12 @@ export type RunAction = (button: api.HomeButton, choices?: Record<string, string
 
 export function HomeCard({ card, busy, onAction }: { card: api.HomeCard; busy: boolean; onAction: RunAction }) {
   const palette = usePalette();
+  const ICON_COLOR: Record<string, string> = { vermelho: palette.error, amarelo: palette.warn };
   const open = useOpen();
   return (
     <Card style={styles.card}>
       <View style={styles.top}>
-        {card.icon ? <Icon name={card.icon} color={palette.primary} /> : null}
+        {card.icon ? <Icon name={card.icon} color={ICON_COLOR[card.tone ?? ''] ?? palette.primary} /> : null}
         <Text accessibilityRole="header" size="heading" bold style={styles.fill}>{card.title}</Text>
         {card.count === null ? null : <Text size="heading" bold tone="primary">{card.count}</Text>}
       </View>
