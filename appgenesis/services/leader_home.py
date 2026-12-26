@@ -287,9 +287,12 @@ def _unconfirmed(
 
     for menu_config in configs:
         title = str(own_records_config(menu_config).get("title") or "").strip()
+        # Perfil (função) de quem está na escala: campo "role" da escala automática desse menu.
+        scale_config = (menus[own_records_config(menu_config)["menu"]].get("menu_config") or {})
+        role_key = str(((scale_config.get("auto_scale") or {}).get("scale") or {}).get("role") or "")
         for row in list_unconfirmed_records(
             session, entity_id=entity_id, menu_config=menu_config, departments=team["departments"],
-            viewer_user_id=user_id, today=today,
+            viewer_user_id=user_id, today=today, role_key=role_key,
         ):
             if row["record_id"] in absent:
                 continue

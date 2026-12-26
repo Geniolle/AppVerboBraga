@@ -224,3 +224,18 @@ def test_ecra_vazio_e_com_nomes(db):
     assert "Nada pendente da sua equipa." in html
     _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
     assert "Nada pendente da sua equipa." not in _html(_home(db))
+
+
+def test_escala_recusada_leva_o_perfil_da_escala_automatica(db):
+    _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
+    row = db.query(ProcessRecord).filter_by(record_id="c").one()
+    values = json.loads(row.values_json)
+    values["fun"] = "Professor"
+    row.values_json = json.dumps(values)
+    db.flush()
+    menus = [
+        {"key": SCALE, "menu_config": {"auto_scale": {"scale": {"role": "fun"}}}},
+        {"key": "minhas", "menu_config": {"own_records_view": LINK}},
+    ]
+    refused = _block(_home(db, menus=menus), "pendencias")["rows"][0]
+    assert refused["role"] == "Professor"
