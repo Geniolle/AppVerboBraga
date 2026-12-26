@@ -27,7 +27,27 @@
     </div>
     {% endif %}
 {% endmacro %}
+{# Card de um processo: o tom é vermelho se alguma linha estiver vermelha; senão amarelo. #}
+{% macro pending_card(label, rows) %}
+  {% set tone = "vermelho" if rows|selectattr("tone", "equalto", "vermelho")|list else "amarelo" %}
+  <article class="home-process-card-v1" data-leader-block="pendencias">
+    <div class="home-process-title-v1"><span class="home-process-icon-v1 home-process-icon-{{ tone }}-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(rows[0].icon_key) or sidebar_icon(rows[0].menu_key) }}</span><h2><strong>{{ label }}</strong></h2><p class="home-process-count-v1">{{ rows|length }}</p></div>
+    <p class="home-process-subtitle-v1">{{ people_line(rows) }}</p>
+    <ul>
+      {% for row in rows %}
+      <li><span>{{ row.name }}{% if row.detail %}<span class="home-row-dates-v1">{{ row.detail }}</span>{% endif %}</span>{% if row.date %}<span class="home-row-date-v1">{{ row.date }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {{ card_footer(rows, rows) }}
+  </article>
+{% endmacro %}
 <div class="home-process-grid-v1">
+  {# Vermelho primeiro: cards com pelo menos uma linha vermelha vêm antes de tudo. #}
+  {% set pend_rows = leader_home.blocks|selectattr("key", "equalto", "pendencias")|map(attribute="rows")|sum(start=[]) %}
+  {% set red_labels = pend_rows|selectattr("tone", "equalto", "vermelho")|map(attribute="label")|unique|list %}
+  {% for label in pend_rows|map(attribute="label")|unique if label in red_labels %}
+  {{ pending_card(label, pend_rows|selectattr("label", "equalto", label)|list) }}
+  {% endfor %}
   {% if leader_home.absences %}
   {# Sempre card próprio, com ou sem o bloco "Para resolver" ligado. #}
   {% set places = leader_home.absences|map(attribute="places")|sum(start=[]) %}
@@ -40,21 +60,8 @@
   {% endif %}
   {% for block in leader_home.blocks %}
   {% if block.key == "pendencias" %}
-  {# Um card por processo com pendências: o nome é o do processo e a contagem fica ao lado. #}
-  {% for label in block.rows|map(attribute="label")|unique %}
-  {% set rows = block.rows|selectattr("label", "equalto", label)|list %}
-  {# Vermelho se alguma linha estiver sem pessoa; senão amarelo. Só o ícone muda de cor. #}
-  {% set tone = "vermelho" if rows|selectattr("tone", "equalto", "vermelho")|list else "amarelo" %}
-  <article class="home-process-card-v1" data-leader-block="pendencias">
-    <div class="home-process-title-v1"><span class="home-process-icon-v1 home-process-icon-{{ tone }}-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(rows[0].icon_key) or sidebar_icon(rows[0].menu_key) }}</span><h2><strong>{{ label }}</strong></h2><p class="home-process-count-v1">{{ rows|length }}</p></div>
-    <p class="home-process-subtitle-v1">{{ people_line(rows) }}</p>
-    <ul>
-      {% for row in rows %}
-      <li><span>{{ row.name }}{% if row.detail %}<span class="home-row-dates-v1">{{ row.detail }}</span>{% endif %}</span>{% if row.date %}<span class="home-row-date-v1">{{ row.date }}</span>{% endif %}</li>
-      {% endfor %}
-    </ul>
-    {{ card_footer(rows, rows) }}
-  </article>
+  {% for label in block.rows|map(attribute="label")|unique if label not in red_labels %}
+  {{ pending_card(label, block.rows|selectattr("label", "equalto", label)|list) }}
   {% endfor %}
   {% if not block.rows and not leader_home.absences %}
   <article class="home-process-card-v1" data-leader-block="pendencias">
