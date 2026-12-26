@@ -7,7 +7,7 @@
     {% set places = absences|map(attribute="places")|sum(start=[]) %}
     <ul>
       {% for place in places %}
-      <li><span>{{ place.name }}<span class="home-row-dates-v1">{{ place.detail }}</span></span><span class="home-row-date-v1">ausente {{ place.period }}</span></li>
+      <li class="home-row-stack-v1"><span>{{ place.name }}</span><span class="home-row-pair-v1"><span class="home-row-date-v1">ausente {{ place.period }}</span><span class="home-row-dates-v1">{{ place.detail }}</span></span></li>
       {% endfor %}
     </ul>
 {% endmacro %}

@@ -1789,3 +1789,16 @@ label {
   background: #fdeaea;
   color: #c0392b;
 }
+/* Ausência: nome em cima; datas da ausência e da escala lado a lado. */
+.home-process-card-v1 > ul > li.home-row-stack-v1 {
+  display: block;
+}
+.home-row-pair-v1 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 2px;
+}
+.home-row-pair-v1 .home-row-dates-v1 {
+  display: inline;
+}
