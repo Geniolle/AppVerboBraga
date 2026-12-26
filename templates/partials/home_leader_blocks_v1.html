@@ -65,7 +65,7 @@
   {% else %}
   <article class="home-process-card-v1" data-leader-block="{{ block.key }}">
     {% if block.key == "presencas" %}
-    <div class="home-process-title-v1"><h2>{{ block.title }}</h2><p class="home-process-count-v1" title="{{ block.total }} {{ "colaborador" if block.total == 1 else "colaboradores" }}">{{ block.total }}</p></div>
+    <div class="home-process-title-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2>{{ block.title }}</h2><p class="home-process-count-v1" title="{{ block.total }} {{ "colaborador" if block.total == 1 else "colaboradores" }}">{{ block.total }}</p></div>
     {% if block.waiting %}
     <ul>
       {% for row in block.waiting %}
@@ -115,7 +115,7 @@
     <p class="home-process-empty-v1">Sem eventos nos próximos 14 dias.</p>
     {% endif %}
     {% elif block.key == "equipa" %}
-    <div class="home-process-title-v1"><h2>{{ block.title }}</h2><p class="home-process-count-v1" title="{{ block.total }} {{ "liderado" if block.total == 1 else "liderados" }}">{{ block.total }}</p></div>
+    <div class="home-process-title-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2>{{ block.title }}</h2><p class="home-process-count-v1" title="{{ block.total }} {{ "liderado" if block.total == 1 else "liderados" }}">{{ block.total }}</p></div>
     <p class="home-process-last-v1">{{ leader_home.departments|join(", ") }}</p>
     {% if block.missing %}
     <p class="home-process-last-v1">Sem disponibilidade mensal preenchida ({{ block.missing|length }}):</p>
