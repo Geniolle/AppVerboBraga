@@ -1,6 +1,7 @@
 {# Blocos do líder de departamento (docs/specs/home-lider-v1.md). #}
 {% from "macros/home_see_more.html" import see_more %}
 {% from "macros/home_row_open.html" import row_open %}
+{% from "macros/sidebar_icons.html" import sidebar_icon %}
 {# Ausências em dias de escala: a seta abre essa escala. Trocar lá a pessoa confirma a ausência. #}
 {% macro absence_list(absences) %}
     {% set places = absences|map(attribute="places")|sum(start=[]) %}
@@ -16,7 +17,7 @@
   {% if leader_home.absences %}
   {# Sempre card próprio, com ou sem o bloco "Para resolver" ligado. #}
   <article class="home-process-card-v1" data-leader-block="ausencias">
-    <div class="home-process-title-v1"><h2><span class="dynamic-process-badge-v1 dynamic-process-badge-amarelo-v1"><strong>Ausências por confirmar</strong></span></h2><p class="home-process-count-v1">{{ leader_home.absences|length }}</p></div>
+    <div class="home-process-title-v1"><span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(leader_home.absences[0].icon_key) or sidebar_icon(leader_home.absences[0].icon_menu_key) }}</span><h2><span class="dynamic-process-badge-v1 dynamic-process-badge-amarelo-v1"><strong>Ausências por confirmar</strong></span></h2><p class="home-process-count-v1">{{ leader_home.absences|length }}</p></div>
     {{ absence_list(leader_home.absences) }}
   </article>
   {% endif %}
@@ -26,7 +27,7 @@
   {% for label in block.rows|map(attribute="label")|unique %}
   {% set rows = block.rows|selectattr("label", "equalto", label)|list %}
   <article class="home-process-card-v1" data-leader-block="pendencias">
-    <div class="home-process-title-v1"><h2><span class="dynamic-process-badge-v1 dynamic-process-badge-{{ rows[0].tone or "cinza" }}-v1"><strong>{{ label }}</strong></span></h2><p class="home-process-count-v1">{{ rows|length }}</p></div>
+    <div class="home-process-title-v1"><span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(rows[0].icon_key) or sidebar_icon(rows[0].menu_key) }}</span><h2><span class="dynamic-process-badge-v1 dynamic-process-badge-{{ rows[0].tone or "cinza" }}-v1"><strong>{{ label }}</strong></span></h2><p class="home-process-count-v1">{{ rows|length }}</p></div>
     <ul>
       {% for row in rows %}
       <li>{{ row.name }}{% if row.detail %}<span class="home-row-dates-v1">{{ row.detail }}</span>{% elif row.date %} · {{ row.date }}{% endif %}

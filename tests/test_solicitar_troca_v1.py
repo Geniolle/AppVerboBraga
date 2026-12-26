@@ -391,6 +391,7 @@ def test_sem_pedidos_o_lider_nao_ve_a_divisao(db):
 def _render(name, **context):
     env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
     env.globals["sidebar_icon_custom_svg"] = lambda *_: ""
+    env.globals["sidebar_icon_custom_svg"] = lambda *_: ""
     return " ".join(env.get_template(name).render(
         initial_menu="home", show_system_summary=False, current_user={}, user_personal_data={}, **context
     ).split())
@@ -465,6 +466,7 @@ def test_escalas_sem_lider_so_para_quem_edita_todos_os_registos(db, monkeypatch)
 
     assert [(r["department"], r["refused"], r["waiting"]) for r in _see()[0]["rows"]] == [("Louvor", 1, 1)]
     env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    env.globals["sidebar_icon_custom_svg"] = lambda *_: ""
     env.globals["sidebar_icon_custom_svg"] = lambda *_: ""
     html = " ".join(env.get_template("partials/home_summary_card_v1.html").render(
         initial_menu="home", show_system_summary=False, pending_blocks=_see()).split())

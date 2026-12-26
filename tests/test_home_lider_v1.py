@@ -91,6 +91,7 @@ def test_equipa_conta_pessoas_e_lista_quem_nao_tem_disponibilidade(db):
 
 def test_home_mostra_blocos_do_lider_sem_sem_pendencias(db):
     env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    env.globals["sidebar_icon_custom_svg"] = lambda *_: ""
     html = env.get_template("partials/home_summary_card_v1.html").render(
         initial_menu="home", show_system_summary=False,
         leader_home=lh.build_leader_home_v1(db, entity_id=1, user_id=101),
@@ -151,6 +152,7 @@ def test_agenda_mostra_todos_os_departamentos_que_o_perfil_deixa_ver(db):
     ]
     assert len(events) == 9
     env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    env.globals["sidebar_icon_custom_svg"] = lambda *_: ""
     html = env.get_template("partials/home_leader_blocks_v1.html").render(leader_home=home)
     assert "Reunião alheia · Diaconato" in html and "Ver mais (6)" in html
     assert _block(lh.build_leader_home_v1(db, **kwargs), "a_seguir")["events"] == []
@@ -191,6 +193,7 @@ def test_pendencias_so_dos_liderados_e_abre_o_que_o_perfil_mostra(db, can_open):
     assert [(r["record_id"], r["name"], r["can_open"]) for r in rows] == [("a", "Ana", can_open)]
     assert "Dado de criança" not in str(home)
     env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    env.globals["sidebar_icon_custom_svg"] = lambda *_: ""
     html = env.get_template("partials/home_leader_blocks_v1.html").render(leader_home=home)
     assert ("open_record=a" in html) is can_open and ('aria-label="Abrir: Ana' in html) is can_open
     hidden = lh.build_leader_home_v1(db, entity_id=1, user_id=101, sidebar_menu_settings=PENDING_MENU)
