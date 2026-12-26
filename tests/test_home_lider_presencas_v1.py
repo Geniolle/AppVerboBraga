@@ -152,6 +152,9 @@ def test_para_resolver_agrupa_por_assunto():
     assert html.count("dynamic-process-badge-cinza-v1") == 2
     order = [html.index(text) for text in ("Escala", "Ana", "Caio", "Dora", "Eva", "Ver mais (1)", "Reporte", "Bruno")]
     assert order == sorted(order) and html.count("Ver mais") == 1
+    # Um card por processo: nome do processo e contagem ao lado; sem o nome "Para resolver".
+    assert html.count('data-leader-block="pendencias"') == 2 and "Para resolver" not in html
+    assert '<p class="home-process-count-v1">4</p>' in html and '<p class="home-process-count-v1">1</p>' in html
     assert "Nada pendente" not in html
 
 
