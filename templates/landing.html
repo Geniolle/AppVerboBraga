@@ -37,7 +37,6 @@
     display: none;
   }
   .vb-evento {
-    cursor: pointer;
     flex: 0 0 240px;
     scroll-snap-align: start;
     border-radius: 20px;
@@ -72,6 +71,17 @@
     font-size: 1.05rem;
     line-height: 1.3;
     color: var(--vb-ink);
+  }
+  .vb-evento-saiba-mais {
+    justify-self: start;
+    margin-top: 8px;
+    padding: 8px 16px;
+    border: 1px solid var(--vb-ink);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--vb-ink);
+    font-weight: 600;
+    cursor: pointer;
   }
   .vb-evento-dialog {
     width: min(92vw, 460px);
@@ -174,13 +184,13 @@
           corpo.appendChild(hora);
           corpo.appendChild(titulo);
           li.appendChild(corpo);
-          li.tabIndex = 0;
-          li.setAttribute('role', 'button');
-          li.setAttribute('aria-haspopup', 'dialog');
-          li.addEventListener('click', function () { abrirDetalheEvento(ev); });
-          li.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirDetalheEvento(ev); }
-          });
+          var saibaMais = document.createElement('button');
+          saibaMais.type = 'button';
+          saibaMais.className = 'vb-evento-saiba-mais';
+          saibaMais.textContent = 'Saiba mais';
+          saibaMais.setAttribute('aria-haspopup', 'dialog');
+          saibaMais.addEventListener('click', function () { abrirDetalheEvento(ev); });
+          corpo.appendChild(saibaMais);
           lista.appendChild(li);
         });
         iniciarRotacao(lista);
