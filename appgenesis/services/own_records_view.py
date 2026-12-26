@@ -166,6 +166,8 @@ def list_unconfirmed_records(
         return []
     led = {_text(name).casefold() for name in departments}
     mine, confirmed = _viewer(session, entity_id, viewer_user_id)[0], _text(config.get("confirmed"))
+    # Perfil (função) de quem está na escala: campo "role" da configuração da escala automática.
+    role_key = _text(((menu_config.get("auto_scale") or {}).get("scale") or {}).get("role"))
     found = []
     for record_id, raw in session.execute(
         select(ProcessRecord.record_id, ProcessRecord.values_json).where(
@@ -176,6 +178,7 @@ def list_unconfirmed_records(
         values = json.loads(raw or "{}")
         name, department = _text(values.get(config["person"])), _text(values.get(config["department"]))
         answer = _text(values.get(config["answer"]))
+        role = _text(values.get(role_key)) if role_key else ""
         try:
             when = date.fromisoformat(_text(values.get(config["date"]))[:10])
         except ValueError:
@@ -187,7 +190,7 @@ def list_unconfirmed_records(
             continue
         found.append({
             "name": name, "date": when, "department": department, "answer": answer, "record_id": record_id,
-            "menu_key": config["menu"],
+            "menu_key": config["menu"], "role": role,
         })
     return sorted(found, key=lambda row: (row["date"], row["name"].casefold(), row["department"]))
 
