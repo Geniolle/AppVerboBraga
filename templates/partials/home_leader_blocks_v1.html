@@ -32,7 +32,7 @@
   {# Sempre card próprio, com ou sem o bloco "Para resolver" ligado. #}
   {% set places = leader_home.absences|map(attribute="places")|sum(start=[]) %}
   <article class="home-process-card-v1" data-leader-block="ausencias">
-    <div class="home-process-title-v1"><span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(leader_home.absences[0].icon_key) or sidebar_icon(leader_home.absences[0].icon_menu_key) }}</span><h2><span class="dynamic-process-badge-v1 dynamic-process-badge-amarelo-v1"><strong>Ausências por confirmar</strong></span></h2><p class="home-process-count-v1">{{ leader_home.absences|length }}</p></div>
+    <div class="home-process-title-v1"><span class="home-process-icon-v1 home-process-icon-amarelo-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(leader_home.absences[0].icon_key) or sidebar_icon(leader_home.absences[0].icon_menu_key) }}</span><h2><strong>Ausências por confirmar</strong></h2><p class="home-process-count-v1">{{ leader_home.absences|length }}</p></div>
     <p class="home-process-subtitle-v1">{{ people_line(places) }}</p>
     {{ absence_list(leader_home.absences) }}
     {{ card_footer(places) }}
@@ -43,8 +43,10 @@
   {# Um card por processo com pendências: o nome é o do processo e a contagem fica ao lado. #}
   {% for label in block.rows|map(attribute="label")|unique %}
   {% set rows = block.rows|selectattr("label", "equalto", label)|list %}
+  {# Vermelho se alguma linha estiver sem pessoa; senão amarelo. Só o ícone muda de cor. #}
+  {% set tone = "vermelho" if rows|selectattr("tone", "equalto", "vermelho")|list else "amarelo" %}
   <article class="home-process-card-v1" data-leader-block="pendencias">
-    <div class="home-process-title-v1"><span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(rows[0].icon_key) or sidebar_icon(rows[0].menu_key) }}</span><h2><span class="dynamic-process-badge-v1 dynamic-process-badge-{{ rows[0].tone or "cinza" }}-v1"><strong>{{ label }}</strong></span></h2><p class="home-process-count-v1">{{ rows|length }}</p></div>
+    <div class="home-process-title-v1"><span class="home-process-icon-v1 home-process-icon-{{ tone }}-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(rows[0].icon_key) or sidebar_icon(rows[0].menu_key) }}</span><h2><strong>{{ label }}</strong></h2><p class="home-process-count-v1">{{ rows|length }}</p></div>
     <p class="home-process-subtitle-v1">{{ people_line(rows) }}</p>
     <ul>
       {% for row in rows %}

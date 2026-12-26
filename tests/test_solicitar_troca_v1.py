@@ -365,7 +365,9 @@ def test_lider_ve_sempre_e_decide_a_sete_dias(db, days, urgent):
     assert html.count(f"open_record={record_id}") == (2 if urgent else 1)
     # Amarelo no prazo; vermelho a partir de leader_days, nos dois cartões.
     assert html.count("dynamic-process-badge-amarelo-v1") == (0 if urgent else 1)
-    assert html.count("dynamic-process-badge-vermelho-v1") == (2 if urgent else 0)
+    # A etiqueta vermelha da troca fora do prazo passou a ser o ícone do card; o selo do pedido fica.
+    assert html.count("dynamic-process-badge-vermelho-v1") == (1 if urgent else 0)
+    assert html.count("home-process-icon-vermelho-v1") == (1 if urgent else 0)
 
 
 def test_nao_posso_e_troca_ficam_em_assuntos_separados(db):

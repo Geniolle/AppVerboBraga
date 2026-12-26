@@ -1773,3 +1773,12 @@ label {
 .home-process-btn-v1:hover {
   background: var(--fill-ghost-hover);
 }
+/* Cards do Home do líder: só o ícone muda de cor com o tom (amarelo ou vermelho). */
+.home-process-icon-amarelo-v1 {
+  background: var(--bg-warning);
+  color: var(--text-warning);
+}
+.home-process-icon-vermelho-v1 {
+  background: var(--bg-danger);
+  color: var(--text-danger);
+}
