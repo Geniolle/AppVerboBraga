@@ -951,6 +951,9 @@ body {
   line-height: 1;
 }
 .home-process-card-v1 > h2,
+.home-process-title-v1 > .home-process-icon-v1 {
+  align-self: center;
+}
 .home-process-title-v1 > h2 {
   margin: 0;
   font-size: 15px;

@@ -69,6 +69,7 @@ def _block(home, key="presencas"):
 
 def _html(home):
     env = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    env.globals["sidebar_icon_custom_svg"] = lambda *_: ""
     return env.get_template("partials/home_leader_blocks_v1.html").render(leader_home=home)
 
 
@@ -154,6 +155,8 @@ def test_para_resolver_agrupa_por_assunto():
     assert order == sorted(order) and html.count("Ver mais") == 1
     # Um card por processo: nome do processo e contagem ao lado; sem o nome "Para resolver".
     assert html.count('data-leader-block="pendencias"') == 2 and "Para resolver" not in html
+    # Cada card tem o ícone do processo, como o card de pendências do Home.
+    assert html.count('class="home-process-icon-v1"') == 2
     assert '<p class="home-process-count-v1">4</p>' in html and '<p class="home-process-count-v1">1</p>' in html
     assert "Nada pendente" not in html
 

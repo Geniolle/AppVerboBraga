@@ -227,6 +227,7 @@ def _pending(
             created = _date(record.get("created_at"))
             found.append({
                 "menu_key": menu_key,
+                "icon_key": (item.get("menu_config") or {}).get("sidebar_icon") or "",
                 "label": rule["title"] or str(item.get("label") or menu_key),
                 "name": names[record["created_by_user_id"]],
                 "date": f"{created:%d/%m}" if created else "",

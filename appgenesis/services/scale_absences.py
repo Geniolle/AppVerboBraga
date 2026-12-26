@@ -295,7 +295,7 @@ def list_leader_absences(
             if places:
                 result.append({
                     "name": absence.name, "period": absence.period, "menu_key": link.scale_menu,
-                    "record_id": absence.record_id, "icon_key": link.icon_key, "places": places,
+                    "record_id": absence.record_id, "icon_key": link.icon_key, "icon_menu_key": link.menu, "places": places,
                 })
     return result
 
