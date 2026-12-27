@@ -197,7 +197,7 @@ def test_home_do_lider_tem_o_cartao_e_nao_repete_a_escala(db):
     html = base._render("partials/home_leader_blocks_v1.html", leader_home=home)
     assert "Ausências por confirmar" in html and f"open_record={record_id}#" in html
     # Só a seta para a escala desse dia: nada se troca no card.
-    assert f'<span class="home-row-funcao-v1">Professor</span><span class="home-row-data-v1">ausente' in html and "Férias" not in html
+    assert f'<span class="home-row-funcao-v1">Professor</span><span class="home-row-data-v1">' in html and "Férias" not in html
     assert "<select" not in html and "<form" not in html
     bell = absences.leader_absence_blocks(home["absences"])
     assert bell[0]["rows"][0]["cells"][0] == "Ana Exemplo" and lh.dedupe_pending_blocks_v1(bell, home) == []
@@ -276,7 +276,7 @@ def test_sem_ver_a_escala_nao_ha_seta(db):
     _add(db, ANA, 7)
     _post(db, ANA, 5, 9)
     html = base._render("partials/home_leader_blocks_v1.html", leader_home=base._leader(db))
-    assert "Ana Exemplo" in html and "ausente" in html and "open_record" not in html
+    assert "Ana Exemplo" in html and 'class="home-row-data-v1">' in html and "ausente" not in html and "open_record" not in html
 
 
 def test_ver_mais_fica_no_rodape_do_card(db):
