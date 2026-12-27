@@ -97,22 +97,29 @@ def refresh_average_cost(session: Session, product: BookstoreProduct) -> None:
     """Custo medio refeito a partir dos movimentos, pela ordem em que foram registados.
 
     So as compras o mudam. As anuladas nao contam, mesmo que entretanto tenham saido livros.
-    Um livro contado sem compras vale o custo indicado na contagem.
+    Um livro contado sem compras vale o custo indicado na contagem. Enquanto uma compra que veio a ser anulada
+    esteve ativa, as contagens copiaram o custo dela: esse custo tambem nao conta.
     """
     movements = session.execute(
-        select(BookstoreStockMovement.kind, BookstoreStockMovement.quantity, BookstoreStockMovement.unit_cost)
+        select(
+            BookstoreStockMovement.kind, BookstoreStockMovement.quantity, BookstoreStockMovement.unit_cost,
+            BookstorePurchase.voided_at,
+        )
         .outerjoin(BookstorePurchaseLine, BookstorePurchaseLine.id == BookstoreStockMovement.purchase_line_id)
         .outerjoin(BookstorePurchase, BookstorePurchase.id == BookstorePurchaseLine.purchase_id)
-        .where(BookstoreStockMovement.product_id == product.id, BookstorePurchase.voided_at.is_(None))
+        .where(BookstoreStockMovement.product_id == product.id)
         .order_by(BookstoreStockMovement.id)
     ).all()
-    stock, average = 0, Decimal(0)
-    for kind, quantity, unit_cost in movements:
+    stock, average, voided_open = 0, Decimal(0), 0
+    for kind, quantity, unit_cost, voided_at in movements:
+        if voided_at is not None:
+            voided_open += 1 if kind == "purchase" else -1
+            continue
         if kind == "purchase":
             # Sem livros na estante, ou sem custo conhecido, vale o custo desta compra.
             known = stock > 0 and average > 0
             average = round_cost((stock * average + quantity * unit_cost) / (stock + quantity)) if known else unit_cost
-        elif quantity > 0 and not average:
+        elif quantity > 0 and not average and not voided_open:
             average = unit_cost
         stock += quantity
     product.average_cost = average
@@ -143,14 +150,20 @@ def register_count(
         raise CatalogError("Escreva a quantidade contada de pelo menos um livro.")
     if len({count.product_number for count in filled}) != len(filled):
         raise CatalogError("O mesmo livro aparece duas vezes na contagem.")
-    why = parse_reason(reason)
     products = lock_products(session, entity_id, [count.product_number for count in filled])
+    # Antes de qualquer outro erro: a pagina volta com o stock novo e estes livros tem de ser contados outra vez.
+    moved = [
+        f"{product.title} (agora {product.stock_quantity})"
+        for count in filled
+        if count.seen.strip() != str((product := products[count.product_number]).stock_quantity)
+    ]
+    if moved:
+        raise CatalogError(f"O stock mudou entretanto. Conte outra vez: {', '.join(moved)}.")
+    why = parse_reason(reason)
     changed = 0
     for count in filled:
         product = products[count.product_number]
         counted = parse_quantity(count.counted, minimum=0)
-        if count.seen.strip() != str(product.stock_quantity):
-            raise CatalogError(f"O stock de {product.title} mudou para {product.stock_quantity}. Conte-o outra vez.")
         difference = counted - product.stock_quantity
         if not difference:
             continue

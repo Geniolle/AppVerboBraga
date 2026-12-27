@@ -74,18 +74,21 @@
   });
 
   //###################################################################################
-  // (2) CONTAGEM: ENTER PASSA AO LIVRO SEGUINTE, EM VEZ DE GUARDAR A MEIO
+  // (2) ENTER PASSA AO CAMPO SEGUINTE, EM VEZ DE GUARDAR A MEIO
   //###################################################################################
 
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || !event.target.closest("[data-count-form] td")) {
+    if (event.key !== "Enter" || !event.target.matches("[data-count-form] td input, [data-purchase-form] input")) {
       return;
     }
     event.preventDefault();
-    const inputs = Array.from(document.querySelectorAll("[data-count-form] td input:not([type=hidden])"))
-      .filter((input) => input.offsetParent !== null);
-    const next = inputs[inputs.indexOf(event.target) + 1];
-    (next || document.getElementById("contar-motivo")).focus();
+    // No fim da compra, Enter chega a "Juntar livro"; no fim da contagem, ao motivo.
+    const fields = Array.from(event.target.form.elements).filter((field) =>
+      field.matches("input:not([type=hidden]), select, textarea, [data-line-add]") && field.offsetParent !== null);
+    const next = fields[fields.indexOf(event.target) + 1];
+    if (next) {
+      next.focus();
+    }
   });
 
   //###################################################################################

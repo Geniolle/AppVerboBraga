@@ -137,7 +137,13 @@ def _purchases_context(
 
 
 def _count_context(products: list[Any], typed: dict[str, Any] | None) -> dict[str, Any]:
-    counted = (typed or {}).get("counts", {})
+    # Uma contagem feita sobre outro stock ja nao serve: o campo volta vazio.
+    stock = {row.number: str(row.stock_quantity) for row in products}
+    counted = {
+        count.product_number: (count.counted, count.unit_cost)
+        for count in (typed or {}).get("counts", [])
+        if count.seen.strip() == stock.get(count.product_number)
+    }
     return {
         "count_rows": [
             {
@@ -321,10 +327,7 @@ def stock_save(
             run = lambda: purchase_service.void_purchase(session, entity_id, number, motivo, actor)  # noqa: E731
         elif operacao == "contar":
             counts = [CountInput(record_key(row[0]), *row[1:]) for row in zip(*columns)]
-            typed = {
-                "motivo": motivo,
-                "counts": {count.product_number: (count.counted, count.unit_cost) for count in counts},
-            }
+            typed = {"motivo": motivo, "counts": counts}
             run = lambda: service.register_count(session, entity_id, counts, motivo, actor)  # noqa: E731
         else:
             book, quantity = (livro[0], quantidade[0]) if livro else ("", "")

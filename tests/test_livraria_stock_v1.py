@@ -123,6 +123,25 @@ def test_o_mesmo_livro_em_duas_linhas(admin, factory):
     assert _stock(factory) == (0, Decimal("0"))
 
 
+def test_o_custo_de_uma_compra_anulada_nao_sobrevive_na_contagem(admin, factory):
+    _saved(_buy(admin, ("1", "10", "100", "")))
+    _saved(_count(admin, ("1", "10", "11", "")))
+    _saved(_post(admin, "anular", "1", motivo="Preço errado"))
+    assert _stock(factory) == (1, Decimal("0"))
+    # Sem custo conhecido, a contagem volta a pedi-lo.
+    _refused(_count(admin, ("1", "1", "2", "")), "custo de Livro A")
+    _saved(_count(admin, ("1", "1", "2", "8")))
+    assert _stock(factory) == (2, Decimal("8"))
+
+
+def test_a_compra_certa_nao_se_mistura_com_o_custo_da_anulada(admin, factory):
+    _saved(_buy(admin, ("1", "10", "100", "")))
+    _saved(_count(admin, ("1", "10", "11", "")))
+    _saved(_post(admin, "anular", "1", motivo="Preço errado"))
+    _saved(_buy(admin, ("1", "10", "10", "")))
+    assert _stock(factory) == (11, Decimal("10"))
+
+
 # ###################################################################################
 # (2) CORRIGIR UMA COMPRA
 # ###################################################################################
@@ -211,11 +230,16 @@ def test_contagem_pede_custo_a_quem_nao_tem_e_recusa_stock_que_mudou(admin, fact
     assert 'value="8"' in response.text and _stock(factory, 2)[0] == 0
     _saved(_count(admin, ("1", "0", "5", "3,50")), "1+livro+acertado.")
     assert _stock(factory) == (5, Decimal("3.5"))
-    _refused(_count(admin, ("1", "0", "6", "")), "mudou para 5")
+    _refused(_count(admin, ("1", "0", "6", "")), "Livro A (agora 5)")
+    # Todos os que mudaram, antes de qualquer outro erro, e o campo deles volta vazio.
+    _saved(_buy(admin, ("2", "1", "7", "")))
+    response = _count(admin, ("1", "0", "61", ""), ("2", "0", "62", ""), reason="")
+    _refused(response, "Livro A (agora 5), Livro B (agora 1)")
+    assert 'value="61"' not in response.text and 'value="62"' not in response.text
     _refused(_count(admin, ("1", "5", "", "")), "pelo menos um livro")
     _refused(_count(admin, ("1", "5", "6", ""), reason=""), "motivo")
     _saved(_count(admin, ("1", "5", "5", "")), "certo")
-    assert len(_kinds(factory)) == 1
+    assert len(_kinds(factory)) == 2
 
 
 def test_contagem_de_uma_estante_grande(admin, factory):
