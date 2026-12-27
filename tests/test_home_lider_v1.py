@@ -201,7 +201,7 @@ def test_pendencias_so_dos_liderados_e_abre_o_que_o_perfil_mostra(db, can_open):
 
 
 def test_blocos_ligar_titulo_e_ordem(db):
-    assert [b["key"] for b in lh.normalize_leader_blocks_v1(None)] == ["pendencias", "presencas", "trocas", "a_seguir", "equipa", "reunioes"]
+    assert [b["key"] for b in lh.normalize_leader_blocks_v1(None)] == ["pendencias", "presencas", "trocas", "a_seguir", "reunioes", "equipa"]
     db.add(SidebarMenuSetting(entity_id=1, menu_key="home", menu_label="Home", menu_config='{"outra": 1}'))
     db.flush()
     ok, error = lh.update_leader_blocks_v1(db, [

@@ -36,11 +36,13 @@ from appgenesis.services.scale_swaps import list_department_swaps
 ABSENCE_MENU_KEY = "ausencias"
 # Ícone do card "A minha equipa": o do processo Meus dados (chave do menu, como no menu lateral).
 TEAM_ICON_MENU_KEY = "meu_perfil"
+# Ícone do card "Assiduidade equipa 14+": o do menu Frequência dos cultos.
+ASSIDUIDADE_ICON_MENU_KEY = "frequencia_dos_cultos"
 AHEAD_DAYS = 14
 BLOCKS_CONFIG_KEY = "leader_blocks"
 DEFAULT_TITLES = {
     "pendencias": "Para resolver", "presencas": "Escalas por confirmar", "trocas": "Solicitações de troca",
-    "a_seguir": "A seguir (14 dias)", "equipa": "A minha equipa", "reunioes": "Reuniões 14+",
+    "a_seguir": "Assiduidade equipa 14+", "reunioes": "Reuniões 14+", "equipa": "A minha equipa",
 }
 
 
@@ -493,6 +495,7 @@ def build_leader_home_v1(
             data = {
                 "absences": _absences(session, entity_id, team, sidebar_menu_settings, today),
                 "events": _events(records, today),
+                **_menu_icon(sidebar_menu_settings, ASSIDUIDADE_ICON_MENU_KEY),
             }
         blocks.append({"key": key, "title": block["title"], **data})
     if not blocks and not refused and not absences:
