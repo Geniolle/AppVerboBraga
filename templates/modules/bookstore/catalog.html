@@ -1,0 +1,193 @@
+{% extends "modules/module_shell.html" %}
+
+{% block module_head %}
+  <link rel="stylesheet" href="/static/css/modules/bookstore/catalog.css?v={{ asset_version }}">
+{% endblock %}
+
+{% block module_actions %}
+  {% if pos_route %}<a class="bookstore-open-pos" href="{{ pos_route }}">Abrir ponto de venda</a>{% endif %}
+{% endblock %}
+
+{% block module_tabs %}
+  <nav id="submenu-items" class="menu-tabs" aria-label="Abas do catálogo">
+    {% for key, label in tabs %}
+    <a href="{{ route }}?tab={{ key }}" class="submenu-item{% if key == tab %} active{% endif %}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endblock %}
+
+{# ################################################################################### #}
+{# (1) FORMULARIO #}
+{# ################################################################################### #}
+{% macro field(name, label, values, id, required=false, maxlength=0, inputmode="") %}
+  <div class="field admin-subprocess-field-v1 bookstore-field-{{ name|replace('_', '-') }}">
+    <label for="{{ id }}-{{ name }}">{{ label }}{% if required %} *{% endif %}</label>
+    <input id="{{ id }}-{{ name }}" name="{{ name }}" type="text" value="{{ values.get(name, '') }}" autocomplete="off"
+      {% if required %}required{% endif %}{% if maxlength %} maxlength="{{ maxlength }}"{% endif %}{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}>
+  </div>
+{% endmacro %}
+
+{% macro form(values, id, key, cover, readonly) %}
+  <form method="post" enctype="multipart/form-data" class="admin-subprocess-form-v1"
+    action="{{ route }}?tab={{ tab }}{% if key is not none %}&amp;editar={{ key }}{% endif %}">
+    {% if error and (key is not none or editing is none) %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+    <fieldset class="bookstore-form-grid{% if not books %} bookstore-form-grid-list{% endif %}"{% if readonly %} disabled{% endif %}>
+      {% if books %}
+        {{ field("titulo", "Título", values, id, true, 255) }}
+      {% else %}
+        {{ field("nome", "Nome", values, id, true, 160) }}
+      {% endif %}
+      <div class="field admin-subprocess-field-v1 bookstore-field-estado">
+        <label for="{{ id }}-estado">Estado</label>
+        <select id="{{ id }}-estado" name="estado">
+          <option value="ativo">Ativo</option>
+          <option value="inativo"{% if values.get("estado") == "inativo" %} selected{% endif %}>Inativo</option>
+        </select>
+      </div>
+      {% if books %}
+        {% for choice in choices %}
+        <div class="field admin-subprocess-field-v1 bookstore-field-choice">
+          <label for="{{ id }}-{{ choice.field }}">{{ choice.label }}</label>
+          <select id="{{ id }}-{{ choice.field }}" name="{{ choice.field }}">
+            <option value="">Selecione</option>
+            {% for item in choice["items"] %}
+            <option value="{{ item.id }}"{% if values.get(choice.field) == item.id|string %} selected{% endif %}>{{ item.name }}{% if not item.is_active %} (inativo){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+        {{ field("isbn", "ISBN", values, id, false, 20) }}
+        {{ field("codigo_barras", "Código de barras", values, id, false, 64) }}
+        {{ field("preco", "Preço (€)", values, id, true, 12, "decimal") }}
+        {{ field("stock_minimo", "Stock mínimo", values, id, false, 6, "numeric") }}
+        <div class="field admin-subprocess-field-v1 bookstore-field-capa" data-cover-field>
+          <label for="{{ id }}-capa">Capa</label>
+          <div class="bookstore-cover-row">
+            <img class="bookstore-cover-preview" data-cover-preview alt="Capa atual"{% if cover %} src="{{ cover }}"{% else %} hidden{% endif %}>
+            <div>
+              {% if not readonly %}
+              <input id="{{ id }}-capa" name="capa" type="file" accept="image/png,image/jpeg,image/webp" data-cover-input data-max-mb="{{ cover_max_mb }}">
+              <p class="bookstore-hint">PNG, JPG ou WEBP, até {{ cover_max_mb }} MB.</p>
+              {% endif %}
+              {% if cover and not readonly %}
+              <label class="bookstore-check"><input type="checkbox" name="retirar_capa" value="1"> Retirar a capa</label>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </fieldset>
+    <div class="form-action-row admin-subprocess-actions-v1">
+      {% if not readonly %}<button type="submit" class="action-btn">Guardar</button>{% endif %}
+      <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">{{ "Fechar" if readonly else "Cancelar" }}</button>
+    </div>
+  </form>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (2) LISTA #}
+{# ################################################################################### #}
+{% macro table_card(rows, active) %}
+  {% set state = "ativ" if active else "inativ" %}
+  {% set id = "livraria-" ~ tab ~ ("-ativos" if active else "-inativos") %}
+  <section id="{{ id }}" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1"
+    {% if active and can_create %}data-admin-subprocess-inline-create-enabled="1"{% endif %}>
+    <h2>{{ plural }} {{ state }}{{ "as" if feminine else "os" }}</h2>
+    {% if active and can_create %}
+    <button type="button" class="admin-subprocess-inline-create-btn-v1" data-admin-subprocess-inline-create="livraria-criar" title="Criar {{ singular }}">
+      <span class="admin-subprocess-inline-create-icon-v1" aria-hidden="true">+</span><span>Criar {{ singular }}</span>
+    </button>
+    {% endif %}
+    {% if rows %}
+    <div class="admin-subprocess-table-wrap-v1">
+      <table id="{{ id }}-table" class="admin-subprocess-table-v1 bookstore-table{% if books %} bookstore-table-books{% endif %}"
+        data-admin-responsive-table="1" data-admin-inline-edit-param="editar" data-admin-inline-tab="livraria-editar">
+        <thead>
+          <tr>
+            {% if books %}
+            <th class="bookstore-col-cover" data-admin-column-key="cover" data-admin-responsive-priority="2">Capa</th>
+            <th class="admin-col-main-v1" data-admin-column-key="title" data-admin-always-visible="1">Título</th>
+            <th class="admin-col-text-v1" data-admin-column-key="author" data-admin-responsive-priority="4">Autor</th>
+            <th class="bookstore-col-number" data-admin-column-key="price" data-admin-responsive-priority="3">Preço</th>
+            <th class="bookstore-col-number" data-admin-column-key="cost" data-admin-responsive-priority="7">Custo médio</th>
+            <th class="bookstore-col-number" data-admin-column-key="stock" data-admin-responsive-priority="5">Stock</th>
+            <th class="bookstore-col-availability" data-admin-column-key="availability" data-admin-responsive-priority="6">Disponibilidade</th>
+            {% else %}
+            <th class="admin-col-main-v1" data-admin-column-key="title" data-admin-always-visible="1">Nome</th>
+            {% endif %}
+            <th class="admin-col-status-v1" data-admin-column-key="status" data-admin-always-visible="1">Estado</th>
+            <th class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          {% set href = route ~ "?tab=" ~ tab ~ "&editar=" ~ row.key %}
+          <tr class="admin-subprocess-row-clickable-v1" data-row-edit-href="{{ href }}" data-record-key="{{ row.key }}">
+            {% if books %}
+            <td class="bookstore-col-cover" data-admin-column-key="cover">
+              {% if row.cover %}<img class="bookstore-cover" src="{{ row.cover }}" alt="" loading="lazy">
+              {% else %}<span class="bookstore-cover bookstore-cover-none bookstore-cover-{{ row.key % 6 }}" aria-hidden="true" data-initial="{{ row.label[:1]|upper }}"></span>{% endif %}
+            </td>
+            <td class="admin-col-main-v1" data-admin-column-key="title">{{ row.label }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="author">{{ row.author }}</td>
+            <td class="bookstore-col-number" data-admin-column-key="price">{{ row.price }}</td>
+            <td class="bookstore-col-number" data-admin-column-key="cost">{{ row.average_cost }}</td>
+            <td class="bookstore-col-number" data-admin-column-key="stock">{{ row.stock }}</td>
+            <td class="bookstore-col-availability" data-admin-column-key="availability"><span class="bookstore-availability bookstore-availability-{{ row.availability }}">{{ row.availability_label }}</span></td>
+            {% else %}
+            <td class="admin-col-main-v1" data-admin-column-key="title">{{ row.label }}</td>
+            {% endif %}
+            <td class="admin-col-status-v1" data-admin-column-key="status"><span class="entity-status entity-status-{{ 'active' if active else 'inactive' }}">{{ "Ativo" if active else "Inativo" }}</span></td>
+            <td class="admin-col-actions-v1" data-admin-column-key="actions">
+              <div class="table-actions">
+                <a class="table-icon-btn" href="{{ href }}" title="{{ 'Editar' if can_edit else 'Exibir' }}" aria-label="{{ 'Editar' if can_edit else 'Exibir' }} {{ row.label }}">{{ "Editar" if can_edit else "Exibir" }}</a>
+                {% if not active and can_delete %}
+                <form method="post" action="{{ href }}" data-appgenesis-confirm="1" data-appgenesis-confirm-title="Eliminar"
+                  data-appgenesis-confirm-message="Eliminar «{{ row.label }}»? Não é possível recuperar."
+                  data-appgenesis-confirm-action-label="Eliminar" data-appgenesis-confirm-danger="1">
+                  <input type="hidden" name="operacao" value="eliminar">
+                  <button type="submit" title="Eliminar">Eliminar</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="{{ id }}-limiter" class="table-limiter"></div>
+    {% else %}
+    <p class="empty">Sem {{ plural|lower }} {{ state }}{{ "as" if feminine else "os" }}.</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (3) PAGINA #}
+{# ################################################################################### #}
+{% block module_content %}
+  {% if can_create %}
+  <section class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1 appgenesis-process-action-card-v1"
+    data-admin-subprocess="livraria-criar" data-admin-subprocess-role="form" data-admin-subprocess-inline-create-enabled="1">
+    <div class="appgenesis-process-action-toolbar-v1">
+      <details class="entity-create-collapse admin-subprocess-create-collapse-v1 appgenesis-process-action-details-v1"{% if create_values %} open{% endif %}>
+        <summary class="appgenesis-process-action-toggle-v1"><span>Criar {{ singular }}</span></summary>
+        <div class="entity-create-body appgenesis-process-action-panel-v1">{{ form(create_values, "criar", none, "", false) }}</div>
+      </details>
+    </div>
+  </section>
+  {% endif %}
+  {% if editing is not none %}
+  <section id="livraria-editar" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1"
+    data-admin-subprocess="livraria-editar" data-admin-inline-edit-form="1">
+    {{ form(edit_values, "editar", editing, cover, not can_edit) }}
+  </section>
+  {% endif %}
+  {{ table_card(active_rows, true) }}
+  {{ table_card(inactive_rows, false) }}
+{% endblock %}
+
+{% block module_scripts %}
+  <script src="/static/js/modules/bookstore/catalog_v1.js?v={{ asset_version }}"></script>
+{% endblock %}

@@ -52,6 +52,7 @@ services:
     volumes:
       - entities_stg:/app/static/entities
       - profile_photos_stg:/app/static/profile_photos
+      - bookstore_stg:/app/static/bookstore
       - agenda_stg:/app/static/agenda
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
@@ -65,6 +66,7 @@ volumes:
   pg_data_stg:
   entities_stg:
   profile_photos_stg:
+  bookstore_stg:
   agenda_stg:
 networks:
   stg_network:

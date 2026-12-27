@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Save the Umami database and the three application file volumes on the Genesys host.
+# Save the Umami database and the application file volumes on the Genesys host.
 set -euo pipefail
 umask 077
 
 backup_dir=${AUX_BACKUP_DIR:-/home/ubuntu/backups/auxiliary}
 oci_bin=${OCI_BIN:-/home/ubuntu/.oci-cli-venv/bin/oci}
 oci_bucket=${OCI_AUX_BUCKET:-}
-volumes=(app_entities_prod app_profile_photos_prod app_agenda_prod)
+volumes=(app_entities_prod app_profile_photos_prod app_agenda_prod app_bookstore_prod)
 umami_db=appverbobraga-umami-db-prod
 
 install -d -m 700 -- "$backup_dir"

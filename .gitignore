@@ -25,6 +25,7 @@ app.db
 
 # Uploads / ficheiros gerados pelo utilizador
 static/entities/
+static/bookstore/
 
 # Logs
 *.log

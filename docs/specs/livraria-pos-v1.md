@@ -1,6 +1,6 @@
 # Livraria e ponto de venda (v1)
 
-**Estado:** desenho e plano aprovados em 2026-12-27. Etapa 1 (base) implementada: módulo, menus, acesso e tabelas. Os ecrãs abrem, mas ainda não vendem nem guardam nada.
+**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base) e 2 (catálogo) implementadas. Ponto de venda, Compras e stock, Caixa e Relatórios abrem, mas ainda não têm funções.
 
 Módulo **Livraria**: ponto de venda tátil (POS), catálogo, compras, stock, caixa e relatórios da Verbo Shop. Substitui a folha de cálculo AppVerboShop.
 
@@ -75,10 +75,12 @@ Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
 
 ## 5. Código
 
-- Tabelas em `appgenesis/models/bookstore.py`, repositórios e casos de uso em `appgenesis/modules/bookstore/` (a partir da etapa 2) e rotas em `appgenesis/routes/bookstore/`.
+- Tabelas em `appgenesis/models/bookstore.py`, casos de uso em `appgenesis/modules/bookstore/` (sem commit, para se poderem juntar numa transação) e rotas em `appgenesis/routes/bookstore/`. O acesso de todos os ecrãs passa por `open_menu` (`access.py`).
 - O POS é uma página própria (`templates/modules/bookstore/pos.html`), com CSS e JavaScript próprios, para abrir depressa e não carregar o painel. É a única área com visual próprio.
-- Catálogo, compras, caixa e relatórios usam os componentes de lista existentes, incluindo o rodapé Mais / Menos.
-- Capas num volume novo (`app_bookstore_prod`), recortadas e reduzidas ao carregar. Sem capa, o livro mostra o título sobre um fundo de cor. O volume entra no backup.
+- Catálogo, compras, caixa e relatórios usam os componentes de lista existentes, incluindo o rodapé Mais / Menos, dentro de `templates/modules/module_shell.html`: a barra lateral do Gênesis sem carregar o painel.
+- Capas num volume novo (`app_bookstore_prod`), que entra no backup. Ao carregar, a imagem é endireitada, reduzida para caber em 600×900 e gravada em WEBP, sem os dados da fotografia. O corte para o formato de capa é só no ecrã, para não perder parte de um artigo quadrado. Sem capa, aparece a inicial do título sobre um fundo de cor.
+- No Catálogo, **Exibir** vê, **Criar**, **Editar** e **Eliminar** abrem cada operação, e o servidor valida-as. Só se elimina um registo inativo e sem histórico.
+- Um código (ISBN ou código de barras) aponta para um só livro da entidade, porque o leitor não distingue um do outro. O stock e o custo médio só se leem no Catálogo.
 - Um menu pode abrir a rota de um módulo: a ligação entre menu, módulo e rota está em `appgenesis/modules/menus.py`. O nome, o ícone, a ordem e a secção continuam em Definições > Menu.
 - O menu lateral e a rota usam a mesma regra (`resolve_visible_menu_keys_v1`): o que não aparece no menu responde 403. Vale também para quem tem a função com todos os menus, se a entidade não tiver o módulo.
 - `scripts/modules/setup_bookstore.py` cria o módulo, a secção e os menus; com `--activate <Nº>` ativa-o numa entidade. O acesso das pessoas dá-se nos perfis de autorização.
