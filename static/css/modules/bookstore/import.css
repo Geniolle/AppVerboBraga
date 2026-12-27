@@ -39,6 +39,8 @@
 
 @media (max-width: 720px) {
   .bookstore-table.bookstore-import-notes { min-width: 0; }
+  .bookstore-table.bookstore-import-notes th,
+  .bookstore-table.bookstore-import-notes td { padding-inline: 6px; }
   .bookstore-import-notes .bookstore-col-place { width: 36%; }
   .bookstore-import-notes .bookstore-col-item { width: 24%; }
   .bookstore-table.bookstore-import-notes .bookstore-col-message { width: 40%; }

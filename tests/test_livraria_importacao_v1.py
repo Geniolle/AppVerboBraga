@@ -297,6 +297,40 @@ def test_preco_da_compra_mais_recente_e_so_depois_da_venda(admin, factory):
     assert _notes(final, "creditos") == [("V3", "4", "05/10/2025", "4,00", "Sim")]
 
 
+def test_uma_compra_por_corrigir_nao_decide_o_preco(admin, factory):
+    future = (today() + timedelta(days=400)).strftime("%d/%m/%Y")
+    _import(admin, _sheet(
+        [_title("Livro A", ISBN_A), _title("Livro B", ISBN_B), _title("Livro C")],
+        [
+            _purchase("1", "Livro A", ISBN_A, price="8,00€"),
+            _purchase("2", "Livro A", ISBN_A, price="80,00€", day=future),
+            _purchase("3", "Livro A", ISBN_A, price="70,00€", day="01/12/2025", status="PENDENTE"),
+            _purchase("4", "Livro B", ISBN_B, price="60,00€", status="PENDENTE"),
+            _purchase("5", "Livro C", price="6,00€", status="PENDENTE"),
+        ],
+        [_sale("V1", "Livro B", "5,00", ISBN_B), _sale("V2", "Livro B", "50,00", ISBN_B, day=future)],
+    ))
+    assert {title: (book.price, book.is_active) for title, book in _books(factory).items()} == {
+        "Livro A": (Decimal("8"), True), "Livro B": (Decimal("5"), True), "Livro C": (Decimal("6"), True)}
+
+
+def test_avisa_se_uma_linha_ja_importada_mudou_na_folha(admin, factory):
+    titles = [_title("Livro A", ISBN_A), _title("Livro B", ISBN_B)]
+    _import(admin, _sheet(titles, [_purchase("1", "Livro A", ISBN_A), _purchase("2", "Livro B", ISBN_B)]))
+    page = _send(admin, _sheet(titles, [
+        _purchase("1", "Livro A", ISBN_A, quantity="9"), _purchase("2", "Livro A", ISBN_A)]))
+    notes = _notes(page.text, "avisos")
+    assert [note[1] for note in notes] == ["2", "3"] and all("já entrou na compra 1" in note[3] for note in notes)
+    assert {title: book.stock_quantity for title, book in _books(factory).items()} == {"Livro A": 2, "Livro B": 2}
+
+
+def test_o_que_a_gravacao_recusa_fica_na_linha_e_nao_para_tudo(admin, factory):
+    final = _import(admin, _sheet([_title("Livro A", ISBN_A)], [
+        _purchase("1", "Livro A", ISBN_A), _purchase("2", "Livro A", ISBN_A, publisher="E" * 200),
+        _purchase("3", "Livro A", ISBN_A, price="1234567890", day="01/01/2025")]))
+    assert [note[1] for note in _notes(final)] == ["3", "4"] and _books(factory)["Livro A"].stock_quantity == 2
+
+
 def test_nenhum_contacto_aparece_no_relatorio(admin):
     page = _send(admin, _sheet([_title("Livro A")], [], [_sale("V1", "Livro A", "3,00", payment="CREDITO")])).text
     assert "Pessoa Secreta" not in page and "secreto.invalid" not in page and "V1" in page

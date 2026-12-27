@@ -19,8 +19,8 @@ from sqlalchemy.orm import Session
 
 from appgenesis.models import BookstoreList, BookstoreProduct, BookstorePurchase, BookstorePurchaseLine
 from appgenesis.modules.bookstore.catalog import (
-    CatalogError, ProductInput, list_items, list_products, lock_entity, normalize_isbn, save_item, save_product,
-    sort_key,
+    CatalogError, ProductInput, clean_text, list_items, list_products, lock_entity, normalize_isbn, parse_price,
+    save_item, save_product, sort_key,
 )
 from appgenesis.modules.bookstore.purchases import (
     MAX_LINES, HeaderInput, LineInput, parse_discount, register_purchase, today,
@@ -38,6 +38,8 @@ SHEETS = {
 SALE_BLOCKS = range(1, 6)
 DONE_STATUS = "concluido"
 MAX_KEY = 40
+# De onde vem o preco, do menos para o mais certo.
+FROM_BLOCKED_PURCHASE, FROM_SALE, FROM_PURCHASE = range(3)
 IMPORT_NOTE = "Importada da folha AppVerboShop."
 
 
@@ -63,14 +65,14 @@ class Book:
     row: SheetRow
     cover: str = ""
     price: Decimal | None = None
-    price_from: tuple[bool, date, int] | None = None
+    price_from: tuple[int, date, int] | None = None
     blocked: bool = False
     is_new: bool = False
     product: BookstoreProduct | None = None
 
-    def offer_price(self, price: Decimal, from_purchase: bool, day: date, row: int) -> None:
-        """Vale a compra mais recente. As vendas so contam quando nao ha compra."""
-        origin = (from_purchase, day, row)
+    def offer_price(self, price: Decimal, source: int, day: date | None, row: int) -> None:
+        """Vale a compra certa mais recente; sem ela, a ultima venda; sem venda, uma compra por corrigir."""
+        origin = (source, day or date.min, row)
         if self.price_from is None or origin > self.price_from:
             self.price, self.price_from = price, origin
 
@@ -94,6 +96,11 @@ class Report:
 
     def warn(self, row: SheetRow, item: str, message: str) -> None:
         self.warnings.append(Note(row.sheet, row.number, item, message))
+
+
+def _past(day: date | None) -> date | None:
+    """Uma data que nao pode ser verdade nao decide nada."""
+    return day if day and 2000 <= day.year and day <= today() else None
 
 
 def title_key(value: str) -> str:
@@ -186,6 +193,15 @@ class _Shelf:
 # (2) COMPRAS E VENDAS DA FOLHA
 # ###################################################################################
 @dataclass(frozen=True)
+class _KnownLine:
+    """Uma linha de compra que ja veio da folha."""
+
+    purchase_number: int
+    product_id: int
+    quantity: int
+
+
+@dataclass(frozen=True)
 class _Line:
     row: SheetRow
     book: Book
@@ -204,7 +220,7 @@ def _purchase_line(row: SheetRow, book: Book, day: date | None, cover_price: Dec
         raise CatalogError(f"A compra não está concluída (STATUS: {status or 'vazio'}).")
     if book.blocked:
         raise CatalogError("O livro desta compra não entra. Corrija-o primeiro.")
-    if day is None or not 2000 <= day.year or day > today():
+    if day is None:
         raise CatalogError(f"Data da compra inválida: {row.get('DATA DA COMPRA') or 'vazia'}.")
     if cover_price is None:
         raise CatalogError(f"Valor de capa inválido: {row.get('VALOR CAPA') or 'vazio'}.")
@@ -215,6 +231,9 @@ def _purchase_line(row: SheetRow, book: Book, day: date | None, cover_price: Dec
     supplier = row.get("EDITORA") or book.publisher
     if not supplier:
         raise CatalogError("Falta a editora, que fica como fornecedor da compra.")
+    # O que a gravacao recusaria sem dizer a linha da folha.
+    clean_text(supplier, 160, "Editora")
+    parse_price(f"{cover_price:.2f}", "o valor de capa")
     cost, written = round_cost(cover_price * (100 - discount) / 100), parse_money(row.get("VALOR UNITÁRIO"))
     if written is not None and abs(written - cost) > Decimal("0.01"):
         paid, worked_out = (f"{value:.2f} €".replace(".", ",") for value in (written, cost))
@@ -223,8 +242,11 @@ def _purchase_line(row: SheetRow, book: Book, day: date | None, cover_price: Dec
     return _Line(row, book, day, supplier, LineInput(None, quantity, f"{cover_price:.2f}", percent, key))
 
 
-def _read_purchases(shelf: _Shelf, rows: list[SheetRow], known: set[str]) -> list[_Line]:
-    report, lines = shelf.report, []
+def _read_purchases(
+    shelf: _Shelf, rows: list[SheetRow], known: dict[str, _KnownLine],
+) -> tuple[list[_Line], list[tuple[SheetRow, Book]]]:
+    """As linhas novas prontas a registar e as que ja foram importadas, com o livro que a folha lhes da agora."""
+    report, lines, old_lines = shelf.report, [], []
     repeated = {key for key, times in Counter(row.get("ID_TABLE") for row in rows).items() if key and times > 1}
     for row in rows:
         title = row.get("TITULOS")
@@ -243,10 +265,12 @@ def _read_purchases(shelf: _Shelf, rows: list[SheetRow], known: set[str]) -> lis
                 isbn = shelf.isbn(row, title)
                 book = shelf.add(row, title, isbn)
                 report.warn(row, title, f"O livro não está no separador {TITLES}. Entra com os dados da compra.")
-            day, price = parse_day(row.get("DATA DA COMPRA")), parse_money(row.get("VALOR CAPA"))
+            day, price = _past(parse_day(row.get("DATA DA COMPRA"))), parse_money(row.get("VALOR CAPA"))
             if price is not None:
-                book.offer_price(price, True, day or date.min, row.number)
+                right = day is not None and sort_key(row.get("STATUS")) == DONE_STATUS
+                book.offer_price(price, FROM_PURCHASE if right else FROM_BLOCKED_PURCHASE, day, row.number)
             if imported:
+                old_lines.append((row, book))
                 continue
             if row.get("ID_TABLE") in repeated:
                 raise CatalogError(f"O ID_TABLE {row.get('ID_TABLE')} está em mais de uma linha.")
@@ -256,13 +280,13 @@ def _read_purchases(shelf: _Shelf, rows: list[SheetRow], known: set[str]) -> lis
         except CatalogError as error:
             if not imported:
                 report.block(row, title or row.get("ISBN"), str(error))
-    return lines
+    return lines, old_lines
 
 
 def _read_sales(shelf: _Shelf, rows: list[SheetRow]) -> None:
     """Das vendas antigas so se tira o preco de livros sem compra e a lista das vendas a credito."""
     for row in rows:
-        day = parse_day(row.get("DATA DA VENDA"))
+        day = _past(parse_day(row.get("DATA DA VENDA")))
         for block in SALE_BLOCKS:
             price = parse_money(row.get(f"PREÇO DE CAPA {block}"))
             title = row.get(f"TÍTULO {block}")
@@ -273,7 +297,7 @@ def _read_sales(shelf: _Shelf, rows: list[SheetRow]) -> None:
             except CatalogError:
                 continue
             if book is not None:
-                book.offer_price(price, False, day or date.min, row.number)
+                book.offer_price(price, FROM_SALE, day, row.number)
         if sort_key(row.get("FORMA DE PAGAMENTO")).startswith("credit"):
             shelf.report.credits.append((row, day, row.get("PAGAMENTO VALIDADO") == "TRUE"))
 
@@ -364,6 +388,17 @@ def _save_purchases(session: Session, entity_id: int, lines: list[_Line], actor:
                 purchase, sum(row.quantity for row in saved), sum((row.quantity * row.unit_cost for row in saved), Decimal(0))))
 
 
+def _warn_changed(old_lines: list[tuple[SheetRow, Book]], known: dict[str, _KnownLine], report: Report) -> None:
+    """Uma linha ja importada nao entra outra vez: se mudou na folha, a pessoa tem de saber."""
+    for row, book in old_lines:
+        line = known[row.get("ID_TABLE")]
+        if book.product is None or book.product.id != line.product_id or row.get("QUANTIDADE") != str(line.quantity):
+            report.warn(
+                row, book.title,
+                f"Esta linha já entrou na compra {line.purchase_number}, com outro livro ou outra quantidade. "
+                "A mudança não entra: corrija a compra no Gênesis.")
+
+
 def _values(line: LineInput) -> tuple[str, str, str, str]:
     return line.quantity, line.cover_price, line.discount, line.import_key
 
@@ -372,14 +407,19 @@ def import_workbook(session: Session, entity_id: int, content: bytes, actor: Act
     """Grava o que esta bem e devolve o relatorio. Para simular, quem chama desfaz a transacao."""
     sheets = read_workbook(content, SHEETS)
     lock_entity(session, entity_id)
-    known = set(session.scalars(
-        select(BookstorePurchaseLine.import_key).where(
-            BookstorePurchaseLine.entity_id == entity_id, BookstorePurchaseLine.import_key.is_not(None))
-    ))
+    line = BookstorePurchaseLine
+    known = {
+        key: _KnownLine(*values)
+        for key, *values in session.execute(
+            select(line.import_key, BookstorePurchase.number, line.product_id, line.quantity)
+            .join(BookstorePurchase, BookstorePurchase.id == line.purchase_id)
+            .where(line.entity_id == entity_id, line.import_key.is_not(None))
+        )
+    }
     report = Report()
     shelf = _Shelf(report)
     shelf.read_titles(sheets[TITLES])
-    lines = _read_purchases(shelf, sheets[PURCHASES], known)
+    lines, old_lines = _read_purchases(shelf, sheets[PURCHASES], known)
     _read_sales(shelf, sheets[SALES])
     catalog = _Catalog(session, entity_id)
     for book in shelf.books:
@@ -392,6 +432,7 @@ def import_workbook(session: Session, entity_id: int, content: bytes, actor: Act
             book.blocked = True
     report.books = [book for book in shelf.books if book.product is not None]
     _save_purchases(session, entity_id, lines, actor, report)
+    _warn_changed(old_lines, known, report)
     order = {name: position for position, name in enumerate(SHEETS)}
     for notes in (report.blocked, report.warnings):
         notes.sort(key=lambda note: (order[note.sheet], note.row))

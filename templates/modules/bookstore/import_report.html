@@ -89,7 +89,8 @@
 {% endif %}
 
 {{ list_card("importar-bloqueados", "Não entra até corrigir", "Corrija na folha e simule outra vez.", note_columns, blocked, "bookstore-import-notes") }}
-{{ list_card("importar-avisos", "Entra, mas convém rever", "", note_columns, warnings, "bookstore-import-notes") }}
+{{ list_card("importar-avisos", "Entra, mas convém rever",
+  "Corrija na folha antes de importar. Depois de importado, corrige-se no Gênesis.", note_columns, warnings, "bookstore-import-notes") }}
 {{ list_card("importar-creditos", "Vendas a crédito na folha",
   "As vendas antigas não são importadas agora. Confirme aqui se ficou alguma dívida por receber.", [
   ("document", "Documento", "admin-col-main-v1"), ("row", "Linha", "bookstore-col-short"),

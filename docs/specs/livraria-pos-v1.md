@@ -122,9 +122,9 @@ Separador **Importar** do Catálogo, para quem tem Criar no Catálogo e em Compr
 | Livro que já existe | Nunca muda. Reconhece-se pelo ISBN ou código de barras e, sem ISBN, pelo título |
 | ISBN inválido | O livro entra sem ISBN e fica no relatório |
 | Dois títulos com o mesmo ISBN | Nenhum entra, nem as compras deles, até corrigir |
-| Preço de venda | Valor de capa da compra mais recente; sem compra, o da última venda; sem nenhum, o livro entra inativo |
+| Preço de venda | Valor de capa da compra mais recente; sem compra, o da última venda; sem nenhum, o livro entra inativo. Uma compra com data ou estado por corrigir só dá o preço em último caso |
 | Compras | Uma por data e editora, que fica como fornecedor. Só linhas com `STATUS` concluído. Entram com a data original e somam ao stock |
-| Repetir | A linha da folha (`ID_TABLE`) fica em `bookstore_purchase_lines.import_key`: importar outra vez só traz o que falta. Uma compra importada e depois anulada não volta a entrar; regista-se de novo no Gênesis |
+| Repetir | A linha da folha (`ID_TABLE`) fica em `bookstore_purchase_lines.import_key`: importar outra vez só traz o que falta. Se uma linha já importada mudar de livro ou de quantidade na folha, o relatório avisa e nada muda. Uma compra importada e depois anulada não volta a entrar; regista-se de novo no Gênesis |
 | Vendas antigas | Ficam para a etapa 7. O relatório mostra as vendas a crédito, sem nomes, para não se perder nenhuma dívida |
 | Capas | Escolhem-se as imagens da pasta `TITULOS_Images`; cada uma vai para o livro com esse nome de ficheiro. Nunca substitui uma capa. Pode fazer-se mais tarde, simulando a folha outra vez |
 
