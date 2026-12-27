@@ -4,7 +4,7 @@ Aditiva e idempotente: so cria tabelas novas, nenhuma tabela existente muda.
 Modelo e regras: docs/specs/livraria-pos-v1.md.
 
 Revision ID: livraria01
-Revises: mobile_sessions01
+Revises: home_fk_indexes01
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import context, op
 
 revision = "livraria01"
-down_revision = "mobile_sessions01"
+down_revision = "home_fk_indexes01"
 branch_labels = None
 depends_on = None
 
