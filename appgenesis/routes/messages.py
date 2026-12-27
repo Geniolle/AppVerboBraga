@@ -8,7 +8,8 @@ from fastapi.responses import RedirectResponse
 from appgenesis.db.session import SessionLocal
 from appgenesis.domains.adam.context import load_context
 from appgenesis.services.access_filter import can_act_on_menu_v1
-from appgenesis.services.message_form import preview_message
+from appgenesis.services.message_form import message_fields, preview_message
+from appgenesis.services.agenda_weekly_summary import SUMMARY_DEFAULTS
 from appgenesis.services.whatsapp import send_whatsapp_template_message
 from appgenesis.services.whatsapp_settings import (
     public_whatsapp_settings,
@@ -63,14 +64,25 @@ async def save_messages_settings(
     scheduled_enabled: str = Form(""),
     scheduled_recipient: str = Form(""),
 ):
+    form = await request.form()
     with SessionLocal() as session:
         context = _require_messages_admin(request, session)
         try:
+            if "meeting_type" in form:
+                from appgenesis.menu_settings import get_sidebar_menu_settings
+
+                menus = get_sidebar_menu_settings(session, active_entity_id=context.entity_id)
+                fields = message_fields(menus, context.entity_id, {}, [])
+                options = next((f["options"] for f in fields if f["key"] == "meeting_type"), [])
+                if form["meeting_type"] not in {opt["value"] for opt in options}:
+                    raise HTTPException(422, "Selecione um tipo configurado em Mensagens.")
             save_whatsapp_settings(
                 session,
                 entity_id=context.entity_id,
                 enabled=enabled.casefold() in {"1", "true", "on", "yes"},
                 department_name=department_name,
+                meeting_type=form.get("meeting_type"),
+                summary_texts={key: str(form[key]) for key in SUMMARY_DEFAULTS if key in form},
                 weekday=weekday, send_time=send_time, timezone=timezone,
                 preview_limit=preview_limit, scheduled_recipient=scheduled_recipient,
                 scheduled_enabled=scheduled_enabled == "true",

@@ -84,15 +84,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             continue
         if args.next:
             meetings = select_next_department_meetings(
-                records, department_name=department, today=today, limit=args.next, current_time=now.time()
+                records, department_name=department, config=configuration, today=today, limit=args.next, current_time=now.time()
             )
         else:
             meetings = select_department_meetings(
-                records, department_name=department, start_date=week_start, end_date=week_end
+                records, department_name=department, config=configuration, start_date=week_start, end_date=week_end
             )
         message = build_department_weekly_message(
             meetings,
-            department_name=department,
+            department_name=department, config=configuration,
             intro_text=configuration.get("intro_text", ""),
             weekly_window=not bool(args.next),
         )
