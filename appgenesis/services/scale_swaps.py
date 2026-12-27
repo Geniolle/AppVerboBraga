@@ -119,9 +119,10 @@ def _accepted_rows(session: Session, entity_id: int, user_id: int, config: dict[
 
 
 def list_department_swaps(
-    session: Session, *, entity_id: int, menu_config: Any, departments: Iterable[str], today: date
+    session: Session, *, entity_id: int, menu_config: Any, departments: Iterable[str], today: date, role_key: str = "",
 ) -> list[dict[str, Any]]:
-    """Para o líder: pedidos por aceitar destes departamentos, incluindo os dele. urgent: chegou a hora de decidir."""
+    """Para o líder: pedidos por aceitar destes departamentos, incluindo os dele. urgent: chegou a hora de decidir.
+    role_key: campo da função na escala; cada pedido leva a função do lugar pedido."""
     config, swap = own_records_config(menu_config), swap_config(menu_config)
     if not swap or not config.get("department"):
         return []
@@ -134,6 +135,7 @@ def list_department_swaps(
         if department.casefold() in led:
             result.append({
                 "name": _text(values[config["person"]]), "date": when, "department": department,
+                "role": _text(values.get(role_key)) if role_key else "",
                 "record_id": record_id, "menu_key": config["menu"], "title": swap.get("title") or DEFAULT_TITLE,
                 "urgent": (when - today).days <= days,
             })

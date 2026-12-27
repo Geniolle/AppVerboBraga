@@ -140,8 +140,9 @@ class _Shape:
         pending = {block["key"]: self.pending_cards(block, home) for block in home["blocks"] if block["key"] == "pendencias"}
         red = [card for cards_of_block in pending.values() for card in cards_of_block if card.get("tone") == VERMELHO]
         # Solicitações de troca no topo, como no site.
-        cards = [self.leader_block(block, home) for block in home["blocks"] if block["key"] == "trocas" and block["rows"]]
-        cards.extend(red)
+        # Vermelhos primeiro (regra global); depois as trocas, antes das ausências.
+        cards = list(red)
+        cards.extend(self.leader_block(block, home) for block in home["blocks"] if block["key"] == "trocas" and block["rows"])
         absences = home["absences"]
         if absences:
             places = [place for absence in absences for place in absence["places"]]
