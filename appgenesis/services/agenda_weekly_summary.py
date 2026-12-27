@@ -1,8 +1,29 @@
 from __future__ import annotations
 
+import re
 import unicodedata
 from datetime import date, datetime, time, timedelta
 from typing import Any, Iterable
+
+
+################################################################################
+# (1) VALORES INICIAIS EDITÁVEIS POR ENTIDADE
+################################################################################
+
+DEFAULT_MEETING_TYPE = "Reunião"
+SUMMARY_DEFAULTS = {
+    "weekly_one": "Na próxima semana teremos {quantidade} reunião para {departamento}:",
+    "weekly_many": "Na próxima semana teremos {quantidade} reuniões para {departamento}:",
+    "preview_one": "A próxima reunião de {departamento} é:",
+    "preview_many": "As próximas {quantidade} reuniões de {departamento} são:",
+    "item_text": "{numero}. {titulo}\n   Assuntos: {assuntos}\n   Data: {data}\n   Horário: {hora}\n   Local: {local}",
+    "missing_time": "Horário a definir",
+    "missing_location": "Local a definir",
+}
+
+
+def render_summary_text(pattern, values):
+    return re.sub(r"\{(\w+)\}", lambda m: str(values[m[1]]), pattern)
 
 
 AGENDA_MEETING_TYPE_FIELD = "custom_tipo_de_agendamento"
@@ -33,30 +54,32 @@ def _parse_agenda_date(value: Any) -> date | None:
     return None
 
 
-def _format_agenda_time(value: Any) -> str:
+def _format_agenda_time(value: Any, fallback: str = SUMMARY_DEFAULTS["missing_time"]) -> str:
     if isinstance(value, time):
         return value.strftime("%H:%M")
     raw = str(value or "").strip()
     if not raw:
-        return "Horário a definir"
+        return fallback
     for pattern in ("%H:%M", "%H:%M:%S"):
         try:
             return datetime.strptime(raw, pattern).strftime("%H:%M")
         except ValueError:
             continue
-    return "Horário a definir"
+    return fallback
 
 
 def _record_is_active(record: dict[str, Any]) -> bool:
     return _normalized_text(record.get("state")) == "ativo" and not bool(record.get("expired"))
 
 
-def _meeting_details(record: dict[str, Any]) -> dict[str, Any] | None:
+def _meeting_details(record: dict[str, Any], config) -> dict[str, Any] | None:
     values = record.get("values")
     if not isinstance(values, dict):
         return None
-    if _normalized_text(values.get(AGENDA_MEETING_TYPE_FIELD)) != "reuniao":
+    wanted = _normalized_text(config.get("meeting_type", DEFAULT_MEETING_TYPE))
+    if not wanted or _normalized_text(values.get(AGENDA_MEETING_TYPE_FIELD)) != wanted:
         return None
+    texts = {**SUMMARY_DEFAULTS, **config}
     meeting_date = _parse_agenda_date(values.get(AGENDA_DATE_FIELD))
     title = str(values.get(AGENDA_TITLE_FIELD) or "").strip()
     target_department = str(values.get(AGENDA_TARGET_DEPARTMENT_FIELD) or "").strip()
@@ -65,9 +88,9 @@ def _meeting_details(record: dict[str, Any]) -> dict[str, Any] | None:
     return {
         "record_id": str(record.get("record_id") or "").strip(),
         "date": meeting_date,
-        "time": _format_agenda_time(values.get(AGENDA_START_TIME_FIELD)),
+        "time": _format_agenda_time(values.get(AGENDA_START_TIME_FIELD), texts["missing_time"]),
         "title": title,
-        "location": str(values.get(AGENDA_LOCATION_FIELD) or "").strip() or "Local a definir",
+        "location": str(values.get(AGENDA_LOCATION_FIELD) or "").strip() or texts["missing_location"],
         "details": str(values.get(AGENDA_DETAILS_FIELD) or "").strip(),
         "department": target_department,
     }
@@ -77,6 +100,7 @@ def select_department_meetings(
     records: Iterable[dict[str, Any]],
     *,
     department_name: str,
+    config: dict[str, Any] | None = None,
     start_date: date,
     end_date: date,
 ) -> list[dict[str, Any]]:
@@ -88,7 +112,7 @@ def select_department_meetings(
     for record in records:
         if not _record_is_active(record):
             continue
-        meeting = _meeting_details(record)
+        meeting = _meeting_details(record, config or {})
         if meeting is None:
             continue
         if meeting["department"].casefold() != department_name.strip().casefold():
@@ -116,6 +140,7 @@ def select_next_department_meetings(
     records: Iterable[dict[str, Any]],
     *,
     department_name: str,
+    config: dict[str, Any] | None = None,
     today: date,
     limit: int = 3,
     current_time: time | None = None,
@@ -129,7 +154,7 @@ def select_next_department_meetings(
     for record in records:
         if not _record_is_active(record):
             continue
-        meeting = _meeting_details(record)
+        meeting = _meeting_details(record, config or {})
         if meeting is None or meeting["department"].casefold() != department_name.strip().casefold():
             continue
         if current_time is not None and meeting["date"] == today:
@@ -147,6 +172,7 @@ def build_department_weekly_message(
     meetings: Iterable[dict[str, Any]],
     *,
     department_name: str,
+    config: dict[str, Any] | None = None,
     intro_text: str,
     weekly_window: bool = True,
 ) -> str:
@@ -154,25 +180,22 @@ def build_department_weekly_message(
     if not selected:
         return ""
     count = len(selected)
-    count_label = "reunião" if count == 1 else "reuniões"
+    texts = {**SUMMARY_DEFAULTS, **(config or {})}
+    key = ("weekly" if weekly_window else "preview") + ("_one" if count == 1 else "_many")
+    heading = render_summary_text(texts[key], {"quantidade": count, "departamento": department_name})
     intro = str(intro_text or "").strip()
-    lines = [intro] if intro else []
-    if weekly_window:
-        heading = f"Na próxima semana teremos {count} {count_label} para {department_name}:"
-    elif count == 1:
-        heading = f"A próxima reunião de {department_name} é:"
-    else:
-        heading = f"As próximas {count} {count_label} de {department_name} são:"
-    lines.extend((heading, ""))
+    lines = [intro, heading] if intro else [heading]
     for index, meeting in enumerate(selected, start=1):
-        lines.append(f"{index}. {meeting['title']}")
-        if meeting.get("details"):
-            lines.append(f"   Assuntos: {meeting['details']}")
-        lines.append(f"   Data: {meeting['date'].strftime('%d/%m/%Y')}")
-        lines.append(f"   Horário: {meeting['time']}")
-        lines.append(f"   Local: {meeting['location']}")
-        if index < count:
-            lines.append("")
+        values = {
+            "numero": index, "titulo": meeting["title"], "assuntos": meeting.get("details", ""),
+            "data": meeting["date"].strftime("%d/%m/%Y"), "hora": meeting["time"], "local": meeting["location"],
+        }
+        lines.append("")
+        for line in texts["item_text"].splitlines():
+            if "{assuntos}" in line and not values["assuntos"]:
+                if not any("{" + k + "}" in line for k in values if k != "assuntos"):
+                    continue
+            lines.append(render_summary_text(line, values))
     return "\n".join(lines).strip()
 
 

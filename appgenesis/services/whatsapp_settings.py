@@ -13,6 +13,7 @@ from fastapi import HTTPException
 from sqlalchemy import select, text
 
 from appgenesis.config.settings import settings
+from appgenesis.services.agenda_weekly_summary import DEFAULT_MEETING_TYPE, SUMMARY_DEFAULTS
 from appgenesis.models import Department
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
 
@@ -63,7 +64,8 @@ def public_whatsapp_settings(session: Any, entity_id: int) -> dict[str, Any]:
         "send_time": stored.get("send_time", "09:00"),
         "timezone": stored.get("timezone", "Europe/Lisbon"),
         "preview_limit": int(stored.get("preview_limit", 3)),
-        "meeting_type": stored.get("meeting_type", "Reunião"),
+        "meeting_type": stored.get("meeting_type", DEFAULT_MEETING_TYPE),
+        **{key: stored.get(key, default) for key, default in SUMMARY_DEFAULTS.items()},
         "department_name": str(stored.get("department_name") or ""),
         "phone_number_id": str(stored.get("phone_number_id") or ""),
         "graph_api_version": str(stored.get("graph_api_version") or settings.WHATSAPP_GRAPH_API_VERSION),
@@ -128,6 +130,8 @@ def save_whatsapp_settings(
     intro_text: str,
     access_token: str,
     clear_access_token: bool,
+    meeting_type: str | None = None,
+    summary_texts: dict[str, str] | None = None,
     weekday: int = 6,
     send_time: str = "09:00",
     timezone: str = "Europe/Lisbon",
@@ -169,6 +173,21 @@ def save_whatsapp_settings(
         raise HTTPException(422, "O texto introdutório pode ter até 500 caracteres.")
 
     stored = _stored_settings(session, entity_id)
+    selected_type = (meeting_type if meeting_type is not None else stored.get("meeting_type", DEFAULT_MEETING_TYPE)).strip()
+    if not selected_type or len(selected_type) > 160:
+        raise HTTPException(422, "Indique o tipo de agendamento.")
+    texts = {}
+    for key, default in SUMMARY_DEFAULTS.items():
+        value = (summary_texts or {}).get(key, stored.get(key, default)).strip()
+        allowed = {"quantidade", "departamento"}
+        if key == "item_text":
+            allowed = {"numero", "titulo", "assuntos", "data", "hora", "local"}
+        elif key.startswith("missing_"):
+            allowed = set()
+        remaining = re.sub(r"\{(\w+)\}", lambda m: "" if m[1] in allowed else m[0], value)
+        if not value or len(value) > 500 or "{" in remaining or "}" in remaining:
+            raise HTTPException(422, "Verifique os textos e as variáveis do resumo.")
+        texts[key] = value
     encrypted_token = str(stored.get("access_token_encrypted") or "")
     if clear_access_token:
         encrypted_token = ""
@@ -207,7 +226,7 @@ def save_whatsapp_settings(
     updated = {
         "weekday": weekday, "send_time": send_time, "timezone": timezone,
         "preview_limit": preview_limit, "scheduled_enabled": scheduled_enabled,
-        "scheduled_recipient": destination, "meeting_type": "Reunião",
+        "scheduled_recipient": destination, "meeting_type": selected_type, **texts,
         "enabled": bool(enabled),
         "department_name": department,
         "phone_number_id": phone_id,

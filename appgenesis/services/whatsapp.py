@@ -172,7 +172,10 @@ def send_whatsapp_template_message(
 ) -> tuple[bool, str, str]:
     """Send the complete Agenda summary as the first body parameter of an approved template."""
     clean_recipient = normalize_whatsapp_recipient(recipient_phone)
-    clean_body = str(body_text or "").strip()
+    # A variável do modelo transporta o resumo numa única linha.
+    clean_body = " | ".join(
+        " ".join(line.split()) for line in str(body_text or "").splitlines() if line.strip()
+    )
     if not clean_recipient or not clean_body or not template_name or not template_language:
         return False, "", "Destinatário, conteúdo ou modelo de mensagem inválidos."
     if len(clean_body) > 1024:

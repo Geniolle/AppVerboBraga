@@ -53,9 +53,9 @@ def preview_message(session, entity_id, settings):
     now = datetime.now(ZoneInfo(settings["timezone"]))
     meetings = select_next_department_meetings(
         list_process_records(session, entity_id=entity_id, menu_key="agenda", state="ativo"),
-        department_name=department, today=now.date(), current_time=now.time(),
+        department_name=department, config=settings, today=now.date(), current_time=now.time(),
         limit=settings["preview_limit"],
     )
     return build_department_weekly_message(
-        meetings, department_name=department, intro_text=settings["intro_text"], weekly_window=False,
+        meetings, department_name=department, config=settings, intro_text=settings["intro_text"], weekly_window=False,
     )

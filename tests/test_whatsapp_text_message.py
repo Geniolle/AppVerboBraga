@@ -63,7 +63,7 @@ def test_sends_summary_as_approved_template_body_parameter(monkeypatch):
     monkeypatch.setattr(whatsapp.httpx, "post", fake_post)
     result = whatsapp.send_whatsapp_template_message(
         "+351912345678",
-        "Próximas reuniões: 2",
+        "Próximas reuniões: 2\n\n   1. Planeamento\tgeral\r\n2. Revisão",
         access_token="tenant-token",
         phone_number_id="123456789",
         graph_api_version="v22.0",
@@ -75,7 +75,7 @@ def test_sends_summary_as_approved_template_body_parameter(monkeypatch):
     assert captured["payload"]["type"] == "template"
     assert captured["payload"]["template"]["name"] == "agenda_semanal"
     assert captured["payload"]["template"]["language"] == {"code": "pt_PT"}
-    assert captured["payload"]["template"]["components"][0]["parameters"][0]["text"] == "Próximas reuniões: 2"
+    assert captured["payload"]["template"]["components"][0]["parameters"][0]["text"] == "Próximas reuniões: 2 | 1. Planeamento geral | 2. Revisão"
 
 
 def test_template_summary_above_body_limit_is_blocked_before_api_call(monkeypatch):
