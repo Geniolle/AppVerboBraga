@@ -1743,6 +1743,10 @@ label {
   flex: 1;
   min-width: 0;
 }
+/* Cartão Reuniões: texto centrado na vertical com o ícone da Agenda. */
+.home-process-title-centro-v1 {
+  align-items: center;
+}
 .home-process-title-v1 > .home-process-count-v1 {
   font-size: 28px;
   font-weight: 500;
