@@ -2,3 +2,8 @@
 .app-sidebar-modern-v1 a.menu-item {
   text-decoration: none;
 }
+
+/* O texto escondido do botao "+" fica preso ao botao; sem isto criava uma segunda barra de deslocamento. */
+.admin-subprocess-inline-create-btn-v1 {
+  position: relative;
+}

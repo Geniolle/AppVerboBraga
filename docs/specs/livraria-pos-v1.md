@@ -1,6 +1,6 @@
 # Livraria e ponto de venda (v1)
 
-**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base) e 2 (catálogo) implementadas. Ponto de venda, Compras e stock, Caixa e Relatórios abrem, mas ainda não têm funções.
+**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base), 2 (catálogo) e 3 (compras e stock) implementadas. Ponto de venda, Caixa e Relatórios abrem, mas ainda não têm funções.
 
 Módulo **Livraria**: ponto de venda tátil (POS), catálogo, compras, stock, caixa e relatórios da Verbo Shop. Substitui a folha de cálculo AppVerboShop.
 
@@ -34,7 +34,7 @@ Secção **Livraria** no menu lateral, com cinco menus:
 |---|---|---|
 | Ponto de venda | `livraria_pos` | `/livraria/pos`, em ecrã inteiro |
 | Catálogo | `livraria_catalogo` | livros, autores, editoras e categorias |
-| Compras e stock | `livraria_compras` | compras, acertos e inventário |
+| Compras e stock | `livraria_compras` | compras, inventário e movimentos (com perdas e ofertas) |
 | Caixa | `livraria_caixa` | histórico de caixas e entregas |
 | Relatórios | `livraria_relatorios` | vendas, margem e stock |
 
@@ -51,8 +51,8 @@ A folha não é copiada: repete o título e o autor em seis separadores e limita
 | `bookstore_lists` | categorias, autores e editoras (tipo, nome, ordem, estado) | ARTIGO, AUTOR, EDITORA |
 | `bookstore_payment_methods` | nome, ordem, se dá troco, se fica a crédito, se entra na gaveta | FORMA PAGAMENTO |
 | `bookstore_products` | título, categoria, autor, editora, ISBN, código de barras, preço, capa, stock mínimo, stock atual, custo médio, estado | TITULOS, DB_STOCK |
-| `bookstore_purchases` e `bookstore_purchase_lines` | fornecedor, data, fatura; livro, quantidade, preço de capa, desconto e custo | DB_COMPRAS |
-| `bookstore_stock_movements` | cada entrada e saída: compra, venda, anulação, acerto, perda, oferta | (não existia) |
+| `bookstore_purchases` e `bookstore_purchase_lines` | fornecedor, data, fatura e anulação; livro, quantidade, preço de capa, desconto e custo | DB_COMPRAS |
+| `bookstore_stock_movements` | cada entrada e saída: compra, compra anulada, venda, venda anulada, acerto, perda, oferta | (não existia) |
 | `bookstore_sales` e `bookstore_sale_lines` | cabeçalho da venda; uma linha por livro com título, preço, desconto e custo do momento | DB_VENDAS |
 | `bookstore_sale_payments` | um ou mais pagamentos por venda, com entregue e troco | DB_VENDAS |
 | `bookstore_cash_sessions` e `bookstore_cash_movements` | abertura, contagem, fecho, diferença; reforços e entregas à Tesouraria | INTEGRAÇÃO VENDAS |
@@ -81,6 +81,12 @@ Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
 - Capas num volume novo (`app_bookstore_prod`), que entra no backup. Ao carregar, a imagem é endireitada, reduzida para caber em 600×900 e gravada em WEBP, sem os dados da fotografia. O corte para o formato de capa é só no ecrã, para não perder parte de um artigo quadrado. Sem capa, aparece a inicial do título sobre um fundo de cor.
 - No Catálogo, **Exibir** vê, **Criar**, **Editar** e **Eliminar** abrem cada operação, e o servidor valida-as. Só se elimina um registo inativo e sem histórico.
 - Um código (ISBN ou código de barras) aponta para um só livro da entidade, porque o leitor não distingue um do outro. O stock e o custo médio só se leem no Catálogo.
+- **Compras:** Criar regista, Editar muda fornecedor, data, fatura e notas, e Eliminar anula, com motivo. As linhas não mudam depois de gravadas: uma compra errada anula-se e regista-se de novo a partir dos mesmos dados. Se já saíram livros, o stock fica negativo até entrar a compra certa. A mesma fatura do mesmo fornecedor só pode estar numa compra ativa.
+- **Custo:** preço de capa menos o desconto, por exemplar, calculado no servidor com quatro casas. O preço de venda do Catálogo não muda.
+- **Custo médio:** só as compras o mudam. É refeito a partir dos movimentos, pela ordem em que foram registados (não pela data da compra), sem as compras anuladas. Sem stock, ou sem custo conhecido, vale o custo da nova compra.
+- **Inventário:** Editar escreve a quantidade contada e o servidor regista a diferença como acerto. Recusa a contagem se o stock mudou desde que o ecrã abriu. Um livro sem custo conhecido pede o custo, para a margem não sair errada.
+- **Perdas e ofertas:** Criar regista-as em Movimentos, com motivo e nunca acima do stock. Os movimentos não se alteram nem se apagam. O ecrã mostra os últimos 500; os mais antigos veem-se por livro.
+- Só `appgenesis/modules/bookstore/stock.py` escreve o stock e o custo médio. Bloqueia sempre a entidade e depois os livros, por ordem de id. O ecrã avisa se o stock de um livro não for a soma dos seus movimentos.
 - Um menu pode abrir a rota de um módulo: a ligação entre menu, módulo e rota está em `appgenesis/modules/menus.py`. O nome, o ícone, a ordem e a secção continuam em Definições > Menu.
 - O menu lateral e a rota usam a mesma regra (`resolve_visible_menu_keys_v1`): o que não aparece no menu responde 403. Vale também para quem tem a função com todos os menus, se a entidade não tiver o módulo.
 - `scripts/modules/setup_bookstore.py` cria o módulo, a secção e os menus; com `--activate <Nº>` ativa-o numa entidade. O acesso das pessoas dá-se nos perfis de autorização.

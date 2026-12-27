@@ -48,7 +48,7 @@ def sort_key(value: Any) -> str:
     return "".join(char for char in text if not unicodedata.combining(char))
 
 
-def _text(value: str, limit: int, label: str) -> str:
+def clean_text(value: str, limit: int, label: str) -> str:
     clean = " ".join(str(value or "").split())
     if len(clean) > limit:
         raise CatalogError(f"{label}: no máximo {limit} caracteres.")
@@ -73,11 +73,11 @@ def normalize_isbn(value: str) -> str | None:
     raise CatalogError("O ISBN não é válido. Confirme os números na contracapa ou deixe o campo vazio.")
 
 
-def parse_price(value: str) -> Decimal:
+def parse_price(value: str, label: str = "o preço") -> Decimal:
     """Aceita 12, 12,5 e 12.50."""
     clean = str(value or "").replace("€", "").strip()
     if not re.fullmatch(r"[0-9]{1,8}([.,][0-9]{1,2})?", clean):
-        raise CatalogError("Indique o preço em euros, com até duas casas decimais.")
+        raise CatalogError(f"Indique {label} em euros, com até duas casas decimais.")
     return Decimal(clean.replace(",", ".")).quantize(Decimal("0.01"))
 
 
@@ -126,7 +126,7 @@ def get_item(session: Session, entity_id: int, kind: str, item_id: int) -> Books
 # ###################################################################################
 # (3) GRAVACAO
 # ###################################################################################
-def _lock_entity(session: Session, entity_id: int) -> None:
+def lock_entity(session: Session, entity_id: int) -> None:
     """Uma gravacao de cada vez por entidade: numero, ISBN e codigo ficam unicos sem corridas."""
     session.execute(select(Entity.id).where(Entity.id == entity_id).with_for_update(key_share=True)).scalar_one()
 
@@ -164,15 +164,15 @@ def _refuse_repeated_code(session: Session, entity_id: int, code: str | None, ow
 
 def save_product(session: Session, entity_id: int, data: ProductInput, number: int | None = None) -> BookstoreProduct:
     """Cria (sem numero) ou altera o livro com esse numero."""
-    title = _text(data.title, 255, "Título")
+    title = clean_text(data.title, 255, "Título")
     if not title:
         raise CatalogError("Indique o título.")
     isbn = normalize_isbn(data.isbn)
-    barcode = _text(data.barcode, 64, "Código de barras").replace(" ", "") or None
+    barcode = clean_text(data.barcode, 64, "Código de barras").replace(" ", "") or None
     price = parse_price(data.price)
     min_stock = _min_stock(data.min_stock)
 
-    _lock_entity(session, entity_id)
+    lock_entity(session, entity_id)
     row = get_product(session, entity_id, number) if number is not None else None
     own_id = row.id if row else None
     choices = {
@@ -205,10 +205,10 @@ def save_item(
     """Cria (sem id) ou altera uma categoria, um autor ou uma editora."""
     if kind not in LIST_KINDS:
         raise CatalogError("Lista desconhecida.")
-    clean = _text(name, 160, "Nome")
+    clean = clean_text(name, 160, "Nome")
     if not clean:
         raise CatalogError("Indique o nome.")
-    _lock_entity(session, entity_id)
+    lock_entity(session, entity_id)
     row = get_item(session, entity_id, kind, item_id) if item_id is not None else None
     for other in list_items(session, entity_id, kind):
         if other.id != item_id and other.name.casefold() == clean.casefold():
@@ -238,7 +238,7 @@ def _delete(session: Session, row: BookstoreProduct | BookstoreList, in_use: str
 
 def delete_product(session: Session, entity_id: int, number: int) -> str:
     """Devolve a capa que deixou de ter dono, para apagar depois do commit."""
-    _lock_entity(session, entity_id)
+    lock_entity(session, entity_id)
     row = get_product(session, entity_id, number)
     cover_path = row.cover_path or ""
     _delete(session, row, "Este livro já tem compras, vendas ou stock. Fica nos inativos.")
@@ -246,12 +246,12 @@ def delete_product(session: Session, entity_id: int, number: int) -> str:
 
 
 def delete_item(session: Session, entity_id: int, kind: str, item_id: int) -> None:
-    _lock_entity(session, entity_id)
+    lock_entity(session, entity_id)
     row = get_item(session, entity_id, kind, item_id)
     _delete(session, row, "Há livros com este valor. Fica nos inativos.")
 
 
 __all__ = [
-    "CatalogError", "ProductInput", "delete_item", "delete_product", "get_item", "get_product", "list_items",
-    "list_products", "normalize_isbn", "parse_price", "save_item", "save_product", "sort_key",
+    "CatalogError", "ProductInput", "clean_text", "delete_item", "delete_product", "get_item", "get_product",
+    "list_items", "list_products", "lock_entity", "normalize_isbn", "parse_price", "save_item", "save_product", "sort_key",
 ]

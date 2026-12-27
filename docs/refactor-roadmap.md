@@ -1442,3 +1442,12 @@ Só configuração em produção, sem código nem deploy.
 - **Base para os outros ecrãs do módulo:** `templates/modules/module_shell.html`, `get_app_shell_context_v1` e `open_menu`. A barra lateral ganha a opção de mostrar os menus como ligações, usada só nessas páginas.
 - **Sem migration.** **Testes:** `tests/test_livraria_catalogo_v1.py`; fluxo completo num browser com Postgres 16, em 1366, 1024 e 390 px.
 - **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
+
+## 2026-12-27 — Livraria, etapa 3: compras e stock
+
+- **Ecrã Compras e stock** com os separadores Compras (ativas e anuladas), Inventário e Movimentos. O stock só muda com um movimento e o custo médio refaz-se a partir deles.
+- **Anular em vez de alterar:** uma compra errada anula-se, com autor e motivo, e regista-se de novo a partir dos mesmos dados.
+- **Migration** `livraria02`: quatro colunas de anulação em `bookstore_purchases` e o movimento `purchase_void`. Nenhum registo existente muda. O downgrade falha se já houver compras anuladas.
+- **FastAPI 0.168** passa a mínimo: o Inventário precisa de `form_limits`, porque o limite de 1000 campos só dava para 250 livros.
+- **Testes:** `tests/test_livraria_stock_v1.py`; em Postgres 16, doze compras simultâneas, fatura repetida, perda e anulação em corrida, sempre com stock igual à soma; fluxo completo num browser em 1366, 1024 e 390 px.
+- **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
