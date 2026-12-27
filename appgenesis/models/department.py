@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from appgenesis.models.base import Base, TimestampMixin
@@ -92,6 +92,8 @@ class DepartmentMembership(Base, TimestampMixin):
             "status IN ('active', 'inactive', 'suspended', 'transferred')",
             name="ck_department_memberships_status",
         ),
+        Index("ix_department_memberships_department", "department_id"),
+        Index("ix_department_memberships_member_entity", "member_entity_id"),
     )
 
 
@@ -143,4 +145,6 @@ class DepartmentMembershipRole(Base, TimestampMixin):
         back_populates="roles"
     )
     role: Mapped["Role"] = relationship(back_populates="role_assignments")
+
+    __table_args__ = (Index("ix_dmr_department_membership", "department_membership_id"),)
 
