@@ -104,14 +104,15 @@ class _Shape:
         if key == "presencas":
             groups = [self.group([self.row(_join(row["name"], row["department"]), row["dates"]) for row in block["waiting"]],
                                  empty="" if block["total"] else "Ninguém por confirmar.")]
-            if block["swaps"]:
-                groups.append(self.group([
-                    self.row(_join(row["name"], row["department"]),
-                             "Prazo ultrapassado: decida quem fica" if row["tone"] == VERMELHO else "À espera de um colega",
-                             tag=(row["date"], row["tone"]), open=self.open(row["menu_key"], row["record_id"], row["can_open"]))
-                    for row in block["swaps"]
-                ], "Solicitações pendentes"))
             return self.card(key, title, groups, count=block["total"], icon=block.get("icon_key") or "")
+        if key == "trocas":
+            # Cartão próprio, sempre amarelo: troca de escala, não assiduidade.
+            rows = [
+                self.row(_join(row["name"], row["department"]), "À espera de um colega",
+                         tag=(row["date"], "amarelo"), open=self.open(row["menu_key"], row["record_id"], row["can_open"]))
+                for row in block["rows"]
+            ]
+            return self.card(key, title, [self.group(rows)], count=len(rows), icon=block.get("icon_key") or "")
         if key == "equipa":
             missing = block["missing"]
             empty = "Todos preencheram a disponibilidade mensal." if block["total"] else "Ainda não há liderados."

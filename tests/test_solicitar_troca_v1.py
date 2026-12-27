@@ -238,7 +238,7 @@ def test_com_nomes_repetidos_no_departamento_ninguem_recebe_e_o_lider_ve(db):
     db.commit()
     _do(db, ANA, "request", record_id)
     assert _who_sees(db) == set()
-    assert len(_leader(db)["blocks"][1]["swaps"]) == 1
+    assert len(next(b for b in _leader(db)["blocks"] if b["key"] == "trocas")["rows"]) == 1
 
 
 # ###################################################################################
@@ -356,17 +356,17 @@ def test_lider_ve_sempre_e_decide_a_sete_dias(db, days, urgent):
     _do(db, ANA, "request", record_id)
     home = _leader(db, visible_menu_keys=[SCALE], history_map={SCALE: [{"record_id": record_id, "section_key": "aba"}]})
     blocks = {block["key"]: block for block in home["blocks"]}
-    assert [(r["name"], r["can_open"]) for r in blocks["presencas"]["swaps"]] == [("Ana Exemplo", True)]
+    assert [(r["name"], r["can_open"]) for r in blocks["trocas"]["rows"]] == [("Ana Exemplo", True)]
+    assert "swaps" not in blocks["presencas"]
     assert (blocks["presencas"]["total"], blocks["presencas"]["waiting"]) == (0, [])
     assert [r["label"] for r in blocks["pendencias"]["rows"]] == (["Troca"] if urgent else [])
     assert [b["title"] for b in lh.refused_pending_blocks_v1(home)] == (["Troca"] if urgent else [])
     html = _render("partials/home_leader_blocks_v1.html", leader_home=home)
-    assert "<strong>Solicitações pendentes</strong>" in html
+    assert "<strong>Solicitações de troca</strong>" in html
     assert html.count(f"open_record={record_id}") == (2 if urgent else 1)
-    # Amarelo no prazo; vermelho a partir de leader_days, nos dois cartões.
-    assert html.count("dynamic-process-badge-amarelo-v1") == (0 if urgent else 1)
-    # A etiqueta vermelha da troca fora do prazo passou a ser o ícone do card; o selo do pedido fica.
-    assert html.count("dynamic-process-badge-vermelho-v1") == (1 if urgent else 0)
+    # Cartão "Solicitações de troca" sempre amarelo; a troca fora do prazo só fica vermelha em "Para resolver".
+    assert html.count("dynamic-process-badge-amarelo-v1") == 1
+    assert html.count("dynamic-process-badge-vermelho-v1") == 0
     assert html.count("home-process-icon-vermelho-v1") == (1 if urgent else 0)
 
 
@@ -384,7 +384,7 @@ def test_nao_posso_e_troca_ficam_em_assuntos_separados(db):
 
 def test_sem_pedidos_o_lider_nao_ve_a_divisao(db):
     _add(db, ANA, 3)
-    assert "Solicitações pendentes" not in _render("partials/home_leader_blocks_v1.html", leader_home=_leader(db))
+    assert "Solicitações de troca" not in _render("partials/home_leader_blocks_v1.html", leader_home=_leader(db))
 
 
 # ###################################################################################
