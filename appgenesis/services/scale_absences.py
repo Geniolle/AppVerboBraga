@@ -285,7 +285,7 @@ def list_leader_absences(
                 if place.department.casefold() not in led:
                     continue
                 places.append({
-                    "record_id": place.record_id, "name": absence.name, "period": absence.period,
+                    "record_id": place.record_id, "name": absence.name, "period": absence.period, "role": place.role,
                     "detail": " · ".join(filter(None, (
                         f"{place.date:%d/%m}", place.role, place.department if len(led) > 1 else "",
                     ))),

@@ -7,7 +7,7 @@
     {% set places = absences|map(attribute="places")|sum(start=[]) %}
     <ul>
       {% for place in places %}
-      <li><span>{{ place.name }}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">ausente {{ place.period }}</span>{% if place.detail %}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">{{ place.detail }}</span>{% endif %}</span></li>
+      <li><span class="home-row-nome-v1">{{ place.name }}</span>{% if place.role %}<span class="home-row-funcao-v1">{{ place.role }}</span>{% endif %}<span class="home-row-data-v1">ausente {{ place.period }}</span></li>
       {% endfor %}
     </ul>
 {% endmacro %}
@@ -33,7 +33,7 @@
     <div class="home-process-title-v1"><span class="home-process-icon-v1 home-process-icon-{{ tone }}-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(rows[0].icon_key) or sidebar_icon(rows[0].menu_key) }}</span><h2><strong>{{ label }}</strong></h2><p class="home-process-count-v1">{{ rows|length }}</p></div>
     <ul>
       {% for row in rows %}
-      <li><span>{{ row.name }}{% if row.role or row.detail %}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">{% if row.role %}{{ row.role }}{% endif %}{% if row.role and row.detail %} · {% endif %}{{ row.detail }}</span>{% endif %}{% if row.date %}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">{{ row.date }}</span>{% endif %}</span></li>
+      <li><span class="home-row-nome-v1">{{ row.name }}</span>{% if row.role or row.detail %}<span class="home-row-funcao-v1">{% if row.role %}{{ row.role }}{% endif %}{% if row.role and row.detail %} · {% endif %}{{ row.detail }}</span>{% endif %}{% if row.date %}<span class="home-row-data-v1">{{ row.date }}</span>{% endif %}</li>
       {% endfor %}
     </ul>
     {{ card_footer(rows, rows) }}
@@ -45,23 +45,21 @@
     <div class="home-process-title-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1 home-process-icon-amarelo-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2><strong>{{ block.title }}</strong></h2><p class="home-process-count-v1">{{ block.rows|length }}</p></div>
     <ul>
       {% for row in block.rows %}
-      <li>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}
-        <span class="dynamic-process-badge-v1 dynamic-process-badge-amarelo-v1" title="No prazo: à espera de um colega">{{ row.date }}</span>
-        {% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", row.name ~ " · " ~ row.date) }}{% endif %}</li>
+      <li><span class="home-row-nome-v1">{{ row.name }}</span>{% if row.role %}<span class="home-row-funcao-v1">{{ row.role }}</span>{% endif %}<span class="dynamic-process-badge-v1 dynamic-process-badge-amarelo-v1 home-row-data-v1" title="No prazo: à espera de um colega">{{ row.date }}</span>{% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", row.name ~ " · " ~ row.date) }}{% endif %}</li>
       {% endfor %}
     </ul>
     {{ see_more(block.rows) }}
   </article>
 {% endmacro %}
 <div class="home-process-grid-v1">
-  {# Trocas no topo do Home, antes de tudo. #}
-  {% for block in leader_home.blocks if block.key == "trocas" and block.rows %}{{ trocas_card(block) }}{% endfor %}
   {# Vermelho primeiro: cards com pelo menos uma linha vermelha vêm antes de tudo. #}
   {% set pend_rows = leader_home.blocks|selectattr("key", "equalto", "pendencias")|map(attribute="rows")|sum(start=[]) %}
   {% set red_labels = pend_rows|selectattr("tone", "equalto", "vermelho")|map(attribute="label")|unique|list %}
   {% for label in pend_rows|map(attribute="label")|unique if label in red_labels %}
   {{ pending_card(label, pend_rows|selectattr("label", "equalto", label)|list) }}
   {% endfor %}
+  {# Solicitações de troca: logo depois dos vermelhos, antes das ausências. #}
+  {% for block in leader_home.blocks if block.key == "trocas" and block.rows %}{{ trocas_card(block) }}{% endfor %}
   {% if leader_home.absences %}
   {# Sempre card próprio, com ou sem o bloco "Para resolver" ligado. #}
   {% set places = leader_home.absences|map(attribute="places")|sum(start=[]) %}
@@ -116,7 +114,7 @@
     {% if block.missing %}
     <ul>
       {% for person in block.missing %}
-      <li>{{ person.name }}{% if person.departments %} · {{ person.departments }}{% endif %}</li>
+      <li><span class="home-row-nome-v1">{{ person.name }}</span>{% if person.departments %}<span class="home-row-funcao-v1">{{ person.departments }}</span>{% endif %}</li>
       {% endfor %}
     </ul>
     {{ see_more_foot(block.missing) }}
@@ -130,7 +128,7 @@
     {% if block.waiting %}
     <ul>
       {% for row in block.waiting %}
-      <li><span>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">{{ row.dates }}</span></span></li>
+      <li><span class="home-row-nome-v1">{{ row.name }}</span>{% if row.department %}<span class="home-row-funcao-v1">{{ row.department }}</span>{% endif %}<span class="home-row-data-v1">{{ row.dates }}</span></li>
       {% endfor %}
     </ul>
     {{ see_more_foot(block.waiting) }}

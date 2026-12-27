@@ -51,4 +51,4 @@ def test_cards_sem_contagem_de_pessoas_e_datas_abaixo_do_nome():
          "waiting_title": "Aguardando confirmação", "icon_menu_key": "meu_perfil", "icon_key": ""},
     ])
     assert "pessoa" not in html
-    assert '<span>Ana<span class="home-row-dates-v1 home-row-dates-abaixo-v1">27/12, 30/12</span></span>' in html
+    assert '<span class="home-row-nome-v1">Ana</span><span class="home-row-data-v1">27/12, 30/12</span>' in html

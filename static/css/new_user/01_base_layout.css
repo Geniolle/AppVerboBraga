@@ -1754,6 +1754,27 @@ label {
 .home-row-dates-abaixo-v1 {
   display: block;
 }
+/* Nome, função e data numa única linha em todos os cards do Home do líder. */
+.home-process-card-v1 > ul > li {
+  gap: 8px;
+}
+.home-row-nome-v1 {
+  flex: none;
+  white-space: nowrap;
+}
+.home-row-funcao-v1 {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.home-row-data-v1 {
+  flex: none;
+  white-space: nowrap;
+  color: var(--muted);
+}
 .home-process-card-v1 > ul > li {
   display: flex;
   justify-content: space-between;

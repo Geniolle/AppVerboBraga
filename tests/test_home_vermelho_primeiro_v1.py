@@ -37,4 +37,4 @@ def test_escala_recusada_mostra_o_perfil_ao_lado_do_nome():
     row = _row("Escala recusada", "Patrícia Lopes", tone="vermelho")
     row["role"] = "Professor(a)"
     html = _render([{"key": "pendencias", "title": "Para resolver", "rows": [row]}])
-    assert '<span>Patrícia Lopes<span class="home-row-dates-v1 home-row-dates-abaixo-v1">Professor(a)</span>' in html
+    assert '<span class="home-row-nome-v1">Patrícia Lopes</span><span class="home-row-funcao-v1">Professor(a)</span><span class="home-row-data-v1">17/02</span>' in html

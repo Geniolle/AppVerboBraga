@@ -197,7 +197,7 @@ def test_home_do_lider_tem_o_cartao_e_nao_repete_a_escala(db):
     html = base._render("partials/home_leader_blocks_v1.html", leader_home=home)
     assert "Ausências por confirmar" in html and f"open_record={record_id}#" in html
     # Só a seta para a escala desse dia: nada se troca no card.
-    assert f"{base.TODAY + timedelta(7):%d/%m} · Professor</span>" in html and "Férias" not in html
+    assert f'<span class="home-row-funcao-v1">Professor</span><span class="home-row-data-v1">ausente' in html and "Férias" not in html
     assert "<select" not in html and "<form" not in html
     bell = absences.leader_absence_blocks(home["absences"])
     assert bell[0]["rows"][0]["cells"][0] == "Ana Exemplo" and lh.dedupe_pending_blocks_v1(bell, home) == []

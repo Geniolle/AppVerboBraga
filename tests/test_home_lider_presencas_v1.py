@@ -115,7 +115,7 @@ def test_abrir_so_o_que_o_perfil_ja_mostra(db, visible, shown, can_open):
     assert _block(home, "pendencias")["rows"][0]["can_open"] is can_open
     html = _html(home)
     assert ("open_record=c" in html) is can_open and "<strong>Assunto da escala</strong>" in html
-    assert "<li><span>Bruno" in html and "<span class=\"home-row-dates-v1 home-row-dates-abaixo-v1\">03/01</span>" in html
+    assert '<li><span class="home-row-nome-v1">Bruno</span><span class="home-row-data-v1">03/01</span></li>' in html
     assert "Não posso" not in html
     # O sino só leva o que o líder pode abrir; no Home não se repete num card à parte.
     bell = lh.refused_pending_blocks_v1(home)
@@ -218,7 +218,7 @@ def test_ecra_vazio_e_com_nomes(db):
     assert "Ninguém por confirmar." in _html(_home(db))
     _add(db, "a", "Ana", "2027-01-10")
     html = _html(_home(db))
-    assert "Escalas por confirmar" in html and 'Ana<span class="home-row-dates-v1 home-row-dates-abaixo-v1">10/01</span>' in html and "Ninguém por confirmar." not in html
+    assert "Escalas por confirmar" in html and '<span class="home-row-nome-v1">Ana</span><span class="home-row-data-v1">10/01</span>' in html and "Ninguém por confirmar." not in html
     assert "Responderam que não" not in html and "Sem resposta" not in html
     assert "Nada pendente da sua equipa." in html
     _add(db, "c", "Bruno", "2027-01-03", answer="Não posso")
