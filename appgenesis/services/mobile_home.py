@@ -101,10 +101,6 @@ class _Shape:
 
     def leader_block(self, block: dict[str, Any], home: dict[str, Any]) -> dict[str, Any]:
         key, title = block["key"], block["title"]
-        if key == "presencas":
-            groups = [self.group([self.row(_join(row["name"], row["department"]), row["dates"]) for row in block["waiting"]],
-                                 empty="" if block["total"] else "Ninguém por confirmar.")]
-            return self.card(key, title, groups, count=block["total"], icon=block.get("icon_key") or "")
         if key == "trocas":
             # Cartão próprio, sempre amarelo: troca de escala, não assiduidade.
             rows = [
@@ -116,10 +112,18 @@ class _Shape:
         if key == "equipa":
             missing = block["missing"]
             empty = "Todos preencheram a disponibilidade mensal." if block["total"] else "Ainda não há liderados."
-            return self.card(key, title, [self.group(
+            groups = [self.group(
                 [self.row(person["name"], person["departments"]) for person in missing],
-                f"Sem disponibilidade mensal preenchida ({len(missing)})" if missing else "", empty="" if missing else empty,
-            )], count=block["total"], note=", ".join(home["departments"]), icon=block.get("icon_key") or "")
+                "Disponibilidade por preencher", empty="" if missing else empty,
+            )]
+            # Subsecção "Aguardando confirmação" (antes um cartão à parte).
+            if block.get("waiting") is not None:
+                groups.append(self.group(
+                    [self.row(_join(row["name"], row["department"]), row["dates"]) for row in block["waiting"]],
+                    block["waiting_title"], empty="" if block["waiting"] else "Ninguém por confirmar.",
+                ))
+            return self.card(key, title, groups, count=block["total"], note=", ".join(home["departments"]),
+                             icon=block.get("icon_key") or "")
         away = block["absences"]
         return self.card(key, title, [
             self.group([self.row(_join(item["name"], item["departments"]), item["period"]) for item in away or []], "Ausências",
@@ -135,7 +139,9 @@ class _Shape:
         # Os restantes processos ficam no lugar do bloco "Para resolver", depois os outros blocos.
         pending = {block["key"]: self.pending_cards(block, home) for block in home["blocks"] if block["key"] == "pendencias"}
         red = [card for cards_of_block in pending.values() for card in cards_of_block if card.get("tone") == VERMELHO]
-        cards = list(red)
+        # Solicitações de troca no topo, como no site.
+        cards = [self.leader_block(block, home) for block in home["blocks"] if block["key"] == "trocas" and block["rows"]]
+        cards.extend(red)
         absences = home["absences"]
         if absences:
             places = [place for absence in absences for place in absence["places"]]
@@ -152,7 +158,7 @@ class _Shape:
         for block in home["blocks"]:
             if block["key"] == "pendencias":
                 cards.extend(card for card in pending[block["key"]] if card.get("tone") != VERMELHO)
-            else:
+            elif block["key"] not in ("trocas", "presencas"):
                 cards.append(self.leader_block(block, home))
         return cards
 

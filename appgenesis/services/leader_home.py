@@ -449,7 +449,9 @@ def build_leader_home_v1(
         {place["record_id"] for absence in absences for place in absence["places"]},
     )
     blocks = []
-    for block in normalize_leader_blocks_v1(home_config):
+    config_blocks = normalize_leader_blocks_v1(home_config)
+    waiting_block = next(block for block in config_blocks if block["key"] == "presencas")
+    for block in config_blocks:
         if not block["enabled"]:
             continue
         key = block["key"]
@@ -459,10 +461,8 @@ def build_leader_home_v1(
                 *refused, *_pending(session, entity_id, team, sidebar_menu_settings, visible, history_map or {}),
             ]}
         elif key == "presencas":
-            if unconfirmed is None:
-                continue
-            # As trocas têm cartão próprio ("trocas"): não se repetem aqui.
-            data = {name: value for name, value in unconfirmed.items() if name != "swaps"}
+            # Sem cartão próprio: vai como subsecção de "A minha equipa" (ver equipa).
+            continue
         elif key == "trocas":
             # Troca de escala, não é assiduidade: cartão à parte, sempre amarelo, com o ícone da Escala de trabalho.
             if unconfirmed is None or not unconfirmed["swaps"]:
@@ -473,6 +473,9 @@ def build_leader_home_v1(
             }
         elif key == "equipa":
             data = {**_team_block(team), **_menu_icon(sidebar_menu_settings, TEAM_ICON_MENU_KEY)}
+            # Subsecção "Aguardando confirmação" (título do bloco presencas), se o bloco estiver ligado.
+            data["waiting_title"] = waiting_block["title"]
+            data["waiting"] = unconfirmed["waiting"] if waiting_block["enabled"] and unconfirmed is not None else None
         else:
             # history_map já vem filtrado pela Condição do perfil.
             records = (history_map or {}).get("agenda") or [] if "agenda" in visible else []

@@ -357,8 +357,7 @@ def test_lider_ve_sempre_e_decide_a_sete_dias(db, days, urgent):
     home = _leader(db, visible_menu_keys=[SCALE], history_map={SCALE: [{"record_id": record_id, "section_key": "aba"}]})
     blocks = {block["key"]: block for block in home["blocks"]}
     assert [(r["name"], r["can_open"]) for r in blocks["trocas"]["rows"]] == [("Ana Exemplo", True)]
-    assert "swaps" not in blocks["presencas"]
-    assert (blocks["presencas"]["total"], blocks["presencas"]["waiting"]) == (0, [])
+    assert blocks["equipa"]["waiting"] == []
     assert [r["label"] for r in blocks["pendencias"]["rows"]] == (["Troca"] if urgent else [])
     assert [b["title"] for b in lh.refused_pending_blocks_v1(home)] == (["Troca"] if urgent else [])
     html = _render("partials/home_leader_blocks_v1.html", leader_home=home)
@@ -511,3 +510,10 @@ def test_a_mao_so_se_repete_a_pessoa_no_dia_se_as_funcoes_o_permitirem(db, acces
     # O próprio registo não conta, e um antigo continua a poder ser editado sem mexer no lugar.
     assert _check(mine, record_id="r1") == "" and _check({**mine, "sala": "Sala 3"}, stored=mine) == ""
     assert _check(mine, menu_config={"outro": 1}) == ""
+
+
+def test_trocas_ficam_no_topo_do_home(db):
+    _do(db, ANA, "request", _add(db, ANA, 10))
+    html = _render("partials/home_leader_blocks_v1.html", leader_home=_leader(db))
+    assert html.index('data-leader-block="trocas"') < html.index('data-leader-block="equipa"')
+    assert html.count('data-leader-block="trocas"') == 1 and "Aguardando confirmação" not in html.split('data-leader-block="equipa"')[0]

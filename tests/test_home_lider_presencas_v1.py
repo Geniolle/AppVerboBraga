@@ -63,7 +63,8 @@ def _home(db, user_id=101, menus=MENUS, **kwargs):
     )
 
 
-def _block(home, key="presencas"):
+def _block(home, key="equipa"):
+    # Aguardando confirmação vive em "A minha equipa" (subsecção "waiting").
     return next((block for block in home["blocks"] if block["key"] == key), None)
 
 
@@ -89,7 +90,6 @@ def test_so_quem_nao_confirmou_de_hoje_em_diante_nos_meus_departamentos(db):
     _add(db, "proprio", "Lia Líder", "2027-01-03")
     home = _home(db)
     block = _block(home)
-    assert block["total"] == 1
     assert block["waiting"] == [{"name": "Ana", "department": "", "dates": "24/12, 10/01"}]
     assert [(r["name"], r["date"], r["answer"], r["can_open"]) for r in _block(home, "pendencias")["rows"]] == [
         ("Bruno", "03/01", "Não posso", False)
@@ -102,7 +102,6 @@ def test_com_mais_de_um_departamento_diz_qual(db):
     _add(db, "c", "Ana", "2027-01-17", department="Diaconato")
     block = _block(_home(db, user_id=102))
     assert [(r["department"], r["dates"]) for r in block["waiting"]] == [("Crianças", "10/01"), ("Louvor", "17/01")]
-    assert block["total"] == 1
 
 
 @pytest.mark.parametrize("visible, shown, can_open", [
@@ -131,9 +130,9 @@ def test_abrir_so_o_que_o_perfil_ja_mostra(db, visible, shown, can_open):
 def test_quem_nao_lidera_nao_ve_e_sem_escala_nao_ha_bloco(db):
     _add(db, "a", "Ana", "2027-01-10")
     assert _home(db, user_id=103) is None
-    assert _block(_home(db, menus=[])) is None
+    assert _block(_home(db, menus=[]))["waiting"] is None
     # Menu partilhado pelo Owner numa entidade que não tem a Escala.
-    assert _block(_home(db, menus=MENUS[1:])) is None
+    assert _block(_home(db, menus=MENUS[1:]))["waiting"] is None
 
 
 def test_sem_opcao_que_confirma_qualquer_resposta_serve(db):
