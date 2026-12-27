@@ -1,4 +1,4 @@
-"""Home do líder: cartão "Reuniões (14 dias)" mostra só o tipo Reunião, nunca os Eventos."""
+"""Home do líder: cartão "Reuniões 14+" mostra só o tipo Reunião, nunca os Eventos."""
 
 from datetime import date, timedelta
 
@@ -22,7 +22,7 @@ def _record(tipo: str, title: str, days: int, state: str = "ativo") -> dict:
 
 
 def test_bloco_reunioes_existe_e_entra_ligado_em_menus_antigos():
-    assert DEFAULT_TITLES["reunioes"] == "Reuniões (14 dias)"
+    assert DEFAULT_TITLES["reunioes"] == "Reuniões 14+"
     blocks = {block["key"]: block for block in normalize_leader_blocks_v1({})}
     assert blocks["reunioes"]["enabled"] is True
 

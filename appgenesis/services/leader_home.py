@@ -40,7 +40,7 @@ AHEAD_DAYS = 14
 BLOCKS_CONFIG_KEY = "leader_blocks"
 DEFAULT_TITLES = {
     "pendencias": "Para resolver", "presencas": "Escalas por confirmar", "trocas": "Solicitações de troca",
-    "a_seguir": "A seguir (14 dias)", "equipa": "A minha equipa", "reunioes": "Reuniões (14 dias)",
+    "a_seguir": "A seguir (14 dias)", "equipa": "A minha equipa", "reunioes": "Reuniões 14+",
 }
 
 
@@ -485,7 +485,8 @@ def build_leader_home_v1(
         elif key == "reunioes":
             # Só reuniões (tipo "Reunião"), sem os eventos. history_map já vem filtrado pela Condição do perfil.
             records = (history_map or {}).get("agenda") or [] if "agenda" in visible else []
-            data = {"events": _events(records, today, meetings_only=True)}
+            # Ícone do menu Agenda, como os outros cartões de processo.
+            data = {"events": _events(records, today, meetings_only=True), **_menu_icon(sidebar_menu_settings, "agenda")}
         else:
             # history_map já vem filtrado pela Condição do perfil.
             records = (history_map or {}).get("agenda") or [] if "agenda" in visible else []
