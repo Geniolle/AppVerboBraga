@@ -4,7 +4,7 @@ from appgenesis.services.agenda_weekly_summary import (
     SUMMARY_DEFAULTS, build_department_weekly_message, select_department_meetings,
     select_next_department_meetings,
 )
-from scripts.agenda.configure_summary_fields import LABELS, add_fields
+from appgenesis.services.agenda_summary_fields import LABELS, add_fields
 
 
 ################################################################################
