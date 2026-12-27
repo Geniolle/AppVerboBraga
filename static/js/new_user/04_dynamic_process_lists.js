@@ -1303,9 +1303,14 @@ function resolveDynamicProcessListCellTextV1(row, column, layoutConfig) {
     if (rowsText !== null) {
       return rowsText || "-";
     }
-    return column.fieldType === "flag"
-      ? (isTruthyFlagValue(rawValue) ? "Sim" : "Não")
-      : (formatIsoDatePtV1(rawValue) || "-");
+    if (column.fieldType === "flag") {
+      return isTruthyFlagValue(rawValue) ? "Sim" : "Não";
+    }
+    // Data com dia da semana (qua, dom...), para ver se o problema é de quarta ou de domingo. Sem badges: estes comparam o texto.
+    if (column.fieldType === "date" && !(Array.isArray(column.badgeRules) && column.badgeRules.length)) {
+      return formatIsoDateWithWeekdayPtV1(rawValue) || "-";
+    }
+    return formatIsoDatePtV1(rawValue) || "-";
   }
   return "-";
 }
@@ -1339,6 +1344,18 @@ function formatIsoDatePtV1(value) {
   const cleanValue = String(value || "");
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cleanValue);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : cleanValue;
+}
+
+const DYNAMIC_PROCESS_WEEKDAYS_PT_V1 = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+function formatIsoDateWithWeekdayPtV1(value) {
+  const cleanValue = String(value || "");
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cleanValue);
+  if (!match) {
+    return formatIsoDatePtV1(cleanValue);
+  }
+  const weekday = DYNAMIC_PROCESS_WEEKDAYS_PT_V1[new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).getDay()];
+  return `${formatIsoDatePtV1(cleanValue)} · ${weekday}`;
 }
 
 function formatProcessRowsForListV1(rawValue) {
