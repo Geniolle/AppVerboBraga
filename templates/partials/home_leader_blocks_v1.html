@@ -45,7 +45,7 @@
     <div class="home-process-title-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1 home-process-icon-amarelo-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2><strong>{{ block.title }}</strong></h2><p class="home-process-count-v1">{{ block.rows|length }}</p></div>
     <ul>
       {% for row in block.rows %}
-      <li><span class="home-row-nome-v1">{{ row.name }}</span>{% if row.role %}<span class="home-row-funcao-v1">{{ row.role }}</span>{% endif %}<span class="dynamic-process-badge-v1 dynamic-process-badge-amarelo-v1 home-row-data-v1" title="No prazo: à espera de um colega">{{ row.date }}</span>{% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", row.name ~ " · " ~ row.date) }}{% endif %}</li>
+      <li><span class="home-row-nome-v1">{{ row.name }}</span>{% if row.role %}<span class="home-row-funcao-v1">{{ row.role }}</span>{% endif %}<span class="home-row-data-v1">{{ row.date }}</span>{% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", row.name ~ " · " ~ row.date) }}{% endif %}</li>
       {% endfor %}
     </ul>
     {{ see_more(block.rows) }}

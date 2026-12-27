@@ -364,7 +364,8 @@ def test_lider_ve_sempre_e_decide_a_sete_dias(db, days, urgent):
     assert "<strong>Solicitações de troca</strong>" in html
     assert html.count(f"open_record={record_id}") == (2 if urgent else 1)
     # Cartão "Solicitações de troca" sempre amarelo; a troca fora do prazo só fica vermelha em "Para resolver".
-    assert html.count("dynamic-process-badge-amarelo-v1") == 1
+    # Data da troca sem bucket: texto simples na linha.
+    assert html.count("dynamic-process-badge-amarelo-v1") == 0
     assert html.count("dynamic-process-badge-vermelho-v1") == 0
     assert html.count("home-process-icon-vermelho-v1") == (1 if urgent else 0)
 

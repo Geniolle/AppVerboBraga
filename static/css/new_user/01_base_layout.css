@@ -1016,7 +1016,7 @@ body {
 /* Listas dos cards: 3 linhas, o resto em "Ver mais" (docs/specs/home-lider-v1.md). */
 .home-process-card-v1 > ul {
   margin: 4px 0 0;
-  padding-left: 16px;
+  padding-left: 0;
 }
 .home-process-card-v1 > ul:has(+ .home-list-more-v1:not([open])) > li:nth-child(n + 4),
 .home-process-card-v1 > ul:has(+ .home-process-foot-v1 > .home-list-more-v1:not([open])) > li:nth-child(n + 4) {
