@@ -153,7 +153,7 @@ def test_lider_ve_os_mesmos_blocos_do_site_pela_mesma_ordem(home, factory):
     assert report_card["count"] == 1 and report_card["tone"] == "amarelo"
     assert _rows(report_card)[0]["text"] == "Colaborador Teste" and _rows(report_card)[0]["open"] == {"menu": REPORT, "record": report}
     assert team["groups"][1]["title"] == "Escalas por confirmar" and team["groups"][1]["rows"][0]["detail"] == _short(11)
-    assert _rows(ahead)[0]["detail"] == f"{_short(3)} a {_short(5)}" and "agenda" in ahead["menus"]
+    assert _rows(ahead)[0]["detail"] == f"{_short(3)} a {_short(5)}" and "agenda" not in ahead["menus"]
     assert team["count"] == 2 and team["note"] == "Crianças" and len(team["groups"][0]["rows"]) == 2
     # Os mesmos dados que a página recebe, na mesma ordem.
     with factory() as session:

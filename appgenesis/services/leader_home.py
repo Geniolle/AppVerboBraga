@@ -490,11 +490,9 @@ def build_leader_home_v1(
             # Ícone do menu Agenda, como os outros cartões de processo.
             data = {"events": _events(records, today, meetings_only=True), **_menu_icon(sidebar_menu_settings, "agenda")}
         else:
-            # history_map já vem filtrado pela Condição do perfil.
-            records = (history_map or {}).get("agenda") or [] if "agenda" in visible else []
+            # Assiduidade: só ausências (a Agenda fica no bloco Reuniões 14+).
             data = {
                 "absences": _absences(session, entity_id, team, sidebar_menu_settings, today),
-                "events": _events(records, today),
                 **_menu_icon(sidebar_menu_settings, ASSIDUIDADE_ICON_MENU_KEY),
             }
         blocks.append({"key": key, "title": block["title"], **data})
