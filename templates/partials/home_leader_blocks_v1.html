@@ -7,7 +7,7 @@
     {% set places = absences|map(attribute="places")|sum(start=[]) %}
     <ul>
       {% for place in places %}
-      <li><span class="home-row-nome-v1">{{ place.name }}</span>{% if place.role %}<span class="home-row-funcao-v1">{{ place.role }}</span>{% endif %}<span class="home-row-data-v1">ausente {{ place.period }}</span></li>
+      <li><span class="home-row-nome-v1">{{ place.name }}</span>{% if place.role %}<span class="home-row-funcao-v1">{{ place.role }}</span>{% endif %}<span class="home-row-data-v1">ausente {{ place.period }}</span>{% if place.row_icon and place.can_open %}{{ row_open(place.menu_key, place, "Abrir", place.name ~ " · " ~ place.period) }}{% endif %}</li>
       {% endfor %}
     </ul>
 {% endmacro %}
@@ -33,10 +33,11 @@
     <div class="home-process-title-v1"><span class="home-process-icon-v1 home-process-icon-{{ tone }}-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(rows[0].icon_key) or sidebar_icon(rows[0].menu_key) }}</span><h2><strong>{{ label }}</strong></h2><p class="home-process-count-v1">{{ rows|length }}</p></div>
     <ul>
       {% for row in rows %}
-      <li><span class="home-row-nome-v1">{{ row.name }}</span>{% if row.role or row.detail %}<span class="home-row-funcao-v1">{% if row.role %}{{ row.role }}{% endif %}{% if row.role and row.detail %} · {% endif %}{{ row.detail }}</span>{% endif %}{% if row.date %}<span class="home-row-data-v1">{{ row.date }}</span>{% endif %}</li>
+      <li><span class="home-row-nome-v1">{{ row.name }}</span>{% if row.role or row.detail %}<span class="home-row-funcao-v1">{% if row.role %}{{ row.role }}{% endif %}{% if row.role and row.detail %} · {% endif %}{{ row.detail }}</span>{% endif %}{% if row.date %}<span class="home-row-data-v1">{{ row.date }}</span>{% endif %}{% if row.row_icon and row.can_open %}{{ row_open(row.menu_key, row, "Abrir", row.name ~ " · " ~ row.date) }}{% endif %}</li>
       {% endfor %}
     </ul>
-    {{ card_footer(rows, rows) }}
+    {# Linhas com ícone: cada uma abre o seu registo; sem botão "Abrir" no rodapé. #}
+    {% if rows|selectattr("row_icon")|list %}{{ see_more_foot(rows) }}{% else %}{{ card_footer(rows, rows) }}{% endif %}
   </article>
 {% endmacro %}
 {# Solicitações de troca: cartão próprio, sempre amarelo, no topo do Home. Troca de escala, não assiduidade. #}
@@ -66,7 +67,7 @@
   <article class="home-process-card-v1" data-leader-block="ausencias">
     <div class="home-process-title-v1"><span class="home-process-icon-v1 home-process-icon-amarelo-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(leader_home.absences[0].icon_key) or sidebar_icon(leader_home.absences[0].icon_menu_key) }}</span><h2><strong>Ausências por confirmar</strong></h2><p class="home-process-count-v1">{{ leader_home.absences|length }}</p></div>
     {{ absence_list(leader_home.absences) }}
-    {{ card_footer(places, places) }}
+    {% if places|selectattr("row_icon")|list %}{{ see_more_foot(places) }}{% else %}{{ card_footer(places, places) }}{% endif %}
   </article>
   {% endif %}
   {% for block in leader_home.blocks if block.key not in ["trocas", "presencas"] %}

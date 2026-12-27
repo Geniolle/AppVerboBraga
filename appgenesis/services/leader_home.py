@@ -303,7 +303,7 @@ def _unconfirmed(
                     days.append(day)
                 continue
             refused.append({
-                **_record(row), "answer": row["answer"], "role": row.get("role") or "",
+                **_record(row), "answer": row["answer"], "role": row.get("role") or "", "row_icon": True,
                 "label": title or str(menus[row["menu_key"]].get("label") or row["menu_key"]),
                 "tone": "vermelho",
             })

@@ -290,7 +290,7 @@ def list_leader_absences(
                         f"{place.date:%d/%m}", place.role, place.department if len(led) > 1 else "",
                     ))),
                     "menu_key": link.scale_menu, "section_key": opened.get(place.record_id, ""),
-                    "can_open": place.record_id in opened,
+                    "can_open": place.record_id in opened, "row_icon": True,
                 })
             if places:
                 result.append({
