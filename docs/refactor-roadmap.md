@@ -1457,3 +1457,4 @@ Só configuração em produção, sem código nem deploy.
 - **FastAPI 0.168** passa a mínimo: o Inventário precisa de `form_limits`, porque o limite de 1000 campos só dava para 250 livros.
 - **Testes:** `tests/test_livraria_stock_v1.py`; em Postgres 16, doze compras simultâneas, fatura repetida, perda e anulação em corrida, sempre com stock igual à soma; fluxo completo num browser em 1366, 1024 e 390 px.
 - **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
+- **Produção:** `7472ff00`, testado na 1001. Dados de teste apagados por SQL, com backup antes: movimentos 5 → 0, linhas de compra 2 → 0, compras 2 → 0, livros 1 → 0.

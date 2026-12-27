@@ -6,7 +6,8 @@ from typing import Any
 
 
 def money(value: Any) -> str:
-    return f"{value:,.2f}".replace(",", " ").replace(".", ",") + " €"
+    # O "+ 0" tira o sinal de um zero negativo: -3 livros a 0,00 dava "-0,00".
+    return f"{round(value, 2) + 0:,.2f}".replace(",", " ").replace(".", ",") + " €"
 
 
 def record_key(value: str) -> int | None:

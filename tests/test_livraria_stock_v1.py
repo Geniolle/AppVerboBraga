@@ -318,3 +318,10 @@ def test_avisa_se_o_stock_nao_bater_com_os_movimentos(admin, factory):
         session.scalars(select(BookstoreProduct).where(BookstoreProduct.number == 1)).one().stock_quantity = 3
         session.commit()
     assert "Livro A (3 em vez de 0)" in admin.get(URL).text
+
+
+def test_valor_zero_nunca_tem_sinal():
+    from appgenesis.routes.bookstore.values import money
+
+    assert money(-3 * Decimal("0")) == money(Decimal("-0.001")) == "0,00 €"
+    assert money(Decimal("-1234.5")) == "-1 234,50 €"
