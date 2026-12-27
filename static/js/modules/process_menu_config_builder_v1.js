@@ -329,6 +329,10 @@
       if (state.visibleSidebarMenuKeys.size && !state.visibleSidebarMenuKeys.has(menuKey)) {
         return;
       }
+      // Menu de um modulo: abre a rota do modulo, nao e um processo desta pagina.
+      if (setting.module_route) {
+        return;
+      }
 
       const cleanMenuLabel = state.normalizeMenuLabelPreserveCase(setting.label) || "Processo";
       const existingConfig = menuConfig[menuKey];

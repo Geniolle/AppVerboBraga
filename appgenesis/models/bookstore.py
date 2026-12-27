@@ -1,0 +1,464 @@
+"""Tabelas do modulo Livraria (docs/specs/livraria-pos-v1.md).
+
+Regras que valem em todas:
+- entity_id em todas as linhas; as ligacoes entre tabelas levam o entity_id, por isso a base de dados
+  recusa ligar dados de entidades diferentes.
+- `id` e interno. `number` e o numero que se mostra, sequencial por entidade.
+- Precos e totais em Numeric(10, 2). Custos em Numeric(12, 4), para a media nao perder centimos.
+- Quem fez fica com o id e o nome do momento, sem chave estrangeira para users (como nos transportes).
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any, Optional
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from appgenesis.models.base import Base, TimestampMixin
+
+LIST_KINDS = ("category", "author", "publisher")
+STOCK_MOVEMENT_KINDS = ("purchase", "sale", "void", "adjustment", "loss", "gift")
+CASH_MOVEMENT_KINDS = ("reinforcement", "handover", "refund")
+SALE_STATUSES = ("completed", "voided")
+CASH_SESSION_STATUSES = ("open", "closed")
+
+MONEY = Numeric(10, 2)
+COST = Numeric(12, 4)
+PERCENT = Numeric(5, 2)
+
+
+def _in(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN ({', '.join(repr(value) for value in values)})"
+
+
+def _entity_fk(column: str, table: str, name: str, **kwargs: Any) -> ForeignKeyConstraint:
+    """Ligacao a outra tabela, sempre dentro da mesma entidade."""
+    return ForeignKeyConstraint(["entity_id", column], [f"{table}.entity_id", f"{table}.id"], name=name, **kwargs)
+
+
+# ###################################################################################
+# (1) CONFIGURACAO DA LOJA
+# ###################################################################################
+
+
+class BookstoreSettings(TimestampMixin, Base):
+    """Uma linha por entidade. Sem linha valem os valores por omissao destas colunas."""
+
+    __tablename__ = "bookstore_settings"
+
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), primary_key=True, autoincrement=False)
+    discount_limit_percent: Mapped[Decimal] = mapped_column(
+        PERCENT, nullable=False, default=Decimal("10"), server_default=text("10")
+    )
+    allow_sale_without_stock: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    receipt_header: Mapped[Optional[str]] = mapped_column(Text)
+    receipt_footer: Mapped[Optional[str]] = mapped_column(Text)
+
+    __table_args__ = (
+        CheckConstraint(
+            "discount_limit_percent >= 0 AND discount_limit_percent <= 100", name="ck_bookstore_settings_discount"
+        ),
+    )
+
+
+class BookstoreList(TimestampMixin, Base):
+    """Categorias, autores e editoras."""
+
+    __tablename__ = "bookstore_lists"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    display_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "id", name="uq_bookstore_lists_entity_id"),
+        UniqueConstraint("entity_id", "kind", "name", name="uq_bookstore_lists_name"),
+        CheckConstraint(_in("kind", LIST_KINDS), name="ck_bookstore_lists_kind"),
+    )
+
+
+class BookstorePaymentMethod(TimestampMixin, Base):
+    __tablename__ = "bookstore_payment_methods"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    display_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    gives_change: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    is_credit: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    goes_to_drawer: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "id", name="uq_bookstore_payment_methods_entity_id"),
+        UniqueConstraint("entity_id", "name", name="uq_bookstore_payment_methods_name"),
+        CheckConstraint("NOT (is_credit AND goes_to_drawer)", name="ck_bookstore_payment_methods_credit"),
+    )
+
+
+# ###################################################################################
+# (2) CATALOGO
+# ###################################################################################
+
+
+class BookstoreProduct(TimestampMixin, Base):
+    """stock_quantity e average_cost so mudam com um movimento de stock, na mesma transacao."""
+
+    __tablename__ = "bookstore_products"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    category_id: Mapped[Optional[int]] = mapped_column(Integer)
+    author_id: Mapped[Optional[int]] = mapped_column(Integer)
+    publisher_id: Mapped[Optional[int]] = mapped_column(Integer)
+    # Sem ISBN ou codigo de barras fica NULL, nunca texto vazio (senao so um artigo podia nao ter).
+    isbn: Mapped[Optional[str]] = mapped_column(String(13))
+    barcode: Mapped[Optional[str]] = mapped_column(String(64))
+    price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    cover_path: Mapped[Optional[str]] = mapped_column(String(255))
+    min_stock: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    # Pode ficar negativo quando a entidade permite vender sem stock.
+    stock_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    average_cost: Mapped[Decimal] = mapped_column(COST, nullable=False, default=Decimal("0"), server_default=text("0"))
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "id", name="uq_bookstore_products_entity_id"),
+        UniqueConstraint("entity_id", "number", name="uq_bookstore_products_number"),
+        UniqueConstraint("entity_id", "isbn", name="uq_bookstore_products_isbn"),
+        UniqueConstraint("entity_id", "barcode", name="uq_bookstore_products_barcode"),
+        _entity_fk("category_id", "bookstore_lists", "fk_bookstore_products_category"),
+        _entity_fk("author_id", "bookstore_lists", "fk_bookstore_products_author"),
+        _entity_fk("publisher_id", "bookstore_lists", "fk_bookstore_products_publisher"),
+        CheckConstraint("isbn IS NULL OR length(isbn) = 13", name="ck_bookstore_products_isbn"),
+        CheckConstraint("barcode IS NULL OR barcode <> ''", name="ck_bookstore_products_barcode"),
+        CheckConstraint("price >= 0 AND min_stock >= 0 AND average_cost >= 0", name="ck_bookstore_products_values"),
+        Index("ix_bookstore_products_entity_title", "entity_id", "title"),
+    )
+
+
+# ###################################################################################
+# (3) COMPRAS
+# ###################################################################################
+
+
+class BookstorePurchase(TimestampMixin, Base):
+    __tablename__ = "bookstore_purchases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    supplier_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    purchased_on: Mapped[date] = mapped_column(Date, nullable=False)
+    invoice_number: Mapped[Optional[str]] = mapped_column(String(80))
+    notes: Mapped[Optional[str]] = mapped_column(Text)
+    created_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by_name: Mapped[str] = mapped_column(String(150), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "id", name="uq_bookstore_purchases_entity_id"),
+        UniqueConstraint("entity_id", "number", name="uq_bookstore_purchases_number"),
+        Index("ix_bookstore_purchases_entity_date", "entity_id", "purchased_on"),
+    )
+
+
+class BookstorePurchaseLine(Base):
+    __tablename__ = "bookstore_purchase_lines"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    purchase_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    line_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    product_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    cover_price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    discount_percent: Mapped[Decimal] = mapped_column(
+        PERCENT, nullable=False, default=Decimal("0"), server_default=text("0")
+    )
+    unit_cost: Mapped[Decimal] = mapped_column(COST, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "id", name="uq_bookstore_purchase_lines_entity_id"),
+        UniqueConstraint("purchase_id", "line_number", name="uq_bookstore_purchase_lines_line"),
+        _entity_fk("purchase_id", "bookstore_purchases", "fk_bookstore_purchase_lines_purchase", ondelete="CASCADE"),
+        _entity_fk("product_id", "bookstore_products", "fk_bookstore_purchase_lines_product"),
+        CheckConstraint("quantity > 0", name="ck_bookstore_purchase_lines_quantity"),
+        CheckConstraint(
+            "cover_price >= 0 AND unit_cost >= 0 AND discount_percent >= 0 AND discount_percent <= 100",
+            name="ck_bookstore_purchase_lines_values",
+        ),
+        Index("ix_bookstore_purchase_lines_product", "entity_id", "product_id"),
+    )
+
+
+# ###################################################################################
+# (4) CAIXA
+# ###################################################################################
+
+
+class BookstoreCashSession(Base):
+    """Da abertura ao fecho da caixa. Uma entidade tem no maximo uma aberta."""
+
+    __tablename__ = "bookstore_cash_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open", server_default=text("'open'"))
+    opening_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    opened_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    opened_by_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    # Preenchidos no fecho.
+    expected_amount: Mapped[Optional[Decimal]] = mapped_column(MONEY)
+    counted_amount: Mapped[Optional[Decimal]] = mapped_column(MONEY)
+    count_details: Mapped[Optional[dict]] = mapped_column(JSON)
+    notes: Mapped[Optional[str]] = mapped_column(Text)
+    closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    closed_by_user_id: Mapped[Optional[int]] = mapped_column(Integer)
+    closed_by_name: Mapped[Optional[str]] = mapped_column(String(150))
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "id", name="uq_bookstore_cash_sessions_entity_id"),
+        UniqueConstraint("entity_id", "number", name="uq_bookstore_cash_sessions_number"),
+        CheckConstraint(_in("status", CASH_SESSION_STATUSES), name="ck_bookstore_cash_sessions_status"),
+        CheckConstraint("opening_amount >= 0", name="ck_bookstore_cash_sessions_opening"),
+        CheckConstraint(
+            "status = 'open' OR (closed_at IS NOT NULL AND expected_amount IS NOT NULL AND counted_amount IS NOT NULL)",
+            name="ck_bookstore_cash_sessions_closed",
+        ),
+        Index(
+            "uq_bookstore_cash_sessions_open",
+            "entity_id",
+            unique=True,
+            postgresql_where=text("status = 'open'"),
+            sqlite_where=text("status = 'open'"),
+        ),
+    )
+
+
+# ###################################################################################
+# (5) VENDAS
+# ###################################################################################
+
+
+class BookstoreSale(Base):
+    """Uma venda nunca se apaga: anula-se, com autor e motivo."""
+
+    __tablename__ = "bookstore_sales"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Criado no ecra do POS: repetir o envio encontra a mesma venda, em vez de criar outra.
+    client_request_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="completed", server_default=text("'completed'")
+    )
+    cash_session_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    sold_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    seller_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    seller_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    # Cliente: ou uma pessoa da entidade (sem copiar os dados dela), ou so nome e telefone.
+    customer_member_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    customer_name: Mapped[Optional[str]] = mapped_column(String(150))
+    customer_phone: Mapped[Optional[str]] = mapped_column(String(40))
+    subtotal: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    discount_total: Mapped[Decimal] = mapped_column(
+        MONEY, nullable=False, default=Decimal("0"), server_default=text("0")
+    )
+    total: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    # Numero do documento emitido no programa de faturacao atual.
+    external_document_number: Mapped[Optional[str]] = mapped_column(String(80))
+    voided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    voided_by_user_id: Mapped[Optional[int]] = mapped_column(Integer)
+    voided_by_name: Mapped[Optional[str]] = mapped_column(String(150))
+    void_reason: Mapped[Optional[str]] = mapped_column(Text)
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "id", name="uq_bookstore_sales_entity_id"),
+        UniqueConstraint("entity_id", "number", name="uq_bookstore_sales_number"),
+        UniqueConstraint("entity_id", "client_request_id", name="uq_bookstore_sales_client_request"),
+        _entity_fk("cash_session_id", "bookstore_cash_sessions", "fk_bookstore_sales_cash_session"),
+        _entity_fk("customer_member_id", "entity_members", "fk_bookstore_sales_customer"),
+        CheckConstraint(_in("status", SALE_STATUSES), name="ck_bookstore_sales_status"),
+        CheckConstraint(
+            "discount_total >= 0 AND total >= 0 AND total = subtotal - discount_total", name="ck_bookstore_sales_totals"
+        ),
+        CheckConstraint(
+            "status <> 'voided' OR (voided_at IS NOT NULL AND voided_by_user_id IS NOT NULL AND void_reason IS NOT NULL)",
+            name="ck_bookstore_sales_voided",
+        ),
+        Index("ix_bookstore_sales_entity_date", "entity_id", "sold_at"),
+        Index("ix_bookstore_sales_cash_session", "entity_id", "cash_session_id"),
+    )
+
+
+class BookstoreSaleLine(Base):
+    """Titulo, preco e custo do momento da venda: mudar o catalogo nao muda o historico."""
+
+    __tablename__ = "bookstore_sale_lines"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    sale_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    line_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    product_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit_price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    discount_amount: Mapped[Decimal] = mapped_column(
+        MONEY, nullable=False, default=Decimal("0"), server_default=text("0")
+    )
+    line_total: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    unit_cost: Mapped[Decimal] = mapped_column(COST, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "id", name="uq_bookstore_sale_lines_entity_id"),
+        UniqueConstraint("sale_id", "line_number", name="uq_bookstore_sale_lines_line"),
+        _entity_fk("sale_id", "bookstore_sales", "fk_bookstore_sale_lines_sale"),
+        _entity_fk("product_id", "bookstore_products", "fk_bookstore_sale_lines_product"),
+        CheckConstraint("quantity > 0", name="ck_bookstore_sale_lines_quantity"),
+        CheckConstraint(
+            "discount_amount >= 0 AND line_total >= 0 AND line_total = quantity * unit_price - discount_amount",
+            name="ck_bookstore_sale_lines_total",
+        ),
+        Index("ix_bookstore_sale_lines_product", "entity_id", "product_id"),
+    )
+
+
+class BookstoreSalePayment(Base):
+    """Uma venda a credito recebe aqui os pagamentos seguintes, na caixa aberta nesse dia."""
+
+    __tablename__ = "bookstore_sale_payments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    sale_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    cash_session_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    payment_method_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Copia da forma de pagamento desse dia: mudar a configuracao nao muda caixas ja fechadas.
+    method_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    is_credit: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    goes_to_drawer: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    # Valor que paga a venda. O troco nunca conta aqui.
+    amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    tendered_amount: Mapped[Optional[Decimal]] = mapped_column(MONEY)
+    change_amount: Mapped[Decimal] = mapped_column(
+        MONEY, nullable=False, default=Decimal("0"), server_default=text("0")
+    )
+    paid_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    received_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    received_by_name: Mapped[str] = mapped_column(String(150), nullable=False)
+
+    __table_args__ = (
+        _entity_fk("sale_id", "bookstore_sales", "fk_bookstore_sale_payments_sale"),
+        _entity_fk("cash_session_id", "bookstore_cash_sessions", "fk_bookstore_sale_payments_cash_session"),
+        _entity_fk("payment_method_id", "bookstore_payment_methods", "fk_bookstore_sale_payments_method"),
+        CheckConstraint("amount > 0 AND change_amount >= 0", name="ck_bookstore_sale_payments_amount"),
+        CheckConstraint(
+            "tendered_amount IS NULL OR tendered_amount = amount + change_amount",
+            name="ck_bookstore_sale_payments_change",
+        ),
+        Index("ix_bookstore_sale_payments_sale", "entity_id", "sale_id"),
+        Index("ix_bookstore_sale_payments_cash_session", "entity_id", "cash_session_id"),
+    )
+
+
+# ###################################################################################
+# (6) MOVIMENTOS
+# ###################################################################################
+
+
+class BookstoreCashMovement(Base):
+    """Dinheiro que entra ou sai da gaveta sem ser venda. O valor e sempre positivo; o tipo da o sentido."""
+
+    __tablename__ = "bookstore_cash_movements"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    cash_session_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    # Venda anulada que deu origem a devolucao.
+    sale_id: Mapped[Optional[int]] = mapped_column(Integer)
+    notes: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by_name: Mapped[str] = mapped_column(String(150), nullable=False)
+
+    __table_args__ = (
+        _entity_fk("cash_session_id", "bookstore_cash_sessions", "fk_bookstore_cash_movements_cash_session"),
+        _entity_fk("sale_id", "bookstore_sales", "fk_bookstore_cash_movements_sale"),
+        CheckConstraint(_in("kind", CASH_MOVEMENT_KINDS), name="ck_bookstore_cash_movements_kind"),
+        CheckConstraint("amount > 0", name="ck_bookstore_cash_movements_amount"),
+        CheckConstraint("kind <> 'refund' OR sale_id IS NOT NULL", name="ck_bookstore_cash_movements_refund"),
+        Index("ix_bookstore_cash_movements_cash_session", "entity_id", "cash_session_id"),
+    )
+
+
+class BookstoreStockMovement(Base):
+    """Cada entrada (positiva) ou saida (negativa). O stock de um livro e a soma destas linhas."""
+
+    __tablename__ = "bookstore_stock_movements"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    product_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit_cost: Mapped[Decimal] = mapped_column(COST, nullable=False)
+    purchase_line_id: Mapped[Optional[int]] = mapped_column(Integer)
+    sale_line_id: Mapped[Optional[int]] = mapped_column(Integer)
+    reason: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by_name: Mapped[str] = mapped_column(String(150), nullable=False)
+
+    __table_args__ = (
+        # Uma linha de venda sai do stock uma vez e, se for anulada, volta uma vez.
+        UniqueConstraint("sale_line_id", "kind", name="uq_bookstore_stock_movements_sale_line"),
+        UniqueConstraint("purchase_line_id", "kind", name="uq_bookstore_stock_movements_purchase_line"),
+        _entity_fk("product_id", "bookstore_products", "fk_bookstore_stock_movements_product"),
+        _entity_fk("purchase_line_id", "bookstore_purchase_lines", "fk_bookstore_stock_movements_purchase_line"),
+        _entity_fk("sale_line_id", "bookstore_sale_lines", "fk_bookstore_stock_movements_sale_line"),
+        CheckConstraint(_in("kind", STOCK_MOVEMENT_KINDS), name="ck_bookstore_stock_movements_kind"),
+        CheckConstraint(
+            "quantity <> 0 AND (kind NOT IN ('purchase', 'void') OR quantity > 0) "
+            "AND (kind NOT IN ('sale', 'loss', 'gift') OR quantity < 0)",
+            name="ck_bookstore_stock_movements_quantity",
+        ),
+        CheckConstraint(
+            "(kind = 'purchase') = (purchase_line_id IS NOT NULL) "
+            "AND (kind IN ('sale', 'void')) = (sale_line_id IS NOT NULL)",
+            name="ck_bookstore_stock_movements_origin",
+        ),
+        Index("ix_bookstore_stock_movements_product", "entity_id", "product_id", "created_at"),
+    )

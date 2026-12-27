@@ -70,6 +70,7 @@ from appgenesis.menu_settings import (
     get_sidebar_menu_settings,
     resolve_menu_key_alias,
 )
+from appgenesis.modules.menus import module_menu_route_v1
 from appgenesis.services.auth import is_admin_user
 from appgenesis.services.page import (
     _active_department_options_v1,
@@ -754,6 +755,10 @@ def new_user_page(
         ):
             resolved_menu = "home"
         # APPGENESIS_PAGE_HANDLER_ALLOW_MEU_PERFIL_V1_END
+        # Menu de um modulo tem ecra proprio: um endereco antigo ou do app com ?menu= vai para la.
+        module_route = module_menu_route_v1(resolved_menu) if resolved_menu in visible_menu_keys else ""
+        if module_route and not clean_settings_edit_key and not is_post_save_return:
+            return RedirectResponse(url=module_route, status_code=status.HTTP_302_FOUND)
         menu_missing_actions_by_menu_v1 = _menu_missing_actions_by_menu_v1(
             session, request, set(visible_menu_keys) | {resolved_menu} if resolved_menu else set(visible_menu_keys)
         )
