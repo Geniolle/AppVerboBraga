@@ -310,12 +310,11 @@ def _unconfirmed(
         for row in list_department_swaps(
             session, entity_id=entity_id, menu_config=menu_config, departments=team["departments"], today=today
         ):
-            if row["record_id"] in absent:
-                continue
             # Cor da etiqueta: amarelo enquanto um colega pode aceitar, vermelho quando já é o líder a decidir.
             tone = "vermelho" if row["urgent"] else "amarelo"
+            # Quem está ausente também pede troca: aparece em Solicitações pendentes; em Para resolver não se repete.
             swaps.append({**_record(row), "department": row["department"] if many else "", "tone": tone})
-            if row["urgent"]:
+            if row["urgent"] and row["record_id"] not in absent:
                 refused.append({**_record(row), "answer": "", "label": row["title"], "tone": tone})
     # Ícone: o processo de origem da vista (Escala de trabalho).
     source = str((own_records_config(configs[0]) or {}).get("menu") or "")
