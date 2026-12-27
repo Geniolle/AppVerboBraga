@@ -19,6 +19,7 @@ from appgenesis.modules.bookstore.catalog import CatalogError, ProductInput
 from appgenesis.modules.bookstore.covers import MAX_MB, delete_cover, store_cover
 from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.routes.bookstore.access import MenuAccess, open_menu, refuse
+from appgenesis.routes.bookstore.values import money, record_key
 from appgenesis.services.access_actions import ACTION_CRIAR, ACTION_EDITAR, ACTION_ELIMINAR
 from appgenesis.services.app_shell_context import get_app_shell_context_v1
 from appgenesis.services.request_cache import cached_request
@@ -42,10 +43,6 @@ ACTIVE, INACTIVE = "ativo", "inativo"
 # ###################################################################################
 # (1) VALORES PARA O ECRA
 # ###################################################################################
-def _money(value: Any) -> str:
-    return f"{value:,.2f}".replace(",", " ").replace(".", ",") + " €"
-
-
 def _availability(row: BookstoreProduct) -> tuple[str, str]:
     if row.stock_quantity <= 0:
         return "out", "Esgotado"
@@ -61,8 +58,8 @@ def _product_row(row: BookstoreProduct, names: dict[int, str]) -> dict[str, Any]
         "label": row.title,
         "author": names.get(row.author_id, "-"),
         "cover": row.cover_path or "",
-        "price": _money(row.price),
-        "average_cost": _money(row.average_cost),
+        "price": money(row.price),
+        "average_cost": money(row.average_cost),
         "stock": row.stock_quantity,
         "availability": availability,
         "availability_label": availability_label,
@@ -180,16 +177,12 @@ def catalog_page(request: Request, tab: str = BOOKS_TAB, editar: str = "") -> Re
         access = open_menu(request, session, MENU_KEY)
         if isinstance(access, Response):
             return access
-        return _page(request, session, access, tab if tab in TABS else BOOKS_TAB, _key(editar))
+        return _page(request, session, access, tab if tab in TABS else BOOKS_TAB, record_key(editar))
 
 
 # ###################################################################################
 # (3) GRAVAR E ELIMINAR
 # ###################################################################################
-def _key(value: str) -> int | None:
-    return int(value) if value.isascii() and value.isdigit() and len(value) <= 9 else None
-
-
 def _save(
     session: Session, entity_id: int, tab: str, key: int | None, typed: dict[str, str], cover: UploadFile | None,
     remove_cover: bool,
@@ -260,7 +253,7 @@ def catalog_save(
         access = open_menu(request, session, MENU_KEY)
         if isinstance(access, Response):
             return access
-        key = _key(editar)
+        key = record_key(editar)
         deleting = operacao == "eliminar"
         needed = ACTION_ELIMINAR if deleting else ACTION_EDITAR if editar else ACTION_CRIAR
         if needed not in access.actions:

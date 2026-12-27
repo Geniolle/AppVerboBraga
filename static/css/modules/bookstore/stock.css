@@ -1,0 +1,181 @@
+/* Livraria: Compras e stock. Capas, grelha e erros vem de catalog.css. */
+
+/* (1) LISTAS */
+.bookstore-table .bookstore-col-short { width: 64px; }
+.bookstore-table .bookstore-col-date { width: 110px; white-space: nowrap; }
+.bookstore-table .bookstore-col-moment { width: 140px; white-space: nowrap; }
+.bookstore-table .bookstore-col-kind { width: 140px; }
+.bookstore-table .bookstore-col-count { width: 130px; }
+.bookstore-table .bookstore-entry { color: #17663f; font-weight: 700; }
+.bookstore-table .bookstore-exit { color: #b42318; font-weight: 700; }
+
+#livraria-movimentos-table [data-admin-column-key="by"] { text-align: left; }
+
+.bookstore-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: 0 0 12px;
+  color: #475569;
+}
+
+/* (2) FORMULARIOS */
+.bookstore-form-grid > .bookstore-field-fornecedor { grid-column: span 6; }
+.bookstore-form-grid > .bookstore-field-notas,
+.bookstore-form-grid > .bookstore-field-motivo { grid-column: 1 / -1; }
+
+.bookstore-lines { display: grid; gap: 10px; margin-top: 18px; }
+
+.bookstore-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 140px 110px 110px 44px;
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid #dbe4f0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.bookstore-line label,
+.bookstore-line-total,
+.bookstore-count-cost {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.bookstore-line-total span { text-transform: uppercase; }
+
+.bookstore-line input,
+.bookstore-line select { width: 100%; min-width: 0; margin: 0; }
+
+.bookstore-line-total output {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bookstore-line button.bookstore-line-remove {
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  font-size: 22px;
+}
+
+.bookstore-line button.bookstore-line-remove:hover { background: #fdeeee; color: #b42318; }
+
+.bookstore-lines-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 18px;
+}
+
+.bookstore-lines-footer p { margin: 0; font-weight: 600; }
+.bookstore-lines-footer output { margin-left: 8px; font-size: 20px; font-variant-numeric: tabular-nums; }
+
+.bookstore-lines-footer button.bookstore-line-add {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px dashed #94a3b8;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--app-shell-primary-v1);
+  font-weight: 700;
+}
+
+.bookstore-lines-footer button.bookstore-line-add:hover { background: #eff6ff; }
+
+/* (3) COMPRA GRAVADA: dentro da lista, que por omissao nao quebra as linhas. */
+#livraria-editar :is(.bookstore-voided-note, .bookstore-hint, .bookstore-copy) { white-space: normal; }
+
+/* contain: as linhas largas deslizam aqui dentro, em vez de alargarem a lista. */
+.bookstore-detail { contain: inline-size; margin-top: 18px; border: 1px solid #dbe4f0; border-radius: 10px; background: #fff; overflow-x: auto; }
+
+.bookstore-detail-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) 44px 92px 74px 86px 92px;
+  gap: 8px;
+  padding: 10px 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bookstore-detail-row + .bookstore-detail-row { border-top: 1px solid #e8eef6; }
+.bookstore-detail-row > span { text-align: right; }
+.bookstore-detail-row > span:first-child { text-align: left; }
+.bookstore-detail-head { font-size: 12px; font-weight: 700; }
+
+.bookstore-voided-note {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  text-align: left;
+}
+
+.bookstore-void {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #dbe4f0;
+}
+
+.bookstore-void label { margin: 0; font-weight: 600; }
+.bookstore-void input[type="text"] { flex: 1 1 220px; width: auto; min-width: 0; margin: 0; }
+
+.bookstore-void button.bookstore-void-button {
+  width: auto;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid #f2c2c2;
+  border-radius: 8px;
+  background: #fff;
+  color: #b42318;
+  font-weight: 700;
+}
+
+.bookstore-void button.bookstore-void-button:hover { background: #fdeeee; }
+.bookstore-copy { margin: 14px 0 0; text-align: left; font-weight: 700; }
+
+/* (4) INVENTARIO */
+.bookstore-col-count input[type="text"] { width: 100%; min-width: 0; margin: 0; text-align: right; }
+.bookstore-count-cost { margin-top: 6px; }
+.bookstore-count-cost[hidden] { display: none; }
+.bookstore-count-footer { display: grid; gap: 10px; max-width: 640px; margin-top: 16px; }
+
+@media (max-width: 1100px) {
+  .bookstore-line { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bookstore-line-book { grid-column: 1 / -1; }
+}
+
+/* Contar a estante faz-se com o telemovel: o campo Contado tem de se ver sem deslizar. */
+@media (max-width: 768px) {
+  #livraria-inventario-table :is([data-admin-column-key="code"], [data-admin-column-key="cost"], [data-admin-column-key="value"]) { display: none; }
+  .bookstore-table .bookstore-col-number { width: 70px; }
+  .bookstore-table .bookstore-col-count { width: 100px; }
+}
+
+@media (max-width: 640px) {
+  .bookstore-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

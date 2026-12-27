@@ -1,6 +1,6 @@
 """Ecras do modulo Livraria. docs/specs/livraria-pos-v1.md
 
-O Catalogo tem o seu ficheiro (catalog.py). Os outros menus ainda so abrem a entrada, com o acesso ja validado.
+O Catalogo (catalog.py) e Compras e stock (stock.py) tem o seu ficheiro. Os outros menus ainda so abrem a entrada, com o acesso ja validado.
 """
 
 from __future__ import annotations
@@ -11,13 +11,14 @@ from fastapi.responses import HTMLResponse, Response
 from appgenesis.db.session import SessionLocal
 from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY, MODULE_MENUS
-from appgenesis.routes.bookstore import catalog
+from appgenesis.routes.bookstore import catalog, stock
 from appgenesis.routes.bookstore.access import open_menu
 from appgenesis.services.request_cache import cached_request
 from appgenesis.web.templates import templates
 
 router = APIRouter(tags=["livraria"])
 router.include_router(catalog.router)
+router.include_router(stock.router)
 
 
 # ###################################################################################
@@ -48,7 +49,7 @@ def _add_screen(menu_key: str, path: str) -> None:
 
 
 for _menu_key, _menu in MODULE_MENUS.items():
-    if _menu.module_key == BOOKSTORE_MODULE_KEY and _menu_key != catalog.MENU_KEY:
+    if _menu.module_key == BOOKSTORE_MODULE_KEY and _menu_key not in (catalog.MENU_KEY, stock.MENU_KEY):
         _add_screen(_menu_key, _menu.route)
 
 

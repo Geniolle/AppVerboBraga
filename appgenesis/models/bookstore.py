@@ -37,7 +37,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from appgenesis.models.base import Base, TimestampMixin
 
 LIST_KINDS = ("category", "author", "publisher")
-STOCK_MOVEMENT_KINDS = ("purchase", "sale", "void", "adjustment", "loss", "gift")
+# void devolve uma venda anulada ao stock; purchase_void retira uma compra anulada.
+STOCK_MOVEMENT_KINDS = ("purchase", "purchase_void", "sale", "void", "adjustment", "loss", "gift")
 CASH_MOVEMENT_KINDS = ("reinforcement", "handover", "refund")
 SALE_STATUSES = ("completed", "voided")
 CASH_SESSION_STATUSES = ("open", "closed")
@@ -170,6 +171,8 @@ class BookstoreProduct(TimestampMixin, Base):
 
 
 class BookstorePurchase(TimestampMixin, Base):
+    """As linhas nao mudam depois de gravadas: uma compra errada anula-se, com autor e motivo."""
+
     __tablename__ = "bookstore_purchases"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -181,10 +184,18 @@ class BookstorePurchase(TimestampMixin, Base):
     notes: Mapped[Optional[str]] = mapped_column(Text)
     created_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
     created_by_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    voided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    voided_by_user_id: Mapped[Optional[int]] = mapped_column(Integer)
+    voided_by_name: Mapped[Optional[str]] = mapped_column(String(150))
+    void_reason: Mapped[Optional[str]] = mapped_column(Text)
 
     __table_args__ = (
         UniqueConstraint("entity_id", "id", name="uq_bookstore_purchases_entity_id"),
         UniqueConstraint("entity_id", "number", name="uq_bookstore_purchases_number"),
+        CheckConstraint(
+            "voided_at IS NULL OR (voided_by_user_id IS NOT NULL AND voided_by_name IS NOT NULL AND void_reason IS NOT NULL)",
+            name="ck_bookstore_purchases_voided",
+        ),
         Index("ix_bookstore_purchases_entity_date", "entity_id", "purchased_on"),
     )
 
@@ -452,11 +463,11 @@ class BookstoreStockMovement(Base):
         CheckConstraint(_in("kind", STOCK_MOVEMENT_KINDS), name="ck_bookstore_stock_movements_kind"),
         CheckConstraint(
             "quantity <> 0 AND (kind NOT IN ('purchase', 'void') OR quantity > 0) "
-            "AND (kind NOT IN ('sale', 'loss', 'gift') OR quantity < 0)",
+            "AND (kind NOT IN ('purchase_void', 'sale', 'loss', 'gift') OR quantity < 0)",
             name="ck_bookstore_stock_movements_quantity",
         ),
         CheckConstraint(
-            "(kind = 'purchase') = (purchase_line_id IS NOT NULL) "
+            "(kind IN ('purchase', 'purchase_void')) = (purchase_line_id IS NOT NULL) "
             "AND (kind IN ('sale', 'void')) = (sale_line_id IS NOT NULL)",
             name="ck_bookstore_stock_movements_origin",
         ),
