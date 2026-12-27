@@ -215,7 +215,7 @@ def test_blocos_ligar_titulo_e_ordem(db):
     assert config["outra"] == 1
     home = lh.build_leader_home_v1(db, entity_id=1, user_id=101,
                                    sidebar_menu_settings=[{"key": "home", "menu_config": config}])
-    assert [(b["key"], b["title"]) for b in home["blocks"]] == [("equipa", "Equipa"), ("a_seguir", "Próximos"), ("reunioes", "Reuniões (14 dias)")]
+    assert [(b["key"], b["title"]) for b in home["blocks"]] == [("equipa", "Equipa"), ("a_seguir", "Próximos"), ("reunioes", "Reuniões 14+")]
     off = [{**b, "enabled": False} for b in config["leader_blocks"]]
     assert lh.build_leader_home_v1(db, entity_id=1, user_id=101, sidebar_menu_settings=[
         {"key": "home", "menu_config": {"leader_blocks": off}}]) is None
