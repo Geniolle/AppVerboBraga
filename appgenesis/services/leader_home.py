@@ -39,8 +39,8 @@ TEAM_ICON_MENU_KEY = "meu_perfil"
 AHEAD_DAYS = 14
 BLOCKS_CONFIG_KEY = "leader_blocks"
 DEFAULT_TITLES = {
-    "pendencias": "Para resolver", "presencas": "Escalas por confirmar", "a_seguir": "A seguir (14 dias)",
-    "equipa": "A minha equipa",
+    "pendencias": "Para resolver", "presencas": "Escalas por confirmar", "trocas": "Solicitações de troca",
+    "a_seguir": "A seguir (14 dias)", "equipa": "A minha equipa",
 }
 
 
@@ -461,7 +461,16 @@ def build_leader_home_v1(
         elif key == "presencas":
             if unconfirmed is None:
                 continue
-            data = unconfirmed
+            # As trocas têm cartão próprio ("trocas"): não se repetem aqui.
+            data = {name: value for name, value in unconfirmed.items() if name != "swaps"}
+        elif key == "trocas":
+            # Troca de escala, não é assiduidade: cartão à parte, sempre amarelo, com o ícone da Escala de trabalho.
+            if unconfirmed is None or not unconfirmed["swaps"]:
+                continue
+            data = {
+                "rows": unconfirmed["swaps"],
+                "icon_menu_key": unconfirmed["icon_menu_key"], "icon_key": unconfirmed["icon_key"],
+            }
         elif key == "equipa":
             data = {**_team_block(team), **_menu_icon(sidebar_menu_settings, TEAM_ICON_MENU_KEY)}
         else:

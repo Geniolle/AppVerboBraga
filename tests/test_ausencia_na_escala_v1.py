@@ -290,12 +290,12 @@ def test_ver_mais_fica_no_rodape_do_card(db):
 
 
 def test_troca_pedida_por_quem_esta_ausente_aparece_nas_solicitacoes_do_home(db):
-    # A pessoa ausente pede troca: o pedido tem de aparecer em "Solicitações pendentes", não só no cartão da ausência.
+    # A pessoa ausente pede troca: o pedido tem de aparecer no cartão "Solicitações de troca", não só no da ausência.
     record_id = _add(db, ANA, 7)
     _post(db, ANA, 5, 9)
     base._do(db, ANA, "request", record_id)
     home = base._leader(db, visible_menu_keys=[SCALE], history_map={SCALE: [{"record_id": record_id, "section_key": "aba"}]})
-    presencas = next(block for block in home["blocks"] if block["key"] == "presencas")
-    assert [row["record_id"] for row in presencas["swaps"]] == [record_id]
+    trocas = next(block for block in home["blocks"] if block["key"] == "trocas")
+    assert [row["record_id"] for row in trocas["rows"]] == [record_id]
     html = base._render("partials/home_leader_blocks_v1.html", leader_home=home)
-    assert "<strong>Solicitações pendentes</strong>" in html
+    assert "<strong>Solicitações de troca</strong>" in html

@@ -216,8 +216,8 @@ def test_troca_aceita_um_colega_e_quem_pediu_tira_o_aviso(home, factory):
     card = next(card for card in home.cards(COLEGA) if card["title"] == "Troca")
     button = _rows(card)[0]["buttons"][0]
     assert button["action"] == "accept" and "Colaborador Teste" in button["confirm"]["message"]
-    leader = home.cards(LIDER)[1]
-    assert leader["groups"][1]["title"] == "Solicitações pendentes" and leader["groups"][1]["rows"][0]["tag"]["tone"] == "amarelo"
+    trocas = next(card for card in home.cards(LIDER) if card["title"] == "Solicitações de troca")
+    assert _rows(trocas)[0]["tag"]["tone"] == "amarelo"
     assert "é sua" in home.act(COLEGA, "accept", MINE, record_id).json()["message"]
     assert home.values(record_id)["quem"] == "Colega Teste"
     assert home.act(COLEGA, "accept", MINE, record_id).status_code == 422

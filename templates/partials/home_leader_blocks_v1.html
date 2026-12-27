@@ -80,17 +80,16 @@
     {% if not block.total %}
     <p class="home-process-empty-v1">Ninguém por confirmar.</p>
     {% endif %}
-    {% if block.swaps %}
-    <p class="home-process-last-v1"><strong>Solicitações pendentes</strong></p>
+    {% elif block.key == "trocas" %}
+    <div class="home-process-title-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1 home-process-icon-amarelo-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2><strong>{{ block.title }}</strong></h2><p class="home-process-count-v1">{{ block.rows|length }}</p></div>
     <ul>
-      {% for row in block.swaps %}
+      {% for row in block.rows %}
       <li>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}
-        <span class="dynamic-process-badge-v1 dynamic-process-badge-{{ row.tone }}-v1" title="{{ "Prazo ultrapassado: decida quem fica" if row.tone == "vermelho" else "No prazo: à espera de um colega" }}">{{ row.date }}</span>
+        <span class="dynamic-process-badge-v1 dynamic-process-badge-amarelo-v1" title="No prazo: à espera de um colega">{{ row.date }}</span>
         {% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", row.name ~ " · " ~ row.date) }}{% endif %}</li>
       {% endfor %}
     </ul>
-    {{ see_more(block.swaps) }}
-    {% endif %}
+    {{ see_more(block.rows) }}
     {% elif block.key == "a_seguir" %}
     <h2>{{ block.title }}</h2>
     <p class="home-process-last-v1"><strong>Ausências</strong></p>
