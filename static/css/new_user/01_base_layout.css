@@ -1754,6 +1754,22 @@ label {
 .home-row-dates-abaixo-v1 {
   display: block;
 }
+/* Ausências por confirmar: período abaixo do nome, para poupar espaço na linha. */
+.home-row-datas-abaixo-v1 > li {
+  flex-wrap: wrap;
+}
+.home-row-datas-abaixo-v1 > li > .home-row-nome-v1,
+.home-row-datas-abaixo-v1 > li > .home-row-funcao-v1 {
+  order: 1;
+}
+.home-row-datas-abaixo-v1 > li > .home-row-open-v1 {
+  order: 2;
+}
+.home-row-datas-abaixo-v1 > li > .home-row-data-v1 {
+  order: 3;
+  flex: 0 0 100%;
+  text-align: left;
+}
 /* Nome, função e data numa única linha em todos os cards do Home do líder. */
 .home-process-card-v1 > ul > li {
   gap: 8px;
