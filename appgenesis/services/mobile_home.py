@@ -122,6 +122,11 @@ class _Shape:
                 ))
             return self.card(key, title, groups, count=block["total"], note=", ".join(home["departments"]),
                              icon=block.get("icon_key") or "")
+        if key == "reunioes":
+            return self.card(key, title, [self.group(
+                [self.row(item["title"], _join(item["date"], item["time"], item["department"])) for item in block["events"]],
+                "Reuniões", empty="Sem reuniões nos próximos 14 dias.",
+            )], menus=["agenda"])
         away = block["absences"]
         return self.card(key, title, [
             self.group([self.row(_join(item["name"], item["departments"]), item["period"]) for item in away or []], "Ausências",

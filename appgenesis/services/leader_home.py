@@ -40,7 +40,7 @@ AHEAD_DAYS = 14
 BLOCKS_CONFIG_KEY = "leader_blocks"
 DEFAULT_TITLES = {
     "pendencias": "Para resolver", "presencas": "Escalas por confirmar", "trocas": "Solicitações de troca",
-    "a_seguir": "A seguir (14 dias)", "equipa": "A minha equipa",
+    "a_seguir": "A seguir (14 dias)", "equipa": "A minha equipa", "reunioes": "Reuniões (14 dias)",
 }
 
 
@@ -185,12 +185,17 @@ def _absences(
     return [{"name": name, "period": period, "departments": dept} for _, name, period, dept in sorted(found)]
 
 
-def _events(records: list[dict[str, Any]], today: date) -> list[dict[str, str]]:
-    """Eventos de todos os departamentos nos próximos dias. records já vem filtrado pelo perfil de quem vê."""
+def _events(records: list[dict[str, Any]], today: date, *, meetings_only: bool = False) -> list[dict[str, str]]:
+    """Eventos de todos os departamentos nos próximos dias. records já vem filtrado pelo perfil de quem vê.
+
+    meetings_only: só o tipo "Reunião" (sem os "Evento").
+    """
     found = []
     for record in records:
         values = record.get("values") or {}
         if not agenda._record_is_active(record):
+            continue
+        if meetings_only and agenda._normalized_text(values.get(agenda.AGENDA_MEETING_TYPE_FIELD)) != "reuniao":
             continue
         when = agenda._parse_agenda_date(values.get(agenda.AGENDA_DATE_FIELD))
         title = str(values.get(agenda.AGENDA_TITLE_FIELD) or "").strip()
@@ -477,6 +482,10 @@ def build_leader_home_v1(
             # Subsecção "Aguardando confirmação" (título do bloco presencas), se o bloco estiver ligado.
             data["waiting_title"] = waiting_block["title"]
             data["waiting"] = unconfirmed["waiting"] if waiting_block["enabled"] and unconfirmed is not None else None
+        elif key == "reunioes":
+            # Só reuniões (tipo "Reunião"), sem os eventos. history_map já vem filtrado pela Condição do perfil.
+            records = (history_map or {}).get("agenda") or [] if "agenda" in visible else []
+            data = {"events": _events(records, today, meetings_only=True)}
         else:
             # history_map já vem filtrado pela Condição do perfil.
             records = (history_map or {}).get("agenda") or [] if "agenda" in visible else []
