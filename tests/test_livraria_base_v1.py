@@ -6,6 +6,8 @@ import json
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from importlib import import_module
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
 
 import pytest
 from fastapi import Request
@@ -40,9 +42,12 @@ from appgenesis.routes.profile import page_handler
 from appgenesis.services import access_filter
 from appgenesis.services.page import resolve_visible_menu_keys_v1
 from appgenesis.services.session import set_authenticated_session
-from scripts.modules import setup_bookstore
 
 bookstore_module = import_module("appgenesis.routes.bookstore.router")
+_spec = spec_from_file_location(
+    "setup_bookstore", Path(__file__).resolve().parents[1] / "scripts/modules/setup_bookstore.py")
+setup_bookstore = module_from_spec(_spec)
+_spec.loader.exec_module(setup_bookstore)
 
 OWNER, IGREJA, OUTRA = 1, 2, 3
 ADMIN, VENDEDOR, SEM_PERFIL, SEM_EXIBIR, DE_OUTRA = 1, 2, 3, 4, 5
