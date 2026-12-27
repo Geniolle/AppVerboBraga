@@ -1,6 +1,6 @@
 // Peças comuns a todos os ecrãs. Cores do site (static/css/new_user/01_base_layout.css), em claro e escuro.
 import { usePathname, useRouter } from 'expo-router';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   AccessibilityInfo,
@@ -168,7 +168,7 @@ export function FloatingButton({ label, bottom, onPress }: { label: string; bott
 /** Treme curto quando surge um erro. Sem movimento se o sistema pedir reduzir animações. */
 export function ErrorNote({ message }: { message: string }) {
   const palette = usePalette();
-  const shake = useRef(new Animated.Value(0)).current;
+  const [shake] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!message) return;
     let cancelled = false;
