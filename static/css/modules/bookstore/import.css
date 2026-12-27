@@ -1,0 +1,45 @@
+/* Livraria: Importar a folha. Erros e ajudas vem de catalog.css; as listas sao as do Genesis. */
+.bookstore-import-file { max-width: 560px; margin-top: 14px; }
+
+.bookstore-import-status { margin: 12px 0 0; color: #475569; font-weight: 600; text-align: left; }
+.bookstore-import-status:empty { display: none; }
+
+.bookstore-import-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin: 0;
+}
+
+.bookstore-import-stats div { display: flex; flex-direction: column-reverse; }
+.bookstore-import-stats dt { color: #475569; font-size: 13px; }
+.bookstore-import-stats dd { margin: 0; color: #0f172a; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.bookstore-import-problems { margin: 10px 0 0; padding-left: 20px; color: #b42318; text-align: left; }
+.bookstore-import-problems:empty { display: none; }
+
+.bookstore-table .bookstore-col-short { width: 70px; }
+.bookstore-table .bookstore-col-date { width: 160px; white-space: nowrap; }
+.bookstore-table .bookstore-col-isbn { width: 140px; }
+.bookstore-table .bookstore-col-state { width: 100px; }
+
+/* A explicacao fica com a largura que sobra e le-se toda, tambem no telemovel. */
+.bookstore-table.bookstore-import-notes { table-layout: fixed; }
+.bookstore-import-notes .bookstore-col-place { width: 20%; }
+.bookstore-import-notes .bookstore-col-item { width: 28%; }
+/* A ultima coluna de um cartao e estreita por regra geral (05_responsive.css). */
+.bookstore-table.bookstore-import-notes .bookstore-col-message { width: 52%; }
+
+.bookstore-table.bookstore-import-notes th,
+.bookstore-table.bookstore-import-notes td {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .bookstore-table.bookstore-import-notes { min-width: 0; }
+  .bookstore-import-notes .bookstore-col-place { width: 36%; }
+  .bookstore-import-notes .bookstore-col-item { width: 24%; }
+  .bookstore-table.bookstore-import-notes .bookstore-col-message { width: 40%; }
+}

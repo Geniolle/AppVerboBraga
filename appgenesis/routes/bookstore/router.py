@@ -1,6 +1,6 @@
 """Ecras do modulo Livraria. docs/specs/livraria-pos-v1.md
 
-O Catalogo (catalog.py) e Compras e stock (stock.py) tem o seu ficheiro. Os outros menus ainda so abrem a entrada, com o acesso ja validado.
+O Catalogo (catalog.py), a importacao da folha (importing.py) e Compras e stock (stock.py) tem o seu ficheiro. Os outros menus ainda so abrem a entrada, com o acesso ja validado.
 """
 
 from __future__ import annotations
@@ -11,13 +11,14 @@ from fastapi.responses import HTMLResponse, Response
 from appgenesis.db.session import SessionLocal
 from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY, MODULE_MENUS
-from appgenesis.routes.bookstore import catalog, stock
+from appgenesis.routes.bookstore import catalog, importing, stock
 from appgenesis.routes.bookstore.access import open_menu
 from appgenesis.services.request_cache import cached_request
 from appgenesis.web.templates import templates
 
 router = APIRouter(tags=["livraria"])
 router.include_router(catalog.router)
+router.include_router(importing.router)
 router.include_router(stock.router)
 
 

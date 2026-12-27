@@ -1,0 +1,108 @@
+{# Relatorio da importacao, metido na pagina por import_v1.js. #}
+
+{# ################################################################################### #}
+{# (1) LISTA #}
+{# ################################################################################### #}
+{# columns: (chave, titulo, classe) #}
+{% macro list_card(id, title, hint, columns, rows, css="") %}
+  {% if rows %}
+  <section id="{{ id }}" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1">
+    <h2>{{ title }} ({{ rows|length }})</h2>
+    {% if hint %}<p class="bookstore-hint">{{ hint }}</p>{% endif %}
+    <div class="admin-subprocess-table-wrap-v1">
+      <table id="{{ id }}-table" class="admin-subprocess-table-v1 bookstore-table {{ css }}" data-admin-responsive-table="1">
+        <thead>
+          <tr>
+            {% for key, label, column_css in columns %}
+            <th class="{{ column_css }}">{{ label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            {% for key, label, column_css in columns %}
+            <td class="{{ column_css }}">{{ row[key] }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="{{ id }}-limiter" class="table-limiter"></div>
+  </section>
+  {% endif %}
+{% endmacro %}
+
+{% set note_columns = [
+  ("place", "Onde", "bookstore-col-place"),
+  ("item", "Título", "bookstore-col-item"),
+  ("message", "O que se passa", "bookstore-col-message"),
+] %}
+
+{# ################################################################################### #}
+{# (2) RESUMO E GRAVACAO #}
+{# ################################################################################### #}
+{% if error %}
+<section class="card admin-subprocess-card-v1">
+  <p class="bookstore-form-error" role="alert">{{ error }}</p>
+</section>
+{% else %}
+<section class="card admin-subprocess-card-v1" data-import-summary{% if done %} data-import-done{% endif %}>
+  <h2>{{ "Importação concluída" if done else "Simulação" }}</h2>
+  {% if changed %}<p class="bookstore-form-error" role="alert">A folha ou o Catálogo mudaram desde a simulação. Nada foi gravado: veja o novo relatório.</p>{% endif %}
+  <dl class="bookstore-import-stats">
+    {% for value, one, many in stats %}
+    <div><dt>{{ one if value == 1 else many }}</dt><dd>{{ value }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% if done %}
+  <p class="bookstore-hint">O stock mostra tudo o que foi comprado. Acerte-o com a contagem da estante, em Compras e stock, Inventário.</p>
+  {% elif nothing_new %}
+  <p class="bookstore-hint">Não há nada novo para gravar.</p>
+  {% else %}
+  <p class="bookstore-hint">Nada foi gravado. O que precisa de correção fica de fora; corrija a folha e importe outra vez, sem repetir o que já entrou.</p>
+  <div class="form-action-row admin-subprocess-actions-v1">
+    <button type="button" class="action-btn" data-import-confirm="{{ fingerprint }}">Importar</button>
+    <button type="button" class="action-btn-cancel" data-appgenesis-cancel-local data-import-reset>Cancelar</button>
+  </div>
+  {% endif %}
+</section>
+
+{# ################################################################################### #}
+{# (3) CAPAS #}
+{# ################################################################################### #}
+{% if covers_total %}
+<section class="card admin-subprocess-card-v1" data-import-covers="{{ covers|tojson|forceescape }}">
+  <h2>Capas</h2>
+  <p class="bookstore-hint">{{ covers_total }} livro{{ "s" if covers_total != 1 }} sem capa. Escolha todas as imagens da pasta TITULOS_Images: cada uma vai para o seu livro pelo nome do ficheiro. PNG, JPG ou WEBP, até {{ cover_max_mb }} MB cada.</p>
+  <div class="field admin-subprocess-field-v1 bookstore-import-file">
+    <label for="importar-capas">Imagens</label>
+    <input id="importar-capas" type="file" multiple accept="image/png,image/jpeg,image/webp" data-cover-files data-max-mb="{{ cover_max_mb }}">
+  </div>
+  <div class="form-action-row admin-subprocess-actions-v1">
+    <button type="button" class="action-btn" data-cover-send>Enviar capas</button>
+  </div>
+  <p class="bookstore-import-status" role="status" data-cover-status></p>
+  <ul class="bookstore-import-problems" data-cover-problems></ul>
+</section>
+{% endif %}
+
+{{ list_card("importar-bloqueados", "Não entra até corrigir", "Corrija na folha e simule outra vez.", note_columns, blocked, "bookstore-import-notes") }}
+{{ list_card("importar-avisos", "Entra, mas convém rever", "", note_columns, warnings, "bookstore-import-notes") }}
+{{ list_card("importar-creditos", "Vendas a crédito na folha",
+  "As vendas antigas não são importadas agora. Confirme aqui se ficou alguma dívida por receber.", [
+  ("document", "Documento", "admin-col-main-v1"), ("row", "Linha", "bookstore-col-short"),
+  ("date", "Data", "bookstore-col-date"), ("total", "Total (€)", "bookstore-col-number"),
+  ("validated", "Pagamento validado", "bookstore-col-date"),
+], credits) }}
+{{ list_card("importar-livros", "Livros novos", "", [
+  ("title", "Título", "admin-col-main-v1"), ("author", "Autor", "admin-col-text-v1"),
+  ("isbn", "ISBN", "bookstore-col-isbn"), ("price", "Preço", "bookstore-col-number"),
+  ("state", "Estado", "bookstore-col-state"),
+], books) }}
+{{ list_card("importar-compras", "Compras novas", "Total: " ~ purchases_total, [
+  ("date", "Data", "bookstore-col-date"), ("supplier", "Fornecedor", "admin-col-main-v1"),
+  ("quantity", "Livros", "bookstore-col-number"), ("total", "Total", "bookstore-col-number"),
+], purchases) }}
+{% endif %}

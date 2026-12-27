@@ -39,7 +39,7 @@ Registo de acesso por entidade a módulos não-core.
 | `administrativo` | ✅ Core | Ativo |
 | `meu_perfil` | ✅ Core | Ativo |
 | `tesouraria` | ❌ Pago | Planeado — sem rotas funcionais ainda |
-| `livraria` | ❌ Pago | Em construção: menus, acesso, tabelas, catálogo, compras e stock (`docs/specs/livraria-pos-v1.md`) |
+| `livraria` | ❌ Pago | Em construção: menus, acesso, tabelas, catálogo, importação da folha, compras e stock (`docs/specs/livraria-pos-v1.md`) |
 
 ## Função de Resolução
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from fastapi import HTTPException, Request, status
 from fastapi.responses import RedirectResponse, Response
@@ -39,14 +39,21 @@ def _resolve_access(session: Session, user: dict, entity_id: int | None, menu_ke
     # A mesma regra do menu lateral: o que nao aparece la, nao abre aqui.
     if permissions["selected_entity_id"] != entity_id or menu_key not in visible:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=NO_ACCESS)
-    actions = resolve_menu_actions_v1(
+    access = MenuAccess(user, entity_id, visible, frozenset())
+    return replace(access, actions=menu_actions(session, access, menu_key))
+
+
+def menu_actions(session: Session, access: MenuAccess, menu_key: str) -> frozenset[str]:
+    """As acoes noutro menu da Livraria, para um ecra que grava nos dois. Vazio sem acesso a esse menu."""
+    if menu_key not in access.visible_menu_keys:
+        return frozenset()
+    return resolve_menu_actions_v1(
         session,
-        entity_id=entity_id,
-        user_system_type=session.get(User, user["id"]).system_type,
+        entity_id=access.entity_id,
+        user_system_type=session.get(User, access.user["id"]).system_type,
         menu_key=menu_key,
-        user_id=user["id"],
+        user_id=access.user["id"],
     )
-    return MenuAccess(user, entity_id, visible, actions)
 
 
 def refuse(request: Request, message: str, status_code: int = status.HTTP_403_FORBIDDEN) -> Response:
@@ -68,4 +75,4 @@ def open_menu(request: Request, session: Session, menu_key: str) -> MenuAccess |
         return refuse(request, error.detail, error.status_code)
 
 
-__all__ = ["MenuAccess", "open_menu", "refuse"]
+__all__ = ["MenuAccess", "menu_actions", "open_menu", "refuse"]
