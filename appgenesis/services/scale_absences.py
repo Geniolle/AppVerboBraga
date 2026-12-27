@@ -286,6 +286,7 @@ def list_leader_absences(
                     continue
                 places.append({
                     "record_id": place.record_id, "name": absence.name, "period": absence.period, "role": place.role,
+                    "validate_date": f"{place.date:%d/%m}",
                     "detail": " · ".join(filter(None, (
                         f"{place.date:%d/%m}", place.role, place.department if len(led) > 1 else "",
                     ))),
