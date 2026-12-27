@@ -81,7 +81,6 @@ class _Shape:
         for label in dict.fromkeys(row["label"] for row in block["rows"]):
             rows = [row for row in block["rows"] if row["label"] == label]
             openable = [row for row in rows if row["can_open"]]
-            people = len({row["name"] for row in rows})
             # Vermelho se alguma linha estiver sem pessoa; senao amarelo. So o icone muda de cor.
             tone = VERMELHO if any(row["tone"] == VERMELHO for row in rows) else AMARELO
             open_row = openable[0] if openable else None
@@ -93,7 +92,6 @@ class _Shape:
                     for row in rows
                 ])],
                 count=len(rows), icon=rows[0].get("icon_key") or "", tone=tone,
-                note=f"{people} {'pessoa' if people == 1 else 'pessoas'}",
                 open=None if open_row is None else self.open(
                     open_row["menu_key"], open_row["record_id"] if len(openable) == 1 else ""),
             ))
@@ -146,13 +144,11 @@ class _Shape:
         absences = home["absences"]
         if absences:
             places = [place for absence in absences for place in absence["places"]]
-            people = len({place["name"] for place in places})
             openable = [place for place in places if place["can_open"]]
             open_place = openable[0] if openable else None
             cards.append(self.card(
                 "ausencias", LEADER_TITLE, [{**self.absences(absences), "title": ""}], count=len(absences),
                 icon=absences[0].get("icon_key") or "", tone=AMARELO,
-                note=f"{people} {'pessoa' if people == 1 else 'pessoas'}",
                 open=None if open_place is None else self.open(
                     open_place["menu_key"], open_place["record_id"] if len(openable) == 1 else ""),
             ))
