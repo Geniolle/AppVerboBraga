@@ -71,6 +71,7 @@ services:
       # para que cada deploy o atualize sem docker cp.
       - entities_prod:/app/static/entities
       - profile_photos_prod:/app/static/profile_photos
+      - bookstore_prod:/app/static/bookstore
       - agenda_prod:/app/static/agenda
       - ./backups:/backups
     healthcheck:
@@ -122,6 +123,7 @@ volumes:
   umami_db_prod:
   entities_prod:
   profile_photos_prod:
+  bookstore_prod:
   agenda_prod:
 
 networks:

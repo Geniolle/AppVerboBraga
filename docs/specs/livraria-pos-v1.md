@@ -1,0 +1,138 @@
+# Livraria e ponto de venda (v1)
+
+**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base) e 2 (catálogo) implementadas. Ponto de venda, Compras e stock, Caixa e Relatórios abrem, mas ainda não têm funções.
+
+Módulo **Livraria**: ponto de venda tátil (POS), catálogo, compras, stock, caixa e relatórios da Verbo Shop. Substitui a folha de cálculo AppVerboShop.
+
+## 1. Ecrãs propostos
+
+Protótipo clicável: `docs/specs/assets/livraria-pos/prototipo.html` (abrir no browser). Os preços, o stock e as vendas são exemplos; as capas são as que já estão no site.
+
+| Ecrã | O que faz |
+|---|---|
+| ![Venda](assets/livraria-pos/01-venda.png) | **Venda.** A estante da loja: tocar na capa junta o livro à venda. "+" e "−" mudam a quantidade. O total está sempre visível em Cobrar. |
+| ![Pesquisa](assets/livraria-pos/02-pesquisa.png) | **Pesquisa.** Teclado no ecrã, com resultados a cada letra. Um leitor de código de barras junta o livro diretamente. |
+| ![Detalhe](assets/livraria-pos/03-detalhe.png) | **Detalhe.** Manter o dedo na capa mostra preço, stock e outros livros do autor. |
+| ![Pagamento](assets/livraria-pos/04-pagar.png) | **Pagamento.** Notas e teclado grandes; o troco calcula-se sozinho. Permite dois pagamentos na mesma venda. |
+| ![Conclusão](assets/livraria-pos/05-fim.png) | **Conclusão.** Troco em destaque, comprovativo opcional e nova venda com um toque. |
+| ![Caixa](assets/livraria-pos/06-caixa.png) | **Fecho de caixa.** Contagem por nota e moeda, com a diferença entre o contado e o esperado. |
+| ![Catálogo](assets/livraria-pos/07-catalogo.png) | **Catálogo no Gênesis.** Lista padrão do sistema, com ativos e inativos. |
+
+Regras do ecrã tátil: alvos com pelo menos 44 px (os principais com 70 px ou mais), nada depende de passar o rato, tudo se faz sem teclado físico. Base desenhada para 1366×768; adapta-se a 1024×768 e 1920×1080.
+
+## 2. Âmbito
+
+**Dentro da v1:** vender, descontar, anular, pôr uma venda em espera, crédito a clientes, catálogo com capas, compras a fornecedores, stock, abrir e fechar caixa, relatórios e importação da folha.
+
+**Fora da v1:** emissão de faturas, ligação automática ao terminal TPA ou ao MB WAY, venda sem internet, loja online e encomendas de clientes.
+
+## 3. Menus e acesso
+
+Secção **Livraria** no menu lateral, com cinco menus:
+
+| Menu | Chave | Abre |
+|---|---|---|
+| Ponto de venda | `livraria_pos` | `/livraria/pos`, em ecrã inteiro |
+| Catálogo | `livraria_catalogo` | livros, autores, editoras e categorias |
+| Compras e stock | `livraria_compras` | compras, acertos e inventário |
+| Caixa | `livraria_caixa` | histórico de caixas e entregas |
+| Relatórios | `livraria_relatorios` | vendas, margem e stock |
+
+- Módulo pago `livraria` em `app_modules`, ativo por entidade. Todas as rotas usam `require_module("livraria")` e a entidade da sessão.
+- O menu e as ações dependem dos perfis de autorização. Nenhum cargo fica escrito no código.
+- No POS: **Exibir** abre o ecrã, **Criar** vende, **Editar** dá desconto acima do limite e **Eliminar** anula uma venda. O servidor valida cada ação.
+
+## 4. Modelo de dados
+
+A folha não é copiada: repete o título e o autor em seis separadores e limita cada venda a cinco livros. Todas as tabelas têm `entity_id`. Livros, compras, vendas e caixas têm numeração própria por entidade. Os valores são `Numeric(10,2)` e os custos `Numeric(12,4)`, para a média não perder cêntimos.
+
+| Tabela | Guarda | Substitui |
+|---|---|---|
+| `bookstore_lists` | categorias, autores e editoras (tipo, nome, ordem, estado) | ARTIGO, AUTOR, EDITORA |
+| `bookstore_payment_methods` | nome, ordem, se dá troco, se fica a crédito, se entra na gaveta | FORMA PAGAMENTO |
+| `bookstore_products` | título, categoria, autor, editora, ISBN, código de barras, preço, capa, stock mínimo, stock atual, custo médio, estado | TITULOS, DB_STOCK |
+| `bookstore_purchases` e `bookstore_purchase_lines` | fornecedor, data, fatura; livro, quantidade, preço de capa, desconto e custo | DB_COMPRAS |
+| `bookstore_stock_movements` | cada entrada e saída: compra, venda, anulação, acerto, perda, oferta | (não existia) |
+| `bookstore_sales` e `bookstore_sale_lines` | cabeçalho da venda; uma linha por livro com título, preço, desconto e custo do momento | DB_VENDAS |
+| `bookstore_sale_payments` | um ou mais pagamentos por venda, com entregue e troco | DB_VENDAS |
+| `bookstore_cash_sessions` e `bookstore_cash_movements` | abertura, contagem, fecho, diferença; reforços e entregas à Tesouraria | INTEGRAÇÃO VENDAS |
+| `bookstore_settings` | limite de desconto, venda sem stock, textos do comprovativo | (não existia) |
+
+Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
+
+### Regras
+
+1. **O stock nunca se escreve à mão.** Só muda com um movimento. O valor em `bookstore_products` é atualizado na mesma transação e pode ser recalculado a partir dos movimentos.
+2. **A venda é uma só transação:** bloqueia os livros, confirma o stock e o preço, grava a venda, os pagamentos e os movimentos. Se algo falhar, nada fica gravado.
+3. **Dois toques não fazem duas vendas.** Cada venda leva um identificador único criado no ecrã; repetir o envio devolve a mesma venda.
+4. **O servidor calcula os totais.** O ecrã envia livros, quantidades e desconto.
+5. **O histórico não muda.** A linha da venda guarda o título, o preço e o custo desse dia.
+6. **Uma venda não se apaga, anula-se,** com motivo e autor. O stock regressa. O dinheiro devolvido sai da caixa aberta nesse momento, nunca de uma já fechada.
+7. **Lucro = vendas − custo dos livros vendidos.** Os livros na estante são stock, não prejuízo. O custo é a média ponderada das compras.
+8. **Só o dinheiro entra na gaveta:** abertura + vendas em dinheiro + dívidas pagas em dinheiro + reforços − devoluções − entregas. O troco nunca conta como receita. Cartão e MB WAY aparecem à parte.
+9. **Crédito exige um cliente.** Pagar depois acrescenta um pagamento à venda original. A pessoa vem dos Contactos ou é só um nome e telefone; os dados pessoais não são copiados.
+10. **ISBN normalizado para 13 dígitos** e único por entidade. Artigos sem ISBN usam o código de barras.
+
+## 5. Código
+
+- Tabelas em `appgenesis/models/bookstore.py`, casos de uso em `appgenesis/modules/bookstore/` (sem commit, para se poderem juntar numa transação) e rotas em `appgenesis/routes/bookstore/`. O acesso de todos os ecrãs passa por `open_menu` (`access.py`).
+- O POS é uma página própria (`templates/modules/bookstore/pos.html`), com CSS e JavaScript próprios, para abrir depressa e não carregar o painel. É a única área com visual próprio.
+- Catálogo, compras, caixa e relatórios usam os componentes de lista existentes, incluindo o rodapé Mais / Menos, dentro de `templates/modules/module_shell.html`: a barra lateral do Gênesis sem carregar o painel.
+- Capas num volume novo (`app_bookstore_prod`), que entra no backup. Ao carregar, a imagem é endireitada, reduzida para caber em 600×900 e gravada em WEBP, sem os dados da fotografia. O corte para o formato de capa é só no ecrã, para não perder parte de um artigo quadrado. Sem capa, aparece a inicial do título sobre um fundo de cor.
+- No Catálogo, **Exibir** vê, **Criar**, **Editar** e **Eliminar** abrem cada operação, e o servidor valida-as. Só se elimina um registo inativo e sem histórico.
+- Um código (ISBN ou código de barras) aponta para um só livro da entidade, porque o leitor não distingue um do outro. O stock e o custo médio só se leem no Catálogo.
+- Um menu pode abrir a rota de um módulo: a ligação entre menu, módulo e rota está em `appgenesis/modules/menus.py`. O nome, o ícone, a ordem e a secção continuam em Definições > Menu.
+- O menu lateral e a rota usam a mesma regra (`resolve_visible_menu_keys_v1`): o que não aparece no menu responde 403. Vale também para quem tem a função com todos os menus, se a entidade não tiver o módulo.
+- `scripts/modules/setup_bookstore.py` cria o módulo, a secção e os menus; com `--activate <Nº>` ativa-o numa entidade. O acesso das pessoas dá-se nos perfis de autorização.
+- Cada ligação entre tabelas leva o `entity_id`: a base de dados recusa juntar dados de entidades diferentes. Também recusa duas caixas abertas, uma venda repetida, um total errado e uma anulação sem motivo.
+- Uma venda por terminar fica guardada no equipamento, para não se perder se a página recarregar.
+
+## 6. Etapas
+
+Cada etapa é um PR: testes, CI, merge, backup, produção e validação na entidade 1001. O módulo só fica visível em produção para a entidade que o tiver ativo.
+
+| # | Etapa | Fica pronto quando |
+|---|---|---|
+| 1 | **Base:** módulo, menus, permissões, tabelas e migration | O menu aparece a quem tem acesso; os outros recebem 403 |
+| 2 | **Catálogo:** livros, listas e capas | Um livro com capa é criado, editado e inativado |
+| 3 | **Compras e stock:** compras, custo médio e acertos | O stock é igual à soma dos movimentos |
+| 4 | **Importação** da folha, com simulação antes de gravar | O relatório lista o que entra e o que precisa de correção |
+| 5 | **POS e caixa:** abrir caixa, vender em dinheiro, cartão e MB WAY, fechar | Um culto simulado na entidade 1001 fecha com diferença zero |
+| 6 | **POS completo:** desconto, crédito, espera, anulação, dois pagamentos, comprovativo | Cada caso passa no ecrã tátil real |
+| 7 | **Relatórios e entrega à Tesouraria** | Vendas, margem e stock batem com os movimentos |
+| 8 | **Arranque:** um domingo em paralelo com a folha, depois só o Gênesis | Os dois totais são iguais; a folha passa a só leitura |
+
+Testes obrigatórios: dois POS a vender o último livro ao mesmo tempo, envio repetido, arredondamento de descontos, anulação depois do fecho, isolamento entre entidades e acesso sem permissão. O Adam é avaliado em cada etapa (secção 19 do `AGENTS.md`).
+
+## 7. Importação da folha
+
+O dono da folha exporta-a em `.xlsx` e entrega a pasta `TITULOS_Images`. O ficheiro nunca entra no Git, porque tem contactos de pessoas.
+
+1. **Simulação:** normaliza ISBN, preços, datas e espaços, e lista os problemas sem gravar.
+2. **Correção** na folha, por quem conhece os livros.
+3. **Contagem física** da estante no dia do arranque. É ela que define o stock inicial; o stock da folha só serve para comparar.
+4. **Histórico:** compras e vendas antigas entram para os relatórios, sem mexer no stock contado nem na caixa.
+
+Problemas já vistos na amostra:
+
+- ISBN com 10 dígitos, com hífenes, com 12 dígitos e um código da Amazon na coluna ISBN.
+- "BÍBLIA INFANTIL" registada como autor; "OUTROS AUTORES" como editora.
+- Preço de venda muito acima do preço de capa.
+- Venda com um livro sem quantidade: o total não bate com o valor recebido.
+
+Os contactos dos separadores `EmailLideres` e `SendEmail` não são importados.
+
+## 8. Decisões em aberto
+
+| # | Pergunta | Proposta, se não houver outra indicação |
+|---|---|---|
+| 1 | **Fiscal:** como é hoje emitida a fatura das vendas? | O Gênesis entrega só um comprovativo interno, sem valor de fatura, e guarda o número do documento emitido no programa atual. **A contabilista tem de confirmar antes da etapa 6.** |
+| 2 | **Equipamento:** marca, sistema, resolução, impressora, gaveta e leitor? | Página web em Chrome ou Edge, 1366×768, leitor USB em modo teclado, impressão pelo browser |
+| 3 | O terminal de cartão é separado do ecrã? | Sim: cobra-se no terminal e confirma-se no POS |
+| 4 | Quanto desconto pode dar quem vende? | Até 10%; acima disso, só quem tem a ação Editar |
+| 5 | Pode vender-se um livro com stock a zero? | Não |
+| 6 | "Crédito" quer dizer pagar depois? | Sim, com cliente obrigatório |
+| 7 | A internet da igreja é estável? | Sim. Se não for, a venda sem internet passa a ser uma etapa própria |
+| 8 | Quem recebe o fecho na Tesouraria? | O fecho fica à espera de confirmação de quem tiver acesso ao menu Caixa |
+
+Sobre o ponto 1: o art. 4.º do Decreto-Lei 28/2019 obriga a programa certificado em certas condições, entre elas o volume de negócios. Há dispensas para algumas entidades sem fins lucrativos, mas não encontrei orientação para este caso. Fontes: [FAQ da AT](https://info.portaldasfinancas.gov.pt/pt/apoio_contribuinte/Novas_regras_faturacao/Documents/FAQ_DL28_2019_2019_10_01.pdf), [regras de faturação da AT](https://info.portaldasfinancas.gov.pt/pt/apoio_ao_contribuinte/Negocios/Faturacao/Regras_de_faturacao/Paginas/default.aspx), [OCC, faturação de entidades sem fins lucrativos](https://www.occ.pt/index.php/pt-pt/noticias/faturacao-esnl).

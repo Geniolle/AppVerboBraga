@@ -75,6 +75,7 @@ class Settings:
     STATIC_DIR: Path
     ENTITY_LOGOS_DIR: Path
     PROFILE_PHOTOS_DIR: Path
+    BOOKSTORE_COVERS_DIR: Path
     MAX_PROFILE_PHOTO_SIZE_BYTES: int
     ALLOWED_PROFILE_PHOTO_EXTENSIONS: set[str]
     PROFILE_PHOTO_CONTENT_TYPE_EXTENSION: dict[str, str]
@@ -138,6 +139,8 @@ def _build_settings() -> Settings:
     entity_logos_dir.mkdir(parents=True, exist_ok=True)
     profile_photos_dir = static_dir / "profile_photos"
     profile_photos_dir.mkdir(parents=True, exist_ok=True)
+    bookstore_covers_dir = static_dir / "bookstore"
+    bookstore_covers_dir.mkdir(parents=True, exist_ok=True)
 
     return Settings(
         MODEL_ENTITY_NUMBER=_env_int("MODEL_ENTITY_NUMBER", 1000),
@@ -145,6 +148,7 @@ def _build_settings() -> Settings:
         STATIC_DIR=static_dir,
         ENTITY_LOGOS_DIR=entity_logos_dir,
         PROFILE_PHOTOS_DIR=profile_photos_dir,
+        BOOKSTORE_COVERS_DIR=bookstore_covers_dir,
         MAX_PROFILE_PHOTO_SIZE_BYTES=5 * 1024 * 1024,
         ALLOWED_PROFILE_PHOTO_EXTENSIONS={".png", ".jpg", ".jpeg", ".webp"},
         PROFILE_PHOTO_CONTENT_TYPE_EXTENSION={

@@ -19,11 +19,13 @@ export function HomeCard({ card, busy, onAction }: { card: api.HomeCard; busy: b
   const open = useOpen();
   return (
     <Card style={styles.card}>
-      <View style={styles.top}>
-        {card.icon ? <Icon name={card.icon} color={ICON_COLOR[card.tone ?? ''] ?? palette.primary} /> : null}
-        <Text accessibilityRole="header" size="heading" bold style={styles.fill}>{card.title}</Text>
-        {card.count === null ? null : <Text size="heading" bold tone="primary">{card.count}</Text>}
-      </View>
+      <Opens link={card.open} about={card.title}>
+        <View style={styles.top}>
+          {card.icon ? <Icon name={card.icon} color={ICON_COLOR[card.tone ?? ''] ?? palette.primary} /> : null}
+          <Text accessibilityRole="header" size="heading" bold style={styles.fill}>{card.title}</Text>
+          {card.count === null ? null : <Text size="heading" bold tone="primary">{card.count}</Text>}
+        </View>
+      </Opens>
       {card.tag ? <Tag {...card.tag} /> : null}
       {card.note ? <Text size="small" tone="muted">{card.note}</Text> : null}
       {card.groups.map((group, index) => (
@@ -154,7 +156,7 @@ function Opens({ link, about, children }: { link: api.HomeLink | null; about: st
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   card: { gap: 12 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  top: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   group: { gap: 4 },
   row: { gap: 10, paddingVertical: 6 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },

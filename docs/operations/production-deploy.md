@@ -22,7 +22,7 @@ ssh -i <caminho-da-chave> -o BatchMode=yes ubuntu@141.147.76.187
 2. `cd /opt/appgenesis/app && git pull --ff-only origin master`
 3. `sudo docker compose -f docker-compose.prod.yml build web && sudo docker compose -f docker-compose.prod.yml up -d web`
 4. Confirmar `healthy` e `GET /health` = 200.
-5. Estáticos: CSS, JS e imagens do código vêm da imagem, por isso o deploy atualiza-os sem `docker cp`. Só os dados escritos pela app ficam em volumes: `app_entities_prod` (`/app/static/entities`), `app_profile_photos_prod` (`/app/static/profile_photos`) e `app_agenda_prod` (`/app/static/agenda`). O volume antigo `app_static_prod` foi removido em 2026-11-28 (cópia em `~/backups/static-prod-volume-final-*.tgz`).
+5. Estáticos: CSS, JS e imagens do código vêm da imagem, por isso o deploy atualiza-os sem `docker cp`. Só os dados escritos pela app ficam em volumes: `app_entities_prod` (`/app/static/entities`), `app_profile_photos_prod` (`/app/static/profile_photos`), `app_agenda_prod` (`/app/static/agenda`) e `app_bookstore_prod` (`/app/static/bookstore`, capas da Livraria). O volume antigo `app_static_prod` foi removido em 2026-11-28 (cópia em `~/backups/static-prod-volume-final-*.tgz`).
 
 ### Resumo semanal da Agenda
 
@@ -104,7 +104,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now appgenesis-backup-di
 
 ### Backup auxiliar local
 
-O timer `appgenesis-backup-auxiliary.timer` corre às 03:20 (Europe/Lisbon). O script guarda o dump do Umami e os arquivos dos volumes `app_entities_prod`, `app_profile_photos_prod` e `app_agenda_prod` em `/home/ubuntu/backups/auxiliary`, com acesso privado e retenção de 30 dias. A unidade envia os pacotes para o prefixo `auxiliar/` do bucket privado `appgenesis-backups`, pela identidade do Genesys. Verifica o checksum de cada envio e mantém os 30 objetos auxiliares mais recentes. A execução seguinte volta a tentar enviar cópias locais em falta se o envio falhar. Fora da unidade, defina `OCI_AUX_BUCKET` apenas quando quiser enviar os backups. Os volumes são lidos sem parar a aplicação. Se o `tar` detetar alterações durante a leitura, a execução falha e o pacote incompleto é descartado.
+O timer `appgenesis-backup-auxiliary.timer` corre às 03:20 (Europe/Lisbon). O script guarda o dump do Umami e os arquivos dos volumes `app_entities_prod`, `app_profile_photos_prod`, `app_agenda_prod` e `app_bookstore_prod` em `/home/ubuntu/backups/auxiliary`, com acesso privado e retenção de 30 dias. A unidade envia os pacotes para o prefixo `auxiliar/` do bucket privado `appgenesis-backups`, pela identidade do Genesys. Verifica o checksum de cada envio e mantém os 30 objetos auxiliares mais recentes. A execução seguinte volta a tentar enviar cópias locais em falta se o envio falhar. Fora da unidade, defina `OCI_AUX_BUCKET` apenas quando quiser enviar os backups. Os volumes são lidos sem parar a aplicação. Se o `tar` detetar alterações durante a leitura, a execução falha e o pacote incompleto é descartado.
 
 ```bash
 sudo install -m 0644 /opt/appgenesis/app/scripts/operations/systemd/appgenesis-backup-auxiliary.{service,timer} /etc/systemd/system/

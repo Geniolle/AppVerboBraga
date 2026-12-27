@@ -54,7 +54,7 @@ Fluxo de qualquer alteração: testar em staging → merge → deploy em produç
 | Chave | `Servidor/ssh-Genesys-chavekey-2026-11-12.key` no repositório local: **nunca commitar nem copiar para fora**. A outra chave da pasta (`ssh-rsa-Genesys-key-...`) não é a de login |
 | App | `/opt/appgenesis/app` (clone do `master`), compose `docker-compose.prod.yml` |
 | Contentores | `appverbobraga-web-prod` (porta 8000, `GET /health`) e `appverbobraga-db-prod` (Postgres 16, BD `app_igreja`, utilizador `appgenesis`). Docker só com `sudo` |
-| Volumes | `app_pg_data_prod` (BD), `app_entities_prod`, `app_profile_photos_prod`, `app_agenda_prod` (uploads e `eventos.json`). Os estáticos do código vêm da imagem |
+| Volumes | `app_pg_data_prod` (BD), `app_entities_prod`, `app_profile_photos_prod`, `app_agenda_prod`, `app_bookstore_prod` (uploads, capas da Livraria e `eventos.json`). Os estáticos do código vêm da imagem |
 | Backups | `~/backups/`: `appgenesis-prod-pre-*` (manuais, antes de cada deploy) e `appgenesis-prod-diario-*` (automáticos às 03:00 de Lisboa, últimos 30) |
 
 **Não confundir:**

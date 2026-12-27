@@ -1431,3 +1431,20 @@ Só configuração em produção, sem código nem deploy.
 - Ramo `fix/agenda-textos-config`. O tipo selecionado em Mensagens e os formatos de resumo são usados no teste e na execução semanal. O parâmetro enviado à Meta usa uma linha.
 - No Genesys, 36 testes focados e 2239 testes da suíte passaram, 12 foram ignorados. Pyflakes passou. A simulação de `python -m scripts.agenda.configure_summary_fields --entity-number 1001` encontrou sete campos adicionais para o cabeçalho Mensagens. Aplicar com `--apply` apenas após backup e deploy.
 - A API reconheceu as credenciais de teste e o modelo pt_PT estava em análise. Envio e validação visual dos novos campos pendentes. Sem alterações ao esquema ou às operações do Adam.
+
+## 2026-12-27 — Livraria, etapa 1: base
+
+- **Módulo pago `livraria`** com a secção Livraria e cinco menus: Ponto de venda, Catálogo, Compras e stock, Caixa e Relatórios. Os ecrãs abrem com o acesso validado, mas ainda não têm funções.
+- **Acesso:** o menu só aparece com o módulo ativo na entidade e o menu dado por um perfil com Exibir. A rota usa a mesma regra e responde 403, também para quem vê todos os menus.
+- **Barra lateral:** um menu pode abrir a rota de um módulo (`appgenesis/modules/menus.py`).
+- **Migration** `livraria01`: 12 tabelas novas, nenhuma existente muda. **Instalação:** `scripts/modules/setup_bookstore.py --activate 1001`.
+- **Testes:** `tests/test_livraria_base_v1.py`; migration testada em Postgres 16 (subir, descer, subir). `alembic check` acusa três diferenças que já existiam no `master` (`process_records`, `entity_menu_fields.label`, `support_entity_link_events.link_id`).
+- **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** respeita o módulo; sem capacidades novas (`docs/adam/COVERAGE.md`).
+
+## 2026-12-27 — Livraria, etapa 2: catálogo
+
+- **Ecrã Catálogo** com os separadores Livros, Categorias, Autores e Editoras: criar, editar, inativar e eliminar, nas listas padrão (ativos e inativos, pesquisa, Mais / Menos, formulário por baixo da linha).
+- **Capas** com `pillow` (dependência nova): imagem validada, reduzida e gravada em WEBP no volume novo `app_bookstore_prod`, incluído no backup auxiliar. O volume nasce no primeiro `up -d web`; o backup das 03:20 falha se ele ainda não existir.
+- **Base para os outros ecrãs do módulo:** `templates/modules/module_shell.html`, `get_app_shell_context_v1` e `open_menu`. A barra lateral ganha a opção de mostrar os menus como ligações, usada só nessas páginas.
+- **Sem migration.** **Testes:** `tests/test_livraria_catalogo_v1.py`; fluxo completo num browser com Postgres 16, em 1366, 1024 e 390 px.
+- **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).

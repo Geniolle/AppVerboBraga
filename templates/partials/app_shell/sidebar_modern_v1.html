@@ -76,6 +76,19 @@
                 {% set current_section = setting.sidebar_section_key|default(setting.menu_section|default("", true), true) %}
 
                 {% if setting.key in visible_sidebar_menu_keys and current_section == section_key %}
+                  {# sidebar_as_links: paginas de modulo, sem o JavaScript do painel (get_app_shell_context_v1). #}
+                  {% if setting.module_route or sidebar_as_links %}
+                  <a
+                    class="menu-item menu-item-module{% if active_module_menu and setting.key == active_module_menu %} active{% endif %}"
+                    {% if active_module_menu and setting.key == active_module_menu %}aria-current="page"{% endif %}
+                    href="{{ setting.module_route or '/users/new?menu=' ~ setting.key|lower|urlencode }}"
+                    title="{{ setting.label }}"
+                    aria-label="{{ setting.label }}"
+                  >
+                    <span class="menu-icon">{{ sidebar_icon_custom_svg(setting.menu_config.sidebar_icon) or sidebar_icon(setting.key) }}</span>
+                    <span class="menu-label">{{ setting.label }}</span>
+                  </a>
+                  {% else %}
                   <button
                     type="button"
                     class="menu-item{% if setting.key|lower == initial_menu %} active{% endif %}"
@@ -88,6 +101,7 @@
                     <span class="menu-icon">{{ sidebar_icon_custom_svg(setting.menu_config.sidebar_icon) or sidebar_icon(setting.key) }}</span>
                     <span class="menu-label">{{ setting.label }}</span>
                   </button>
+                  {% endif %}
                 {% endif %}
               {% endfor %}
             </nav>

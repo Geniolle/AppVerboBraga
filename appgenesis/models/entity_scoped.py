@@ -311,4 +311,5 @@ class EntityDepartmentMembership(TimestampMixin, Base):
         ),
         Index("ix_edm_entity_member", "entity_id", "entity_member_id", "is_active"),
         Index("ix_edm_entity_department", "entity_id", "department_id", "is_active"),
+        Index("ix_edm_entity_scale_link", "entity_id", "scale_link_entity_member_id"),
     )

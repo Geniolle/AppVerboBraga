@@ -16,5 +16,6 @@ def test_prod_mounts_only_runtime_written_static_dirs():
         "entities_prod:/app/static/entities",
         "profile_photos_prod:/app/static/profile_photos",
         "agenda_prod:/app/static/agenda",
+        "bookstore_prod:/app/static/bookstore",
     ):
         assert mount in COMPOSE, mount

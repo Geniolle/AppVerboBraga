@@ -7,7 +7,7 @@
     {% set places = absences|map(attribute="places")|sum(start=[]) %}
     <ul class="home-row-datas-abaixo-v1">
       {% for place in places %}
-      <li><span class="home-row-nome-v1">{{ place.name }}</span>{% if place.role %}<span class="home-row-funcao-v1">{{ place.role }}</span>{% endif %}<span class="home-row-data-v1">{{ place.period }} · validar {{ place.validate_date }}</span>{% if place.row_icon and place.can_open %}{{ row_open(place.menu_key, place, "Abrir", place.name ~ " · " ~ place.period) }}{% endif %}</li>
+      <li><span class="home-row-nome-v1">{{ place.name }}</span>{% if place.role %}<span class="home-row-funcao-v1">{{ place.role }}</span>{% endif %}<span class="home-row-data-v1">{{ place.period }} · data do conflito {{ place.validate_date }}</span>{% if place.row_icon and place.can_open %}{{ row_open(place.menu_key, place, "Abrir", place.name ~ " · " ~ place.period) }}{% endif %}</li>
       {% endfor %}
     </ul>
 {% endmacro %}
@@ -83,7 +83,7 @@
   {% else %}
   <article class="home-process-card-v1" data-leader-block="{{ block.key }}">
     {% if block.key == "a_seguir" %}
-    <h2>{{ block.title }}</h2>
+    <div class="home-process-title-v1 home-process-title-centro-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2>{{ block.title }}</h2></div>
     <p class="home-process-last-v1"><strong>Ausências</strong></p>
     {% if block.absences is none %}
     <p class="home-process-empty-v1">Ausências não configuradas.</p>
@@ -97,7 +97,8 @@
     {% else %}
     <p class="home-process-empty-v1">Ninguém ausente nos próximos 14 dias.</p>
     {% endif %}
-    <p class="home-process-last-v1"><strong>Agenda</strong></p>
+    {% elif block.key == "reunioes" %}
+    <div class="home-process-title-v1 home-process-title-centro-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2>{{ block.title }}</h2></div>
     {% if block.events %}
     <ul>
       {% for item in block.events %}
@@ -106,7 +107,7 @@
     </ul>
     {{ see_more(block.events) }}
     {% else %}
-    <p class="home-process-empty-v1">Sem eventos nos próximos 14 dias.</p>
+    <p class="home-process-empty-v1">Sem reuniões nos próximos 14 dias.</p>
     {% endif %}
     {% elif block.key == "equipa" %}
     <div class="home-process-title-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2>{{ block.title }}</h2><p class="home-process-count-v1" title="{{ block.total }} {{ "liderado" if block.total == 1 else "liderados" }}">{{ block.total }}</p></div>

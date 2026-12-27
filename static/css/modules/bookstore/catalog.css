@@ -1,0 +1,156 @@
+/* Livraria: Catalogo. As listas e os botoes sao os do Genesis; aqui so capas, disponibilidade e grelha. */
+
+/* (1) CABECALHO */
+.bookstore-open-pos {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: var(--app-shell-primary-v1);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.bookstore-open-pos:hover {
+  background: var(--app-shell-primary-hover-v1);
+}
+
+.bookstore-open-pos:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+/* (2) LISTA */
+.bookstore-table-books .admin-col-main-v1 {
+  width: 34%;
+}
+
+.bookstore-table .bookstore-col-cover {
+  width: 64px;
+}
+
+.bookstore-table .bookstore-col-number {
+  width: 100px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bookstore-table .bookstore-col-availability {
+  width: 140px;
+}
+
+.bookstore-cover {
+  display: block;
+  width: 40px;
+  height: 60px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  object-fit: cover;
+}
+
+.bookstore-cover-none {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* A letra fica no CSS para a pesquisa da lista nao a encontrar. */
+.bookstore-cover-none::before {
+  content: attr(data-initial);
+}
+
+.bookstore-cover-0 { background: #1d4ed8; }
+.bookstore-cover-1 { background: #0f766e; }
+.bookstore-cover-2 { background: #b45309; }
+.bookstore-cover-3 { background: #7e22ce; }
+.bookstore-cover-4 { background: #be123c; }
+.bookstore-cover-5 { background: #334155; }
+
+.bookstore-availability {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bookstore-availability-ok { background: #e9f8ef; color: #17663f; }
+.bookstore-availability-low { background: #fef3c7; color: #92400e; }
+.bookstore-availability-out { background: #fdeeee; color: #b42318; }
+
+/* (3) FORMULARIO: ate 1100px a grelha segue 12_colunas_responsivas_v1.css. */
+.bookstore-form-error,
+.bookstore-hint {
+  text-align: left;
+}
+
+.bookstore-form-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 14px 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bookstore-form-grid > .field { grid-column: span 3; }
+.bookstore-form-grid > .bookstore-field-titulo { grid-column: span 9; }
+.bookstore-form-grid > .bookstore-field-choice { grid-column: span 4; }
+.bookstore-form-grid > .bookstore-field-capa { grid-column: 1 / -1; }
+.bookstore-form-grid > .bookstore-field-nome { grid-column: span 6; }
+.bookstore-form-grid-list > .bookstore-field-estado { grid-column: span 6; }
+
+.bookstore-form-error {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid #f2c2c2;
+  border-radius: 8px;
+  background: #fdeeee;
+  color: #b42318;
+  font-weight: 600;
+}
+
+.bookstore-cover-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.bookstore-cover-preview {
+  width: 80px;
+  height: 120px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.bookstore-cover-preview[hidden] {
+  display: none;
+}
+
+.bookstore-hint {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.bookstore-field-capa .bookstore-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.bookstore-field-capa .bookstore-check input {
+  width: 18px;
+  min-height: 18px;
+}

@@ -68,6 +68,7 @@ from appgenesis.services.user_entity_scope import (
     get_entities_for_user_edit_form_v1,
     get_legacy_entities_for_admin_form_v1,
 )
+from appgenesis.services.module_menus import drop_unavailable_module_menus_v1
 from appgenesis.services.permissions import get_user_entity_permissions, linked_entity_profile_scope_v1
 from appgenesis.services.user_status import (
     is_user_account_status_active_v1,
@@ -1040,16 +1041,22 @@ def _apply_actor_access_filter_v1(
             mark_contactos_readonly_fields(_row, _meu_perfil_fields, _contactos_levels)
             mark_equipa_readonly_fields(_row, _equipa_levels)
             mark_answer_fields(_row)
-    if allowed_menu_keys is None:
-        return visible_sidebar_menu_keys
-    # Com o filtro, a permissao vem da funcao (nao de requires_admin).
-    return apply_access_filter_to_menu_keys_v1(
-        get_visible_sidebar_menu_keys(
-            sidebar_menu_settings,
-            current_user_is_admin=True,
-            current_entity_scope=current_entity_scope,
-        ),
-        allowed_menu_keys,
+    if allowed_menu_keys is not None:
+        # Com o filtro, a permissao vem da funcao (nao de requires_admin).
+        visible_sidebar_menu_keys = apply_access_filter_to_menu_keys_v1(
+            get_visible_sidebar_menu_keys(
+                sidebar_menu_settings,
+                current_user_is_admin=True,
+                current_entity_scope=current_entity_scope,
+            ),
+            allowed_menu_keys,
+        )
+    return drop_unavailable_module_menus_v1(
+        session,
+        visible_sidebar_menu_keys,
+        entity_id=selected_entity_id,
+        user_id=actor_user_id,
+        user_system_type=getattr(actor_user, "system_type", ""),
     )
 
 
