@@ -268,8 +268,8 @@ def test_mais_de_tres_ausencias_ficam_em_ver_mais(db):
     home = base._leader(db, visible_menu_keys=[SCALE], history_map={SCALE: [{"record_id": record_id}]})
     home["absences"] = home["absences"] * 5
     html = base._render("partials/home_leader_blocks_v1.html", leader_home=home)
-    # Com várias escalas o rodapé abre o processo, com a lista.
-    assert "Ver mais (2)" in html and "Ver as 5 " in html and "open_record" not in html
+    # Cada linha tem o seu ícone (abre o registo); o rodapé só traz "Ver mais".
+    assert "Ver mais (2)" in html and "Ver as 5 " not in html and html.count("home-row-open-v1") == 5
 
 
 def test_sem_ver_a_escala_nao_ha_seta(db):

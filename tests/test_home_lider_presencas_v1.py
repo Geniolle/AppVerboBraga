@@ -115,7 +115,9 @@ def test_abrir_so_o_que_o_perfil_ja_mostra(db, visible, shown, can_open):
     assert _block(home, "pendencias")["rows"][0]["can_open"] is can_open
     html = _html(home)
     assert ("open_record=c" in html) is can_open and "<strong>Assunto da escala</strong>" in html
-    assert '<li><span class="home-row-nome-v1">Bruno</span><span class="home-row-data-v1">03/01</span></li>' in html
+    assert '<span class="home-row-nome-v1">Bruno</span><span class="home-row-data-v1">03/01</span>' in html
+    # Só o ícone da linha abre o registo, e só se o perfil já o mostra.
+    assert ("home-row-open-v1" in html) is can_open and "Abrir" not in html.split('data-leader-block="pendencias"')[1].split("</article>")[0].split("<li>")[0]
     assert "Não posso" not in html
     # O sino só leva o que o líder pode abrir; no Home não se repete num card à parte.
     bell = lh.refused_pending_blocks_v1(home)
