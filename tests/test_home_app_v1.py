@@ -144,16 +144,16 @@ def test_lider_ve_os_mesmos_blocos_do_site_pela_mesma_ordem(home, factory):
     home.add(ABSENCES, {"custom_de": _day(3), "custom_ate": _day(5)}, author=COLABORADOR)
     cards = home.cards(LIDER)
     # Como no site: um cartão por processo em "Para resolver", depois os outros blocos. Sem ausência em dia de escala, não há cartão de ausências.
-    assert _titles(cards)[:5] == [
-        "Confirmação", "Reporte ocorrência", "Escalas por confirmar", "A seguir (14 dias)", "A minha equipa"]
-    confirm_card, report_card, unconfirmed, ahead, team = cards[:5]
+    # Aguardando confirmação vive dentro de "A minha equipa"; sem troca pedida não há cartão de trocas.
+    assert _titles(cards)[:4] == ["Confirmação", "Reporte ocorrência", "A seguir (14 dias)", "A minha equipa"]
+    confirm_card, report_card, ahead, team = cards[:4]
     assert confirm_card["count"] == 1 and confirm_card["tone"] == "vermelho"
     assert _rows(confirm_card)[0]["open"] == {"menu": SCALE, "record": refused}
     assert report_card["count"] == 1 and report_card["tone"] == "amarelo"
     assert _rows(report_card)[0]["text"] == "Colaborador Teste" and _rows(report_card)[0]["open"] == {"menu": REPORT, "record": report}
-    assert unconfirmed["count"] == 1 and _rows(unconfirmed)[0]["detail"] == _short(11)
+    assert team["groups"][1]["title"] == "Escalas por confirmar" and team["groups"][1]["rows"][0]["detail"] == _short(11)
     assert _rows(ahead)[0]["detail"] == f"{_short(3)} a {_short(5)}" and "agenda" in ahead["menus"]
-    assert team["count"] == 2 and team["note"] == "Crianças" and len(_rows(team)) == 2
+    assert team["count"] == 2 and team["note"] == "Crianças" and len(team["groups"][0]["rows"]) == 2
     # Os mesmos dados que a página recebe, na mesma ordem.
     with factory() as session:
         page = get_page_data(session, LIDER, "u2@x.pt", 1)

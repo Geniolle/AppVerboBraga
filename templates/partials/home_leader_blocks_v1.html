@@ -39,7 +39,23 @@
     {{ card_footer(rows, rows) }}
   </article>
 {% endmacro %}
+{# Solicitações de troca: cartão próprio, sempre amarelo, no topo do Home. Troca de escala, não assiduidade. #}
+{% macro trocas_card(block) %}
+  <article class="home-process-card-v1" data-leader-block="trocas">
+    <div class="home-process-title-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1 home-process-icon-amarelo-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2><strong>{{ block.title }}</strong></h2><p class="home-process-count-v1">{{ block.rows|length }}</p></div>
+    <ul>
+      {% for row in block.rows %}
+      <li>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}
+        <span class="dynamic-process-badge-v1 dynamic-process-badge-amarelo-v1" title="No prazo: à espera de um colega">{{ row.date }}</span>
+        {% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", row.name ~ " · " ~ row.date) }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {{ see_more(block.rows) }}
+  </article>
+{% endmacro %}
 <div class="home-process-grid-v1">
+  {# Trocas no topo do Home, antes de tudo. #}
+  {% for block in leader_home.blocks if block.key == "trocas" and block.rows %}{{ trocas_card(block) }}{% endfor %}
   {# Vermelho primeiro: cards com pelo menos uma linha vermelha vêm antes de tudo. #}
   {% set pend_rows = leader_home.blocks|selectattr("key", "equalto", "pendencias")|map(attribute="rows")|sum(start=[]) %}
   {% set red_labels = pend_rows|selectattr("tone", "equalto", "vermelho")|map(attribute="label")|unique|list %}
@@ -55,7 +71,7 @@
     {{ card_footer(places, places) }}
   </article>
   {% endif %}
-  {% for block in leader_home.blocks %}
+  {% for block in leader_home.blocks if block.key not in ["trocas", "presencas"] %}
   {% if block.key == "pendencias" %}
   {% for label in block.rows|map(attribute="label")|unique if label not in red_labels %}
   {{ pending_card(label, block.rows|selectattr("label", "equalto", label)|list) }}
@@ -67,30 +83,7 @@
   {% endif %}
   {% else %}
   <article class="home-process-card-v1" data-leader-block="{{ block.key }}">
-    {% if block.key == "presencas" %}
-    <div class="home-process-title-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2>{{ block.title }}</h2><p class="home-process-count-v1" title="{{ block.total }} {{ "colaborador" if block.total == 1 else "colaboradores" }}">{{ block.total }}</p></div>
-    {% if block.waiting %}
-    <ul>
-      {% for row in block.waiting %}
-      <li><span>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">{{ row.dates }}</span></span></li>
-      {% endfor %}
-    </ul>
-    {{ see_more_foot(block.waiting) }}
-    {% endif %}
-    {% if not block.total %}
-    <p class="home-process-empty-v1">Ninguém por confirmar.</p>
-    {% endif %}
-    {% elif block.key == "trocas" %}
-    <div class="home-process-title-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1 home-process-icon-amarelo-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2><strong>{{ block.title }}</strong></h2><p class="home-process-count-v1">{{ block.rows|length }}</p></div>
-    <ul>
-      {% for row in block.rows %}
-      <li>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}
-        <span class="dynamic-process-badge-v1 dynamic-process-badge-amarelo-v1" title="No prazo: à espera de um colega">{{ row.date }}</span>
-        {% if row.can_open %}{{ row_open(row.menu_key, row, "Abrir", row.name ~ " · " ~ row.date) }}{% endif %}</li>
-      {% endfor %}
-    </ul>
-    {{ see_more(block.rows) }}
-    {% elif block.key == "a_seguir" %}
+    {% if block.key == "a_seguir" %}
     <h2>{{ block.title }}</h2>
     <p class="home-process-last-v1"><strong>Ausências</strong></p>
     {% if block.absences is none %}
@@ -119,8 +112,8 @@
     {% elif block.key == "equipa" %}
     <div class="home-process-title-v1">{% if block.icon_menu_key %}<span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key) }}</span>{% endif %}<h2>{{ block.title }}</h2><p class="home-process-count-v1" title="{{ block.total }} {{ "liderado" if block.total == 1 else "liderados" }}">{{ block.total }}</p></div>
     <p class="home-process-last-v1">{{ leader_home.departments|join(", ") }}</p>
+    <p class="home-process-last-v1"><strong>Disponibilidade por preencher</strong></p>
     {% if block.missing %}
-    <p class="home-process-last-v1">Sem disponibilidade mensal preenchida ({{ block.missing|length }}):</p>
     <ul>
       {% for person in block.missing %}
       <li>{{ person.name }}{% if person.departments %} · {{ person.departments }}{% endif %}</li>
@@ -128,9 +121,22 @@
     </ul>
     {{ see_more_foot(block.missing) }}
     {% elif block.total %}
-    <p class="home-process-last-v1">Todos preencheram a disponibilidade mensal.</p>
+    <p class="home-process-empty-v1">Todos preencheram a disponibilidade mensal.</p>
     {% else %}
     <p class="home-process-empty-v1">Ainda não há liderados.</p>
+    {% endif %}
+    {% if block.waiting is not none %}
+    <p class="home-process-last-v1"><strong>{{ block.waiting_title }}</strong></p>
+    {% if block.waiting %}
+    <ul>
+      {% for row in block.waiting %}
+      <li><span>{{ row.name }}{% if row.department %} · {{ row.department }}{% endif %}<span class="home-row-dates-v1 home-row-dates-abaixo-v1">{{ row.dates }}</span></span></li>
+      {% endfor %}
+    </ul>
+    {{ see_more_foot(block.waiting) }}
+    {% else %}
+    <p class="home-process-empty-v1">Ninguém por confirmar.</p>
+    {% endif %}
     {% endif %}
     {% endif %}
   </article>

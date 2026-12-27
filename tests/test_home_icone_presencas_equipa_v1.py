@@ -28,15 +28,13 @@ def test_menu_icon_vem_do_menu_lateral_ou_fica_vazio():
     assert lh._menu_icon(settings, "meu_perfil") == {"icon_menu_key": "", "icon_key": ""}
 
 
-def test_aguardando_confirmacao_e_equipa_tem_icone_do_seu_processo():
+def test_a_minha_equipa_tem_icone_do_seu_processo():
     html = _render([
-        {"key": "presencas", "title": "Aguardando confirmação", "total": 1, "waiting": [], "swaps": [],
-         "icon_menu_key": "escala_de_trabalho", "icon_key": ""},
-        {"key": "equipa", "title": "A minha equipa", "total": 1, "missing": [],
-         "icon_menu_key": "meu_perfil", "icon_key": ""},
+        {"key": "equipa", "title": "A minha equipa", "total": 1, "missing": [], "waiting": [],
+         "waiting_title": "Aguardando confirmação", "icon_menu_key": "meu_perfil", "icon_key": ""},
     ])
-    assert 'class="home-process-icon-v1"' in _card(html, "presencas")
     assert 'class="home-process-icon-v1"' in _card(html, "equipa")
+    assert "presencas" not in html
 
 
 def test_sem_processo_no_menu_nao_ha_icone():
@@ -48,9 +46,9 @@ def test_sem_processo_no_menu_nao_ha_icone():
 
 def test_cards_sem_contagem_de_pessoas_e_datas_abaixo_do_nome():
     html = _render([
-        {"key": "presencas", "title": "Aguardando confirmação", "total": 1,
-         "waiting": [{"name": "Ana", "department": "", "dates": "27/12, 30/12"}], "swaps": [],
-         "icon_menu_key": "escala_de_trabalho", "icon_key": ""},
+        {"key": "equipa", "title": "A minha equipa", "total": 1, "missing": [],
+         "waiting": [{"name": "Ana", "department": "", "dates": "27/12, 30/12"}],
+         "waiting_title": "Aguardando confirmação", "icon_menu_key": "meu_perfil", "icon_key": ""},
     ])
     assert "pessoa" not in html
     assert '<span>Ana<span class="home-row-dates-v1 home-row-dates-abaixo-v1">27/12, 30/12</span></span>' in html
