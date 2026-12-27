@@ -1,8 +1,10 @@
 // Peças comuns a todos os ecrãs. Cores do site (static/css/new_user/01_base_layout.css), em claro e escuro.
 import { usePathname, useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  AccessibilityInfo,
+  Animated,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -163,13 +165,36 @@ export function FloatingButton({ label, bottom, onPress }: { label: string; bott
   );
 }
 
+/** Treme curto quando surge um erro. Sem movimento se o sistema pedir reduzir animações. */
 export function ErrorNote({ message }: { message: string }) {
   const palette = usePalette();
+  const shake = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!message) return;
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (cancelled || reduce) return;
+      shake.setValue(0);
+      Animated.sequence([
+        Animated.timing(shake, { toValue: 8, duration: 50, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: -8, duration: 50, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: 6, duration: 50, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: -6, duration: 50, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: 0, duration: 50, useNativeDriver: true }),
+      ]).start();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [message, shake]);
   if (!message) return null;
   return (
-    <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.note, { backgroundColor: palette.errorBg }]}>
+    <Animated.View
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      style={[styles.note, { backgroundColor: palette.errorBg, transform: [{ translateX: shake }] }]}>
       <Text tone="error">{message}</Text>
-    </View>
+    </Animated.View>
   );
 }
 
