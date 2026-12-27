@@ -7,7 +7,7 @@
     {% set places = absences|map(attribute="places")|sum(start=[]) %}
     <ul class="home-row-datas-abaixo-v1">
       {% for place in places %}
-      <li><span class="home-row-nome-v1">{{ place.name }}</span>{% if place.role %}<span class="home-row-funcao-v1">{{ place.role }}</span>{% endif %}<span class="home-row-data-v1">{{ place.period }} · validar {{ place.validate_date }}</span>{% if place.row_icon and place.can_open %}{{ row_open(place.menu_key, place, "Abrir", place.name ~ " · " ~ place.period) }}{% endif %}</li>
+      <li><span class="home-row-nome-v1">{{ place.name }}</span>{% if place.role %}<span class="home-row-funcao-v1">{{ place.role }}</span>{% endif %}<span class="home-row-data-v1">{{ place.period }} · data do conflito {{ place.validate_date }}</span>{% if place.row_icon and place.can_open %}{{ row_open(place.menu_key, place, "Abrir", place.name ~ " · " ~ place.period) }}{% endif %}</li>
       {% endfor %}
     </ul>
 {% endmacro %}
