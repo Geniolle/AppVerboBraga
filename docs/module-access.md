@@ -1,6 +1,6 @@
 # Module Access — Referência Técnica
 
-Updated: 2026-07-05
+Updated: 2026-12-27
 
 ## Visão Geral
 
@@ -39,6 +39,7 @@ Registo de acesso por entidade a módulos não-core.
 | `administrativo` | ✅ Core | Ativo |
 | `meu_perfil` | ✅ Core | Ativo |
 | `tesouraria` | ❌ Pago | Planeado — sem rotas funcionais ainda |
+| `livraria` | ❌ Pago | Em construção: menus, acesso e tabelas (`docs/specs/livraria-pos-v1.md`) |
 
 ## Função de Resolução
 
@@ -58,6 +59,12 @@ result = resolve_module_access(session, entity_id, "tesouraria")
 4. Se o acesso ainda não começou (`starts_at > now`) → **Negado**.
 5. Se o acesso expirou (`expires_at < now`) → **Negado**.
 6. Caso contrário → **Concedido**.
+
+## Menus que abrem um módulo
+
+`appgenesis/modules/menus.py` diz que módulo e que rota pertencem a cada menu. `drop_unavailable_module_menus_v1` tira do menu lateral, do app e do Adam os menus cujo módulo a entidade não tem ativo, mesmo para quem vê todos os menus. A rota usa a mesma regra e responde 403.
+
+Não há ecrã para ativar um módulo numa entidade. Na Livraria faz-se com `scripts/modules/setup_bookstore.py --activate <Nº da entidade>`.
 
 ## Módulo Tesouraria — Estado Atual
 

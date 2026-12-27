@@ -42,6 +42,12 @@ operador precisa diagnosticar ou corrigir um caso específico.
 | `diagnostico_estado_civil_lista_v1.py` | legado (mantido) | Não (só leitura) | Diagnóstico pontual da mesma família de `backfill_estado_civil_list_key_v1.py`. |
 | `apply_member_country.py` | legado (mantido) | Sim (idempotente — mas já aplicado) | Script gerador que introduziu a funcionalidade "País" (modelo, migration `membercountry01_add_country_to_members`, serviços, template, e o próprio `sync_member_country_profile_config.py`). Confirmado que todos os alvos já estão aplicados no código atual. Mantido como registo histórico de como a funcionalidade foi introduzida — não se espera que volte a correr. |
 
+## Módulos
+
+| Script | Muta dados? | Notas |
+|---|---|---|
+| `modules/setup_bookstore.py` | Sim (idempotente, só cria o que falta) | Instala o módulo Livraria: módulo, secção e menus. `--activate <Nº>` ativa-o numa entidade. Mantém os nomes e a ordem mudados em Definições. |
+
 ## Scripts removidos nesta auditoria
 
 Removidos por serem comprovadamente mortos, duplicados ou substituídos — não

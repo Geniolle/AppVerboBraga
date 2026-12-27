@@ -2,6 +2,20 @@ from typing import TYPE_CHECKING
 
 from appgenesis.models.auth_attempt import AuthAttemptBucket
 from appgenesis.models.base import Base, TimestampMixin
+from appgenesis.models.bookstore import (
+    BookstoreCashMovement,
+    BookstoreCashSession,
+    BookstoreList,
+    BookstorePaymentMethod,
+    BookstoreProduct,
+    BookstorePurchase,
+    BookstorePurchaseLine,
+    BookstoreSale,
+    BookstoreSaleLine,
+    BookstoreSalePayment,
+    BookstoreSettings,
+    BookstoreStockMovement,
+)
 from appgenesis.models.department import (
     Department,
     DepartmentMembership,
@@ -55,6 +69,18 @@ __all__ = [
     "TransportRequest",
     "TransportRequestObject",
     "AuthAttemptBucket",
+    "BookstoreCashMovement",
+    "BookstoreCashSession",
+    "BookstoreList",
+    "BookstorePaymentMethod",
+    "BookstoreProduct",
+    "BookstorePurchase",
+    "BookstorePurchaseLine",
+    "BookstoreSale",
+    "BookstoreSaleLine",
+    "BookstoreSalePayment",
+    "BookstoreSettings",
+    "BookstoreStockMovement",
     "Base",
     "SupportEntityLink",
     "SupportEntityLinkEvent",

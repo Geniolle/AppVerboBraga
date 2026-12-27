@@ -76,6 +76,17 @@
                 {% set current_section = setting.sidebar_section_key|default(setting.menu_section|default("", true), true) %}
 
                 {% if setting.key in visible_sidebar_menu_keys and current_section == section_key %}
+                  {% if setting.module_route %}
+                  <a
+                    class="menu-item menu-item-module"
+                    href="{{ setting.module_route }}"
+                    title="{{ setting.label }}"
+                    aria-label="{{ setting.label }}"
+                  >
+                    <span class="menu-icon">{{ sidebar_icon_custom_svg(setting.menu_config.sidebar_icon) or sidebar_icon(setting.key) }}</span>
+                    <span class="menu-label">{{ setting.label }}</span>
+                  </a>
+                  {% else %}
                   <button
                     type="button"
                     class="menu-item{% if setting.key|lower == initial_menu %} active{% endif %}"
@@ -88,6 +99,7 @@
                     <span class="menu-icon">{{ sidebar_icon_custom_svg(setting.menu_config.sidebar_icon) or sidebar_icon(setting.key) }}</span>
                     <span class="menu-label">{{ setting.label }}</span>
                   </button>
+                  {% endif %}
                 {% endif %}
               {% endfor %}
             </nav>

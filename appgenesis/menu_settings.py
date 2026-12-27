@@ -12,6 +12,7 @@ from appgenesis.dynamic_process_layout import (
     apply_default_list_layout,
     resolve_dynamic_process_layout_config,
 )
+from appgenesis.modules.menus import module_menu_route_v1
 from appgenesis.services.sidebar_icon_catalog import sugerir_icone_por_tema
 from appgenesis.services.administrativo_seed_v1 import apply_administrativo_seed_v1, seed_tabs_if_empty_v1
 from appgenesis.services.process_tabs import resolve_process_tabs_v1
@@ -441,6 +442,7 @@ def get_sidebar_menu_settings(
                 "additional_field_button_style_options": [
                     dict(item) for item in ADDITIONAL_FIELD_BUTTON_STYLES
                 ],
+                "module_route": module_menu_route_v1(menu_key),
                 **_build_admin_subprocess_sidebar_metadata(menu_key),
                 "_fallback_order": fallback_order,
                 "_has_explicit_order": explicit_display_order is not None,

@@ -1,0 +1,58 @@
+/* Livraria: entrada de cada ecra e pagina sem acesso. */
+.bookstore-screen {
+  display: grid;
+  min-height: 100vh;
+  margin: 0;
+  padding: 24px;
+  box-sizing: border-box;
+  place-items: center;
+  background: #f5f7fb;
+  color: #1e293b;
+  font-family: "Source Sans 3", sans-serif;
+}
+
+.bookstore-panel {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  max-width: 420px;
+  text-align: center;
+}
+
+.bookstore-panel h1,
+.bookstore-panel p {
+  margin: 0;
+}
+
+.bookstore-panel h1 {
+  font-size: 28px;
+}
+
+.bookstore-panel p {
+  color: #475569;
+  font-size: 18px;
+}
+
+.bookstore-panel-icon svg {
+  width: 48px;
+  height: 48px;
+}
+
+.bookstore-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 0 24px;
+  border-radius: 8px;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bookstore-back:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}

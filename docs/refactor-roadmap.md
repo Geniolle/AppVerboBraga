@@ -1425,3 +1425,12 @@ Só configuração em produção, sem código nem deploy.
 
 - **Opção nova** em Definições > Menu, "Preencher automaticamente: Herdado", para campos de lista: preenche-se ao criar e não muda depois de gravado. Usa-se no Departamento da Escala de trabalho.
 - **Código:** `AUTO_FILL_INHERITED_V1`; o servidor mantém o valor em `process_record_save.py` e o ecrã usa o bloqueio dos Campos subsequentes. **Sem migration.** **Testes:** `tests/test_campos_ocultos_por_perfil_v1.py`. **Adam:** o campo continua a contar como campo a preencher.
+
+## 2026-12-27 — Livraria, etapa 1: base
+
+- **Módulo pago `livraria`** com a secção Livraria e cinco menus: Ponto de venda, Catálogo, Compras e stock, Caixa e Relatórios. Os ecrãs abrem com o acesso validado, mas ainda não têm funções.
+- **Acesso:** o menu só aparece com o módulo ativo na entidade e o menu dado por um perfil com Exibir. A rota usa a mesma regra e responde 403, também para quem vê todos os menus.
+- **Barra lateral:** um menu pode abrir a rota de um módulo (`appgenesis/modules/menus.py`).
+- **Migration** `livraria01`: 12 tabelas novas, nenhuma existente muda. **Instalação:** `scripts/modules/setup_bookstore.py --activate 1001`.
+- **Testes:** `tests/test_livraria_base_v1.py`; migration testada em Postgres 16 (subir, descer, subir). `alembic check` acusa três diferenças que já existiam no `master` (`process_records`, `entity_menu_fields.label`, `support_entity_link_events.link_id`).
+- **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** respeita o módulo; sem capacidades novas (`docs/adam/COVERAGE.md`).

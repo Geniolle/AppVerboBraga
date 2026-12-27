@@ -178,6 +178,15 @@ body.appgenesis-sidebar-collapsed .sidebar-collapse-toggle:focus-visible {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
+/* Menu que abre o ecra de um modulo: e uma ligacao, com o aspeto dos outros. */
+.menu-item-module {
+  box-sizing: border-box;
+  text-decoration: none;
+  /* Letra dos outros menus, que sao botoes. */
+  font-family: Arial, sans-serif;
+  font-weight: var(--ui-button-font-weight);
+}
+
 .menu-item:hover {
   background: #eef3fc;
   color: var(--app-shell-text-v1);
