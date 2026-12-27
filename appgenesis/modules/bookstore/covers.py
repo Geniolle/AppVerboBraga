@@ -1,0 +1,64 @@
+"""Capas dos livros: a imagem e aberta, endireitada, reduzida e gravada de novo em WEBP.
+
+Gravar de novo tira os dados da fotografia (local, equipamento) e recusa ficheiros que so parecem imagens.
+"""
+
+from __future__ import annotations
+
+import secrets
+from io import BytesIO
+from pathlib import Path
+from typing import BinaryIO
+
+from PIL import Image, ImageOps
+
+from appgenesis.config.settings import settings
+from appgenesis.modules.bookstore.catalog import CatalogError
+
+COVER_URL_PREFIX = "/static/bookstore/"
+MAX_MB = 5  # o Nginx de producao recusa pedidos acima de 6 MB
+MAX_PIXELS = 50_000_000
+MAX_SIZE = (600, 900)
+
+
+# ###################################################################################
+# (1) GRAVAR
+# ###################################################################################
+def store_cover(source: BinaryIO) -> str:
+    """Grava a capa e devolve o endereco publico."""
+    content = source.read(MAX_MB * 1024 * 1024 + 1)
+    if len(content) > MAX_MB * 1024 * 1024:
+        raise CatalogError(f"A capa é demasiado grande. O limite é {MAX_MB} MB.")
+    try:
+        with Image.open(BytesIO(content), formats=("JPEG", "PNG", "WEBP")) as image:
+            # Antes de abrir os pixeis: um ficheiro pequeno pode esconder uma imagem enorme.
+            if image.width * image.height > MAX_PIXELS:
+                raise CatalogError("A capa tem dimensões demasiado grandes.")
+            image.draft("RGB", (MAX_SIZE[0] * 2, MAX_SIZE[1] * 2))
+            cover = ImageOps.exif_transpose(image)
+            # CMYK (capas de grafica) nao passa diretamente a RGBA.
+            cover = (cover.convert("RGB") if cover.mode == "CMYK" else cover).convert("RGBA")
+    except CatalogError:
+        raise
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
+        raise CatalogError("A capa não é uma imagem válida. Use PNG, JPG ou WEBP.") from error
+    cover.thumbnail(MAX_SIZE, Image.Resampling.LANCZOS)
+    page = Image.new("RGB", cover.size, "white")
+    page.paste(cover, mask=cover.getchannel("A"))
+    name = f"cover_{secrets.token_hex(16)}.webp"
+    page.save(settings.BOOKSTORE_COVERS_DIR / name, "WEBP", quality=82)
+    return f"{COVER_URL_PREFIX}{name}"
+
+
+# ###################################################################################
+# (2) APAGAR
+# ###################################################################################
+def delete_cover(url: str | None) -> None:
+    """Apaga o ficheiro de uma capa, so dentro da pasta das capas."""
+    clean = str(url or "")
+    name = clean.removeprefix(COVER_URL_PREFIX)
+    if clean.startswith(COVER_URL_PREFIX) and name and name == Path(name).name:
+        (settings.BOOKSTORE_COVERS_DIR / name).unlink(missing_ok=True)
+
+
+__all__ = ["COVER_URL_PREFIX", "delete_cover", "store_cover"]

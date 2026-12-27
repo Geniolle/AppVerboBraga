@@ -1,0 +1,71 @@
+"""Entrada de todos os ecras da Livraria: login, modulo ativo na entidade e menu dado por uma funcao."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from fastapi import HTTPException, Request, status
+from fastapi.responses import RedirectResponse, Response
+from sqlalchemy.orm import Session
+
+from appgenesis.domains.modules.permissions import require_module_access
+from appgenesis.models import User
+from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY
+from appgenesis.services.access_filter import resolve_menu_actions_v1
+from appgenesis.services.page import resolve_visible_menu_keys_v1
+from appgenesis.services.permissions import get_user_entity_permissions
+from appgenesis.services.session import get_current_user, get_session_entity_id
+from appgenesis.web.templates import templates
+
+NO_ACCESS = "Não tem acesso a este ecrã. Fale com o administrador da entidade."
+
+
+@dataclass(frozen=True)
+class MenuAccess:
+    user: dict
+    entity_id: int
+    visible_menu_keys: set[str]
+    actions: frozenset[str]
+
+
+# ###################################################################################
+# (1) ACESSO
+# ###################################################################################
+def _resolve_access(session: Session, user: dict, entity_id: int | None, menu_key: str) -> MenuAccess:
+    """403 sem o modulo ativo na entidade da sessao ou sem o menu dado por uma funcao."""
+    require_module_access(session, entity_id, BOOKSTORE_MODULE_KEY)
+    permissions = get_user_entity_permissions(session, user["id"], user["login_email"], entity_id)
+    visible = resolve_visible_menu_keys_v1(session, user["id"], user["login_email"], entity_id)
+    # A mesma regra do menu lateral: o que nao aparece la, nao abre aqui.
+    if permissions["selected_entity_id"] != entity_id or menu_key not in visible:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=NO_ACCESS)
+    actions = resolve_menu_actions_v1(
+        session,
+        entity_id=entity_id,
+        user_system_type=session.get(User, user["id"]).system_type,
+        menu_key=menu_key,
+        user_id=user["id"],
+    )
+    return MenuAccess(user, entity_id, visible, actions)
+
+
+def refuse(request: Request, message: str, status_code: int = status.HTTP_403_FORBIDDEN) -> Response:
+    return templates.TemplateResponse(
+        request, "modules/bookstore/screen.html", {"title": "Sem acesso", "message": message}, status_code=status_code
+    )
+
+
+def open_menu(request: Request, session: Session, menu_key: str) -> MenuAccess | Response:
+    """O acesso da pessoa a este menu, ou a resposta a devolver quando nao entra."""
+    user = get_current_user(request, session)
+    if user is None:
+        return RedirectResponse(
+            url="/login?error=Efetue login para continuar.", status_code=status.HTTP_302_FOUND
+        )
+    try:
+        return _resolve_access(session, user, get_session_entity_id(request), menu_key)
+    except HTTPException as error:
+        return refuse(request, error.detail, error.status_code)
+
+
+__all__ = ["MenuAccess", "open_menu", "refuse"]

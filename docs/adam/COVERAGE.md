@@ -49,5 +49,5 @@ A resolução de funções e autorizações utiliza o motor atual do AppGenesis.
 
 ## Pendente
 
-- Livraria (`docs/specs/livraria-pos-v1.md`): os menus seguem o módulo e o acesso da pessoa, e `module.diagnose` já reconhece o módulo. Não há capacidades de vendas, stock ou caixa.
+- Livraria (`docs/specs/livraria-pos-v1.md`): os menus seguem o módulo e o acesso da pessoa, e `module.diagnose` já reconhece o módulo. O Catálogo tem ecrã próprio e grava-se só nele. Não há capacidades de catálogo, vendas, stock ou caixa.
 - Blocos do líder no Home (`docs/specs/home-lider-v1.md`): o Adam ainda não explica nem configura estes blocos. Por decidir e implementar numa etapa do Adam.

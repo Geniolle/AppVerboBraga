@@ -1,0 +1,65 @@
+{# Pagina de um modulo com a barra lateral do Genesis (get_app_shell_context_v1), sem carregar o painel /users/new. #}
+{% extends "base.html" %}
+
+{% block title %}{{ module_title }}{% endblock %}
+
+{% block head_extra %}
+  <meta name="robots" content="noindex">
+  {# A mesma ordem de templates/new_user.html: a cascata depende dela. #}
+  <link rel="stylesheet" href="/static/css/modules/admin_status_tables_v1.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/new_user/01_base_layout.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/new_user/03_forms_tables.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/new_user/04_process_settings.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/new_user/05_responsive.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/new_user/07_table_pagination.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/new_user/08_admin_forms_buttons.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/new_user/11_process_lists_agenda.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/process_shell_runtime_v1.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/sidebar_sections_layout_v1.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/admin_subprocesses_v1.css?v={{ asset_version }}">
+  {% include "partials/app_shell/shell_assets_v1.html" %}
+  <link rel="stylesheet" href="/static/css/new_user/12_colunas_responsivas_v1.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/module_shell_v1.css?v={{ asset_version }}">
+  {% block module_head %}{% endblock %}
+{% endblock %}
+
+{% block body %}
+  <div class="layout">
+    {% include "partials/app_shell/sidebar_modern_v1.html" %}
+    <div class="app-main-column-v1">
+      {% include "partials/new_user_topbar.html" %}
+      <main class="content">
+        <div class="container">
+          <section id="menu-tabs-card" class="card menu-tabs-card appgenesis-process-shell">
+            <div id="process-shell-header" class="process-shell-header">
+              <div class="process-shell-title-group-v1">
+                <nav class="process-shell-breadcrumb-v1" aria-label="Caminho">
+                  {% if module_section_label %}
+                  <span class="process-shell-breadcrumb-section-v1">{{ module_section_label }}</span>
+                  <span class="process-shell-breadcrumb-sep-v1" aria-hidden="true">&rsaquo;</span>
+                  {% endif %}
+                  <span class="process-shell-breadcrumb-current-v1">{{ module_title }}</span>
+                </nav>
+                <h1 id="process-shell-title" class="process-shell-title">{{ module_title }}</h1>
+              </div>
+              <div class="process-shell-actions">{% block module_actions %}{% endblock %}</div>
+            </div>
+            {% block module_tabs %}{% endblock %}
+          </section>
+          {% block module_content %}{% endblock %}
+        </div>
+      </main>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/modules/process_shell_runtime_v1.js?v={{ asset_version }}"></script>
+  <script src="/static/js/modules/admin_subprocesses_v1.js?v={{ asset_version }}"></script>
+  <script src="/static/js/modules/appgenesis_cancel_controller_v1.js?v={{ asset_version }}"></script>
+  {# Antes do editor em linha: prepara as tabelas e mostra a linha a editar, mesmo fora das primeiras 5. #}
+  <script src="/static/js/modules/module_shell_v1.js?v={{ asset_version }}"></script>
+  <script src="/static/js/modules/admin_subprocess_inline_editor_v1.js?v={{ asset_version }}"></script>
+  <script src="/static/js/modules/app_shell/admin_subprocess_inline_create_v1.js?v={{ asset_version }}"></script>
+  {% block module_scripts %}{% endblock %}
+{% endblock %}

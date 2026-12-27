@@ -1434,3 +1434,11 @@ Só configuração em produção, sem código nem deploy.
 - **Migration** `livraria01`: 12 tabelas novas, nenhuma existente muda. **Instalação:** `scripts/modules/setup_bookstore.py --activate 1001`.
 - **Testes:** `tests/test_livraria_base_v1.py`; migration testada em Postgres 16 (subir, descer, subir). `alembic check` acusa três diferenças que já existiam no `master` (`process_records`, `entity_menu_fields.label`, `support_entity_link_events.link_id`).
 - **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** respeita o módulo; sem capacidades novas (`docs/adam/COVERAGE.md`).
+
+## 2026-12-27 — Livraria, etapa 2: catálogo
+
+- **Ecrã Catálogo** com os separadores Livros, Categorias, Autores e Editoras: criar, editar, inativar e eliminar, nas listas padrão (ativos e inativos, pesquisa, Mais / Menos, formulário por baixo da linha).
+- **Capas** com `pillow` (dependência nova): imagem validada, reduzida e gravada em WEBP no volume novo `app_bookstore_prod`, incluído no backup auxiliar. O volume nasce no primeiro `up -d web`; o backup das 03:20 falha se ele ainda não existir.
+- **Base para os outros ecrãs do módulo:** `templates/modules/module_shell.html`, `get_app_shell_context_v1` e `open_menu`. A barra lateral ganha a opção de mostrar os menus como ligações, usada só nessas páginas.
+- **Sem migration.** **Testes:** `tests/test_livraria_catalogo_v1.py`; fluxo completo num browser com Postgres 16, em 1366, 1024 e 390 px.
+- **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
