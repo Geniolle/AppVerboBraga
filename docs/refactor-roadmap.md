@@ -1478,6 +1478,12 @@ Só configuração em produção, sem código nem deploy.
 - Reproduzido o erro com os parâmetros de navegação em teste isolado. Os parâmetros são excluídos da validação de chaves de configuração e nunca são persistidos ou utilizados como destino. Pedidos só com metadados ou com campos desconhecidos são rejeitados.
 - No Genesys passaram 23 testes focados, pyflakes e a suíte do CI com 2369 aprovados e 12 ignorados. A validação da nova imagem na ficha de produção depende do merge e deploy.
 
+### Mensagens — origens dos campos da Agenda
+
+- A opção --agenda-sources em scripts/agenda/configure_summary_fields.py prepara sete seletores locais em Mensagens. A atribuição é explícita por entidade e simula por omissão. O tipo provém da lista da Agenda filtrada pela regra do departamento-alvo. Pré-visualização e rotina semanal partilham a resolução. Configuração inválida bloqueia o envio. As restantes entidades conservam o fluxo anterior. Sem nova operação do Adam.
+- Simulação isolada com metadados da entidade 1001, sete origens válidas, um tipo elegível e zero duplicados na repetição. Sem aplicar campos ou enviar mensagens. No Genesys passaram 65 testes focados e a suíte com 2530 aprovados e 12 ignorados após disponibilizar defusedxml 0.7.1 no contentor de testes. Pyflakes e git diff --check passaram.
+- PR #1155 publicado com backup verificado. Na entidade 1001 o seletor de finalidade mostrou os oito textos e a opção de desvincular. Gravação da ficha existente com resposta 303 e pré-visualização com duas reuniões futuras. Aplicação dos novos seletores e validação visual dependem de aprovação do próximo deploy.
+
 ### Mensagens — finalidade dos textos do resumo
 
 - Em Configuração dos campos, os textos longos de Mensagens podem assumir uma finalidade do resumo da entidade. Os rótulos vêm dos campos originais. Para transferir uma finalidade, desvincular primeiro o campo anterior. Os valores do resumo permanecem associados à finalidade, incluindo durante a desvinculação. Sem acesso a tokens, destinos ou ativação por este seletor.

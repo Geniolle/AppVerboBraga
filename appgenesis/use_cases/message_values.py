@@ -120,6 +120,15 @@ def save_form(session, entity_id, user_id, form):
     definition = next((row for row in menus if row.get("key") == "sessoes"), {})
     changes = validated_changes(fields, form, definition.get("process_subsequent_fields", []),
                                 settings["token_configured"])
+    from appgenesis.services.agenda_message_mapping import SOURCES, mapping_enabled, resolve_sources
+
+    if mapping_enabled(menus, settings) and changes.keys() & (SOURCES.keys() | {"meeting_type"}):
+        proposed = {
+            "additional_values": {**settings["additional_values"], **{k: changes[k] for k in SOURCES if k in changes}},
+            "meeting_type": changes.get("meeting_type", settings["meeting_type"]),
+        }
+        if not resolve_sources(menus, proposed)[2]:
+            raise HTTPException(422, "Verifique o tipo, o departamento-alvo e as origens da Agenda.")
     persist_changes(session, entity_id, settings, changes)
 
 
