@@ -457,7 +457,7 @@ function renderSimulateV1(row) {
   const buttonEl = document.createElement("button");
   buttonEl.type = "button";
   buttonEl.className = "process-simulate-btn-v1";
-  buttonEl.textContent = "Simular";
+  buttonEl.textContent = "Sugestão";
   buttonEl.addEventListener("click", async () => {
     const menuKey = document.getElementById("dynamic-process-menu-key").value;
     const query = new URLSearchParams({ menu_key: menuKey, record_id: String(row.record_id || "") });
