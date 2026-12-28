@@ -1506,3 +1506,13 @@ Só configuração em produção, sem código nem deploy.
 - **Fora desta parte:** crédito e comprovativo (6B). As vendas reais esperam pela resposta da contabilista.
 - **Testes:** `tests/test_livraria_pos_v1.py` e `tests/test_livraria_pos_js_v1.py`, com os mesmos casos de arredondamento no servidor e no ecrã. Em Postgres 16: a mesma venda anulada seis vezes ao mesmo tempo, anulação em corrida com vendas e com o fecho, sempre com o stock igual à soma. Fluxo completo num browser, com a resposta do servidor cortada a meio e com um vendedor sem Editar nem Eliminar. Toque simulado em 1366 e 1024 px; em 1920, 800 e 390 px, só a disposição. Falta a prova num ecrã tátil real.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secções 4, 5 e 8. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
+- **Produção:** PR #1143, 2026-12-28, com backup antes. Na entidade 1001, uma venda com desconto e dois pagamentos, uma espera, uma anulação e o fecho com diferença zero. Os dados desse teste ficaram, por escolha do dono do projeto: caixa 1, vendas 1 (anulada) e 2, e 294 exemplares no sistema para 295 na estante.
+
+## 2026-12-28 — Livraria, etapa 6B: crédito e comprovativo
+
+- **Crédito** com cliente obrigatório: uma pessoa dos Contactos, sem copiar os dados dela, ou nome e telefone. Pode pagar logo uma parte. O ecrã mostra o que a pessoa já deve.
+- **Dívidas** recebidas no ponto de venda, no todo ou em parte, na caixa aberta. A caixa mostra à parte o que se vendeu a crédito e as dívidas recebidas.
+- **Comprovativo** de 80 mm pelo browser, no fim da venda ou a partir da lista. Cabeçalho e rodapé nas **Definições** do menu Caixa.
+- **Sem migration:** as tabelas da etapa 1 já o previam. A forma de pagamento «Crédito» cria-se na primeira abertura do ponto de venda ou das Formas de pagamento.
+- **Testes:** `tests/test_livraria_credito_v1.py`. Em Postgres 16: a mesma dívida recebida seis vezes ao mesmo tempo, e receber em corrida com anular e com fechar. Fluxo completo num browser, com a resposta do servidor cortada a meio e com um vendedor sem Editar nem Eliminar; comprovativos gerados em PDF de 80 mm. Falta a prova num ecrã tátil e numa impressora reais.
+- **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).

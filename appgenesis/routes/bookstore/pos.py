@@ -18,10 +18,11 @@ from sqlalchemy.orm import Session
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.menu_settings import get_sidebar_menu_settings
-from appgenesis.models import BookstoreCashSession
+from appgenesis.models import BookstoreCashSession, Entity
 from appgenesis.modules.bookstore import cash as cash_service
-from appgenesis.modules.bookstore import catalog, sales, settings
+from appgenesis.modules.bookstore import catalog, credit, sales, settings
 from appgenesis.modules.bookstore.catalog import CatalogError
+from appgenesis.modules.bookstore.customers import CustomerInput
 from appgenesis.modules.bookstore.payment_methods import ensure_methods, list_methods
 from appgenesis.modules.bookstore.sales import PaymentInput, SaleDetail, SaleLineInput
 from appgenesis.modules.bookstore.stock import Actor
@@ -62,10 +63,30 @@ class PaymentBody(BaseModel):
     tendered: Cents | None = None
 
 
+class CustomerBody(BaseModel):
+    """Uma pessoa dos Contactos, ou nome e telefone."""
+
+    member: Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)] | None = None
+    name: Annotated[str, Field(max_length=2000)] = ""
+    phone: Annotated[str, Field(max_length=2000)] = ""
+
+
 class SaleBody(BaseModel):
     request_id: UUID
     lines: Annotated[list[SaleLineBody], Field(min_length=1, max_length=MAX_LINES)]
     payments: Annotated[list[PaymentBody], Field(min_length=1, max_length=sales.MAX_PAYMENTS)]
+    customer: CustomerBody | None = None
+
+
+class CustomerSearchBody(BaseModel):
+    text: Annotated[str, Field(max_length=120)]
+
+
+class DebtBody(BaseModel):
+    number: Number
+    payment: PaymentBody
+    # A divida que a pessoa via no ecra.
+    due: Cents
 
 
 class VoidBody(BaseModel):
@@ -116,6 +137,8 @@ def _cash_state(session: Session, entity_id: int) -> dict[str, Any] | None:
         "stale": cash_service.is_stale(cash),
         "opening": _cents(totals.opening),
         "drawer_sales": _cents(totals.drawer_sales),
+        "drawer_debts": _cents(totals.drawer_debts),
+        "credit": _cents(totals.credit),
         "other_methods": [
             {"name": name, "amount": _cents(amount)} for name, amount, in_drawer in totals.methods if not in_drawer
         ],
@@ -144,11 +167,13 @@ def _sale_state(detail: SaleDetail) -> dict[str, Any]:
         "at": format_created_at_v1(sale.sold_at),
         "by": sale.seller_name,
         "total": _cents(sale.total),
+        "customer": detail.customer_name,
+        "due": _cents(detail.due),
         "discount": _cents(sale.discount_total),
         "books": sum(line.quantity for line in detail.lines),
         "lines": [
             {
-                "title": line.title, "quantity": line.quantity, "discount": _cents(line.discount_amount),
+                "title": line.title, "quantity": line.quantity, "price": _cents(line.unit_price), "discount": _cents(line.discount_amount),
                 "total": _cents(line.line_total),
             }
             for line in detail.lines
@@ -157,7 +182,9 @@ def _sale_state(detail: SaleDetail) -> dict[str, Any]:
             {
                 "name": row.method_name, "amount": _cents(row.amount), "drawer": row.goes_to_drawer,
                 "tendered": None if row.tendered_amount is None else _cents(row.tendered_amount),
-                "change": _cents(row.change_amount),
+                "change": _cents(row.change_amount), "credit": row.is_credit,
+                # Uma divida recebida depois da venda diz quando.
+                "at": format_created_at_v1(row.paid_at) if row in detail.later else "",
             }
             for row in detail.payments
         ],
@@ -177,6 +204,8 @@ def _discount_limit(session: Session, access: MenuAccess) -> int:
 def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
     entity_id = access.entity_id
     sold = sales.sold_quantities(session, entity_id)
+    methods = [row for row in list_methods(session, entity_id) if row.is_active]
+    header, footer = settings.receipt_texts(session, entity_id)
     names = {
         kind: {row.id: row.name for row in catalog.list_items(session, entity_id, kind)} for kind in catalog.LIST_KINDS
     }
@@ -198,8 +227,11 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
         ],
         "methods": [
             {"id": row.id, "name": row.name, "cash": row.gives_change}
-            for row in list_methods(session, entity_id) if row.is_active and not row.is_credit
+            for row in methods if not row.is_credit
         ],
+        # A forma de pagamento a credito, se estiver ativa.
+        "credit": next(({"id": row.id, "name": row.name} for row in methods if row.is_credit), None),
+        "receipt": {"entity": session.get(Entity, entity_id).name, "header": header, "footer": footer},
         "cash": _cash_state(session, entity_id),
         "suggested_opening": _cents(cash_service.last_counted(session, entity_id)),
     }
@@ -281,17 +313,19 @@ def pos_state(request: Request) -> Response:
     return _run(request, None)
 
 
+def _payment(row: PaymentBody) -> PaymentInput:
+    return PaymentInput(row.method, _euros(row.amount), None if row.tendered is None else _euros(row.tendered))
+
+
 @router.post(f"{ROUTE}/venda", name=f"{MENU_KEY}_venda")
 def pos_sale(request: Request, body: SaleBody) -> Response:
     def sell(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
         sale = sales.register_sale(
             session, access.entity_id, str(body.request_id),
             [SaleLineInput(row.book, row.quantity, _euros(row.price), _euros(row.percent)) for row in body.lines],
-            [
-                PaymentInput(row.method, _euros(row.amount), None if row.tendered is None else _euros(row.tendered))
-                for row in body.payments
-            ],
+            [_payment(row) for row in body.payments],
             actor, any_discount=ACTION_EDITAR in access.actions,
+            customer=body.customer and CustomerInput(body.customer.member, body.customer.name, body.customer.phone),
         )
         return {"sale": _sale_state(sales.sale_detail(session, sale))}
 
@@ -314,6 +348,40 @@ def pos_void(request: Request, body: VoidBody) -> Response:
         return {"sale": _sale_state(sales.sale_detail(session, sale))}
 
     return _run(request, run, frozenset({ACTION_ELIMINAR}))
+
+
+@router.post(f"{ROUTE}/clientes", name=f"{MENU_KEY}_clientes")
+def pos_customers(request: Request, body: CustomerSearchBody) -> Response:
+    """POST para o nome da pessoa nao ficar nos registos do servidor."""
+    def read(session: Session, access: MenuAccess, _: Actor) -> dict[str, Any]:
+        return {"customers": [
+            {"member": row.member_id, "name": row.name, "phone": row.phone, "due": _cents(due)}
+            for row, due in credit.find_customers(session, access.entity_id, body.text)
+        ]}
+
+    return _run(request, read)
+
+
+@router.get(f"{ROUTE}/dividas", name=f"{MENU_KEY}_dividas")
+def pos_debts(request: Request) -> Response:
+    def read(session: Session, access: MenuAccess, _: Actor) -> dict[str, Any]:
+        return {"debts": [
+            {**_sale_state(row.detail), "phone": row.detail.sale.customer_phone or "",
+             "customer_due": _cents(row.customer_due)}
+            for row in credit.list_debts(session, access.entity_id)
+        ]}
+
+    return _run(request, read)
+
+
+@router.post(f"{ROUTE}/receber", name=f"{MENU_KEY}_receber")
+def pos_receive(request: Request, body: DebtBody) -> Response:
+    def run(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
+        sale = credit.receive_debt(
+            session, access.entity_id, body.number, _payment(body.payment), _euros(body.due), actor)
+        return {"sale": _sale_state(sales.sale_detail(session, sale))}
+
+    return _run(request, run)
 
 
 @router.post(f"{ROUTE}/abrir", name=f"{MENU_KEY}_abrir")

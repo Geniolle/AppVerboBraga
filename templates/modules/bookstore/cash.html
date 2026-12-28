@@ -108,12 +108,20 @@
     {% endfor %}
   </ul>
   {% endif %}
+  {% if detail.debt_rows %}
+  <h3 class="bookstore-cash-title">Dívidas recebidas</h3>
+  <ul class="bookstore-cash-list">
+    {% for row in detail.debt_rows %}
+    <li><span>{{ row.at }}</span><span><strong>Venda {{ row.number }}</strong></span><span>{{ row.method }}, {{ row.by }}</span><strong>{{ row.amount }}</strong></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
   {% if detail.sale_rows %}
   <details class="bookstore-cash-sales">
     <summary><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>Vendas desta caixa ({{ detail.sales }})</summary>
     <ul class="bookstore-cash-list">
       {% for row in detail.sale_rows %}
-      <li><span>{{ row.at }}</span><span><strong>Venda {{ row.number }}</strong>: {{ row.titles }}{% if row.discount %} (desconto {{ row.discount }}){% endif %}{% if row.voided %}<br><strong class="bookstore-exit">Anulada</strong> por {{ row.voided_by }} em {{ row.voided_at }}: {{ row.reason }}{% endif %}</span><span>{{ row.method }}, {{ row.by }}</span><strong>{{ row.total }}</strong></li>
+      <li><span>{{ row.at }}</span><span><strong>Venda {{ row.number }}</strong>: {{ row.titles }}{% if row.discount %} (desconto {{ row.discount }}){% endif %}{% if row.customer %}<br>Cliente: {{ row.customer }}{% if row.due %}, falta pagar {{ row.due }}{% endif %}{% endif %}{% if row.voided %}<br><strong class="bookstore-exit">Anulada</strong> por {{ row.voided_by }} em {{ row.voided_at }}: {{ row.reason }}{% endif %}</span><span>{{ row.method }}, {{ row.by }}</span><strong>{{ row.total }}</strong></li>
       {% endfor %}
     </ul>
   </details>
@@ -147,9 +155,10 @@
         <label for="{{ id }}-ordem">Ordem no ecrã</label>
         <input id="{{ id }}-ordem" name="ordem" type="text" inputmode="numeric" maxlength="4" autocomplete="off" value="{{ values.get('ordem', '') }}">
       </div>
-      {{ choice("dinheiro", "Entra na gaveta e dá troco", id, [("nao", "Não"), ("sim", "Sim")], values.get("dinheiro", "nao")) }}
+      {% if not values.get("credito") %}{{ choice("dinheiro", "Entra na gaveta e dá troco", id, [("nao", "Não"), ("sim", "Sim")], values.get("dinheiro", "nao")) }}{% endif %}
       {{ choice("estado", "Estado", id, [("ativo", "Ativo"), ("inativo", "Inativo")], values.get("estado", "ativo")) }}
     </fieldset>
+    {% if values.get("credito") %}<p class="bookstore-hint">É a forma de pagamento das vendas a crédito. Inativa, já não se vende a crédito, e as dívidas continuam a receber-se.</p>{% endif %}
     <div class="form-action-row admin-subprocess-actions-v1">
       {% if not readonly %}<button type="submit" class="action-btn">Guardar</button>{% endif %}
       <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">{{ "Fechar" if readonly else "Cancelar" }}</button>
@@ -192,7 +201,7 @@
             <td class="admin-col-actions-v1" data-admin-column-key="actions">
               <div class="table-actions">
                 <a class="table-icon-btn" href="{{ href }}" title="{{ verb }}" aria-label="{{ verb }} {{ row.name }}">{{ verb }}</a>
-                {% if not active and can_delete %}
+                {% if not active and can_delete and not row.is_credit %}
                 <form method="post" action="{{ href }}" data-appgenesis-confirm="1" data-appgenesis-confirm-title="Eliminar"
                   data-appgenesis-confirm-message="Eliminar «{{ row.name }}»? Não é possível recuperar."
                   data-appgenesis-confirm-action-label="Eliminar" data-appgenesis-confirm-danger="1">
@@ -229,6 +238,16 @@
         </div>
       </fieldset>
       <p class="bookstore-hint">Quem tem a ação Editar no Ponto de venda pode passar este limite. Com 0, só essas pessoas dão desconto.</p>
+      <h3 class="bookstore-cash-title">Comprovativo</h3>
+      <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
+        {% for name, label in [("cabecalho", "Cabeçalho"), ("rodape", "Rodapé")] %}
+        <div class="field admin-subprocess-field-v1">
+          <label for="definicoes-{{ name }}">{{ label }}</label>
+          <textarea id="definicoes-{{ name }}" name="{{ name }}" rows="4" maxlength="{{ receipt_limit }}">{{ values[name] }}</textarea>
+        </div>
+        {% endfor %}
+      </fieldset>
+      <p class="bookstore-hint">O cabeçalho sai por baixo do nome da entidade. A frase «Documento interno. Não serve de fatura.» sai sempre.</p>
       {% if can_edit %}
       <div class="form-action-row admin-subprocess-actions-v1">
         <button type="submit" class="action-btn">Guardar</button>
