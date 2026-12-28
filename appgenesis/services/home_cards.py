@@ -10,7 +10,7 @@ from appgenesis.services.leader_home import (
     leaderless_scale_blocks_v1,
     refused_pending_blocks_v1,
 )
-from appgenesis.services.pending_records import build_pending_blocks_v1, own_confirmed_blocks_v1
+from appgenesis.services.pending_records import build_pending_blocks_v1, own_confirmed_blocks_v1, own_refused_blocks_v1
 from appgenesis.services.scale_absences import leader_absence_blocks, own_absence_blocks
 from appgenesis.services.scale_swaps import swap_pending_blocks_v1
 
@@ -43,10 +43,13 @@ def build_home_blocks_v1(
         *leaderless_scale_blocks_v1(session, **who, **menus),
         *own_confirmed_blocks_v1(**menus, history_map=history_map, skip=absent_scales),
     ]
+    # Escala recusada por mim: à espera do líder, no Home (como a ausência em aberto).
+    own_refused = own_refused_blocks_v1(**menus, history_map=history_map)
     return {
         "leader_home": leader_home,
         "pending_blocks": pending_blocks,
-        "home_pending_blocks": dedupe_pending_blocks_v1([*absence_waiting, *pending_blocks, *info_blocks], leader_home),
+        "home_pending_blocks": dedupe_pending_blocks_v1(
+            [*absence_waiting, *own_refused, *pending_blocks, *info_blocks], leader_home),
     }
 
 
