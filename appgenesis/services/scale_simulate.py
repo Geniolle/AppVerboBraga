@@ -22,7 +22,7 @@ from appgenesis.services.auto_scale.loader import AUTO_SCALE_KEY, ScaleConfigErr
 from appgenesis.services.equipa_view import load_led_memberships
 from appgenesis.services.own_records_view import _text, own_records_config
 from appgenesis.services.process_records_service import STATE_ACTIVE
-from appgenesis.services.scale_swaps import _can_serve
+from appgenesis.services.scale_swaps import _can_serve, _is_open
 
 
 def _view_configs(menu_settings: Any) -> dict[str, dict[str, Any]]:
@@ -38,6 +38,11 @@ def _view_configs(menu_settings: Any) -> dict[str, dict[str, Any]]:
 def _refused(values: dict[str, Any], config: dict[str, Any]) -> bool:
     answer = _text(values.get(config["answer"]))
     return bool(answer) and answer != _text(config["confirmed"])
+
+
+def _needs_place(values: dict[str, Any], config: dict[str, Any]) -> bool:
+    """Lugar que precisa de quem o ocupe: resposta recusada ou pedido de troca em aberto."""
+    return _refused(values, config) or _is_open(config, values)
 
 
 def _led_department_id(led: dict[int, str], department: str) -> Optional[int]:
@@ -57,7 +62,7 @@ def mark_refused_simulate(
     for menu_key, config in _view_configs(menu_settings).items():
         for row in history_map.get(menu_key) or []:
             values = row.get("values") or {}
-            if _refused(values, config) and _led_department_id(led, _text(values.get(config["department"]))) is not None:
+            if _needs_place(values, config) and _led_department_id(led, _text(values.get(config["department"]))) is not None:
                 row["simulate"] = {"person_key": config["person"]}
 
 
@@ -77,8 +82,8 @@ def simulate_candidates(
     if row is None:
         raise ValueError("Registo não encontrado.")
     values = json.loads(row.values_json or "{}")
-    if not _refused(values, config):
-        raise ValueError("Só se simula uma escala recusada.")
+    if not _needs_place(values, config):
+        raise ValueError("Só se simula uma escala recusada ou com pedido de troca.")
     _, led, _ = load_led_memberships(session, entity_id=entity_id, user_id=user_id)
     department_id = _led_department_id(led, _text(values.get(config["department"])))
     if department_id is None:
