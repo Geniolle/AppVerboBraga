@@ -1541,5 +1541,5 @@ Só configuração em produção, sem código nem deploy.
 - **Migration `livraria05`:** cinco colunas `received_*` e o tipo `closing_handover` em `bookstore_cash_movements`. As retiradas já feitas ficam por confirmar. As notas das devoluções trocam «Venda 1» pelo número de documento. Voltar atrás apaga as entregas feitas no fecho.
 - **Riscos:** com uma só pessoa com Editar no menu Caixa, as entregas dela ficam por confirmar.
 - **Fora desta parte:** vendas antigas da folha (7C).
-- **Validação:** testes, suíte completa e browser no servidor de testes. Produção: por fazer.
+- **Validação:** PR 1150, CI 2/2, suíte completa e browser no servidor de testes. Produção em `5c15ce55`, com `livraria05`; backup antes: `appgenesis-prod-pre-5c15ce55-20261228-170349.sql.gz`. Na entidade 1001, as 5 vendas têm número VS, a nota da devolução mudou (1 linha) e o fecho mostra a entrega. Falta confirmar uma entrega com uma segunda conta.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
