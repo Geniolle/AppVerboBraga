@@ -136,7 +136,7 @@ Cada etapa é um PR: testes, CI, merge, backup, produção e validação na enti
 | 4 | **Importação** da folha, com simulação antes de gravar | O relatório lista o que entra e o que precisa de correção |
 | 5 | **POS e caixa:** abrir caixa, vender em dinheiro, cartão e MB WAY, fechar | Um culto simulado na entidade 1001 fecha com diferença zero |
 | 6 | **POS completo,** em duas partes: 6A, desconto, dois pagamentos, espera e anulação; 6B, crédito e comprovativo | Cada caso passa no ecrã tátil real |
-| 7 | **Relatórios e entrega à Tesouraria,** em três partes: 7A, relatórios e Excel; 7B, entrega confirmada por outra pessoa; 7C, vendas antigas da folha | Vendas, margem e stock batem com os movimentos |
+| 7 | **Relatórios e entrega à Tesouraria,** em duas partes: 7A, relatórios e Excel; 7B, entrega confirmada por outra pessoa | Vendas, margem e stock batem com os movimentos |
 | 8 | **Arranque:** um domingo em paralelo com a folha, depois só o Gênesis | Os dois totais são iguais; a folha passa a só leitura |
 
 Testes obrigatórios: dois POS a vender o último livro ao mesmo tempo, envio repetido, arredondamento de descontos, anulação depois do fecho, isolamento entre entidades e acesso sem permissão. O Adam é avaliado em cada etapa (secção 19 do `AGENTS.md`).
@@ -157,7 +157,7 @@ Separador **Importar** do Catálogo, para quem tem Criar no Catálogo e em Compr
 | Preço de venda | Valor de capa da compra mais recente; sem compra, o da última venda; sem nenhum, o livro entra inativo. Uma compra com data ou estado por corrigir só dá o preço em último caso |
 | Compras | Uma por data e editora, que fica como fornecedor. Só linhas com `STATUS` concluído. Entram com a data original e somam ao stock |
 | Repetir | A linha da folha (`ID_TABLE`) fica em `bookstore_purchase_lines.import_key`: importar outra vez só traz o que falta. Se uma linha já importada mudar de livro ou de quantidade na folha, o relatório avisa e nada muda. Uma compra importada e depois anulada não volta a entrar; regista-se de novo no Gênesis |
-| Vendas antigas | Ficam para a etapa 7C, antes da contagem física: entram com a data original, sem nomes de clientes nem caixa, e descontam no stock. O relatório mostra as vendas a crédito, sem nomes, para não se perder nenhuma dívida |
+| Vendas antigas | Não entram: a Livraria começa o histórico de vendas no Gênesis (decisão de 2026-12-28). O stock que veio das compras não desconta essas vendas; a contagem física do arranque acerta-o. O relatório mostra as vendas a crédito, sem nomes, para não se perder nenhuma dívida |
 | Capas | Escolhem-se as imagens da pasta `TITULOS_Images`; cada uma vai para o livro com esse nome de ficheiro. Nunca substitui uma capa. Pode fazer-se mais tarde, simulando a folha outra vez |
 
 Limites: 5 MB por folha e 5000 linhas por separador.
