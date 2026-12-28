@@ -13,7 +13,8 @@ from appgenesis.models import SidebarMenuSetting
 from appgenesis.models.entity_scoped import EntityDepartmentMembership
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services import access_filter
-from appgenesis.services import scale_swaps
+from appgenesis.menu_settings import get_sidebar_menu_settings
+from appgenesis.services import scale_simulate, scale_swaps
 from appgenesis.services.home_cards import build_home_blocks_v1
 from appgenesis.services.page import get_page_data
 from appgenesis.services.process_records_service import create_process_record
@@ -231,6 +232,19 @@ def test_pedido_de_troca_aguarda_o_colega_ate_aceitar(home, factory):
     assert _rows(card)[0]["buttons"] == []
     assert home.act(COLEGA, "accept", MINE, record_id).status_code == 200
     assert "Aguarda o colega" not in [c["tag"]["label"] for c in home.cards(COLABORADOR)]
+
+
+def test_simular_so_na_escala_recusada_e_nao_mostra_quem_ja_esta(home, factory):
+    refused = home.scale(9, NO)
+    confirmed = home.scale(10, YES)
+    with factory() as session:
+        settings = get_sidebar_menu_settings(session, active_entity_id=1)
+        names = scale_simulate.simulate_candidates(
+            session, entity_id=1, user_id=LIDER, menu_settings=settings, menu_key=SCALE, record_id=refused)
+        assert isinstance(names, list) and "Colaborador Teste" not in names
+        with pytest.raises(ValueError, match="Só se simula uma escala recusada"):
+            scale_simulate.simulate_candidates(
+                session, entity_id=1, user_id=LIDER, menu_settings=settings, menu_key=SCALE, record_id=confirmed)
 
 
 def test_troca_aceita_um_colega_e_quem_pediu_tira_o_aviso(home, factory):

@@ -12,6 +12,7 @@ from appgenesis.routes.profile.handlers import personal  # noqa: F401,E402
 from appgenesis.routes.profile.handlers import process_data  # noqa: F401,E402
 from appgenesis.routes.profile.handlers import scale_absence  # noqa: F401,E402
 from appgenesis.routes.profile.handlers import scale_swap  # noqa: F401,E402
+from appgenesis.routes.profile.handlers import scale_simulate  # noqa: F401,E402
 from appgenesis.routes.profile.handlers import admin_lists  # noqa: F401,E402
 from appgenesis.routes.profile.handlers import transports  # noqa: F401,E402
 
@@ -25,6 +26,7 @@ __all__ = [
     "process_data",
     "scale_absence",
     "scale_swap",
+    "scale_simulate",
     "sidebar_sections",
     "transports",
 ]

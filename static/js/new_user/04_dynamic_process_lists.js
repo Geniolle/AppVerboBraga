@@ -421,6 +421,61 @@ function setRecordNoticeV1(text) {
   }
 }
 
+// Simular (escala recusada): o líder vê quem pode ocupar o lugar e clica num nome, que preenche a pessoa.
+// Os nomes já passaram a avaliação da escala no servidor; o registo só grava pelo fluxo normal.
+function renderSimulateV1(row) {
+  if (!dynamicProcessEditFormEl) {
+    return;
+  }
+  let boxEl = document.getElementById("dynamic-process-simulate");
+  if (!boxEl) {
+    boxEl = document.createElement("div");
+    boxEl.id = "dynamic-process-simulate";
+    boxEl.className = "admin-subsection";
+    dynamicProcessEditFormEl.querySelector(".profile-edit-actions").before(boxEl);
+  }
+  const simulate = row && row.simulate;
+  boxEl.replaceChildren();
+  boxEl.hidden = !simulate;
+  if (!simulate) {
+    return;
+  }
+  const listEl = document.createElement("div");
+  const buttonEl = document.createElement("button");
+  buttonEl.type = "button";
+  buttonEl.textContent = "Simular";
+  buttonEl.addEventListener("click", async () => {
+    const menuKey = document.getElementById("dynamic-process-menu-key").value;
+    const query = new URLSearchParams({ menu_key: menuKey, record_id: String(row.record_id || "") });
+    const response = await fetch(`/users/profile/scale-simulate?${query}`, { credentials: "same-origin" });
+    const data = await response.json().catch(() => ({}));
+    listEl.replaceChildren();
+    if (!response.ok) {
+      listEl.textContent = data.message || "Não foi possível simular.";
+      return;
+    }
+    if (!data.names || !data.names.length) {
+      listEl.textContent = "Ninguém disponível para este lugar.";
+      return;
+    }
+    data.names.forEach((name) => {
+      const optionEl = document.createElement("button");
+      optionEl.type = "button";
+      optionEl.textContent = name;
+      optionEl.addEventListener("click", () => {
+        const fieldEl = dynamicProcessEditFormEl.querySelector(`[name="process_field__${simulate.person_key}"]`);
+        if (fieldEl) {
+          fieldEl.value = name;
+          fieldEl.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        listEl.replaceChildren();
+      });
+      listEl.appendChild(optionEl);
+    });
+  });
+  boxEl.append(buttonEl, listEl);
+}
+
 function hasEditableProcessFieldV1(formEl) {
   // Nao usar offsetParent: grupos fechados escondem campos que continuam editaveis.
   // [data-multi-trigger]: lista de escolha multipla; os seus interruptores tem pointer-events none por estilo.
@@ -526,6 +581,7 @@ function populateDynamicProcessListFormV5(sectionFields, row, layoutConfig, opti
   }
 
   setRecordNoticeV1(options && options.asCopy ? "" : row && row.notice);
+  renderSimulateV1(options && options.asCopy ? null : row);
   const populatedRecordId = String(row && row.record_id || "").trim();
   const anchorRowEl = [dynamicProcessActiveBodyEl, dynamicProcessInactiveBodyEl]
     .filter(Boolean)
@@ -546,6 +602,7 @@ function openDynamicProcessCreateInlineV2(sectionFields, layoutConfig, bodyEl) {
   }
   dynamicProcessEditFormEl.reset();
   setRecordNoticeV1("");
+  renderSimulateV1(null);
   // Uma consulta anterior deixa o formulario bloqueado: criar comeca editavel.
   applyDynamicProcessViewLockV1(dynamicProcessEditFormEl, false);
   dynamicProcessEditFormEl.classList.remove("dynamic-process-view-only-v1");
@@ -1060,6 +1117,7 @@ function dynamicProcessInlineHasChangesV1() {
 // Devolve o formulario a sua posicao original e fecha a edicao inline.
 function closeDynamicProcessInlineFormV1() {
   setRecordNoticeV1("");
+  renderSimulateV1(null);
   if (dynamicProcessEditFormEl && dynamicProcessInlineOriginV1 && dynamicProcessInlineOriginV1.parent) {
     const origin = dynamicProcessInlineOriginV1;
     const anchor = origin.next && origin.next.parentNode === origin.parent ? origin.next : null;
