@@ -237,6 +237,38 @@ def own_confirmed_blocks_v1(
     return blocks
 
 
+def own_refused_blocks_v1(
+    *, sidebar_menu_settings: list[dict[str, Any]], visible_menu_keys: Any,
+    history_map: dict[str, list[dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    """Escalas que o próprio recusou e o líder ainda não decidiu: "Aguarda o líder" no Home (não no sino).
+
+    Recusada = tem resposta e não é a que confirma. O líder fecha-a ao trocar a pessoa (keep_answer limpa a resposta).
+    """
+    visible, blocks = set(visible_menu_keys or []), []
+    for item in sidebar_menu_settings:
+        menu_key = str(item.get("key") or "").strip().lower()
+        own = own_records_config(item.get("menu_config"))
+        if not own or not own.get("confirmed") or menu_key not in visible:
+            continue
+        confirmed = _norm(own["confirmed"])
+        rows = []
+        for row in history_map.get(menu_key) or []:
+            answer = _norm((row.get("values") or {}).get(own["answer"]))
+            if answer and answer != confirmed:
+                about = record_summary_v1(item, row, skip={own["answer"]}, limit=None)
+                rows.append({"record_id": row.get("record_id"), "section_key": row.get("section_key") or "",
+                             "about": about, "cells": [about, "-"]})
+        if rows:
+            label = str(item.get("label") or menu_key)
+            title = str(own.get("title") or "").strip() or label
+            blocks.append({
+                "menu_key": menu_key, "label": title, "title": title, "own": False, "refused_waiting": True,
+                "columns": [], "icon_key": (item.get("menu_config") or {}).get("sidebar_icon") or "", "rows": rows,
+            })
+    return blocks
+
+
 # ###################################################################################
 # (3) GRAVAR A REGRA (Definições)
 # ###################################################################################

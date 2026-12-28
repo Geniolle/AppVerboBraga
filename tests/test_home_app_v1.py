@@ -208,6 +208,14 @@ def test_colaborador_so_ve_o_que_e_seu_e_responde(home):
     assert not home.values(other).get("resp") and not home.values(second).get("resp")
 
 
+def test_escala_recusada_pelo_colaborador_aguarda_o_lider(home):
+    record = home.scale(4)
+    assert home.act(COLABORADOR, "answer", MINE, record, answer=NO).json()["message"] == "Resposta guardada com sucesso."
+    card = next(card for card in home.cards(COLABORADOR) if card["tag"]["label"] == "Aguarda o líder")
+    assert card["count"] == 1 and card["tag"]["tone"] == "amarelo"
+    assert "Escala recusada" in card["title"]
+
+
 def test_troca_aceita_um_colega_e_quem_pediu_tira_o_aviso(home, factory):
     record_id = home.scale(20, YES)
     with factory() as session:

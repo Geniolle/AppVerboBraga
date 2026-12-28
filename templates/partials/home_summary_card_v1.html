@@ -26,7 +26,7 @@
     <article class="home-process-card-v1">
       <header class="home-process-head-v1">
         <span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.menu_key) }}</span>
-        <span class="home-process-pill-v1{% if block.confirmed %} home-pill-ok-v1{% endif %}">{{ "Por confirmar" if block.own else "Confirmado" if block.confirmed else "Sem líder" if block.leaderless else ("Por responder" if block.swap else ("Novo" if block.accepted or block.absence_confirmed else ("Aguarda o líder" if block.absence_waiting else "Por resolver"))) }}</span>
+        <span class="home-process-pill-v1{% if block.confirmed %} home-pill-ok-v1{% endif %}">{{ "Por confirmar" if block.own else "Confirmado" if block.confirmed else "Sem líder" if block.leaderless else ("Por responder" if block.swap else ("Novo" if block.accepted or block.absence_confirmed else ("Aguarda o líder" if block.absence_waiting or block.refused_waiting else "Por resolver"))) }}</span>
       </header>
       {% if block.own %}
       {# O que é do próprio: as linhas à vista, a mais próxima primeiro. #}
@@ -83,12 +83,12 @@
         {% endfor %}
       </ul>
       {{ see_more(block.rows) }}
-      {% elif block.absence_waiting or block.absence_confirmed %}
+      {% elif block.absence_waiting or block.absence_confirmed or block.refused_waiting %}
       {# A minha ausência em dias de escala: em aberto até o líder pôr outra pessoa; depois, confirmada até OK. #}
       <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ total }}</p></div>
       <ul>
         {% for row in block.rows %}
-        {% if block.absence_waiting %}
+        {% if block.absence_waiting or block.refused_waiting %}
         <li>{{ row.cells[:-1]|join(" · ") }}</li>
         {% else %}
         <li class="home-swap-row-v1"><span>{{ row.cells[:-1]|join(" · ") }}</span>
