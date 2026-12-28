@@ -238,6 +238,10 @@
     },
     pauseOnce: function () {
       pauseOnceV1();
+    },
+    // Ate a pagina ser lida de novo: recarrega-la fecharia o que esta aberto por cima (ponto de venda).
+    stop: function () {
+      stopped = true;
     }
   };
 
