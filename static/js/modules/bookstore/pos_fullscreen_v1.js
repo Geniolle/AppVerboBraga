@@ -25,6 +25,19 @@
         : page.documentElement.requestFullscreen({ navigationUI: "hide" });
       change.catch(() => {});
     });
+
+    // Imprimir o comprovativo pode tirar o ecra inteiro, e o botao fica tapado nesse ecra: o toque seguinte repoe-no.
+    let restore = false;
+    document.addEventListener("click", (event) => {
+      if (event.target.closest('[data-action="print"]')) {
+        restore = restore || Boolean(page.fullscreenElement);
+      } else if (restore) {
+        restore = false;
+        if (!page.fullscreenElement && !event.target.closest("[data-pos-fullscreen], [data-pos-exit]")) {
+          page.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+        }
+      }
+    }, true);
   }
 
   document.querySelector("[data-pos-exit]").addEventListener("click", (event) => {

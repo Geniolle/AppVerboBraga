@@ -36,6 +36,7 @@
       }
       frame.contentWindow.focus(); // o teclado e o leitor escrevem no ponto de venda
     });
+    window.AppGenesisSidebarGlobalRefreshV1?.stop();
     // O teclado nao pode chegar a pagina de tras. Ao sair, ela e lida de novo.
     [...document.body.children].forEach((child) => { child.inert = true; });
     document.documentElement.style.overflow = "hidden";
