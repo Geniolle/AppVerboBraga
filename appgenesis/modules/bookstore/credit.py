@@ -81,12 +81,12 @@ def receive_debt(
         raise CatalogError("A caixa ficou aberta de outro dia. Feche-a antes de receber.")
     sale = get_sale(session, entity_id, number)
     if sale.status == "voided":
-        raise CatalogError(f"A venda {number} foi anulada por {sale.voided_by_name}. Já não há dívida.")
+        raise CatalogError(f"A venda {sale.document_number} foi anulada por {sale.voided_by_name}. Já não há dívida.")
     due = sale_details(session, [sale])[0].due
     if due <= 0:
-        raise CatalogError(f"A venda {number} já está paga.")
+        raise CatalogError(f"A venda {sale.document_number} já está paga.")
     if due != seen_due:
-        raise CatalogError(f"A dívida da venda {number} mudou. Confirme o que falta pagar.")
+        raise CatalogError(f"A dívida da venda {sale.document_number} mudou. Confirme o que falta pagar.")
     if not ZERO < payment.amount <= due:
         raise CatalogError("O valor não pode passar da dívida.")
     [(_, method)] = check_payments(session, entity_id, [payment], payment.amount)

@@ -29,7 +29,7 @@
   let turn = 0;
   const ui = {
     screen: "venda", layer: "", query: "", filters: {}, book: null, quantity: 1, typed: "", fresh: false,
-    method: null, kind: "handover", notes: "", mustCheck: false, counts: {}, countedCash: 0, sale: null, closed: null,
+    method: null, kind: "handover", notes: "", mustCheck: false, counts: {}, countedCash: 0, seenExpected: 0, sale: null, closed: null,
     problem: "",
     // target: o livro que recebe o desconto, ou 0 para toda a venda. first: o primeiro de dois pagamentos.
     target: 0, split: false, first: null, sales: [], chosen: 0, saleNumber: "", voiding: false, returned: false,
@@ -219,6 +219,13 @@
     } else if (!state.cash) {
       if (ui.screen !== "abrir") {
         open("abrir");
+      }
+    } else if (ui.screen === "entregar") {
+      if (ui.countedCash !== state.cash.number) {
+        ui.screen = "venda";
+      } else if (ui.seenExpected !== state.cash.expected) {
+        ui.screen = "fechar";
+        notice("Houve vendas ou movimentos enquanto contava. Confirme a gaveta outra vez.");
       }
     } else if (state.cash.stale) {
       open("fechar");
@@ -471,10 +478,10 @@
     if (sale && sale.voided) {
       chooseSale(number);
     }
-    notice(answer && answer.ok ? `Venda ${number} anulada.`
+    notice(answer && answer.ok ? `${sale.document} anulada.`
       : answer ? answer.error
         : !sale ? "Sem ligação ao servidor. Procure a venda antes de repetir."
-          : sale.voided ? `Venda ${number} anulada.` : "O servidor não respondeu. A venda não está anulada. Tente outra vez.");
+          : sale.voided ? `${sale.document} anulada.` : "O servidor não respondeu. A venda não está anulada. Tente outra vez.");
   });
 
   //###################################################################################
@@ -576,8 +583,8 @@
   // (5) PAGAR, ESPERA, ANULAR, ABRIR, MOVIMENTAR E FECHAR
   //###################################################################################
 
-  const pageHead = (title, extra = "", back = true) =>
-    `<header>${back ? button("back", "", icon("back"), { css: "pos-icon", name: "Voltar à venda" }) : ""}<h2>${h(title)}</h2><span class="pos-space"></span>${extra}` +
+  const pageHead = (title, extra = "", back = true, backName = "Voltar à venda") =>
+    `<header>${back ? button("back", "", icon("back"), { css: "pos-icon", name: backName }) : ""}<h2>${h(title)}</h2><span class="pos-space"></span>${extra}` +
     `${back ? "" : `<a class="pos-icon" href="/users/new" aria-label="Sair do ponto de venda">${icon("close")}</a>`}</header>`;
 
   function choices(action, rows, chosen) {
@@ -652,7 +659,7 @@
     if (!sale) {
       return `<div class="pos-empty">${icon("books")}<p>Toque numa venda para a ver.</p></div>`;
     }
-    const head = `<div><h2>Venda ${sale.number}</h2><p class="pos-muted">${h(sale.at)}, ${h(sale.by)}</p>${sale.customer ? `<p>Cliente: <b>${h(sale.customer)}</b>${sale.phone ? `, ${h(sale.phone)}` : ""}</p>` : ""}</div>`;
+    const head = `<div><h2>${sale.document}</h2><p class="pos-muted">${h(sale.at)}, ${h(sale.by)}</p>${sale.customer ? `<p>Cliente: <b>${h(sale.customer)}</b>${sale.phone ? `, ${h(sale.phone)}` : ""}</p>` : ""}</div>`;
     const payments = sale.payments.filter((row) => !sale.voided || !row.credit);
     if (ui.voiding) {
       return head + voidPanel(sale);
@@ -719,7 +726,7 @@
         `${methods.length ? choices("method", methods, ui.method) : '<p class="pos-muted">Não há formas de pagamento ativas. Ative uma no menu Caixa.</p>'}${divide}</aside>`;
       if (method && ui.debt) {
         const over = tendered - total;
-        return `<div class="pos-page">${pageHead(`Receber dívida da venda ${ui.debt.number}`)}${side}${moneyPanel(
+        return `<div class="pos-page">${pageHead(`Receber dívida da venda ${ui.debt.document}`)}${side}${moneyPanel(
           [["Recebido", euros(tendered)], over > 0 ? (method.cash ? ["Troco", euros(over), "is-good"] : ["Acima da dívida", euros(over), "is-wrong"]) : ["Fica a dever", euros(-over)]],
           "Tudo", confirmButton("pay-debt", "Confirmar pagamento", !tendered || (over > 0 && !method.cash)))}</div>`;
       }
@@ -754,8 +761,8 @@
         : cash.length ? ["Troco a entregar", change] : [`Pago em ${names}`, ui.received ? last.amount : sale.total];
       return `<div class="pos-done"><div class="pos-tick">${icon("check")}</div><p>${main[0]}</p><b>${euros(main[1])}</b>` +
         (ui.received
-          ? `<p>${h(sale.customer)} pagou ${euros(last.amount)} em ${names}. ${sale.due ? `Ainda deve ${euros(sale.due)} da venda ${sale.number}` : `A venda ${sale.number} está paga`}.</p>`
-          : `<p>Venda ${sale.number} de ${euros(sale.total)}, ${plural(sale.books, "livro", "livros")}, em ${names}</p>` +
+          ? `<p>${h(sale.customer)} pagou ${euros(last.amount)} em ${names}. ${sale.due ? `Ainda deve ${euros(sale.due)} da venda ${sale.document}` : `A venda ${sale.document} está paga`}.</p>`
+          : `<p>${sale.document}, de ${euros(sale.total)}, ${plural(sale.books, "livro", "livros")}, em ${names}</p>` +
             `${sale.customer ? `<p>Cliente: ${h(sale.customer)}</p>` : ""}${sale.discount ? `<p>Desconto de ${euros(sale.discount)}</p>` : ""}`) +
         `${button("next", "", "Nova venda", { css: "pos-big pos-plain" })}` +
         `${button("print", "", `${icon("print")}Imprimir comprovativo`, { css: "pos-big pos-ghost pos-print" })}</div>`;
@@ -771,15 +778,15 @@
     },
 
     dividas: () => `<div class="pos-page pos-page-close">${pageHead("Dívidas")}<div class="pos-list">${ui.sales.length
-      ? `<ul>${ui.sales.map((sale) => saleRow(sale, sale.customer, `Venda ${sale.number}, ${sale.at}`, sale.due)).join("")}</ul>`
+      ? `<ul>${ui.sales.map((sale) => saleRow(sale, sale.customer, `${sale.document}, ${sale.at}`, sale.due)).join("")}</ul>`
       : `<div class="pos-empty">${icon("user")}<p>${busy ? "A procurar…" : "Ninguém deve nada."}</p></div>`}</div><aside>${salePanel()}</aside></div>`,
 
     vendas() {
-      const rows = ui.sales.map((sale) => saleRow(sale, `Venda ${sale.number}`,
+      const rows = ui.sales.map((sale) => saleRow(sale, sale.document,
         [sale.at, sale.customer, sale.payments.filter((row) => !row.at).map((row) => row.name).join(" e "), sale.due ? `falta pagar ${euros(sale.due)}` : ""].filter(Boolean).join(", "),
         sale.total)).join("");
       return `<div class="pos-page pos-page-close">${pageHead("Vendas")}<div class="pos-list"><div class="pos-find">` +
-        `<label class="pos-field" for="pos-sale">Número da venda<input id="pos-sale" type="text" inputmode="none" maxlength="9" autocomplete="off" data-keys="number" value="${h(ui.saleNumber)}"></label>` +
+        `<label class="pos-field" for="pos-sale">Número do documento<input id="pos-sale" type="text" inputmode="none" maxlength="10" autocomplete="off" data-keys="number" value="${h(ui.saleNumber)}"></label>` +
         `${button("find-sale", "", "Procurar", { css: "pos-big pos-primary" })}${button("last-sales", "", "Últimas", { css: "pos-big pos-plain" })}</div>` +
         `${rows ? `<ul>${rows}</ul>` : `<div class="pos-empty">${icon("books")}<p>${busy ? "A procurar…" : "Nenhuma venda encontrada."}</p></div>`}</div><aside>${salePanel()}</aside></div>`;
     },
@@ -814,10 +821,23 @@
       return `<div class="pos-page pos-page-close">${pageHead("Fechar caixa", `<span class="pos-opened">Aberta em ${h(cash.opened_at)} por ${h(cash.opened_by)}</span>`, !cash.stale)}` +
         `<div class="pos-count">${cash.stale ? '<p class="pos-warning" role="alert">Esta caixa ficou aberta de outro dia. Feche-a para voltar a vender.</p>' : ""}` +
         `${held ? `<p class="pos-warning" role="alert">Há ${plural(held, "venda", "vendas")} em espera neste equipamento. Não ${held === 1 ? "conta" : "contam"} para esta caixa.</p>` : ""}<h3>Conte o dinheiro na gaveta</h3><ul>${rows}</ul></div>` +
-        `<aside><div data-close-sums>${closeSums()}</div>${textField("pos-notes", "Nota, se houver diferença", ui.notes)}${confirmButton("close-cash", "Fechar caixa", false)}</aside></div>`;
+        `<aside><div data-close-sums>${closeSums()}</div>${textField("pos-notes", "Nota, se houver diferença", ui.notes)}${confirmButton("counted", "Continuar", false)}</aside></div>`;
     },
 
-    fechado: () => `<div class="pos-done"><div class="pos-tick">${icon("check")}</div><p>Caixa ${ui.closed.number} fechada. Ficaram na gaveta</p><b>${euros(ui.closed.counted)}</b>` +
+    entregar() {
+      const delivered = rules.parseCents(ui.typed);
+      const stays = countedTotal() - delivered;
+      const confirm = ui.mustCheck
+        ? confirmButton("check", "Verificar o que ficou registado", false)
+        : confirmButton("close-cash", delivered ? "Entregar e fechar caixa" : "Fechar sem entregar", stays < 0);
+      return `<div class="pos-page">${pageHead("Entregar à Tesouraria", "", true, "Voltar à contagem")}<aside><p class="pos-lead">Quanto dinheiro entrega à Tesouraria?</p>` +
+        `<p class="pos-muted">O resto fica na gaveta, para a próxima abertura. Outra pessoa confirma no menu Caixa o valor que recebeu.</p>` +
+        `<div>${sumRow("Contado na gaveta", countedTotal())}${state.cash.other_methods.map((method) => sumRow(`${method.name}, não se entrega`, method.amount, "pos-muted")).join("")}${state.cash.other_refunds.map((method) => sumRow(`Devolvido em ${method.name}`, -method.amount, "pos-muted")).join("")}</div></aside>` +
+        `${moneyPanel([["Entrega", euros(delivered)], ["Fica na gaveta", euros(stays), stays < 0 ? "is-wrong" : ""]], "Tudo", confirm)}</div>`;
+    },
+
+    fechado: () => `<div class="pos-done"><div class="pos-tick">${icon("check")}</div><p>Caixa ${ui.closed.number} fechada. Ficaram na gaveta</p><b>${euros(ui.closed.counted - ui.closed.delivered)}</b>` +
+      `${ui.closed.delivered ? `<p>Entregou ${euros(ui.closed.delivered)} à Tesouraria. Falta outra pessoa confirmar, no menu Caixa.</p>` : ""}` +
       `<p>${ui.closed.counted === ui.closed.expected ? "Sem diferença." : `Diferença de ${euros(ui.closed.counted - ui.closed.expected)}.`}</p>` +
       `<a class="pos-big pos-plain" href="/users/new">Sair</a>${button("next", "", "Abrir outra caixa", { css: "pos-big pos-ghost" })}</div>`,
   };
@@ -926,7 +946,7 @@
     const { entity, header: top, footer } = state.receipt;
     const line = (label, value, css = "") => `<div class="${css}"><span>${h(label)}</span><span>${euros(value)}</span></div>`;
     const note = (text) => (text ? `<p>${h(text)}</p>` : "");
-    return `<h1>${h(entity)}</h1>${note(top)}<hr><p>Venda ${sale.number}\n${h(sale.at)}\nAtendido por ${h(sale.by)}${sale.customer ? `\nCliente: ${h(sale.customer)}` : ""}</p>` +
+    return `<h1>${h(entity)}</h1>${note(top)}<hr><p>${sale.document}\n${h(sale.at)}\nAtendido por ${h(sale.by)}${sale.customer ? `\nCliente: ${h(sale.customer)}` : ""}</p>` +
       `${sale.voided ? "<h2>ANULADA</h2>" : ""}<hr>${sale.lines.map((row) => `<div><span>${h(row.title)}</span></div>` +
         `${line(`${row.quantity} × ${euros(row.price)}`, row.price * row.quantity)}${row.discount ? line("Desconto", -row.discount) : ""}`).join("")}<hr>` +
       `${line("Total", sale.total, "is-total")}${sale.payments.map((row) => line(row.name + (row.at ? `, ${row.at}` : ""), row.amount) +
@@ -1196,6 +1216,12 @@
       render();
     },
     back() {
+      if (ui.screen === "entregar") {
+        ui.screen = "fechar";
+        ui.mustCheck = false;
+        render();
+        return;
+      }
       const fromDebt = ui.screen === "pagar" && ui.debt;
       ui.debt = null;
       ui.screen = "venda";
@@ -1216,7 +1242,8 @@
     digit(value) { setTyped(rules.typeMoney(ui.fresh ? "" : ui.typed, value)); },
     wipe: () => setTyped(""),
     exact: () => setTyped(rules.centsText(
-      ui.screen === "pagar" ? (ui.split ? Math.floor(due() / 2) : due()) : ui.screen === "abrir" ? state.suggested_opening : Math.max(0, state.cash.expected))),
+      ui.screen === "pagar" ? (ui.split ? Math.floor(due() / 2) : due()) : ui.screen === "abrir" ? state.suggested_opening
+        : ui.screen === "entregar" ? countedTotal() : Math.max(0, state.cash.expected))),
     pay,
     retry: sendSale,
     "open-cash": () => sendCash("abrir", { amount: rules.parseCents(ui.typed) }, () => {}),
@@ -1243,13 +1270,23 @@
       ui.counts[piece] = Math.min(9999, Math.max(0, (ui.counts[piece] || 0) + step));
       updateCount();
     },
-    "close-cash"() {
+    counted() {
       if (countedTotal() !== state.cash.expected && !ui.notes.trim()) {
         notice("Há uma diferença. Conte outra vez ou escreva uma nota.");
         $("#pos-notes").focus();
         return;
       }
-      sendCash("fechar", { number: state.cash.number, expected: state.cash.expected, pieces: ui.counts, notes: ui.notes }, (answer) => {
+      ui.screen = "entregar";
+      ui.seenExpected = state.cash.expected;
+      ui.typed = "";
+      ui.fresh = false;
+      render();
+    },
+    "close-cash"() {
+      sendCash("fechar", {
+        number: state.cash.number, expected: ui.seenExpected, pieces: ui.counts, notes: ui.notes,
+        delivered: rules.parseCents(ui.typed),
+      }, (answer) => {
         ui.closed = answer.closed;
         ui.screen = "fechado";
       });
@@ -1322,7 +1359,7 @@
       input.value = input.value.replace(/[^\d+ ]/g, "");
       ui.newPhone = input.value;
     } else if (input.id === "pos-sale") {
-      input.value = input.value.replace(/\D/g, "");
+      input.value = input.value.replace(/\D/g, "").slice(-8);
       ui.saleNumber = input.value;
     } else if (input.dataset.count) {
       input.value = input.value.replace(/\D/g, "");

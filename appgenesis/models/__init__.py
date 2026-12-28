@@ -3,6 +3,8 @@ from typing import TYPE_CHECKING
 from appgenesis.models.auth_attempt import AuthAttemptBucket
 from appgenesis.models.base import Base, TimestampMixin
 from appgenesis.models.bookstore import (
+    HANDOVER_KINDS,
+    sale_document,
     BookstoreCashMovement,
     BookstoreCashSession,
     BookstoreList,
@@ -69,6 +71,8 @@ __all__ = [
     "TransportRequest",
     "TransportRequestObject",
     "AuthAttemptBucket",
+    "HANDOVER_KINDS",
+    "sale_document",
     "BookstoreCashMovement",
     "BookstoreCashSession",
     "BookstoreList",

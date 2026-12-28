@@ -1524,5 +1524,22 @@ Só configuração em produção, sem código nem deploy.
 - **Uma anulação conta no dia em que é feita:** um mês já entregue não muda.
 - **Sem migration.** O ecrã «em preparação» deixou de existir, porque todos os menus da Livraria já têm funções.
 - **Testes:** `tests/test_livraria_relatorios_v1.py`. Os totais são iguais aos das caixas e aos movimentos de stock, também em Postgres 16. Ecrãs vistos num browser em 1366, 768 e 390 px.
+- **Produção:** PR 1148 (merge `7d0a9640`) com deploy em 2026-12-28 e backup antes. Na entidade 1001, só leitura: os quatro relatórios são iguais à base de dados e os quatro ficheiros Excel transferem-se.
 - **Fora desta parte:** entrega à Tesouraria (7B) e vendas antigas da folha (7C).
+- **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
+
+## 2026-12-28 — Livraria: capas dos livros (dados em produção)
+
+- **Entidade 1001:** livros com capa passaram de 0 para 224, em 260. Backup antes: `appgenesis-prod-pre-capas-20261228-160144.sql.gz`.
+- **Origem:** pasta `TITULOS_Images` da folha, gravada com `store_cover` no volume `app_bookstore_prod`. As imagens não entram no Git.
+- **A folha tinha capas trocadas:** 26 imagens serviam a dois livros. Cada capa foi comparada com o título; as trocas que a pasta permitia corrigir foram corrigidas e 36 livros ficaram sem capa.
+- **Segunda parte:** de 224 para 250 livros com capa, com 26 imagens do site da Verbo Shop, comparadas uma a uma. Backup antes: `appgenesis-prod-pre-capas2-20261228-160656.sql.gz`. Faltam 10 livros, um deles ativo (n.º 125, Bíblia NVT Preto).
+
+## 2026-12-28 — Livraria, etapa 7B: entrega à Tesouraria e número de documento das vendas
+
+- **Âmbito:** ao fechar a caixa indica-se quanto se entrega; o resto é a sugestão para a abertura seguinte. Cada entrega, no fecho ou a meio da caixa, fica por confirmar no menu Caixa até outra pessoa, com Editar, escrever o que recebeu. As vendas passam a ter número de documento (`VS00000001`).
+- **Migration `livraria05`:** cinco colunas `received_*` e o tipo `closing_handover` em `bookstore_cash_movements`. As retiradas já feitas ficam por confirmar. As notas das devoluções trocam «Venda 1» pelo número de documento. Voltar atrás apaga as entregas feitas no fecho.
+- **Riscos:** com uma só pessoa com Editar no menu Caixa, as entregas dela ficam por confirmar.
+- **Fora desta parte:** vendas antigas da folha (7C).
+- **Validação:** testes, suíte completa e browser no servidor de testes. Produção: por fazer.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).

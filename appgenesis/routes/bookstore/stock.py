@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from appgenesis.db.session import SessionLocal
+from appgenesis.models import sale_document
 from appgenesis.modules.bookstore import purchases as purchase_service
 from appgenesis.modules.bookstore import stock as service
 from appgenesis.modules.bookstore.catalog import CatalogError, list_products
@@ -183,7 +184,7 @@ def _movements_context(
                 "unit_cost": money(movement.unit_cost),
                 "origin": " · ".join(
                     text for text in (
-                        f"Compra {purchase}" if purchase else "", f"Venda {sale}" if sale else "", movement.reason or "",
+                        f"Compra {purchase}" if purchase else "", sale_document(sale) if sale else "", movement.reason or "",
                     ) if text
                 ) or "-",
                 "by": movement.created_by_name,

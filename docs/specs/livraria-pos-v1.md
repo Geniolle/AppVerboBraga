@@ -1,6 +1,6 @@
 # Livraria e ponto de venda (v1)
 
-**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base), 2 (catálogo), 3 (compras e stock), 4 (importação da folha), 5 (ponto de venda e caixa) e 6 (desconto, dois pagamentos, espera, anulação, crédito e comprovativo) implementadas. Falta a prova num ecrã tátil e numa impressora reais. O ponto de venda serve só para testes até a contabilista responder ao ponto 1 da secção 8. Da etapa 7, está feita a parte 7A (relatórios e Excel); faltam a 7B (entrega à Tesouraria) e a 7C (vendas antigas da folha).
+**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base), 2 (catálogo), 3 (compras e stock), 4 (importação da folha), 5 (ponto de venda e caixa) e 6 (desconto, dois pagamentos, espera, anulação, crédito e comprovativo) implementadas. Falta a prova num ecrã tátil e numa impressora reais. O ponto de venda serve só para testes até a contabilista responder ao ponto 1 da secção 8. Da etapa 7, estão feitas as partes 7A (relatórios e Excel) e 7B (entrega à Tesouraria); falta a 7C (vendas antigas da folha).
 
 Módulo **Livraria**: ponto de venda tátil (POS), catálogo, compras, stock, caixa e relatórios da Verbo Shop. Substitui a folha de cálculo AppVerboShop.
 
@@ -55,7 +55,7 @@ A folha não é copiada: repete o título e o autor em seis separadores e limita
 | `bookstore_stock_movements` | cada entrada e saída: compra, compra anulada, venda, venda anulada, acerto, perda, oferta | (não existia) |
 | `bookstore_sales` e `bookstore_sale_lines` | cabeçalho da venda; uma linha por livro com título, preço, desconto e custo do momento | DB_VENDAS |
 | `bookstore_sale_payments` | um ou mais pagamentos por venda, com entregue e troco | DB_VENDAS |
-| `bookstore_cash_sessions` e `bookstore_cash_movements` | abertura, contagem, fecho, diferença; reforços e entregas à Tesouraria | INTEGRAÇÃO VENDAS |
+| `bookstore_cash_sessions` e `bookstore_cash_movements` | abertura, contagem, fecho, diferença; reforços e entregas à Tesouraria, com o valor confirmado por quem recebeu | INTEGRAÇÃO VENDAS |
 | `bookstore_settings` | limite de desconto, venda sem stock, textos do comprovativo | (não existia) |
 
 Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
@@ -90,7 +90,10 @@ Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
 - **Ponto de venda:** as regras estão em `sales.py` (vender), `cash.py` (caixa) e `payment_methods.py`. O ecrã troca JSON com `routes/bookstore/pos.py`, com o dinheiro em cêntimos inteiros, e cada resposta traz os livros e a caixa atuais. As contas do ecrã estão em `pos_rules_v1.js`, testadas em Node; `pos_v1.js` só desenha e envia.
 - **Resposta perdida:** a venda enviada fica guardada no equipamento até haver resposta. Enquanto não houver, o ecrã só deixa repetir o mesmo pedido, mesmo depois de recarregar. O mesmo identificador com outros livros, outro valor ou outra forma de pagamento é recusado. Abrir, movimentar e fechar nunca se repetem sozinhos: o ecrã relê primeiro o que ficou gravado.
 - **Caixa:** uma aberta por entidade, partilhada por todos os equipamentos. Quem tem Criar no Ponto de venda também abre, reforça, retira para a Tesouraria e fecha, mesmo sem o menu Caixa; o nome e a hora ficam gravados. Um reforço ou uma retirada levam sempre motivo.
-- **Fecho:** contagem de 200 € a 1 cêntimo, com o valor esperado à vista. Com diferença, só fecha com uma nota. Se entrar uma venda enquanto se conta, o fecho é recusado e o valor esperado atualiza-se. O dinheiro contado é a sugestão para a abertura seguinte.
+- **Fecho:** contagem de 200 € a 1 cêntimo, com o valor esperado à vista. Com diferença, só fecha com uma nota. Se entrar uma venda enquanto se conta, o fecho é recusado e o valor esperado atualiza-se. O que fica na gaveta, já sem a entrega, é a sugestão para a abertura seguinte.
+- **Entrega à Tesouraria:** depois de contar, o ecrã pergunta quanto se entrega, de zero até tudo o que se contou. A entrega (`closing_handover`) sai depois da contagem: não muda o valor esperado nem a diferença. Só se entrega dinheiro; o cartão e o MB WAY aparecem para informação. As retiradas a meio da caixa (`handover`) seguem a mesma confirmação.
+- **Confirmar uma entrega** (`handovers.py`): cada entrega fica **Por confirmar** no menu Caixa, em **Entregas**, até alguém com Editar escrever o valor que recebeu. Um valor diferente obriga a uma nota. Quem entregou nunca confirma, regra que a base de dados também impõe. Uma confirmação não se desfaz e não altera a caixa.
+- **Número de documento da venda:** `VS` (Verbo Shop) e oito algarismos, 10 caracteres no total: `VS00000001`. É o número da venda, seguido e sem falhas em cada entidade, escrito por `sale_document`. Aparece no ponto de venda, no comprovativo, na Caixa, nos movimentos do stock, nas mensagens e nos relatórios. O prefixo diz a origem do documento numa auditoria: não se muda nem se usa noutro tipo de documento. Procurar aceita o número inteiro ou só os algarismos.
 - **Dia da caixa:** muda às 05:00 de Lisboa, para uma vigília não cortar a caixa a meio. Uma caixa de outro dia tem de se fechar antes de vender.
 - **Formas de pagamento:** Dinheiro, Cartão e MB WAY criam-se na primeira abertura do ponto de venda ou da Caixa e mudam-se no menu Caixa. Só a que «entra na gaveta e dá troco» conta para o fecho. Cada venda guarda o nome da forma de pagamento desse dia.
 - **À venda** só aparecem livros ativos e com preço. Um livro esgotado vê-se, mas não se junta à venda. «Mais vendidos» conta os últimos 180 dias.
