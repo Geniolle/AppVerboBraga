@@ -423,13 +423,17 @@ function setRecordNoticeV1(text) {
 
 // Simular (escala recusada): o líder vê quem pode ocupar o lugar e clica num nome, que preenche a pessoa.
 // Os nomes já passaram a avaliação da escala no servidor; o registo só grava pelo fluxo normal.
+// A caixa do Simular fica logo abaixo do formulario, dentro do mesmo sitio visivel (linha inline).
+// Chamada ao abrir o formulario inline: antes disso o formulario ainda esta no cartao escondido.
+function placeSimulateBoxV1() {
+  const boxEl = document.getElementById("dynamic-process-simulate");
+  if (boxEl && dynamicProcessEditFormEl) {
+    dynamicProcessEditFormEl.insertAdjacentElement("afterend", boxEl);
+  }
+}
+
 function renderSimulateV1(row) {
-  // Ha mais de um #dynamic-process-edit-form no DOM: usa o visivel (o que o utilizador ve).
-  const formEl =
-    [...document.querySelectorAll("#dynamic-process-edit-form")].find((el) => el.offsetParent !== null) ||
-    document.getElementById("dynamic-process-edit-form") ||
-    dynamicProcessEditFormEl;
-  if (!formEl) {
+  if (!dynamicProcessEditFormEl) {
     return;
   }
   let boxEl = document.getElementById("dynamic-process-simulate");
@@ -438,8 +442,10 @@ function renderSimulateV1(row) {
     boxEl.id = "dynamic-process-simulate";
     boxEl.className = "process-simulate-box-v1";
   }
-  // Fora do formulario: a grelha dos campos nao herda o layout da lista de nomes. Move-se sempre para o sitio certo.
-  formEl.insertAdjacentElement("afterend", boxEl);
+  // A caixa so e colocada no sitio certo ao abrir o formulario inline (placeSimulateBoxV1).
+  if (!boxEl.parentNode) {
+    dynamicProcessEditFormEl.insertAdjacentElement("afterend", boxEl);
+  }
   const simulate = row && row.simulate;
   boxEl.replaceChildren();
   boxEl.hidden = !simulate;
@@ -1106,6 +1112,7 @@ function placeDynamicProcessFormInRowV1(anchorRowEl, bodyEl) {
     bodyEl.insertBefore(holderEl, bodyEl.firstChild);
   }
   dynamicProcessEditFormEl.style.display = "";
+  placeSimulateBoxV1();
   dynamicProcessInlineHolderV1 = holderEl;
   dynamicProcessInlineSnapshotV1 = serializeDynamicProcessFormV1();
 }
