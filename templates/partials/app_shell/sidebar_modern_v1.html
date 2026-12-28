@@ -119,3 +119,6 @@
         </a>
       </div>
     </aside>
+{% if 'livraria_pos' in visible_sidebar_menu_keys %}
+<script defer src="/static/js/modules/bookstore/pos_open_v1.js?v={{ asset_version }}"></script>
+{% endif %}

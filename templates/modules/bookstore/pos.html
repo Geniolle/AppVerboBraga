@@ -13,7 +13,10 @@
     <span class="pos-space"></span>
     <button type="button" class="pos-pill" data-action="cash" data-pos-cash data-value="" aria-label="Caixa aberta" hidden><i class="pos-dot"></i><span>Caixa aberta</span></button>
     <span class="pos-pill pos-seller">{{ pos.seller }}</span>
-    <a class="pos-pill" href="/users/new" aria-label="Sair do ponto de venda" title="Sair do ponto de venda">
+    <button type="button" class="pos-pill" data-pos-fullscreen aria-label="Ecrã inteiro" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg>
+    </button>
+    <a class="pos-pill" href="/users/new" data-pos-exit aria-label="Sair do ponto de venda" title="Sair do ponto de venda">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </a>
   </header>
@@ -26,4 +29,5 @@
   <script id="pos-data" type="application/json">{{ pos|tojson }}</script>
   <script src="/static/js/modules/bookstore/pos_rules_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/bookstore/pos_v1.js?v={{ asset_version }}"></script>
+  <script src="/static/js/modules/bookstore/pos_fullscreen_v1.js?v={{ asset_version }}"></script>
 {% endblock %}

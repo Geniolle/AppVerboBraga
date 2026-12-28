@@ -1570,3 +1570,11 @@ Só configuração em produção, sem código nem deploy.
 - **Decisão do dono do projeto:** as vendas antigas da folha não se importam. O histórico de vendas começa do zero no Gênesis; por enquanto a Livraria continua em testes.
 - **Consequência:** o stock importado das compras não desconta o que a folha vendeu. A contagem física do arranque (etapa 8) acerta-o.
 - **Antes do arranque:** eliminar as vendas e as caixas de teste da entidade 1001, com backup e autorização.
+
+## 2026-12-28 — Livraria: ponto de venda em ecrã inteiro
+
+- **Âmbito:** o menu lateral e o botão «Abrir ponto de venda» abrem-no em ecrã inteiro; «Sair» repõe o ecrã e volta à página onde se estava. Botão no cabeçalho para entrar e sair do ecrã inteiro.
+- **Sem migration.** No iPhone, sem ecrã inteiro no browser, abre como antes.
+- **Riscos:** F5 e o Retroceder do browser saem do ponto de venda para a página anterior; a venda a meio fica guardada no aparelho.
+- **Validação:** suíte completa e browser (1366 e 390 px), com venda, comprovativo, Esc e sessão terminada. Produção: por fazer.
+- **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas.
