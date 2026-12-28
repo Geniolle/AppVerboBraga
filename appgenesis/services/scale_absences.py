@@ -34,6 +34,8 @@ from appgenesis.services.process_records_service import STATE_ACTIVE, update_pro
 WAITING_KEY = "scale_absence__waiting"
 # Líder confirmou a ausência sem lugares na escala: a pessoa vê "Ausência confirmada" e pode tirar o aviso.
 LEADER_OK_KEY = "scale_absence__leader_ok"
+# Lugares da escala onde a ausência ficou (ids) e o nome de quem se ausenta: sobrevive à troca da pessoa.
+STORED_KEY = "scale_absence__places"
 WAITING, CONFIRMED = "Aguarda o líder", "Confirmada"
 WAITING_REASON = "Aguarda o líder porque o colaborador já está escalado em:"
 LEADER_TITLE, WAITING_TITLE, CONFIRMED_TITLE = "Ausências por confirmar", "Ausência em aberto", "Ausência confirmada"
@@ -184,6 +186,7 @@ def track_absence(
     """
     values.pop(WAITING_KEY, None)
     values.pop(LEADER_OK_KEY, None)
+    values.pop(STORED_KEY, None)
     for link in _links(menu_settings, entity_id) if user_id is not None else []:
         period = _period(link, values) if link.menu == menu_key else None
         if period is None:
@@ -191,6 +194,10 @@ def track_absence(
         places = _places(link, _scales(session, entity_id, link), _viewer(session, entity_id, user_id), period)
         if places:
             values[WAITING_KEY] = "1"
+            values[STORED_KEY] = json.dumps({
+                "name": _text(places[0].values.get(link.view["person"])),
+                "records": [place.record_id for place in places],
+            }, ensure_ascii=False)
             more = f" e mais {len(places) - 3}" if len(places) > 3 else ""
             return (
                 f"Ausência registada. Aguarde a confirmação do seu líder: está na escala em "
@@ -310,14 +317,14 @@ def list_leader_absences(
         }
         for absence in _absences(session, entity_id, link):
             places = []
-            if not absence.places and absence.values.get(WAITING_KEY) and not absence.values.get(LEADER_OK_KEY) \
-                    and _author_in(session, entity_id, absence.author, set(led.values())):
-                places.append({
-                    "record_id": absence.record_id, "name": absence.name, "period": absence.period, "role": "",
-                    "validate_date": "", "detail": absence.period, "menu_key": link.scale_menu,
-                    "section_key": "", "can_open": False, "row_icon": False,
-                    "confirm": True, "absence_menu": link.menu,
-                })
+            if not absence.places and _open_without_place(session, entity_id, link, absence, led):
+                stored = _stored(absence.values)
+                for record_id in stored["records"]:
+                    places.append({
+                        "record_id": record_id, "name": stored["name"], "period": absence.period, "role": "",
+                        "validate_date": "", "detail": absence.period, "menu_key": link.scale_menu,
+                        "section_key": opened.get(record_id, ""), "can_open": record_id in opened, "row_icon": True,
+                    })
             for place in absence.places:
                 if place.department.casefold() not in led:
                     continue
@@ -338,23 +345,67 @@ def list_leader_absences(
     return result
 
 
-def leader_confirm_absence(
-    session: Session, *, entity_id: int, user_id: int, menu_key: str, record_id: str, menu_settings: Any,
-) -> None:
-    """Líder confirma a ausência sem lugares na escala de quem a pediu. Raises ValueError."""
-    led = set(_led(session, entity_id, user_id).values())
+def _stored(values: dict[str, Any]) -> dict[str, Any]:
+    """Lugares e nome guardados ao criar a ausência. Sem eles, não há escala a abrir."""
+    data = json.loads(values.get(STORED_KEY) or "{}")
+    return {"name": str(data.get("name") or ""), "records": [str(item) for item in data.get("records") or []]}
+
+
+def _open_without_place(
+    session: Session, entity_id: int, link: _Link, absence: _Absence, led: dict[str, int],
+) -> bool:
+    """Ausência em aberto sem lugar na escala, de quem lidera o departamento dela."""
+    return bool(
+        absence.values.get(WAITING_KEY) and not absence.values.get(LEADER_OK_KEY) and _stored(absence.values)["records"]
+        and _author_in(session, entity_id, absence.author, set(led.values()))
+    )
+
+
+def waiting_place_ids(session: Session, *, entity_id: Optional[int], menu_settings: Any) -> set[str]:
+    """Lugares da escala ligados a uma ausência em aberto: o líder pode simular neles."""
+    ids: set[str] = set()
+    if entity_id is None:
+        return ids
     for link in _links(menu_settings, entity_id):
-        if link.menu != menu_key or not record_id:
+        for absence in _absences(session, entity_id, link):
+            if absence.values.get(WAITING_KEY) and not absence.values.get(LEADER_OK_KEY):
+                ids.update(_stored(absence.values)["records"])
+    return ids
+
+
+def mark_leader_saved(
+    session: Session, *, entity_id: int, menu_key: str, record_id: str, user_id: Optional[int], menu_settings: Any,
+) -> None:
+    """Líder grava o lugar da escala com outra pessoa: a ausência de quem estava nele fica confirmada."""
+    links = [link for link in _links(menu_settings, entity_id) if link.scale_menu == menu_key] if user_id else []
+    if not links:
+        return
+    led = _led(session, entity_id, user_id)
+    if not led:
+        return
+    for link in links:
+        raw = session.scalar(
+            select(ProcessRecord.values_json).where(
+                ProcessRecord.entity_id == int(entity_id), ProcessRecord.menu_key == menu_key,
+                ProcessRecord.record_id == str(record_id),
+            )
+        )
+        if raw is None:
             continue
-        for absence in _absences(session, entity_id, link, record_id=record_id):
-            if (not absence.places and absence.values.get(WAITING_KEY) and not absence.values.get(LEADER_OK_KEY)
-                    and _author_in(session, entity_id, absence.author, led)):
+        scale = json.loads(raw or "{}")
+        if _text(scale.get(link.view["department"])).casefold() not in led:
+            continue
+        person = _text(scale.get(link.view["person"])).casefold()
+        for absence in _absences(session, entity_id, link):
+            stored = _stored(absence.values)
+            if (
+                str(record_id) in stored["records"] and absence.values.get(WAITING_KEY)
+                and not absence.values.get(LEADER_OK_KEY) and stored["name"].casefold() != person
+            ):
                 update_process_record(
-                    session, entity_id=entity_id, menu_key=menu_key, record_id=record_id,
+                    session, entity_id=entity_id, menu_key=link.menu, record_id=absence.record_id,
                     values={**absence.values, LEADER_OK_KEY: "1"},
                 )
-                return
-    raise ValueError("Esta ausência já não está disponível.")
 
 
 def leader_absence_blocks(absences: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -369,6 +420,7 @@ def leader_absence_blocks(absences: list[dict[str, Any]]) -> list[dict[str, Any]
 
 
 __all__ = [
-    "WAITING_KEY", "LEADER_OK_KEY", "dismiss_confirmed", "leader_confirm_absence", "leader_absence_blocks", "list_leader_absences", "mark_absences",
+    "WAITING_KEY", "LEADER_OK_KEY", "STORED_KEY", "dismiss_confirmed", "mark_leader_saved", "waiting_place_ids",
+    "leader_absence_blocks", "list_leader_absences", "mark_absences",
     "own_absence_blocks", "track_absence",
 ]
