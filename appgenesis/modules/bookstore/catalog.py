@@ -234,7 +234,7 @@ def save_item(
 # ###################################################################################
 # (4) ELIMINACAO
 # ###################################################################################
-def _delete(session: Session, row: BookstoreProduct | BookstoreList, in_use: str) -> None:
+def delete_inactive(session: Session, row: Any, in_use: str) -> None:
     if row.is_active:
         raise CatalogError("Só se elimina um registo inativo.")
     try:
@@ -250,17 +250,17 @@ def delete_product(session: Session, entity_id: int, number: int) -> str:
     lock_entity(session, entity_id)
     row = get_product(session, entity_id, number)
     cover_path = row.cover_path or ""
-    _delete(session, row, "Este livro já tem compras, vendas ou stock. Fica nos inativos.")
+    delete_inactive(session, row, "Este livro já tem compras, vendas ou stock. Fica nos inativos.")
     return cover_path
 
 
 def delete_item(session: Session, entity_id: int, kind: str, item_id: int) -> None:
     lock_entity(session, entity_id)
     row = get_item(session, entity_id, kind, item_id)
-    _delete(session, row, "Há livros com este valor. Fica nos inativos.")
+    delete_inactive(session, row, "Há livros com este valor. Fica nos inativos.")
 
 
 __all__ = [
-    "CatalogError", "ProductInput", "clean_text", "delete_item", "delete_product", "get_item", "get_product", "is_other_barcode",
+    "CatalogError", "ProductInput", "clean_text", "delete_inactive", "delete_item", "delete_product", "get_item", "get_product", "is_other_barcode",
     "list_items", "list_products", "lock_entity", "normalize_isbn", "parse_price", "save_item", "save_product", "sort_key",
 ]

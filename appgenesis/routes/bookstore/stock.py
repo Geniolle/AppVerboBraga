@@ -182,11 +182,13 @@ def _movements_context(
                 "is_exit": movement.quantity < 0,
                 "unit_cost": money(movement.unit_cost),
                 "origin": " · ".join(
-                    text for text in (f"Compra {purchase}" if purchase else "", movement.reason or "") if text
+                    text for text in (
+                        f"Compra {purchase}" if purchase else "", f"Venda {sale}" if sale else "", movement.reason or "",
+                    ) if text
                 ) or "-",
                 "by": movement.created_by_name,
             }
-            for movement, product, purchase in rows
+            for movement, product, purchase, sale in rows
         ],
         "movements_cut": len(rows) == MOVEMENTS_LIMIT,
         "movements_limit": MOVEMENTS_LIMIT,

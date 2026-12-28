@@ -1,0 +1,940 @@
+// Ponto de venda da Livraria: desenha o ecra e fala com o servidor. As contas estao em pos_rules_v1.js.
+(function (window, document) {
+  "use strict";
+
+  const rules = window.BookstorePosRulesV1;
+  const { euros } = rules;
+  const data = JSON.parse(document.getElementById("pos-data").textContent);
+  const $ = (selector) => document.querySelector(selector);
+  const screenBox = $("#pos-screen");
+  const layerBox = $("#pos-layer");
+  const noticeBox = $("#pos-notice");
+  const header = $(".pos-top");
+  const cashPill = $("[data-pos-cash]");
+  const searchBox = $("[data-pos-search-box]");
+  const STORAGE_KEY = `appgenesis:livraria-pos-v1:${data.storage_key}`;
+  const REQUEST_TIMEOUT_MS = 20000;
+  const NOTES = [5, 10, 20, 50];
+
+  let state = data.state;
+  // cart: [{book, quantity}]. pending: a venda enviada de que ainda nao se sabe o resultado.
+  let cart = [];
+  let pending = null;
+  let busy = false;
+  let turn = 0;
+  const ui = {
+    screen: "venda", layer: "", query: "", filters: {}, book: null, quantity: 1, typed: "", fresh: false,
+    method: null, kind: "handover", notes: "", mustCheck: false, counts: {}, countedCash: 0, sale: null, closed: null,
+    problem: "",
+  };
+
+  //###################################################################################
+  // (1) PECAS
+  //###################################################################################
+
+  const ICONS = {
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+    keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>', minus: '<path d="M5 12h14"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
+    check: '<path d="m5 13 5 5L20 7"/>', back: '<path d="m15 5-7 7 7 7"/>',
+    card: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
+    cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
+    books: '<path d="M4 4v16M8 4v16M12 4v16M15 5l4 15M4 20h16"/>',
+    erase: '<path d="M20 5H9l-6 7 6 7h11zM12 9l5 6M17 9l-5 6"/>', alert: '<path d="M12 4 2 20h20zM12 10v4M12 17h.01"/>',
+  };
+  const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+  const h = (text) => String(text).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+  const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+
+  function button(action, value, label, options = {}) {
+    const { css = "", name = "", off = false, on = null } = options;
+    return `<button type="button" class="${css}" data-action="${action}" data-value="${h(value)}"` +
+      `${name ? ` aria-label="${h(name)}"` : ""}${on === null ? "" : ` aria-pressed="${on}"`}${off ? " disabled" : ""}>${label}</button>`;
+  }
+
+  function cover(book) {
+    return book.cover
+      ? `<img src="${h(book.cover)}" alt="" loading="lazy" draggable="false">`
+      : `<span class="pos-cover pos-cover-${book.number % 6}" aria-hidden="true"><b>${h(book.title)}</b><small>${h(book.author)}</small></span>`;
+  }
+
+  let noticeTimer = 0;
+  function notice(text) {
+    noticeBox.textContent = text;
+    noticeBox.hidden = !text;
+    window.clearTimeout(noticeTimer);
+    noticeTimer = window.setTimeout(() => { noticeBox.hidden = true; }, 6000);
+  }
+
+  //###################################################################################
+  // (2) VENDA GUARDADA NO EQUIPAMENTO
+  //###################################################################################
+
+  function save() {
+    try {
+      if (cart.length || pending) {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ cart, pending }));
+      } else {
+        window.localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch (error) {
+      // Sem armazenamento no browser, a venda so se perde se a pagina recarregar.
+    }
+  }
+
+  function restore() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}");
+      cart = Array.isArray(saved.cart) ? saved.cart : [];
+      pending = saved.pending || null;
+    } catch (error) {
+      cart = [];
+      pending = null;
+    }
+  }
+
+  const bookOf = (number) => state.books.find((book) => book.number === number);
+  const inCart = (number) => (cart.find((line) => line.book === number) || { quantity: 0 }).quantity;
+  const cartTotal = () => cart.reduce((sum, line) => sum + bookOf(line.book).price * line.quantity, 0);
+  const limitOf = (book) => (state.sell_without_stock ? 9999 : Math.max(book.stock, 0));
+
+  function setQuantity(number, quantity) {
+    const book = bookOf(number);
+    const allowed = Math.max(0, Math.min(quantity, limitOf(book)));
+    if (allowed < quantity) {
+      notice(`${book.title}: só há ${limitOf(book)} em stock.`);
+    }
+    const line = cart.find((row) => row.book === number);
+    if (!allowed) {
+      cart = cart.filter((row) => row.book !== number);
+    } else if (line) {
+      line.quantity = allowed;
+    } else {
+      cart.push({ book: number, quantity: allowed });
+    }
+    save();
+  }
+
+  // Um livro inativado ou vendido noutro equipamento sai da venda, com aviso.
+  function reconcile() {
+    const removed = cart.some((line) => !bookOf(line.book) || limitOf(bookOf(line.book)) < line.quantity);
+    cart = cart.filter((line) => bookOf(line.book) && limitOf(bookOf(line.book)) > 0);
+    cart.forEach((line) => { line.quantity = Math.min(line.quantity, limitOf(bookOf(line.book))); });
+    save();
+    return removed;
+  }
+
+  //###################################################################################
+  // (3) SERVIDOR
+  //###################################################################################
+
+  // null: nao se sabe se o servidor gravou.
+  async function call(path, body) {
+    const control = new AbortController();
+    const timer = window.setTimeout(() => control.abort(), REQUEST_TIMEOUT_MS);
+    turn += 1;
+    try {
+      const response = await window.fetch(`${data.route}/${path}`, {
+        method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", signal: control.signal,
+        headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined,
+      });
+      if (response.status === 422) {
+        return { ok: false, status: 422, error: "O pedido não foi aceite. Confirme os valores." };
+      }
+      const answer = await response.json();
+      return typeof answer.ok === "boolean" ? { ...answer, status: response.status } : null;
+    } catch (error) {
+      return null;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  // O ecra que o estado da caixa permite.
+  function settle() {
+    if (pending) {
+      ui.screen = "pendente";
+    } else if (["fim", "fechado"].includes(ui.screen) || !state.can_sell) {
+      return;
+    } else if (!state.cash) {
+      if (ui.screen !== "abrir") {
+        open("abrir");
+      }
+    } else if (state.cash.stale) {
+      open("fechar");
+    } else if (ui.screen === "abrir" || (ui.screen === "pagar" && !cart.length)
+      || (ui.screen === "fechar" && ui.countedCash !== state.cash.number)) {
+      ui.screen = "venda";
+    }
+  }
+
+  function take(answer) {
+    if (answer && answer.state) {
+      state = answer.state;
+      if (reconcile() && !pending) {
+        notice("O stock mudou. Confirme os livros da venda.");
+      }
+    }
+  }
+
+  async function refresh() {
+    const own = turn + 1;
+    const answer = await call("estado");
+    if (own === turn && !busy && answer && answer.ok) {
+      take(answer);
+      settle();
+      render();
+    }
+  }
+
+  async function work(task) {
+    if (busy) {
+      return;
+    }
+    busy = true;
+    document.body.classList.add("pos-busy");
+    render();
+    try {
+      await task();
+    } finally {
+      busy = false;
+      document.body.classList.remove("pos-busy");
+      settle();
+      render();
+    }
+  }
+
+  const sendSale = () => work(async () => {
+    const answer = await call("venda", pending.body);
+    if (!answer || answer.status === 401 || answer.status === 403) {
+      // A venda pode ter ficado gravada: so se repete o mesmo pedido, nunca outro.
+      ui.problem = answer ? answer.error : "O servidor não respondeu.";
+      return;
+    }
+    pending = null;
+    if (answer.ok) {
+      cart = [];
+      ui.sale = answer.sale;
+      ui.screen = "fim";
+    } else {
+      ui.screen = "venda";
+    }
+    save();
+    take(answer);
+    if (!answer.ok) {
+      notice(answer.error);
+    }
+  });
+
+  function pay() {
+    const method = state.methods.find((row) => row.id === ui.method);
+    if (busy || pending || !method || !cart.length || (method.cash && rules.parseCents(ui.typed) < cartTotal())) {
+      return;
+    }
+    pending = {
+      total: cartTotal(),
+      body: {
+        request_id: window.crypto.randomUUID(), method: method.id,
+        tendered: method.cash ? rules.parseCents(ui.typed) : null,
+        lines: cart.map((line) => ({ book: line.book, quantity: line.quantity, price: bookOf(line.book).price })),
+      },
+    };
+    save();
+    sendSale();
+  }
+
+  // Abrir, movimentar e fechar nunca se repetem sozinhos: sem resposta, le-se primeiro o que ficou gravado.
+  const sendCash = (path, body, done) => work(async () => {
+    const answer = await call(path, body);
+    if (answer) {
+      take(answer);
+      if (answer.ok) {
+        done(answer);
+      } else {
+        notice(answer.error);
+      }
+      return;
+    }
+    const current = await call("estado");
+    take(current);
+    ui.mustCheck = !(current && current.ok);
+    notice(ui.mustCheck
+      ? "Sem ligação ao servidor. Verifique antes de repetir."
+      : "O servidor não respondeu a tempo. Veja se ficou registado antes de repetir.");
+  });
+
+  //###################################################################################
+  // (4) VENDA
+  //###################################################################################
+
+  function shelves() {
+    const books = ui.query ? rules.searchBooks(state.books, ui.query) : rules.browseBooks(state.books, ui.filters);
+    if (!books.length) {
+      return `<div class="pos-empty">${icon("books")}<p>Nenhum livro encontrado.</p></div>`;
+    }
+    return `<div class="pos-shelf">${books.map((book) => {
+      const left = limitOf(book);
+      const label = book.stock <= 0 ? "Esgotado" : book.stock === 1 ? "Último" : "";
+      return `<button type="button" class="pos-book${left ? "" : " is-out"}" data-action="${left && state.can_sell ? "add" : "detail"}" data-value="${book.number}" data-book="${book.number}">` +
+        `<span class="pos-badge" data-badge hidden></span>${label ? `<span class="pos-flag">${label}</span>` : ""}` +
+        `<span class="pos-art">${cover(book)}</span><span class="pos-tag">${euros(book.price)}</span>` +
+        `<span class="pos-title">${h(book.title)}</span><small>${h(book.author)}</small></button>`;
+    }).join("")}</div>`;
+  }
+
+  function chips() {
+    const categories = [...new Set(state.books.map((book) => book.category).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, "pt"));
+    const chip = (key, value, label) =>
+      button("filter", `${key}:${value}`, h(label), { css: "pos-chip", on: (ui.filters[key] || "") === value });
+    const pick = (key, label, name) =>
+      button("pick", key, `${icon(name)}${h(ui.filters[key] || label)}`, { css: "pos-chip", on: Boolean(ui.filters[key]) });
+    return `<div class="pos-chips"><div>${chip("category", "", "Mais vendidos")}${categories.map((name) => chip("category", name, name)).join("")}</div>` +
+      `${pick("author", "Autor", "user")}${pick("publisher", "Editora", "books")}</div>`;
+  }
+
+  function cartPanel() {
+    if (!state.can_sell) {
+      return `<div class="pos-empty">${icon("books")}<p>Pode consultar os livros.<br>Para vender, peça acesso ao administrador.</p></div>`;
+    }
+    if (!cart.length) {
+      return `<h2>Venda</h2><div class="pos-empty">${icon("books")}<p>Toque num livro da estante<br>para começar a venda.</p></div>`;
+    }
+    const lines = cart.map((line) => {
+      const book = bookOf(line.book);
+      return `<li>${button("detail", book.number, cover(book), { css: "pos-thumb", name: `Ver ${book.title}` })}<h3>${h(book.title)}</h3>` +
+        `<div class="pos-step">${button("less", book.number, icon(line.quantity > 1 ? "minus" : "trash"), { name: `Tirar um: ${book.title}` })}` +
+        `<b>${line.quantity}</b>${button("add", book.number, icon("plus"), { name: `Juntar um: ${book.title}` })}</div>` +
+        `<strong>${euros(book.price * line.quantity)}</strong></li>`;
+    }).join("");
+    const count = cart.reduce((sum, line) => sum + line.quantity, 0);
+    return `<div class="pos-cart-head"><h2>Venda</h2><span>${plural(count, "livro", "livros")}</span>` +
+      `${button("clear", "", icon("trash"), { css: "pos-icon", name: "Limpar a venda" })}</div><ul class="pos-lines">${lines}</ul>` +
+      button("charge", "", `<span>Cobrar</span><b>${euros(cartTotal())}</b>`, { css: "pos-pay" });
+  }
+
+  function updateBadges() {
+    screenBox.querySelectorAll("[data-book]").forEach((tile) => {
+      const badge = tile.querySelector("[data-badge]");
+      const quantity = inCart(Number(tile.dataset.book));
+      badge.textContent = quantity;
+      badge.hidden = !quantity;
+    });
+  }
+
+  function drawCart() {
+    const box = screenBox.querySelector("[data-cart]");
+    if (box) {
+      const scroll = (box.querySelector(".pos-lines") || {}).scrollTop || 0;
+      const focused = box.contains(document.activeElement) ? focusKey(document.activeElement) : "";
+      box.innerHTML = cartPanel();
+      const target = focused && box.querySelector(focused);
+      if (target) {
+        target.focus({ preventScroll: true });
+      }
+      const lines = box.querySelector(".pos-lines");
+      if (lines) {
+        lines.scrollTop = scroll;
+      }
+      updateBadges();
+    }
+  }
+
+  function drawShelves() {
+    const box = screenBox.querySelector("[data-shelves]");
+    if (box) {
+      box.innerHTML = `${ui.query ? "" : chips()}<div class="pos-shelves">${shelves()}</div>`;
+      updateBadges();
+    }
+  }
+
+  function addBook(number, quantity = 1) {
+    setQuantity(number, inCart(number) + quantity);
+    drawCart();
+  }
+
+  //###################################################################################
+  // (5) PAGAR, ABRIR, MOVIMENTAR E FECHAR
+  //###################################################################################
+
+  const pageHead = (title, extra = "", back = true) =>
+    `<header>${back ? button("back", "", icon("back"), { css: "pos-icon", name: "Voltar à venda" }) : ""}<h2>${h(title)}</h2><span class="pos-space"></span>${extra}` +
+    `${back ? "" : `<a class="pos-icon" href="/users/new" aria-label="Sair do ponto de venda">${icon("close")}</a>`}</header>`;
+
+  function choices(action, rows, chosen) {
+    return `<div class="pos-choices">${rows.map((row) =>
+      button(action, row.value, `${icon(row.icon)}<span>${h(row.label)}<small>${h(row.hint)}</small></span>`, { on: row.value === chosen })).join("")}</div>`;
+  }
+
+  // Notas, teclas e o botao de confirmar. boxes: [titulo, valor, classe].
+  function moneyPanel(boxes, extra, confirm) {
+    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0"];
+    return `<div class="pos-money"><div class="pos-boxes">${boxes.map(([label, value, css]) =>
+      `<div class="pos-box ${css || ""}">${label}<b>${value}</b></div>`).join("")}</div>` +
+      `<div class="pos-notes">${NOTES.map((note) => button("note", note, `${note} €`, { css: `pos-note pos-note-${note}` })).join("")}` +
+      `${button("exact", "", extra, { css: "pos-plain" })}${button("wipe", "", "Limpar", { css: "pos-plain" })}</div>` +
+      `<div class="pos-pad">${keys.map((key) => button("digit", key, key)).join("")}${button("digit", "back", icon("erase"), { name: "Apagar" })}</div>${confirm}</div>`;
+  }
+
+  const confirmButton = (action, label, off) =>
+    button(action, "", busy ? "A registar…" : label, { css: "pos-big pos-primary pos-confirm", off: off || busy });
+
+  function movementList() {
+    const rows = (state.cash ? state.cash.movements : []).map((row) =>
+      `<li><span>${row.kind === "handover" ? "Retirada" : row.kind === "refund" ? "Devolução" : "Reforço"}<small>${h(row.at)}, ${h(row.by)}: ${h(row.notes)}</small></span><b>${euros(row.kind === "reinforcement" ? row.amount : -row.amount)}</b></li>`);
+    return `<h3>Movimentos desta caixa</h3>${rows.length ? `<ul class="pos-moves">${rows.join("")}</ul>` : '<p class="pos-muted">Ainda não há reforços nem retiradas.</p>'}`;
+  }
+
+  function textField(id, label, value) {
+    return `<label class="pos-field" for="${id}">${label}<input id="${id}" type="text" maxlength="500" autocomplete="off" inputmode="none" data-keys="text" value="${h(value)}"></label>`;
+  }
+
+  const countedTotal = () => Object.entries(ui.counts).reduce((sum, [value, count]) => sum + Number(value) * count, 0);
+  const pieceText = (cents) => (cents >= 100 ? `${cents / 100} €` : `${cents} c`);
+
+  function closeSums() {
+    const cash = state.cash;
+    const difference = countedTotal() - cash.expected;
+    const row = (label, value, css = "") => `<div class="pos-sum ${css}"><span>${h(label)}</span><b>${euros(value)}</b></div>`;
+    return row("Fundo de abertura", cash.opening) + row("Vendas em dinheiro", cash.drawer_sales) +
+      (cash.reinforcement ? row("Reforços", cash.reinforcement) : "") +
+      (cash.handover ? row("Retirado para a Tesouraria", -cash.handover) : "") +
+      (cash.refund ? row("Devoluções", -cash.refund) : "") +
+      row("Deve haver", cash.expected) + row("Contado", countedTotal()) +
+      `<div class="pos-box ${difference ? "is-wrong" : "is-good"}">Diferença<b>${euros(difference)}</b></div>` +
+      cash.other_methods.map((method) => row(method.name, method.amount, "pos-muted")).join("");
+  }
+
+  const VIEWS = {
+    venda: () => `<div class="pos-sale"><section class="pos-wall" aria-label="Livros" data-shelves></section><section class="pos-cart" aria-label="Venda" data-cart></section></div>`,
+
+    pagar() {
+      const total = cartTotal();
+      const method = state.methods.find((row) => row.id === ui.method);
+      const tendered = rules.parseCents(ui.typed);
+      const methods = state.methods.map((row) => ({
+        value: row.id, label: row.name, icon: row.cash ? "cash" : "card", hint: row.cash ? "Calcula o troco" : "Sem troco",
+      }));
+      const side = `<aside><p class="pos-due">A pagar<b>${euros(total)}</b></p>${methods.length ? choices("method", methods, ui.method) : '<p class="pos-muted">Não há formas de pagamento ativas. Ative uma no menu Caixa.</p>'}</aside>`;
+      if (method && method.cash) {
+        return `<div class="pos-page">${pageHead("Pagamento")}${side}${moneyPanel(
+          [["Recebido", euros(tendered)], ["Troco", euros(Math.max(0, tendered - total)), "is-good"]],
+          "Valor certo", confirmButton("pay", "Confirmar pagamento", tendered < total))}</div>`;
+      }
+      return `<div class="pos-page">${pageHead("Pagamento")}${side}<div class="pos-wait">${method
+        ? `${icon("card")}<p>Receba <b>${euros(total)}</b> em ${h(method.name)}.</p><p class="pos-muted">Confirme só depois de o pagamento entrar.</p>${confirmButton("pay", "Confirmar pagamento", false)}` : ""}</div></div>`;
+    },
+
+    pendente: () => `<div class="pos-page pos-page-one">${pageHead("Venda por confirmar", "", false)}<div class="pos-wait">${icon("alert")}` +
+      `<p>${h(ui.problem || "A última venda ficou sem resposta.")}</p><p class="pos-muted">A venda de ${euros(pending.total)} pode já estar registada. Ao tentar outra vez, não se repete.</p>` +
+      `${confirmButton("retry", "Tentar outra vez", false)}<a class="pos-big pos-plain" href="/login">Entrar de novo</a></div></div>`,
+
+    fim() {
+      const sale = ui.sale;
+      return `<div class="pos-done"><div class="pos-tick">${icon("check")}</div>` +
+        `${sale.cash ? `<p>Troco a entregar</p><b>${euros(sale.change)}</b>` : `<p>Pago em ${h(sale.method)}</p><b>${euros(sale.total)}</b>`}` +
+        `<p>Venda ${sale.number} de ${euros(sale.total)}, ${plural(sale.books, "livro", "livros")}, em ${h(sale.method)}</p>` +
+        `${button("next", "", "Nova venda", { css: "pos-big pos-plain" })}</div>`;
+    },
+
+    abrir: () => `<div class="pos-page">${pageHead("Abrir caixa", "", false)}<aside><p class="pos-lead">Quanto dinheiro está na gaveta?</p>` +
+      `<p class="pos-muted">${state.suggested_opening ? `No último fecho ficaram ${euros(state.suggested_opening)}. Confirme e corrija se for outro valor.` : "Conte as notas e as moedas para os trocos."}</p></aside>` +
+      `${moneyPanel([["Fundo de abertura", euros(rules.parseCents(ui.typed))]], "Último fecho", confirmButton("open-cash", "Abrir caixa", false))}</div>`,
+
+    movimento() {
+      const amount = rules.parseCents(ui.typed);
+      const kinds = [
+        { value: "handover", label: "Retirar", hint: "Entregar à Tesouraria", icon: "minus" },
+        { value: "reinforcement", label: "Reforçar", hint: "Pôr dinheiro na gaveta", icon: "plus" },
+      ];
+      const confirm = ui.mustCheck
+        ? confirmButton("check", "Verificar o que ficou registado", false)
+        : confirmButton("move-cash", ui.kind === "handover" ? "Registar retirada" : "Registar reforço", !amount);
+      return `<div class="pos-page">${pageHead("Reforços e retiradas")}<aside>${choices("kind", kinds, ui.kind)}${textField("pos-notes", "Motivo *", ui.notes)}${movementList()}</aside>` +
+        `${moneyPanel([["Valor", euros(amount)], ["Na gaveta", euros(state.cash.expected)]], "Tudo", confirm)}</div>`;
+    },
+
+    fechar() {
+      const cash = state.cash;
+      const rows = data.denominations.map((value) => {
+        const count = ui.counts[value] || 0;
+        return `<li><span class="pos-piece ${value >= 500 ? `pos-note-${value / 100}` : "is-coin"}">${pieceText(value)}</span><div class="pos-step">` +
+          `${button("count", `${value}:-1`, icon("minus"), { name: `Tirar uma de ${pieceText(value)}` })}` +
+          `<input id="pos-count-${value}" type="text" inputmode="none" maxlength="4" autocomplete="off" data-keys="number" data-count="${value}" value="${count}" aria-label="Quantidade de ${pieceText(value)}">` +
+          `${button("count", `${value}:1`, icon("plus"), { name: `Juntar uma de ${pieceText(value)}` })}</div><b data-count-total="${value}">${euros(value * count)}</b></li>`;
+      }).join("");
+      return `<div class="pos-page pos-page-close">${pageHead("Fechar caixa", `<span class="pos-opened">Aberta em ${h(cash.opened_at)} por ${h(cash.opened_by)}</span>`, !cash.stale)}` +
+        `<div class="pos-count">${cash.stale ? '<p class="pos-warning" role="alert">Esta caixa ficou aberta de outro dia. Feche-a para voltar a vender.</p>' : ""}<h3>Conte o dinheiro na gaveta</h3><ul>${rows}</ul></div>` +
+        `<aside><div data-close-sums>${closeSums()}</div>${textField("pos-notes", "Nota, se houver diferença", ui.notes)}${confirmButton("close-cash", "Fechar caixa", false)}</aside></div>`;
+    },
+
+    fechado: () => `<div class="pos-done"><div class="pos-tick">${icon("check")}</div><p>Caixa ${ui.closed.number} fechada. Ficaram na gaveta</p><b>${euros(ui.closed.counted)}</b>` +
+      `<p>${ui.closed.counted === ui.closed.expected ? "Sem diferença." : `Diferença de ${euros(ui.closed.counted - ui.closed.expected)}.`}</p>` +
+      `<a class="pos-big pos-plain" href="/users/new">Sair</a>${button("next", "", "Abrir outra caixa", { css: "pos-big pos-ghost" })}</div>`,
+  };
+
+  function updateCount() {
+    const difference = screenBox.querySelector("[data-close-sums]");
+    difference.innerHTML = closeSums();
+    screenBox.querySelectorAll("[data-count]").forEach((input) => {
+      const value = Number(input.dataset.count);
+      if (input !== document.activeElement) {
+        input.value = ui.counts[value] || 0;
+      }
+      screenBox.querySelector(`[data-count-total="${value}"]`).textContent = euros(value * (ui.counts[value] || 0));
+    });
+  }
+
+  function open(screen) {
+    if (screen === "fechar" && ui.countedCash !== state.cash.number) {
+      ui.counts = {};
+      ui.countedCash = state.cash.number;
+      ui.notes = "";
+    }
+    if (screen === ui.screen) {
+      return;
+    }
+    ui.screen = screen;
+    ui.layer = "";
+    ui.mustCheck = false;
+    if (screen !== "fechar") {
+      ui.notes = "";
+    }
+    ui.typed = screen === "abrir" ? rules.centsText(state.suggested_opening) : "";
+    // Um valor sugerido desaparece quando se escreve outro.
+    ui.fresh = screen === "abrir";
+    if (screen === "pagar" && !state.methods.some((row) => row.id === ui.method)) {
+      ui.method = state.methods.length ? state.methods[0].id : null;
+    }
+  }
+
+  //###################################################################################
+  // (6) JANELAS
+  //###################################################################################
+
+  const sheet = (title, body, css = "") =>
+    `<div class="pos-overlay" data-overlay><div class="pos-sheet ${css}" role="dialog" aria-modal="true" aria-label="${h(title)}">${body}</div></div>`;
+  const sheetHead = (title) =>
+    `<div class="pos-sheet-head"><h2>${h(title)}</h2>${button("close-layer", "", icon("close"), { css: "pos-icon", name: "Fechar" })}</div>`;
+
+  const LAYERS = {
+    detail() {
+      const book = bookOf(ui.book);
+      const left = limitOf(book) - inCart(book.number);
+      const also = book.author ? state.books.filter((row) => row.author === book.author && row !== book).slice(0, 5) : [];
+      return sheet(book.title, `<div class="pos-detail-art">${cover(book)}</div><div class="pos-detail">${sheetHead(book.title)}<p class="pos-muted">${h(book.author)}</p>` +
+        `<dl><div><dt>Preço</dt><dd>${euros(book.price)}</dd></div><div><dt>Em stock</dt><dd>${book.stock}</dd></div>${book.publisher ? `<div><dt>Editora</dt><dd>${h(book.publisher)}</dd></div>` : ""}</dl>` +
+        `${also.length ? `<h3>Do mesmo autor</h3><div class="pos-also">${also.map((row) => button("detail", row.number, cover(row), { name: row.title })).join("")}</div>` : ""}<span class="pos-space"></span>` +
+        `${!state.can_sell ? "" : left > 0
+          ? `<div class="pos-detail-add"><div class="pos-step">${button("amount", -1, icon("minus"), { name: "Menos", off: ui.quantity < 2 })}<b>${ui.quantity}</b>${button("amount", 1, icon("plus"), { name: "Mais", off: ui.quantity >= left })}</div>${button("add-many", book.number, "Juntar à venda", { css: "pos-big pos-primary" })}</div>`
+          : `<p class="pos-warning">${inCart(book.number) ? "Todos os exemplares já estão na venda." : "Esgotado."}</p>`}</div>`, "pos-sheet-detail");
+    },
+    pick() {
+      const key = ui.pick;
+      const names = [...new Set(state.books.map((book) => book[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt"));
+      const title = key === "author" ? "Autor" : "Editora";
+      return sheet(title, `${sheetHead(title)}<div class="pos-pick">${button("filter", `${key}:`, "Todos", { on: !ui.filters[key] })}` +
+        `${names.map((name) => button("filter", `${key}:${name}`, h(name), { on: ui.filters[key] === name })).join("")}</div>`);
+    },
+    cash() {
+      const cash = state.cash;
+      return sheet("Caixa", `${sheetHead(`Caixa ${cash.number}`)}<p class="pos-muted">Aberta em ${h(cash.opened_at)} por ${h(cash.opened_by)}. ${plural(cash.sales, "venda", "vendas")}.</p>` +
+        (!state.can_sell ? "" : `<div class="pos-actions">${button("go-cash", "handover", "Retirar para a Tesouraria", { css: "pos-big pos-plain" })}` +
+        `${button("go-cash", "reinforcement", "Reforçar a gaveta", { css: "pos-big pos-plain" })}${button("go-cash", "fechar", "Fechar caixa", { css: "pos-big pos-primary" })}</div>`));
+    },
+    clear: () => sheet("Limpar a venda", `${sheetHead("Limpar a venda?")}<p>Os livros saem desta venda. O stock não muda.</p><div class="pos-actions">` +
+      `${button("clear-yes", "", "Limpar a venda", { css: "pos-big pos-primary" })}${button("close-layer", "", "Voltar", { css: "pos-big pos-plain" })}</div>`),
+  };
+
+  //###################################################################################
+  // (7) TECLADO NO ECRA: UM LEITOR USB FAZ O WINDOWS ESCONDER O DELE
+  //###################################################################################
+
+  const keysBox = document.createElement("div");
+  keysBox.id = "pos-keys";
+  keysBox.hidden = true;
+  document.body.append(keysBox);
+  let keysInput = null;
+
+  function hideKeys() {
+    keysBox.hidden = true;
+    keysInput = null;
+    document.body.classList.remove("pos-keys-open");
+  }
+
+  function showKeys(input) {
+    keysInput = input;
+    const numeric = input.dataset.keys === "number";
+    const rows = numeric ? ["1234567890"] : ["1234567890", "qwertyuiop", "asdfghjklç", "zxcvbnm"];
+    if (input.dataset.keys === "text") {
+      rows.push("áàâãéêíóôõú");
+    }
+    const key = (char) => button("key", char, h(char));
+    keysBox.innerHTML = rows.map((row, index) =>
+      `<div>${[...row].map(key).join("")}${index === (numeric ? 0 : 3) ? button("key", "back", icon("erase"), { name: "Apagar" }) : ""}</div>`).join("") +
+      `<div>${numeric ? "" : button("key", " ", "espaço", { css: "pos-key-space" })}${button("keys-done", "", "Pronto", { css: "pos-key-done" })}</div>`;
+    keysBox.hidden = false;
+    document.body.classList.add("pos-keys-open");
+    input.focus();
+    input.scrollIntoView({ block: "center" });
+  }
+
+  function pressKey(char) {
+    if (!keysInput || !keysInput.isConnected) {
+      hideKeys();
+      return;
+    }
+    const start = keysInput.selectionStart;
+    const end = keysInput.selectionEnd;
+    if (char === "back") {
+      keysInput.setRangeText("", start === end ? Math.max(0, start - 1) : start, end, "end");
+    } else if (keysInput.value.length - (end - start) < (keysInput.maxLength > 0 ? keysInput.maxLength : Infinity)) {
+      keysInput.setRangeText(char, start, end, "end");
+    }
+    keysInput.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // Um toque dentro do teclado nao tira o cursor do campo.
+  keysBox.addEventListener("pointerdown", (event) => event.preventDefault());
+  keysBox.addEventListener("mousedown", (event) => event.preventDefault());
+
+  //###################################################################################
+  // (8) DESENHAR
+  //###################################################################################
+
+  function focusKey(element) {
+    if (!element || element === document.body) {
+      return "";
+    }
+    return element.id && element.id !== "pos-screen" ? `#${element.id}`
+      : element.dataset && element.dataset.action
+        ? `[data-action="${element.dataset.action}"][data-value="${window.CSS.escape(element.dataset.value || "")}"]` : "";
+  }
+
+  function render() {
+    const focused = focusKey(document.activeElement);
+    const wall = screenBox.querySelector(".pos-shelves");
+    const scroll = ui.screen === "venda" && wall ? wall.scrollTop : 0;
+    const selling = ui.screen === "venda";
+    screenBox.innerHTML = VIEWS[ui.screen]();
+    if (selling) {
+      drawShelves();
+      drawCart();
+      screenBox.querySelector(".pos-shelves").scrollTop = scroll;
+    }
+    if (ui.layer && (ui.layer !== "detail" || bookOf(ui.book)) && (ui.layer !== "cash" || state.cash)) {
+      layerBox.innerHTML = LAYERS[ui.layer]();
+    } else {
+      ui.layer = "";
+      layerBox.innerHTML = "";
+    }
+    screenBox.inert = Boolean(ui.layer);
+    header.inert = Boolean(ui.layer) || !selling;
+    cashPill.hidden = !state.cash;
+    document.body.dataset.screen = ui.screen;
+    if (keysInput && !keysInput.isConnected) {
+      hideKeys();
+    }
+    const target = focused && $(focused);
+    if (target && target !== document.activeElement) {
+      target.focus({ preventScroll: true });
+    } else if (ui.layer && !layerBox.contains(document.activeElement)) {
+      layerBox.querySelector("button").focus({ preventScroll: true });
+    }
+  }
+
+  searchBox.innerHTML = `${icon("search")}<input id="pos-query" type="text" inputmode="none" autocomplete="off" maxlength="120" data-keys="search" aria-label="Procurar por título, autor ou ISBN">` +
+    `${button("search-wipe", "", icon("close"), { name: "Limpar a pesquisa" })}${button("search-keys", "", icon("keyboard"), { name: "Abrir o teclado" })}`;
+  const queryInput = $("#pos-query");
+  const wipeButton = searchBox.querySelector('[data-action="search-wipe"]');
+  wipeButton.hidden = true;
+
+  let queryTimer = 0;
+  // A escrever, a estante so se desenha numa pausa: um leitor envia 13 teclas de seguida.
+  function setQuery(text, wait = 0) {
+    if (queryInput.value !== text) {
+      queryInput.value = text;
+    }
+    ui.query = text.trim();
+    wipeButton.hidden = !text;
+    window.clearTimeout(queryTimer);
+    if (wait) {
+      queryTimer = window.setTimeout(drawShelves, wait);
+    } else {
+      drawShelves();
+    }
+  }
+
+  //###################################################################################
+  // (9) ACOES
+  //###################################################################################
+
+  function setTyped(text) {
+    ui.typed = text;
+    ui.fresh = false;
+    render();
+  }
+
+  const ACTIONS = {
+    add: (value) => addBook(Number(value)),
+    less(value) { setQuantity(Number(value), inCart(Number(value)) - 1); drawCart(); },
+    detail(value) { ui.layer = "detail"; ui.book = Number(value); ui.quantity = 1; render(); },
+    amount(value) { ui.quantity += Number(value); render(); },
+    "add-many"(value) { ui.layer = ""; render(); addBook(Number(value), ui.quantity); },
+    pick(value) { ui.layer = "pick"; ui.pick = value; render(); },
+    filter(value) {
+      const cut = value.indexOf(":");
+      ui.filters[value.slice(0, cut)] = value.slice(cut + 1);
+      ui.layer = "";
+      render();
+      screenBox.querySelector(".pos-shelves").scrollTop = 0;
+    },
+    clear() { ui.layer = "clear"; render(); },
+    "clear-yes"() { cart = []; save(); ui.layer = ""; render(); },
+    "close-layer"() { ui.layer = ""; render(); },
+    cash() { ui.layer = "cash"; render(); },
+    "go-cash"(value) {
+      if (value !== "fechar") {
+        ui.kind = value;
+      }
+      open(value === "fechar" ? "fechar" : "movimento");
+      render();
+      if (value === "fechar") {
+        refresh();
+      }
+    },
+    charge() { open("pagar"); render(); },
+    back() { ui.screen = "venda"; settle(); render(); },
+    next() { ui.screen = "venda"; settle(); render(); },
+    method(value) { ui.method = Number(value); render(); },
+    kind(value) { ui.kind = value; render(); },
+    note(value) {
+      const sum = (ui.fresh ? 0 : rules.parseCents(ui.typed)) + Number(value) * 100;
+      setTyped(sum <= 9999999 ? rules.centsText(sum) : ui.typed);
+    },
+    digit(value) { setTyped(rules.typeMoney(ui.fresh ? "" : ui.typed, value)); },
+    wipe: () => setTyped(""),
+    exact: () => setTyped(rules.centsText(
+      ui.screen === "pagar" ? cartTotal() : ui.screen === "abrir" ? state.suggested_opening : Math.max(0, state.cash.expected))),
+    pay,
+    retry: sendSale,
+    "open-cash": () => sendCash("abrir", { amount: rules.parseCents(ui.typed) }, () => {}),
+    "move-cash"() {
+      if (!ui.notes.trim()) {
+        notice("Escreva o motivo.");
+        $("#pos-notes").focus();
+        return;
+      }
+      sendCash("movimento", { kind: ui.kind, amount: rules.parseCents(ui.typed), notes: ui.notes }, () => {
+        ui.typed = "";
+        ui.notes = "";
+        notice(ui.kind === "handover" ? "Retirada registada." : "Reforço registado.");
+      });
+    },
+    check: () => work(async () => {
+      const answer = await call("estado");
+      take(answer);
+      ui.mustCheck = !(answer && answer.ok);
+      notice(ui.mustCheck ? "Continua sem ligação ao servidor." : "Movimentos atualizados. Repita só se faltar.");
+    }),
+    count(value) {
+      const [piece, step] = value.split(":").map(Number);
+      ui.counts[piece] = Math.min(9999, Math.max(0, (ui.counts[piece] || 0) + step));
+      updateCount();
+    },
+    "close-cash"() {
+      if (countedTotal() !== state.cash.expected && !ui.notes.trim()) {
+        notice("Há uma diferença. Conte outra vez ou escreva uma nota.");
+        $("#pos-notes").focus();
+        return;
+      }
+      sendCash("fechar", { number: state.cash.number, expected: state.cash.expected, pieces: ui.counts, notes: ui.notes }, (answer) => {
+        ui.closed = answer.closed;
+        ui.screen = "fechado";
+      });
+    },
+    key: pressKey,
+    "keys-done": hideKeys,
+    "search-keys": () => (keysBox.hidden ? showKeys(queryInput) : hideKeys()),
+    "search-wipe"() { setQuery(""); queryInput.focus(); },
+  };
+
+  //###################################################################################
+  // (10) TOQUES E TECLAS
+  //###################################################################################
+
+  let holdTimer = 0;
+  let held = false;
+
+  document.addEventListener("click", (event) => {
+    if (held) {
+      held = false;
+      event.preventDefault();
+      return;
+    }
+    const target = event.target.closest("[data-action]");
+    if (target && !busy) {
+      ACTIONS[target.dataset.action](target.dataset.value || "");
+    } else if (event.target.matches("[data-overlay]")) {
+      ACTIONS["close-layer"]();
+    }
+  });
+
+  // Toque longo num livro mostra o detalhe.
+  document.addEventListener("pointerdown", (event) => {
+    held = false;
+    const input = event.target.closest("[data-keys]");
+    if (input && event.pointerType !== "mouse") {
+      showKeys(input);
+    }
+    const tile = event.target.closest("[data-book]");
+    if (tile && event.button === 0) {
+      holdTimer = window.setTimeout(() => {
+        held = true;
+        ACTIONS.detail(tile.dataset.book);
+      }, 550);
+    }
+  });
+  ["pointerup", "pointercancel", "scroll"].forEach((name) =>
+    document.addEventListener(name, () => window.clearTimeout(holdTimer), true));
+  document.addEventListener("contextmenu", (event) => {
+    if (event.target.closest("[data-book]")) {
+      event.preventDefault();
+    }
+  });
+
+  document.addEventListener("input", (event) => {
+    const input = event.target;
+    if (input === queryInput) {
+      setQuery(input.value, 120);
+    } else if (input.id === "pos-notes") {
+      ui.notes = input.value;
+    } else if (input.dataset.count) {
+      input.value = input.value.replace(/\D/g, "");
+      ui.counts[input.dataset.count] = Number(input.value);
+      updateCount();
+    }
+  });
+  document.addEventListener("focusin", (event) => {
+    if (event.target.dataset.count) {
+      event.target.select();
+    }
+  });
+
+  const scanner = rules.createScanner();
+  let beforeScan = null;
+
+  // Desfaz o que o leitor escreveu no campo ou no valor onde estava o cursor.
+  function undoScan() {
+    if (!beforeScan) {
+      return;
+    }
+    ui.typed = beforeScan.typed;
+    ui.fresh = beforeScan.fresh;
+    if (beforeScan.input && beforeScan.input.isConnected) {
+      beforeScan.input.value = beforeScan.value;
+      beforeScan.input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+
+  function readCode(code, typed) {
+    undoScan();
+    // Se o leitor fez uma pausa a meio, o codigo inteiro esta no campo da pesquisa.
+    if (rules.findByCode(state.books, typed)) {
+      setQuery("");
+      code = typed;
+    }
+    if (ui.screen === "fim") {
+      ui.screen = "venda";
+      settle();
+    }
+    if (ui.screen !== "venda" || busy) {
+      render();
+      notice("Leitura ignorada. Termine primeiro este ecrã.");
+      return;
+    }
+    ui.layer = "";
+    render();
+    const book = rules.findByCode(state.books, code);
+    if (!book) {
+      notice(`O código ${code} não está nos livros à venda.`);
+    } else if (!state.can_sell) {
+      ACTIONS.detail(book.number);
+    } else {
+      addBook(book.number);
+    }
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.altKey || event.metaKey) {
+      return;
+    }
+    const field = event.target.matches("input") ? event.target : null;
+    const scan = scanner.press(event.key, event.timeStamp);
+    if (scan === "start") {
+      beforeScan = { typed: ui.typed, fresh: ui.fresh, input: field || queryInput, value: (field || queryInput).value };
+    } else if (scan) {
+      event.preventDefault();
+      event.stopPropagation();
+      readCode(scan, field === queryInput ? field.value : "");
+      return;
+    }
+    if (event.key === "Escape") {
+      if (!keysBox.hidden) {
+        hideKeys();
+      } else if (ui.layer) {
+        ACTIONS["close-layer"]();
+      }
+      return;
+    }
+    if (busy || ui.layer) {
+      return;
+    }
+    if (field) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        const book = field === queryInput && rules.findByCode(state.books, field.value);
+        if (book && state.can_sell) {
+          setQuery("");
+          addBook(book.number);
+        } else if (field.dataset.count) {
+          const inputs = [...screenBox.querySelectorAll("[data-count]")];
+          (inputs[inputs.indexOf(field) + 1] || $("#pos-notes")).focus();
+        }
+      }
+      return;
+    }
+    if (ui.screen === "venda") {
+      if (event.key.length === 1 && event.key !== " ") {
+        queryInput.focus();
+      }
+      return;
+    }
+    if (screenBox.querySelector(".pos-pad")) {
+      const key = event.key === "." ? "," : event.key === "Backspace" ? "back" : event.key;
+      if (/^(\d|,|back)$/.test(key)) {
+        event.preventDefault();
+        ACTIONS.digit(key);
+      }
+    }
+  }, true);
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !busy && !pending) {
+      refresh();
+    }
+  });
+
+  //###################################################################################
+  // (11) ARRANQUE
+  //###################################################################################
+
+  restore();
+  if (reconcile() && !pending) {
+    notice("O stock mudou. Confirme os livros da venda.");
+  }
+  settle();
+  render();
+})(window, document);

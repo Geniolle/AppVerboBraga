@@ -1,0 +1,99 @@
+/* Livraria: Caixa. Listas, grelha e erros vem de catalog.css e stock.css. */
+
+.bookstore-cash {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px 32px;
+}
+
+.bookstore-cash h3,
+.bookstore-cash-title {
+  margin: 0 0 6px;
+  color: #1e293b;
+  font-size: 15px;
+  text-align: left;
+}
+
+.bookstore-cash-title { margin-top: 20px; }
+
+#livraria-caixas-table .admin-col-main-v1 { white-space: nowrap; }
+
+.bookstore-cash-sums { margin: 0; }
+
+.bookstore-cash-sums > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid #e2e8f0;
+  color: #475569;
+}
+
+.bookstore-cash-sums dd {
+  margin: 0;
+  color: #1e293b;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bookstore-cash-sums .bookstore-cash-result dt,
+.bookstore-cash-sums .bookstore-cash-result dd { color: #17663f; font-weight: 700; }
+.bookstore-cash-sums .bookstore-cash-result.is-wrong dt,
+.bookstore-cash-sums .bookstore-cash-result.is-wrong dd { color: #b42318; }
+
+.bookstore-cash-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bookstore-cash-list li {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) minmax(0, 200px) 100px;
+  gap: 4px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e2e8f0;
+  color: #475569;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bookstore-cash-list li > strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bookstore-cash-sales { margin-top: 20px; }
+
+.bookstore-cash-sales summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: #1e293b;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.bookstore-cash-sales summary::-webkit-details-marker { display: none; }
+
+.bookstore-cash-sales .process-field-layout-chevron-v1 {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #64748b;
+}
+
+.bookstore-cash-sales[open] .process-field-layout-chevron-v1 svg { transform: rotate(180deg); }
+
+@media (max-width: 760px) {
+  .bookstore-cash-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .bookstore-cash-list li > span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .bookstore-cash-list li > span:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
+}
