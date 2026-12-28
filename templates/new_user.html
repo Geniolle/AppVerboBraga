@@ -92,14 +92,14 @@
           {% elif _messages_result == 'send_failed' %}<p role="alert">O serviço de mensagens não confirmou o envio. Verifique a configuração e tente novamente.</p>{% endif %}
           {% if messages_fields %}
           <form method="post" action="/settings/mensagens/save">
-            <div class="personal-grid" data-process-layout-grid>
+            <div class="personal-grid" data-process-layout-grid data-process-rules-menu="sessoes" data-process-rules-section="custom_mensagens">
               {% for field in messages_fields %}
               {% set attrs %}
                 {% if field.readonly %}disabled{% elif field.required and not (field.kind == "password" and messages_settings.token_configured) %}required{% endif %}
                 {% if field.maxlength %}maxlength="{{ field.maxlength }}"{% endif %}
               {% endset %}
               <div class="field{% if field.occupation == 'alone' %} full{% elif field.occupation == 'full' %} process-field-fill-row-v1{% endif %}"
-                   data-row-size="{{ field.row_size }}"
+                   data-rule-source="{{ field.source_key }}" data-row-size="{{ field.row_size }}"
                    {% if field.field_group %}data-field-group="{{ field.field_group }}" data-field-group-label="{{ field.field_group_label }}"{% endif %}>
                 <label for="messages_{{ field.key }}">{{ field.label }}</label>
                 {% if field.kind == "list" %}

@@ -468,9 +468,78 @@ function relayoutProcessGridV1(gridEl) {
 ////////////////////////////////////////////////////////////////////////////////
 // (1) Grelhas configuráveis renderizadas pelo servidor
 ////////////////////////////////////////////////////////////////////////////////
-function setupProcessLayoutGridsV1() {
+function bindProcessGridRulesV1(gridEl) {
+  const menu = getSidebarMenuSetting(gridEl.dataset.processRulesMenu);
+  const rules = menu && menu.process_subsequent_fields;
+  if (!Array.isArray(rules) || !rules.length) {
+    return;
+  }
+  const fields = Array.from(gridEl.querySelectorAll("[data-rule-source]"), (el) => ({
+    el, key: el.dataset.ruleSource,
+    controls: Array.from(el.querySelectorAll("input,select,textarea"), (control) => ({
+      control, disabled: control.disabled,
+      initial: control.type === "password" ? "" : control.value, checked: control.checked
+    }))
+  })).filter((field) => field.controls.length);
+  const values = () => Object.fromEntries(fields.map(({ key, controls }) => {
+    const input = controls[0].control;
+    if (input.type === "password") {
+      return [key, ""];
+    }
+    return [key, input.type === "checkbox" ? input.checked : input.value];
+  }));
+  const saved = values();
+  const refresh = () => {
+    const current = values();
+    const hidden = new Set();
+    const locked = new Set();
+    // Como na gravação, um acionador bloqueado só conta com o valor guardado.
+    for (let pass = 0; pass <= fields.length; pass += 1) {
+      getHiddenProcessTargets(rules, current).forEach((key) => hidden.add(key));
+      getReadonlyProcessTargets(rules, saved, current).forEach((key) => locked.add(key));
+      let changed = false;
+      fields.forEach(({ key }) => {
+        if ((hidden.has(key) || locked.has(key)) && current[key] !== saved[key]) {
+          current[key] = saved[key];
+          changed = true;
+        }
+      });
+      if (!changed) break;
+    }
+    fields.forEach(({ el, key, controls }) => {
+      el.style.display = hidden.has(key) ? "none" : "";
+      controls.forEach(({ control, disabled, initial, checked }) => {
+        control.disabled = disabled || hidden.has(key) || locked.has(key);
+        if (locked.has(key)) {
+          if (control.type === "checkbox") control.checked = checked;
+          else control.value = initial;
+        }
+      });
+    });
+    gridEl.querySelectorAll("[data-field-group-bar]").forEach((bar) => {
+      const shown = fields.some(({ el, key }) => el.dataset.fieldGroup === bar.dataset.fieldGroupBar && !hidden.has(key));
+      bar.style.display = shown ? "" : "none";
+    });
+    const section = gridEl.dataset.processRulesSection;
+    const submit = gridEl.closest("form").querySelector('[type="submit"]');
+    if (submit && (hidden.has(section) || locked.has(section))) {
+      if (!submit.disabled) submit.dataset.ruleBlocked = "1";
+      submit.disabled = true;
+    } else if (submit && submit.dataset.ruleBlocked) {
+      delete submit.dataset.ruleBlocked;
+      submit.disabled = false;
+    }
+    relayoutProcessGridV1(gridEl);
+  };
+  gridEl.addEventListener("input", refresh);
+  gridEl.addEventListener("change", refresh);
+  refresh();
+}
+
+function setupProcessLayoutGridsV2() {
   document.querySelectorAll("[data-process-layout-grid]").forEach((gridEl) => {
     applyProcessFieldGroupsV1(gridEl);
+    if (gridEl.dataset.processRulesMenu) bindProcessGridRulesV1(gridEl);
     relayoutProcessGridV1(gridEl);
     if (typeof ResizeObserver === "function") {
       const observer = new ResizeObserver(() => relayoutProcessGridV1(gridEl));
@@ -479,7 +548,7 @@ function setupProcessLayoutGridsV1() {
   });
 }
 
-document.addEventListener("DOMContentLoaded", setupProcessLayoutGridsV1);
+document.addEventListener("DOMContentLoaded", setupProcessLayoutGridsV2);
 
 function applyProcessSubsequentVisibilityToFormV1(rootEl, hiddenTargets) {
   if (!rootEl) {
