@@ -22,6 +22,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from appgenesis.models import User
+from appgenesis.models.entity_scoped import EntityDepartmentMembership, EntityMember
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.services.auto_scale.loader import AUTO_SCALE_KEY, _date
 from appgenesis.services.equipa_view import load_led_memberships
@@ -30,6 +32,8 @@ from appgenesis.services.process_records_service import STATE_ACTIVE, update_pro
 
 # Nos valores da ausência, fora do formulário: ficou à espera do líder e a pessoa ainda não viu a confirmação.
 WAITING_KEY = "scale_absence__waiting"
+# Líder confirmou a ausência sem lugares na escala: a pessoa vê "Ausência confirmada" e pode tirar o aviso.
+LEADER_OK_KEY = "scale_absence__leader_ok"
 WAITING, CONFIRMED = "Aguarda o líder", "Confirmada"
 WAITING_REASON = "Aguarda o líder porque o colaborador já está escalado em:"
 LEADER_TITLE, WAITING_TITLE, CONFIRMED_TITLE = "Ausências por confirmar", "Ausência em aberto", "Ausência confirmada"
@@ -72,6 +76,7 @@ class _Absence:
     start: date
     end: date
     places: tuple[_Place, ...]
+    author: int = 0
 
     @property
     def period(self) -> str:
@@ -162,7 +167,7 @@ def _absences(
         places = _places(link, scales, viewers[author], period)
         # O nome sai do registo da Escala: é o que lá se vai trocar.
         name = _text(places[0].values.get(link.keys["person"])) if places else ""
-        result.append(_Absence(key, values, name, *period, places))
+        result.append(_Absence(key, values, name, *period, places, author))
     return result
 
 
@@ -178,6 +183,7 @@ def track_absence(
     user_id: de quem é a ausência (quem a criou), que pode não ser quem está a gravar.
     """
     values.pop(WAITING_KEY, None)
+    values.pop(LEADER_OK_KEY, None)
     for link in _links(menu_settings, entity_id) if user_id is not None else []:
         period = _period(link, values) if link.menu == menu_key else None
         if period is None:
@@ -209,7 +215,9 @@ def mark_absences(
         for absence in _absences(session, entity_id, link, authors={row["created_by_user_id"] for row in rows.values()}):
             row = rows.get(absence.record_id)
             if row is not None:
-                label, tone = (WAITING, "amarelo") if absence.places else (CONFIRMED, "verde")
+                open_ = bool(absence.places) or bool(
+                    absence.values.get(WAITING_KEY) and not absence.values.get(LEADER_OK_KEY))
+                label, tone = (WAITING, "amarelo") if open_ else (CONFIRMED, "verde")
                 row["badge"] = {"field": link.end, "label": label, "tone": tone}
                 if absence.places:
                     where = (filter(None, [f"{p.date:%d/%m}", p.department, p.role]) for p in absence.places)
@@ -230,6 +238,9 @@ def own_absence_blocks(
                 days = ", ".join(dict.fromkeys(f"{place.date:%d/%m}" for place in absence.places))
                 still.append({"record_id": absence.record_id, "section_key": "",
                               "cells": [absence.period, f"escala em {days}", "-"]})
+            elif absence.values.get(WAITING_KEY) and not absence.values.get(LEADER_OK_KEY):
+                still.append({"record_id": absence.record_id, "section_key": "",
+                              "cells": [absence.period, "aguarda o líder", "-"]})
             elif absence.values.get(WAITING_KEY):
                 done.append({"record_id": absence.record_id, "section_key": "", "cells": [absence.period, "-"]})
         base = {"menu_key": link.menu, "own": False, "columns": [], "href": _HOME, "icon_key": link.icon_key}
@@ -249,8 +260,8 @@ def dismiss_confirmed(
         if link.menu != menu_key or not record_id:
             continue
         for absence in _absences(session, entity_id, link, authors=[user_id], record_id=record_id):
-            if not absence.places and absence.values.get(WAITING_KEY):
-                values = {key: value for key, value in absence.values.items() if key != WAITING_KEY}
+            if not absence.places and absence.values.get(LEADER_OK_KEY):
+                values = {key: value for key, value in absence.values.items() if key not in (WAITING_KEY, LEADER_OK_KEY)}
                 update_process_record(
                     session, entity_id=entity_id, menu_key=menu_key, record_id=record_id, values=values
                 )
@@ -264,6 +275,24 @@ def dismiss_confirmed(
 def _led(session: Session, entity_id: int, user_id: Optional[int]) -> dict[str, int]:
     _, departments, _ = load_led_memberships(session, entity_id=entity_id, user_id=user_id)
     return {_text(name).casefold(): key for key, name in departments.items()}
+
+
+def _author_in(session: Session, entity_id: int, author: int, led: set[int]) -> bool:
+    """Quem pediu a ausência está num departamento que o líder lidera."""
+    if not led or not author:
+        return False
+    return session.scalar(
+        select(EntityDepartmentMembership.id)
+        .join(EntityMember, (EntityMember.entity_id == EntityDepartmentMembership.entity_id)
+              & (EntityMember.id == EntityDepartmentMembership.entity_member_id))
+        .join(User, User.member_id == EntityMember.legacy_member_id)
+        .where(
+            User.id == int(author), EntityDepartmentMembership.entity_id == int(entity_id),
+            EntityDepartmentMembership.department_id.in_(led),
+            EntityDepartmentMembership.is_active.is_(True), EntityMember.deleted_at.is_(None),
+        )
+        .limit(1)
+    ) is not None
 
 
 def list_leader_absences(
@@ -281,6 +310,14 @@ def list_leader_absences(
         }
         for absence in _absences(session, entity_id, link):
             places = []
+            if not absence.places and absence.values.get(WAITING_KEY) and not absence.values.get(LEADER_OK_KEY) \
+                    and _author_in(session, entity_id, absence.author, set(led.values())):
+                places.append({
+                    "record_id": absence.record_id, "name": absence.name, "period": absence.period, "role": "",
+                    "validate_date": "", "detail": absence.period, "menu_key": link.scale_menu,
+                    "section_key": "", "can_open": False, "row_icon": False,
+                    "confirm": True, "absence_menu": link.menu,
+                })
             for place in absence.places:
                 if place.department.casefold() not in led:
                     continue
@@ -301,6 +338,25 @@ def list_leader_absences(
     return result
 
 
+def leader_confirm_absence(
+    session: Session, *, entity_id: int, user_id: int, menu_key: str, record_id: str, menu_settings: Any,
+) -> None:
+    """Líder confirma a ausência sem lugares na escala de quem a pediu. Raises ValueError."""
+    led = set(_led(session, entity_id, user_id).values())
+    for link in _links(menu_settings, entity_id):
+        if link.menu != menu_key or not record_id:
+            continue
+        for absence in _absences(session, entity_id, link, record_id=record_id):
+            if (not absence.places and absence.values.get(WAITING_KEY) and not absence.values.get(LEADER_OK_KEY)
+                    and _author_in(session, entity_id, absence.author, led)):
+                update_process_record(
+                    session, entity_id=entity_id, menu_key=menu_key, record_id=record_id,
+                    values={**absence.values, LEADER_OK_KEY: "1"},
+                )
+                return
+    raise ValueError("Esta ausência já não está disponível.")
+
+
 def leader_absence_blocks(absences: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """As mesmas ausências para o sino. Na Home têm cartão próprio."""
     if not absences:
@@ -313,6 +369,6 @@ def leader_absence_blocks(absences: list[dict[str, Any]]) -> list[dict[str, Any]
 
 
 __all__ = [
-    "WAITING_KEY", "dismiss_confirmed", "leader_absence_blocks", "list_leader_absences", "mark_absences",
+    "WAITING_KEY", "LEADER_OK_KEY", "dismiss_confirmed", "leader_confirm_absence", "leader_absence_blocks", "list_leader_absences", "mark_absences",
     "own_absence_blocks", "track_absence",
 ]

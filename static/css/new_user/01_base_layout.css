@@ -1845,3 +1845,8 @@ label {
 .process-simulate-chip-v1 { background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; white-space: normal; text-align: left; }
 .process-simulate-chip-v1:hover, .process-simulate-chip-v1:focus-visible { background: #f1f5f9; }
 .process-simulate-btn-v1:hover, .process-simulate-btn-v1:focus-visible, .process-simulate-btn-v1:active { background: #f1f5f9; color: #334155; border-color: #94a3b8; outline: none; }
+
+.home-row-confirm-v1 {
+  display: inline-block;
+  margin: 0 0 0 0.5rem;
+}

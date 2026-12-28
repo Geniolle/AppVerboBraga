@@ -76,6 +76,14 @@ def _badge(db):
     return _row(db).get("badge", {}).get("label")
 
 
+def _leader_ok(db):
+    """O líder confirma a ausência que ficou sem lugar na escala."""
+    return apply_scale_absence_v1(
+        db, entity_id=1, user_id=100 + LIA, menu_key=ABSENCES, action="leader_confirm",
+        record_id=_absence(db).record_id, menu_settings=MENUS,
+    )
+
+
 def _seen(db, person):
     return apply_scale_absence_v1(
         db, entity_id=1, user_id=100 + person, menu_key=ABSENCES, action="seen", record_id=_absence(db).record_id,
@@ -148,16 +156,20 @@ def test_aviso_de_confirmada_sai_com_ok_so_de_quem_pediu(db):
     _post(db, ANA, 5, 9)
     assert "profile_error" in _seen(db, ANA)
     _change(db, record_id, quem=NAMES[EVA])
+    assert "profile_error" in _seen(db, ANA)  # sem lugar: aguarda o líder
+    _leader_ok(db)
     assert "profile_error" in _seen(db, BRUNO)
     assert _seen(db, ANA) == {} and _own(db, ANA) == ([], [], set())
     assert json.loads(_absence(db).values_json)["motivo"] == "Férias" and _badge(db) == "Confirmada"
 
 
 @pytest.mark.parametrize("change", [{"quem": NAMES[EVA]}, {"dia": _day(30)}])
-def test_alterar_no_menu_escala_tambem_confirma(db, change):
+def test_alterar_no_menu_escala_so_confirma_com_o_lider(db, change):
     record_id = _add(db, ANA, 7)
     _post(db, ANA, 5, 9)
     _change(db, record_id, **change)
+    assert _own(db, ANA)[0] == [] and len(_leader(db)) == 1
+    _leader_ok(db)
     confirmed, waiting, covered = _own(db, ANA)
     assert confirmed[0]["title"] == "Ausência confirmada" and not waiting and not covered
     assert _badge(db) == "Confirmada" and _leader(db) == []
@@ -169,6 +181,7 @@ def test_varias_escalas_so_confirma_quando_todas_estiverem_resolvidas(db):
     _change(db, first, quem=NAMES[BRUNO])
     assert _own(db, ANA)[0] == [] and _own(db, ANA)[2] == {second}
     _change(db, second, quem=NAMES[BRUNO])
+    _leader_ok(db)
     assert _badge(db) == "Confirmada"
 
 
@@ -209,6 +222,9 @@ def test_home_de_quem_se_ausenta_mostra_em_aberto_e_depois_confirmada(db):
     html = base._render("partials/home_summary_card_v1.html", pending_blocks=_own(db, ANA)[1])
     assert "<h2>Ausência em aberto</h2>" in html and "Aguarda o líder" in html and "<form" not in html
     _change(db, record_id, quem=NAMES[BRUNO])
+    html = base._render("partials/home_summary_card_v1.html", pending_blocks=_own(db, ANA)[1])
+    assert "Aguarda o líder" in html and ">OK</button>" not in html
+    _leader_ok(db)
     html = base._render("partials/home_summary_card_v1.html", pending_blocks=_own(db, ANA)[0])
     assert "<h2>Ausência confirmada</h2>" in html and 'value="seen"' in html and ">OK</button>" in html
 
@@ -229,6 +245,8 @@ def test_registo_aberto_diz_porque_aguarda_o_lider(db):
     _change(db, first, quem=NAMES[BRUNO])
     assert _row(db)["notice"] == f"{absences.WAITING_REASON} {days[1]}."
     _change(db, second, quem=NAMES[BRUNO])
+    assert "notice" not in _row(db)
+    _leader_ok(db)
     assert _badge(db) == "Confirmada" and "notice" not in _row(db)
 
 
@@ -299,3 +317,36 @@ def test_troca_pedida_por_quem_esta_ausente_aparece_nas_solicitacoes_do_home(db)
     assert [row["record_id"] for row in trocas["rows"]] == [record_id]
     html = base._render("partials/home_leader_blocks_v1.html", leader_home=home)
     assert "<strong>Solicitações de troca</strong>" in html
+
+
+# ###################################################################################
+# (4) SEM LUGAR NA ESCALA: AGUARDA O LÍDER ATÉ CONFIRMAR
+# ###################################################################################
+def test_sem_lugar_na_escala_aguarda_o_lider_ate_confirmar(db):
+    escala = _add(db, ANA, 7)
+    _post(db, ANA, 5, 9)
+    _change(db, escala, quem="Outra Pessoa")  # a troca tirou a Ana da escala: a ausência fica sem lugares
+    confirmed, waiting, _ = _own(db, ANA)
+    assert confirmed == [] and any("aguarda o líder" in str(block["rows"]) for block in waiting)
+    rows = _leader(db)
+    assert len(rows) == 1 and rows[0]["places"][0]["confirm"] is True
+    result = apply_scale_absence_v1(
+        db, entity_id=1, user_id=100 + LIA, menu_key=ABSENCES, action="leader_confirm",
+        record_id=_absence(db).record_id, menu_settings=MENUS,
+    )
+    assert result == {}
+    assert _leader(db) == []
+    confirmed, waiting, _ = _own(db, ANA)
+    assert waiting == [] and len(confirmed) == 1
+
+
+def test_sem_lugar_so_o_lider_do_departamento_confirma(db):
+    escala = _add(db, ANA, 7)
+    _post(db, ANA, 5, 9)
+    _change(db, escala, quem="Outra Pessoa")
+    result = apply_scale_absence_v1(
+        db, entity_id=1, user_id=100 + BRUNO, menu_key=ABSENCES, action="leader_confirm",
+        record_id=_absence(db).record_id, menu_settings=MENUS,
+    )
+    assert "profile_error" in result
+    assert _absence(db).values_json and "scale_absence__leader_ok" not in _absence(db).values_json
