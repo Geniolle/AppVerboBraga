@@ -1470,9 +1470,20 @@ Só configuração em produção, sem código nem deploy.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 7. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
 - **Produção:** PR #1125, 2026-12-28, com backup antes. Simulação de uma folha inventada e da folha real na entidade 1001; nada gravado.
 - **Ajuste depois de simular a folha real (2026-12-28):** a coluna ISBN também traz códigos de barras que não são ISBN. Vão para o Código de barras do livro, em vez de se perderem. Sem migration.
+- **Importação da folha real (2026-12-28):** autorizada pelo dono do projeto, na entidade 1001. Antes: 0 livros e 0 compras; depois: 260 livros (146 ativos, 114 sem preço nos inativos), 11 compras e 295 exemplares. Uma segunda simulação não encontrou nada novo.
 
 ### Mensagens — gravação dos campos adicionais por entidade
 
 - Inventário em leitura na entidade 1001 com 23 campos associados à aba. O formulário e a gravação usam a configuração da entidade e as permissões por campo. Valores adicionais preservam a chave original e coexistem com a configuração cifrada da integração.
 - Validação no contentor isolado do Genesys com 22 testes focados, pyflakes e suíte do CI (2367 passaram, 12 ignorados). Testes de navegador no CI do PR. Nenhuma escrita de dados em produção. O monitor e a tentativa de teste mantêm-se separados.
 - O Adam não tem um fluxo de envio nesta área. Permanecem para as próximas etapas o editor de finalidades, a apresentação completa das regras, a origem dos dados e o processamento dinâmico.
+
+## 2026-12-28 — Livraria, etapa 5: ponto de venda e caixa
+
+- **Ponto de venda** tátil em página própria: abrir caixa, vender por toque, pesquisa ou leitor, receber em dinheiro (com troco), cartão ou MB WAY, reforçar, retirar para a Tesouraria e fechar com contagem.
+- **Menu Caixa:** histórico das caixas e formas de pagamento (criar, mudar o nome e a ordem, inativar).
+- **Segurança da venda:** uma só transação com os livros bloqueados; repetir o pedido devolve a mesma venda; sem resposta do servidor, o ecrã só deixa repetir o mesmo pedido.
+- **Fora desta etapa:** desconto, crédito, espera, anulação, dois pagamentos e comprovativo (etapa 6). Até lá, só para testes.
+- **Migration:** nenhuma; as tabelas vieram na etapa 1.
+- **Testes:** `tests/test_livraria_pos_v1.py` e `tests/test_livraria_pos_js_v1.py`. Em Postgres 16: último livro em oito vendas simultâneas, o mesmo pedido oito vezes, abertura e fecho em corrida com vendas, sempre com o stock igual à soma. Fluxo completo num browser, com a resposta do servidor cortada a meio, em 1920, 1366, 1024, 800 e 390 px.
+- **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).

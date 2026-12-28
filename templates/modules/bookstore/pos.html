@@ -1,0 +1,29 @@
+{# Ponto de venda: pagina propria, sem o painel. O ecra e desenhado por static/js/modules/bookstore/pos_v1.js. #}
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block head_extra %}
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/static/css/modules/bookstore/pos.css?v={{ asset_version }}">
+{% endblock %}
+{% block body_class %}pos{% endblock %}
+{% block body %}
+  <header class="pos-top">
+    <h1>{{ title }}</h1>
+    <div class="pos-search" data-pos-search-box></div>
+    <span class="pos-space"></span>
+    <button type="button" class="pos-pill" data-action="cash" data-pos-cash data-value="" aria-label="Caixa aberta" hidden><i class="pos-dot"></i><span>Caixa aberta</span></button>
+    <span class="pos-pill pos-seller">{{ pos.seller }}</span>
+    <a class="pos-pill" href="/users/new" aria-label="Sair do ponto de venda" title="Sair do ponto de venda">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </a>
+  </header>
+  <main id="pos-screen" class="pos-screen"></main>
+  <div id="pos-layer"></div>
+  <p id="pos-notice" class="pos-notice" role="status" aria-live="assertive" hidden></p>
+  <noscript><p class="pos-notice">O ponto de venda precisa de JavaScript.</p></noscript>
+{% endblock %}
+{% block scripts %}
+  <script id="pos-data" type="application/json">{{ pos|tojson }}</script>
+  <script src="/static/js/modules/bookstore/pos_rules_v1.js?v={{ asset_version }}"></script>
+  <script src="/static/js/modules/bookstore/pos_v1.js?v={{ asset_version }}"></script>
+{% endblock %}
