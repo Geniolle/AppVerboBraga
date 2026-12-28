@@ -133,10 +133,12 @@ def test_um_culto_fecha_com_diferenca_zero(seller, factory):
     _done(_call(seller, "abrir", {"amount": 5000}))
     sale = _done(_sell(seller, (1, 2, 789), (2, 1, 2000), tendered=5000))["sale"]
     assert (sale["number"], sale["total"], sale["books"], sale["discount"]) == (1, 3578, 3, 0)
-    assert sale["payments"] == [{"name": CASH, "amount": 3578, "drawer": True, "tendered": 5000, "change": 1422}]
+    assert sale["payments"] == [
+        {"name": CASH, "amount": 3578, "drawer": True, "tendered": 5000, "change": 1422, "credit": False, "at": ""}]
     card = _done(_sell(seller, (1, 1, 789), method=CARD))["sale"]
     assert (card["number"], card["total"]) == (2, 789)
-    assert card["payments"] == [{"name": CARD, "amount": 789, "drawer": False, "tendered": None, "change": 0}]
+    assert card["payments"] == [
+        {"name": CARD, "amount": 789, "drawer": False, "tendered": None, "change": 0, "credit": False, "at": ""}]
     _done(_sell(seller, (2, 1, 2000), method=MBWAY))
     _done(_call(seller, "movimento", {"kind": "reinforcement", "amount": 1000, "notes": "Trocos"}))
     _done(_call(seller, "movimento", {"kind": "handover", "amount": 3000, "notes": "Entregue ao tesoureiro"}))

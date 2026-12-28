@@ -2,7 +2,8 @@
 
 Uma venda e uma so transacao: livros bloqueados, stock e preco confirmados, venda, pagamentos e movimentos.
 Anular e outra: os livros voltam ao stock e o dinheiro sai da caixa aberta nesse momento.
-Nenhuma funcao faz commit.
+Uma venda a credito guarda o que ficou por pagar numa linha de pagamento a credito. O que se recebe depois entra em
+credit.py. Nenhuma funcao faz commit.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from appgenesis.models import (
 )
 from appgenesis.modules.bookstore.cash import MAX_AMOUNT, cash_totals, is_stale, lock_open_cash
 from appgenesis.modules.bookstore.catalog import CatalogError, lock_entity
+from appgenesis.modules.bookstore.customers import CustomerInput, check_customer, customer_fields, customer_names
 from appgenesis.modules.bookstore.settings import allows_sale_without_stock, discount_limit
 from appgenesis.modules.bookstore.stock import Actor, add_movement, lock_products, parse_reason
 
@@ -52,11 +54,33 @@ class PaymentInput:
 
 @dataclass
 class SaleDetail:
-    """Uma venda com os livros e os pagamentos."""
+    """Uma venda com os livros e os pagamentos, pela ordem em que foram feitos."""
 
     sale: BookstoreSale
     lines: list[BookstoreSaleLine] = field(default_factory=list)
     payments: list[BookstoreSalePayment] = field(default_factory=list)
+    customer_name: str = ""
+
+    @property
+    def original(self) -> list[BookstoreSalePayment]:
+        """Os pagamentos feitos na venda. O credito e sempre o ultimo: os que vem depois sao dividas recebidas."""
+        for position, row in enumerate(self.payments, start=1):
+            if row.is_credit:
+                return self.payments[:position]
+        return self.payments
+
+    @property
+    def later(self) -> list[BookstoreSalePayment]:
+        return self.payments[len(self.original):]
+
+    @property
+    def paid(self) -> Decimal:
+        return sum((row.amount for row in self.payments if not row.is_credit), ZERO)
+
+    @property
+    def due(self) -> Decimal:
+        """O que falta pagar. Uma venda anulada nao deve nada."""
+        return ZERO if self.sale.status == "voided" else self.sale.total - self.paid
 
     @property
     def drawer(self) -> Decimal:
@@ -83,8 +107,9 @@ def sold_quantities(session: Session, entity_id: int) -> dict[int, int]:
     )}
 
 
-def _details(session: Session, sales: Sequence[BookstoreSale]) -> list[SaleDetail]:
-    details = {sale.id: SaleDetail(sale) for sale in sales}
+def sale_details(session: Session, sales: Sequence[BookstoreSale]) -> list[SaleDetail]:
+    names = customer_names(session, sales)
+    details = {sale.id: SaleDetail(sale, customer_name=names.get(sale.id, "")) for sale in sales}
     for line in session.scalars(
         select(BookstoreSaleLine).where(BookstoreSaleLine.sale_id.in_(details)).order_by(BookstoreSaleLine.line_number)
     ):
@@ -97,12 +122,23 @@ def _details(session: Session, sales: Sequence[BookstoreSale]) -> list[SaleDetai
 
 
 def sale_detail(session: Session, sale: BookstoreSale) -> SaleDetail:
-    return _details(session, [sale])[0]
+    return sale_details(session, [sale])[0]
+
+
+def get_sale(session: Session, entity_id: int, number: int) -> BookstoreSale:
+    """Com a entidade ja bloqueada: le o que ficou gravado, e nao uma copia anterior."""
+    sale = session.scalar(
+        select(BookstoreSale).where(BookstoreSale.entity_id == entity_id, BookstoreSale.number == number)
+        .execution_options(populate_existing=True)
+    )
+    if sale is None:
+        raise CatalogError("Esta venda não existe.")
+    return sale
 
 
 def list_sales(session: Session, cash: BookstoreCashSession) -> list[SaleDetail]:
     """As vendas de uma caixa, a mais recente primeiro."""
-    return _details(session, session.scalars(
+    return sale_details(session, session.scalars(
         select(BookstoreSale)
         .where(BookstoreSale.entity_id == cash.entity_id, BookstoreSale.cash_session_id == cash.id)
         .order_by(BookstoreSale.number.desc())
@@ -114,14 +150,15 @@ def find_sales(session: Session, entity_id: int, number: int | None = None) -> l
     query = select(BookstoreSale).where(BookstoreSale.entity_id == entity_id)
     if number is not None:
         query = query.where(BookstoreSale.number == number)
-    return _details(session, session.scalars(query.order_by(BookstoreSale.number.desc()).limit(RECENT_SALES)).all())
+    return sale_details(session, session.scalars(query.order_by(BookstoreSale.number.desc()).limit(RECENT_SALES)).all())
 
 
 # ###################################################################################
 # (2) VENDER
 # ###################################################################################
 def _same_request(
-    session: Session, sale: BookstoreSale, lines: Sequence[SaleLineInput], payments: Sequence[PaymentInput]
+    session: Session, sale: BookstoreSale, lines: Sequence[SaleLineInput], payments: Sequence[PaymentInput],
+    customer: CustomerInput | None,
 ) -> bool:
     """O mesmo identificador com outro conteudo nao e uma repeticao: responder com sucesso perdia livros."""
     detail = sale_detail(session, sale)
@@ -133,17 +170,17 @@ def _same_request(
         {numbers[row.product_id]: (row.quantity, row.unit_price, row.discount_amount) for row in detail.lines}
         == {row.product_number: (row.quantity, row.price, discount_amount(row.price, row.quantity, row.percent))
             for row in lines}
-        and {row.payment_method_id: (row.amount, row.tendered_amount) for row in detail.payments}
+        and {row.payment_method_id: (row.amount, row.tendered_amount) for row in detail.original}
         == {row.method_id: (row.amount, row.tendered) for row in payments}
+        and (sale.customer_member_id, sale.customer_name, sale.customer_phone) == customer_fields(customer)
     )
 
 
-def _check_payments(
+def check_payments(
     session: Session, entity_id: int, payments: Sequence[PaymentInput], total: Decimal
 ) -> list[tuple[PaymentInput, BookstorePaymentMethod]]:
     methods = {row.id: row for row in session.scalars(select(BookstorePaymentMethod).where(
         BookstorePaymentMethod.entity_id == entity_id, BookstorePaymentMethod.is_active.is_(True),
-        BookstorePaymentMethod.is_credit.is_(False),
     ))}
     if any(payment.method_id not in methods for payment in payments):
         raise CatalogError("Escolha outra forma de pagamento.")
@@ -157,16 +194,33 @@ def _check_payments(
                 raise CatalogError(f"{methods[payment.method_id].name} não dá troco.")
         elif payment.tendered is None or not payment.amount <= payment.tendered <= MAX_AMOUNT:
             raise CatalogError("O valor recebido não chega para pagar a venda.")
-    return [(payment, methods[payment.method_id]) for payment in payments]
+    # O credito fica sempre no fim, e a ordem que separa estes pagamentos dos que se recebem depois.
+    return sorted(
+        ((payment, methods[payment.method_id]) for payment in payments), key=lambda row: row[1].is_credit)
+
+
+def add_payment(
+    session: Session, sale: BookstoreSale, cash: BookstoreCashSession, payment: PaymentInput,
+    method: BookstorePaymentMethod, actor: Actor,
+) -> None:
+    session.add(BookstoreSalePayment(
+        entity_id=sale.entity_id, sale_id=sale.id, cash_session_id=cash.id, payment_method_id=method.id,
+        method_name=method.name, is_credit=method.is_credit, goes_to_drawer=method.goes_to_drawer,
+        amount=payment.amount, tendered_amount=payment.tendered,
+        change_amount=ZERO if payment.tendered is None else payment.tendered - payment.amount,
+        received_by_user_id=actor.user_id, received_by_name=actor.name,
+    ))
+    session.flush()
 
 
 def register_sale(
     session: Session, entity_id: int, request_id: str, lines: Sequence[SaleLineInput],
     payments: Sequence[PaymentInput], actor: Actor, any_discount: bool = False,
+    customer: CustomerInput | None = None,
 ) -> BookstoreSale:
     """Regista a venda. Repetir o mesmo pedido devolve a que ja existe, sem vender outra vez.
 
-    any_discount: a pessoa pode passar o limite de desconto da entidade.
+    any_discount: a pessoa pode passar o limite de desconto da entidade. customer: so numa venda a credito.
     """
     lock_entity(session, entity_id)
     existing = session.scalar(select(BookstoreSale).where(
@@ -174,7 +228,7 @@ def register_sale(
     ))
     # Antes de qualquer outra regra: uma repeticao nao falha porque o preco ou o limite mudou entretanto.
     if existing is not None:
-        if not _same_request(session, existing, lines, payments):
+        if not _same_request(session, existing, lines, payments, customer):
             raise CatalogError(f"Este pagamento já ficou registado na venda {existing.number}, com outros valores.")
         if existing.status == "voided":
             raise CatalogError(f"Esta venda já tinha ficado registada, com o número {existing.number}, e foi anulada.")
@@ -209,12 +263,17 @@ def register_sale(
         raise CatalogError("O total não pode ser zero. Um livro oferecido regista-se em Compras e stock, Movimentos.")
     if subtotal > MAX_AMOUNT:
         raise CatalogError("O valor da venda é demasiado alto. Divida-a em duas.")
-    paid = _check_payments(session, entity_id, payments, total)
+    paid = check_payments(session, entity_id, payments, total)
+    if any(method.is_credit for _, method in paid):
+        check_customer(session, entity_id, customer)
+    elif customer is not None:
+        raise CatalogError("Só uma venda a crédito leva o nome do cliente.")
+    member_id, customer_name, customer_phone = customer_fields(customer)
     last = session.scalar(select(func.max(BookstoreSale.number)).where(BookstoreSale.entity_id == entity_id))
     sale = BookstoreSale(
         entity_id=entity_id, number=(last or 0) + 1, client_request_id=request_id, cash_session_id=cash.id,
         seller_user_id=actor.user_id, seller_name=actor.name, subtotal=subtotal, discount_total=subtotal - total,
-        total=total,
+        total=total, customer_member_id=member_id, customer_name=customer_name, customer_phone=customer_phone,
     )
     session.add(sale)
     session.flush()
@@ -229,14 +288,7 @@ def register_sale(
         session.flush()
         add_movement(session, product, "sale", -line.quantity, actor, sale_line_id=row.id)
     for payment, method in paid:
-        session.add(BookstoreSalePayment(
-            entity_id=entity_id, sale_id=sale.id, cash_session_id=cash.id, payment_method_id=method.id,
-            method_name=method.name, is_credit=False, goes_to_drawer=method.goes_to_drawer, amount=payment.amount,
-            tendered_amount=payment.tendered,
-            change_amount=ZERO if payment.tendered is None else payment.tendered - payment.amount,
-            received_by_user_id=actor.user_id, received_by_name=actor.name,
-        ))
-        session.flush()
+        add_payment(session, sale, cash, payment, method, actor)
     return sale
 
 
@@ -246,7 +298,7 @@ def register_sale(
 def void_sale(
     session: Session, entity_id: int, number: int, reason: str, returned: bool, actor: Actor
 ) -> BookstoreSale:
-    """Devolve os livros ao stock e o dinheiro a pessoa, pela forma como pagou.
+    """Devolve os livros ao stock e o dinheiro a pessoa, pela forma como pagou. O que ficou a credito deixa de se dever.
 
     returned: a pessoa confirmou que ja devolveu o cartao ou o MB WAY, que nao passam pela gaveta.
     """
@@ -254,16 +306,11 @@ def void_sale(
     cash = lock_open_cash(session, entity_id)
     if is_stale(cash):
         raise CatalogError("A caixa ficou aberta de outro dia. Feche-a antes de anular.")
-    sale = session.scalar(
-        select(BookstoreSale).where(BookstoreSale.entity_id == entity_id, BookstoreSale.number == number)
-        .execution_options(populate_existing=True)
-    )
-    if sale is None:
-        raise CatalogError("Esta venda não existe.")
+    sale = get_sale(session, entity_id, number)
     if sale.status == "voided":
         raise CatalogError(f"A venda {number} já foi anulada por {sale.voided_by_name}.")
     detail = sale_detail(session, sale)
-    if not returned and any(not row.goes_to_drawer for row in detail.payments):
+    if not returned and any(not row.goes_to_drawer and not row.is_credit for row in detail.payments):
         raise CatalogError("Devolva primeiro o que não foi pago em dinheiro e confirme.")
     if detail.drawer > cash_totals(session, entity_id, [cash])[cash.id].expected:
         raise CatalogError("Não há dinheiro na gaveta para devolver. Reforce a caixa primeiro.")
@@ -289,6 +336,6 @@ def void_sale(
 
 
 __all__ = [
-    "PaymentInput", "SaleDetail", "SaleLineInput", "discount_amount", "find_sales", "list_sales", "register_sale",
-    "sale_detail", "sold_quantities", "void_sale",
+    "PaymentInput", "SaleDetail", "SaleLineInput", "add_payment", "check_payments", "discount_amount", "find_sales",
+    "get_sale", "list_sales", "register_sale", "sale_detail", "sale_details", "sold_quantities", "void_sale",
 ]

@@ -70,6 +70,7 @@ def _cash_detail(session: Session, cash: BookstoreCashSession, totals: service.C
         "summary": [
             ("Fundo de abertura", money(totals.opening)),
             ("Vendas em dinheiro", money(totals.drawer_sales)),
+            *([("Dívidas recebidas em dinheiro", money(totals.drawer_debts))] if totals.drawer_debts else []),
             ("Reforços", money(totals.movements.get("reinforcement", 0))),
             ("Retirado para a Tesouraria", _signed(-totals.movements.get("handover", 0))),
             ("Devoluções", _signed(-totals.movements.get("refund", 0))),
@@ -77,6 +78,9 @@ def _cash_detail(session: Session, cash: BookstoreCashSession, totals: service.C
             ("Contado", "-" if cash.counted_amount is None else money(cash.counted_amount)),
         ],
         "others": [
+            *([("Vendido a crédito", money(totals.credit))] if totals.credit else []),
+            *([("Crédito de vendas anuladas", _signed(-totals.credit_cancelled))] if totals.credit_cancelled else []),
+            *([("Dívidas recebidas", money(totals.debts_total))] if totals.debts else []),
             *((name, money(amount)) for name, amount, in_drawer in totals.methods if not in_drawer),
             *((f"Devolvido em {name}", _signed(-amount)) for name, amount, in_drawer in totals.refunds if not in_drawer),
         ],
@@ -93,11 +97,19 @@ def _cash_detail(session: Session, cash: BookstoreCashSession, totals: service.C
             }
             for row in service.list_cash_movements(session, cash)
         ],
+        "debt_rows": [
+            {
+                "at": format_created_at_v1(row.paid_at), "number": number, "method": row.method_name,
+                "amount": money(row.amount), "by": row.received_by_name,
+            }
+            for row, number in service.list_received_debts(session, cash)
+        ],
         "sale_rows": [
             {
                 "number": row.sale.number, "at": format_created_at_v1(row.sale.sold_at),
                 "titles": ", ".join(f"{line.quantity} × {line.title}" for line in row.lines),
-                "method": ", ".join(payment.method_name for payment in row.payments),
+                "method": ", ".join(payment.method_name for payment in row.original),
+                "customer": row.customer_name, "due": money(row.due) if row.due else "",
                 "discount": money(row.sale.discount_total) if row.sale.discount_total else "",
                 "total": money(row.sale.total), "by": row.sale.seller_name,
                 "voided": row.sale.status == "voided", "voided_by": row.sale.voided_by_name,
@@ -112,7 +124,7 @@ def _cash_detail(session: Session, cash: BookstoreCashSession, totals: service.C
 def _method_values(row: BookstorePaymentMethod) -> dict[str, str]:
     return {
         "nome": row.name, "ordem": str(row.display_order), "dinheiro": YES if row.goes_to_drawer else "nao",
-        "estado": "ativo" if row.is_active else INACTIVE,
+        "estado": "ativo" if row.is_active else INACTIVE, "credito": YES if row.is_credit else "",
     }
 
 
@@ -141,14 +153,18 @@ def _methods_context(
         "active_rows": [row for row in rows if row.is_active],
         "inactive_rows": [row for row in rows if not row.is_active],
         "create_values": typed if editing is None else None,
-        "edit_values": typed or (_method_values(chosen) if chosen else {}),
+        "edit_values": {**(_method_values(chosen) if chosen else {}), **(typed or {})},
         "found": editing is None or chosen is not None,
     }
 
 
 def _settings_context(session: Session, access: MenuAccess, typed: dict[str, str] | None) -> dict[str, Any]:
     limit = f"{settings.discount_limit(session, access.entity_id).normalize():f}".replace(".", ",")
-    return {"values": typed or {"limite": limit}, "found": True}
+    header, footer = settings.receipt_texts(session, access.entity_id)
+    return {
+        "values": typed or {"limite": limit, "cabecalho": header, "rodape": footer}, "found": True,
+        "receipt_limit": settings.MAX_RECEIPT_TEXT,
+    }
 
 
 def _page(
@@ -243,7 +259,9 @@ def cash_save(
 # (4) DEFINICOES
 # ###################################################################################
 @router.post(f"{ROUTE}/definicoes", response_class=HTMLResponse, name=f"{MENU_KEY}_definicoes")
-def cash_settings_save(request: Request, limite: str = Form("")) -> Response:
+def cash_settings_save(
+    request: Request, limite: str = Form(""), cabecalho: str = Form(""), rodape: str = Form(""),
+) -> Response:
     with SessionLocal() as session:
         access = open_menu(request, session, MENU_KEY)
         if isinstance(access, Response):
@@ -251,11 +269,12 @@ def cash_settings_save(request: Request, limite: str = Form("")) -> Response:
         if ACTION_EDITAR not in access.actions:
             return refuse(request, "Não tem permissão para esta ação.")
         try:
-            settings.save_discount_limit(session, access.entity_id, limite)
+            settings.save_settings(session, access.entity_id, limite, cabecalho, rodape)
             session.commit()
         except CatalogError as error:
             session.rollback()
-            return _page(request, session, access, SETTINGS_TAB, typed={"limite": limite}, error=str(error))
+            typed = {"limite": limite, "cabecalho": cabecalho, "rodape": rodape}
+            return _page(request, session, access, SETTINGS_TAB, typed=typed, error=str(error))
         return _back(SETTINGS_TAB, success="Definições guardadas.")
 
 

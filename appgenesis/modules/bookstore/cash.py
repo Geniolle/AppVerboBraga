@@ -11,8 +11,8 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import case, func, select
+from sqlalchemy.orm import Session, aliased
 
 from appgenesis.models import (
     BookstoreCashMovement, BookstoreCashSession, BookstoreSale, BookstoreSaleLine, BookstoreSalePayment,
@@ -38,8 +38,10 @@ class CashTotals:
     """
 
     opening: Decimal
-    # (nome, valor, se entra na gaveta)
+    # (nome, valor, se entra na gaveta). Tudo o que se recebeu aqui, com as dividas.
     methods: list[tuple[str, Decimal, bool]] = field(default_factory=list)
+    # A parte de methods que paga vendas a credito ja feitas.
+    debts: list[tuple[str, Decimal, bool]] = field(default_factory=list)
     # O mesmo, das vendas anuladas nesta caixa.
     refunds: list[tuple[str, Decimal, bool]] = field(default_factory=list)
     movements: dict[str, Decimal] = field(default_factory=dict)
@@ -48,16 +50,28 @@ class CashTotals:
     # Ja sem as anulacoes feitas nesta caixa. Fica negativo se so se anularam vendas de outro dia.
     sales_total: Decimal = ZERO
     books: int = 0
+    # O que ficou por pagar nas vendas daqui, e o que se deixou de dever por se anularem aqui.
+    credit: Decimal = ZERO
+    credit_cancelled: Decimal = ZERO
+
+    @property
+    def drawer_debts(self) -> Decimal:
+        return sum((amount for _, amount, in_drawer in self.debts if in_drawer), ZERO)
 
     @property
     def drawer_sales(self) -> Decimal:
-        return sum((amount for _, amount, in_drawer in self.methods if in_drawer), ZERO)
+        """So as vendas daqui: o dinheiro das dividas aparece a parte."""
+        return sum((amount for _, amount, in_drawer in self.methods if in_drawer), ZERO) - self.drawer_debts
+
+    @property
+    def debts_total(self) -> Decimal:
+        return sum((amount for _, amount, _ in self.debts), ZERO)
 
     @property
     def expected(self) -> Decimal:
         """O dinheiro que tem de estar na gaveta. Cartao e MB WAY nao contam."""
         return (
-            self.opening + self.drawer_sales + self.movements.get("reinforcement", ZERO)
+            self.opening + self.drawer_sales + self.drawer_debts + self.movements.get("reinforcement", ZERO)
             - self.movements.get("refund", ZERO) - self.movements.get("handover", ZERO)
         )
 
@@ -107,6 +121,26 @@ def list_cash_movements(session: Session, cash: BookstoreCashSession) -> list[Bo
     ))
 
 
+def _is_later():
+    """Um pagamento feito depois do credito da mesma venda: uma divida recebida."""
+    credit = aliased(BookstoreSalePayment)
+    first = (
+        select(func.min(credit.id)).where(credit.sale_id == BookstoreSalePayment.sale_id, credit.is_credit.is_(True))
+        .correlate(BookstoreSalePayment).scalar_subquery()
+    )
+    return BookstoreSalePayment.id > first
+
+
+def list_received_debts(session: Session, cash: BookstoreCashSession) -> list[tuple[BookstoreSalePayment, int]]:
+    """As dividas recebidas nesta caixa, com o numero da venda."""
+    payment = BookstoreSalePayment
+    return [(row, number) for row, number in session.execute(
+        select(payment, BookstoreSale.number).join(BookstoreSale, BookstoreSale.id == payment.sale_id)
+        .where(payment.entity_id == cash.entity_id, payment.cash_session_id == cash.id, _is_later())
+        .order_by(payment.id)
+    )]
+
+
 def cash_totals(session: Session, entity_id: int, rows: list[BookstoreCashSession]) -> dict[int, CashTotals]:
     """As contas de cada caixa, por id."""
     totals = {row.id: CashTotals(opening=row.opening_amount) for row in rows}
@@ -116,12 +150,28 @@ def cash_totals(session: Session, entity_id: int, rows: list[BookstoreCashSessio
     paid = (payment.entity_id == entity_id, payment.is_credit.is_(False))
     by_method = (payment.method_name, payment.goes_to_drawer)
     in_order = (payment.goes_to_drawer.desc(), payment.method_name)
-    for cash_id, name, in_drawer, amount in session.execute(
+    received = (
         select(payment.cash_session_id, *by_method, func.sum(payment.amount))
         .where(*paid, payment.cash_session_id.in_(totals))
         .group_by(payment.cash_session_id, *by_method).order_by(*in_order)
-    ):
+    )
+    for cash_id, name, in_drawer, amount in session.execute(received):
         totals[cash_id].methods.append((name, amount, in_drawer))
+    for cash_id, name, in_drawer, amount in session.execute(received.where(_is_later())):
+        totals[cash_id].debts.append((name, amount, in_drawer))
+    for cash_id, amount in session.execute(
+        select(payment.cash_session_id, func.sum(payment.amount))
+        .where(payment.entity_id == entity_id, payment.is_credit.is_(True), payment.cash_session_id.in_(totals))
+        .group_by(payment.cash_session_id)
+    ):
+        totals[cash_id].credit = amount
+    owed = case((payment.is_credit.is_(True), payment.amount), (_is_later(), -payment.amount), else_=0)
+    for cash_id, amount in session.execute(
+        select(sale.voided_cash_session_id, func.sum(owed)).join(sale, sale.id == payment.sale_id)
+        .where(payment.entity_id == entity_id, sale.voided_cash_session_id.in_(totals))
+        .group_by(sale.voided_cash_session_id)
+    ):
+        totals[cash_id].credit_cancelled = amount
     for cash_id, name, in_drawer, amount in session.execute(
         select(sale.voided_cash_session_id, *by_method, func.sum(payment.amount))
         .join(sale, sale.id == payment.sale_id)
@@ -236,5 +286,5 @@ def close_cash(
 
 __all__ = [
     "DENOMINATIONS", "CashTotals", "cash_day", "cash_totals", "close_cash", "current_cash", "is_stale", "last_counted",
-    "list_cash", "list_cash_movements", "lock_open_cash", "open_cash", "register_cash_movement",
+    "list_cash", "list_cash_movements", "list_received_debts", "lock_open_cash", "open_cash", "register_cash_movement",
 ]

@@ -605,6 +605,7 @@
 
 .pos-wait {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-content: center;
   justify-items: center;
   gap: 14px;
@@ -641,11 +642,12 @@
 
 /* Vendas em espera e vendas feitas. */
 .pos-list { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 18px 22px; overflow-y: auto; }
-.pos-list ul { display: grid; gap: 10px; }
+.pos-list ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .pos-list li { display: flex; align-items: center; gap: 6px; border-radius: 14px; background: #fff; }
 
 .pos .pos-list li > button:first-child {
   display: flex;
+  min-width: 0;
   flex: 1;
   align-items: center;
   gap: 16px;
@@ -843,6 +845,9 @@
 .pos-keys-open .pos-list,
 .pos-keys-open .pos-count { padding-bottom: 350px; scroll-padding-bottom: 350px; }
 
+.pos .pos-print { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.pos-list [data-clients]:empty { display: none; }
+
 /* (10) ECRAS MAIS PEQUENOS */
 @media (max-width: 1180px) {
   .pos { --cart: 340px; }
@@ -899,4 +904,23 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pos button:active { transform: none; }
+}
+
+/* (11) COMPROVATIVO: papel de 80 mm. O comprimento e do controlador da impressora. */
+#pos-receipt { display: none; }
+
+@page { margin: 3mm; }
+
+@media print {
+  html, body.pos { display: block; width: auto; height: auto; min-height: 0; overflow: visible; background: #fff; }
+  body.pos > :not(#pos-receipt) { display: none !important; }
+
+  #pos-receipt { display: block; width: 100%; max-width: 72mm; color: #000; font: 12px/1.4 Arial, sans-serif; }
+  #pos-receipt h1 { margin: 0 0 4px; font-size: 16px; text-align: center; }
+  #pos-receipt h2 { margin: 6px 0 0; font-size: 18px; text-align: center; }
+  #pos-receipt p { margin: 4px 0; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
+  #pos-receipt hr { margin: 6px 0; border: 0; border-top: 1px dashed #000; }
+  #pos-receipt div { display: flex; justify-content: space-between; gap: 8px; break-inside: avoid; }
+  #pos-receipt div span:last-child:not(:first-child) { white-space: nowrap; }
+  #pos-receipt .is-total { font-size: 14px; font-weight: 700; }
 }
