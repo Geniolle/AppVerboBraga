@@ -424,7 +424,9 @@ function setRecordNoticeV1(text) {
 // Simular (escala recusada): o líder vê quem pode ocupar o lugar e clica num nome, que preenche a pessoa.
 // Os nomes já passaram a avaliação da escala no servidor; o registo só grava pelo fluxo normal.
 function renderSimulateV1(row) {
-  if (!dynamicProcessEditFormEl) {
+  // O formulario vivo (o global pode apontar para um no ja substituido).
+  const formEl = document.getElementById("dynamic-process-edit-form") || dynamicProcessEditFormEl;
+  if (!formEl) {
     return;
   }
   let boxEl = document.getElementById("dynamic-process-simulate");
@@ -432,9 +434,9 @@ function renderSimulateV1(row) {
     boxEl = document.createElement("div");
     boxEl.id = "dynamic-process-simulate";
     boxEl.className = "process-simulate-box-v1";
-    // Fora do formulario: a grelha dos campos nao herda o layout da lista de nomes.
-    dynamicProcessEditFormEl.insertAdjacentElement("afterend", boxEl);
   }
+  // Fora do formulario: a grelha dos campos nao herda o layout da lista de nomes. Move-se sempre para o sitio certo.
+  formEl.insertAdjacentElement("afterend", boxEl);
   const simulate = row && row.simulate;
   boxEl.replaceChildren();
   boxEl.hidden = !simulate;
@@ -467,7 +469,7 @@ function renderSimulateV1(row) {
       optionEl.className = "process-simulate-chip-v1";
       optionEl.textContent = name;
       optionEl.addEventListener("click", () => {
-        const fieldEl = dynamicProcessEditFormEl.querySelector(`[name="process_field__${simulate.person_key}"]`);
+        const fieldEl = formEl.querySelector(`[name="process_field__${simulate.person_key}"]`);
         if (fieldEl) {
           fieldEl.value = name;
           fieldEl.dispatchEvent(new Event("change", { bubbles: true }));
