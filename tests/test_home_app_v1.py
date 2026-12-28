@@ -217,6 +217,19 @@ def test_escala_recusada_pelo_colaborador_aguarda_o_lider(home):
     assert card["title"] == "Confirmação"
 
 
+def test_pedido_de_troca_aguarda_o_colega_ate_aceitar(home, factory):
+    record_id = home.scale(21, YES)
+    with factory() as session:
+        scale_swaps.request_swap(
+            session, entity_id=1, menu_config=CONFIGS[MINE][1], viewer_user_id=COLABORADOR, record_id=record_id)
+        session.commit()
+    card = next(card for card in home.cards(COLABORADOR) if card["tag"]["label"] == "Aguarda o colega")
+    assert card["title"] == "Solicitação de troca" and card["count"] == 1 and card["tag"]["tone"] == "amarelo"
+    assert _rows(card)[0]["buttons"] == []
+    assert home.act(COLEGA, "accept", MINE, record_id).status_code == 200
+    assert "Aguarda o colega" not in [c["tag"]["label"] for c in home.cards(COLABORADOR)]
+
+
 def test_troca_aceita_um_colega_e_quem_pediu_tira_o_aviso(home, factory):
     record_id = home.scale(20, YES)
     with factory() as session:

@@ -269,6 +269,32 @@ def own_refused_blocks_v1(
     return blocks
 
 
+def own_swap_waiting_blocks_v1(
+    *, sidebar_menu_settings: list[dict[str, Any]], visible_menu_keys: Any,
+    history_map: dict[str, list[dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    """Pedidos de troca que eu fiz e ainda nenhum colega aceitou: "Aguarda o colega" no Home (não no sino)."""
+    visible, blocks = set(visible_menu_keys or []), []
+    for item in sidebar_menu_settings:
+        menu_key = str(item.get("key") or "").strip().lower()
+        own = own_records_config(item.get("menu_config"))
+        if not own or not own.get("confirmed") or menu_key not in visible:
+            continue
+        rows = []
+        for row in history_map.get(menu_key) or []:
+            if row.get("swap") == "requested":
+                about = record_summary_v1(item, row, skip={own["answer"]}, limit=None)
+                rows.append({"record_id": row.get("record_id"), "section_key": row.get("section_key") or "",
+                             "about": about, "cells": [about, "-"]})
+        if rows:
+            blocks.append({
+                "menu_key": menu_key, "label": "Solicitação de troca", "title": "Solicitação de troca", "own": False,
+                "swap_waiting": True, "columns": [], "rows": rows,
+                "icon_key": (item.get("menu_config") or {}).get("sidebar_icon") or "",
+            })
+    return blocks
+
+
 # ###################################################################################
 # (3) GRAVAR A REGRA (Definições)
 # ###################################################################################
