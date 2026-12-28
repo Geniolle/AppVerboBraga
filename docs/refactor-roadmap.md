@@ -1578,3 +1578,14 @@ Só configuração em produção, sem código nem deploy.
 - **Riscos:** F5 e o Retroceder do browser saem do ponto de venda para a página anterior; a venda a meio fica guardada no aparelho.
 - **Validação:** suíte completa e browser (1366 e 390 px), com venda, comprovativo, Esc e sessão terminada. Produção: por fazer.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas.
+
+## 2026-12-28 — Acesso por função: default deny (PR 1157) e correções de dados em produção
+
+- **Âmbito:** abas, cabeçalhos, campos e menus são negados por defeito. O utilizador só vê o que o perfil de autorização aplicável com Exibir e a função lhe dão. Menus core (home, meu_perfil, agenda, ausencias, minhas_escalas) ficam visíveis sem função.
+- **Código:** PR 1157, merge `7815fa5c`. Perfil sem Objeto continua sem restrição de campos (perfis de líder em produção dependem disso).
+- **Dados em produção (entidade 1001), sem migration:**
+  1. Função `reporte_infantil_lider`: `user_ids` de 2 para 1 (`[98, 163]` para `[98]`). Retira a utilizadora 163 (colaboradora) da função de líder, que dava todas as abas. Contagem de funções: 14 antes e 14 depois. Backup: `appgenesis-prod-pre-fix-reporte-lider-20261228-185205.sql.gz`.
+  2. Perfil `appreporte` (Reporte Infantil (Colaborador)): Objeto de 11 para 9 campos. Retira `app_reporte.custom_estado` e `app_reporte.custom_n_da_entidade`. Backup: `appgenesis-prod-pre-fix-appreporte-objeto-20261228-192127.sql.gz`.
+- **Validação:** no servidor, para o utilizador 163, a consulta Reporte ocorrência fica oculta e os campos Estado e Nº da entidade ficam fora. No browser, as abas mostram só «Reporte sala». Formulário não aberto visualmente.
+- **Riscos:** na visita anterior, o browser mostrou a aba Reporte ocorrência; a causa não foi confirmada, e o recarregamento seguinte já não a mostrou. Reverter: repor o valor anterior de cada alteração com o backup correspondente.
+- **Spec:** `docs/specs/acesso-por-funcoes.md`. **Adam:** não avaliado nesta entrega.
