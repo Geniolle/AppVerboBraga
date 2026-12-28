@@ -1478,6 +1478,12 @@ Só configuração em produção, sem código nem deploy.
 - Reproduzido o erro com os parâmetros de navegação em teste isolado. Os parâmetros são excluídos da validação de chaves de configuração e nunca são persistidos ou utilizados como destino. Pedidos só com metadados ou com campos desconhecidos são rejeitados.
 - No Genesys passaram 23 testes focados, pyflakes e a suíte do CI com 2369 aprovados e 12 ignorados. A validação da nova imagem na ficha de produção depende do merge e deploy.
 
+### Mensagens — grupos e ocupação da linha
+
+- Validação do PR #1133 em produção na entidade 1001 com backup. Uma gravação pelo formulário devolveu 303, mantendo os valores existentes, o token e a pré-visualização de três reuniões. Sem SQL manual.
+- O ramo feat/mensagens-layout aplica grupo, título, ocupação e linha configurados pelo mesmo motor dos processos. Sem alteração de regras de acesso, de armazenamento, de catálogo do Adam ou de envio.
+- Contentor isolado no Genesys com 42 testes focados e suíte CI com 2461 aprovados e 12 ignorados. Pyflakes e node --check passaram. O teste de ocupação inclui agora a adesão explícita de grelhas renderizadas no servidor. Validação visual desta etapa pendente após CI e aprovação.
+
 ### Mensagens — gravação dos campos adicionais por entidade
 
 - Inventário em leitura na entidade 1001 com 23 campos associados à aba. O formulário e a gravação usam a configuração da entidade e as permissões por campo. Valores adicionais preservam a chave original e coexistem com a configuração cifrada da integração.

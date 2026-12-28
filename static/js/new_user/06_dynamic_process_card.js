@@ -193,7 +193,7 @@ function applyProcessRowSizesV1(gridEl) {
   const menuKey = formEl ? String(formEl.dataset.menuKey || "") : "";
   // Ate 1100px manda a regra global de colunas responsivas (12_colunas_responsivas_v1.css): sem linhas fixas.
   const narrow = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1100px)").matches;
-  if (!(isMeuPerfil || gridEl.id === "dynamic-process-readonly-grid" || (scopeEl && menuKey)) || narrow) {
+  if (!(isMeuPerfil || gridEl.hasAttribute("data-process-layout-grid") || gridEl.id === "dynamic-process-readonly-grid" || (scopeEl && menuKey)) || narrow) {
     return;
   }
   // Meus dados: so conta os campos da aba ativa. Campos de outra aba (ex.: Dados de agregado familiar)
@@ -464,6 +464,22 @@ function relayoutProcessGridV1(gridEl) {
   applyProcessRowSizesV1(gridEl);
   fitFillRowFieldsV1(gridEl);
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// (1) Grelhas configuráveis renderizadas pelo servidor
+////////////////////////////////////////////////////////////////////////////////
+function setupProcessLayoutGridsV1() {
+  document.querySelectorAll("[data-process-layout-grid]").forEach((gridEl) => {
+    applyProcessFieldGroupsV1(gridEl);
+    relayoutProcessGridV1(gridEl);
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(() => relayoutProcessGridV1(gridEl));
+      observer.observe(gridEl);
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", setupProcessLayoutGridsV1);
 
 function applyProcessSubsequentVisibilityToFormV1(rootEl, hiddenTargets) {
   if (!rootEl) {

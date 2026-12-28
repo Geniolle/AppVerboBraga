@@ -53,7 +53,12 @@ def message_fields(menu_settings, entity_id, settings, departments, *, session=N
             options = [dict(value=v, label=v) for v in source.get("manual_list_items") or []]
         if key == "weekday":
             options = [dict(value=i, label=opt["label"]) for i, opt in enumerate(options)]
+        group = metadata.get(source.get("field_group")) or {}
+        if group.get("field_type") != "group":
+            group = {}
         result.append(dict(
+            field_group=group.get("key", ""), field_group_label=group.get("label", ""),
+            occupation=source.get("occupation", "normal"), row_size=source.get("row_size") or "",
             key=key, source_key=raw, kind=kind, label=field["label"], value=value, options=options,
             required=bool(source.get("is_required") or field.get("required")),
             readonly=bool(field.get("object_readonly") or (levels is not None and not levels[raw])),
