@@ -32,6 +32,7 @@
         {{ field("titulo", "Título", values, id, true, 255) }}
       {% else %}
         {{ field("nome", "Nome", values, id, true, 160) }}
+        {% if suppliers %}{{ field("site", "Site", values, id, false, 255, "url") }}{% endif %}
       {% endif %}
       <div class="field admin-subprocess-field-v1 bookstore-field-estado">
         <label for="{{ id }}-estado">Estado</label>
@@ -52,6 +53,25 @@
           </select>
         </div>
         {% endfor %}
+        {% if not readonly %}
+        <div class="bookstore-search" data-book-search="{{ search_route }}">
+          {% if sites %}
+          <div class="bookstore-search-row">
+            <div class="field admin-subprocess-field-v1">
+              <label for="{{ id }}-procurar">Procurar ISBN e capa em</label>
+              <select id="{{ id }}-procurar">
+                {% for item in sites %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <button type="button" class="bookstore-search-button" data-book-search-button>Procurar no site</button>
+          </div>
+          <p class="bookstore-search-status" data-book-search-status role="status"></p>
+          <ul class="bookstore-search-results" data-book-search-results></ul>
+          {% else %}
+          <p class="bookstore-hint">Para procurar o ISBN e a capa, indique o site de um <a href="{{ suppliers_route }}">fornecedor</a>.</p>
+          {% endif %}
+        </div>
+        {% endif %}
         {{ field("isbn", "ISBN", values, id, false, 20) }}
         {{ field("codigo_barras", "Código de barras", values, id, false, 64) }}
         {{ field("preco", "Preço (€)", values, id, true, 12, "decimal") }}
@@ -110,6 +130,7 @@
             <th class="bookstore-col-availability" data-admin-column-key="availability" data-admin-responsive-priority="6">Disponibilidade</th>
             {% else %}
             <th class="admin-col-main-v1" data-admin-column-key="title" data-admin-always-visible="1">Nome</th>
+            {% if suppliers %}<th class="admin-col-text-v1" data-admin-column-key="site" data-admin-responsive-priority="2">Site</th>{% endif %}
             {% endif %}
             <th class="admin-col-status-v1" data-admin-column-key="status" data-admin-always-visible="1">Estado</th>
             <th class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1">Ações</th>
@@ -132,6 +153,7 @@
             <td class="bookstore-col-availability" data-admin-column-key="availability"><span class="bookstore-availability bookstore-availability-{{ row.availability }}">{{ row.availability_label }}</span></td>
             {% else %}
             <td class="admin-col-main-v1" data-admin-column-key="title">{{ row.label }}</td>
+            {% if suppliers %}<td class="admin-col-text-v1" data-admin-column-key="site">{{ (row.website or "-")|replace("https://", "") }}</td>{% endif %}
             {% endif %}
             <td class="admin-col-status-v1" data-admin-column-key="status"><span class="entity-status entity-status-{{ 'active' if active else 'inactive' }}">{{ "Ativo" if active else "Inativo" }}</span></td>
             <td class="admin-col-actions-v1" data-admin-column-key="actions">
@@ -186,4 +208,5 @@
 
 {% block module_scripts %}
   <script src="/static/js/modules/bookstore/catalog_v1.js?v={{ asset_version }}"></script>
+  {% if books %}<script src="/static/js/modules/bookstore/book_search_v1.js?v={{ asset_version }}"></script>{% endif %}
 {% endblock %}

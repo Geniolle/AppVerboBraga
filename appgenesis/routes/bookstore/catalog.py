@@ -1,4 +1,4 @@
-"""Ecra Catalogo: livros, categorias, autores e editoras, cada um no seu separador.
+"""Ecra Catalogo: livros, categorias, autores, editoras e fornecedores, cada um no seu separador.
 
 Um so endereco para ver (GET) e gravar (POST). Com um erro, a pagina volta com o que a pessoa escreveu.
 """
@@ -36,9 +36,11 @@ TABS: dict[str, tuple[str, str, str, bool]] = {
     "categorias": ("category", "Categorias", "categoria", True),
     "autores": ("author", "Autores", "autor", False),
     "editoras": ("publisher", "Editoras", "editora", True),
+    "fornecedores": ("supplier", "Fornecedores", "fornecedor", False),
 }
 ACTIVE, INACTIVE = "ativo", "inativo"
 IMPORT_ROUTE = f"{ROUTE}/importar"
+SEARCH_ROUTE = f"{ROUTE}/procurar"
 PURCHASES_MENU_KEY = "livraria_compras"
 TAB_LINKS = [(key, label) for key, (_, label, _, _) in TABS.items()]
 
@@ -119,6 +121,9 @@ def _page(
         "singular": singular,
         "feminine": feminine,
         "books": tab == BOOKS_TAB,
+        "suppliers": tab == "fornecedores",
+        "suppliers_route": f"{ROUTE}?tab=fornecedores",
+        "search_route": SEARCH_ROUTE,
         "can_create": ACTION_CRIAR in access.actions,
         "can_edit": ACTION_EDITAR in access.actions,
         "can_delete": ACTION_ELIMINAR in access.actions,
@@ -135,6 +140,9 @@ def _page(
         product = next((row for row in products if row.number == editing), None)
         current = _product_form(product) if product else None
         context["cover"] = product.cover_path or "" if product else ""
+        context["sites"] = [
+            item for item in items if item.kind == "supplier" and item.is_active and item.website
+        ]
         context["choices"] = [
             {
                 "field": field,
@@ -153,10 +161,10 @@ def _page(
         ]
     else:
         items = service.list_items(session, access.entity_id, kind)
-        rows = [{"key": item.id, "label": item.name, "is_active": item.is_active} for item in items]
+        rows = [{"key": item.id, "label": item.name, "website": item.website, "is_active": item.is_active} for item in items]
         item = next((item for item in items if item.id == editing), None)
         if item:
-            current = {"nome": item.name, "estado": ACTIVE if item.is_active else INACTIVE}
+            current = {"nome": item.name, "site": item.website or "", "estado": ACTIVE if item.is_active else INACTIVE}
     if error and editing is not None and current is None:
         return _back(tab, error=error)  # alguem eliminou o registo entretanto: ja nao ha formulario
     context |= {
@@ -199,7 +207,7 @@ def _save(
     """Grava e faz commit. Um ficheiro so fica no disco se a base de dados ficar com ele."""
     is_active = typed["estado"] != INACTIVE
     if tab != BOOKS_TAB:
-        service.save_item(session, entity_id, TABS[tab][0], typed["nome"], is_active, key)
+        service.save_item(session, entity_id, TABS[tab][0], typed["nome"], is_active, key, typed["site"])
         session.commit()
         return
     product = service.save_product(
@@ -254,6 +262,7 @@ def catalog_save(
     preco: str = Form(""),
     stock_minimo: str = Form(""),
     nome: str = Form(""),
+    site: str = Form(""),
     estado: str = Form(ACTIVE),
     capa: UploadFile | None = File(None),
     retirar_capa: str = Form(""),
@@ -279,7 +288,7 @@ def catalog_save(
             return _back(tab, success=f"{singular} eliminad{'a' if feminine else 'o'}.")
         typed = {
             "titulo": titulo, "categoria": categoria, "autor": autor, "editora": editora, "isbn": isbn,
-            "codigo_barras": codigo_barras, "preco": preco, "stock_minimo": stock_minimo, "nome": nome,
+            "codigo_barras": codigo_barras, "preco": preco, "stock_minimo": stock_minimo, "nome": nome, "site": site,
             "estado": estado,
         }
         try:
@@ -290,4 +299,4 @@ def catalog_save(
         return _back(tab, success=f"{singular} guardad{'a' if feminine else 'o'}.")
 
 
-__all__ = ["IMPORT_ROUTE", "MENU_KEY", "ROUTE", "TAB_LINKS", "can_import", "router"]
+__all__ = ["IMPORT_ROUTE", "MENU_KEY", "ROUTE", "SEARCH_ROUTE", "TAB_LINKS", "can_import", "router"]

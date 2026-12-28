@@ -106,6 +106,7 @@ def factory(monkeypatch):
         access_filter.AuthorizationProfileAdminRepository, "list_rows", lambda self, s, context=None: PROFILES)
     monkeypatch.setattr(bookstore_module.catalog, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.importing, "SessionLocal", make)
+    monkeypatch.setattr(bookstore_module.book_search, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.stock, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.pos, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.cash, "SessionLocal", make)

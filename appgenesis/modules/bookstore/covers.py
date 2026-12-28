@@ -24,9 +24,8 @@ MAX_SIZE = (600, 900)
 # ###################################################################################
 # (1) GRAVAR
 # ###################################################################################
-def store_cover(source: BinaryIO) -> str:
-    """Grava a capa e devolve o endereco publico."""
-    content = source.read(MAX_MB * 1024 * 1024 + 1)
+def cover_bytes(content: bytes) -> bytes:
+    """A capa pronta a gravar ou a mostrar."""
     if len(content) > MAX_MB * 1024 * 1024:
         raise CatalogError(f"A capa é demasiado grande. O limite é {MAX_MB} MB.")
     try:
@@ -45,8 +44,16 @@ def store_cover(source: BinaryIO) -> str:
     cover.thumbnail(MAX_SIZE, Image.Resampling.LANCZOS)
     page = Image.new("RGB", cover.size, "white")
     page.paste(cover, mask=cover.getchannel("A"))
+    output = BytesIO()
+    page.save(output, "WEBP", quality=82)
+    return output.getvalue()
+
+
+def store_cover(source: BinaryIO) -> str:
+    """Grava a capa e devolve o endereco publico."""
+    cover = cover_bytes(source.read(MAX_MB * 1024 * 1024 + 1))
     name = f"cover_{secrets.token_hex(16)}.webp"
-    page.save(settings.BOOKSTORE_COVERS_DIR / name, "WEBP", quality=82)
+    (settings.BOOKSTORE_COVERS_DIR / name).write_bytes(cover)
     return f"{COVER_URL_PREFIX}{name}"
 
 
@@ -61,4 +68,4 @@ def delete_cover(url: str | None) -> None:
         (settings.BOOKSTORE_COVERS_DIR / name).unlink(missing_ok=True)
 
 
-__all__ = ["COVER_URL_PREFIX", "delete_cover", "store_cover"]
+__all__ = ["COVER_URL_PREFIX", "cover_bytes", "delete_cover", "store_cover"]

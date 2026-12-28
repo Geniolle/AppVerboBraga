@@ -103,7 +103,8 @@
 .bookstore-form-grid > .bookstore-field-titulo { grid-column: span 9; }
 .bookstore-form-grid > .bookstore-field-choice { grid-column: span 4; }
 .bookstore-form-grid > .bookstore-field-capa { grid-column: 1 / -1; }
-.bookstore-form-grid > .bookstore-field-nome { grid-column: span 6; }
+.bookstore-form-grid > .bookstore-field-nome,
+.bookstore-form-grid > .bookstore-field-site { grid-column: span 6; }
 .bookstore-form-grid-list > .bookstore-field-estado { grid-column: span 6; }
 
 .bookstore-form-error {
@@ -153,4 +154,105 @@
 .bookstore-field-capa .bookstore-check input {
   width: 18px;
   min-height: 18px;
+}
+
+/* (4) PROCURAR NO SITE DO FORNECEDOR */
+.bookstore-search {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.bookstore-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.bookstore-search-row > .field {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+
+.bookstore-search-button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #1d4ed8;
+  border-radius: 8px;
+  background: #fff;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.bookstore-search-button:hover {
+  background: #eff6ff;
+}
+
+.bookstore-search-button:disabled {
+  opacity: 0.6;
+}
+
+.bookstore-search-status {
+  margin: 8px 0 0;
+  color: #475569;
+  font-size: 14px;
+}
+
+.bookstore-search-status:empty {
+  display: none;
+}
+
+.bookstore-search-status.bookstore-search-error {
+  color: #b42318;
+}
+
+.bookstore-search-results {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bookstore-search-results:empty {
+  display: none;
+}
+
+.bookstore-search-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.bookstore-search-result > .bookstore-cover {
+  flex: none;
+}
+
+.bookstore-search-no-cover {
+  display: grid;
+  place-items: center;
+  color: #475569;
+  font-size: 11px;
+  text-align: center;
+}
+
+.bookstore-search-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.bookstore-search-text > span {
+  color: #475569;
+}
+
+.bookstore-search-use {
+  flex: none;
+  min-height: 44px;
 }

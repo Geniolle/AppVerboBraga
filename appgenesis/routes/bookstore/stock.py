@@ -17,7 +17,7 @@ from appgenesis.db.session import SessionLocal
 from appgenesis.models import sale_document
 from appgenesis.modules.bookstore import purchases as purchase_service
 from appgenesis.modules.bookstore import stock as service
-from appgenesis.modules.bookstore.catalog import CatalogError, list_products
+from appgenesis.modules.bookstore.catalog import CatalogError, list_items, list_products
 from appgenesis.modules.bookstore.purchases import HeaderInput, LineInput
 from appgenesis.modules.bookstore.stock import Actor, CountInput
 from appgenesis.modules.menus import MODULE_MENUS
@@ -112,7 +112,11 @@ def _purchases_context(
     context: dict[str, Any] = {
         "active_rows": [row for row in rows if not row["voided"]],
         "voided_rows": [row for row in rows if row["voided"]],
-        "suppliers": sorted({row["supplier"] for row in rows}, key=str.casefold),
+        "suppliers": sorted(
+            {row["supplier"] for row in rows}
+            | {item.name for item in list_items(session, access.entity_id, "supplier") if item.is_active},
+            key=str.casefold,
+        ),
         "today": purchase_service.today().isoformat(),
         "editing": None,
         "create_values": {},
