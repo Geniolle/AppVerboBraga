@@ -1524,5 +1524,6 @@ Só configuração em produção, sem código nem deploy.
 - **Uma anulação conta no dia em que é feita:** um mês já entregue não muda.
 - **Sem migration.** O ecrã «em preparação» deixou de existir, porque todos os menus da Livraria já têm funções.
 - **Testes:** `tests/test_livraria_relatorios_v1.py`. Os totais são iguais aos das caixas e aos movimentos de stock, também em Postgres 16. Ecrãs vistos num browser em 1366, 768 e 390 px.
+- **Produção:** PR 1148 (merge `7d0a9640`) com deploy em 2026-12-28 e backup antes. Na entidade 1001, só leitura: os quatro relatórios são iguais à base de dados e os quatro ficheiros Excel transferem-se.
 - **Fora desta parte:** entrega à Tesouraria (7B) e vendas antigas da folha (7C).
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
