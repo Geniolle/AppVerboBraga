@@ -201,6 +201,9 @@ class _Shape:
             tag = ("Novo", VERDE)
             shaped = [self.row(about(row), buttons=[self.button("seen_swap", menu, row["record_id"], "OK", about(row), soft=True)])
                       for row in rows]
+        elif block.get("swap_waiting"):
+            tag = ("Aguarda o colega", AMARELO)
+            shaped = [self.row(about(row)) for row in rows]
         elif block.get("absence_waiting") or block.get("refused_waiting"):
             tag = ("Aguarda o líder", AMARELO)
             shaped = [self.row(about(row)) for row in rows]
