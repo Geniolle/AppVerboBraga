@@ -282,7 +282,10 @@ def test_troca_aceita_um_colega_e_quem_pediu_tira_o_aviso(home, factory):
 
 def test_ausencia_o_lider_abre_a_escala_e_a_pessoa_tira_o_aviso(home, factory):
     scale = home.scale(7, YES)
-    absence = home.add(ABSENCES, {"custom_de": _day(6), "custom_ate": _day(8), "scale_absence__waiting": "1"}, author=COLABORADOR)
+    absence = home.add(ABSENCES, {
+        "custom_de": _day(6), "custom_ate": _day(8), "scale_absence__waiting": "1",
+        "scale_absence__places": json.dumps({"name": "Colaborador Teste", "records": [scale]}),
+    }, author=COLABORADOR)
     assert ("Ausência em aberto", "Aguarda o líder") in [(c["title"], c["tag"]["label"]) for c in home.cards(COLABORADOR)]
     solve = home.cards(LIDER)[0]
     row = _rows(solve)[0]
@@ -297,14 +300,13 @@ def test_ausencia_o_lider_abre_a_escala_e_a_pessoa_tira_o_aviso(home, factory):
     # Sem lugar na escala a ausência não se confirma sozinha: fica para o líder confirmar.
     assert "Ausências por confirmar" in [card["title"] for card in home.cards(LIDER)]
     assert "Aguarda o líder" in [c["tag"]["label"] for c in home.cards(COLABORADOR)]
-    from appgenesis.services.scale_actions import apply_scale_absence_v1
+    from appgenesis.services import scale_absences
 
     with factory() as session:
         settings = get_sidebar_menu_settings(session, active_entity_id=1)
-        assert apply_scale_absence_v1(
-            session, entity_id=1, user_id=LIDER, menu_key=ABSENCES, action="leader_confirm",
-            record_id=absence, menu_settings=settings,
-        ) == {}
+        scale_absences.mark_leader_saved(
+            session, entity_id=1, menu_key=SCALE, record_id=scale, user_id=LIDER, menu_settings=settings)
+        session.commit()
     assert "Ausências por confirmar" not in [card["title"] for card in home.cards(LIDER)]
     notice = next(card for card in home.cards(COLABORADOR) if card["title"] == "Ausência confirmada")
     assert _rows(notice)[0]["buttons"][0]["action"] == "seen_absence"

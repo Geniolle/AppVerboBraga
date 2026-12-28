@@ -68,7 +68,7 @@ from appgenesis.services.profile import (
     get_readonly_process_targets_from_rules,
     parse_menu_process_quantity_values,
 )
-from appgenesis.services.scale_absences import track_absence
+from appgenesis.services.scale_absences import mark_leader_saved, track_absence
 from appgenesis.services.process_settings.additional_field_service import AUTO_FILL_INHERITED_V1
 from appgenesis.services.system_fields import SYSTEM_FIELD_TYPES_V1
 from appgenesis.services.unique_records import (
@@ -796,6 +796,10 @@ def save_process_record_v1(
                 return _refused(str(exc))
         if not changed:
             return _refused("Registo não encontrado.")
+        mark_leader_saved(
+            session, entity_id=entity_id, menu_key=menu_key, record_id=record_id, user_id=user_id,
+            menu_settings=menu_settings,
+        )
         try:
             draft_message = sync_draft(session, **draft_context, record_id=record_id, user_id=user_id)
         except ValueError as exc:

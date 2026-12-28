@@ -7,7 +7,7 @@
     {% set places = absences|map(attribute="places")|sum(start=[]) %}
     <ul class="home-row-datas-abaixo-v1">
       {% for place in places %}
-      <li><span class="home-row-nome-v1">{{ place.name }}</span>{% if place.role %}<span class="home-row-funcao-v1">{{ place.role }}</span>{% endif %}{% if place.confirm %}<span class="home-row-data-v1">{{ place.period }}</span><form method="post" action="/users/profile/scale-absence" class="home-row-confirm-v1"><input type="hidden" name="menu_key" value="{{ place.absence_menu }}"><input type="hidden" name="record_id" value="{{ place.record_id }}"><input type="hidden" name="absence_action" value="leader_confirm"><button type="submit" class="scale-swap-btn-v1" aria-label="Confirmar ausência, {{ place.name }}, {{ place.period }}">Confirmar</button></form>{% else %}<span class="home-row-data-v1">{{ place.period }} · data do conflito {{ place.validate_date }}</span>{% if place.row_icon and place.can_open %}{{ row_open(place.menu_key, place, "Abrir", place.name ~ " · " ~ place.period) }}{% endif %}{% endif %}</li>
+      <li><span class="home-row-nome-v1">{{ place.name }}</span>{% if place.role %}<span class="home-row-funcao-v1">{{ place.role }}</span>{% endif %}<span class="home-row-data-v1">{{ place.period }}{% if place.validate_date %} · data do conflito {{ place.validate_date }}{% endif %}</span>{% if place.row_icon and place.can_open %}{{ row_open(place.menu_key, place, "Abrir", place.name ~ " · " ~ place.period) }}{% endif %}</li>
       {% endfor %}
     </ul>
 {% endmacro %}
