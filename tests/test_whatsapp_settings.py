@@ -211,3 +211,19 @@ def test_save_and_reopen_from_configured_menu(monkeypatch):
     finally:
         session.close()
         engine.dispose()
+
+def test_navigation_metadata_is_not_a_setting():
+    from starlette.datastructures import FormData
+
+    from appgenesis.use_cases.message_values import validated_changes
+
+    key = "custom_assinatura"
+    field = dict(source_key=key, key=key, kind="text", label="Assinatura", value="old")
+    # O controlador global 14_post_save_return.js junta estes parâmetros a cada POST.
+    navigation = {"return_url": "/users/new?menu=sessoes&admin_tab=mensagens", "appgenesis_after_save": "1"}
+    submitted = {key: "Equipa", **navigation}
+    assert validated_changes([field], FormData(submitted), [], False) == {key: "Equipa"}
+    for invalid in (navigation, {**submitted, "custom_injetado": "x"}, {**submitted, "return_target": "x"}):
+        with pytest.raises(HTTPException) as exc:
+            validated_changes([field], FormData(invalid), [], False)
+        assert exc.value.status_code == 422
