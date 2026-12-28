@@ -130,6 +130,7 @@
       layoutFieldKey: form.querySelector("[data-process-field-layout-field-key]"),
       layoutOccupation: form.querySelector("[data-process-field-layout-occupation]"),
       groupWrap: form.querySelector("[data-process-field-group-wrap]"),
+      purpose: form.querySelector("[data-message-purpose]"),
       groupKey: form.querySelector("[data-process-field-group-key]"),
       listColumnWrap: form.querySelector("[data-process-field-list-column-wrap]"),
       listColumn: form.querySelector("[data-process-field-list-column]"),
@@ -403,6 +404,24 @@
     wrap.querySelectorAll("input[name='layout_multiply_unique_fields']").forEach(function (cb) {
       cb.checked = marked.has(cb.value);
     });
+  }
+
+  ////////////////////////////////////////////////////////////////////////////////
+  // (8) FINALIDADE DO TEXTO NO CABEÇALHO CONFIGURADO
+  ////////////////////////////////////////////////////////////////////////////////
+  function sincronizarFinalidadeV1(elements) {
+    const select = elements.purpose;
+    if (!select) return;
+    const entry = lerMapaLayoutV7(elements)[elements.layoutFieldKey.value];
+    const visible = Boolean(entry && entry.message_purpose && elements.headerKey.value === "custom_mensagens");
+    select.closest("[data-message-purpose-wrap]").style.display = visible ? "" : "none";
+    select.value = visible ? entry.message_purpose : "";
+    select.disabled = !visible || !select.value;
+  }
+
+  function sincronizarLayoutEditor_v8(elements) {
+    sincronizarLayoutEditor_v7(elements);
+    sincronizarFinalidadeV1(elements);
   }
 
   function sincronizarLayoutEditor_v7(elements) {
@@ -952,7 +971,7 @@
 
     reconstruirSelectCampo_v7(elements, context.state || context.manager.state, "");
     reconstruirSelectCabecalho_v7(elements, context.state || context.manager.state, "");
-    sincronizarLayoutEditor_v7(elements);
+    sincronizarLayoutEditor_v8(elements);
   }
 
   function carregarEditor_v7(item, context) {
@@ -970,7 +989,7 @@
 
     elements.editorKey.value = item.key || "";
     elements.headerKey.value = item.headerKey || "";
-    sincronizarLayoutEditor_v7(elements);
+    sincronizarLayoutEditor_v8(elements);
 
     if (typeof elements.editorKey.focus === "function") {
       elements.editorKey.focus();
@@ -1196,6 +1215,7 @@
 
       // Layout do campo: capturado antes de addOrUpdate, que limpa o editor (limparEditor_v7 zera a chave).
       const layoutCapturado = capturarLayoutV7(elements);
+      const purpose = elements.purpose && !elements.purpose.disabled ? elements.purpose.value : "";
 
       if (existeDraft_v7(elements, manager)) {
         const item = lerEditorItem_v7({
@@ -1227,6 +1247,10 @@
       manager.syncHiddenInputs();
       desativarInputsLegadosV8(form, elements);
       restaurarLayoutV7(elements, layoutCapturado);
+      if (elements.purpose) {
+        elements.purpose.value = purpose;
+        elements.purpose.disabled = !purpose;
+      }
       // O formulario inline fica dentro da secção do card de edição: escondemos a secção durante o pedido.
       const editorCardEl = elements.editorBlock && elements.editorBlock.closest("section");
       if (editorCardEl) {
@@ -1294,8 +1318,11 @@
 
     form.dataset.processFieldsConfigManagerBoundV7 = "1";
     form.__processFieldsConfigElementsV7 = elements;
+    if (elements.purpose) {
+      elements.headerKey.addEventListener("change", () => sincronizarFinalidadeV1(elements));
+    }
     elements.editorKey.addEventListener("change", function () {
-      sincronizarLayoutEditor_v7(elements);
+      sincronizarLayoutEditor_v8(elements);
     });
 
     const originalOptions = lerOpcoesOriginais_v7(elements);

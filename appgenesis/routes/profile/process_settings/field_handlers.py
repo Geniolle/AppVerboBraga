@@ -55,6 +55,7 @@ def edit_sidebar_menu_process_fields_handler(
     layout_auto_fill: str = Form(""),
     layout_list_badge_rules: str | None = Form(None),
     layout_field_group: str | None = Form(None),
+    layout_message_purpose: str | None = Form(None),
     layout_list_column: str | None = Form(None),
     layout_multiply_group_fields: list[str] = Form(default=[]),
     layout_multiply_quantity_field: str | None = Form(None),
@@ -224,6 +225,7 @@ def edit_sidebar_menu_process_fields_handler(
                         if isinstance(layout_multiply_read_only, str)
                         else {}
                     ),
+                    **({"message_purpose": layout_message_purpose} if isinstance(layout_message_purpose, str) else {}),
                     # Sem o campo no pedido (editor antigo) preserva o grupo gravado.
                     **({"field_group": layout_field_group} if isinstance(layout_field_group, str) else {}),
                     **({"list_column": layout_list_column == "1"} if isinstance(layout_list_column, str) else {}),

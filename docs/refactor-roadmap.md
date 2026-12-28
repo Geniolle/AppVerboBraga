@@ -1478,6 +1478,13 @@ Só configuração em produção, sem código nem deploy.
 - Reproduzido o erro com os parâmetros de navegação em teste isolado. Os parâmetros são excluídos da validação de chaves de configuração e nunca são persistidos ou utilizados como destino. Pedidos só com metadados ou com campos desconhecidos são rejeitados.
 - No Genesys passaram 23 testes focados, pyflakes e a suíte do CI com 2369 aprovados e 12 ignorados. A validação da nova imagem na ficha de produção depende do merge e deploy.
 
+### Mensagens — finalidade dos textos do resumo
+
+- Em Configuração dos campos, os textos longos de Mensagens podem assumir uma finalidade do resumo da entidade. Os rótulos vêm dos campos originais. Para transferir uma finalidade, desvincular primeiro o campo anterior. Os valores do resumo permanecem associados à finalidade, incluindo durante a desvinculação. Sem acesso a tokens, destinos ou ativação por este seletor.
+- As permissões e regras do campo original também limitam o associado. O Adam não recebe operações novas. Não há migração nem alteração manual de dados.
+- Contentor isolado do Genesys com 61 testes focados e suíte do CI com 2465 aprovados e 12 ignorados. Pyflakes e node --check passaram. Validação visual do seletor em produção pendente de CI e aprovação.
+- PR #1153 publicado em produção com backup, saúde e migrations verificadas. Entidade 1001 com 23 campos, uma gravação dos valores existentes com resposta 303 e pré-visualização de três reuniões. Sem regras subsequentes ativas na entidade para exercitar no browser.
+
 ### Mensagens — campos subsequentes no formulário
 
 - No ramo feat/mensagens-regras, a grelha usa a chave original dos campos e as regras do menu. Reaplica visibilidade e só leitura, preserva bloqueios por objeto e exclui o conteúdo da credencial dos acionadores. Sem nova operação no Adam ou alteração de dados.

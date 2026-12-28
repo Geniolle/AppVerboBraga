@@ -6,6 +6,7 @@ from appgenesis.services.agenda_weekly_summary import (
     build_department_weekly_message, select_next_department_meetings,
 )
 from appgenesis.services.process_records_service import list_process_records
+from appgenesis.services.message_purposes import text_binding, text_purposes
 
 ################################################################################
 # (1) METADADOS DO FORMULÁRIO
@@ -26,6 +27,10 @@ def message_fields(menu_settings, entity_id, settings, departments, *, session=N
         if "custom_mensagens" in hidden_tab_keys_v1(session, **scope):
             return []
         levels = object_field_levels_v1(session, **scope)
+    choices = text_purposes("sessoes", metadata.values(), {
+        row["field_key"]: row.get("header_key") for row in definition.get("process_visible_field_rows", [])
+        if row.get("field_key")
+    })
     result = []
     for field in fields:
         raw = field["key"]
@@ -39,6 +44,14 @@ def message_fields(menu_settings, entity_id, settings, departments, *, session=N
             key not in settings or key in {"token_configured", "additional_values"}
         ):
             key = raw
+        binding = text_binding(source)
+        if binding and source.get("message_purpose"):
+            if binding == "additional":
+                key = raw
+            elif binding in choices and (levels is None or binding in levels):
+                key = binding.removeprefix("custom_wa_")
+            else:
+                continue
         if key == "access_token":
             kind = "password"
         elif kind not in {"text", "longtext", "phone", "number", "date", "email", "time", "flag", "list"}:
@@ -59,9 +72,12 @@ def message_fields(menu_settings, entity_id, settings, departments, *, session=N
         result.append(dict(
             field_group=group.get("key", ""), field_group_label=group.get("label", ""),
             occupation=source.get("occupation", "normal"), row_size=source.get("row_size") or "",
+            purpose_source=binding if binding in choices else "",
             key=key, source_key=raw, kind=kind, label=field["label"], value=value, options=options,
             required=bool(source.get("is_required") or field.get("required")),
-            readonly=bool(field.get("object_readonly") or (levels is not None and not levels[raw])),
+            readonly=bool(field.get("object_readonly") or (levels is not None and (
+                not levels[raw] or (binding in choices and not levels.get(binding))
+            ))),
             maxlength=field.get("size") if kind in {"text", "longtext", "email", "phone"} else None,
         ))
     return result

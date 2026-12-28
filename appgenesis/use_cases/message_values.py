@@ -74,7 +74,10 @@ def validated_changes(fields, form, rules, has_token):
     for _ in range(len(fields) + 2):
         hidden = get_hidden_process_targets_from_rules(rules, current)
         locked = get_readonly_process_targets_from_rules(rules, saved, current)
-        new = (hidden | locked) - blocked
+        # A associação a outro campo não permite contornar o bloqueio do original.
+        restricted = hidden | locked | blocked
+        linked = {f["source_key"] for f in fields if f.get("purpose_source") in restricted}
+        new = (hidden | locked | linked) - blocked
         if not new:
             break
         blocked.update(new)
