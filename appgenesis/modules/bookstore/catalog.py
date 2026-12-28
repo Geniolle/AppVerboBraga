@@ -73,6 +73,15 @@ def normalize_isbn(value: str) -> str | None:
     raise CatalogError("O ISBN não é válido. Confirme os números na contracapa ou deixe o campo vazio.")
 
 
+def is_other_barcode(code: str) -> bool:
+    """Codigo de barras EAN-13 que nao e ISBN: as Biblias brasileiras trazem 789."""
+    return (
+        re.fullmatch(r"[0-9]{13}", code) is not None
+        and not code.startswith(("978", "979"))
+        and code[12] == _ean_check_digit(code[:12])
+    )
+
+
 def parse_price(value: str, label: str = "o preço") -> Decimal:
     """Aceita 12, 12,5 e 12.50."""
     clean = str(value or "").replace("€", "").strip()
@@ -252,6 +261,6 @@ def delete_item(session: Session, entity_id: int, kind: str, item_id: int) -> No
 
 
 __all__ = [
-    "CatalogError", "ProductInput", "clean_text", "delete_item", "delete_product", "get_item", "get_product",
+    "CatalogError", "ProductInput", "clean_text", "delete_item", "delete_product", "get_item", "get_product", "is_other_barcode",
     "list_items", "list_products", "lock_entity", "normalize_isbn", "parse_price", "save_item", "save_product", "sort_key",
 ]

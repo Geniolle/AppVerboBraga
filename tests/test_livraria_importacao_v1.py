@@ -32,6 +32,7 @@ from test_livraria_catalogo_v1 import _image
 URL = "/livraria/catalogo/importar"
 ORIGIN = {"Origin": "http://testserver"}
 ISBN_A, ISBN_B, ISBN_C = "9780306406157", "9788573435030", "9781861972712"
+EAN_A, EAN_B = "7890000000017", "7890000000024"
 
 TITLES_HEAD = ["ID_TABLE", "ARTIGO", "EDITORA", "AUTOR", "TITULOS", "ISBN", "CAPA DO LIVRO"]
 PURCHASES_HEAD = [
@@ -243,9 +244,42 @@ def test_titulos_repetidos_e_edicoes_diferentes(admin, factory):
     assert [note[:2] for note in notes] == [
         ("TITULOS", "2"), ("TITULOS", "3"), ("TITULOS", "4"), ("TITULOS", "6"), ("DB_COMPRAS", "4")]
     assert "«Bíblia»" in notes[-1][3]
-    # Sem ISBN nao se sabe qual das edicoes; com o ISBN de outro livro vale o ISBN.
+    # Sem codigo nao se sabe qual das edicoes; com o codigo de outro livro vale o codigo.
     assert [note[1:] for note in _notes(final)] == [
-        ("3", "Bíblia", "Há mais de um livro com este título. Confirme o ISBN.")]
+        ("3", "Bíblia", "Há mais de um livro com este título. Confirme o código.")]
+
+
+def test_codigo_de_barras_que_nao_e_isbn_fica_no_codigo_de_barras(admin, factory):
+    content = _sheet(
+        [_title("Bíblia azul", EAN_A), _title("Bíblia verde", "7890000000025"), _title("Livro A", ISBN_A)],
+        [_purchase("1", "", EAN_A)],
+    )
+    final = _import(admin, content)
+    books = _books(factory)
+    blue, green = books["Bíblia azul"], books["Bíblia verde"]
+    assert (blue.isbn, blue.barcode, blue.stock_quantity, blue.is_active) == (None, EAN_A, 2, True)
+    assert (green.isbn, green.barcode) == (None, None)
+    assert (books["Livro A"].isbn, books["Livro A"].barcode) == (ISBN_A, None)
+    assert EAN_A in final and _notes(final) == []
+    # So o digito de controlo errado da aviso de codigo.
+    assert [note[2] for note in _notes(final, "avisos") if "inválido" in note[3]] == ["Bíblia verde"]
+    # Importar outra vez reconhece-a pelo codigo de barras.
+    _import(admin, _sheet([_title("Outro nome", EAN_A)], [_purchase("2", "Outro nome", EAN_A)]))
+    assert _count(factory, BookstoreProduct) == 3 and _books(factory)["Bíblia azul"].stock_quantity == 4
+
+
+def test_codigo_de_barras_repetido_ou_que_falta_no_catalogo(admin, factory):
+    with factory() as session:
+        session.add_all([
+            BookstoreProduct(entity_id=IGREJA, number=1, title="Bíblia azul", isbn=ISBN_A, price=5),
+            BookstoreProduct(entity_id=IGREJA, number=2, title="Bíblia verde", barcode=EAN_B, price=5),
+        ])
+        session.commit()
+    page = _send(admin, _sheet([
+        _title("Bíblia azul", EAN_A), _title("Bíblia rosa", "7890000000031"), _title("Bíblia preta", "7890000000031")])).text
+    assert [note[2] for note in _notes(page)] == ["Bíblia rosa", "Bíblia preta"]
+    assert _notes(page)[0][3].startswith("O código de barras 7890000000031 também está na linha 4,")
+    assert f"Acrescente lá o código de barras {EAN_A}." in _notes(page, "avisos")[0][3]
 
 
 @pytest.mark.parametrize(("change", "message"), [

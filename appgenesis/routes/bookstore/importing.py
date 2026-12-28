@@ -95,7 +95,7 @@ def _report_context(report: Report, done: bool) -> dict[str, Any]:
         "warnings": _notes(report.warnings),
         "books": [
             {
-                "title": book.title, "author": book.author or "-", "isbn": book.isbn or "-",
+                "title": book.title, "author": book.author or "-", "code": book.code or "-",
                 "price": "-" if book.price is None else money(book.price), "state": "Ativo" if book.product.is_active else "Inativo",
             }
             for book in new_books
