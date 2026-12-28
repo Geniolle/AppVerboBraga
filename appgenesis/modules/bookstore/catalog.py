@@ -1,4 +1,4 @@
-"""Catalogo da Livraria: livros, categorias, autores e editoras. docs/specs/livraria-pos-v1.md
+"""Catalogo da Livraria: livros, categorias, autores, editoras e fornecedores. docs/specs/livraria-pos-v1.md
 
 Nenhuma funcao faz commit: quem chama decide, para o POS e a importacao poderem juntar passos na mesma transacao.
 O stock e o custo medio nunca se gravam aqui; so mudam com um movimento de stock.
@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.models import BookstoreList, BookstoreProduct, Entity
 from appgenesis.models.bookstore import LIST_KINDS
+from appgenesis.modules.bookstore.web_fetch import FetchError, split_url
 
 
 class CatalogError(ValueError):
@@ -71,6 +72,21 @@ def normalize_isbn(value: str) -> str | None:
     elif re.fullmatch(r"97[89][0-9]{10}", code) and code[12] == _ean_check_digit(code[:12]):
         return code
     raise CatalogError("O ISBN não é válido. Confirme os números na contracapa ou deixe o campo vazio.")
+
+
+def normalize_website(value: str) -> str | None:
+    """So o endereco do site, sempre https. Vazio devolve None."""
+    clean = str(value or "").strip()
+    if not clean:
+        return None
+    clean = re.sub(r"^http://", "https://", clean, flags=re.IGNORECASE)
+    try:
+        host, _ = split_url(clean if "://" in clean else f"https://{clean}")
+    except FetchError as error:
+        raise CatalogError("O site não é um endereço válido.") from error
+    if len(host) > 200:
+        raise CatalogError("O site não é um endereço válido.")
+    return f"https://{host}"
 
 
 def is_other_barcode(code: str) -> bool:
@@ -209,14 +225,16 @@ def save_product(session: Session, entity_id: int, data: ProductInput, number: i
 
 
 def save_item(
-    session: Session, entity_id: int, kind: str, name: str, is_active: bool = True, item_id: int | None = None
+    session: Session, entity_id: int, kind: str, name: str, is_active: bool = True, item_id: int | None = None,
+    website: str = "",
 ) -> BookstoreList:
-    """Cria (sem id) ou altera uma categoria, um autor ou uma editora."""
+    """Cria (sem id) ou altera uma categoria, um autor, uma editora ou um fornecedor. So o fornecedor tem site."""
     if kind not in LIST_KINDS:
         raise CatalogError("Lista desconhecida.")
     clean = clean_text(name, 160, "Nome")
     if not clean:
         raise CatalogError("Indique o nome.")
+    site = normalize_website(website) if kind == "supplier" else None
     lock_entity(session, entity_id)
     row = get_item(session, entity_id, kind, item_id) if item_id is not None else None
     for other in list_items(session, entity_id, kind):
@@ -226,7 +244,7 @@ def save_item(
     if row is None:
         row = BookstoreList(entity_id=entity_id, kind=kind)
         session.add(row)
-    row.name, row.is_active = clean, is_active
+    row.name, row.is_active, row.website = clean, is_active, site
     session.flush()
     return row
 
@@ -262,5 +280,5 @@ def delete_item(session: Session, entity_id: int, kind: str, item_id: int) -> No
 
 __all__ = [
     "CatalogError", "ProductInput", "clean_text", "delete_inactive", "delete_item", "delete_product", "get_item", "get_product", "is_other_barcode",
-    "list_items", "list_products", "lock_entity", "normalize_isbn", "parse_price", "save_item", "save_product", "sort_key",
+    "list_items", "list_products", "lock_entity", "normalize_isbn", "normalize_website", "parse_price", "save_item", "save_product", "sort_key",
 ]

@@ -1543,3 +1543,11 @@ Só configuração em produção, sem código nem deploy.
 - **Fora desta parte:** vendas antigas da folha (7C).
 - **Validação:** PR 1150, CI 2/2, suíte completa e browser no servidor de testes. Produção em `5c15ce55`, com `livraria05`; backup antes: `appgenesis-prod-pre-5c15ce55-20261228-170349.sql.gz`. Na entidade 1001, as 5 vendas têm número VS, a nota da devolução mudou (1 linha) e o fecho mostra a entrega. Falta confirmar uma entrega com uma segunda conta.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
+
+## 2026-12-28 — Livraria: procurar o ISBN e a capa no site do fornecedor
+
+- **Âmbito:** separador Fornecedores no Catálogo, com o site de cada um, e botão «Procurar no site» no formulário do livro. Só preenche campos vazios; grava-se em Guardar.
+- **Migration `livraria06`:** tipo `supplier` e coluna `website` em `bookstore_lists`. Voltar atrás apaga os fornecedores da lista; as compras não mudam, porque guardam o nome em texto.
+- **Riscos:** depende de a loja publicar a lista de produtos e o ISBN. As capas são da loja: o uso precisa da autorização dela.
+- **Validação:** suíte completa, migration nos dois sentidos em Postgres 16 e browser (1366, 768 e 390 px), com pesquisas reais no site da Verbo Shop. Produção: por fazer.
+- **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).

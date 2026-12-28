@@ -33,7 +33,7 @@ Secção **Livraria** no menu lateral, com cinco menus:
 | Menu | Chave | Abre |
 |---|---|---|
 | Ponto de venda | `livraria_pos` | `/livraria/pos`, em ecrã inteiro |
-| Catálogo | `livraria_catalogo` | livros, autores, editoras e categorias |
+| Catálogo | `livraria_catalogo` | livros, autores, editoras, categorias e fornecedores |
 | Compras e stock | `livraria_compras` | compras, inventário e movimentos (com perdas e ofertas) |
 | Caixa | `livraria_caixa` | histórico de caixas e entregas |
 | Relatórios | `livraria_relatorios` | vendas, livros e margem, stock e dívidas, com Excel |
@@ -48,7 +48,7 @@ A folha não é copiada: repete o título e o autor em seis separadores e limita
 
 | Tabela | Guarda | Substitui |
 |---|---|---|
-| `bookstore_lists` | categorias, autores e editoras (tipo, nome, ordem, estado) | ARTIGO, AUTOR, EDITORA |
+| `bookstore_lists` | categorias, autores, editoras e fornecedores (tipo, nome, ordem, estado; site, só nos fornecedores) | ARTIGO, AUTOR, EDITORA |
 | `bookstore_payment_methods` | nome, ordem, se dá troco, se fica a crédito, se entra na gaveta | FORMA PAGAMENTO |
 | `bookstore_products` | título, categoria, autor, editora, ISBN, código de barras, preço, capa, stock mínimo, stock atual, custo médio, estado | TITULOS, DB_STOCK |
 | `bookstore_purchases` e `bookstore_purchase_lines` | fornecedor, data, fatura e anulação; livro, quantidade, preço de capa, desconto e custo | DB_COMPRAS |
@@ -81,6 +81,9 @@ Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
 - Capas num volume novo (`app_bookstore_prod`), que entra no backup. Ao carregar, a imagem é endireitada, reduzida para caber em 600×900 e gravada em WEBP, sem os dados da fotografia. O corte para o formato de capa é só no ecrã, para não perder parte de um artigo quadrado. Sem capa, aparece a inicial do título sobre um fundo de cor.
 - No Catálogo, **Exibir** vê, **Criar**, **Editar** e **Eliminar** abrem cada operação, e o servidor valida-as. Só se elimina um registo inativo e sem histórico.
 - Um código (ISBN ou código de barras) aponta para um só livro da entidade, porque o leitor não distingue um do outro. O stock e o custo médio só se leem no Catálogo.
+- **Procurar o ISBN e a capa:** o separador Fornecedores guarda o site de cada um. No livro, **Procurar no site** usa o título e mostra até cinco livros com capa e ISBN. «Usar» só preenche campos vazios e nada fica gravado antes de Guardar; escolher outro resultado troca só o que a pesquisa tinha preenchido. Se o site indicar mais do que um ISBN, o campo fica vazio e a pessoa confirma na contracapa. As compras continuam a guardar o nome do fornecedor em texto; os da lista aparecem como sugestão.
+- **O que se lê do site** (`store_search.py`): a lista de produtos que a loja publica (sitemap, guardada uma hora em memória) e as páginas escolhidas, só as que o `robots.txt` permite. O ISBN tem de ser do próprio livro: as lojas juntam na mesma página os livros relacionados. Um site sem essa lista não se pesquisa, e o ecrã diz isso.
+- **Rede interna protegida** (`web_fetch.py`): o endereço vem de uma pessoa, por isso o servidor só abre `https` em endereços públicos, liga ao IP que verificou, volta a verificar cada redirecionamento e tem limites de tempo e tamanho. A imagem passa pelo servidor com um endereço assinado, válido 30 minutos e só para a entidade. A ligação à base de dados fecha antes de ir ao site.
 - **Compras:** Criar regista, Editar muda fornecedor, data, fatura e notas, e Eliminar anula, com motivo. As linhas não mudam depois de gravadas: uma compra errada anula-se e regista-se de novo a partir dos mesmos dados. Se já saíram livros, o stock fica negativo até entrar a compra certa. A mesma fatura do mesmo fornecedor só pode estar numa compra ativa.
 - **Custo:** preço de capa menos o desconto, por exemplar, calculado no servidor com quatro casas. O preço de venda do Catálogo não muda.
 - **Custo médio:** só as compras o mudam. É refeito a partir dos movimentos, pela ordem em que foram registados (não pela data da compra), sem as compras anuladas. Sem stock, ou sem custo conhecido, vale o custo da nova compra.

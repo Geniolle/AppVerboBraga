@@ -7,10 +7,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from appgenesis.routes.bookstore import cash, catalog, importing, pos, reports, stock
+from appgenesis.routes.bookstore import book_search, cash, catalog, importing, pos, reports, stock
 
 router = APIRouter(tags=["livraria"])
-for screen in (catalog, importing, stock, pos, cash, reports):
+for screen in (catalog, book_search, importing, stock, pos, cash, reports):
     router.include_router(screen.router)
 
 

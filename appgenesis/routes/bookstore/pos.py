@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from appgenesis.db.session import SessionLocal
 from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import BookstoreCashSession, Entity
+from appgenesis.models.bookstore import BOOK_LIST_KINDS
 from appgenesis.modules.bookstore import cash as cash_service
 from appgenesis.modules.bookstore import catalog, credit, sales, settings
 from appgenesis.modules.bookstore.catalog import CatalogError
@@ -210,7 +211,7 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
     methods = [row for row in list_methods(session, entity_id) if row.is_active]
     header, footer = settings.receipt_texts(session, entity_id)
     names = {
-        kind: {row.id: row.name for row in catalog.list_items(session, entity_id, kind)} for kind in catalog.LIST_KINDS
+        kind: {row.id: row.name for row in catalog.list_items(session, entity_id, kind)} for kind in BOOK_LIST_KINDS
     }
     return {
         "can_sell": ACTION_CRIAR in access.actions,

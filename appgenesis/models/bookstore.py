@@ -36,7 +36,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from appgenesis.models.base import Base, TimestampMixin
 
-LIST_KINDS = ("category", "author", "publisher")
+BOOK_LIST_KINDS = ("category", "author", "publisher")
+# Os fornecedores nao se ligam ao livro: tem o site onde se procuram o ISBN e a capa.
+LIST_KINDS = (*BOOK_LIST_KINDS, "supplier")
 # void devolve uma venda anulada ao stock; purchase_void retira uma compra anulada.
 STOCK_MOVEMENT_KINDS = ("purchase", "purchase_void", "sale", "void", "adjustment", "loss", "gift")
 # Dinheiro entregue a Tesouraria: durante a caixa, ou no fecho, depois de contar.
@@ -95,7 +97,7 @@ class BookstoreSettings(TimestampMixin, Base):
 
 
 class BookstoreList(TimestampMixin, Base):
-    """Categorias, autores e editoras."""
+    """Categorias, autores, editoras e fornecedores."""
 
     __tablename__ = "bookstore_lists"
 
@@ -103,6 +105,7 @@ class BookstoreList(TimestampMixin, Base):
     entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
+    website: Mapped[str | None] = mapped_column(String(255))
     display_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
 
@@ -110,6 +113,7 @@ class BookstoreList(TimestampMixin, Base):
         UniqueConstraint("entity_id", "id", name="uq_bookstore_lists_entity_id"),
         UniqueConstraint("entity_id", "kind", "name", name="uq_bookstore_lists_name"),
         CheckConstraint(_in("kind", LIST_KINDS), name="ck_bookstore_lists_kind"),
+        CheckConstraint("website IS NULL OR kind = 'supplier'", name="ck_bookstore_lists_website"),
     )
 
 
