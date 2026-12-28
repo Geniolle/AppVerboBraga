@@ -14,6 +14,7 @@ import ssl
 import threading
 import time
 import zlib
+from collections.abc import Iterator
 from urllib.parse import quote, urljoin, urlsplit
 
 USER_AGENT = "AppGenesis-Livraria/1.0"
@@ -91,10 +92,9 @@ class _PinnedConnection(http.client.HTTPSConnection):
             pass  # ja estava fechada
 
 
-def _read(response: http.client.HTTPResponse, max_bytes: int) -> bytes:
-    content = response.read(max_bytes + 1)
-    if len(content) > max_bytes:
-        raise FetchError("A resposta do site é demasiado grande.")
+def _read(response: http.client.HTTPResponse, max_bytes: int, deadline: float) -> bytes:
+    """Le aos poucos e ve o relogio em cada parte: com "Connection: close" o abort ja nao alcanca a ligacao."""
+    content = b"".join(_parts(response, max_bytes, deadline))
     if content[:2] != b"\x1f\x8b":
         return content
     # Comprimido, no transporte ou no ficheiro: descomprime ate ao mesmo limite.
@@ -103,6 +103,17 @@ def _read(response: http.client.HTTPResponse, max_bytes: int) -> bytes:
     if len(plain) > max_bytes:
         raise FetchError("A resposta do site é demasiado grande.")
     return plain
+
+
+def _parts(response: http.client.HTTPResponse, max_bytes: int, deadline: float) -> Iterator[bytes]:
+    size = 0
+    while part := response.read1(65536):
+        size += len(part)
+        if size > max_bytes:
+            raise FetchError("A resposta do site é demasiado grande.")
+        if time.monotonic() >= deadline:
+            raise FetchError("O site demorou demasiado a responder.")
+        yield part
 
 
 def fetch(url: str, *, max_bytes: int, deadline: float) -> tuple[bytes, str]:
@@ -126,7 +137,7 @@ def fetch(url: str, *, max_bytes: int, deadline: float) -> tuple[bytes, str]:
                 continue
             if response.status != 200:
                 raise FetchError(f"O site respondeu com o erro {response.status}.", response.status)
-            content = _read(response, max_bytes)
+            content = _read(response, max_bytes, deadline)
             # Cortada a meio pelo limite de tempo, a leitura acaba sem erro e com o conteudo incompleto.
             if time.monotonic() >= deadline:
                 raise FetchError("O site demorou demasiado a responder.")

@@ -61,10 +61,11 @@ def search_book(request: Request, fornecedor: str = "", titulo: str = "") -> Res
     if not website:
         return _answer({"error": "Este fornecedor não tem site."}, 422)
     try:
-        found = store_search.search(website, titulo[:255])
+        found, incomplete = store_search.search(website, titulo[:255])
     except store_search.SearchError as error:
         return _answer({"error": str(error)}, 422)
     return _answer({
+        "incomplete": incomplete,
         "results": [
             {
                 "title": item.title, "isbns": item.isbns,

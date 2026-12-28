@@ -334,8 +334,8 @@ def read_page(html: str, page: Page) -> Found | None:
 # ###################################################################################
 # (4) PESQUISA
 # ###################################################################################
-def search(website: str, title: str) -> list[Found]:
-    """Ate cinco livros do site, do mais parecido para o menos."""
+def search(website: str, title: str) -> tuple[list[Found], bool]:
+    """Ate cinco livros do site, do mais parecido para o menos, e se alguma pagina ficou por ler."""
     if not _words(title):
         raise SearchError("Escreva primeiro o título.")
     if not _busy.acquire(blocking=False):
@@ -363,7 +363,7 @@ def search(website: str, title: str) -> list[Found]:
             found = [item for item in pool.map(read, chosen) if item is not None]
         if not found and failures:
             raise failures[0]
-        return found
+        return found, bool(failures)
     except FetchError as error:
         raise SearchError(str(error)) from error
     finally:

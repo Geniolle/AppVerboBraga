@@ -8,6 +8,8 @@ from __future__ import annotations
 import gzip
 import ipaddress
 import json
+import socket
+import threading
 import time
 from io import BytesIO
 
@@ -137,7 +139,8 @@ def test_o_titulo_mais_parecido_vem_primeiro():
 def test_pesquisa_usa_a_lista_do_site_e_guarda_a(web):
     web[f"{SITE}/sitemap.xml"] = _sitemap("a-fe", "a-paz")
     web[f"{SITE}/produtos/a-fe/"] = _html(_product("a-fe", "A Fé", sku=A, image="https://cdn.example.com/pequena.png"))
-    found = search(SITE, "A fé")
+    found, incomplete = search(SITE, "A fé")
+    assert not incomplete
     assert [(item.title, item.isbns, item.image) for item in found] == [
         ("A Fé", (A,), "https://cdn.example.com/a-fe.png")]
     assert web["asked"] == [f"{SITE}/robots.txt", f"{SITE}/sitemap.xml", f"{SITE}/produtos/a-fe/"]
@@ -152,7 +155,7 @@ def test_indice_de_sitemaps_e_paginas_de_outro_site(web):
         f"<sitemap><loc>{SITE}/produtos.xml</loc></sitemap></sitemapindex>")
     web[f"{SITE}/produtos.xml"] = _sitemap("a-fe").replace("</urlset>", "<url><loc>https://outro.example.org/a-fe/</loc></url></urlset>")
     web[f"{SITE}/produtos/a-fe/"] = _html(_product("a-fe", "A Fé"))
-    assert [item.title for item in search(SITE, "fé")] == ["A Fé"]
+    assert [item.title for item in search(SITE, "fé")[0]] == ["A Fé"]
     assert web["asked"][2] == f"{SITE}/produtos.xml"
     assert not any("outro.example.org" in url for url in web["asked"])
 
@@ -160,7 +163,7 @@ def test_indice_de_sitemaps_e_paginas_de_outro_site(web):
 def test_respeita_o_robots(web):
     web[f"{SITE}/robots.txt"] = "User-agent: *\nDisallow: /produtos/\n"
     web[f"{SITE}/sitemap.xml"] = _sitemap("a-fe")
-    assert search(SITE, "fé") == []
+    assert search(SITE, "fé") == ([], False)
     assert f"{SITE}/produtos/a-fe/" not in web["asked"]
     store_search._cache.clear()
     web[f"{SITE}/robots.txt"] = 403
@@ -183,6 +186,11 @@ def test_pagina_em_baixo_e_erro_e_nao_falta_de_resultados(web):
     web[f"{SITE}/produtos/a-fe/"] = 500
     with pytest.raises(SearchError, match="não respondeu"):
         search(SITE, "fé")
+    web[f"{SITE}/sitemap.xml"] = _sitemap("a-fe", "fe-viva")
+    web[f"{SITE}/produtos/fe-viva/"] = _html(_product("fe-viva", "Fé viva"))
+    store_search._cache.clear()
+    found, incomplete = search(SITE, "fé")
+    assert [item.title for item in found] == ["Fé viva"] and incomplete
     with pytest.raises(SearchError, match="título"):
         search(SITE, " - ")
 
@@ -194,8 +202,9 @@ class _Response:
     def __init__(self, status=200, body=b"", location=""):
         self.status, self._body, self.headers = status, body, {"Location": location}
 
-    def read(self, size):
-        return self._body[:size]
+    def read1(self, size):
+        part, self._body = self._body[:size], self._body[size:]
+        return part
 
 
 @pytest.fixture()
@@ -278,6 +287,40 @@ def test_limites_de_tamanho_e_de_tempo(wire):
             _fetch()
     with pytest.raises(FetchError, match="demorou"):
         _fetch(seconds=0)
+
+
+@pytest.mark.parametrize("head", [b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n", b"HTTP/1.1 200 OK\r\nX-Lento: "])
+def test_site_que_responde_a_conta_gotas_nao_prende_o_servidor(monkeypatch, head):
+    """Ligacao verdadeira a um servidor local, sem TLS: um byte de cada vez, no corpo ou nos cabecalhos."""
+    server, stop = socket.create_server(("127.0.0.1", 0)), threading.Event()
+
+    def drip():
+        peer, _ = server.accept()
+        with peer:
+            peer.recv(4096)
+            try:
+                peer.sendall(head)
+                while not stop.wait(0.05):
+                    peer.sendall(b"x")
+            except OSError:
+                pass
+
+    class Plain(web_fetch._PinnedConnection):
+        def connect(self):
+            self.sock = socket.create_connection(server.getsockname(), self.timeout)
+
+    monkeypatch.setattr(web_fetch, "_public_address", lambda _host: "127.0.0.1")
+    monkeypatch.setattr(web_fetch, "_PinnedConnection", Plain)
+    threading.Thread(target=drip, daemon=True).start()
+    threading.Timer(6, stop.set).start()
+    started = time.monotonic()
+    try:
+        with pytest.raises(FetchError):
+            _fetch(max_bytes=10**6, seconds=0.6)
+        assert time.monotonic() - started < 3
+    finally:
+        stop.set()
+        server.close()
 
 
 # ###################################################################################

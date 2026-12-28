@@ -80,9 +80,10 @@
     say(box, "A procurar no site…");
     try {
       const query = new URLSearchParams({ fornecedor: box.querySelector("select").value, titulo: title });
-      const { results } = await (await read(`${box.dataset.bookSearch}?${query}`)).json();
+      const { results, incomplete } = await (await read(`${box.dataset.bookSearch}?${query}`)).json();
       list.replaceChildren(...results.map((result) => resultItem(box, result)));
-      say(box, results.length ? "Escolha o livro certo." : "Nenhum livro parecido neste site.");
+      say(box, (results.length ? "Escolha o livro certo." : "Nenhum livro parecido neste site.")
+        + (incomplete ? " Algumas páginas do site não responderam: o livro pode não estar aqui." : ""));
     } catch (error) {
       say(box, error.message, true);
     } finally {
