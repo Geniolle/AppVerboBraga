@@ -25,7 +25,7 @@
     {% set latest = block.rows[0] %}
     <article class="home-process-card-v1">
       <header class="home-process-head-v1">
-        <span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.menu_key) }}</span>
+        <span class="home-process-icon-v1" aria-hidden="true">{{ sidebar_icon_custom_svg(block.icon_key) or sidebar_icon(block.icon_menu_key or block.menu_key) }}</span>
         <span class="home-process-pill-v1{% if block.confirmed %} home-pill-ok-v1{% endif %}">{{ "Por confirmar" if block.own else "Confirmado" if block.confirmed else "Sem líder" if block.leaderless else ("Por responder" if block.swap else ("Novo" if block.accepted or block.absence_confirmed else ("Aguarda o colega" if block.swap_waiting else ("Aguarda o líder" if block.absence_waiting or block.refused_waiting else "Por resolver")))) }}</span>
       </header>
       {% if block.own %}
