@@ -832,7 +832,7 @@
         : confirmButton("close-cash", delivered ? "Entregar e fechar caixa" : "Fechar sem entregar", stays < 0);
       return `<div class="pos-page">${pageHead("Entregar à Tesouraria", "", true, "Voltar à contagem")}<aside><p class="pos-lead">Quanto dinheiro entrega à Tesouraria?</p>` +
         `<p class="pos-muted">O resto fica na gaveta, para a próxima abertura. Outra pessoa confirma no menu Caixa o valor que recebeu.</p>` +
-        `<div>${sumRow("Contado na gaveta", countedTotal())}${state.cash.other_methods.map((method) => sumRow(`${method.name}, não se entrega`, method.amount, "pos-muted")).join("")}</div></aside>` +
+        `<div>${sumRow("Contado na gaveta", countedTotal())}${state.cash.other_methods.map((method) => sumRow(`${method.name}, não se entrega`, method.amount, "pos-muted")).join("")}${state.cash.other_refunds.map((method) => sumRow(`Devolvido em ${method.name}`, -method.amount, "pos-muted")).join("")}</div></aside>` +
         `${moneyPanel([["Entrega", euros(delivered)], ["Fica na gaveta", euros(stays), stays < 0 ? "is-wrong" : ""]], "Tudo", confirm)}</div>`;
     },
 
