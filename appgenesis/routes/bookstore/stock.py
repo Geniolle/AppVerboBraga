@@ -21,7 +21,7 @@ from appgenesis.modules.bookstore.purchases import HeaderInput, LineInput
 from appgenesis.modules.bookstore.stock import Actor, CountInput
 from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.routes.bookstore.access import MenuAccess, open_menu, refuse
-from appgenesis.routes.bookstore.values import money, record_key
+from appgenesis.routes.bookstore.values import cents, money, record_key
 from appgenesis.services.access_actions import ACTION_CRIAR, ACTION_EDITAR, ACTION_ELIMINAR
 from appgenesis.services.app_shell_context import get_app_shell_context_v1
 from appgenesis.services.request_cache import cached_request
@@ -162,7 +162,7 @@ def _count_context(products: list[Any], typed: dict[str, Any] | None) -> dict[st
             if row.is_active or row.stock_quantity
         ],
         "count_reason": (typed or {}).get("motivo", ""),
-        "stock_value": money(sum((row.stock_quantity * row.average_cost for row in products), 0)),
+        "stock_value": money(sum((cents(row.stock_quantity * row.average_cost) for row in products), 0)),
         "stock_total": sum(row.stock_quantity for row in products),
     }
 

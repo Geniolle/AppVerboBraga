@@ -104,12 +104,12 @@ def factory(monkeypatch):
     monkeypatch.setattr(access_filter.FunctionsAdminRepository, "list_rows", lambda self, s, context=None: FUNCTIONS)
     monkeypatch.setattr(
         access_filter.AuthorizationProfileAdminRepository, "list_rows", lambda self, s, context=None: PROFILES)
-    monkeypatch.setattr(bookstore_module, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.catalog, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.importing, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.stock, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.pos, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.cash, "SessionLocal", make)
+    monkeypatch.setattr(bookstore_module.reports, "SessionLocal", make)
     monkeypatch.setattr(page_handler, "SessionLocal", make)
     yield make
     engine.dispose()
