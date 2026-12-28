@@ -287,7 +287,6 @@ def own_swap_waiting_blocks_v1(
                 rows.append({"record_id": row.get("record_id"), "section_key": row.get("section_key") or "",
                              "about": about, "cells": [about, "-"]})
         if rows:
-            label = str(item.get("label") or menu_key)
             blocks.append({
                 "menu_key": menu_key, "label": "Solicitação de troca", "title": "Solicitação de troca", "own": False,
                 "swap_waiting": True, "columns": [], "rows": rows,
