@@ -94,26 +94,30 @@
           <form method="post" action="/settings/mensagens/save">
             <div class="entity-config-fields-grid-v1">
               {% for field in messages_fields %}
+              {% set attrs %}
+                {% if field.readonly %}disabled{% elif field.required and not (field.kind == "password" and messages_settings.token_configured) %}required{% endif %}
+                {% if field.maxlength %}maxlength="{{ field.maxlength }}"{% endif %}
+              {% endset %}
               <div class="field">
                 <label for="messages_{{ field.key }}">{{ field.label }}</label>
                 {% if field.kind == "list" %}
-                <select id="messages_{{ field.key }}" name="{{ field.key }}">
+                <select id="messages_{{ field.key }}" name="{{ field.key }}" {{ attrs }}>
                   {% if field.value == "" %}<option value="">Selecione</option>{% endif %}
                   {% for option in field.options %}
                   <option value="{{ option.value }}" {% if option.value == field.value %}selected{% endif %}>{{ option.label }}</option>
                   {% endfor %}
                 </select>
                 {% elif field.kind == "longtext" %}
-                <textarea id="messages_{{ field.key }}" name="{{ field.key }}" maxlength="500" rows="3">{{ field.value }}</textarea>
+                <textarea id="messages_{{ field.key }}" name="{{ field.key }}" {{ attrs }} rows="3">{{ field.value }}</textarea>
                 {% elif field.kind == "password" %}
-                <input id="messages_{{ field.key }}" name="{{ field.key }}" type="password" autocomplete="new-password">
-                {% if messages_settings.token_configured %}
+                <input id="messages_{{ field.key }}" name="{{ field.key }}" {{ attrs }} type="password" autocomplete="new-password">
+                {% if messages_settings.token_configured and not field.readonly %}
                 <label><input type="checkbox" name="clear_access_token" value="true"> Remover token guardado</label>
                 {% endif %}
                 {% elif field.kind == "flag" %}
-                <input id="messages_{{ field.key }}" name="{{ field.key }}" type="checkbox" value="true" {% if field.value %}checked{% endif %}>
+                <input id="messages_{{ field.key }}" name="{{ field.key }}" {{ attrs }} type="checkbox" value="true" {% if field.value %}checked{% endif %}>
                 {% else %}
-                <input id="messages_{{ field.key }}" name="{{ field.key }}" type="{{ 'tel' if field.kind == 'phone' else field.kind }}" value="{{ field.value }}" {% if field.kind == "number" %}min="1" max="20"{% endif %}>
+                <input id="messages_{{ field.key }}" name="{{ field.key }}" {{ attrs }} type="{{ 'tel' if field.kind == 'phone' else field.kind }}" value="{{ field.value }}">
                 {% endif %}
               </div>
               {% endfor %}

@@ -1781,7 +1781,7 @@ def new_user_page(
             context["messages_settings"] = settings_for_messages
             context["messages_fields"] = message_fields(
                 sidebar_menu_settings, entity_id, settings_for_messages,
-                _active_department_options_v1(session, entity_id),
+                _active_department_options_v1(session, entity_id), session=session, user_id=current_user["id"],
             )
             context["messages_tab"] = next((
                 tab for tab in resolve_process_tabs_v1("sessoes", sidebar_menu_settings)

@@ -103,3 +103,111 @@ def test_weekly_delivery_slot_is_claimed_once_per_entity_and_week():
     finally:
         session.close()
         engine.dispose()
+
+################################################################################
+# (4) CAMPOS CONFIGURÁVEIS DA ENTIDADE
+################################################################################
+
+def test_additional_values_roundtrip_isolated_without_overwriting_credentials():
+    from appgenesis.use_cases.message_values import persist_changes
+
+    engine, session = _session()
+    try:
+        def save(changes):
+            persist_changes(session, 10, public_whatsapp_settings(session, 10), changes)
+            session.commit()
+        save({"custom_assinatura": "Equipa", "access_token": "fixture",
+              "custom_inativo": "preservar", "custom_numero": "123"})
+        save({"custom_assinatura": "Equipa atualizada", "access_token": ""})
+        values = public_whatsapp_settings(session, 10)
+        assert values["additional_values"] == {
+            "custom_assinatura": "Equipa atualizada", "custom_inativo": "preservar", "custom_numero": "123",
+        }
+        assert "fixture" not in repr(values)
+        assert whatsapp_credentials_for_entity(session, 10)["access_token"] == "fixture"
+        assert not public_whatsapp_settings(session, 11)["additional_values"]
+    finally:
+        session.close()
+        engine.dispose()
+
+
+def test_dynamic_fields_validate_scope_types_and_required():
+    from starlette.datastructures import FormData
+
+    from appgenesis.use_cases.message_values import validated_changes
+
+    key = "custom_assinatura"
+    field = dict(source_key=key, key=key, kind="text", label="Assinatura", value="old", required=True, maxlength=6)
+
+    def validate(items, **overrides):
+        return validated_changes([{**field, **overrides}], FormData(items), [], False)
+
+    assert validate({key: "Sim"}) == {key: "Sim"}
+    assert validate({key: "Sim"}, readonly=True) == {}
+    assert validate({}, kind="flag", required=False) == {key: False}
+    for data in ({key: ""}, {key: "demasiado"}, {"access_token": "x"}, {"clear_access_token": "true"},
+                 {"custom_outro": "x"}, [(key, "a"), (key, "b")]):
+        with pytest.raises(HTTPException):
+            validate(data)
+    for kind in ("number", "time", "date", "flag", "list"):
+        with pytest.raises(HTTPException):
+            validate({key: "abc"}, kind=kind, options=[])
+
+
+def test_new_menu_field_uses_its_key_and_render_metadata():
+    from pathlib import Path
+    from jinja2 import Environment
+    from appgenesis.services.message_form import message_fields
+
+    raw = "custom_assinatura"
+    menus = [{
+        "key": "sessoes",
+        "process_additional_fields": [
+            {"key": "custom_mensagens", "field_type": "header", "label": "Mensagens"},
+            {"key": raw, "field_type": "text", "label": "Assinatura", "is_required": True, "size": 45},
+        ],
+        "process_visible_field_rows": [{"field_key": raw, "header_key": "custom_mensagens"}],
+    }]
+    settings = {"additional_values": {raw: "Pastores & equipa"}}
+    fields = message_fields(menus, 10, settings, [])
+    assert len(fields) == 1
+    assert fields[0]["key"] == raw and fields[0]["required"]
+    template = Path("templates/new_user.html").read_text(encoding="utf-8")
+    start = template.index("{% for field in messages_fields %}")
+    fragment = template[start:template.index('<div class="form-actions">', start)]
+    html = Environment(autoescape=True).from_string(fragment).render(messages_fields=fields)
+    assert 'name="custom_assinatura"' in html and "Pastores &amp; equipa" in html
+    assert 'maxlength="45"' in html and "required" in html
+
+def test_save_and_reopen_from_configured_menu(monkeypatch):
+    from starlette.datastructures import FormData
+
+    from appgenesis.services.message_form import message_fields
+    from appgenesis.use_cases.message_values import save_form
+
+    key = "custom_assinatura"
+    fields = [{"key": "custom_mensagens", "field_type": "header", "label": "Mensagens"},
+              {"key": key, "field_type": "text", "label": "Assinatura", "size": 45}]
+    menus = [{"key": "sessoes", "process_additional_fields": fields,
+              "process_visible_field_rows": [{"field_key": key, "header_key": "custom_mensagens"}]}]
+    monkeypatch.setattr("appgenesis.menu_settings.get_sidebar_menu_settings", lambda *a, **kw: menus)
+    monkeypatch.setattr("appgenesis.services.access_filter.hidden_tab_keys_v1", lambda *a, **kw: set())
+    levels = {key: True}
+    monkeypatch.setattr("appgenesis.services.access_filter.object_field_levels_v1", lambda *a, **kw: levels)
+    engine, session = _session()
+    try:
+        save_form(session, 10, 1, FormData({key: "Equipa"}))
+        session.commit()
+        fields[-1]["label"] = "Novo nome"
+        levels[key] = False
+        save_form(session, 10, 1, FormData({key: "alteração indevida"}))
+        session.commit()
+        result = message_fields(menus, 10, public_whatsapp_settings(session, 10), [], session=session, user_id=1)
+        assert result[0]["label"] == "Novo nome"
+        assert result[0]["readonly"] and result[0]["value"] == "Equipa"
+        levels.clear()
+        with pytest.raises(HTTPException):
+            save_form(session, 10, 1, FormData({key: "oculto"}))
+    finally:
+        session.close()
+        engine.dispose()
