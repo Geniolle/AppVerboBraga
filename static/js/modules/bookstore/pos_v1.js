@@ -218,6 +218,8 @@
       cart = [];
       ui.sale = answer.sale;
       ui.screen = "fim";
+      // A venda seguinte comeca com a estante inteira.
+      setQuery("");
     } else {
       ui.screen = "venda";
     }

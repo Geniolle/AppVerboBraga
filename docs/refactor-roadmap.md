@@ -1487,3 +1487,6 @@ Só configuração em produção, sem código nem deploy.
 - **Migration:** nenhuma; as tabelas vieram na etapa 1.
 - **Testes:** `tests/test_livraria_pos_v1.py` e `tests/test_livraria_pos_js_v1.py`. Em Postgres 16: último livro em oito vendas simultâneas, o mesmo pedido oito vezes, abertura e fecho em corrida com vendas, sempre com o stock igual à soma. Fluxo completo num browser, com a resposta do servidor cortada a meio, em 1920, 1366, 1024, 800 e 390 px.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
+- **Produção:** PR #1132, 2026-12-28, com backup antes. Culto simulado na entidade 1001 (três vendas, em dinheiro, cartão e MB WAY, e uma retirada) fechado com diferença zero.
+- **Dados de teste apagados por SQL**, com autorização e backup antes. Antes: 1 caixa, 3 vendas e 291 exemplares; depois: 0 caixas, 0 vendas e 295 exemplares, com o stock igual à soma dos movimentos.
+- **Ajuste depois do culto simulado:** a pesquisa limpa-se quando a venda fica registada, para a venda seguinte começar com a estante inteira.
