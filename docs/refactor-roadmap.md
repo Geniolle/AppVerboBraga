@@ -1478,6 +1478,12 @@ Só configuração em produção, sem código nem deploy.
 - Reproduzido o erro com os parâmetros de navegação em teste isolado. Os parâmetros são excluídos da validação de chaves de configuração e nunca são persistidos ou utilizados como destino. Pedidos só com metadados ou com campos desconhecidos são rejeitados.
 - No Genesys passaram 23 testes focados, pyflakes e a suíte do CI com 2369 aprovados e 12 ignorados. A validação da nova imagem na ficha de produção depende do merge e deploy.
 
+### Mensagens — campos subsequentes no formulário
+
+- No ramo feat/mensagens-regras, a grelha usa a chave original dos campos e as regras do menu. Reaplica visibilidade e só leitura, preserva bloqueios por objeto e exclui o conteúdo da credencial dos acionadores. Sem nova operação no Adam ou alteração de dados.
+- Validação no contentor isolado do Genesys com 43 testes focados e suíte do CI com 2462 aprovados, 12 ignorados e dois avisos de dependências. Pyflakes e node --check passaram. Validação visual em produção pendente de CI, aprovação e deploy.
+- O PR #1152 anterior foi validado na entidade 1001 com 23 campos, três reuniões e uma gravação dos valores existentes com resposta 303. Sem envio.
+
 ### Mensagens — grupos e ocupação da linha
 
 - Validação do PR #1133 em produção na entidade 1001 com backup. Uma gravação pelo formulário devolveu 303, mantendo os valores existentes, o token e a pré-visualização de três reuniões. Sem SQL manual.
