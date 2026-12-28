@@ -10,11 +10,11 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from appgenesis.services.own_records_view import save_own_answer
-from appgenesis.services.scale_absences import dismiss_confirmed
+from appgenesis.services.scale_absences import dismiss_confirmed, leader_confirm_absence
 from appgenesis.services.scale_swaps import accept_swap, can_answer_v1, dismiss_accepted, request_swap
 
 # Tirar o aviso é de quem marca ausências.
-ABSENCE_REQUIRED = {"seen": ("criar",)}
+ABSENCE_REQUIRED = {"seen": ("criar",), "leader_confirm": ("editar", "criar")}
 
 
 def apply_scale_swap_v1(
@@ -58,10 +58,16 @@ def apply_scale_absence_v1(
     if action not in ABSENCE_REQUIRED or entity_id is None:
         return {"profile_error": "Sem permissão para esta ação neste processo."}
     try:
-        dismiss_confirmed(
-            session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, record_id=record_id,
-            menu_settings=menu_settings,
-        )
+        if action == "leader_confirm":
+            leader_confirm_absence(
+                session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, record_id=record_id,
+                menu_settings=menu_settings,
+            )
+        else:
+            dismiss_confirmed(
+                session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, record_id=record_id,
+                menu_settings=menu_settings,
+            )
     except ValueError as exc:
         session.rollback()
         return {"profile_error": str(exc)}
