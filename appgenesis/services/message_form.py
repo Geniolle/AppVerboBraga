@@ -11,7 +11,7 @@ from appgenesis.services.process_records_service import list_process_records
 # (1) METADADOS DO FORMULÁRIO
 ################################################################################
 
-def message_fields(menu_settings, entity_id, settings, departments):
+def message_fields(menu_settings, entity_id, settings, departments, *, session=None, user_id=None):
     from appgenesis.services.process_tabs import resolve_subprocess_section_fields_v1
 
     fields = resolve_subprocess_section_fields_v1(
@@ -19,14 +19,33 @@ def message_fields(menu_settings, entity_id, settings, departments):
     )
     definition = next((row for row in menu_settings if row.get("key") == "sessoes"), {})
     metadata = {f["key"]: f for f in definition.get("process_additional_fields", [])}
+    levels = None
+    if session is not None:
+        from appgenesis.services.access_filter import hidden_tab_keys_v1, object_field_levels_v1
+        scope = dict(entity_id=entity_id, user_id=user_id, menu_key="sessoes")
+        if "custom_mensagens" in hidden_tab_keys_v1(session, **scope):
+            return []
+        levels = object_field_levels_v1(session, **scope)
     result = []
     for field in fields:
-        source = metadata.get(field["key"], field)
+        raw = field["key"]
+        if raw not in metadata or not raw.startswith("custom_") or (levels is not None and raw not in levels):
+            continue
+        source = metadata[raw]
         key = field["key"].removeprefix("custom_wa_")
         kind = source.get("field_type", "text")
+        # Os campos novos conservam a chave completa. Só os antigos usam o nome da integração.
+        if settings and key != "access_token" and (
+            key not in settings or key in {"token_configured", "additional_values"}
+        ):
+            key = raw
         if key == "access_token":
             kind = "password"
-        value = settings.get(key, "")
+        elif kind not in {"text", "longtext", "phone", "number", "date", "email", "time", "flag", "list"}:
+            continue
+        value = settings.get(key, settings.get("additional_values", {}).get(raw, ""))
+        if kind == "password":
+            value = ""
         options = field.get("options") or []
         if source.get("list_source_type") == "active_departments":
             options = departments
@@ -34,7 +53,12 @@ def message_fields(menu_settings, entity_id, settings, departments):
             options = [dict(value=v, label=v) for v in source.get("manual_list_items") or []]
         if key == "weekday":
             options = [dict(value=i, label=opt["label"]) for i, opt in enumerate(options)]
-        result.append(dict(key=key, kind=kind, label=field["label"], value=value, options=options))
+        result.append(dict(
+            key=key, source_key=raw, kind=kind, label=field["label"], value=value, options=options,
+            required=bool(source.get("is_required") or field.get("required")),
+            readonly=bool(field.get("object_readonly") or (levels is not None and not levels[raw])),
+            maxlength=field.get("size") if kind in {"text", "longtext", "email", "phone"} else None,
+        ))
     return result
 
 

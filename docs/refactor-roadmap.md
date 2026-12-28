@@ -1470,3 +1470,9 @@ Só configuração em produção, sem código nem deploy.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 7. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
 - **Produção:** PR #1125, 2026-12-28, com backup antes. Simulação de uma folha inventada e da folha real na entidade 1001; nada gravado.
 - **Ajuste depois de simular a folha real (2026-12-28):** a coluna ISBN também traz códigos de barras que não são ISBN. Vão para o Código de barras do livro, em vez de se perderem. Sem migration.
+
+### Mensagens — gravação dos campos adicionais por entidade
+
+- Inventário em leitura na entidade 1001 com 23 campos associados à aba. O formulário e a gravação usam a configuração da entidade e as permissões por campo. Valores adicionais preservam a chave original e coexistem com a configuração cifrada da integração.
+- Validação no contentor isolado do Genesys com 22 testes focados, pyflakes e suíte do CI (2367 passaram, 12 ignorados). Testes de navegador no CI do PR. Nenhuma escrita de dados em produção. O monitor e a tentativa de teste mantêm-se separados.
+- O Adam não tem um fluxo de envio nesta área. Permanecem para as próximas etapas o editor de finalidades, a apresentação completa das regras, a origem dos dados e o processamento dinâmico.

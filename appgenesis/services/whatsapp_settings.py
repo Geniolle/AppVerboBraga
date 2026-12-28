@@ -73,6 +73,7 @@ def public_whatsapp_settings(session: Any, entity_id: int) -> dict[str, Any]:
         "template_language": str(stored.get("template_language") or "pt_PT"),
         "test_recipient_phone": str(stored.get("test_recipient_phone") or ""),
         "intro_text": str(stored.get("intro_text") or ""),
+        "additional_values": dict(stored.get("additional_values") or {}),
         "token_configured": bool(stored.get("access_token_encrypted")),
     }
 
@@ -116,6 +117,14 @@ def finish_weekly_message_slot(session: Any, entity_id: int, week_key: str, *, a
     session.commit()
 
 
+def lock_message_settings(session: Any, entity_id: int) -> None:
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(:namespace, :entity_id)"),
+            {"namespace": _LOCK_NAMESPACE, "entity_id": int(entity_id)},
+        )
+
+
 def save_whatsapp_settings(
     session: Any,
     *,
@@ -131,6 +140,7 @@ def save_whatsapp_settings(
     access_token: str,
     clear_access_token: bool,
     meeting_type: str | None = None,
+    additional_values: dict[str, Any] | None = None,
     summary_texts: dict[str, str] | None = None,
     weekday: int = 6,
     send_time: str = "09:00",
@@ -139,11 +149,7 @@ def save_whatsapp_settings(
     scheduled_enabled: bool = False,
     scheduled_recipient: str = "",
 ) -> dict[str, Any]:
-    if session.get_bind().dialect.name == "postgresql":
-        session.execute(
-            text("SELECT pg_advisory_xact_lock(:namespace, :entity_id)"),
-            {"namespace": _LOCK_NAMESPACE, "entity_id": int(entity_id)},
-        )
+    lock_message_settings(session, entity_id)
     department = str(department_name or "").strip()
     phone_id = str(phone_number_id or "").strip()
     version = str(graph_api_version or "").strip()
@@ -224,6 +230,8 @@ def save_whatsapp_settings(
                                   and clean_template_language and encrypted_token and destination):
         raise HTTPException(422, "Complete a configuração e o destino semanal para ativar.")
     updated = {
+        **stored,
+        "additional_values": {**(stored.get("additional_values") or {}), **(additional_values or {})},
         "weekday": weekday, "send_time": send_time, "timezone": timezone,
         "preview_limit": preview_limit, "scheduled_enabled": scheduled_enabled,
         "scheduled_recipient": destination, "meeting_type": selected_type, **texts,
