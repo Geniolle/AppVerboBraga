@@ -1458,3 +1458,13 @@ Só configuração em produção, sem código nem deploy.
 - **Testes:** `tests/test_livraria_stock_v1.py`; em Postgres 16, doze compras simultâneas, fatura repetida, perda e anulação em corrida, sempre com stock igual à soma; fluxo completo num browser em 1366, 1024 e 390 px.
 - **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
 - **Produção:** `7472ff00`, testado na 1001. Dados de teste apagados por SQL, com backup antes: movimentos 5 → 0, linhas de compra 2 → 0, compras 2 → 0, livros 1 → 0.
+
+## 2026-12-27 — Livraria, etapa 4: importação da folha
+
+- **Separador Importar** no Catálogo: simula, mostra o que entra e o que precisa de correção, e só depois grava. A simulação é a própria importação, desfeita no fim.
+- **Pode repetir-se:** um livro que já existe nunca muda e uma linha de compra nunca entra duas vezes. As capas ligam-se pelo nome do ficheiro.
+- **Fora desta etapa:** as vendas antigas, que ficam para a etapa 7.
+- **Migration** `livraria03`: coluna `import_key` em `bookstore_purchase_lines`, única por entidade. Nenhum registo existente muda.
+- **Dependências novas:** `openpyxl` (ler `.xlsx`) e `defusedxml` (protege a leitura de ficheiros preparados para esgotar a memória).
+- **Testes:** `tests/test_livraria_importacao_v1.py`, com uma folha inventada; fluxo completo num browser com Postgres 16, com 267 títulos, 148 compras e 101 vendas, em 1366, 1024 e 390 px.
+- **Spec:** `docs/specs/livraria-pos-v1.md`, secção 7. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).

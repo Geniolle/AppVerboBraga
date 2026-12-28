@@ -9,11 +9,7 @@
 {% endblock %}
 
 {% block module_tabs %}
-  <nav id="submenu-items" class="menu-tabs" aria-label="Abas do catálogo">
-    {% for key, label in tabs %}
-    <a href="{{ route }}?tab={{ key }}" class="submenu-item{% if key == tab %} active{% endif %}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
-    {% endfor %}
-  </nav>
+  {% include "modules/bookstore/catalog_tabs.html" %}
 {% endblock %}
 
 {# ################################################################################### #}

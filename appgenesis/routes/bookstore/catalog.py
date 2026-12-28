@@ -18,7 +18,7 @@ from appgenesis.modules.bookstore import catalog as service
 from appgenesis.modules.bookstore.catalog import CatalogError, ProductInput
 from appgenesis.modules.bookstore.covers import MAX_MB, delete_cover, store_cover
 from appgenesis.modules.menus import MODULE_MENUS
-from appgenesis.routes.bookstore.access import MenuAccess, open_menu, refuse
+from appgenesis.routes.bookstore.access import MenuAccess, menu_actions, open_menu, refuse
 from appgenesis.routes.bookstore.values import money, record_key
 from appgenesis.services.access_actions import ACTION_CRIAR, ACTION_EDITAR, ACTION_ELIMINAR
 from appgenesis.services.app_shell_context import get_app_shell_context_v1
@@ -38,6 +38,14 @@ TABS: dict[str, tuple[str, str, str, bool]] = {
     "editoras": ("publisher", "Editoras", "editora", True),
 }
 ACTIVE, INACTIVE = "ativo", "inativo"
+IMPORT_ROUTE = f"{ROUTE}/importar"
+PURCHASES_MENU_KEY = "livraria_compras"
+TAB_LINKS = [(key, label) for key, (_, label, _, _) in TABS.items()]
+
+
+def can_import(session: Session, access: MenuAccess) -> bool:
+    """A importacao cria livros e compras: precisa de Criar nos dois menus."""
+    return ACTION_CRIAR in access.actions and ACTION_CRIAR in menu_actions(session, access, PURCHASES_MENU_KEY)
 
 
 # ###################################################################################
@@ -104,7 +112,8 @@ def _page(
             visible_menu_keys=access.visible_menu_keys,
         ),
         "route": ROUTE,
-        "tabs": [(key, label) for key, (_, label, _, _) in TABS.items()],
+        "tabs": TAB_LINKS,
+        "import_route": IMPORT_ROUTE if can_import(session, access) else "",
         "tab": tab,
         "plural": plural,
         "singular": singular,
@@ -281,4 +290,4 @@ def catalog_save(
         return _back(tab, success=f"{singular} guardad{'a' if feminine else 'o'}.")
 
 
-__all__ = ["MENU_KEY", "router"]
+__all__ = ["IMPORT_ROUTE", "MENU_KEY", "ROUTE", "TAB_LINKS", "can_import", "router"]

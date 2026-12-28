@@ -214,9 +214,12 @@ class BookstorePurchaseLine(Base):
         PERCENT, nullable=False, default=Decimal("0"), server_default=text("0")
     )
     unit_cost: Mapped[Decimal] = mapped_column(COST, nullable=False)
+    # Linha da folha AppVerboShop de onde veio: importar outra vez nao a repete.
+    import_key: Mapped[Optional[str]] = mapped_column(String(40))
 
     __table_args__ = (
         UniqueConstraint("entity_id", "id", name="uq_bookstore_purchase_lines_entity_id"),
+        UniqueConstraint("entity_id", "import_key", name="uq_bookstore_purchase_lines_import_key"),
         UniqueConstraint("purchase_id", "line_number", name="uq_bookstore_purchase_lines_line"),
         _entity_fk("purchase_id", "bookstore_purchases", "fk_bookstore_purchase_lines_purchase", ondelete="CASCADE"),
         _entity_fk("product_id", "bookstore_products", "fk_bookstore_purchase_lines_product"),

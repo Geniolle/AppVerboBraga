@@ -1,6 +1,6 @@
 # Livraria e ponto de venda (v1)
 
-**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base), 2 (catálogo) e 3 (compras e stock) implementadas. Ponto de venda, Caixa e Relatórios abrem, mas ainda não têm funções.
+**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base), 2 (catálogo), 3 (compras e stock) e 4 (importação da folha) implementadas. Ponto de venda, Caixa e Relatórios abrem, mas ainda não têm funções.
 
 Módulo **Livraria**: ponto de venda tátil (POS), catálogo, compras, stock, caixa e relatórios da Verbo Shop. Substitui a folha de cálculo AppVerboShop.
 
@@ -112,21 +112,25 @@ Testes obrigatórios: dois POS a vender o último livro ao mesmo tempo, envio re
 
 ## 7. Importação da folha
 
-O dono da folha exporta-a em `.xlsx` e entrega a pasta `TITULOS_Images`. O ficheiro nunca entra no Git, porque tem contactos de pessoas.
+Separador **Importar** do Catálogo, para quem tem Criar no Catálogo e em Compras e stock. A pessoa transfere a folha em `.xlsx`, simula, lê o relatório e só depois importa. O ficheiro não fica no servidor nem entra no Git, porque tem contactos de pessoas.
 
-1. **Simulação:** normaliza ISBN, preços, datas e espaços, e lista os problemas sem gravar.
-2. **Correção** na folha, por quem conhece os livros.
-3. **Contagem física** da estante no dia do arranque. É ela que define o stock inicial; o stock da folha só serve para comparar.
-4. **Histórico:** compras e vendas antigas entram para os relatórios, sem mexer no stock contado nem na caixa.
+**Simular é importar e desfazer no fim.** O relatório não pode prometer o que a gravação recusa. Ao importar, o servidor refaz a conta: se a folha ou o Catálogo mudaram desde a simulação, não grava e mostra o novo relatório.
 
-Problemas já vistos na amostra:
+| Assunto | Regra |
+|---|---|
+| O que se lê | `TITULOS`, `DB_COMPRAS` e `DB_VENDAS`. Os separadores de contactos (`EmailLideres`, `SendEmail`) nunca se leem |
+| Livro que já existe | Nunca muda. Reconhece-se pelo ISBN ou código de barras e, sem ISBN, pelo título |
+| ISBN inválido | O livro entra sem ISBN e fica no relatório |
+| Dois títulos com o mesmo ISBN | Nenhum entra, nem as compras deles, até corrigir |
+| Preço de venda | Valor de capa da compra mais recente; sem compra, o da última venda; sem nenhum, o livro entra inativo. Uma compra com data ou estado por corrigir só dá o preço em último caso |
+| Compras | Uma por data e editora, que fica como fornecedor. Só linhas com `STATUS` concluído. Entram com a data original e somam ao stock |
+| Repetir | A linha da folha (`ID_TABLE`) fica em `bookstore_purchase_lines.import_key`: importar outra vez só traz o que falta. Se uma linha já importada mudar de livro ou de quantidade na folha, o relatório avisa e nada muda. Uma compra importada e depois anulada não volta a entrar; regista-se de novo no Gênesis |
+| Vendas antigas | Ficam para a etapa 7. O relatório mostra as vendas a crédito, sem nomes, para não se perder nenhuma dívida |
+| Capas | Escolhem-se as imagens da pasta `TITULOS_Images`; cada uma vai para o livro com esse nome de ficheiro. Nunca substitui uma capa. Pode fazer-se mais tarde, simulando a folha outra vez |
 
-- ISBN com 10 dígitos, com hífenes, com 12 dígitos e um código da Amazon na coluna ISBN.
-- "BÍBLIA INFANTIL" registada como autor; "OUTROS AUTORES" como editora.
-- Preço de venda muito acima do preço de capa.
-- Venda com um livro sem quantidade: o total não bate com o valor recebido.
+Limites: 5 MB por folha e 5000 linhas por separador.
 
-Os contactos dos separadores `EmailLideres` e `SendEmail` não são importados.
+Depois de importar, o stock mostra tudo o que foi comprado. A **contagem física** da estante, no dia do arranque, define o stock real (Compras e stock, Inventário).
 
 ## 8. Decisões em aberto
 

@@ -32,6 +32,8 @@ class LineInput:
     quantity: str
     cover_price: str
     discount: str = ""
+    # So nas compras vindas da folha: o ID_TABLE da linha, para nao entrar duas vezes.
+    import_key: str = ""
 
 
 @dataclass(frozen=True)
@@ -49,7 +51,7 @@ def today() -> date:
     return datetime.now(ZoneInfo("Europe/Lisbon")).date()
 
 
-def _discount(value: str) -> Decimal:
+def parse_discount(value: str) -> Decimal:
     clean = str(value or "").replace("%", "").strip() or "0"
     if not re.fullmatch(r"[0-9]{1,3}([.,][0-9]{1,2})?", clean) or Decimal(clean.replace(",", ".")) > 100:
         raise CatalogError("O desconto tem de ser uma percentagem de 0 a 100.")
@@ -152,13 +154,13 @@ def register_purchase(
                 raise CatalogError("o livro está inativo.")
             quantity = parse_quantity(line.quantity)
             cover_price = parse_price(line.cover_price, "o preço de capa")
-            discount = _discount(line.discount)
+            discount = parse_discount(line.discount)
         except CatalogError as error:
             raise CatalogError(f"Linha {position}, {product.title}: {error}") from error
         row = BookstorePurchaseLine(
             entity_id=entity_id, purchase_id=purchase.id, line_number=position, product_id=product.id,
             quantity=quantity, cover_price=cover_price, discount_percent=discount,
-            unit_cost=round_cost(cover_price * (100 - discount) / 100),
+            unit_cost=round_cost(cover_price * (100 - discount) / 100), import_key=line.import_key or None,
         )
         session.add(row)
         session.flush()
@@ -208,6 +210,6 @@ def void_purchase(session: Session, entity_id: int, number: int, reason: str, ac
 
 
 __all__ = [
-    "HeaderInput", "LineInput", "get_purchase", "list_lines", "list_purchases", "register_purchase", "today",
-    "update_purchase", "void_purchase",
+    "HeaderInput", "LineInput", "get_purchase", "list_lines", "list_purchases", "parse_discount",
+    "register_purchase", "today", "update_purchase", "void_purchase",
 ]
