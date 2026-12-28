@@ -499,13 +499,13 @@
     ui.screen = screen;
     ui.layer = "";
     ui.mustCheck = false;
-    if (screen !== "fechar") {
-      ui.notes = "";
-    }
+    // Um motivo por registar nao passa para a nota do fecho.
+    ui.notes = "";
     ui.typed = screen === "abrir" ? rules.centsText(state.suggested_opening) : "";
     // Um valor sugerido desaparece quando se escreve outro.
     ui.fresh = screen === "abrir";
-    if (screen === "pagar" && !state.methods.some((row) => row.id === ui.method)) {
+    // Cada venda comeca na primeira forma de pagamento: a da venda anterior fazia confirmar a errada.
+    if (screen === "pagar") {
       ui.method = state.methods.length ? state.methods[0].id : null;
     }
   }
@@ -578,6 +578,9 @@
     keysBox.hidden = false;
     document.body.classList.add("pos-keys-open");
     input.focus();
+    if (numeric) {
+      input.select();
+    }
     input.scrollIntoView({ block: "center" });
   }
 
@@ -774,6 +777,12 @@
       event.preventDefault();
       return;
     }
+    // So depois de levantar o dedo: ao pousar, o teclado abria por baixo dele.
+    const input = event.target.closest("[data-keys]");
+    if (input && event.pointerType && event.pointerType !== "mouse") {
+      showKeys(input);
+      return;
+    }
     const target = event.target.closest("[data-action]");
     if (target && !busy) {
       ACTIONS[target.dataset.action](target.dataset.value || "");
@@ -785,10 +794,6 @@
   // Toque longo num livro mostra o detalhe.
   document.addEventListener("pointerdown", (event) => {
     held = false;
-    const input = event.target.closest("[data-keys]");
-    if (input && event.pointerType !== "mouse") {
-      showKeys(input);
-    }
     const tile = event.target.closest("[data-book]");
     if (tile && event.button === 0) {
       holdTimer = window.setTimeout(() => {
