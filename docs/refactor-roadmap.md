@@ -1472,6 +1472,12 @@ Só configuração em produção, sem código nem deploy.
 - **Ajuste depois de simular a folha real (2026-12-28):** a coluna ISBN também traz códigos de barras que não são ISBN. Vão para o Código de barras do livro, em vez de se perderem. Sem migration.
 - **Importação da folha real (2026-12-28):** autorizada pelo dono do projeto, na entidade 1001. Antes: 0 livros e 0 compras; depois: 260 livros (146 ativos, 114 sem preço nos inativos), 11 compras e 295 exemplares. Uma segunda simulação não encontrou nada novo.
 
+### Mensagens — compatibilidade com a navegação após guardar
+
+- A publicação do PR #1131 apresentou 23 campos e a pré-visualização correta na entidade 1001. Guardar devolveu HTTP 422 antes da persistência devido aos dois parâmetros de navegação do controlador global. A imagem anterior foi reposta, com HTTP 303 na gravação e 23 campos preservados. Sem alterações de esquema ou envios manuais.
+- Reproduzido o erro com os parâmetros de navegação em teste isolado. Os parâmetros são excluídos da validação de chaves de configuração e nunca são persistidos ou utilizados como destino. Pedidos só com metadados ou com campos desconhecidos são rejeitados.
+- No Genesys passaram 23 testes focados, pyflakes e a suíte do CI com 2369 aprovados e 12 ignorados. A validação da nova imagem na ficha de produção depende do merge e deploy.
+
 ### Mensagens — gravação dos campos adicionais por entidade
 
 - Inventário em leitura na entidade 1001 com 23 campos associados à aba. O formulário e a gravação usam a configuração da entidade e as permissões por campo. Valores adicionais preservam a chave original e coexistem com a configuração cifrada da integração.

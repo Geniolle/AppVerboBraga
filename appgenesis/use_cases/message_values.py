@@ -54,7 +54,9 @@ def validated_changes(fields, form, rules, has_token):
     allowed = set(by_key)
     if "access_token" in allowed:
         allowed.add("clear_access_token")
-    if not fields or len(fields) != len(by_key) or set(form) - allowed:
+    # Metadados do controlador de navegação. Nunca gravar nem usar como destino.
+    submitted = set(form) - {"return_url", "appgenesis_after_save"}
+    if not fields or len(fields) != len(by_key) or submitted - allowed or (form and not submitted):
         raise HTTPException(422, "Verifique os campos configurados em Mensagens.")
     if any(len(form.getlist(k)) != 1 or not isinstance(form[k], str) for k in form):
         raise HTTPException(422, "Campo repetido em Mensagens.")
