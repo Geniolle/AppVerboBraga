@@ -15,7 +15,9 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from appgenesis.models import BookstoreProduct, BookstorePurchase, BookstorePurchaseLine, BookstoreStockMovement
+from appgenesis.models import (
+    BookstoreProduct, BookstorePurchase, BookstorePurchaseLine, BookstoreSale, BookstoreSaleLine, BookstoreStockMovement,
+)
 from appgenesis.modules.bookstore.catalog import CatalogError, clean_text, lock_entity, parse_price
 
 COST_STEP = Decimal("0.0001")
@@ -182,13 +184,15 @@ def register_count(
 # ###################################################################################
 def list_movements(
     session: Session, entity_id: int, limit: int, product_number: int | None = None
-) -> list[tuple[BookstoreStockMovement, BookstoreProduct, int | None]]:
-    """Os mais recentes primeiro, com o livro e o numero da compra de onde vieram."""
+) -> list[tuple[BookstoreStockMovement, BookstoreProduct, int | None, int | None]]:
+    """Os mais recentes primeiro, com o livro e o numero da compra ou da venda de onde vieram."""
     query = (
-        select(BookstoreStockMovement, BookstoreProduct, BookstorePurchase.number)
+        select(BookstoreStockMovement, BookstoreProduct, BookstorePurchase.number, BookstoreSale.number)
         .join(BookstoreProduct, BookstoreProduct.id == BookstoreStockMovement.product_id)
         .outerjoin(BookstorePurchaseLine, BookstorePurchaseLine.id == BookstoreStockMovement.purchase_line_id)
         .outerjoin(BookstorePurchase, BookstorePurchase.id == BookstorePurchaseLine.purchase_id)
+        .outerjoin(BookstoreSaleLine, BookstoreSaleLine.id == BookstoreStockMovement.sale_line_id)
+        .outerjoin(BookstoreSale, BookstoreSale.id == BookstoreSaleLine.sale_id)
         .where(BookstoreStockMovement.entity_id == entity_id)
     )
     if product_number is not None:

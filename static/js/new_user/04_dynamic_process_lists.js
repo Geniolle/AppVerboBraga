@@ -423,6 +423,15 @@ function setRecordNoticeV1(text) {
 
 // Simular (escala recusada): o líder vê quem pode ocupar o lugar e clica num nome, que preenche a pessoa.
 // Os nomes já passaram a avaliação da escala no servidor; o registo só grava pelo fluxo normal.
+// A caixa do Simular fica logo abaixo do formulario, dentro do mesmo sitio visivel (linha inline).
+// Chamada ao abrir o formulario inline: antes disso o formulario ainda esta no cartao escondido.
+function placeSimulateBoxV1() {
+  const boxEl = document.getElementById("dynamic-process-simulate");
+  if (boxEl && dynamicProcessEditFormEl) {
+    dynamicProcessEditFormEl.insertAdjacentElement("afterend", boxEl);
+  }
+}
+
 function renderSimulateV1(row) {
   if (!dynamicProcessEditFormEl) {
     return;
@@ -431,8 +440,11 @@ function renderSimulateV1(row) {
   if (!boxEl) {
     boxEl = document.createElement("div");
     boxEl.id = "dynamic-process-simulate";
-    boxEl.className = "admin-subsection";
-    dynamicProcessEditFormEl.querySelector(".profile-edit-actions").before(boxEl);
+    boxEl.className = "process-simulate-box-v1";
+  }
+  // A caixa so e colocada no sitio certo ao abrir o formulario inline (placeSimulateBoxV1).
+  if (!boxEl.parentNode) {
+    dynamicProcessEditFormEl.insertAdjacentElement("afterend", boxEl);
   }
   const simulate = row && row.simulate;
   boxEl.replaceChildren();
@@ -441,8 +453,10 @@ function renderSimulateV1(row) {
     return;
   }
   const listEl = document.createElement("div");
+  listEl.className = "process-simulate-list-v1";
   const buttonEl = document.createElement("button");
   buttonEl.type = "button";
+  buttonEl.className = "process-simulate-btn-v1";
   buttonEl.textContent = "Simular";
   buttonEl.addEventListener("click", async () => {
     const menuKey = document.getElementById("dynamic-process-menu-key").value;
@@ -461,6 +475,7 @@ function renderSimulateV1(row) {
     data.names.forEach((name) => {
       const optionEl = document.createElement("button");
       optionEl.type = "button";
+      optionEl.className = "process-simulate-chip-v1";
       optionEl.textContent = name;
       optionEl.addEventListener("click", () => {
         const fieldEl = dynamicProcessEditFormEl.querySelector(`[name="process_field__${simulate.person_key}"]`);
@@ -1097,6 +1112,7 @@ function placeDynamicProcessFormInRowV1(anchorRowEl, bodyEl) {
     bodyEl.insertBefore(holderEl, bodyEl.firstChild);
   }
   dynamicProcessEditFormEl.style.display = "";
+  placeSimulateBoxV1();
   dynamicProcessInlineHolderV1 = holderEl;
   dynamicProcessInlineSnapshotV1 = serializeDynamicProcessFormV1();
 }

@@ -1,6 +1,6 @@
 # Livraria e ponto de venda (v1)
 
-**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base), 2 (catálogo), 3 (compras e stock) e 4 (importação da folha) implementadas. Ponto de venda, Caixa e Relatórios abrem, mas ainda não têm funções.
+**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base), 2 (catálogo), 3 (compras e stock), 4 (importação da folha) e 5 (ponto de venda e caixa) implementadas. Até à etapa 6, o ponto de venda serve só para testes: faltam a confirmação fiscal, a anulação e o comprovativo. O menu Relatórios abre, mas ainda não tem funções.
 
 Módulo **Livraria**: ponto de venda tátil (POS), catálogo, compras, stock, caixa e relatórios da Verbo Shop. Substitui a folha de cálculo AppVerboShop.
 
@@ -87,6 +87,16 @@ Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
 - **Inventário:** Editar escreve a quantidade contada e o servidor regista a diferença como acerto. Recusa a contagem se o stock mudou desde que o ecrã abriu. Um livro sem custo conhecido pede o custo, para a margem não sair errada.
 - **Perdas e ofertas:** Criar regista-as em Movimentos, com motivo e nunca acima do stock. Os movimentos não se alteram nem se apagam. O ecrã mostra os últimos 500; os mais antigos veem-se por livro.
 - Só `appgenesis/modules/bookstore/stock.py` escreve o stock e o custo médio. Bloqueia sempre a entidade e depois os livros, por ordem de id. O ecrã avisa se o stock de um livro não for a soma dos seus movimentos.
+- **Ponto de venda:** as regras estão em `sales.py` (vender), `cash.py` (caixa) e `payment_methods.py`. O ecrã troca JSON com `routes/bookstore/pos.py`, com o dinheiro em cêntimos inteiros, e cada resposta traz os livros e a caixa atuais. As contas do ecrã estão em `pos_rules_v1.js`, testadas em Node; `pos_v1.js` só desenha e envia.
+- **Resposta perdida:** a venda enviada fica guardada no equipamento até haver resposta. Enquanto não houver, o ecrã só deixa repetir o mesmo pedido, mesmo depois de recarregar. O mesmo identificador com outros livros, outro valor ou outra forma de pagamento é recusado. Abrir, movimentar e fechar nunca se repetem sozinhos: o ecrã relê primeiro o que ficou gravado.
+- **Caixa:** uma aberta por entidade, partilhada por todos os equipamentos. Quem tem Criar no Ponto de venda também abre, reforça, retira para a Tesouraria e fecha, mesmo sem o menu Caixa; o nome e a hora ficam gravados. Um reforço ou uma retirada levam sempre motivo.
+- **Fecho:** contagem de 200 € a 1 cêntimo, com o valor esperado à vista. Com diferença, só fecha com uma nota. Se entrar uma venda enquanto se conta, o fecho é recusado e o valor esperado atualiza-se. O dinheiro contado é a sugestão para a abertura seguinte.
+- **Dia da caixa:** muda às 05:00 de Lisboa, para uma vigília não cortar a caixa a meio. Uma caixa de outro dia tem de se fechar antes de vender.
+- **Formas de pagamento:** Dinheiro, Cartão e MB WAY criam-se na primeira abertura do ponto de venda ou da Caixa e mudam-se no menu Caixa. Só a que «entra na gaveta e dá troco» conta para o fecho. Cada venda guarda o nome da forma de pagamento desse dia.
+- **À venda** só aparecem livros ativos e com preço. Um livro esgotado vê-se, mas não se junta à venda. «Mais vendidos» conta os últimos 180 dias.
+- **Leitor:** uma sequência rápida de teclas com Enter é uma leitura. Junta o livro com o cursor em qualquer sítio e nunca escreve no valor recebido nem na contagem. O ISBN de 10 algarismos também é aceite.
+- **Teclado no ecrã** próprio: com um leitor USB ligado, o Windows pensa que há teclado e não mostra o dele.
+- O menu **Caixa** mostra cada caixa com as contas, a contagem, os movimentos e as vendas.
 - Um menu pode abrir a rota de um módulo: a ligação entre menu, módulo e rota está em `appgenesis/modules/menus.py`. O nome, o ícone, a ordem e a secção continuam em Definições > Menu.
 - O menu lateral e a rota usam a mesma regra (`resolve_visible_menu_keys_v1`): o que não aparece no menu responde 403. Vale também para quem tem a função com todos os menus, se a entidade não tiver o módulo.
 - `scripts/modules/setup_bookstore.py` cria o módulo, a secção e os menus; com `--activate <Nº>` ativa-o numa entidade. O acesso das pessoas dá-se nos perfis de autorização.
