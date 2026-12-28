@@ -1527,3 +1527,9 @@ Só configuração em produção, sem código nem deploy.
 - **Produção:** PR 1148 (merge `7d0a9640`) com deploy em 2026-12-28 e backup antes. Na entidade 1001, só leitura: os quatro relatórios são iguais à base de dados e os quatro ficheiros Excel transferem-se.
 - **Fora desta parte:** entrega à Tesouraria (7B) e vendas antigas da folha (7C).
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
+
+## 2026-12-28 — Livraria: capas dos livros (dados em produção)
+
+- **Entidade 1001:** livros com capa passaram de 0 para 224, em 260. Backup antes: `appgenesis-prod-pre-capas-20261228-160144.sql.gz`.
+- **Origem:** pasta `TITULOS_Images` da folha, gravada com `store_cover` no volume `app_bookstore_prod`. As imagens não entram no Git.
+- **A folha tinha capas trocadas:** 26 imagens serviam a dois livros. Cada capa foi comparada com o título; as trocas que a pasta permitia corrigir foram corrigidas e 36 livros ficaram sem capa, 15 deles ativos.
