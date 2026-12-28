@@ -468,7 +468,16 @@ function relayoutProcessGridV1(gridEl) {
 ////////////////////////////////////////////////////////////////////////////////
 // (1) Grelhas configuráveis renderizadas pelo servidor
 ////////////////////////////////////////////////////////////////////////////////
-function bindProcessGridRulesV1(gridEl) {
+function applyLinkedRestrictionsV1(fields, hidden, locked) {
+  fields.forEach(({ el, key }) => {
+    const linked = el.dataset.ruleLinked;
+    if (!linked) return;
+    if (hidden.has(linked)) hidden.add(key);
+    if (locked.has(linked)) locked.add(key);
+  });
+}
+
+function bindProcessGridRulesV2(gridEl) {
   const menu = getSidebarMenuSetting(gridEl.dataset.processRulesMenu);
   const rules = menu && menu.process_subsequent_fields;
   if (!Array.isArray(rules) || !rules.length) {
@@ -497,7 +506,9 @@ function bindProcessGridRulesV1(gridEl) {
     for (let pass = 0; pass <= fields.length; pass += 1) {
       getHiddenProcessTargets(rules, current).forEach((key) => hidden.add(key));
       getReadonlyProcessTargets(rules, saved, current).forEach((key) => locked.add(key));
-      let changed = false;
+      const previousSize = hidden.size + locked.size;
+      applyLinkedRestrictionsV1(fields, hidden, locked);
+      let changed = hidden.size + locked.size !== previousSize;
       fields.forEach(({ key }) => {
         if ((hidden.has(key) || locked.has(key)) && current[key] !== saved[key]) {
           current[key] = saved[key];
@@ -539,7 +550,7 @@ function bindProcessGridRulesV1(gridEl) {
 function setupProcessLayoutGridsV2() {
   document.querySelectorAll("[data-process-layout-grid]").forEach((gridEl) => {
     applyProcessFieldGroupsV1(gridEl);
-    if (gridEl.dataset.processRulesMenu) bindProcessGridRulesV1(gridEl);
+    if (gridEl.dataset.processRulesMenu) bindProcessGridRulesV2(gridEl);
     relayoutProcessGridV1(gridEl);
     if (typeof ResizeObserver === "function") {
       const observer = new ResizeObserver(() => relayoutProcessGridV1(gridEl));

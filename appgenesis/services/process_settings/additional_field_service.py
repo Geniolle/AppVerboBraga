@@ -471,6 +471,8 @@ def update_sidebar_menu_additional_fields_v4(
     for raw_item in fields or []:
         if not isinstance(raw_item, dict):
             continue
+        # A finalidade só é alterada pelo editor de layout validado.
+        raw_item.pop("message_purpose", None)
         previous_item = previous_by_key.get(str(raw_item.get("key") or "").strip().lower())
         if not previous_item:
             continue
@@ -706,6 +708,7 @@ PROCESS_FIELD_LAYOUT_KEYS_V1 = (
     "use_entity_calendar",
     "form_width",
     "field_group",
+    "message_purpose",
     "list_badge_rules",
 )
 
@@ -889,6 +892,12 @@ def update_sidebar_menu_additional_field_layout_v1(
         str(row.get("field_key") or "").strip().lower(): str(row.get("header_key") or "").strip().lower()
         for row in existing_visible_raw_rows(menu_config)
     } or (menu_config.get("process_visible_field_header_map") or {})
+    if "message_purpose" in layout:
+        from appgenesis.services.message_purposes import assign_text_purpose
+
+        error = assign_text_purpose(clean_menu_key, fields, header_map, target, layout["message_purpose"])
+        if error:
+            return False, error
     field_label = str(target.get("label") or clean_field_key).strip() or clean_field_key
     if occupation == "multiply":
         # Grupo Multiplicar: o proprio campo + campos extra escolhidos (mesmo cabecalho).
@@ -1506,6 +1515,8 @@ def normalize_menu_process_additional_fields(raw_fields: Any) -> list[dict[str, 
             normalized_item["size"] = item_size
 
         # Grupo (dentro da aba) a que o campo pertence; so campos de dados.
+        if item_type == "longtext" and raw_item.get("message_purpose"):
+            normalized_item["message_purpose"] = str(raw_item["message_purpose"]).strip().lower()
         field_group = str(raw_item.get("field_group") or "").strip().lower()
         if field_group and item_type not in {"header", "group"}:
             normalized_item["field_group"] = field_group

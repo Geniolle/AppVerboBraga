@@ -20,7 +20,7 @@ const normalizeLookupText = normalizeMenuKey;
 const processSubsequentOperators = new Set(["equals","not_equals","is_empty","is_not_empty"]);
 const relayoutProcessGridV1 = () => {};
 """ + state[state.index("function normalizeProcessSubsequentOperator"):state.index("function getFieldSectionMap")] + grid[
-        grid.index("function bindProcessGridRulesV1"):grid.index("function setupProcessLayoutGridsV2")
+        grid.index("function applyLinkedRestrictionsV1"):grid.index("function setupProcessLayoutGridsV2")
     ] + """
 const rules = [
   {trigger_field:"active", trigger_value:"true", field_key:"text", effect:"readonly"},
@@ -36,9 +36,14 @@ const inputs = {active:{type:"checkbox", checked:true}, text:{value:"initial"},
 const rows = Object.keys(inputs).filter(k=>k!=="clear").map(k=>({
   dataset:{ruleSource:k},style:{},querySelectorAll:()=>k==="token"?[inputs.token,inputs.clear]:[inputs[k]]
 }));
+const linked = [{key:"custom",el:{dataset:{ruleLinked:"text"}}}];
+const hidden = new Set(["text"]);
+const locked = new Set(["text"]);
+applyLinkedRestrictionsV1(linked,hidden,locked);
+assert.ok(hidden.has("custom") && locked.has("custom"));
 const events = {};
 const submit = {dataset:{}};
-bindProcessGridRulesV1({dataset:{processRulesMenu:"menu",processRulesSection:"section"},
+bindProcessGridRulesV2({dataset:{processRulesMenu:"menu",processRulesSection:"section"},
   querySelectorAll:s=>s==="[data-rule-source]"?rows:[],closest:()=>({querySelector:()=>submit}),
   addEventListener:(name,fn)=>{events[name]=fn;}});
 assert.equal(inputs.text.disabled,true);

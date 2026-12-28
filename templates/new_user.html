@@ -99,7 +99,9 @@
                 {% if field.maxlength %}maxlength="{{ field.maxlength }}"{% endif %}
               {% endset %}
               <div class="field{% if field.occupation == 'alone' %} full{% elif field.occupation == 'full' %} process-field-fill-row-v1{% endif %}"
-                   data-rule-source="{{ field.source_key }}" data-row-size="{{ field.row_size }}"
+                   data-rule-source="{{ field.source_key }}"
+                   {% if field.purpose_source and field.purpose_source != field.source_key %}data-rule-linked="{{ field.purpose_source }}"{% endif %}
+                   data-row-size="{{ field.row_size }}"
                    {% if field.field_group %}data-field-group="{{ field.field_group }}" data-field-group-label="{{ field.field_group_label }}"{% endif %}>
                 <label for="messages_{{ field.key }}">{{ field.label }}</label>
                 {% if field.kind == "list" %}
@@ -1986,6 +1988,19 @@
                           {% endfor %}
                         </select>
                       </div>
+
+                      {% if settings_edit_data.message_purposes %}
+                      <div class="field" data-message-purpose-wrap style="display: none;">
+                        <label for="process-message-purpose">Finalidade do texto</label>
+                        <select id="process-message-purpose" name="layout_message_purpose" data-message-purpose disabled>
+                          <option value="additional">Sem vínculo ao resumo</option>
+                          {% for purpose_key, purpose_label in settings_edit_data.message_purposes.items() %}
+                          <option value="{{ purpose_key }}">{{ purpose_label }}</option>
+                          {% endfor %}
+                        </select>
+                        <small>O texto guardado acompanha a finalidade. Para a transferir, desvincule primeiro o campo anterior.</small>
+                      </div>
+                      {% endif %}
 
                       {% if settings_edit_data.process_field_group_options %}
                       <div class="field process-fields-config-group-field-v1" data-process-field-group-wrap style="display: none;">
