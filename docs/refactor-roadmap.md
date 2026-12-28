@@ -1561,5 +1561,6 @@ Só configuração em produção, sem código nem deploy.
 - **Âmbito:** separador Fornecedores no Catálogo, com o site de cada um, e botão «Procurar no site» no formulário do livro. Só preenche campos vazios; grava-se em Guardar.
 - **Migration `livraria06`:** tipo `supplier` e coluna `website` em `bookstore_lists`. Voltar atrás apaga os fornecedores da lista; as compras não mudam, porque guardam o nome em texto.
 - **Riscos:** depende de a loja publicar a lista de produtos e o ISBN. As capas são da loja: o uso precisa da autorização dela.
-- **Validação:** suíte completa, migration nos dois sentidos em Postgres 16 e browser (1366, 768 e 390 px), com pesquisas reais no site da Verbo Shop. Produção: por fazer.
+- **Validação:** suíte completa, migration nos dois sentidos em Postgres 16 e browser (1366, 768 e 390 px), com pesquisas reais no site da Verbo Shop. PR 1154, CI 2/2.
+- **Produção:** `740a4ce2`, com `livraria06`; backup antes: `appgenesis-prod-pre-740a4ce2-20261228-181049.sql.gz`. Entidade 1001: fornecedores de 0 para 1 (Verbo Shop), criado no servidor com `save_item`; a pesquisa e a leitura da capa funcionam a partir do servidor. Falta ver o ecrã com uma conta de administrador.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
