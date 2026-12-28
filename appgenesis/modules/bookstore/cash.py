@@ -125,7 +125,10 @@ def _is_later():
     """Um pagamento feito depois do credito da mesma venda: uma divida recebida."""
     credit = aliased(BookstoreSalePayment)
     first = (
-        select(func.min(credit.id)).where(credit.sale_id == BookstoreSalePayment.sale_id, credit.is_credit.is_(True))
+        select(func.min(credit.id)).where(
+            credit.entity_id == BookstoreSalePayment.entity_id, credit.sale_id == BookstoreSalePayment.sale_id,
+            credit.is_credit.is_(True),
+        )
         .correlate(BookstoreSalePayment).scalar_subquery()
     )
     return BookstoreSalePayment.id > first

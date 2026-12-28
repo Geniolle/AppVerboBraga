@@ -174,7 +174,8 @@ def test_procurar_clientes_e_ver_o_que_devem(seller, factory):
     assert _search(seller, "ana")[0]["due"] == 2789
     # O mesmo telefone e a mesma pessoa, mesmo com outro nome.
     assert [(row["member"], row["due"]) for row in _search(seller, "912 345 678")] == [(None, 1578)] * 2
-    assert [row["name"] for row in _search(seller, "910000111")] == ["Ana Conceição"]
+    # Pelo telefone, a pessoa dos Contactos vem com o que deve: o ecra avisa antes de a tratar como outra.
+    assert _search(seller, "910000111") == [{"member": ANA, "name": "Ana Conceição", "phone": "…111", "due": 2789}]
     assert _debts(seller) == [
         (1, "Ana Conceição", 2000, 2789), (2, "Ana Conceição", 789, 2789), (4, "José Silva", 789, 1578),
         (3, "Zé Silva", 789, 1578)]

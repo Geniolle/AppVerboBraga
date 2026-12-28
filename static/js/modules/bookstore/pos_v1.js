@@ -416,10 +416,7 @@
     const contact = answer.customers.find((row) => row.member);
     const known = answer.customers.find((row) => !row.member);
     ui.clients = answer.customers;
-    ui.customer = { member: null, name, phone, due: known ? known.due : 0 };
-    if (contact) {
-      notice(`Este telefone é de ${contact.name}, nos Contactos.`);
-    }
+    ui.customer = { member: null, name, phone, due: known ? known.due : 0, contact };
   });
 
   // Abrir, movimentar e fechar nunca se repetem sozinhos: sem resposta, le-se primeiro o que ficou gravado.
@@ -629,7 +626,8 @@
         `${button("use-client", "", "Usar", { css: "pos-big pos-plain" })}</div></div>`;
     }
     return `<div class="pos-wait">${icon("user")}<p><b>${h(customer.name)}</b> fica a dever <b>${euros(total)}</b>.</p>` +
-      (customer.due ? `<p class="pos-warning">Já deve ${euros(customer.due)}. Passa a dever ${euros(customer.due + total)}.</p>` : '<p class="pos-muted">Não tem outras dívidas.</p>') +
+      (customer.contact ? `<p class="pos-warning">Este telefone é de ${h(customer.contact.name)}, nos Contactos${customer.contact.due ? `, que já deve ${euros(customer.contact.due)}` : ""}.</p>` : "") +
+      (customer.due ? `<p class="pos-warning">Já deve ${euros(customer.due)}. Passa a dever ${euros(customer.due + total)}.</p>` : customer.contact ? "" : '<p class="pos-muted">Não tem outras dívidas.</p>') +
       confirmButton("pay", "Registar a crédito", false) +
       (ui.first || total < 2 || !state.methods.length ? "" : button("pay-part", "", "Receber já uma parte", { css: "pos-big pos-plain" })) +
       `${button("other-client", "", "Escolher outra pessoa", { css: "pos-big pos-plain" })}</div>`;
