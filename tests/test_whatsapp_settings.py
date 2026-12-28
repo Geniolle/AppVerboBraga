@@ -164,7 +164,9 @@ def test_new_menu_field_uses_its_key_and_render_metadata():
         "key": "sessoes",
         "process_additional_fields": [
             {"key": "custom_mensagens", "field_type": "header", "label": "Mensagens"},
-            {"key": raw, "field_type": "text", "label": "Assinatura", "is_required": True, "size": 45},
+            {"key": "custom_grupo", "field_type": "group", "label": "Texto & envio"},
+            {"key": raw, "field_type": "text", "label": "Assinatura", "is_required": True, "size": 45,
+             "row_size": 4, "field_group": "custom_grupo"},
         ],
         "process_visible_field_rows": [{"field_key": raw, "header_key": "custom_mensagens"}],
     }]
@@ -178,6 +180,13 @@ def test_new_menu_field_uses_its_key_and_render_metadata():
     html = Environment(autoescape=True).from_string(fragment).render(messages_fields=fields)
     assert 'name="custom_assinatura"' in html and "Pastores &amp; equipa" in html
     assert 'maxlength="45"' in html and "required" in html
+    assert 'data-row-size="4"' in html and 'data-field-group="custom_grupo"' in html
+    assert 'data-field-group-label="Texto &amp; envio"' in html
+    source = menus[0]["process_additional_fields"][-1]
+    source.update(field_group="custom_mensagens", occupation="alone", row_size=0)
+    fields = message_fields(menus, 10, settings, [])
+    html = Environment(autoescape=True).from_string(fragment).render(messages_fields=fields)
+    assert 'class="field full"' in html and "data-field-group" not in html
 
 def test_save_and_reopen_from_configured_menu(monkeypatch):
     from starlette.datastructures import FormData

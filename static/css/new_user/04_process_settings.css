@@ -283,6 +283,14 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* (1) Grelhas de configuração que usam o motor dos processos */
+.personal-grid[data-process-layout-grid] {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.personal-grid[data-process-layout-grid] > .full {
+  grid-column: 1 / -1;
+}
+
 /* Meus dados segue a regra de linhas de todos os processos: 12 colunas, largura pela Ocupacao da linha
    (applyProcessRowSizesV1 em 06_dynamic_process_card.js). docs/specs/ocupacao-da-linha-v1.md */
 #perfil-pessoal-card .profile-edit-form .personal-grid,
