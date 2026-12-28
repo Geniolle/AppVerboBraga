@@ -31,13 +31,21 @@ ZERO = Decimal("0")
 
 @dataclass
 class CashTotals:
-    """As contas de uma caixa, sempre refeitas a partir das vendas e dos movimentos."""
+    """As contas de uma caixa, sempre refeitas a partir das vendas e dos movimentos.
+
+    O que se vendeu fica como estava, mesmo que a venda se anule depois. A anulacao conta na caixa onde foi feita:
+    anular hoje uma venda de ontem nao muda a caixa de ontem, ja fechada.
+    """
 
     opening: Decimal
     # (nome, valor, se entra na gaveta)
     methods: list[tuple[str, Decimal, bool]] = field(default_factory=list)
+    # O mesmo, das vendas anuladas nesta caixa.
+    refunds: list[tuple[str, Decimal, bool]] = field(default_factory=list)
     movements: dict[str, Decimal] = field(default_factory=dict)
     sales_count: int = 0
+    voided_count: int = 0
+    # Ja sem as anulacoes feitas nesta caixa. Fica negativo se so se anularam vendas de outro dia.
     sales_total: Decimal = ZERO
     books: int = 0
 
@@ -105,30 +113,44 @@ def cash_totals(session: Session, entity_id: int, rows: list[BookstoreCashSessio
     payment, sale, line, movement = (
         BookstoreSalePayment, BookstoreSale, BookstoreSaleLine, BookstoreCashMovement,
     )
+    paid = (payment.entity_id == entity_id, payment.is_credit.is_(False))
+    by_method = (payment.method_name, payment.goes_to_drawer)
+    in_order = (payment.goes_to_drawer.desc(), payment.method_name)
     for cash_id, name, in_drawer, amount in session.execute(
-        select(payment.cash_session_id, payment.method_name, payment.goes_to_drawer, func.sum(payment.amount))
-        .where(payment.entity_id == entity_id, payment.cash_session_id.in_(totals), payment.is_credit.is_(False))
-        .group_by(payment.cash_session_id, payment.method_name, payment.goes_to_drawer)
-        .order_by(payment.goes_to_drawer.desc(), payment.method_name)
+        select(payment.cash_session_id, *by_method, func.sum(payment.amount))
+        .where(*paid, payment.cash_session_id.in_(totals))
+        .group_by(payment.cash_session_id, *by_method).order_by(*in_order)
     ):
         totals[cash_id].methods.append((name, amount, in_drawer))
+    for cash_id, name, in_drawer, amount in session.execute(
+        select(sale.voided_cash_session_id, *by_method, func.sum(payment.amount))
+        .join(sale, sale.id == payment.sale_id)
+        .where(*paid, sale.voided_cash_session_id.in_(totals))
+        .group_by(sale.voided_cash_session_id, *by_method).order_by(*in_order)
+    ):
+        totals[cash_id].refunds.append((name, amount, in_drawer))
     for cash_id, kind, amount in session.execute(
         select(movement.cash_session_id, movement.kind, func.sum(movement.amount))
         .where(movement.entity_id == entity_id, movement.cash_session_id.in_(totals))
         .group_by(movement.cash_session_id, movement.kind)
     ):
         totals[cash_id].movements[kind] = amount
-    completed = (sale.entity_id == entity_id, sale.cash_session_id.in_(totals), sale.status == "completed")
-    for cash_id, count, amount in session.execute(
-        select(sale.cash_session_id, func.count(), func.sum(sale.total)).where(*completed)
-        .group_by(sale.cash_session_id)
-    ):
-        totals[cash_id].sales_count, totals[cash_id].sales_total = count, amount
-    for cash_id, books in session.execute(
-        select(sale.cash_session_id, func.sum(line.quantity)).join(line, line.sale_id == sale.id).where(*completed)
-        .group_by(sale.cash_session_id)
-    ):
-        totals[cash_id].books = books
+    # Vendido aqui, menos o que aqui se anulou.
+    for cash_column, sign in ((sale.cash_session_id, 1), (sale.voided_cash_session_id, -1)):
+        here = (sale.entity_id == entity_id, cash_column.in_(totals))
+        for cash_id, count, amount in session.execute(
+            select(cash_column, func.count(), func.sum(sale.total)).where(*here).group_by(cash_column)
+        ):
+            if sign > 0:
+                totals[cash_id].sales_count = count
+            else:
+                totals[cash_id].voided_count = count
+            totals[cash_id].sales_total += sign * amount
+        for cash_id, books in session.execute(
+            select(cash_column, func.sum(line.quantity)).join(line, line.sale_id == sale.id)
+            .where(*here).group_by(cash_column)
+        ):
+            totals[cash_id].books += sign * books
     return totals
 
 

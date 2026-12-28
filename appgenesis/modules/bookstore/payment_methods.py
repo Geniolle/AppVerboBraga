@@ -1,6 +1,6 @@
 """Formas de pagamento da Livraria. docs/specs/livraria-pos-v1.md
 
-Nenhuma funcao faz commit. O credito entra na etapa 6: ate la nenhuma forma de pagamento o usa.
+Nenhuma funcao faz commit. O credito entra na parte 6B: ate la nenhuma forma de pagamento o usa.
 """
 
 from __future__ import annotations

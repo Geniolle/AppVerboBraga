@@ -247,6 +247,19 @@ def test_simular_so_na_escala_recusada_e_nao_mostra_quem_ja_esta(home, factory):
                 session, entity_id=1, user_id=LIDER, menu_settings=settings, menu_key=SCALE, record_id=confirmed)
 
 
+def test_sugestao_tambem_no_pedido_de_troca_em_aberto(home, factory):
+    record_id = home.scale(11, YES)
+    with factory() as session:
+        scale_swaps.request_swap(
+            session, entity_id=1, menu_config=CONFIGS[MINE][1], viewer_user_id=COLABORADOR, record_id=record_id)
+        session.commit()
+    with factory() as session:
+        settings = get_sidebar_menu_settings(session, active_entity_id=1)
+        names = scale_simulate.simulate_candidates(
+            session, entity_id=1, user_id=LIDER, menu_settings=settings, menu_key=SCALE, record_id=record_id)
+        assert isinstance(names, list) and "Colaborador Teste" not in names
+
+
 def test_troca_aceita_um_colega_e_quem_pediu_tira_o_aviso(home, factory):
     record_id = home.scale(20, YES)
     with factory() as session:

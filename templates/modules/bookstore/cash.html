@@ -85,6 +85,7 @@
       <h3>Vendas</h3>
       <dl class="bookstore-cash-sums">
         <div><dt>Vendas</dt><dd>{{ detail.sales }}</dd></div>
+        {% if detail.voided %}<div><dt>Vendas anuladas nesta caixa</dt><dd>{{ detail.voided }}</dd></div>{% endif %}
         <div><dt>Livros</dt><dd>{{ detail.books }}</dd></div>
         <div><dt>Total vendido</dt><dd>{{ detail.total }}</dd></div>
         {% for name, amount in detail.others %}<div><dt>{{ name }}</dt><dd>{{ amount }}</dd></div>{% endfor %}
@@ -100,7 +101,7 @@
     {% endif %}
   </div>
   {% if detail.movements %}
-  <h3 class="bookstore-cash-title">Reforços e retiradas</h3>
+  <h3 class="bookstore-cash-title">Reforços, retiradas e devoluções</h3>
   <ul class="bookstore-cash-list">
     {% for row in detail.movements %}
     <li><span>{{ row.at }}</span><span><strong>{{ row.kind }}</strong>: {{ row.notes }}</span><span>{{ row.by }}</span><strong>{{ row.amount }}</strong></li>
@@ -112,7 +113,7 @@
     <summary><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>Vendas desta caixa ({{ detail.sales }})</summary>
     <ul class="bookstore-cash-list">
       {% for row in detail.sale_rows %}
-      <li><span>{{ row.at }}</span><span><strong>Venda {{ row.number }}</strong>: {{ row.titles }}</span><span>{{ row.method }}, {{ row.by }}</span><strong>{{ row.total }}</strong></li>
+      <li><span>{{ row.at }}</span><span><strong>Venda {{ row.number }}</strong>: {{ row.titles }}{% if row.discount %} (desconto {{ row.discount }}){% endif %}{% if row.voided %}<br><strong class="bookstore-exit">Anulada</strong> por {{ row.voided_by }} em {{ row.voided_at }}: {{ row.reason }}{% endif %}</span><span>{{ row.method }}, {{ row.by }}</span><strong>{{ row.total }}</strong></li>
       {% endfor %}
     </ul>
   </details>
@@ -214,7 +215,32 @@
 {% endmacro %}
 
 {# ################################################################################### #}
-{# (3) PAGINA #}
+{# (3) DEFINICOES #}
+{# ################################################################################### #}
+{% macro settings_card() %}
+  <section id="livraria-definicoes" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1">
+    <h2>Definições</h2>
+    <form method="post" class="admin-subprocess-form-v1" action="{{ route }}/definicoes">
+      {% if error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+      <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
+        <div class="field admin-subprocess-field-v1">
+          <label for="definicoes-limite">Desconto máximo de quem vende (%) *</label>
+          <input id="definicoes-limite" name="limite" type="text" inputmode="decimal" maxlength="6" autocomplete="off" required value="{{ values.limite }}">
+        </div>
+      </fieldset>
+      <p class="bookstore-hint">Quem tem a ação Editar no Ponto de venda pode passar este limite. Com 0, só essas pessoas dão desconto.</p>
+      {% if can_edit %}
+      <div class="form-action-row admin-subprocess-actions-v1">
+        <button type="submit" class="action-btn">Guardar</button>
+        <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+      </div>
+      {% endif %}
+    </form>
+  </section>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (4) PAGINA #}
 {# ################################################################################### #}
 {% block module_content %}
   {% if tab == "formas" and can_create %}
@@ -236,6 +262,8 @@
   {% endif %}
   {% if tab == "caixas" %}
     {{ cash_card() }}
+  {% elif tab == "definicoes" %}
+    {{ settings_card() }}
   {% else %}
     {{ methods_card(active_rows, true) }}
     {{ methods_card(inactive_rows, false) }}

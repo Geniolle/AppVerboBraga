@@ -1,4 +1,4 @@
-"""Livraria, etapa 5: um culto fecha com diferenca zero. docs/specs/livraria-pos-v1.md"""
+"""Livraria, etapas 5 e 6: vender, descontar, anular e fechar a caixa com diferenca zero. docs/specs/livraria-pos-v1.md"""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from appgenesis.models import (
     BookstoreSaleLine, BookstoreSettings,
 )
 from appgenesis.modules.bookstore import cash as cash_service
+from appgenesis.modules.bookstore.sales import discount_amount
 from appgenesis.modules.bookstore.stock import Actor, add_movement, stock_differences
 from appgenesis.services import access_filter
 
@@ -61,13 +62,33 @@ def _call(client, path, body):
     return client.post(f"{URL}/{path}", json=body, headers=ORIGIN)
 
 
-def _sell(client, *lines, method=CASH, tendered=None, request_id=None):
-    """Cada linha: (livro, quantidade, preco em centimos)."""
-    key = next(row["id"] for row in _state(client)["methods"] if row["name"] == method)
+def _pay(client, *payments):
+    """Cada pagamento: (forma, valor, entregue), em centimos."""
+    keys = {row["name"]: row["id"] for row in _state(client)["methods"]}
+    return [{"method": keys[name], "amount": amount, "tendered": tendered} for name, amount, tendered in payments]
+
+
+def _sell(client, *lines, method=CASH, tendered=None, request_id=None, payments=None):
+    """Cada linha: (livro, quantidade, preco em centimos, desconto em centesimos de percentagem)."""
+    rows = [dict(zip(("book", "quantity", "price", "percent"), line)) for line in lines]
+    total = sum(
+        row["price"] * row["quantity"]
+        - int(discount_amount(Decimal(row["price"]) / 100, row["quantity"], Decimal(row.get("percent", 0)) / 100) * 100)
+        for row in rows
+    )
     return _call(client, "venda", {
-        "request_id": request_id or str(uuid4()), "method": key, "tendered": tendered,
-        "lines": [{"book": book, "quantity": quantity, "price": price} for book, quantity, price in lines],
+        "request_id": request_id or str(uuid4()), "lines": rows,
+        "payments": payments if payments is not None else _pay(client, (method, total, tendered)),
     })
+
+
+def _void(client, number, reason="Engano", returned=False):
+    return _call(client, "anular", {"number": number, "reason": reason, "returned": returned})
+
+
+def _only(monkeypatch, level):
+    monkeypatch.setattr(access_filter.AuthorizationProfileAdminRepository, "list_rows", lambda self, s, context=None: [
+        {"key": "p_pos", "status": "ativo", "menu_origin": "livraria_pos", "authorization_level": f"v2:{level}"}])
 
 
 def _done(response):
@@ -111,9 +132,11 @@ def test_um_culto_fecha_com_diferenca_zero(seller, factory):
     assert _state(seller)["cash"] is None and _state(seller)["suggested_opening"] == 0
     _done(_call(seller, "abrir", {"amount": 5000}))
     sale = _done(_sell(seller, (1, 2, 789), (2, 1, 2000), tendered=5000))["sale"]
-    assert sale == {"number": 1, "total": 3578, "books": 3, "method": CASH, "cash": True, "change": 1422}
+    assert (sale["number"], sale["total"], sale["books"], sale["discount"]) == (1, 3578, 3, 0)
+    assert sale["payments"] == [{"name": CASH, "amount": 3578, "drawer": True, "tendered": 5000, "change": 1422}]
     card = _done(_sell(seller, (1, 1, 789), method=CARD))["sale"]
-    assert (card["number"], card["total"], card["cash"], card["change"]) == (2, 789, False, 0)
+    assert (card["number"], card["total"]) == (2, 789)
+    assert card["payments"] == [{"name": CARD, "amount": 789, "drawer": False, "tendered": None, "change": 0}]
     _done(_sell(seller, (2, 1, 2000), method=MBWAY))
     _done(_call(seller, "movimento", {"kind": "reinforcement", "amount": 1000, "notes": "Trocos"}))
     _done(_call(seller, "movimento", {"kind": "handover", "amount": 3000, "notes": "Entregue ao tesoureiro"}))
@@ -157,6 +180,7 @@ def test_repetir_o_pedido_devolve_a_mesma_venda(seller, factory):
     for lines, options in (
         (((1, 2, 789),), {"tendered": 2000}), (((1, 1, 789), (2, 1, 2000)), {"tendered": 5000}),
         (((1, 1, 789),), {"method": CARD}), (((1, 1, 789),), {"tendered": 2000}),
+        (((1, 1, 789, 500),), {"tendered": 1000}),
     ):
         _refused(_sell(seller, *lines, request_id=key, **options), "já ficou registado na venda 1")
     with factory() as session:
@@ -174,6 +198,8 @@ def test_repetir_o_pedido_devolve_a_mesma_venda(seller, factory):
     (((1, 1, 789), (1, 1, 789)), {"tendered": 5000}, "aparece duas vezes"),
     (((1, 1, 789),), {"tendered": 700}, "não chega"),
     (((1, 1, 789),), {}, "não chega"),
+    (((1, 1, 789),), {"method": CARD, "tendered": 1000}, "Cartão não dá troco"),
+    (((1, 1, 789, 1001),), {"tendered": 1000}, "Livro A: o desconto vai até 10 %"),
 ])
 def test_venda_recusada_nao_grava_nada(seller, factory, lines, options, message):
     _done(_call(seller, "abrir", {"amount": 1000}))
@@ -187,14 +213,16 @@ def test_venda_recusada_nao_grava_nada(seller, factory, lines, options, message)
 
 def test_pedidos_mal_formados(seller):
     _done(_call(seller, "abrir", {"amount": 0}))
-    good = {"request_id": str(uuid4()), "method": 1, "lines": [{"book": 1, "quantity": 1, "price": 789}]}
+    paid = {"method": 1, "amount": 789}
+    good = {"request_id": str(uuid4()), "payments": [paid], "lines": [{"book": 1, "quantity": 1, "price": 789}]}
     for change in (
         {"request_id": "abc"}, {"lines": []}, {"lines": [{"book": 1, "quantity": 0, "price": 789}]},
         {"lines": [{"book": 1, "quantity": 1.5, "price": 789}]}, {"lines": [{"book": 1, "quantity": 1, "price": 7.89}]},
-        {"tendered": -1},
+        {"payments": []}, {"payments": [paid] * 3}, {"payments": [{**paid, "tendered": -1}]},
+        {"lines": [{"book": 1, "quantity": 1, "price": 789, "percent": 10001}]},
     ):
         assert _call(seller, "venda", {**good, **change}).status_code == 422
-    _refused(_call(seller, "venda", {**good, "method": 999}), "Escolha outra forma de pagamento")
+    _refused(_call(seller, "venda", {**good, "payments": [{**paid, "method": 999}]}), "Escolha outra forma de pagamento")
 
 
 def test_vender_sem_stock_so_com_a_definicao(seller, factory):
@@ -208,7 +236,187 @@ def test_vender_sem_stock_so_com_a_definicao(seller, factory):
 
 
 # ###################################################################################
-# (3) CAIXA
+# (3) DESCONTO E DOIS PAGAMENTOS
+# ###################################################################################
+@pytest.mark.parametrize("price,quantity,percent,expected", [
+    # Os mesmos casos correm no ecra, em tests/test_livraria_pos_js_v1.py.
+    ("7.89", 1, "10", "0.79"), ("7.89", 3, "10", "2.37"), ("0.05", 1, "10", "0.01"), ("0.04", 1, "10", "0.00"),
+    ("12.50", 1, "5", "0.63"), ("9.99", 1, "33.33", "3.33"), ("4.92", 2, "12.5", "1.23"), ("20", 1, "0", "0.00"),
+])
+def test_desconto_arredonda_por_linha(price, quantity, percent, expected):
+    assert discount_amount(Decimal(price), quantity, Decimal(percent)) == Decimal(expected)
+
+
+def test_venda_com_desconto(seller, factory):
+    _done(_call(seller, "abrir", {"amount": 0}))
+    sale = _done(_sell(seller, (1, 1, 789, 1000), (2, 1, 2000, 500), tendered=5000))["sale"]
+    assert (sale["total"], sale["discount"]) == (2610, 179)
+    assert [(row["discount"], row["total"]) for row in sale["lines"]] == [(79, 710), (100, 1900)]
+    assert _state(seller)["cash"]["expected"] == 2610
+    with factory() as session:
+        row = session.scalars(select(BookstoreSale)).one()
+        assert (row.subtotal, row.discount_total, row.total) == (Decimal("27.89"), Decimal("1.79"), Decimal("26.10"))
+
+
+def test_limite_de_desconto_muda_se_nas_definicoes(seller, monkeypatch):
+    _done(_call(seller, "abrir", {"amount": 0}))
+    assert _state(seller)["discount_limit"] == 1000
+    _enter(seller, ADMIN)
+    save = lambda value: seller.post(f"{CASH_URL}/definicoes", data={"limite": value}, headers=ORIGIN)  # noqa: E731
+    for wrong in ("", "101", "-1", "abc", "1,234"):
+        answer = save(wrong)
+        assert answer.status_code == 422 and "percentagem de 0 a 100" in answer.text, wrong
+    assert "success=" in save("12,5").headers["location"]
+    assert 'value="12,5"' in seller.get(CASH_URL, params={"tab": "definicoes"}).text
+    _enter(seller)
+    assert _state(seller)["discount_limit"] == 1250
+    key = str(uuid4())
+    first = _done(_sell(seller, (2, 1, 2000, 1250), tendered=2000, request_id=key))["sale"]
+    _refused(_sell(seller, (2, 1, 2000, 1251), tendered=2000), "até 12,5 %")
+    _enter(seller, ADMIN)
+    save("5")
+    _enter(seller)
+    # Repetir o que ja ficou gravado nao falha porque o limite baixou.
+    assert _done(_sell(seller, (2, 1, 2000, 1250), tendered=2000, request_id=key))["sale"] == first
+    _refused(_sell(seller, (2, 1, 2000, 1000), tendered=2000), "até 5 %")
+    # Quem vende nao muda o limite. Com Editar no ponto de venda, passa-o.
+    assert save("90").status_code == 403
+    _only(monkeypatch, "exibir,criar,editar")
+    assert _state(seller)["discount_limit"] == 10000
+    assert _done(_sell(seller, (2, 1, 2000, 5000), tendered=2000))["sale"]["total"] == 1000
+    _refused(_sell(seller, (2, 1, 2000, 10000), payments=_pay(seller, (CARD, 1, None))), "não pode ser zero")
+
+
+def test_dois_pagamentos(seller, factory):
+    _done(_call(seller, "abrir", {"amount": 0}))
+    line = (2, 1, 2000)
+    for payments, message in (
+        (((CARD, 1000, None),), "não somam"), (((CARD, 1500, None), (CASH, 501, 501)), "não somam"),
+        (((CARD, 1000, None), (CARD, 1000, None)), "formas diferentes"),
+        (((CARD, 0, None), (CASH, 2000, 2000)), "não somam"), (((CARD, 1500, None), (CASH, 500, 499)), "não chega"),
+    ):
+        _refused(_sell(seller, line, payments=_pay(seller, *payments)), message)
+    key, payments = str(uuid4()), _pay(seller, (CARD, 1500, None), (CASH, 500, 1000))
+    sale = _done(_sell(seller, line, payments=payments, request_id=key))["sale"]
+    assert [(row["name"], row["amount"], row["change"]) for row in sale["payments"]] == [(CARD, 1500, 0), (CASH, 500, 500)]
+    assert _done(_sell(seller, line, payments=payments, request_id=key))["sale"] == sale
+    other = _pay(seller, (CARD, 1400, None), (CASH, 600, 1000))
+    _refused(_sell(seller, line, payments=other, request_id=key), "já ficou registado")
+    cash = _state(seller)["cash"]
+    assert cash["expected"] == 500 and cash["other_methods"] == [{"name": CARD, "amount": 1500}]
+
+
+# ###################################################################################
+# (4) ANULAR
+# ###################################################################################
+@pytest.fixture()
+def manager(seller, monkeypatch):
+    """Quem vende e tambem anula."""
+    _only(monkeypatch, "exibir,criar,eliminar")
+    return seller
+
+
+def _stock(factory):
+    with factory() as session:
+        assert stock_differences(session, IGREJA) == []
+        return dict(session.execute(select(BookstoreProduct.number, BookstoreProduct.stock_quantity)
+                                    .where(BookstoreProduct.entity_id == IGREJA)).all())
+
+
+def test_anular_na_mesma_caixa(manager, factory):
+    _done(_call(manager, "abrir", {"amount": 1000}))
+    key = str(uuid4())
+    payments = _pay(manager, (CARD, 1500, None), (CASH, 1289, 2000))
+    _done(_sell(manager, (1, 1, 789), (2, 1, 2000), payments=payments, request_id=key))
+    _done(_sell(manager, (1, 1, 789), method=CARD))
+    _refused(_void(manager, 1, "  "), "Indique o motivo")
+    _refused(_void(manager, 1), "Devolva primeiro")
+    _refused(_void(manager, 9), "não existe")
+    assert _stock(factory) == {1: 8, 2: 2, 3: 0}
+    sale = _done(_void(manager, 1, "Livro trocado", returned=True))["sale"]
+    assert sale["voided"]["reason"] == "Livro trocado" and sale["voided"]["by"] == f"Pessoa {VENDEDOR}"
+    _refused(_void(manager, 1, returned=True), f"já foi anulada por Pessoa {VENDEDOR}")
+    _refused(_sell(manager, (1, 1, 789), (2, 1, 2000), payments=payments, request_id=key), "foi anulada")
+    assert _stock(factory) == {1: 9, 2: 3, 3: 0}
+
+    cash = _state(manager)["cash"]
+    assert (cash["expected"], cash["refund"], cash["drawer_sales"]) == (1000, 1289, 1289)
+    assert cash["other_methods"] == [{"name": CARD, "amount": 2289}]
+    assert cash["other_refunds"] == [{"name": CARD, "amount": 1500}]
+    # Um livro anulado nao conta para Mais vendidos.
+    assert {row["number"]: row["sold"] for row in _state(manager)["books"]} == {1: 1, 2: 0}
+    _done(_close(manager, 1000))
+    _enter(manager, ADMIN)
+    page = manager.get(CASH_URL, params={"editar": "1"}).text
+    for text in ("Vendas anuladas nesta caixa", "Devolvido em Cartão", "−15,00 €", "Venda 1: Livro trocado", "Anulada"):
+        assert text in page, text
+
+
+def test_anular_depois_do_fecho_nao_muda_a_caixa_fechada(manager, factory):
+    _done(_call(manager, "abrir", {"amount": 0}))
+    _done(_sell(manager, (2, 1, 2000, 1000), tendered=2000))
+    _refused(_close(manager, 0), "Há uma diferença")
+    _done(_close(manager, 1800))
+    _refused(_void(manager, 1), "A caixa está fechada")
+
+    def first_cash():
+        with factory() as session:
+            rows = cash_service.list_cash(session, IGREJA)
+            totals = cash_service.cash_totals(session, IGREJA, rows)
+            return {row.number: totals[row.id] for row in rows}
+
+    before = first_cash()[1]
+    _done(_call(manager, "abrir", {"amount": 1000}))
+    _refused(_void(manager, 1), "Não há dinheiro na gaveta")
+    _done(_call(manager, "movimento", {"kind": "reinforcement", "amount": 1000, "notes": "Trocos"}))
+    _age(factory)
+    _refused(_void(manager, 1), "aberta de outro dia")
+    _age(factory, 0)
+    _done(_void(manager, 1))
+    after = first_cash()
+    assert after[1] == before and (before.sales_total, before.books, before.sales_count) == (18, 1, 1)
+    assert (after[2].sales_total, after[2].books, after[2].sales_count, after[2].voided_count) == (-18, -1, 0, 1)
+    assert _state(manager)["cash"]["expected"] == 200
+    _done(_close(manager, 200))
+    _enter(manager, ADMIN)
+    assert "−18,00 €" in manager.get(CASH_URL).text
+
+
+def test_anular_so_com_eliminar(seller, factory, monkeypatch):
+    _done(_call(seller, "abrir", {"amount": 0}))
+    _done(_sell(seller, (1, 1, 789), tendered=1000))
+    assert _state(seller)["can_void"] is False
+    _refused(_void(seller, 1), "Não tem permissão", 403)
+    # Quem so anula ve as vendas, mas nao vende.
+    _only(monkeypatch, "exibir,eliminar")
+    assert [row["number"] for row in seller.get(f"{URL}/vendas").json()["sales"]] == [1]
+    _refused(_sell(seller, (1, 1, 789), tendered=1000), "Não tem permissão", 403)
+    _done(_void(seller, 1))
+
+
+def test_procurar_uma_venda(manager, factory):
+    _done(_call(manager, "abrir", {"amount": 0}))
+    for _ in range(3):
+        _done(_sell(manager, (1, 1, 789), tendered=1000))
+    find = lambda **params: [  # noqa: E731
+        row["number"] for row in manager.get(f"{URL}/vendas", params=params).json()["sales"]]
+    assert find() == [3, 2, 1] and find(numero=2) == [2] and find(numero=99) == []
+    assert manager.get(f"{URL}/vendas", params={"numero": "x"}).status_code == 422
+    with factory() as session:
+        cash = BookstoreCashSession(
+            entity_id=OUTRA, number=1, opening_amount=0, opened_by_user_id=ADMIN, opened_by_name="Outra pessoa")
+        session.add(cash)
+        session.flush()
+        session.add(BookstoreSale(
+            entity_id=OUTRA, number=4, client_request_id=str(uuid4()), cash_session_id=cash.id, seller_user_id=ADMIN,
+            seller_name="Outra pessoa", subtotal=5, total=5))
+        session.commit()
+    assert find() == [3, 2, 1] and find(numero=4) == []
+    _refused(_void(manager, 4), "não existe")
+
+
+# ###################################################################################
+# (5) CAIXA
 # ###################################################################################
 def test_uma_caixa_aberta_por_entidade(seller):
     _refused(_sell(seller, (1, 1, 789), tendered=1000), "A caixa está fechada")
@@ -263,7 +471,7 @@ def test_o_dia_da_caixa_acaba_as_cinco():
 
 
 # ###################################################################################
-# (4) FORMAS DE PAGAMENTO
+# (6) FORMAS DE PAGAMENTO
 # ###################################################################################
 def _save(client, key="", **data):
     params = {"tab": "formas", **({"editar": key} if key else {})}
@@ -297,16 +505,16 @@ def test_formas_de_pagamento_mudam_se_no_menu_caixa(seller, factory):
 
 
 # ###################################################################################
-# (5) ACESSO
+# (7) ACESSO
 # ###################################################################################
 def test_so_exibir_ve_mas_nao_vende(seller, monkeypatch):
     _done(_call(seller, "abrir", {"amount": 0}))
-    monkeypatch.setattr(access_filter.AuthorizationProfileAdminRepository, "list_rows", lambda self, s, context=None: [
-        {"key": "p_pos", "status": "ativo", "menu_origin": "livraria_pos", "authorization_level": "v2:exibir"}])
-    assert _state(seller)["can_sell"] is False
+    _only(monkeypatch, "exibir")
+    assert _state(seller)["can_sell"] is False and _state(seller)["can_void"] is False
     for response in (
         _sell(seller, (1, 1, 789), tendered=1000), _call(seller, "abrir", {"amount": 0}),
         _call(seller, "movimento", {"kind": "reinforcement", "amount": 1, "notes": "x"}), _close(seller, 0),
+        _void(seller, 1), seller.get(f"{URL}/vendas"),
     ):
         _refused(response, "Não tem permissão", 403)
 

@@ -13,12 +13,17 @@
   const cashPill = $("[data-pos-cash]");
   const searchBox = $("[data-pos-search-box]");
   const STORAGE_KEY = `appgenesis:livraria-pos-v1:${data.storage_key}`;
+  const HELD_KEY = `appgenesis:livraria-pos-v1:espera:${data.held_key}`;
   const REQUEST_TIMEOUT_MS = 20000;
   const NOTES = [5, 10, 20, 50];
+  // Centesimos de percentagem.
+  const DISCOUNTS = [500, 1000];
 
   let state = data.state;
-  // cart: [{book, quantity}]. pending: a venda enviada de que ainda nao se sabe o resultado.
+  // cart: [{book, quantity, percent}]. Um livro sem percent usa o desconto da venda, percent: nunca se somam.
+  // pending: a venda enviada de que ainda nao se sabe o resultado.
   let cart = [];
+  let percent = 0;
   let pending = null;
   let busy = false;
   let turn = 0;
@@ -26,6 +31,8 @@
     screen: "venda", layer: "", query: "", filters: {}, book: null, quantity: 1, typed: "", fresh: false,
     method: null, kind: "handover", notes: "", mustCheck: false, counts: {}, countedCash: 0, sale: null, closed: null,
     problem: "",
+    // target: o livro que recebe o desconto, ou 0 para toda a venda. first: o primeiro de dois pagamentos.
+    target: 0, split: false, first: null, sales: [], chosen: 0, saleNumber: "", voiding: false, returned: false,
   };
 
   //###################################################################################
@@ -42,6 +49,7 @@
     card: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
     cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
     books: '<path d="M4 4v16M8 4v16M12 4v16M15 5l4 15M4 20h16"/>',
+    pause: '<path d="M9 5v14M15 5v14"/>', percent: '<path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
     erase: '<path d="M20 5H9l-6 7 6 7h11zM12 9l5 6M17 9l-5 6"/>', alert: '<path d="M12 4 2 20h20zM12 10v4M12 17h.01"/>',
   };
   const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -69,13 +77,13 @@
   }
 
   //###################################################################################
-  // (2) VENDA GUARDADA NO EQUIPAMENTO
+  // (2) VENDA GUARDADA NO EQUIPAMENTO E VENDAS EM ESPERA
   //###################################################################################
 
   function save() {
     try {
       if (cart.length || pending) {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ cart, pending }));
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ cart, percent, pending }));
       } else {
         window.localStorage.removeItem(STORAGE_KEY);
       }
@@ -88,6 +96,7 @@
     try {
       const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}");
       cart = Array.isArray(saved.cart) ? saved.cart : [];
+      percent = saved.percent || 0;
       pending = saved.pending || null;
     } catch (error) {
       cart = [];
@@ -97,7 +106,12 @@
 
   const bookOf = (number) => state.books.find((book) => book.number === number);
   const inCart = (number) => (cart.find((line) => line.book === number) || { quantity: 0 }).quantity;
-  const cartTotal = () => cart.reduce((sum, line) => sum + bookOf(line.book).price * line.quantity, 0);
+  const percentOf = (line) => (line.percent === undefined ? percent : line.percent);
+  const lineFull = (line) => bookOf(line.book).price * line.quantity;
+  const lineDiscount = (line) => rules.discountCents(bookOf(line.book).price, line.quantity, percentOf(line));
+  const cartDiscount = () => cart.reduce((sum, line) => sum + lineDiscount(line), 0);
+  const cartTotal = () => cart.reduce((sum, line) => sum + lineFull(line), 0) - cartDiscount();
+  const cartBooks = (lines) => lines.reduce((sum, line) => sum + line.quantity, 0);
   const limitOf = (book) => (state.sell_without_stock ? 9999 : Math.max(book.stock, 0));
 
   function setQuantity(number, quantity) {
@@ -114,17 +128,58 @@
     } else {
       cart.push({ book: number, quantity: allowed });
     }
+    if (!cart.length) {
+      percent = 0;
+    }
     save();
   }
 
-  // Um livro inativado ou vendido noutro equipamento sai da venda, com aviso.
+  function emptyCart() {
+    cart = [];
+    percent = 0;
+    save();
+  }
+
+  // Um livro inativado ou vendido noutro equipamento sai da venda, e um desconto acima do limite desce. Devolve o aviso.
   function reconcile() {
+    const limit = state.discount_limit;
     const removed = cart.some((line) => !bookOf(line.book) || limitOf(bookOf(line.book)) < line.quantity);
     cart = cart.filter((line) => bookOf(line.book) && limitOf(bookOf(line.book)) > 0);
-    cart.forEach((line) => { line.quantity = Math.min(line.quantity, limitOf(bookOf(line.book))); });
+    const lowered = cart.some((line) => percentOf(line) > limit);
+    percent = cart.length ? Math.min(percent, limit) : 0;
+    cart.forEach((line) => {
+      line.quantity = Math.min(line.quantity, limitOf(bookOf(line.book)));
+      if (line.percent > limit) {
+        line.percent = limit;
+      }
+    });
     save();
-    return removed;
+    return removed ? "O stock mudou. Confirme os livros da venda."
+      : lowered ? `O desconto vai até ${rules.percentText(limit)}. Confirme o total.` : "";
   }
+
+  // As vendas em espera leem-se sempre do equipamento: outro separador do browser pode te-las mudado.
+  function heldSales() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(HELD_KEY) || "[]");
+      return Array.isArray(saved) ? saved : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  // false: nao ficou guardado, e a venda tem de continuar no ecra.
+  function keepHeld(rows) {
+    try {
+      window.localStorage.setItem(HELD_KEY, JSON.stringify(rows));
+      return true;
+    } catch (error) {
+      notice("Este equipamento não consegue guardar vendas em espera.");
+      return false;
+    }
+  }
+
+  const currentAsHeld = (name) => ({ id: window.crypto.randomUUID(), name, at: Date.now(), cart, percent });
 
   //###################################################################################
   // (3) SERVIDOR
@@ -164,6 +219,9 @@
       }
     } else if (state.cash.stale) {
       open("fechar");
+    } else if (ui.screen === "pagar" && ui.first && (ui.first.amount >= cartTotal() || !methodOf(ui.first.method))) {
+      startPayment();
+      notice("O total mudou. Divida o pagamento outra vez.");
     } else if (ui.screen === "abrir" || (ui.screen === "pagar" && !cart.length)
       || (ui.screen === "fechar" && ui.countedCash !== state.cash.number)) {
       ui.screen = "venda";
@@ -173,8 +231,9 @@
   function take(answer) {
     if (answer && answer.state) {
       state = answer.state;
-      if (reconcile() && !pending) {
-        notice("O stock mudou. Confirme os livros da venda.");
+      const warning = reconcile();
+      if (warning && !pending) {
+        notice(warning);
       }
     }
   }
@@ -215,7 +274,7 @@
     }
     pending = null;
     if (answer.ok) {
-      cart = [];
+      emptyCart();
       ui.sale = answer.sale;
       ui.screen = "fim";
       // A venda seguinte comeca com a estante inteira.
@@ -230,17 +289,37 @@
     }
   });
 
+  const methodOf = (id) => state.methods.find((row) => row.id === id);
+  // O que falta pagar depois do primeiro de dois pagamentos.
+  const due = () => cartTotal() - (ui.first ? ui.first.amount : 0);
+  const payment = (id, amount, tendered) => ({ method: id, amount, tendered: methodOf(id).cash ? tendered : null });
+
+  // Cada venda comeca na primeira forma de pagamento: a da venda anterior fazia confirmar a errada.
+  function startPayment() {
+    ui.first = null;
+    ui.split = false;
+    ui.typed = "";
+    ui.method = state.methods.length ? state.methods[0].id : null;
+  }
+
   function pay() {
-    const method = state.methods.find((row) => row.id === ui.method);
-    if (busy || pending || !method || !cart.length || (method.cash && rules.parseCents(ui.typed) < cartTotal())) {
+    const method = methodOf(ui.method);
+    const tendered = rules.parseCents(ui.typed);
+    if (busy || pending || ui.split || !method || !cart.length || due() <= 0 || (method.cash && tendered < due())) {
       return;
     }
     pending = {
       total: cartTotal(),
       body: {
-        request_id: window.crypto.randomUUID(), method: method.id,
-        tendered: method.cash ? rules.parseCents(ui.typed) : null,
-        lines: cart.map((line) => ({ book: line.book, quantity: line.quantity, price: bookOf(line.book).price })),
+        request_id: window.crypto.randomUUID(),
+        // So o ultimo pagamento da troco: o primeiro e o valor certo.
+        payments: [
+          ...(ui.first ? [payment(ui.first.method, ui.first.amount, ui.first.amount)] : []),
+          payment(method.id, due(), tendered),
+        ],
+        lines: cart.map((line) => ({
+          book: line.book, quantity: line.quantity, price: bookOf(line.book).price, percent: percentOf(line),
+        })),
       },
     };
     save();
@@ -265,6 +344,44 @@
     notice(ui.mustCheck
       ? "Sem ligação ao servidor. Verifique antes de repetir."
       : "O servidor não respondeu a tempo. Veja se ficou registado antes de repetir.");
+  });
+
+  // Sem numero, as ultimas vendas.
+  const loadSales = (number) => work(async () => {
+    const answer = await call(`vendas${number ? `?numero=${number}` : ""}`);
+    if (!answer || !answer.ok) {
+      notice(answer ? answer.error : "Sem ligação ao servidor. Tente outra vez.");
+      return;
+    }
+    take(answer);
+    ui.sales = answer.sales;
+    chooseSale(number && answer.sales.length ? number : 0);
+  });
+
+  function chooseSale(number) {
+    ui.chosen = number;
+    ui.voiding = false;
+    ui.returned = false;
+    ui.notes = "";
+  }
+
+  // Repetir nao anula duas vezes: o servidor recusa. Sem resposta, le-se a venda para dizer o que ficou.
+  const sendVoid = () => work(async () => {
+    const number = ui.chosen;
+    const answer = await call("anular", { number, reason: ui.notes, returned: ui.returned });
+    const current = answer && answer.ok ? { ...answer, sales: [answer.sale] } : await call(`vendas?numero=${number}`);
+    take(current);
+    const sale = current && current.ok ? current.sales[0] : null;
+    if (sale) {
+      ui.sales = ui.sales.map((row) => (row.number === number ? sale : row));
+    }
+    if (sale && sale.voided) {
+      chooseSale(number);
+    }
+    notice(answer && answer.ok ? `Venda ${number} anulada.`
+      : answer ? answer.error
+        : !sale ? "Sem ligação ao servidor. Procure a venda antes de repetir."
+          : sale.voided ? `Venda ${number} anulada.` : "O servidor não respondeu. A venda não está anulada. Tente outra vez.");
   });
 
   //###################################################################################
@@ -301,19 +418,24 @@
     if (!state.can_sell) {
       return `<div class="pos-empty">${icon("books")}<p>Pode consultar os livros.<br>Para vender, peça acesso ao administrador.</p></div>`;
     }
+    const held = heldSales().length;
     if (!cart.length) {
-      return `<h2>Venda</h2><div class="pos-empty">${icon("books")}<p>Toque num livro da estante<br>para começar a venda.</p></div>`;
+      return `<h2>Venda</h2><div class="pos-empty">${icon("books")}<p>Toque num livro da estante<br>para começar a venda.</p></div>` +
+        (held ? button("held", "", `${icon("pause")}${plural(held, "venda", "vendas")} em espera`, { css: "pos-big pos-plain pos-held-open" }) : "");
     }
     const lines = cart.map((line) => {
       const book = bookOf(line.book);
       return `<li>${button("detail", book.number, cover(book), { css: "pos-thumb", name: `Ver ${book.title}` })}<h3>${h(book.title)}</h3>` +
         `<div class="pos-step">${button("less", book.number, icon(line.quantity > 1 ? "minus" : "trash"), { name: `Tirar um: ${book.title}` })}` +
         `<b>${line.quantity}</b>${button("add", book.number, icon("plus"), { name: `Juntar um: ${book.title}` })}</div>` +
-        `<strong>${euros(book.price * line.quantity)}</strong></li>`;
+        `<strong>${percentOf(line) ? `<small>−${rules.percentText(percentOf(line))}</small>` : ""}${euros(lineFull(line) - lineDiscount(line))}</strong></li>`;
     }).join("");
-    const count = cart.reduce((sum, line) => sum + line.quantity, 0);
-    return `<div class="pos-cart-head"><h2>Venda</h2><span>${plural(count, "livro", "livros")}</span>` +
+    const discount = cartDiscount();
+    return `<div class="pos-cart-head"><h2>Venda</h2><span>${plural(cartBooks(cart), "livro", "livros")}</span>` +
+      `${button("held", "", `${icon("pause")}Espera${held ? `<i class="pos-count-badge">${held}</i>` : ""}`, { css: "pos-hold" })}` +
       `${button("clear", "", icon("trash"), { css: "pos-icon", name: "Limpar a venda" })}</div><ul class="pos-lines">${lines}</ul>` +
+      (state.discount_limit || discount
+        ? button("discount", "", `${icon("percent")}<span>Desconto</span>${discount ? `<b>${euros(-discount)}</b>` : ""}`, { css: "pos-discount" }) : "") +
       button("charge", "", `<span>Cobrar</span><b>${euros(cartTotal())}</b>`, { css: "pos-pay" });
   }
 
@@ -358,7 +480,7 @@
   }
 
   //###################################################################################
-  // (5) PAGAR, ABRIR, MOVIMENTAR E FECHAR
+  // (5) PAGAR, ESPERA, ANULAR, ABRIR, MOVIMENTAR E FECHAR
   //###################################################################################
 
   const pageHead = (title, extra = "", back = true) =>
@@ -389,8 +511,45 @@
     return `<h3>Movimentos desta caixa</h3>${rows.length ? `<ul class="pos-moves">${rows.join("")}</ul>` : '<p class="pos-muted">Ainda não há reforços nem retiradas.</p>'}`;
   }
 
-  function textField(id, label, value) {
-    return `<label class="pos-field" for="${id}">${label}<input id="${id}" type="text" maxlength="500" autocomplete="off" inputmode="none" data-keys="text" value="${h(value)}"></label>`;
+  function textField(id, label, value, length = 500) {
+    return `<label class="pos-field" for="${id}">${label}<input id="${id}" type="text" maxlength="${length}" autocomplete="off" inputmode="none" data-keys="text" value="${h(value)}"></label>`;
+  }
+
+  const sumRow = (label, value, css = "") => `<div class="pos-sum ${css}"><span>${h(label)}</span><b>${euros(value)}</b></div>`;
+
+  // O dinheiro sai da gaveta aberta agora; o resto devolve-se no terminal ou na aplicacao, antes de anular.
+  function voidPanel(sale) {
+    const total = (drawer) => sale.payments.filter((row) => row.drawer === drawer).reduce((sum, row) => sum + row.amount, 0);
+    const missing = total(true) > (state.cash ? state.cash.expected : 0);
+    const others = sale.payments.filter((row) => !row.drawer).map((row) => `${euros(row.amount)} em ${row.name}`).join(" e ");
+    return `<h3>Devolver</h3><div>${sale.payments.map((row) => sumRow(row.name, row.amount)).join("")}</div>` +
+      (missing ? '<p class="pos-warning">Não há dinheiro na gaveta para devolver. Reforce a caixa primeiro.</p>' : "") +
+      (others ? button("returned", "", `<i>${ui.returned ? icon("check") : ""}</i><span>Já devolvi ${h(others)}</span>`, { css: "pos-tickbox", on: ui.returned }) : "") +
+      `${textField("pos-notes", "Motivo *", ui.notes)}<p class="pos-muted">Os livros voltam ao stock. Não é possível desfazer.</p>` +
+      confirmButton("void", "Anular venda", missing || (others && !ui.returned)) + button("void-stop", "", "Voltar", { css: "pos-big pos-plain" });
+  }
+
+  function salePanel() {
+    const sale = ui.sales.find((row) => row.number === ui.chosen);
+    if (!sale) {
+      return `<div class="pos-empty">${icon("books")}<p>Toque numa venda para a ver.</p></div>`;
+    }
+    const head = `<div><h2>Venda ${sale.number}</h2><p class="pos-muted">${h(sale.at)}, ${h(sale.by)}</p></div>`;
+    if (ui.voiding) {
+      return head + voidPanel(sale);
+    }
+    return head + (sale.voided ? `<p class="pos-warning">Anulada em ${h(sale.voided.at)} por ${h(sale.voided.by)}: ${h(sale.voided.reason)}</p>` : "") +
+      `<ul class="pos-moves">${sale.lines.map((line) => `<li><span>${line.quantity} × ${h(line.title)}${line.discount ? `<small>Desconto ${euros(line.discount)}</small>` : ""}</span><b>${euros(line.total)}</b></li>`).join("")}</ul>` +
+      `<div>${sale.discount ? sumRow("Desconto incluído", sale.discount, "pos-muted") : ""}${sumRow("Total", sale.total)}${sale.payments.map((row) => sumRow(sale.voided ? `Devolvido em ${row.name}` : row.name, sale.voided ? -row.amount : row.amount, "pos-muted")).join("")}</div>` +
+      (state.can_void && !sale.voided ? button("void-start", "", "Anular venda", { css: "pos-big pos-plain pos-danger" }) : "");
+  }
+
+  function heldRow(row) {
+    const lines = row.cart.filter((line) => bookOf(line.book));
+    const names = lines.map((line) => `${line.quantity} × ${bookOf(line.book).title}`).join(", ");
+    const at = new Date(row.at).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    return `<li>${button("resume", row.id, `<span><b>${h(row.name || "Sem nome")}</b><small>${h(at)}, ${plural(cartBooks(row.cart), "livro", "livros")}: ${h(names)}</small></span><strong>Retomar</strong>`)}` +
+      `${button("drop-held", row.id, icon("trash"), { css: "pos-icon", name: `Apagar da espera: ${row.name || "Sem nome"}` })}</li>`;
   }
 
   const countedTotal = () => Object.entries(ui.counts).reduce((sum, [value, count]) => sum + Number(value) * count, 0);
@@ -399,34 +558,44 @@
   function closeSums() {
     const cash = state.cash;
     const difference = countedTotal() - cash.expected;
-    const row = (label, value, css = "") => `<div class="pos-sum ${css}"><span>${h(label)}</span><b>${euros(value)}</b></div>`;
+    const row = sumRow;
     return row("Fundo de abertura", cash.opening) + row("Vendas em dinheiro", cash.drawer_sales) +
       (cash.reinforcement ? row("Reforços", cash.reinforcement) : "") +
       (cash.handover ? row("Retirado para a Tesouraria", -cash.handover) : "") +
       (cash.refund ? row("Devoluções", -cash.refund) : "") +
       row("Deve haver", cash.expected) + row("Contado", countedTotal()) +
       `<div class="pos-box ${difference ? "is-wrong" : "is-good"}">Diferença<b>${euros(difference)}</b></div>` +
-      cash.other_methods.map((method) => row(method.name, method.amount, "pos-muted")).join("");
+      cash.other_methods.map((method) => row(method.name, method.amount, "pos-muted")).join("") +
+      cash.other_refunds.map((method) => row(`Devolvido em ${method.name}`, -method.amount, "pos-muted")).join("");
   }
 
   const VIEWS = {
     venda: () => `<div class="pos-sale"><section class="pos-wall" aria-label="Livros" data-shelves></section><section class="pos-cart" aria-label="Venda" data-cart></section></div>`,
 
     pagar() {
-      const total = cartTotal();
-      const method = state.methods.find((row) => row.id === ui.method);
+      const total = due();
+      const method = methodOf(ui.method);
       const tendered = rules.parseCents(ui.typed);
-      const methods = state.methods.map((row) => ({
-        value: row.id, label: row.name, icon: row.cash ? "cash" : "card", hint: row.cash ? "Calcula o troco" : "Sem troco",
+      const first = ui.first && `${euros(ui.first.amount)} em ${h(methodOf(ui.first.method).name)}`;
+      const methods = state.methods.filter((row) => !ui.first || row.id !== ui.first.method).map((row) => ({
+        value: row.id, label: row.name, icon: row.cash ? "cash" : "card", hint: ui.split ? "Valor certo" : row.cash ? "Calcula o troco" : "Sem troco",
       }));
-      const side = `<aside><p class="pos-due">A pagar<b>${euros(total)}</b></p>${methods.length ? choices("method", methods, ui.method) : '<p class="pos-muted">Não há formas de pagamento ativas. Ative uma no menu Caixa.</p>'}</aside>`;
+      const divide = ui.first || ui.split ? button("unsplit", "", "Um só pagamento", { css: "pos-big pos-plain" })
+        : methods.length > 1 && total > 1 ? button("split", "", "Dividir em dois pagamentos", { css: "pos-big pos-plain" }) : "";
+      const side = `<aside><p class="pos-due">${first ? "Falta pagar" : "A pagar"}<b>${euros(total)}</b></p>${first ? `<p class="pos-first">Mais ${first}</p>` : ""}` +
+        `${methods.length ? choices("method", methods, ui.method) : '<p class="pos-muted">Não há formas de pagamento ativas. Ative uma no menu Caixa.</p>'}${divide}</aside>`;
+      if (method && ui.split) {
+        return `<div class="pos-page">${pageHead("Primeiro pagamento")}${side}${moneyPanel(
+          [[`Em ${h(method.name)}`, euros(tendered)], ["Fica por pagar", euros(Math.max(0, total - tendered))]],
+          "Metade", confirmButton("split-next", "Continuar", !tendered || tendered >= total))}</div>`;
+      }
       if (method && method.cash) {
         return `<div class="pos-page">${pageHead("Pagamento")}${side}${moneyPanel(
           [["Recebido", euros(tendered)], ["Troco", euros(Math.max(0, tendered - total)), "is-good"]],
           "Valor certo", confirmButton("pay", "Confirmar pagamento", tendered < total))}</div>`;
       }
       return `<div class="pos-page">${pageHead("Pagamento")}${side}<div class="pos-wait">${method
-        ? `${icon("card")}<p>Receba <b>${euros(total)}</b> em ${h(method.name)}.</p><p class="pos-muted">Confirme só depois de o pagamento entrar.</p>${confirmButton("pay", "Confirmar pagamento", false)}` : ""}</div></div>`;
+        ? `${icon("card")}<p>Receba <b>${euros(total)}</b> em ${h(method.name)}${first ? `<br>e <b>${first}</b>` : ""}.</p><p class="pos-muted">Confirme só depois de o pagamento entrar.</p>${confirmButton("pay", "Confirmar pagamento", false)}` : ""}</div></div>`;
     },
 
     pendente: () => `<div class="pos-page pos-page-one">${pageHead("Venda por confirmar", "", false)}<div class="pos-wait">${icon("alert")}` +
@@ -435,10 +604,32 @@
 
     fim() {
       const sale = ui.sale;
+      const names = h(sale.payments.map((row) => row.name).join(" e "));
+      const change = sale.payments.reduce((sum, row) => sum + row.change, 0);
       return `<div class="pos-done"><div class="pos-tick">${icon("check")}</div>` +
-        `${sale.cash ? `<p>Troco a entregar</p><b>${euros(sale.change)}</b>` : `<p>Pago em ${h(sale.method)}</p><b>${euros(sale.total)}</b>`}` +
-        `<p>Venda ${sale.number} de ${euros(sale.total)}, ${plural(sale.books, "livro", "livros")}, em ${h(sale.method)}</p>` +
+        `${sale.payments.some((row) => row.tendered !== null) ? `<p>Troco a entregar</p><b>${euros(change)}</b>` : `<p>Pago em ${names}</p><b>${euros(sale.total)}</b>`}` +
+        `<p>Venda ${sale.number} de ${euros(sale.total)}, ${plural(sale.books, "livro", "livros")}, em ${names}</p>` +
+        `${sale.discount ? `<p>Desconto de ${euros(sale.discount)}</p>` : ""}` +
         `${button("next", "", "Nova venda", { css: "pos-big pos-plain" })}</div>`;
+    },
+
+    espera() {
+      const held = heldSales();
+      const side = cart.length
+        ? `<p class="pos-due">Venda atual<b>${euros(cartTotal())}</b></p>${textField("pos-notes", "Nome (opcional)", ui.notes, 60)}${confirmButton("hold", "Pôr em espera", false)}`
+        : '<p class="pos-lead">Sem venda no ecrã</p>';
+      return `<div class="pos-page">${pageHead("Vendas em espera")}<aside>${side}<p class="pos-muted">Ficam só neste equipamento e não reservam os livros.</p></aside>` +
+        `<div class="pos-list">${held.length ? `<ul>${held.map(heldRow).join("")}</ul>` : `<div class="pos-empty">${icon("pause")}<p>Nenhuma venda em espera.</p></div>`}</div></div>`;
+    },
+
+    vendas() {
+      const rows = ui.sales.map((sale) => `<li>${button("choose", sale.number,
+        `<span><b>Venda ${sale.number}</b><small>${h(sale.at)}, ${h(sale.payments.map((row) => row.name).join(" e "))}</small></span>${sale.voided ? "<em>Anulada</em>" : ""}<strong>${euros(sale.total)}</strong>`,
+        { on: sale.number === ui.chosen })}</li>`).join("");
+      return `<div class="pos-page pos-page-close">${pageHead("Vendas")}<div class="pos-list"><div class="pos-find">` +
+        `<label class="pos-field" for="pos-sale">Número da venda<input id="pos-sale" type="text" inputmode="none" maxlength="9" autocomplete="off" data-keys="number" value="${h(ui.saleNumber)}"></label>` +
+        `${button("find-sale", "", "Procurar", { css: "pos-big pos-primary" })}${button("last-sales", "", "Últimas", { css: "pos-big pos-plain" })}</div>` +
+        `${rows ? `<ul>${rows}</ul>` : `<div class="pos-empty">${icon("books")}<p>${busy ? "A procurar…" : "Nenhuma venda encontrada."}</p></div>`}</div><aside>${salePanel()}</aside></div>`;
     },
 
     abrir: () => `<div class="pos-page">${pageHead("Abrir caixa", "", false)}<aside><p class="pos-lead">Quanto dinheiro está na gaveta?</p>` +
@@ -460,6 +651,7 @@
 
     fechar() {
       const cash = state.cash;
+      const held = heldSales().length;
       const rows = data.denominations.map((value) => {
         const count = ui.counts[value] || 0;
         return `<li><span class="pos-piece ${value >= 500 ? `pos-note-${value / 100}` : "is-coin"}">${pieceText(value)}</span><div class="pos-step">` +
@@ -468,7 +660,8 @@
           `${button("count", `${value}:1`, icon("plus"), { name: `Juntar uma de ${pieceText(value)}` })}</div><b data-count-total="${value}">${euros(value * count)}</b></li>`;
       }).join("");
       return `<div class="pos-page pos-page-close">${pageHead("Fechar caixa", `<span class="pos-opened">Aberta em ${h(cash.opened_at)} por ${h(cash.opened_by)}</span>`, !cash.stale)}` +
-        `<div class="pos-count">${cash.stale ? '<p class="pos-warning" role="alert">Esta caixa ficou aberta de outro dia. Feche-a para voltar a vender.</p>' : ""}<h3>Conte o dinheiro na gaveta</h3><ul>${rows}</ul></div>` +
+        `<div class="pos-count">${cash.stale ? '<p class="pos-warning" role="alert">Esta caixa ficou aberta de outro dia. Feche-a para voltar a vender.</p>' : ""}` +
+        `${held ? `<p class="pos-warning" role="alert">Há ${plural(held, "venda", "vendas")} em espera neste equipamento. Não ${held === 1 ? "conta" : "contam"} para esta caixa.</p>` : ""}<h3>Conte o dinheiro na gaveta</h3><ul>${rows}</ul></div>` +
         `<aside><div data-close-sums>${closeSums()}</div>${textField("pos-notes", "Nota, se houver diferença", ui.notes)}${confirmButton("close-cash", "Fechar caixa", false)}</aside></div>`;
     },
 
@@ -506,9 +699,8 @@
     ui.typed = screen === "abrir" ? rules.centsText(state.suggested_opening) : "";
     // Um valor sugerido desaparece quando se escreve outro.
     ui.fresh = screen === "abrir";
-    // Cada venda comeca na primeira forma de pagamento: a da venda anterior fazia confirmar a errada.
     if (screen === "pagar") {
-      ui.method = state.methods.length ? state.methods[0].id : null;
+      startPayment();
     }
   }
 
@@ -543,9 +735,26 @@
     cash() {
       const cash = state.cash;
       return sheet("Caixa", `${sheetHead(`Caixa ${cash.number}`)}<p class="pos-muted">Aberta em ${h(cash.opened_at)} por ${h(cash.opened_by)}. ${plural(cash.sales, "venda", "vendas")}.</p>` +
-        (!state.can_sell ? "" : `<div class="pos-actions">${button("go-cash", "handover", "Retirar para a Tesouraria", { css: "pos-big pos-plain" })}` +
-        `${button("go-cash", "reinforcement", "Reforçar a gaveta", { css: "pos-big pos-plain" })}${button("go-cash", "fechar", "Fechar caixa", { css: "pos-big pos-primary" })}</div>`));
+        (state.can_sell || state.can_void ? `<div class="pos-actions">${button("sales", "", state.can_void ? "Ver ou anular vendas" : "Ver vendas", { css: "pos-big pos-plain" })}` +
+        (state.can_sell ? `${button("go-cash", "handover", "Retirar para a Tesouraria", { css: "pos-big pos-plain" })}` +
+        `${button("go-cash", "reinforcement", "Reforçar a gaveta", { css: "pos-big pos-plain" })}${button("go-cash", "fechar", "Fechar caixa", { css: "pos-big pos-primary" })}` : "") + "</div>" : ""));
     },
+    discount() {
+      const limit = state.discount_limit;
+      const typed = rules.parseCents(ui.typed);
+      const now = ui.target ? percentOf(cart.find((line) => line.book === ui.target)) : percent;
+      const target = (value, label, own) => button("discount-target", value, `<span>${h(label)}</span>${own ? `<b>−${rules.percentText(own)}</b>` : ""}`, { on: ui.target === value });
+      const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0"];
+      return sheet("Desconto", `${sheetHead("Desconto")}<div class="pos-discount-box"><div class="pos-pick" data-keep-scroll>${target(0, "Toda a venda", percent)}` +
+        `${cart.map((line) => target(line.book, bookOf(line.book).title, percentOf(line))).join("")}</div><div class="pos-percents">` +
+        `<div class="pos-percent-row">${[0, ...DISCOUNTS.filter((value) => value <= limit)].map((value) =>
+          button("discount-set", value, value ? rules.percentText(value) : "Sem", { css: "pos-plain", on: now === value })).join("")}</div>` +
+        `<div class="pos-box ${typed > limit ? "is-wrong" : ""}">Outro valor<b>${rules.percentText(typed)}</b></div>` +
+        `<div class="pos-pad">${keys.map((key) => button("digit", key, key)).join("")}${button("digit", "back", icon("erase"), { name: "Apagar" })}</div>` +
+        `${button("discount-set", typed, "Aplicar", { css: "pos-big pos-primary", off: !typed || typed > limit })}<p class="pos-muted">${limit < 10000 ? `Pode dar até ${rules.percentText(limit)}.` : "Sem limite."} O desconto de um livro substitui o da venda.</p></div></div>`, "pos-sheet-discount");
+    },
+    "drop-held": () => sheet("Apagar da espera", `${sheetHead("Apagar da espera?")}<p>Esta venda não ficou registada e não se recupera. O stock não muda.</p><div class="pos-actions">` +
+      `${button("drop-held-yes", ui.heldId, "Apagar", { css: "pos-big pos-primary" })}${button("close-layer", "", "Voltar", { css: "pos-big pos-plain" })}</div>`),
     clear: () => sheet("Limpar a venda", `${sheetHead("Limpar a venda?")}<p>Os livros saem desta venda. O stock não muda.</p><div class="pos-actions">` +
       `${button("clear-yes", "", "Limpar a venda", { css: "pos-big pos-primary" })}${button("close-layer", "", "Voltar", { css: "pos-big pos-plain" })}</div>`),
   };
@@ -629,8 +838,16 @@
       drawCart();
       screenBox.querySelector(".pos-shelves").scrollTop = scroll;
     }
-    if (ui.layer && (ui.layer !== "detail" || bookOf(ui.book)) && (ui.layer !== "cash" || state.cash)) {
+    if (ui.layer && (ui.layer !== "detail" || bookOf(ui.book)) && (ui.layer !== "cash" || state.cash) && (ui.layer !== "discount" || cart.length)) {
+      if (ui.layer === "discount" && !inCart(ui.target)) {
+        ui.target = 0;
+      }
+      const keptAt = (layerBox.querySelector("[data-keep-scroll]") || {}).scrollTop || 0;
       layerBox.innerHTML = LAYERS[ui.layer]();
+      const kept = layerBox.querySelector("[data-keep-scroll]");
+      if (kept) {
+        kept.scrollTop = keptAt;
+      }
     } else {
       ui.layer = "";
       layerBox.innerHTML = "";
@@ -697,7 +914,71 @@
       screenBox.querySelector(".pos-shelves").scrollTop = 0;
     },
     clear() { ui.layer = "clear"; render(); },
-    "clear-yes"() { cart = []; save(); ui.layer = ""; render(); },
+    "clear-yes"() { emptyCart(); ui.layer = ""; render(); },
+    discount() { ui.layer = "discount"; ui.target = 0; ui.typed = ""; ui.fresh = false; render(); },
+    "discount-target"(value) { ui.target = Number(value); ui.typed = ""; render(); },
+    "discount-set"(value) {
+      if (ui.target) {
+        cart.find((line) => line.book === ui.target).percent = Number(value);
+      } else {
+        percent = Number(value);
+        cart.forEach((line) => { delete line.percent; });
+      }
+      save();
+      ui.layer = "";
+      ui.typed = "";
+      render();
+    },
+    held() { open("espera"); render(); },
+    hold() {
+      if (keepHeld([...heldSales(), currentAsHeld(ui.notes.trim())])) {
+        emptyCart();
+        ui.screen = "venda";
+        setQuery("");
+        notice("Venda em espera.");
+      }
+      render();
+    },
+    // A venda que estava no ecra troca de lugar com a que se retoma.
+    resume(value) {
+      const held = heldSales();
+      const chosen = held.find((row) => row.id === value);
+      if (chosen && keepHeld([...held.filter((row) => row !== chosen), ...(cart.length ? [currentAsHeld(ui.notes.trim())] : [])])) {
+        const swapped = cart.length > 0;
+        cart = chosen.cart;
+        percent = chosen.percent;
+        ui.screen = "venda";
+        const warning = reconcile();
+        notice(warning || (swapped ? "A outra venda ficou em espera." : ""));
+      }
+      render();
+    },
+    "drop-held"(value) { ui.layer = "drop-held"; ui.heldId = value; render(); },
+    "drop-held-yes"(value) { keepHeld(heldSales().filter((row) => row.id !== value)); ui.layer = ""; render(); },
+    sales() { ui.sales = []; ui.saleNumber = ""; open("vendas"); chooseSale(0); loadSales(0); },
+    "last-sales"() { ui.saleNumber = ""; loadSales(0); },
+    "find-sale": () => loadSales(Number(ui.saleNumber)),
+    choose(value) { chooseSale(Number(value)); render(); },
+    "void-start"() { ui.voiding = true; render(); },
+    "void-stop"() { chooseSale(ui.chosen); render(); },
+    returned() { ui.returned = !ui.returned; render(); },
+    void() {
+      if (!ui.notes.trim()) {
+        notice("Escreva o motivo.");
+        $("#pos-notes").focus();
+        return;
+      }
+      sendVoid();
+    },
+    split() { ui.split = true; ui.typed = ""; render(); },
+    unsplit() { startPayment(); render(); },
+    "split-next"() {
+      ui.first = { method: ui.method, amount: rules.parseCents(ui.typed) };
+      ui.split = false;
+      ui.typed = "";
+      ui.method = state.methods.find((row) => row.id !== ui.first.method).id;
+      render();
+    },
     "close-layer"() { ui.layer = ""; render(); },
     cash() { ui.layer = "cash"; render(); },
     "go-cash"(value) {
@@ -710,7 +991,14 @@
         refresh();
       }
     },
-    charge() { open("pagar"); render(); },
+    charge() {
+      if (cartTotal() < 1) {
+        notice("O total não pode ser zero. Um livro oferecido regista-se em Compras e stock.");
+        return;
+      }
+      open("pagar");
+      render();
+    },
     back() { ui.screen = "venda"; settle(); render(); },
     next() { ui.screen = "venda"; settle(); render(); },
     method(value) { ui.method = Number(value); render(); },
@@ -722,7 +1010,7 @@
     digit(value) { setTyped(rules.typeMoney(ui.fresh ? "" : ui.typed, value)); },
     wipe: () => setTyped(""),
     exact: () => setTyped(rules.centsText(
-      ui.screen === "pagar" ? cartTotal() : ui.screen === "abrir" ? state.suggested_opening : Math.max(0, state.cash.expected))),
+      ui.screen === "pagar" ? (ui.split ? Math.floor(due() / 2) : due()) : ui.screen === "abrir" ? state.suggested_opening : Math.max(0, state.cash.expected))),
     pay,
     retry: sendSale,
     "open-cash": () => sendCash("abrir", { amount: rules.parseCents(ui.typed) }, () => {}),
@@ -818,6 +1106,9 @@
       setQuery(input.value, 120);
     } else if (input.id === "pos-notes") {
       ui.notes = input.value;
+    } else if (input.id === "pos-sale") {
+      input.value = input.value.replace(/\D/g, "");
+      ui.saleNumber = input.value;
     } else if (input.dataset.count) {
       input.value = input.value.replace(/\D/g, "");
       ui.counts[input.dataset.count] = Number(input.value);
@@ -896,7 +1187,7 @@
       }
       return;
     }
-    if (busy || ui.layer) {
+    if (busy || (ui.layer && ui.layer !== "discount")) {
       return;
     }
     if (field) {
@@ -906,6 +1197,8 @@
         if (book && state.can_sell) {
           setQuery("");
           addBook(book.number);
+        } else if (field.id === "pos-sale") {
+          ACTIONS["find-sale"]();
         } else if (field.dataset.count) {
           const inputs = [...screenBox.querySelectorAll("[data-count]")];
           (inputs[inputs.indexOf(field) + 1] || $("#pos-notes")).focus();
@@ -913,13 +1206,13 @@
       }
       return;
     }
-    if (ui.screen === "venda") {
+    if (ui.screen === "venda" && !ui.layer) {
       if (event.key.length === 1 && event.key !== " ") {
         queryInput.focus();
       }
       return;
     }
-    if (screenBox.querySelector(".pos-pad")) {
+    if (document.querySelector(".pos-pad")) {
       const key = event.key === "." ? "," : event.key === "Backspace" ? "back" : event.key;
       if (/^(\d|,|back)$/.test(key)) {
         event.preventDefault();
@@ -934,13 +1227,21 @@
     }
   });
 
+  // Outro separador pos ou tirou uma venda da espera.
+  window.addEventListener("storage", (event) => {
+    if (event.key === HELD_KEY && !busy && !ui.layer && keysBox.hidden) {
+      render();
+    }
+  });
+
   //###################################################################################
   // (11) ARRANQUE
   //###################################################################################
 
   restore();
-  if (reconcile() && !pending) {
-    notice("O stock mudou. Confirme os livros da venda.");
+  const startWarning = reconcile();
+  if (startWarning && !pending) {
+    notice(startWarning);
   }
   settle();
   render();

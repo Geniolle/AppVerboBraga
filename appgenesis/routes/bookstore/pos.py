@@ -11,7 +11,7 @@ from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, Query, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -20,14 +20,14 @@ from appgenesis.db.session import SessionLocal
 from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import BookstoreCashSession
 from appgenesis.modules.bookstore import cash as cash_service
-from appgenesis.modules.bookstore import catalog, sales
+from appgenesis.modules.bookstore import catalog, sales, settings
 from appgenesis.modules.bookstore.catalog import CatalogError
 from appgenesis.modules.bookstore.payment_methods import ensure_methods, list_methods
-from appgenesis.modules.bookstore.sales import SaleLineInput
+from appgenesis.modules.bookstore.sales import PaymentInput, SaleDetail, SaleLineInput
 from appgenesis.modules.bookstore.stock import Actor
 from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.routes.bookstore.access import NO_ACCESS, MenuAccess, open_menu
-from appgenesis.services.access_actions import ACTION_CRIAR
+from appgenesis.services.access_actions import ACTION_CRIAR, ACTION_EDITAR, ACTION_ELIMINAR
 from appgenesis.services.request_cache import cached_request
 from appgenesis.services.system_fields import format_created_at_v1
 from appgenesis.web.templates import templates
@@ -38,9 +38,12 @@ MENU_KEY = "livraria_pos"
 ROUTE = MODULE_MENUS[MENU_KEY].route
 NO_STORE = {"Cache-Control": "no-store"}
 MAX_LINES = 200
+NO_PERMISSION = "Não tem permissão para esta ação."
 
 Number = Annotated[int, Field(strict=True, ge=1, le=999_999_999)]
 Cents = Annotated[int, Field(strict=True, ge=0, le=9_999_999)]
+# Centesimos de percentagem: 10 % sao 1000.
+Percent = Annotated[int, Field(strict=True, ge=0, le=10_000)]
 
 
 # ###################################################################################
@@ -50,13 +53,26 @@ class SaleLineBody(BaseModel):
     book: Number
     quantity: Annotated[int, Field(strict=True, ge=1, le=9999)]
     price: Cents
+    percent: Percent = 0
+
+
+class PaymentBody(BaseModel):
+    method: Number
+    amount: Cents
+    tendered: Cents | None = None
 
 
 class SaleBody(BaseModel):
     request_id: UUID
     lines: Annotated[list[SaleLineBody], Field(min_length=1, max_length=MAX_LINES)]
-    method: Number
-    tendered: Cents | None = None
+    payments: Annotated[list[PaymentBody], Field(min_length=1, max_length=sales.MAX_PAYMENTS)]
+
+
+class VoidBody(BaseModel):
+    number: Number
+    reason: Annotated[str, Field(max_length=2000)]
+    # O que nao foi pago em dinheiro ja foi devolvido no terminal ou na aplicacao.
+    returned: bool = False
 
 
 class OpenBody(BaseModel):
@@ -103,6 +119,9 @@ def _cash_state(session: Session, entity_id: int) -> dict[str, Any] | None:
         "other_methods": [
             {"name": name, "amount": _cents(amount)} for name, amount, in_drawer in totals.methods if not in_drawer
         ],
+        "other_refunds": [
+            {"name": name, "amount": _cents(amount)} for name, amount, in_drawer in totals.refunds if not in_drawer
+        ],
         "reinforcement": _cents(totals.movements.get("reinforcement", cash_service.ZERO)),
         "handover": _cents(totals.movements.get("handover", cash_service.ZERO)),
         "refund": _cents(totals.movements.get("refund", cash_service.ZERO)),
@@ -118,6 +137,43 @@ def _cash_state(session: Session, entity_id: int) -> dict[str, Any] | None:
     }
 
 
+def _sale_state(detail: SaleDetail) -> dict[str, Any]:
+    sale = detail.sale
+    return {
+        "number": sale.number,
+        "at": format_created_at_v1(sale.sold_at),
+        "by": sale.seller_name,
+        "total": _cents(sale.total),
+        "discount": _cents(sale.discount_total),
+        "books": sum(line.quantity for line in detail.lines),
+        "lines": [
+            {
+                "title": line.title, "quantity": line.quantity, "discount": _cents(line.discount_amount),
+                "total": _cents(line.line_total),
+            }
+            for line in detail.lines
+        ],
+        "payments": [
+            {
+                "name": row.method_name, "amount": _cents(row.amount), "drawer": row.goes_to_drawer,
+                "tendered": None if row.tendered_amount is None else _cents(row.tendered_amount),
+                "change": _cents(row.change_amount),
+            }
+            for row in detail.payments
+        ],
+        "voided": None if sale.status != "voided" else {
+            "at": format_created_at_v1(sale.voided_at), "by": sale.voided_by_name or "", "reason": sale.void_reason,
+        },
+    }
+
+
+def _discount_limit(session: Session, access: MenuAccess) -> int:
+    """Em centesimos de percentagem. Quem tem Editar nao tem limite."""
+    if ACTION_EDITAR in access.actions:
+        return 10_000
+    return _cents(settings.discount_limit(session, access.entity_id))
+
+
 def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
     entity_id = access.entity_id
     sold = sales.sold_quantities(session, entity_id)
@@ -126,7 +182,9 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
     }
     return {
         "can_sell": ACTION_CRIAR in access.actions,
-        "sell_without_stock": sales.allows_sale_without_stock(session, entity_id),
+        "can_void": ACTION_ELIMINAR in access.actions,
+        "discount_limit": _discount_limit(session, access),
+        "sell_without_stock": settings.allows_sale_without_stock(session, entity_id),
         "books": [
             {
                 "number": row.number, "title": row.title, "price": _cents(row.price), "stock": row.stock_quantity,
@@ -173,6 +231,8 @@ def pos_page(request: Request) -> Response:
                     "route": ROUTE,
                     # A venda por terminar fica no equipamento, separada por entidade e por pessoa.
                     "storage_key": f"{access.entity_id}:{access.user['id']}",
+                    # As vendas em espera sao do equipamento: quem fecha a caixa ve as de toda a gente.
+                    "held_key": str(access.entity_id),
                     "seller": access.user["full_name"],
                     "denominations": cash_service.DENOMINATIONS,
                     "state": _state(session, access),
@@ -189,8 +249,11 @@ def _reply(status_code: int = 200, **content: Any) -> Response:
     return JSONResponse({"ok": status_code == 200, **content}, status_code=status_code, headers=NO_STORE)
 
 
-def _run(request: Request, operation: Callable[[Session, MenuAccess, Actor], dict[str, Any]] | None) -> Response:
-    """Valida o acesso, grava e devolve o estado. Sem operacao, so devolve o estado."""
+def _run(
+    request: Request, operation: Callable[[Session, MenuAccess, Actor], dict[str, Any]] | None,
+    needed: frozenset[str] = frozenset({ACTION_CRIAR}),
+) -> Response:
+    """Valida o acesso, grava e devolve o estado. Sem operacao, so devolve o estado. Basta uma das acoes de needed."""
     with SessionLocal() as session:
         access = open_menu(request, session, MENU_KEY)
         if isinstance(access, Response):
@@ -202,8 +265,8 @@ def _run(request: Request, operation: Callable[[Session, MenuAccess, Actor], dic
         if operation is None:
             _prepare(session, access)
         else:
-            if ACTION_CRIAR not in access.actions:
-                return _reply(403, error="Não tem permissão para esta ação.")
+            if not needed & access.actions:
+                return _reply(403, error=NO_PERMISSION)
             try:
                 result = operation(session, access, Actor(access.user["id"], access.user["full_name"]))
                 session.commit()
@@ -223,17 +286,34 @@ def pos_sale(request: Request, body: SaleBody) -> Response:
     def sell(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
         sale = sales.register_sale(
             session, access.entity_id, str(body.request_id),
-            [SaleLineInput(line.book, line.quantity, _euros(line.price)) for line in body.lines],
-            body.method, None if body.tendered is None else _euros(body.tendered), actor,
+            [SaleLineInput(row.book, row.quantity, _euros(row.price), _euros(row.percent)) for row in body.lines],
+            [
+                PaymentInput(row.method, _euros(row.amount), None if row.tendered is None else _euros(row.tendered))
+                for row in body.payments
+            ],
+            actor, any_discount=ACTION_EDITAR in access.actions,
         )
-        payment = sales.sale_payment(session, sale)
-        return {"sale": {
-            "number": sale.number, "total": _cents(sale.total), "books": sales.sale_books(session, sale),
-            "method": payment.method_name, "cash": payment.tendered_amount is not None,
-            "change": _cents(payment.change_amount),
-        }}
+        return {"sale": _sale_state(sales.sale_detail(session, sale))}
 
     return _run(request, sell)
+
+
+@router.get(f"{ROUTE}/vendas", name=f"{MENU_KEY}_vendas")
+def pos_sales(request: Request, numero: int | None = Query(None, ge=1, le=999_999_999)) -> Response:
+    """As ultimas vendas, ou a que tem este numero."""
+    def read(session: Session, access: MenuAccess, _: Actor) -> dict[str, Any]:
+        return {"sales": [_sale_state(row) for row in sales.find_sales(session, access.entity_id, numero)]}
+
+    return _run(request, read, frozenset({ACTION_CRIAR, ACTION_ELIMINAR}))
+
+
+@router.post(f"{ROUTE}/anular", name=f"{MENU_KEY}_anular")
+def pos_void(request: Request, body: VoidBody) -> Response:
+    def run(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
+        sale = sales.void_sale(session, access.entity_id, body.number, body.reason, body.returned, actor)
+        return {"sale": _sale_state(sales.sale_detail(session, sale))}
+
+    return _run(request, run, frozenset({ACTION_ELIMINAR}))
 
 
 @router.post(f"{ROUTE}/abrir", name=f"{MENU_KEY}_abrir")

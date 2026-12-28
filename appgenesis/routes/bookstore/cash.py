@@ -1,4 +1,4 @@
-"""Ecra Caixa: o historico das caixas e as formas de pagamento. Vende-se e fecha-se a caixa no Ponto de venda."""
+"""Ecra Caixa: o historico das caixas, as formas de pagamento e as definicoes. Vende-se e fecha-se a caixa no Ponto de venda."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from appgenesis.db.session import SessionLocal
 from appgenesis.models import BookstoreCashSession, BookstorePaymentMethod
 from appgenesis.modules.bookstore import cash as service
-from appgenesis.modules.bookstore import payment_methods, sales
+from appgenesis.modules.bookstore import payment_methods, sales, settings
 from appgenesis.modules.bookstore.catalog import CatalogError
 from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.routes.bookstore.access import MenuAccess, open_menu, refuse
@@ -28,8 +28,8 @@ router = APIRouter()
 
 MENU_KEY = "livraria_caixa"
 ROUTE = MODULE_MENUS[MENU_KEY].route
-CASH_TAB, METHODS_TAB = "caixas", "formas"
-TABS = {CASH_TAB: "Caixas", METHODS_TAB: "Formas de pagamento"}
+CASH_TAB, METHODS_TAB, SETTINGS_TAB = "caixas", "formas", "definicoes"
+TABS = {CASH_TAB: "Caixas", METHODS_TAB: "Formas de pagamento", SETTINGS_TAB: "Definições"}
 KIND_LABELS = {"reinforcement": "Reforço", "handover": "Retirada para a Tesouraria", "refund": "Devolução"}
 YES, INACTIVE = "sim", "inativo"
 
@@ -52,7 +52,7 @@ def _cash_row(cash: BookstoreCashSession, totals: service.CashTotals) -> dict[st
         "closed_at": format_created_at_v1(cash.closed_at) if cash.closed_at else "-",
         "closed_by": cash.closed_by_name or "-",
         "sales": totals.sales_count,
-        "total": money(totals.sales_total),
+        "total": _signed(totals.sales_total),
         "difference": "-" if is_open else _signed(difference),
         "wrong": bool(difference),
     }
@@ -76,8 +76,12 @@ def _cash_detail(session: Session, cash: BookstoreCashSession, totals: service.C
             ("Deve haver", money(totals.expected)),
             ("Contado", "-" if cash.counted_amount is None else money(cash.counted_amount)),
         ],
-        "others": [(name, money(amount)) for name, amount, in_drawer in totals.methods if not in_drawer],
-        "books": totals.books,
+        "others": [
+            *((name, money(amount)) for name, amount, in_drawer in totals.methods if not in_drawer),
+            *((f"Devolvido em {name}", _signed(-amount)) for name, amount, in_drawer in totals.refunds if not in_drawer),
+        ],
+        "voided": totals.voided_count,
+        "books": str(totals.books).replace("-", "−"),
         "pieces": [
             (_piece(value), counted[str(value)], money(Decimal(value * counted[str(value)]) / 100))
             for value in service.DENOMINATIONS if str(value) in counted
@@ -91,10 +95,16 @@ def _cash_detail(session: Session, cash: BookstoreCashSession, totals: service.C
         ],
         "sale_rows": [
             {
-                "number": sale.number, "at": format_created_at_v1(sale.sold_at), "titles": titles, "method": method,
-                "total": money(sale.total), "by": sale.seller_name,
+                "number": row.sale.number, "at": format_created_at_v1(row.sale.sold_at),
+                "titles": ", ".join(f"{line.quantity} × {line.title}" for line in row.lines),
+                "method": ", ".join(payment.method_name for payment in row.payments),
+                "discount": money(row.sale.discount_total) if row.sale.discount_total else "",
+                "total": money(row.sale.total), "by": row.sale.seller_name,
+                "voided": row.sale.status == "voided", "voided_by": row.sale.voided_by_name,
+                "voided_at": format_created_at_v1(row.sale.voided_at) if row.sale.voided_at else "",
+                "reason": row.sale.void_reason,
             }
-            for sale, titles, method in sales.list_sales(session, cash)
+            for row in sales.list_sales(session, cash)
         ],
     }
 
@@ -136,12 +146,18 @@ def _methods_context(
     }
 
 
+def _settings_context(session: Session, access: MenuAccess, typed: dict[str, str] | None) -> dict[str, Any]:
+    limit = f"{settings.discount_limit(session, access.entity_id).normalize():f}".replace(".", ",")
+    return {"values": typed or {"limite": limit}, "found": True}
+
+
 def _page(
     request: Request, session: Session, access: MenuAccess, tab: str, editing: int | None = None,
     typed: dict[str, str] | None = None, error: str = "",
 ) -> Response:
     values = (
         _cash_context(session, access, editing) if tab == CASH_TAB
+        else _settings_context(session, access, typed) if tab == SETTINGS_TAB
         else _methods_context(session, access, editing, typed)
     )
     if not values["found"]:
@@ -171,9 +187,9 @@ def _page(
     )
 
 
-def _back(**message: str) -> Response:
+def _back(tab: str = METHODS_TAB, **message: str) -> Response:
     return RedirectResponse(
-        url=f"{ROUTE}?{urlencode({'tab': METHODS_TAB, **message})}", status_code=status.HTTP_303_SEE_OTHER)
+        url=f"{ROUTE}?{urlencode({'tab': tab, **message})}", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get(ROUTE, response_class=HTMLResponse, name=MENU_KEY)
@@ -184,7 +200,7 @@ def cash_page(request: Request, tab: str = CASH_TAB, editar: str = "") -> Respon
         if isinstance(access, Response):
             return access
         key = record_key(editar)
-        if tab not in TABS or (editar and key is None):
+        if tab not in TABS or (editar and (key is None or tab == SETTINGS_TAB)):
             return refuse(request, "Este registo já não existe.", status.HTTP_404_NOT_FOUND)
         return _page(request, session, access, tab, key)
 
@@ -221,6 +237,26 @@ def cash_save(
             typed = {"nome": nome, "ordem": ordem, "dinheiro": dinheiro, "estado": estado}
             return _page(request, session, access, METHODS_TAB, key, typed, str(error))
         return _back(success="Forma de pagamento eliminada." if deleting else "Forma de pagamento guardada.")
+
+
+# ###################################################################################
+# (4) DEFINICOES
+# ###################################################################################
+@router.post(f"{ROUTE}/definicoes", response_class=HTMLResponse, name=f"{MENU_KEY}_definicoes")
+def cash_settings_save(request: Request, limite: str = Form("")) -> Response:
+    with SessionLocal() as session:
+        access = open_menu(request, session, MENU_KEY)
+        if isinstance(access, Response):
+            return access
+        if ACTION_EDITAR not in access.actions:
+            return refuse(request, "Não tem permissão para esta ação.")
+        try:
+            settings.save_discount_limit(session, access.entity_id, limite)
+            session.commit()
+        except CatalogError as error:
+            session.rollback()
+            return _page(request, session, access, SETTINGS_TAB, typed={"limite": limite}, error=str(error))
+        return _back(SETTINGS_TAB, success="Definições guardadas.")
 
 
 __all__ = ["MENU_KEY", "ROUTE", "router"]
