@@ -36,6 +36,17 @@
     return /^\d{1,5}(,\d{0,2})?$/.test(next) && parseCents(next) <= MAX_CENTS ? next : text;
   }
 
+  // Desconto de uma linha, com a percentagem em centesimos (10 % sao 1000). Meio centimo arredonda para cima, como em
+  // discount_amount de sales.py: o servidor recusa a venda se as duas contas derem totais diferentes.
+  function discountCents(price, quantity, percent) {
+    return Math.floor((price * quantity * percent + 5000) / 10000);
+  }
+
+  // 1000 e "10 %", 1250 e "12,5 %".
+  function percentText(percent) {
+    return `${centsText(percent).replace(/,?0+$/, "")} %`;
+  }
+
   //###################################################################################
   // (2) LIVROS
   //###################################################################################
@@ -106,7 +117,8 @@
   }
 
   const api = {
-    browseBooks, centsText, createScanner, euros, findByCode, fold, parseCents, searchBooks, typeMoney,
+    browseBooks, centsText, createScanner, discountCents, euros, findByCode, fold, parseCents, percentText, searchBooks,
+    typeMoney,
   };
   if (typeof module !== "undefined") {
     module.exports = api;

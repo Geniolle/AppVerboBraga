@@ -395,7 +395,7 @@
 
 .pos-cart > h2 { padding: 20px 20px 0; }
 .pos-cart-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px 6px 20px; }
-.pos-cart-head span { flex: 1; color: var(--mut); }
+.pos-cart-head span { flex: 1; min-width: 0; overflow: hidden; color: var(--mut); text-overflow: ellipsis; white-space: nowrap; }
 .pos-cart-head .pos-icon { color: var(--mut); }
 
 .pos-lines { flex: 1; min-height: 0; padding: 0 16px 0 20px !important; overflow-y: auto; }
@@ -447,6 +447,37 @@
 }
 
 .pos-pay b { font-size: 31px; font-weight: 800; }
+
+.pos-lines strong { display: grid; justify-items: end; line-height: 1.15; }
+.pos-lines strong small { color: var(--ok); font-size: 14px; }
+
+.pos .pos-discount {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin: 8px 16px 0;
+  padding: 0 20px;
+  border: 1.5px solid var(--line);
+  font-weight: 600;
+}
+
+.pos-discount b { margin-left: auto; color: var(--ok); font-size: 19px; }
+.pos .pos-held-open { flex: none; margin: 16px; }
+.pos .pos-hold { display: flex; flex: none; align-items: center; gap: 6px; height: 48px; padding: 0 8px; color: var(--navy); font-weight: 600; }
+
+.pos-count-badge {
+  min-width: 26px;
+  height: 26px;
+  border-radius: 20px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 26px;
+}
 
 /* (5) PAGINAS INTEIRAS */
 .pos-page {
@@ -601,11 +632,47 @@
   font-size: 18px;
 }
 
+.pos-first { margin-top: -10px !important; font-weight: 600; }
 .pos-moves { flex: none; }
 .pos-moves li, .pos-sum { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .pos-moves small { display: block; color: var(--mut); font-size: 14px; overflow-wrap: anywhere; }
 .pos-moves b, .pos-sum b { white-space: nowrap; }
 .pos-sum b { font-size: 19px; }
+
+/* Vendas em espera e vendas feitas. */
+.pos-list { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 18px 22px; overflow-y: auto; }
+.pos-list ul { display: grid; gap: 10px; }
+.pos-list li { display: flex; align-items: center; gap: 6px; border-radius: 14px; background: #fff; }
+
+.pos .pos-list li > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 8px 18px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  text-align: left;
+}
+
+.pos .pos-list li > button[aria-pressed="true"] { border-color: var(--navy); background: #edf3fb; }
+.pos-list li span { flex: 1; min-width: 0; }
+.pos-list li b { font-size: 19px; }
+.pos-list li small { display: block; overflow: hidden; color: var(--mut); font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.pos-list li strong { font-size: 19px; white-space: nowrap; }
+.pos-list li em { color: var(--bad); font-style: normal; font-weight: 700; }
+.pos-list li .pos-icon { color: var(--mut); }
+
+.pos-find { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.pos-find .pos-field { flex: 1 1 160px; }
+.pos .pos-find .pos-big { min-height: 52px; font-size: 18px; }
+
+.pos .pos-danger { flex: none; margin-top: auto; color: var(--bad); }
+
+.pos .pos-tickbox { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 14px; border: 2px solid var(--line); font-weight: 600; text-align: left; }
+.pos .pos-tickbox[aria-pressed="true"] { border-color: var(--ok); background: var(--okbg); }
+.pos-tickbox i { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border: 2px solid #8895a5; border-radius: 8px; background: #fff; color: var(--ok); }
 
 /* (6) FECHAR */
 .pos-page-close > aside { gap: 12px; padding: 14px 22px; border-right: 0; border-left: 1px solid var(--line); }
@@ -684,7 +751,7 @@
 .pos .pos-done .pos-tick ~ .pos-big:first-of-type { margin-top: 20px; }
 
 /* (8) JANELAS */
-.pos-overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: #13233a8c; }
+.pos-overlay { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: #13233a8c; }
 
 .pos-sheet {
   display: flex;
@@ -736,6 +803,22 @@
 .pos .pos-pick button { min-height: 52px; padding: 8px 16px; font-weight: 600; text-align: left; }
 .pos .pos-pick button[aria-pressed="true"] { background: #edf3fb; color: var(--navy); font-weight: 700; }
 
+.pos .pos-sheet-discount { width: 820px; }
+.pos-discount-box { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; min-height: 0; margin-top: 12px; }
+.pos-discount-box .pos-pick { align-content: start; max-height: 500px; margin: 0; overflow-y: auto; }
+.pos .pos-discount-box .pos-pick button { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pos-discount-box .pos-pick b { flex: none; color: var(--ok); }
+.pos-percents { display: grid; align-content: start; gap: 12px; }
+.pos-percent-row { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 10px; }
+.pos .pos-percent-row button { min-height: 60px; font-size: 20px; }
+.pos .pos-percent-row button[aria-pressed="true"] { border-color: var(--navy); background: #edf3fb; }
+.pos-percents .pos-box { padding: 10px 18px; background: #f3f5f8; }
+.pos-percents .pos-box b { font-size: 28px; }
+.pos-percents .pos-box.is-wrong { background: var(--warnbg); }
+.pos-percents .pos-pad { grid-auto-rows: 52px; }
+.pos .pos-percents .pos-pad button { background: #f3f5f8; }
+.pos-percents .pos-muted { font-size: 15px; }
+
 /* (9) TECLADO NO ECRA */
 #pos-keys {
   position: fixed;
@@ -757,12 +840,15 @@
 
 .pos-keys-open .pos-shelves,
 .pos-keys-open .pos-page > aside,
-.pos-keys-open .pos-count { padding-bottom: 350px; }
+.pos-keys-open .pos-list,
+.pos-keys-open .pos-count { padding-bottom: 350px; scroll-padding-bottom: 350px; }
 
 /* (10) ECRAS MAIS PEQUENOS */
 @media (max-width: 1180px) {
   .pos { --cart: 340px; }
   .pos-top h1, .pos-seller { display: none !important; }
+  .pos-cart-head { gap: 6px; }
+  .pos .pos-hold { padding: 0 2px; }
   .pos-money { gap: 14px 16px; padding: 18px; }
   .pos-boxes { gap: 16px; }
   .pos-box b { font-size: 30px; }
@@ -793,7 +879,9 @@
   .pos-page > aside { overflow: visible; }
   .pos-opened { display: none; }
   .pos-money { grid-template: auto auto auto / minmax(0, 1fr); padding: 14px; }
-  .pos-count { overflow: visible; }
+  .pos-count, .pos-list { overflow: visible; }
+  .pos-discount-box { grid-template-columns: minmax(0, 1fr); }
+  .pos-discount-box .pos-pick { max-height: 180px; }
   .pos-count ul { grid-auto-flow: row; grid-template: none / minmax(0, 1fr); }
   .pos-count li { min-height: 60px; }
   .pos .pos-sheet-detail { grid-template-columns: minmax(0, 1fr); height: auto; overflow-y: auto; }
