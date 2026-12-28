@@ -214,6 +214,7 @@ Antes de concluir qualquer alteração, validar:
 - Reutilizar componentes existentes; sem HTML, CSS ou JS específico por processo.
 - Cada ajuste relevante em função JavaScript existente de listas configuráveis cria uma nova função com sufixo sequencial (`...V2`, `...V3`).
 - Não editar cache busters à mão (`?v={{ asset_version }}`); validar JS com `node --check`.
+- Botão novo criado em JS ou HTML usa a classe de botão neutro do projeto (fundo claro, texto `#334155`). Nunca fica azul escuro ao clicar, focar ou passar o rato: definir `:hover`, `:focus-visible` e `:active` na própria classe, como em `.process-simulate-btn-v1`.
 
 ## 15) Acesso e multi-entidade
 
