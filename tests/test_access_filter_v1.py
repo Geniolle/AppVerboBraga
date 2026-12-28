@@ -26,6 +26,12 @@ PROFILES = [
 ]
 
 
+@pytest.fixture(autouse=True)
+def _sem_menus_core(monkeypatch):
+    # Estes testes medem so o que as funcoes dao; os menus core tem testes proprios (test_acesso_default_deny_abas_v1).
+    monkeypatch.setattr(af, "CORE_MENU_KEYS_V1", frozenset())
+
+
 @pytest.fixture
 def enabled(monkeypatch):
     monkeypatch.setattr(af.FunctionsAdminRepository, "list_rows", lambda self, session, context=None: FUNCTIONS)

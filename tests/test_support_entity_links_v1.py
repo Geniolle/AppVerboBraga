@@ -184,10 +184,10 @@ def test_support_read_only_owner_sees_all_menus_with_view_only(db, monkeypatch):
     monkeypatch.setattr(access_filter, "_menu_section_by_key_v1", lambda _s, _e: {"servicos_e_suporte": "sistema", "relatorios_infantil": "relatorios"})
     monkeypatch.setattr(access_filter, "_user_functions_v1", lambda *_a, **_k: (False, False, set()))
 
-    assert access_filter.resolve_allowed_menu_keys_v1(db, entity_id=1, user_system_type="owner", user_id=user.id) == set()
+    assert access_filter.resolve_allowed_menu_keys_v1(db, entity_id=1, user_system_type="owner", user_id=user.id) == set(access_filter.CORE_MENU_KEYS_V1)
     create_entity_link(db, entity_id=1, days=3, actor_user_id=5, actor_name="Adm", now=datetime.now(timezone.utc))
     db.commit()
-    assert access_filter.resolve_allowed_menu_keys_v1(db, entity_id=1, user_system_type="owner", user_id=user.id) == set(keys)
+    assert access_filter.resolve_allowed_menu_keys_v1(db, entity_id=1, user_system_type="owner", user_id=user.id) == set(keys) | set(access_filter.CORE_MENU_KEYS_V1)
     actions = access_filter.resolve_menu_actions_map_v1(db, entity_id=1, user_system_type="owner", menu_keys=keys, user_id=user.id)
     assert all(actions[k] == frozenset({"exibir"}) for k in keys)
 

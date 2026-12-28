@@ -29,17 +29,17 @@ def test_perfil_todos_os_cabecalhos_nao_restringe(monkeypatch):
     assert _run(monkeypatch, [_profile("administrativo:todos")]) is None
 
 
-def test_outro_menu_nao_conta(monkeypatch):
-    assert _run(monkeypatch, [_profile("agenda:todos", menu="agenda")]) is None
+def test_outro_menu_nao_conta_default_deny(monkeypatch):
+    assert _run(monkeypatch, [_profile("agenda:todos", menu="agenda")]) == frozenset()
 
 
-def test_perfil_sem_exibir_nao_conta(monkeypatch):
-    assert _run(monkeypatch, [_profile("administrativo:adam", level="v2:editar")]) is None
+def test_perfil_sem_exibir_nao_conta_default_deny(monkeypatch):
+    assert _run(monkeypatch, [_profile("administrativo:adam", level="v2:editar")]) == frozenset()
 
 
-def test_perfil_inativo_nao_conta(monkeypatch):
-    assert _run(monkeypatch, [_profile("administrativo:adam", status="inativo")]) is None
+def test_perfil_inativo_nao_conta_default_deny(monkeypatch):
+    assert _run(monkeypatch, [_profile("administrativo:adam", status="inativo")]) == frozenset()
 
 
-def test_sem_perfis_aplicaveis_nao_restringe(monkeypatch):
-    assert _run(monkeypatch, [], profile_keys=()) is None
+def test_sem_funcoes_nega_todas_as_abas(monkeypatch):
+    assert _run(monkeypatch, [], profile_keys=()) == frozenset()

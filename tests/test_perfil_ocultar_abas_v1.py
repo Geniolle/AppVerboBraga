@@ -26,6 +26,7 @@ def _hidden(monkeypatch, profiles):
 
     monkeypatch.setattr(af, "AuthorizationProfileAdminRepository", _Repo)
     monkeypatch.setattr(af, "_user_functions_v1", lambda *a, **k: (False, False, {p["key"] for p in profiles}))
+    monkeypatch.setattr(af, "_menu_tab_keys_v1", lambda *a, **k: {"consulta_1", "sala"})
     return af.hidden_tab_keys_v1(_Session(), entity_id=1, user_id=5, menu_key="app_reporte")
 
 
