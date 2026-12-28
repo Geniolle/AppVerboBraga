@@ -1159,6 +1159,15 @@ body {
 }
 .home-process-list-v1 {
   width: 100%;
+  table-layout: fixed;
+}
+/* Lista aberta dentro do card: fica na largura do card, sem sair por cima do card ao lado. */
+.home-process-card-v1 .home-process-more-v1 {
+  min-width: 0;
+  width: 100%;
+}
+.home-process-card-v1 .home-process-list-v1 td {
+  overflow-wrap: anywhere;
 }
 .home-process-list-v1 td {
   padding: 10px 0;
