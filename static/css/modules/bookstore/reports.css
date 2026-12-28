@@ -1,0 +1,60 @@
+/* Livraria: Relatorios. Listas, erros e notas vem de catalog.css e stock.css. */
+
+.bookstore-report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 16px;
+}
+
+.bookstore-report-filters > .field { flex: 0 1 220px; min-width: 0; margin: 0; }
+.bookstore-report-filters :is(input, select) { width: 100%; min-width: 0; }
+.bookstore-report-filters > .action-btn { width: auto; min-width: 96px; margin: 0; }
+
+.bookstore-report-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+.bookstore-report-shortcuts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.bookstore-report-shortcuts a:hover { background: #f1f5f9; }
+.bookstore-report-shortcuts a[aria-current] { border-color: var(--app-shell-primary-v1); color: var(--app-shell-primary-v1); }
+
+.bookstore-report-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  margin: 18px 0 0;
+}
+
+.bookstore-report-totals > div { padding: 12px 14px; border: 1px solid #dbe4f0; border-radius: 10px; background: #f8fafc; }
+.bookstore-report-totals dt { color: #475569; font-size: 13px; }
+
+.bookstore-report-totals dd {
+  margin: 4px 0 0;
+  color: #1e293b;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#livraria-relatorio-table .bookstore-col-date { text-align: right; }
+
+/* No telemovel ficam o nome, a quantidade e o valor; o resto ve-se num ecra maior ou no Excel. */
+@media (max-width: 640px) {
+  #livraria-relatorio-table :is(
+    [data-admin-column-key="voided"], [data-admin-column-key="books"], [data-admin-column-key="discount"],
+    [data-admin-column-key="cost"], [data-admin-column-key="percent"], [data-admin-column-key="minimum"],
+    [data-admin-column-key="bought"], [data-admin-column-key="sold"], [data-admin-column-key="unpaid"],
+    [data-admin-column-key="since"], [data-admin-column-key="margin"]
+  ) { display: none; }
+}

@@ -33,11 +33,6 @@
   font-size: 18px;
 }
 
-.bookstore-panel-icon svg {
-  width: 48px;
-  height: 48px;
-}
-
 .bookstore-back {
   display: inline-flex;
   align-items: center;

@@ -121,7 +121,7 @@ def list_cash_movements(session: Session, cash: BookstoreCashSession) -> list[Bo
     ))
 
 
-def _is_later():
+def is_later_payment():
     """Um pagamento feito depois do credito da mesma venda: uma divida recebida."""
     credit = aliased(BookstoreSalePayment)
     first = (
@@ -139,7 +139,7 @@ def list_received_debts(session: Session, cash: BookstoreCashSession) -> list[tu
     payment = BookstoreSalePayment
     return [(row, number) for row, number in session.execute(
         select(payment, BookstoreSale.number).join(BookstoreSale, BookstoreSale.id == payment.sale_id)
-        .where(payment.entity_id == cash.entity_id, payment.cash_session_id == cash.id, _is_later())
+        .where(payment.entity_id == cash.entity_id, payment.cash_session_id == cash.id, is_later_payment())
         .order_by(payment.id)
     )]
 
@@ -160,7 +160,7 @@ def cash_totals(session: Session, entity_id: int, rows: list[BookstoreCashSessio
     )
     for cash_id, name, in_drawer, amount in session.execute(received):
         totals[cash_id].methods.append((name, amount, in_drawer))
-    for cash_id, name, in_drawer, amount in session.execute(received.where(_is_later())):
+    for cash_id, name, in_drawer, amount in session.execute(received.where(is_later_payment())):
         totals[cash_id].debts.append((name, amount, in_drawer))
     for cash_id, amount in session.execute(
         select(payment.cash_session_id, func.sum(payment.amount))
@@ -168,7 +168,7 @@ def cash_totals(session: Session, entity_id: int, rows: list[BookstoreCashSessio
         .group_by(payment.cash_session_id)
     ):
         totals[cash_id].credit = amount
-    owed = case((payment.is_credit.is_(True), payment.amount), (_is_later(), -payment.amount), else_=0)
+    owed = case((payment.is_credit.is_(True), payment.amount), (is_later_payment(), -payment.amount), else_=0)
     for cash_id, amount in session.execute(
         select(sale.voided_cash_session_id, func.sum(owed)).join(sale, sale.id == payment.sale_id)
         .where(payment.entity_id == entity_id, sale.voided_cash_session_id.in_(totals))
@@ -288,6 +288,7 @@ def close_cash(
 
 
 __all__ = [
-    "DENOMINATIONS", "CashTotals", "cash_day", "cash_totals", "close_cash", "current_cash", "is_stale", "last_counted",
-    "list_cash", "list_cash_movements", "list_received_debts", "lock_open_cash", "open_cash", "register_cash_movement",
+    "DENOMINATIONS", "CashTotals", "cash_day", "cash_totals", "close_cash", "current_cash", "is_later_payment",
+    "is_stale", "last_counted", "list_cash", "list_cash_movements", "list_received_debts", "lock_open_cash", "open_cash",
+    "register_cash_movement",
 ]

@@ -1517,3 +1517,12 @@ Só configuração em produção, sem código nem deploy.
 - **Testes:** `tests/test_livraria_credito_v1.py`. Em Postgres 16: a mesma dívida recebida seis vezes ao mesmo tempo, e receber em corrida com anular e com fechar. Fluxo completo num browser, com a resposta do servidor cortada a meio e com um vendedor sem Editar nem Eliminar; comprovativos gerados em PDF de 80 mm. Falta a prova num ecrã tátil e numa impressora reais.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
 - **Produção:** PR #1145, 2026-12-28, com backup antes. Na entidade 1001, a venda 5 (3,90 €, cliente inventado): 1,00 € em MB WAY e 2,90 € a crédito, recebidos depois por cartão. Os totais da caixa e o stock batem certo. Ficou na caixa 2, que já estava aberta e assim continua.
+
+## 2026-12-28 — Livraria, etapa 7A: relatórios e Excel
+
+- **Quatro relatórios** no menu Relatórios: Vendas (por dia), Livros (custo e margem, por livro, autor, editora ou categoria), Stock (valor ao custo, mínimos e parados) e Dívidas (por pessoa). Cada um transfere-se em Excel.
+- **Uma anulação conta no dia em que é feita:** um mês já entregue não muda.
+- **Sem migration.** O ecrã «em preparação» deixou de existir, porque todos os menus da Livraria já têm funções.
+- **Testes:** `tests/test_livraria_relatorios_v1.py`. Os totais são iguais aos das caixas e aos movimentos de stock, também em Postgres 16. Ecrãs vistos num browser em 1366, 768 e 390 px.
+- **Fora desta parte:** entrega à Tesouraria (7B) e vendas antigas da folha (7C).
+- **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).

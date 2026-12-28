@@ -1,6 +1,6 @@
 # Livraria e ponto de venda (v1)
 
-**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base), 2 (catálogo), 3 (compras e stock), 4 (importação da folha), 5 (ponto de venda e caixa) e 6 (desconto, dois pagamentos, espera, anulação, crédito e comprovativo) implementadas. Falta a prova num ecrã tátil e numa impressora reais. O ponto de venda serve só para testes até a contabilista responder ao ponto 1 da secção 8. O menu Relatórios abre, mas ainda não tem funções.
+**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base), 2 (catálogo), 3 (compras e stock), 4 (importação da folha), 5 (ponto de venda e caixa) e 6 (desconto, dois pagamentos, espera, anulação, crédito e comprovativo) implementadas. Falta a prova num ecrã tátil e numa impressora reais. O ponto de venda serve só para testes até a contabilista responder ao ponto 1 da secção 8. Da etapa 7, está feita a parte 7A (relatórios e Excel); faltam a 7B (entrega à Tesouraria) e a 7C (vendas antigas da folha).
 
 Módulo **Livraria**: ponto de venda tátil (POS), catálogo, compras, stock, caixa e relatórios da Verbo Shop. Substitui a folha de cálculo AppVerboShop.
 
@@ -36,7 +36,7 @@ Secção **Livraria** no menu lateral, com cinco menus:
 | Catálogo | `livraria_catalogo` | livros, autores, editoras e categorias |
 | Compras e stock | `livraria_compras` | compras, inventário e movimentos (com perdas e ofertas) |
 | Caixa | `livraria_caixa` | histórico de caixas e entregas |
-| Relatórios | `livraria_relatorios` | vendas, margem e stock |
+| Relatórios | `livraria_relatorios` | vendas, livros e margem, stock e dívidas, com Excel |
 
 - Módulo pago `livraria` em `app_modules`, ativo por entidade. Todas as rotas usam `require_module("livraria")` e a entidade da sessão.
 - O menu e as ações dependem dos perfis de autorização. Nenhum cargo fica escrito no código.
@@ -107,6 +107,11 @@ Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
 - **Dívidas:** quem tem Criar recebe-as no ponto de venda, com a caixa aberta, uma venda de cada vez, no todo ou em parte. O pedido leva a dívida que se via no ecrã: repetir é recusado, porque a dívida já desceu. Uma dívida não se paga a crédito.
 - **Crédito nas contas da caixa:** a venda conta no total do dia em que se fez; o dinheiro da dívida conta na caixa onde se recebeu e aparece à parte das vendas em dinheiro. Recebido − devolvido = total vendido − crédito líquido + dívidas recebidas. Anular uma venda a crédito devolve só o que foi pago e acaba com a dívida.
 - **Comprovativo:** opcional, no fim da venda, e outra vez a partir da lista de vendas. Imprime-se pelo browser, em papel de 80 mm; a largura e o corte do papel definem-se no controlador da impressora. Traz sempre «Documento interno. Não serve de fatura.» O cabeçalho e o rodapé mudam-se no menu Caixa, em **Definições**. Uma reimpressão mostra as dívidas recebidas, o que falta pagar e se a venda foi anulada. O telefone do cliente não se imprime.
+- **Relatórios:** só leitura (`reports.py`). Quem tem Exibir no menu Relatórios vê tudo, com custos, margem e nomes de quem deve; o acesso muda-se nos perfis de autorização. Vendas e Livros pedem um período, que começa no mês atual; Stock e Dívidas são os de agora.
+- **Contas dos relatórios:** o dia é o da caixa, que acaba às 05:00 de Lisboa. Uma anulação desconta no dia em que se anulou, por isso um mês já entregue não muda. Recebido, já sem as devoluções = total vendido − vendido a crédito + dívidas recebidas.
+- **Margem:** vendas menos o custo gravado em cada linha da venda, arredondado por linha, para dar a mesma soma por livro, autor, editora ou categoria. O IVA não se separa, porque o sistema não o guarda, e as perdas e ofertas não entram. O ecrã avisa se se vendeu algum livro sem custo conhecido.
+- **Stock parado:** com exemplares e sem venda nem compra há 90, 180 ou 365 dias. «Esgotados ou no mínimo» usa a regra do Catálogo e só conta livros ativos.
+- **Excel:** cada relatório transfere-se em `.xlsx`, com a tabela numa folha e o resumo noutra. As Dívidas levam nomes, mas nunca telefones. Um título ou nome começado por «=» fica como texto.
 - Um menu pode abrir a rota de um módulo: a ligação entre menu, módulo e rota está em `appgenesis/modules/menus.py`. O nome, o ícone, a ordem e a secção continuam em Definições > Menu.
 - O menu lateral e a rota usam a mesma regra (`resolve_visible_menu_keys_v1`): o que não aparece no menu responde 403. Vale também para quem tem a função com todos os menus, se a entidade não tiver o módulo.
 - `scripts/modules/setup_bookstore.py` cria o módulo, a secção e os menus; com `--activate <Nº>` ativa-o numa entidade. O acesso das pessoas dá-se nos perfis de autorização.
@@ -125,7 +130,7 @@ Cada etapa é um PR: testes, CI, merge, backup, produção e validação na enti
 | 4 | **Importação** da folha, com simulação antes de gravar | O relatório lista o que entra e o que precisa de correção |
 | 5 | **POS e caixa:** abrir caixa, vender em dinheiro, cartão e MB WAY, fechar | Um culto simulado na entidade 1001 fecha com diferença zero |
 | 6 | **POS completo,** em duas partes: 6A, desconto, dois pagamentos, espera e anulação; 6B, crédito e comprovativo | Cada caso passa no ecrã tátil real |
-| 7 | **Relatórios e entrega à Tesouraria** | Vendas, margem e stock batem com os movimentos |
+| 7 | **Relatórios e entrega à Tesouraria,** em três partes: 7A, relatórios e Excel; 7B, entrega confirmada por outra pessoa; 7C, vendas antigas da folha | Vendas, margem e stock batem com os movimentos |
 | 8 | **Arranque:** um domingo em paralelo com a folha, depois só o Gênesis | Os dois totais são iguais; a folha passa a só leitura |
 
 Testes obrigatórios: dois POS a vender o último livro ao mesmo tempo, envio repetido, arredondamento de descontos, anulação depois do fecho, isolamento entre entidades e acesso sem permissão. O Adam é avaliado em cada etapa (secção 19 do `AGENTS.md`).
@@ -146,7 +151,7 @@ Separador **Importar** do Catálogo, para quem tem Criar no Catálogo e em Compr
 | Preço de venda | Valor de capa da compra mais recente; sem compra, o da última venda; sem nenhum, o livro entra inativo. Uma compra com data ou estado por corrigir só dá o preço em último caso |
 | Compras | Uma por data e editora, que fica como fornecedor. Só linhas com `STATUS` concluído. Entram com a data original e somam ao stock |
 | Repetir | A linha da folha (`ID_TABLE`) fica em `bookstore_purchase_lines.import_key`: importar outra vez só traz o que falta. Se uma linha já importada mudar de livro ou de quantidade na folha, o relatório avisa e nada muda. Uma compra importada e depois anulada não volta a entrar; regista-se de novo no Gênesis |
-| Vendas antigas | Ficam para a etapa 7. O relatório mostra as vendas a crédito, sem nomes, para não se perder nenhuma dívida |
+| Vendas antigas | Ficam para a etapa 7C, antes da contagem física: entram com a data original, sem nomes de clientes nem caixa, e descontam no stock. O relatório mostra as vendas a crédito, sem nomes, para não se perder nenhuma dívida |
 | Capas | Escolhem-se as imagens da pasta `TITULOS_Images`; cada uma vai para o livro com esse nome de ficheiro. Nunca substitui uma capa. Pode fazer-se mais tarde, simulando a folha outra vez |
 
 Limites: 5 MB por folha e 5000 linhas por separador.
