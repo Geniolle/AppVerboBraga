@@ -213,7 +213,8 @@ def test_escala_recusada_pelo_colaborador_aguarda_o_lider(home):
     assert home.act(COLABORADOR, "answer", MINE, record, answer=NO).json()["message"] == "Resposta guardada com sucesso."
     card = next(card for card in home.cards(COLABORADOR) if card["tag"]["label"] == "Aguarda o líder")
     assert card["count"] == 1 and card["tag"]["tone"] == "amarelo"
-    assert "Escala recusada" in card["title"]
+    # Título vem da configuração do menu (o mesmo que o cartão do líder usa para a recusa).
+    assert card["title"] == "Confirmação"
 
 
 def test_troca_aceita_um_colega_e_quem_pediu_tira_o_aviso(home, factory):
