@@ -229,7 +229,7 @@ def register_sale(
     # Antes de qualquer outra regra: uma repeticao nao falha porque o preco ou o limite mudou entretanto.
     if existing is not None:
         if not _same_request(session, existing, lines, payments, customer):
-            raise CatalogError(f"Este pagamento já ficou registado na venda {existing.number}, com outros valores.")
+            raise CatalogError(f"Este pagamento já ficou registado na venda {existing.document_number}, com outros valores.")
         if existing.status == "voided":
             raise CatalogError(f"Esta venda já tinha ficado registada, com o número {existing.number}, e foi anulada.")
         return existing
@@ -308,7 +308,7 @@ def void_sale(
         raise CatalogError("A caixa ficou aberta de outro dia. Feche-a antes de anular.")
     sale = get_sale(session, entity_id, number)
     if sale.status == "voided":
-        raise CatalogError(f"A venda {number} já foi anulada por {sale.voided_by_name}.")
+        raise CatalogError(f"A venda {sale.document_number} já foi anulada por {sale.voided_by_name}.")
     detail = sale_detail(session, sale)
     if not returned and any(not row.goes_to_drawer and not row.is_credit for row in detail.payments):
         raise CatalogError("Devolva primeiro o que não foi pago em dinheiro e confirme.")
@@ -326,7 +326,7 @@ def void_sale(
     if detail.drawer:
         session.add(BookstoreCashMovement(
             entity_id=entity_id, cash_session_id=cash.id, kind="refund", amount=detail.drawer, sale_id=sale.id,
-            notes=f"Venda {number}: {why}", created_by_user_id=actor.user_id, created_by_name=actor.name,
+            notes=f"{sale.document_number}: {why}", created_by_user_id=actor.user_id, created_by_name=actor.name,
         ))
     sale.status, sale.void_reason, sale.voided_at = "voided", why, datetime.now(timezone.utc)
     sale.voided_by_user_id, sale.voided_by_name = actor.user_id, actor.name

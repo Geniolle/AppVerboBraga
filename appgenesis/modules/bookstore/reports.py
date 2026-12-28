@@ -292,10 +292,10 @@ def debts_report(session: Session, entity_id: int) -> Report:
     for debt in list_debts(session, entity_id):
         sale = debt.detail.sale
         row = people.setdefault(customer_key(sale), [debt.detail.customer_name, [], cash_day(sale.sold_at), ZERO])
-        row[1].append(sale.number)
+        row[1].append(sale.document_number)
         row[2] = min(row[2], cash_day(sale.sold_at))
         row[3] += debt.detail.due
-    rows = [(name, ", ".join(map(str, numbers)), since, due) for name, numbers, since, due in people.values()]
+    rows = [(name, ", ".join(numbers), since, due) for name, numbers, since, due in people.values()]
     return Report(
         columns=[
             Column("name", "Cliente"), Column("unpaid", "Vendas por pagar"), Column("since", "Deve desde", DAY),

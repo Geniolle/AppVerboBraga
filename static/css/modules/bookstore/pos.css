@@ -884,6 +884,7 @@
   .pos-page > aside { overflow: visible; }
   .pos-opened { display: none; }
   .pos-money { grid-template: auto auto auto / minmax(0, 1fr); padding: 14px; }
+  .pos-money .pos-box { flex-wrap: wrap; gap: 4px 12px; padding: 12px 16px; }
   .pos-count, .pos-list { overflow: visible; }
   .pos-discount-box { grid-template-columns: minmax(0, 1fr); }
   .pos-discount-box .pos-pick { max-height: 180px; }

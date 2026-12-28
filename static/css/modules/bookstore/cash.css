@@ -65,6 +65,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.bookstore-handover { margin-top: 18px; }
+#livraria-editar .bookstore-summary { text-align: left; white-space: normal; }
+[id^="livraria-entregas-"] .admin-col-status-v1 { width: 130px; max-width: 130px; }
+
 .bookstore-cash-sales { margin-top: 20px; }
 
 .bookstore-cash-sales summary {

@@ -1,4 +1,4 @@
-"""Ecra Caixa: o historico das caixas, as formas de pagamento e as definicoes. Vende-se e fecha-se a caixa no Ponto de venda."""
+"""Ecra Caixa: o historico das caixas, as entregas, as formas de pagamento e as definicoes. Vende-se e fecha-se a caixa no Ponto de venda."""
 
 from __future__ import annotations
 
@@ -11,10 +11,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from appgenesis.db.session import SessionLocal
-from appgenesis.models import BookstoreCashSession, BookstorePaymentMethod
+from appgenesis.models import HANDOVER_KINDS, BookstoreCashMovement, BookstoreCashSession, BookstorePaymentMethod, sale_document
 from appgenesis.modules.bookstore import cash as service
-from appgenesis.modules.bookstore import payment_methods, sales, settings
+from appgenesis.modules.bookstore import handovers, payment_methods, sales, settings
 from appgenesis.modules.bookstore.catalog import CatalogError
+from appgenesis.modules.bookstore.stock import Actor
 from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.routes.bookstore.access import MenuAccess, open_menu, refuse
 from appgenesis.routes.bookstore.values import money, record_key
@@ -28,9 +29,12 @@ router = APIRouter()
 
 MENU_KEY = "livraria_caixa"
 ROUTE = MODULE_MENUS[MENU_KEY].route
-CASH_TAB, METHODS_TAB, SETTINGS_TAB = "caixas", "formas", "definicoes"
-TABS = {CASH_TAB: "Caixas", METHODS_TAB: "Formas de pagamento", SETTINGS_TAB: "Definições"}
-KIND_LABELS = {"reinforcement": "Reforço", "handover": "Retirada para a Tesouraria", "refund": "Devolução"}
+CASH_TAB, HANDOVERS_TAB, METHODS_TAB, SETTINGS_TAB = "caixas", "entregas", "formas", "definicoes"
+TABS = {CASH_TAB: "Caixas", HANDOVERS_TAB: "Entregas", METHODS_TAB: "Formas de pagamento", SETTINGS_TAB: "Definições"}
+KIND_LABELS = {
+    "reinforcement": "Reforço", "handover": "Retirada para a Tesouraria",
+    "closing_handover": "Entrega à Tesouraria no fecho", "refund": "Devolução",
+}
 YES, INACTIVE = "sim", "inativo"
 
 
@@ -62,8 +66,34 @@ def _piece(cents: int) -> str:
     return f"{cents // 100} €" if cents >= 100 else f"{cents} cêntimos" if cents > 1 else "1 cêntimo"
 
 
+def _receipt(row: BookstoreCashMovement) -> str:
+    """O estado de uma entrega, numa frase."""
+    if row.kind not in HANDOVER_KINDS:
+        return ""
+    if row.received_at is None:
+        return "Por confirmar"
+    return f"{row.received_by_name} recebeu {money(row.received_amount)}"
+
+
+def _handover_row(row: BookstoreCashMovement, cash_number: int, user_id: int) -> dict[str, Any]:
+    confirmed = row.received_at is not None
+    difference = row.received_amount - row.amount if confirmed else None
+    return {
+        "key": row.id, "cash": cash_number, "at": format_created_at_v1(row.created_at), "by": row.created_by_name,
+        "origin": "No fecho" if row.kind == "closing_handover" else "Durante a caixa",
+        "amount": money(row.amount), "reason": row.notes or "", "confirmed": confirmed,
+        # Quem entregou ve a entrega, mas nao a confirma.
+        "own": row.created_by_user_id == user_id,
+        "received": money(row.received_amount) if confirmed else "-",
+        "difference": _signed(difference) if confirmed else "-", "wrong": bool(difference),
+        "received_by": row.received_by_name or "-", "notes": row.received_notes or "",
+        "received_at": format_created_at_v1(row.received_at) if confirmed else "-",
+    }
+
+
 def _cash_detail(session: Session, cash: BookstoreCashSession, totals: service.CashTotals) -> dict[str, Any]:
     counted = cash.count_details or {}
+    delivered = totals.movements.get("closing_handover", 0)
     return {
         **_cash_row(cash, totals),
         "notes": cash.notes or "",
@@ -77,6 +107,10 @@ def _cash_detail(session: Session, cash: BookstoreCashSession, totals: service.C
             ("Deve haver", money(totals.expected)),
             ("Contado", "-" if cash.counted_amount is None else money(cash.counted_amount)),
         ],
+        "delivery": [
+            ("Entregue à Tesouraria no fecho", money(delivered)),
+            ("Ficou na gaveta", money(cash.counted_amount - delivered)),
+        ] if delivered else [],
         "others": [
             *([("Vendido a crédito", money(totals.credit))] if totals.credit else []),
             *([("Crédito de vendas anuladas", _signed(-totals.credit_cancelled))] if totals.credit_cancelled else []),
@@ -93,20 +127,20 @@ def _cash_detail(session: Session, cash: BookstoreCashSession, totals: service.C
         "movements": [
             {
                 "at": format_created_at_v1(row.created_at), "kind": KIND_LABELS[row.kind], "amount": money(row.amount),
-                "notes": row.notes or "-", "by": row.created_by_name,
+                "notes": row.notes or "-", "by": row.created_by_name, "receipt": _receipt(row),
             }
             for row in service.list_cash_movements(session, cash)
         ],
         "debt_rows": [
             {
-                "at": format_created_at_v1(row.paid_at), "number": number, "method": row.method_name,
+                "at": format_created_at_v1(row.paid_at), "document": sale_document(number), "method": row.method_name,
                 "amount": money(row.amount), "by": row.received_by_name,
             }
             for row, number in service.list_received_debts(session, cash)
         ],
         "sale_rows": [
             {
-                "number": row.sale.number, "at": format_created_at_v1(row.sale.sold_at),
+                "document": row.sale.document_number, "at": format_created_at_v1(row.sale.sold_at),
                 "titles": ", ".join(f"{line.quantity} × {line.title}" for line in row.lines),
                 "method": ", ".join(payment.method_name for payment in row.original),
                 "customer": row.customer_name, "due": money(row.due) if row.due else "",
@@ -142,6 +176,23 @@ def _cash_context(session: Session, access: MenuAccess, editing: int | None) -> 
     }
 
 
+def _handovers_context(
+    session: Session, access: MenuAccess, editing: int | None, typed: dict[str, str] | None
+) -> dict[str, Any]:
+    rows = [
+        _handover_row(row, number, access.user["id"])
+        for row, number in handovers.list_handovers(session, access.entity_id)
+    ]
+    chosen = next((row for row in rows if row["key"] == editing), None)
+    return {
+        "pending_rows": [row for row in rows if not row["confirmed"]],
+        "confirmed_rows": [row for row in rows if row["confirmed"]],
+        "detail": chosen,
+        "edit_values": typed or {},
+        "found": editing is None or chosen is not None,
+    }
+
+
 def _methods_context(
     session: Session, access: MenuAccess, editing: int | None, typed: dict[str, str] | None
 ) -> dict[str, Any]:
@@ -173,12 +224,15 @@ def _page(
 ) -> Response:
     values = (
         _cash_context(session, access, editing) if tab == CASH_TAB
+        else _handovers_context(session, access, editing, typed) if tab == HANDOVERS_TAB
         else _settings_context(session, access, typed) if tab == SETTINGS_TAB
         else _methods_context(session, access, editing, typed)
     )
     if not values["found"]:
         return refuse(request, "Este registo já não existe.", status.HTTP_404_NOT_FOUND)
     pos = MODULE_MENUS["livraria_pos"]
+    pending = handovers.count_pending(session, access.entity_id)
+    tabs = {**TABS, HANDOVERS_TAB: f"{TABS[HANDOVERS_TAB]} ({pending})"} if pending else TABS
     return templates.TemplateResponse(
         request,
         "modules/bookstore/cash.html",
@@ -188,7 +242,7 @@ def _page(
                 visible_menu_keys=access.visible_menu_keys,
             ),
             "route": ROUTE,
-            "tabs": list(TABS.items()),
+            "tabs": list(tabs.items()),
             "tab": tab,
             "editing": editing,
             "pos_route": pos.route if "livraria_pos" in access.visible_menu_keys else "",
@@ -256,7 +310,34 @@ def cash_save(
 
 
 # ###################################################################################
-# (4) DEFINICOES
+# (4) ENTREGAS A TESOURARIA
+# ###################################################################################
+@router.post(f"{ROUTE}/entregas", response_class=HTMLResponse, name=f"{MENU_KEY}_entregas")
+def handover_confirm(
+    request: Request, editar: str = "", recebido: str = Form(""), nota: str = Form(""),
+) -> Response:
+    with SessionLocal() as session:
+        access = open_menu(request, session, MENU_KEY)
+        if isinstance(access, Response):
+            return access
+        if ACTION_EDITAR not in access.actions:
+            return refuse(request, "Não tem permissão para esta ação.")
+        key = record_key(editar)
+        if key is None:
+            return refuse(request, "Este registo já não existe.", status.HTTP_404_NOT_FOUND)
+        try:
+            handovers.confirm_handover(
+                session, access.entity_id, key, recebido, nota, Actor(access.user["id"], access.user["full_name"]))
+            session.commit()
+        except CatalogError as error:
+            session.rollback()
+            typed = {"recebido": recebido, "nota": nota}
+            return _page(request, session, access, HANDOVERS_TAB, key, typed, str(error))
+        return _back(HANDOVERS_TAB, success="Entrega confirmada.")
+
+
+# ###################################################################################
+# (5) DEFINICOES
 # ###################################################################################
 @router.post(f"{ROUTE}/definicoes", response_class=HTMLResponse, name=f"{MENU_KEY}_definicoes")
 def cash_settings_save(

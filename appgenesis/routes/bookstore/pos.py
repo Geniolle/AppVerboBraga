@@ -112,6 +112,8 @@ class CloseBody(BaseModel):
     # {valor da nota ou moeda em centimos: quantidade}
     pieces: dict[int, Annotated[int, Field(strict=True, ge=0, le=cash_service.MAX_PIECES)]]
     notes: Annotated[str, Field(max_length=2000)] = ""
+    # O que se entrega a Tesouraria. O resto fica na gaveta.
+    delivered: Cents = 0
 
 
 # ###################################################################################
@@ -164,6 +166,7 @@ def _sale_state(detail: SaleDetail) -> dict[str, Any]:
     sale = detail.sale
     return {
         "number": sale.number,
+        "document": sale.document_number,
         "at": format_created_at_v1(sale.sold_at),
         "by": sale.seller_name,
         "total": _cents(sale.total),
@@ -407,8 +410,10 @@ def pos_movement(request: Request, body: MovementBody) -> Response:
 def pos_close(request: Request, body: CloseBody) -> Response:
     def run(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
         cash: BookstoreCashSession = cash_service.close_cash(
-            session, access.entity_id, body.number, _euros(body.expected), body.pieces, body.notes, actor)
+            session, access.entity_id, body.number, _euros(body.expected), body.pieces, body.notes, actor,
+            _euros(body.delivered))
         return {"closed": {
+            "delivered": body.delivered,
             "number": cash.number, "expected": _cents(cash.expected_amount), "counted": _cents(cash.counted_amount),
         }}
 

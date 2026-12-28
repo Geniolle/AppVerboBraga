@@ -1534,3 +1534,12 @@ Só configuração em produção, sem código nem deploy.
 - **Origem:** pasta `TITULOS_Images` da folha, gravada com `store_cover` no volume `app_bookstore_prod`. As imagens não entram no Git.
 - **A folha tinha capas trocadas:** 26 imagens serviam a dois livros. Cada capa foi comparada com o título; as trocas que a pasta permitia corrigir foram corrigidas e 36 livros ficaram sem capa.
 - **Segunda parte:** de 224 para 250 livros com capa, com 26 imagens do site da Verbo Shop, comparadas uma a uma. Backup antes: `appgenesis-prod-pre-capas2-20261228-160656.sql.gz`. Faltam 10 livros, um deles ativo (n.º 125, Bíblia NVT Preto).
+
+## 2026-12-28 — Livraria, etapa 7B: entrega à Tesouraria e número de documento das vendas
+
+- **Âmbito:** ao fechar a caixa indica-se quanto se entrega; o resto é a sugestão para a abertura seguinte. Cada entrega, no fecho ou a meio da caixa, fica por confirmar no menu Caixa até outra pessoa, com Editar, escrever o que recebeu. As vendas passam a ter número de documento (`VS00000001`).
+- **Migration `livraria05`:** cinco colunas `received_*` e o tipo `closing_handover` em `bookstore_cash_movements`. As retiradas já feitas ficam por confirmar. As notas das devoluções trocam «Venda 1» pelo número de documento. Voltar atrás apaga as entregas feitas no fecho.
+- **Riscos:** com uma só pessoa com Editar no menu Caixa, as entregas dela ficam por confirmar.
+- **Fora desta parte:** vendas antigas da folha (7C).
+- **Validação:** testes, suíte completa e browser no servidor de testes. Produção: por fazer.
+- **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).

@@ -110,11 +110,11 @@ def _pieces(cents):
     return pieces
 
 
-def _close(client, counted, notes="", expected=None):
+def _close(client, counted, notes="", expected=None, delivered=0):
     cash = _state(client)["cash"]
     return _call(client, "fechar", {
         "number": cash["number"], "expected": cash["expected"] if expected is None else expected,
-        "pieces": _pieces(counted), "notes": notes,
+        "pieces": _pieces(counted), "notes": notes, "delivered": delivered,
     })
 
 
@@ -132,6 +132,7 @@ def test_um_culto_fecha_com_diferenca_zero(seller, factory):
     assert _state(seller)["cash"] is None and _state(seller)["suggested_opening"] == 0
     _done(_call(seller, "abrir", {"amount": 5000}))
     sale = _done(_sell(seller, (1, 2, 789), (2, 1, 2000), tendered=5000))["sale"]
+    assert sale["document"] == "VS00000001" and len(sale["document"]) == 10
     assert (sale["number"], sale["total"], sale["books"], sale["discount"]) == (1, 3578, 3, 0)
     assert sale["payments"] == [
         {"name": CASH, "amount": 3578, "drawer": True, "tendered": 5000, "change": 1422, "credit": False, "at": ""}]
@@ -149,7 +150,7 @@ def test_um_culto_fecha_com_diferenca_zero(seller, factory):
     assert cash["other_methods"] == [{"name": CARD, "amount": 789}, {"name": MBWAY, "amount": 2000}]
     assert [row["kind"] for row in cash["movements"]] == ["handover", "reinforcement"]
     closed = _done(_close(seller, 6578))
-    assert closed["closed"] == {"number": 1, "expected": 6578, "counted": 6578}
+    assert closed["closed"] == {"number": 1, "delivered": 0, "expected": 6578, "counted": 6578}
     assert closed["state"]["cash"] is None and closed["state"]["suggested_opening"] == 6578
 
     with factory() as session:
@@ -165,9 +166,9 @@ def test_um_culto_fecha_com_diferenca_zero(seller, factory):
     # O menu Caixa mostra o mesmo, e os movimentos do stock dizem de que venda vieram.
     _enter(seller, ADMIN)
     page = seller.get(CASH_URL, params={"editar": "1"}).text
-    for text in ("Entregue ao tesoureiro", "Venda 1", "2 × Livro A, 1 × Livro B", "65,78 €", "7,89 €", "1 cêntimo"):
+    for text in ("Entregue ao tesoureiro", "VS00000001", "2 × Livro A, 1 × Livro B", "65,78 €", "7,89 €", "1 cêntimo"):
         assert text in page, text
-    assert "Venda 1" in seller.get("/livraria/compras", params={"tab": "movimentos"}).text
+    assert "VS00000001" in seller.get("/livraria/compras", params={"tab": "movimentos"}).text
 
 
 # ###################################################################################
@@ -184,7 +185,7 @@ def test_repetir_o_pedido_devolve_a_mesma_venda(seller, factory):
         (((1, 1, 789),), {"method": CARD}), (((1, 1, 789),), {"tendered": 2000}),
         (((1, 1, 789, 500),), {"tendered": 1000}),
     ):
-        _refused(_sell(seller, *lines, request_id=key, **options), "já ficou registado na venda 1")
+        _refused(_sell(seller, *lines, request_id=key, **options), "já ficou registado na venda VS00000001")
     with factory() as session:
         assert session.scalar(select(func.count()).select_from(BookstoreSale)) == 1
     # A resposta perdeu-se e a caixa fechou: repetir continua a dizer que venda foi.
@@ -350,7 +351,7 @@ def test_anular_na_mesma_caixa(manager, factory):
     _done(_close(manager, 1000))
     _enter(manager, ADMIN)
     page = manager.get(CASH_URL, params={"editar": "1"}).text
-    for text in ("Vendas anuladas nesta caixa", "Devolvido em Cartão", "−15,00 €", "Venda 1: Livro trocado", "Anulada"):
+    for text in ("Vendas anuladas nesta caixa", "Devolvido em Cartão", "−15,00 €", "VS00000001: Livro trocado", "Anulada"):
         assert text in page, text
 
 

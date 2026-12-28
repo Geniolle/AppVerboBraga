@@ -69,7 +69,10 @@ class CashTotals:
 
     @property
     def expected(self) -> Decimal:
-        """O dinheiro que tem de estar na gaveta. Cartao e MB WAY nao contam."""
+        """O dinheiro que tem de estar na gaveta quando se conta. Cartao e MB WAY nao contam.
+
+        A entrega do fecho (closing_handover) sai depois da contagem: nao entra aqui.
+        """
         return (
             self.opening + self.drawer_sales + self.drawer_debts + self.movements.get("reinforcement", ZERO)
             - self.movements.get("refund", ZERO) - self.movements.get("handover", ZERO)
@@ -105,12 +108,21 @@ def list_cash(session: Session, entity_id: int) -> list[BookstoreCashSession]:
 
 
 def last_counted(session: Session, entity_id: int) -> Decimal:
-    """O dinheiro que ficou na gaveta no ultimo fecho: a sugestao para abrir."""
-    return session.scalar(
-        select(BookstoreCashSession.counted_amount)
+    """O dinheiro que ficou na gaveta no ultimo fecho, ja sem o que se entregou: a sugestao para abrir."""
+    cash = session.scalar(
+        select(BookstoreCashSession)
         .where(BookstoreCashSession.entity_id == entity_id, BookstoreCashSession.status == "closed")
         .order_by(BookstoreCashSession.number.desc()).limit(1)
-    ) or ZERO
+    )
+    if cash is None:
+        return ZERO
+    delivered = session.scalar(
+        select(func.sum(BookstoreCashMovement.amount)).where(
+            BookstoreCashMovement.entity_id == entity_id, BookstoreCashMovement.cash_session_id == cash.id,
+            BookstoreCashMovement.kind == "closing_handover",
+        )
+    )
+    return cash.counted_amount - (delivered or ZERO)
 
 
 def list_cash_movements(session: Session, cash: BookstoreCashSession) -> list[BookstoreCashMovement]:
@@ -263,9 +275,12 @@ def register_cash_movement(
 
 def close_cash(
     session: Session, entity_id: int, number: int, seen_expected: Decimal, pieces: Mapping[int, int], notes: str,
-    actor: Actor,
+    actor: Actor, delivered: Decimal = ZERO,
 ) -> BookstoreCashSession:
-    """Fecha com a contagem por nota e moeda. seen_expected e o valor que a pessoa via quando contou."""
+    """Fecha com a contagem por nota e moeda. seen_expected e o valor que a pessoa via quando contou.
+
+    delivered vai para a Tesouraria e fica por confirmar; o resto fica na gaveta para a abertura seguinte.
+    """
     why = clean_text(notes, 500, "Nota")
     if any(value not in DENOMINATIONS or not 0 <= count <= MAX_PIECES for value, count in pieces.items()):
         raise CatalogError("A contagem tem uma nota ou moeda que não existe.")
@@ -278,11 +293,18 @@ def close_cash(
     counted = _amount(Decimal(sum(value * count for value, count in pieces.items())) / 100)
     if counted != expected and not why:
         raise CatalogError("Há uma diferença. Escreva uma nota antes de fechar.")
+    if _amount(delivered) > counted:
+        raise CatalogError("Não pode entregar mais do que contou na gaveta.")
     cash.status, cash.expected_amount, cash.counted_amount = "closed", expected, counted
     cash.count_details = {str(value): count for value, count in pieces.items() if count}
     cash.notes = why or None
     cash.closed_at = datetime.now(timezone.utc)
     cash.closed_by_user_id, cash.closed_by_name = actor.user_id, actor.name
+    if delivered:
+        session.add(BookstoreCashMovement(
+            entity_id=entity_id, cash_session_id=cash.id, kind="closing_handover", amount=delivered,
+            created_by_user_id=actor.user_id, created_by_name=actor.name,
+        ))
     session.flush()
     return cash
 

@@ -217,8 +217,8 @@ def test_dividas_por_pessoa_sem_telefone(month, factory):
     with factory() as session:
         report = service.debts_report(session, IGREJA)
         assert report.rows == [
-            ("=1+1", "5", service.today(), D("7.89")),
-            ("Ana Conceição", "2, 4", _periods()[0].first, D("16.89")),
+            ("=1+1", "VS00000005", service.today(), D("7.89")),
+            ("Ana Conceição", "VS00000002, VS00000004", _periods()[0].first, D("16.89")),
         ]
         assert _summary(report) == {"Total por receber": D("24.78"), "Clientes": 2}
     _enter(month, ADMIN)

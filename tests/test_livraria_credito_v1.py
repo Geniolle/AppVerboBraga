@@ -98,7 +98,7 @@ def test_vender_a_credito_e_receber_noutra_caixa(seller, factory):
     paid = _done(_receive(seller, 1, 1500, 600, tendered=1000))["sale"]
     assert paid["due"] == 900 and paid["payments"][-1]["change"] == 400 and paid["payments"][-1]["at"]
     # O mesmo pedido outra vez: a divida que o ecra via ja nao e a mesma.
-    _refused(_receive(seller, 1, 1500, 600), "A dívida da venda 1 mudou")
+    _refused(_receive(seller, 1, 1500, 600), "A dívida da venda VS00000001 mudou")
     _refused(_receive(seller, 1, 900, 901), "não pode passar da dívida")
     _refused(_receive(seller, 1, 900, 0), "não pode passar da dívida")
     _refused(_receive(seller, 1, 900, tendered=899), "não chega")
@@ -116,7 +116,7 @@ def test_vender_a_credito_e_receber_noutra_caixa(seller, factory):
     _done(_close(seller, 600))
     _enter(seller, ADMIN)
     page = seller.get(CASH_URL, params={"editar": "2"}).text
-    for text in ("Dívidas recebidas em dinheiro", "6,00 €", "15,00 €", "Venda 1"):
+    for text in ("Dívidas recebidas em dinheiro", "6,00 €", "15,00 €", "VS00000001"):
         assert text in page, text
     page = seller.get(CASH_URL, params={"editar": "1"}).text
     assert "Vendido a crédito" in page and "Cliente: Ana Conceição" in page and "falta pagar" not in page
@@ -148,7 +148,7 @@ def test_repetir_com_outro_cliente_e_recusado(seller, factory):
     first = _done(_credit(seller, customer=other, request_id=key))["sale"]
     assert _done(_credit(seller, customer=other, request_id=key))["sale"] == first
     for customer in ({"member": ANA}, {**other, "phone": "912345679"}, {**other, "name": "Zé"}):
-        _refused(_credit(seller, customer=customer, request_id=key), "já ficou registado na venda 1")
+        _refused(_credit(seller, customer=customer, request_id=key), "já ficou registado na venda VS00000001")
     _done(_credit(seller))
     with factory() as session:
         rows = session.execute(select(

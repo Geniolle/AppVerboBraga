@@ -39,13 +39,23 @@ from appgenesis.models.base import Base, TimestampMixin
 LIST_KINDS = ("category", "author", "publisher")
 # void devolve uma venda anulada ao stock; purchase_void retira uma compra anulada.
 STOCK_MOVEMENT_KINDS = ("purchase", "purchase_void", "sale", "void", "adjustment", "loss", "gift")
-CASH_MOVEMENT_KINDS = ("reinforcement", "handover", "refund")
+# Dinheiro entregue a Tesouraria: durante a caixa, ou no fecho, depois de contar.
+HANDOVER_KINDS = ("handover", "closing_handover")
+CASH_MOVEMENT_KINDS = ("reinforcement", *HANDOVER_KINDS, "refund")
 SALE_STATUSES = ("completed", "voided")
 CASH_SESSION_STATUSES = ("open", "closed")
 
 MONEY = Numeric(10, 2)
 COST = Numeric(12, 4)
 PERCENT = Numeric(5, 2)
+
+
+def sale_document(number: int) -> str:
+    """O numero de documento de uma venda, com 10 caracteres: VS (Verbo Shop) e oito algarismos.
+
+    O prefixo diz a origem do documento numa auditoria: nunca muda, nem se usa noutro tipo de documento.
+    """
+    return f"VS{number:08d}"
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -318,6 +328,10 @@ class BookstoreSale(Base):
     # A caixa aberta quando se anulou: e nela que a devolucao conta, mesmo que a venda seja de outra ja fechada.
     voided_cash_session_id: Mapped[Optional[int]] = mapped_column(Integer)
 
+    @property
+    def document_number(self) -> str:
+        return sale_document(self.number)
+
     __table_args__ = (
         UniqueConstraint("entity_id", "id", name="uq_bookstore_sales_entity_id"),
         UniqueConstraint("entity_id", "number", name="uq_bookstore_sales_number"),
@@ -432,6 +446,12 @@ class BookstoreCashMovement(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     created_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
     created_by_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    # So nas entregas a Tesouraria, quando outra pessoa confirma o que recebeu.
+    received_amount: Mapped[Optional[Decimal]] = mapped_column(MONEY)
+    received_notes: Mapped[Optional[str]] = mapped_column(Text)
+    received_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    received_by_user_id: Mapped[Optional[int]] = mapped_column(Integer)
+    received_by_name: Mapped[Optional[str]] = mapped_column(String(150))
 
     __table_args__ = (
         _entity_fk("cash_session_id", "bookstore_cash_sessions", "fk_bookstore_cash_movements_cash_session"),
@@ -439,6 +459,14 @@ class BookstoreCashMovement(Base):
         CheckConstraint(_in("kind", CASH_MOVEMENT_KINDS), name="ck_bookstore_cash_movements_kind"),
         CheckConstraint("amount > 0", name="ck_bookstore_cash_movements_amount"),
         CheckConstraint("kind <> 'refund' OR sale_id IS NOT NULL", name="ck_bookstore_cash_movements_refund"),
+        CheckConstraint(
+            "(received_at IS NULL AND received_amount IS NULL AND received_by_user_id IS NULL "
+            f"AND received_by_name IS NULL) OR ({_in('kind', HANDOVER_KINDS)} AND received_at IS NOT NULL "
+            "AND received_amount IS NOT NULL AND received_amount >= 0 AND received_by_user_id IS NOT NULL "
+            "AND received_by_name IS NOT NULL AND received_by_user_id <> created_by_user_id "
+            "AND (received_amount = amount OR received_notes IS NOT NULL))",
+            name="ck_bookstore_cash_movements_received",
+        ),
         Index("ix_bookstore_cash_movements_cash_session", "entity_id", "cash_session_id"),
     )
 
