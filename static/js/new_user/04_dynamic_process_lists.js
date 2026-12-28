@@ -424,8 +424,11 @@ function setRecordNoticeV1(text) {
 // Simular (escala recusada): o líder vê quem pode ocupar o lugar e clica num nome, que preenche a pessoa.
 // Os nomes já passaram a avaliação da escala no servidor; o registo só grava pelo fluxo normal.
 function renderSimulateV1(row) {
-  // O formulario vivo (o global pode apontar para um no ja substituido).
-  const formEl = document.getElementById("dynamic-process-edit-form") || dynamicProcessEditFormEl;
+  // Ha mais de um #dynamic-process-edit-form no DOM: usa o visivel (o que o utilizador ve).
+  const formEl =
+    [...document.querySelectorAll("#dynamic-process-edit-form")].find((el) => el.offsetParent !== null) ||
+    document.getElementById("dynamic-process-edit-form") ||
+    dynamicProcessEditFormEl;
   if (!formEl) {
     return;
   }
