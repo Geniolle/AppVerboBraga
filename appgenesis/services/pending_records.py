@@ -237,6 +237,13 @@ def own_confirmed_blocks_v1(
     return blocks
 
 
+def _source_icon(sidebar_menu_settings: list[dict[str, Any]], own: dict[str, Any]) -> tuple[str, str]:
+    """(icon_key, icon_menu_key) do processo de origem, como no cartão do líder. Vazio se não existir."""
+    source = str(own.get("menu") or "").strip().lower()
+    item = next((i for i in sidebar_menu_settings if str(i.get("key") or "").strip().lower() == source), None)
+    return ((item or {}).get("menu_config") or {}).get("sidebar_icon") or "", source if item else ""
+
+
 def own_refused_blocks_v1(
     *, sidebar_menu_settings: list[dict[str, Any]], visible_menu_keys: Any,
     history_map: dict[str, list[dict[str, Any]]],
@@ -262,9 +269,10 @@ def own_refused_blocks_v1(
         if rows:
             label = str(item.get("label") or menu_key)
             title = str(own.get("title") or "").strip() or label
+            icon_key, icon_menu_key = _source_icon(sidebar_menu_settings, own)
             blocks.append({
                 "menu_key": menu_key, "label": title, "title": title, "own": False, "refused_waiting": True,
-                "columns": [], "icon_key": (item.get("menu_config") or {}).get("sidebar_icon") or "", "rows": rows,
+                "columns": [], "icon_key": icon_key, "icon_menu_key": icon_menu_key, "rows": rows,
             })
     return blocks
 
@@ -287,10 +295,10 @@ def own_swap_waiting_blocks_v1(
                 rows.append({"record_id": row.get("record_id"), "section_key": row.get("section_key") or "",
                              "about": about, "cells": [about, "-"]})
         if rows:
+            icon_key, icon_menu_key = _source_icon(sidebar_menu_settings, own)
             blocks.append({
                 "menu_key": menu_key, "label": "Solicitação de troca", "title": "Solicitação de troca", "own": False,
-                "swap_waiting": True, "columns": [], "rows": rows,
-                "icon_key": (item.get("menu_config") or {}).get("sidebar_icon") or "",
+                "swap_waiting": True, "columns": [], "rows": rows, "icon_key": icon_key, "icon_menu_key": icon_menu_key,
             })
     return blocks
 
