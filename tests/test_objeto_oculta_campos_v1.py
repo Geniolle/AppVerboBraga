@@ -36,9 +36,8 @@ def test_only_checked_fields_are_allowed(monkeypatch):
     assert _run(monkeypatch, ["custom_musica,custom_letra"]) == {"custom_musica", "custom_letra"}
 
 
-def test_profile_without_objeto_gives_no_fields_default_deny(monkeypatch):
-    # Default deny: perfil com exibir sem Objeto nao da campo nenhum.
-    assert _run(monkeypatch, [""]) == set()
+def test_profile_without_objeto_means_no_restriction(monkeypatch):
+    assert _run(monkeypatch, [""]) is None
 
 
 def test_new_format_and_legacy_values_both_work(monkeypatch):

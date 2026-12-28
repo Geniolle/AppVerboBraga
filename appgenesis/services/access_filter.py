@@ -643,6 +643,9 @@ def object_field_modes_v1(
         elif menu_origin != clean_menu_key:
             continue
         objeto = str(profile_row.get("objeto") or "").strip()
+        if not objeto:
+            # Perfil sem Objeto: nao restringe campos (comportamento existente e perfis de lider em producao).
+            return None
         for part in objeto.split(","):
             part = part.strip().lower()
             if not part:
@@ -662,7 +665,7 @@ def object_field_modes_v1(
                 continue
             mode = "edit" if profile_can_edit and not view_only else "view"
             modes.setdefault(target_field, set()).add(mode)
-    # Default deny: so os campos no Objeto de um perfil aplicavel com exibir ficam visiveis.
+    # Default deny: sem perfil aplicavel nao ha campos. Com Objeto, so os campos marcados ficam visiveis.
     return {field: frozenset(field_modes) for field, field_modes in modes.items()}
 
 
