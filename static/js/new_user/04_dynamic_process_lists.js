@@ -478,7 +478,7 @@ function renderSimulateV1(row) {
       optionEl.className = "process-simulate-chip-v1";
       optionEl.textContent = name;
       optionEl.addEventListener("click", () => {
-        const fieldEl = formEl.querySelector(`[name="process_field__${simulate.person_key}"]`);
+        const fieldEl = dynamicProcessEditFormEl.querySelector(`[name="process_field__${simulate.person_key}"]`);
         if (fieldEl) {
           fieldEl.value = name;
           fieldEl.dispatchEvent(new Event("change", { bubbles: true }));
