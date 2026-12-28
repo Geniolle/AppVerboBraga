@@ -1532,4 +1532,5 @@ Só configuração em produção, sem código nem deploy.
 
 - **Entidade 1001:** livros com capa passaram de 0 para 224, em 260. Backup antes: `appgenesis-prod-pre-capas-20261228-160144.sql.gz`.
 - **Origem:** pasta `TITULOS_Images` da folha, gravada com `store_cover` no volume `app_bookstore_prod`. As imagens não entram no Git.
-- **A folha tinha capas trocadas:** 26 imagens serviam a dois livros. Cada capa foi comparada com o título; as trocas que a pasta permitia corrigir foram corrigidas e 36 livros ficaram sem capa, 15 deles ativos.
+- **A folha tinha capas trocadas:** 26 imagens serviam a dois livros. Cada capa foi comparada com o título; as trocas que a pasta permitia corrigir foram corrigidas e 36 livros ficaram sem capa.
+- **Segunda parte:** de 224 para 250 livros com capa, com 26 imagens do site da Verbo Shop, comparadas uma a uma. Backup antes: `appgenesis-prod-pre-capas2-20261228-160656.sql.gz`. Faltam 10 livros, um deles ativo (n.º 125, Bíblia NVT Preto).
