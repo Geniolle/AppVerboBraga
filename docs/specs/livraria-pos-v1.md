@@ -1,6 +1,6 @@
 # Livraria e ponto de venda (v1)
 
-**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base), 2 (catálogo), 3 (compras e stock), 4 (importação da folha) e 5 (ponto de venda e caixa) implementadas. Até à etapa 6, o ponto de venda serve só para testes: faltam a confirmação fiscal, a anulação e o comprovativo. O menu Relatórios abre, mas ainda não tem funções.
+**Estado:** desenho e plano aprovados em 2026-12-27. Etapas 1 (base), 2 (catálogo), 3 (compras e stock), 4 (importação da folha) e 5 (ponto de venda e caixa) implementadas. Da etapa 6, está feita a parte 6A (desconto, dois pagamentos, espera e anulação); falta a 6B (crédito e comprovativo). O ponto de venda serve só para testes até a contabilista responder ao ponto 1 da secção 8. O menu Relatórios abre, mas ainda não tem funções.
 
 Módulo **Livraria**: ponto de venda tátil (POS), catálogo, compras, stock, caixa e relatórios da Verbo Shop. Substitui a folha de cálculo AppVerboShop.
 
@@ -63,7 +63,7 @@ Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
 ### Regras
 
 1. **O stock nunca se escreve à mão.** Só muda com um movimento. O valor em `bookstore_products` é atualizado na mesma transação e pode ser recalculado a partir dos movimentos.
-2. **A venda é uma só transação:** bloqueia os livros, confirma o stock e o preço, grava a venda, os pagamentos e os movimentos. Se algo falhar, nada fica gravado.
+2. **A venda é uma só transação:** bloqueia os livros, confirma o stock, o preço e o desconto, grava a venda, os pagamentos e os movimentos. Se algo falhar, nada fica gravado.
 3. **Dois toques não fazem duas vendas.** Cada venda leva um identificador único criado no ecrã; repetir o envio devolve a mesma venda.
 4. **O servidor calcula os totais.** O ecrã envia livros, quantidades e desconto.
 5. **O histórico não muda.** A linha da venda guarda o título, o preço e o custo desse dia.
@@ -97,6 +97,11 @@ Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
 - **Leitor:** uma sequência rápida de teclas com Enter é uma leitura. Junta o livro com o cursor em qualquer sítio e nunca escreve no valor recebido nem na contagem. O ISBN de 10 algarismos também é aceite.
 - **Teclado no ecrã** próprio: com um leitor USB ligado, o Windows pensa que há teclado e não mostra o dele.
 - O menu **Caixa** mostra cada caixa com as contas, a contagem, os movimentos e as vendas.
+- **Desconto:** em percentagem, por livro ou em toda a venda, com 5 %, 10 % ou outro valor. Cada livro tem uma só percentagem: a dele, se existir, ou a da venda. Nunca se somam, para 10 % mais 10 % não passarem do limite. O arredondamento é por linha, com meio cêntimo para cima, e a mesma conta corre no ecrã e no servidor. O limite aplica-se à percentagem, não ao valor arredondado, e muda-se no menu Caixa, em **Definições** (Editar). Um total de zero é recusado: um livro oferecido regista-se como oferta.
+- **Dois pagamentos:** até duas formas diferentes por venda. O primeiro é o valor certo; só o último, se for em dinheiro, dá troco. A soma tem de ser igual ao total calculado no servidor.
+- **Espera:** a venda fica só nesse equipamento, com um nome opcional, e não reserva os livros. É do equipamento e não da pessoa: quem fecha a caixa vê o aviso das vendas em espera de todos. Retomar uma com outra venda no ecrã troca as duas.
+- **Anulação:** Eliminar no Ponto de venda, com motivo, a venda inteira, de qualquer dia e com a caixa aberta. Os livros voltam ao stock ao custo da venda. O dinheiro sai da caixa aberta e é recusado se não houver que chegue. O que foi pago por cartão ou MB WAY devolve-se primeiro no terminal ou na aplicação, e a pessoa confirma que o fez.
+- **Contas depois de anular:** `bookstore_sales.voided_cash_session_id` guarda a caixa onde se anulou. A caixa da venda, já fechada, não muda; a anulação conta na caixa onde foi feita, que pode ficar com o total vendido negativo.
 - Um menu pode abrir a rota de um módulo: a ligação entre menu, módulo e rota está em `appgenesis/modules/menus.py`. O nome, o ícone, a ordem e a secção continuam em Definições > Menu.
 - O menu lateral e a rota usam a mesma regra (`resolve_visible_menu_keys_v1`): o que não aparece no menu responde 403. Vale também para quem tem a função com todos os menus, se a entidade não tiver o módulo.
 - `scripts/modules/setup_bookstore.py` cria o módulo, a secção e os menus; com `--activate <Nº>` ativa-o numa entidade. O acesso das pessoas dá-se nos perfis de autorização.
@@ -114,7 +119,7 @@ Cada etapa é um PR: testes, CI, merge, backup, produção e validação na enti
 | 3 | **Compras e stock:** compras, custo médio e acertos | O stock é igual à soma dos movimentos |
 | 4 | **Importação** da folha, com simulação antes de gravar | O relatório lista o que entra e o que precisa de correção |
 | 5 | **POS e caixa:** abrir caixa, vender em dinheiro, cartão e MB WAY, fechar | Um culto simulado na entidade 1001 fecha com diferença zero |
-| 6 | **POS completo:** desconto, crédito, espera, anulação, dois pagamentos, comprovativo | Cada caso passa no ecrã tátil real |
+| 6 | **POS completo,** em duas partes: 6A, desconto, dois pagamentos, espera e anulação; 6B, crédito e comprovativo | Cada caso passa no ecrã tátil real |
 | 7 | **Relatórios e entrega à Tesouraria** | Vendas, margem e stock batem com os movimentos |
 | 8 | **Arranque:** um domingo em paralelo com a folha, depois só o Gênesis | Os dois totais são iguais; a folha passa a só leitura |
 
@@ -143,16 +148,18 @@ Limites: 5 MB por folha e 5000 linhas por separador.
 
 Depois de importar, o stock mostra tudo o que foi comprado. A **contagem física** da estante, no dia do arranque, define o stock real (Compras e stock, Inventário).
 
-## 8. Decisões em aberto
+## 8. Decisões
+
+Os pontos 4, 5 e 6 foram decididos pelo dono do projeto em 2026-12-28, como na proposta. O ponto 1 continua em aberto e impede as vendas reais.
 
 | # | Pergunta | Proposta, se não houver outra indicação |
 |---|---|---|
-| 1 | **Fiscal:** como é hoje emitida a fatura das vendas? | O Gênesis entrega só um comprovativo interno, sem valor de fatura, e guarda o número do documento emitido no programa atual. **A contabilista tem de confirmar antes da etapa 6.** |
+| 1 | **Fiscal:** como é hoje emitida a fatura das vendas? | O Gênesis entrega só um comprovativo interno, sem valor de fatura, e guarda o número do documento emitido no programa atual. **A contabilista tem de confirmar antes da primeira venda real.** |
 | 2 | **Equipamento:** marca, sistema, resolução, impressora, gaveta e leitor? | Página web em Chrome ou Edge, 1366×768, leitor USB em modo teclado, impressão pelo browser |
 | 3 | O terminal de cartão é separado do ecrã? | Sim: cobra-se no terminal e confirma-se no POS |
 | 4 | Quanto desconto pode dar quem vende? | Até 10%; acima disso, só quem tem a ação Editar |
 | 5 | Pode vender-se um livro com stock a zero? | Não |
-| 6 | "Crédito" quer dizer pagar depois? | Sim, com cliente obrigatório |
+| 6 | "Crédito" quer dizer pagar depois? | Sim, com cliente obrigatório: uma pessoa dos Contactos, ou nome e telefone. Pode pagar uma parte logo; não há limite, e o ecrã mostra quanto a pessoa já deve |
 | 7 | A internet da igreja é estável? | Sim. Se não for, a venda sem internet passa a ser uma etapa própria |
 | 8 | Quem recebe o fecho na Tesouraria? | O fecho fica à espera de confirmação de quem tiver acesso ao menu Caixa |
 

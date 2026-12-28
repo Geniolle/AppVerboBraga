@@ -1489,4 +1489,14 @@ Só configuração em produção, sem código nem deploy.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
 - **Produção:** PR #1132, 2026-12-28, com backup antes. Culto simulado na entidade 1001 (três vendas, em dinheiro, cartão e MB WAY, e uma retirada) fechado com diferença zero.
 - **Dados de teste apagados por SQL**, com autorização e backup antes. Antes: 1 caixa, 3 vendas e 291 exemplares; depois: 0 caixas, 0 vendas e 295 exemplares, com o stock igual à soma dos movimentos.
-- **Ajuste depois do culto simulado:** a pesquisa limpa-se quando a venda fica registada, para a venda seguinte começar com a estante inteira.
+- **Ajuste depois do culto simulado:** a pesquisa limpa-se quando a venda fica registada, para a venda seguinte começar com a estante inteira. PR #1138, em produção desde 2026-12-28.
+
+## 2026-12-28 — Livraria, etapa 6A: desconto, dois pagamentos, espera e anulação
+
+- **Desconto** por livro ou em toda a venda, em percentagem. Quem vende vai até ao limite do novo separador **Definições** do menu Caixa (10 % por omissão); acima, só quem tem Editar no Ponto de venda.
+- **Dois pagamentos** em formas diferentes, **vendas em espera** no equipamento e **lista de vendas** com procura por número.
+- **Anulação** com Eliminar e motivo, de qualquer dia. O stock regressa, o dinheiro sai da caixa aberta e uma caixa já fechada não muda.
+- **Migration** `livraria04`: coluna `voided_cash_session_id` em `bookstore_sales`, obrigatória numa venda anulada. Nenhum registo existente muda.
+- **Fora desta parte:** crédito e comprovativo (6B). As vendas reais esperam pela resposta da contabilista.
+- **Testes:** `tests/test_livraria_pos_v1.py` e `tests/test_livraria_pos_js_v1.py`, com os mesmos casos de arredondamento no servidor e no ecrã. Em Postgres 16: a mesma venda anulada seis vezes ao mesmo tempo, anulação em corrida com vendas e com o fecho, sempre com o stock igual à soma. Fluxo completo num browser, com toque real e a resposta do servidor cortada a meio, em 1920, 1366, 1024, 800 e 390 px.
+- **Spec:** `docs/specs/livraria-pos-v1.md`, secções 4, 5 e 8. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).

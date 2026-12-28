@@ -99,7 +99,8 @@ def refresh_average_cost(session: Session, product: BookstoreProduct) -> None:
     """Custo medio refeito a partir dos movimentos, pela ordem em que foram registados.
 
     So as compras o mudam. As anuladas nao contam, mesmo que entretanto tenham saido livros.
-    Um livro contado sem compras vale o custo indicado na contagem. Enquanto uma compra que veio a ser anulada
+    Um livro contado sem compras vale o custo indicado na contagem. Uma venda anulada devolve livros, nao custo.
+    Enquanto uma compra que veio a ser anulada
     esteve ativa, as contagens copiaram o custo dela: esse custo tambem nao conta.
     """
     movements = session.execute(
@@ -121,7 +122,7 @@ def refresh_average_cost(session: Session, product: BookstoreProduct) -> None:
             # Sem livros na estante, ou sem custo conhecido, vale o custo desta compra.
             known = stock > 0 and average > 0
             average = round_cost((stock * average + quantity * unit_cost) / (stock + quantity)) if known else unit_cost
-        elif quantity > 0 and not average and not voided_open:
+        elif kind == "adjustment" and quantity > 0 and not average and not voided_open:
             average = unit_cost
         stock += quantity
     product.average_cost = average

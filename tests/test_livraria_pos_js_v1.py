@@ -20,6 +20,15 @@ const type = (keys) => [...keys].reduce((text, key) => r.typeMoney(text, key ===
 assert.deepEqual(["7,89", ",5", "05", "7,899", "1,,2", "123456", "12<", "<"].map(type),
   ["7,89", "0,5", "5", "7,89", "1,2", "12345", "1", ""]);
 
+// Os mesmos casos correm no servidor, em tests/test_livraria_pos_v1.py.
+for (const [price, quantity, percent, expected] of [
+  [789, 1, 1000, 79], [789, 3, 1000, 237], [5, 1, 1000, 1], [4, 1, 1000, 0], [1250, 1, 500, 63], [999, 1, 3333, 333],
+  [492, 2, 1250, 123], [2000, 1, 0, 0],
+]) {
+  assert.equal(r.discountCents(price, quantity, percent), expected, `${price} x ${quantity} a ${percent}`);
+}
+assert.deepEqual([0, 500, 1000, 1250, 1205, 10000].map(r.percentText), ["0 %", "5 %", "10 %", "12,5 %", "12,05 %", "100 %"]);
+
 const book = (number, title, author, sold, codes) => ({ number, title, author, publisher: "", category: "", sold, codes });
 const books = [
   book(1, "Oração Eficaz", "Autor Um", 0, ["9788573438208"]), book(2, "Zelo", "Autor Dois", 9, []),

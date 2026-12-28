@@ -315,6 +315,8 @@ class BookstoreSale(Base):
     voided_by_user_id: Mapped[Optional[int]] = mapped_column(Integer)
     voided_by_name: Mapped[Optional[str]] = mapped_column(String(150))
     void_reason: Mapped[Optional[str]] = mapped_column(Text)
+    # A caixa aberta quando se anulou: e nela que a devolucao conta, mesmo que a venda seja de outra ja fechada.
+    voided_cash_session_id: Mapped[Optional[int]] = mapped_column(Integer)
 
     __table_args__ = (
         UniqueConstraint("entity_id", "id", name="uq_bookstore_sales_entity_id"),
@@ -322,16 +324,19 @@ class BookstoreSale(Base):
         UniqueConstraint("entity_id", "client_request_id", name="uq_bookstore_sales_client_request"),
         _entity_fk("cash_session_id", "bookstore_cash_sessions", "fk_bookstore_sales_cash_session"),
         _entity_fk("customer_member_id", "entity_members", "fk_bookstore_sales_customer"),
+        _entity_fk("voided_cash_session_id", "bookstore_cash_sessions", "fk_bookstore_sales_voided_cash_session"),
         CheckConstraint(_in("status", SALE_STATUSES), name="ck_bookstore_sales_status"),
         CheckConstraint(
             "discount_total >= 0 AND total >= 0 AND total = subtotal - discount_total", name="ck_bookstore_sales_totals"
         ),
         CheckConstraint(
-            "status <> 'voided' OR (voided_at IS NOT NULL AND voided_by_user_id IS NOT NULL AND void_reason IS NOT NULL)",
+            "status <> 'voided' OR (voided_at IS NOT NULL AND voided_by_user_id IS NOT NULL AND void_reason IS NOT NULL "
+            "AND voided_cash_session_id IS NOT NULL)",
             name="ck_bookstore_sales_voided",
         ),
         Index("ix_bookstore_sales_entity_date", "entity_id", "sold_at"),
         Index("ix_bookstore_sales_cash_session", "entity_id", "cash_session_id"),
+        Index("ix_bookstore_sales_voided_cash_session", "entity_id", "voided_cash_session_id"),
     )
 
 
