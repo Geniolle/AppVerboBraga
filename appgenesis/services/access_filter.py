@@ -180,6 +180,10 @@ def access_filter_enabled() -> bool:
     return True
 
 
+# Menus core (AGENTS 7): aparecem a qualquer utilizador da entidade, sem funcao. Todo o resto e por funcao.
+CORE_MENU_KEYS_V1 = frozenset({"home", "meu_perfil", "agenda", "ausencias", "minhas_escalas"})
+
+
 @memo("resolve_allowed_menu_keys_v1")
 def resolve_allowed_menu_keys_v1(
     session: Any,
@@ -188,10 +192,23 @@ def resolve_allowed_menu_keys_v1(
     user_system_type: str | None,
     user_id: int | None = None,
 ) -> set[str]:
-    """Menus permitidos ao utilizador (sempre um conjunto; sem entidade, nenhum)."""
-    clean_system_type = str(user_system_type or "").strip().lower()
+    """Menus permitidos ao utilizador (sempre um conjunto; sem entidade, nenhum). Inclui os menus core."""
     if entity_id is None:
         return set()
+    return _function_menu_keys_v1(
+        session, entity_id=entity_id, user_system_type=user_system_type, user_id=user_id
+    ) | set(CORE_MENU_KEYS_V1)
+
+
+def _function_menu_keys_v1(
+    session: Any,
+    *,
+    entity_id: int,
+    user_system_type: str | None,
+    user_id: int | None,
+) -> set[str]:
+    """Menus dados pelas funcoes do utilizador (perfis com menu de origem)."""
+    clean_system_type = str(user_system_type or "").strip().lower()
     if _support_read_only_entity_v1(session, entity_id=entity_id, user_id=user_id):
         return {key for key in _menu_section_by_key_v1(session, entity_id) if key}
 
@@ -413,13 +430,48 @@ def department_scope_v1(
 HIDDEN_INACTIVE_RECORDS_KEY_V1 = "__inativos"
 
 
+TAB_WILDCARD_V1 = "*"
+
+
+def hidden_by_default_deny_v1(menu_tabs: set[str] | frozenset[str], allowed_tabs: set[str] | frozenset[str]) -> set[str]:
+    """Default deny: toda a aba do menu fica oculta, exceto as que um perfil aplicavel com exibir der.
+
+    allowed_tabs contem TAB_WILDCARD_V1 quando um perfil da o menu inteiro ("todos").
+    """
+    if TAB_WILDCARD_V1 in allowed_tabs:
+        return set()
+    return {tab for tab in menu_tabs if tab not in allowed_tabs}
+
+
+def _menu_tab_keys_v1(session: Any, entity_id: int, menu_key: str) -> set[str]:
+    """Abas do menu (cabecalhos de campos, cabecalhos de configuracao e consultas), da configuracao da entidade."""
+    from appgenesis.menu_settings import get_sidebar_menu_settings
+
+    tabs: set[str] = set()
+    for row in get_sidebar_menu_settings(session, entity_id):
+        if str(row.get("key") or "").strip().lower() != menu_key:
+            continue
+        for item in row.get("process_visible_field_rows") or []:
+            if isinstance(item, dict) and str(item.get("header_key") or "").strip():
+                tabs.add(str(item["header_key"]).strip().lower())
+        config = row.get("menu_config") if isinstance(row.get("menu_config"), dict) else {}
+        for field in config.get("additional_fields") or []:
+            if isinstance(field, dict) and field.get("field_type") == "header" and str(field.get("key") or "").strip():
+                tabs.add(str(field["key"]).strip().lower())
+        for tab in config.get("query_tabs") or []:
+            if isinstance(tab, dict) and str(tab.get("key") or "").strip():
+                tabs.add(str(tab["key"]).strip().lower())
+    return tabs
+
+
 @memo("hidden_tab_keys_v1")
 def hidden_tab_keys_v1(
     session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
 ) -> frozenset[str]:
-    """Abas do processo ocultas ao utilizador.
+    """Abas do processo ocultas ao utilizador (default deny).
 
-    Uma aba so desaparece se todos os perfis aplicaveis com exibir a ocultarem (os perfis somam).
+    Aba visivel so se um perfil aplicavel com exibir a der (funcao + perfil). O resto do menu fica oculto.
+    Perfis aplicaveis com "Ocultar" acrescentam ocultos (ex.: __inativos), intersecao entre perfis.
     """
     if entity_id is None or user_id is None:
         return frozenset()
@@ -427,15 +479,20 @@ def hidden_tab_keys_v1(
     all_menus, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
     )
-    if all_menus or (not all_profiles and not profile_keys):
+    if all_menus:
         return frozenset()
     clean_menu_key = str(menu_key or "").strip().lower()
+    # Menu core: as abas nao sao negadas por defeito (o Ocultar do perfil continua a valer).
+    menu_tabs = set() if clean_menu_key in CORE_MENU_KEYS_V1 else _menu_tab_keys_v1(session, entity_id, clean_menu_key)
+    if not all_profiles and not profile_keys:
+        return frozenset(menu_tabs)
     entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
     profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
         session,
         context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
     )
     sections: dict[str, str] | None = None
+    allowed: set[str] = set()
     hidden: set[str] | None = None
     for profile_row in profile_rows:
         if profile_row.get("status") != "ativo":
@@ -453,21 +510,25 @@ def hidden_tab_keys_v1(
                 continue
         elif menu_origin != clean_menu_key:
             continue
+        tab = str(profile_row.get("tab_origin") or "").strip().lower().partition(":")[2]
+        allowed.add(TAB_WILDCARD_V1 if not tab or tab == "todos" else tab)
         tokens = str(profile_row.get("abas_ocultas") or "").lower().split(",")
         profile_hidden = {
-            tab for menu, _, tab in (token.strip().partition(".") for token in tokens)
-            if menu == clean_menu_key and tab
+            tab_key for menu, _, tab_key in (token.strip().partition(".") for token in tokens)
+            if menu == clean_menu_key and tab_key
         }
         hidden = profile_hidden if hidden is None else hidden & profile_hidden
-    return frozenset(hidden or ())
+    hidden_set = set(hidden_by_default_deny_v1(menu_tabs, allowed))
+    hidden_set |= hidden or set()
+    return frozenset(hidden_set)
 
 
 @memo("administrativo_allowed_tabs_v1")
 def administrativo_allowed_tabs_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> frozenset[str] | None:
     """Abas do Administrativo que o utilizador pode ver pelos perfis aplicaveis com Exibir.
 
-    Perfil com Cabecalho (aba) concreto mostra so essa aba (ex.: Adam). Perfil "Todos os cabecalhos",
-    funcao com todos os menus ou sem perfis aplicaveis: None = sem restricao (comportamento anterior).
+    Perfil com Cabecalho (aba) concreto mostra so essa aba (ex.: Adam). Perfil "Todos os cabecalhos" ou
+    funcao com todos os menus: None = sem restricao. Sem perfil aplicavel: vazio (default deny).
     """
     if entity_id is None or user_id is None:
         return None
@@ -475,15 +536,16 @@ def administrativo_allowed_tabs_v1(session: Any, *, entity_id: int | None, user_
     all_menus, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=str(system_type or "").strip().lower()
     )
-    if all_menus or (not all_profiles and not profile_keys):
+    if all_menus:
         return None
+    if not all_profiles and not profile_keys:
+        return frozenset()
     entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
     profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
         session,
         context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
     )
     allowed: set[str] = set()
-    applicable = False
     for profile_row in profile_rows:
         if profile_row.get("status") != "ativo":
             continue
@@ -493,12 +555,9 @@ def administrativo_allowed_tabs_v1(session: Any, *, entity_id: int | None, user_
             continue
         if str(profile_row.get("menu_origin") or "").strip().lower() != "administrativo":
             continue
-        applicable = True
         tab = str(profile_row.get("tab_origin") or "").strip().lower().partition(":")[2]
-        if not tab or tab == "todos":
-            return None
-        allowed.add(tab)
-    if not applicable:
+        allowed.add(TAB_WILDCARD_V1 if not tab or tab == "todos" else tab)
+    if TAB_WILDCARD_V1 in allowed:
         return None
     return frozenset(allowed)
 
@@ -553,9 +612,11 @@ def object_field_modes_v1(
     all_menus, all_profiles, profile_keys = _user_functions_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
     )
-    if all_menus or (not all_profiles and not profile_keys):
-        return None
     clean_menu_key = str(menu_key or "").strip().lower()
+    if all_menus or clean_menu_key in CORE_MENU_KEYS_V1:
+        return None
+    if not all_profiles and not profile_keys:
+        return {}
     entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
     profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
         session,
@@ -563,7 +624,6 @@ def object_field_modes_v1(
     )
     sections: dict[str, str] | None = None
     modes: dict[str, set[str]] = {}
-    found = False
     for profile_row in profile_rows:
         if profile_row.get("status") != "ativo":
             continue
@@ -582,10 +642,7 @@ def object_field_modes_v1(
                 continue
         elif menu_origin != clean_menu_key:
             continue
-        found = True
         objeto = str(profile_row.get("objeto") or "").strip()
-        if not objeto:
-            return None
         for part in objeto.split(","):
             part = part.strip().lower()
             if not part:
@@ -605,8 +662,7 @@ def object_field_modes_v1(
                 continue
             mode = "edit" if profile_can_edit and not view_only else "view"
             modes.setdefault(target_field, set()).add(mode)
-    if not found:
-        return None
+    # Default deny: so os campos no Objeto de um perfil aplicavel com exibir ficam visiveis.
     return {field: frozenset(field_modes) for field, field_modes in modes.items()}
 
 

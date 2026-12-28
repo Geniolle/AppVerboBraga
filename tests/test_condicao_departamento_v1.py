@@ -48,7 +48,7 @@ def _function(key, profile, department, role, user_ids=()):
 
 def _profile(key, condition):
     return {"key": key, "status": "ativo", "menu_origin": MENU, "authorization_level": "v2:exibir,criar,editar",
-            "condicao": condition}
+            "condicao": condition, "objeto": f"{MENU}.{DEPT},{MENU}.obs"}
 
 
 @pytest.fixture()
