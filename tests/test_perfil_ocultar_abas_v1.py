@@ -48,7 +48,7 @@ def test_ocultar_guarda_a_lista_completa_para_as_telas_administrativas():
     assert len(setting["_objeto_full"]["process_visible_field_rows"]) == 2
 
 
-def test_opcoes_do_perfil_incluem_as_abas_de_consulta():
+def test_opcoes_do_perfil_so_oferecem_registos_inativos():
     setting = {
         "key": "app_reporte",
         "is_list_process": True,
@@ -56,8 +56,8 @@ def test_opcoes_do_perfil_incluem_as_abas_de_consulta():
         "menu_config": {"query_tabs": [{"key": "consulta_1", "label": "Ocorrências", "source_section": "sala"}]},
     }
     options, groups = resolve_auth_hidden_tab_options_v1([setting], ["app_reporte:sala"])
-    assert [value for value, _ in options] == ["app_reporte.sala", "app_reporte.consulta_1", "app_reporte.__inativos"]
-    assert ("app_reporte.consulta_1", "app_reporte:sala") in groups
+    assert [value for value, _ in options] == ["app_reporte.__inativos"]
+    assert groups == [("app_reporte.__inativos", "app_reporte:sala")]
 
 
 def test_aba_de_consulta_nao_e_um_cabecalho_do_perfil():
