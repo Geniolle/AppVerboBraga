@@ -31,13 +31,15 @@ TEXT, NUMBER, MONEY, PERCENT, DAY = "text", "number", "money", "percent", "day"
 FIRST_YEAR, LAST_YEAR = 2000, 2100
 
 BY_BOOK, BY_AUTHOR, BY_PUBLISHER, BY_CATEGORY = "livro", "autor", "editora", "categoria"
-GROUPS = {BY_BOOK: "Livro", BY_AUTHOR: "Autor", BY_PUBLISHER: "Editora", BY_CATEGORY: "Categoria"}
+# De A a Z, como todas as listas de escolha.
+GROUPS = {BY_AUTHOR: "Autor", BY_CATEGORY: "Categoria", BY_PUBLISHER: "Editora", BY_BOOK: "Livro"}
 _GROUP_COLUMNS = {BY_AUTHOR: "author_id", BY_PUBLISHER: "publisher_id", BY_CATEGORY: "category_id"}
 ALL_STOCK, LOW_STOCK = "todos", "minimo"
 IDLE_DAYS = {"parados90": 90, "parados180": 180, "parados365": 365}
 STOCK_FILTERS = {
-    ALL_STOCK: "Todos os livros com stock", LOW_STOCK: "Esgotados ou no mínimo",
+    LOW_STOCK: "Esgotados ou no mínimo",
     **{key: f"Parados há {days} dias" for key, days in IDLE_DAYS.items()},
+    ALL_STOCK: "Todos os livros com stock",
 }
 
 

@@ -197,6 +197,20 @@ def test_stock_ao_custo_minimos_e_parados(month, factory):
         assert service.stock_report(session, IGREJA, "parados180").rows == []
 
 
+def test_meio_centimo_igual_em_todos_os_ecras(month, factory):
+    with factory() as session:
+        for row in session.scalars(select(BookstoreProduct).where(BookstoreProduct.stock_quantity > 0)):
+            row.average_cost = D("3.945") if row.title == "Livro B" else D("0.3045")
+        session.commit()
+        # 1 x 3,945 e 10 x 0,3045: a soma e a dos valores que se veem.
+        assert _summary(service.stock_report(session, IGREJA))["Valor ao custo"] == D("7.00")
+    _enter(month, ADMIN)
+    for path, params in ((URL, {"tab": "stock"}), ("/livraria/compras", {"tab": "inventario"})):
+        page = month.get(path, params=params).text
+        assert "3,95 €" in page and "3,05 €" in page and "7,00 €" in page, path
+    assert "3,95 €" in month.get("/livraria/catalogo").text
+
+
 def test_dividas_por_pessoa_sem_telefone(month, factory):
     _done(_credit(month, (1, 1, 789)))
     _done(_credit(month, (1, 1, 789), customer={"name": "=1+1", "phone": "912345678"}))
@@ -211,8 +225,10 @@ def test_dividas_por_pessoa_sem_telefone(month, factory):
     page = month.get(URL, params={"tab": "dividas"}).text
     assert "Ana Conceição" in page and "16,89 €" in page and "912345678" not in page
     file = month.get(f"{URL}/excel", params={"tab": "dividas"})
-    assert b"912345678" not in file.content
-    cell = load_workbook(BytesIO(file.content))["Dívidas"]["A2"]
+    book = load_workbook(BytesIO(file.content))
+    cells = [str(cell.value) for sheet in book for row in sheet.iter_rows() for cell in row]
+    assert "Ana Conceição" in cells and not [text for text in cells if "912345678" in text or "910 000" in text]
+    cell = book["Dívidas"]["A2"]
     # Texto, nunca uma formula.
     assert (cell.value, cell.data_type) == ("=1+1", "s")
 

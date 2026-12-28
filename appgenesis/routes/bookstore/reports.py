@@ -29,8 +29,12 @@ ROUTE = MODULE_MENUS[MENU_KEY].route
 SALES_TAB, BOOKS_TAB, STOCK_TAB, DEBTS_TAB = "vendas", "livros", "stock", "dividas"
 TABS = {SALES_TAB: "Vendas", BOOKS_TAB: "Livros", STOCK_TAB: "Stock", DEBTS_TAB: "Dívidas"}
 PERIOD_TABS = (SALES_TAB, BOOKS_TAB)
-# A escolha de cada separador: (nome, opcoes).
-CHOICES = {BOOKS_TAB: ("Agrupar por", service.GROUPS), STOCK_TAB: ("Mostrar", service.STOCK_FILTERS)}
+# A escolha de cada separador: (nome, opcoes, a que vem escolhida).
+CHOICES = {
+    BOOKS_TAB: ("Agrupar por", service.GROUPS, service.BY_BOOK),
+    STOCK_TAB: ("Mostrar", service.STOCK_FILTERS, service.ALL_STOCK),
+}
+NO_CHOICE: tuple[str, dict[str, str], str] = ("", {}, "")
 
 
 # ###################################################################################
@@ -84,8 +88,8 @@ def _build(
 
 
 def _choice(tab: str, value: str) -> str:
-    _, options = CHOICES.get(tab, ("", {}))
-    return value if value in options else next(iter(options), "")
+    _, options, usual = CHOICES.get(tab, NO_CHOICE)
+    return value if value in options else usual
 
 
 # ###################################################################################
@@ -106,7 +110,7 @@ def reports_page(request: Request, tab: str = SALES_TAB, ver: str = "", de: str 
             report, params = _build(session, access.entity_id, tab, choice, de, ate)
         except CatalogError as problem:
             error = str(problem)
-        label, options = CHOICES.get(tab, ("", {}))
+        label, options, _ = CHOICES.get(tab, NO_CHOICE)
         return templates.TemplateResponse(
             request,
             "modules/bookstore/reports.html",
@@ -162,7 +166,7 @@ def reports_excel(request: Request, tab: str = SALES_TAB, ver: str = "", de: str
         else:
             days = today.isoformat()
         if tab in CHOICES:
-            label, options = CHOICES[tab]
+            label, options, _ = CHOICES[tab]
             about.append((label, options[choice]))
         about.append(("Feito em", f"{today:%d/%m/%Y}"))
         return Response(
