@@ -1835,3 +1835,12 @@ label {
   color: var(--text-muted);
   font-size: 13px;
 }
+
+/* Simular (escala recusada): lista de quem pode ocupar o lugar, fora da grelha do formulario. */
+.process-simulate-box-v1 { margin-top: 12px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.process-simulate-box-v1[hidden] { display: none; }
+.process-simulate-btn-v1 { align-self: flex-start; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.process-simulate-list-v1 { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.process-simulate-list-v1:empty { display: none; }
+.process-simulate-chip-v1 { background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; white-space: normal; text-align: left; }
+.process-simulate-chip-v1:hover { background: #f1f5f9; }

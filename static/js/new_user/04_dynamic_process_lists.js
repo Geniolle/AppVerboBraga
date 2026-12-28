@@ -431,8 +431,9 @@ function renderSimulateV1(row) {
   if (!boxEl) {
     boxEl = document.createElement("div");
     boxEl.id = "dynamic-process-simulate";
-    boxEl.className = "admin-subsection";
-    dynamicProcessEditFormEl.querySelector(".profile-edit-actions").before(boxEl);
+    boxEl.className = "process-simulate-box-v1";
+    // Fora do formulario: a grelha dos campos nao herda o layout da lista de nomes.
+    dynamicProcessEditFormEl.insertAdjacentElement("afterend", boxEl);
   }
   const simulate = row && row.simulate;
   boxEl.replaceChildren();
@@ -441,8 +442,10 @@ function renderSimulateV1(row) {
     return;
   }
   const listEl = document.createElement("div");
+  listEl.className = "process-simulate-list-v1";
   const buttonEl = document.createElement("button");
   buttonEl.type = "button";
+  buttonEl.className = "process-simulate-btn-v1";
   buttonEl.textContent = "Simular";
   buttonEl.addEventListener("click", async () => {
     const menuKey = document.getElementById("dynamic-process-menu-key").value;
@@ -461,6 +464,7 @@ function renderSimulateV1(row) {
     data.names.forEach((name) => {
       const optionEl = document.createElement("button");
       optionEl.type = "button";
+      optionEl.className = "process-simulate-chip-v1";
       optionEl.textContent = name;
       optionEl.addEventListener("click", () => {
         const fieldEl = dynamicProcessEditFormEl.querySelector(`[name="process_field__${simulate.person_key}"]`);
