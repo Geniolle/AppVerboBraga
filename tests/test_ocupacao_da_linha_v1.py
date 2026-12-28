@@ -13,7 +13,7 @@ def test_row_layout_applies_to_meu_perfil_edit_form():
     source = _read("static/js/new_user/06_dynamic_process_card.js")
     # Edicao e visualizacao (desvio 7 do plano de teste de 2026-12-11).
     assert 'gridEl.closest("#perfil-pessoal-card .profile-edit-form, #perfil-pessoal-card .profile-readonly")' in source
-    assert 'if (!(isMeuPerfil || gridEl.id === "dynamic-process-readonly-grid" || (scopeEl && menuKey)) || narrow) {' in source
+    assert 'if (!(isMeuPerfil || gridEl.hasAttribute("data-process-layout-grid") || gridEl.id === "dynamic-process-readonly-grid" || (scopeEl && menuKey)) || narrow) {' in source
     assert "sort((a, b) => a.order - b.order || a.index - b.index)" in source
 
 
