@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.models import BookstoreList, BookstoreProduct, BookstorePurchase, BookstorePurchaseLine
 from appgenesis.modules.bookstore.catalog import (
-    CatalogError, ProductInput, clean_text, list_items, list_products, lock_entity, normalize_isbn, parse_price,
+    CatalogError, ProductInput, clean_text, is_other_barcode, list_items, list_products, lock_entity, normalize_isbn, parse_price,
     save_item, save_product, sort_key,
 )
 from appgenesis.modules.bookstore.purchases import (
@@ -58,7 +58,7 @@ class Book:
     """Um livro da folha, juntando as linhas que falam dele."""
 
     title: str
-    isbn: str | None
+    code: str | None  # ISBN ou outro codigo de barras
     category: str
     author: str
     publisher: str
@@ -108,6 +108,10 @@ def title_key(value: str) -> str:
     return " ".join(re.findall(r"\w+", sort_key(value))) or sort_key(value).strip()
 
 
+def code_label(code: str) -> str:
+    return "código de barras" if is_other_barcode(code) else "ISBN"
+
+
 def cover_key(path: str) -> str:
     """Nome do ficheiro sem pasta nem extensao. import_v1.js faz a mesma conta as imagens escolhidas."""
     return " ".join(re.findall(r"[a-z0-9]+", sort_key(PurePosixPath(path.replace("\\", "/")).stem)))
@@ -117,16 +121,19 @@ def cover_key(path: str) -> str:
 # (1) LIVROS DA FOLHA
 # ###################################################################################
 class _Shelf:
-    """Os livros da folha, procurados por ISBN e por titulo."""
+    """Os livros da folha, procurados por codigo (ISBN ou codigo de barras) e por titulo."""
 
     def __init__(self, report: Report) -> None:
         self.report = report
         self.books: list[Book] = []
-        self.by_isbn: dict[str, Book] = {}
+        self.by_code: dict[str, Book] = {}
         self.by_title: dict[str, list[Book]] = defaultdict(list)
 
-    def isbn(self, row: SheetRow, title: str, column: str = "ISBN", quiet: bool = False) -> str | None:
+    def code(self, row: SheetRow, title: str, column: str = "ISBN", quiet: bool = False) -> str | None:
+        """A coluna ISBN da folha tambem traz o codigo de barras de artigos sem ISBN."""
         raw = row.get(column)
+        if is_other_barcode(raw):
+            return raw
         try:
             return normalize_isbn(raw)
         except CatalogError:
@@ -134,13 +141,13 @@ class _Shelf:
                 self.report.warn(row, title, f"ISBN inválido: {raw}. O livro entra sem ISBN.")
             return None
 
-    def add(self, row: SheetRow, title: str, isbn: str | None) -> Book:
+    def add(self, row: SheetRow, title: str, code: str | None) -> Book:
         book = Book(
-            title, isbn, row.get("ARTIGO"), row.get("AUTOR"), row.get("EDITORA"), row, cover_key(row.get("CAPA DO LIVRO")))
+            title, code, row.get("ARTIGO"), row.get("AUTOR"), row.get("EDITORA"), row, cover_key(row.get("CAPA DO LIVRO")))
         self.books.append(book)
         self.by_title[title_key(title)].append(book)
-        if isbn:
-            self.by_isbn[isbn] = book
+        if code:
+            self.by_code[code] = book
         return book
 
     def read_titles(self, rows: list[SheetRow]) -> None:
@@ -150,42 +157,42 @@ class _Shelf:
                 if any(row.get(column) for column in ("ISBN", "AUTOR", "CAPA DO LIVRO")):
                     self.report.block(row, "-", "Falta o título.")
                 continue
-            isbn = self.isbn(row, title)
-            same_isbn = self.by_isbn.get(isbn) if isbn else None
+            code = self.code(row, title)
+            same_code = self.by_code.get(code) if code else None
             same_title = self.by_title.get(title_key(title), [])
-            if same_isbn and title_key(same_isbn.title) != title_key(title):
-                message = "O ISBN {} também está na linha {}, noutro título. Nenhum dos dois entra."
-                if not same_isbn.blocked:
-                    self.report.block(same_isbn.row, same_isbn.title, message.format(isbn, row.number))
-                self.report.block(row, title, message.format(isbn, same_isbn.row.number))
-                same_isbn.blocked = True
+            if same_code and title_key(same_code.title) != title_key(title):
+                message = f"O {code_label(code)} {{}} também está na linha {{}}, noutro título. Nenhum dos dois entra."
+                if not same_code.blocked:
+                    self.report.block(same_code.row, same_code.title, message.format(code, row.number))
+                self.report.block(row, title, message.format(code, same_code.row.number))
+                same_code.blocked = True
                 # Fica conhecido so pelo titulo, para as compras dele tambem serem recusadas.
                 self.add(row, title, None).blocked = True
-            elif same_isbn or (same_title and (isbn is None or any(book.isbn is None for book in same_title))):
-                known = same_isbn or next((book for book in same_title if book.isbn is None), same_title[0])
+            elif same_code or (same_title and (code is None or any(book.code is None for book in same_title))):
+                known = same_code or next((book for book in same_title if book.code is None), same_title[0])
                 self.report.warn(row, title, f"Repete a linha {known.row.number}. Entra um só livro.")
                 known.cover = known.cover or cover_key(row.get("CAPA DO LIVRO"))
-                if isbn and known.isbn is None:
-                    known.isbn = isbn
-                    self.by_isbn[isbn] = known
+                if code and known.code is None:
+                    known.code = code
+                    self.by_code[code] = known
             else:
                 if same_title:
                     self.report.warn(
-                        row, title, f"O mesmo título está na linha {same_title[0].row.number} com outro ISBN. Entram os dois.")
-                self.add(row, title, isbn)
+                        row, title, f"O mesmo título está na linha {same_title[0].row.number} com outro código. Entram os dois.")
+                self.add(row, title, code)
 
-    def find(self, isbn: str | None, title: str) -> Book | None:
+    def find(self, code: str | None, title: str) -> Book | None:
         """CatalogError quando ha mais de uma hipotese."""
-        if isbn and isbn in self.by_isbn:
-            return self.by_isbn[isbn]
+        if code and code in self.by_code:
+            return self.by_code[code]
         same = self.by_title.get(title_key(title), []) if title else []
-        if isbn:
-            without = [book for book in same if book.isbn is None]
+        if code:
+            without = [book for book in same if book.code is None]
             if same and not without:
-                raise CatalogError(f"O ISBN {isbn} não é o deste título no separador {TITLES}.")
+                raise CatalogError(f"O {code_label(code)} {code} não é o deste título no separador {TITLES}.")
             same = without
         if len(same) > 1:
-            raise CatalogError("Há mais de um livro com este título. Confirme o ISBN.")
+            raise CatalogError("Há mais de um livro com este título. Confirme o código.")
         return same[0] if same else None
 
 
@@ -257,13 +264,13 @@ def _read_purchases(
         imported = row.get("ID_TABLE") in known
         report.known_lines += imported
         try:
-            isbn = shelf.isbn(row, title, quiet=True)
-            book = shelf.find(isbn, title)
+            code = shelf.code(row, title, quiet=True)
+            book = shelf.find(code, title)
             if book is None:
                 if not title:
                     raise CatalogError("Falta o título.")
-                isbn = shelf.isbn(row, title)
-                book = shelf.add(row, title, isbn)
+                code = shelf.code(row, title)
+                book = shelf.add(row, title, code)
                 report.warn(row, title, f"O livro não está no separador {TITLES}. Entra com os dados da compra.")
             day, price = _past(parse_day(row.get("DATA DA COMPRA"))), parse_money(row.get("VALOR CAPA"))
             if price is not None:
@@ -276,7 +283,7 @@ def _read_purchases(
                 raise CatalogError(f"O ID_TABLE {row.get('ID_TABLE')} está em mais de uma linha.")
             lines.append(_purchase_line(row, book, day, price, report))
             if title and title_key(title) != title_key(book.title):
-                report.warn(row, title, f"O ISBN é do livro «{book.title}». A compra entra nesse livro.")
+                report.warn(row, title, f"O código é do livro «{book.title}». A compra entra nesse livro.")
         except CatalogError as error:
             if not imported:
                 report.block(row, title or row.get("ISBN"), str(error))
@@ -293,7 +300,7 @@ def _read_sales(shelf: _Shelf, rows: list[SheetRow]) -> None:
             if price is None:
                 continue
             try:
-                book = shelf.find(shelf.isbn(row, title, f"ISBN{block}", quiet=True), title)
+                book = shelf.find(shelf.code(row, title, f"ISBN{block}", quiet=True), title)
             except CatalogError:
                 continue
             if book is not None:
@@ -322,16 +329,19 @@ class _Catalog:
         }
 
     def find(self, book: Book, report: Report) -> BookstoreProduct | None:
-        if book.isbn and book.isbn in self.by_code:
-            return self.by_code[book.isbn]
+        if book.code and book.code in self.by_code:
+            return self.by_code[book.code]
         same = self.by_title.get(title_key(book.title), [])
-        if book.isbn:
-            same = [product for product in same if product.isbn is None]
+        if book.code:
+            column = "barcode" if is_other_barcode(book.code) else "isbn"
+            same = [product for product in same if getattr(product, column) is None]
         if len(same) > 1:
             raise CatalogError("Há mais de um livro com este título no Catálogo do Gênesis.")
-        if same and book.isbn:
+        if same and book.code:
             report.warn(
-                book.row, book.title, f"Já está no Catálogo sem ISBN (livro {same[0].number}). Acrescente lá o ISBN {book.isbn}.")
+                book.row, book.title,
+                f"Já está no Catálogo sem {code_label(book.code)} (livro {same[0].number}). "
+                f"Acrescente lá o {code_label(book.code)} {book.code}.")
         return same[0] if same else None
 
     def item_id(self, kind: str, name: str, book: Book, report: Report) -> str:
@@ -350,10 +360,12 @@ class _Catalog:
         book.product = self.find(book, report)
         if book.product is not None:
             return
+        code = book.code or ""
+        isbn, barcode = ("", code) if is_other_barcode(code) else (code, "")
         book.product = save_product(
             self.session, self.entity_id,
             ProductInput(
-                title=book.title, isbn=book.isbn or "", price=f"{book.price or 0:.2f}", is_active=book.price is not None,
+                title=book.title, isbn=isbn, barcode=barcode, price=f"{book.price or 0:.2f}", is_active=book.price is not None,
                 category_id=self.item_id("category", book.category, book, report),
                 author_id=self.item_id("author", book.author, book, report),
                 publisher_id=self.item_id("publisher", book.publisher, book, report),
@@ -439,7 +451,7 @@ def import_workbook(session: Session, entity_id: int, content: bytes, actor: Act
     # O mesmo ficheiro sobre os mesmos dados da sempre o mesmo relatorio: assim se sabe se algo mudou depois da simulacao.
     seen = [
         report.blocked, report.warnings, report.known_lines,
-        [(book.title, book.isbn, book.price, book.is_new, book.product.number) for book in report.books],
+        [(book.title, book.code, book.price, book.is_new, book.product.number) for book in report.books],
         [(purchase.number, purchase.supplier_name, purchase.purchased_on, *totals) for purchase, *totals in report.purchases],
     ]
     report.fingerprint = hashlib.sha256(content + repr(seen).encode()).hexdigest()

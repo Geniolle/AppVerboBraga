@@ -1468,3 +1468,5 @@ Só configuração em produção, sem código nem deploy.
 - **Dependências novas:** `openpyxl` (ler `.xlsx`) e `defusedxml` (protege a leitura de ficheiros preparados para esgotar a memória).
 - **Testes:** `tests/test_livraria_importacao_v1.py`, com uma folha inventada; fluxo completo num browser com Postgres 16, com 267 títulos, 148 compras e 101 vendas, em 1366, 1024 e 390 px.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 7. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
+- **Produção:** PR #1125, 2026-12-28, com backup antes. Simulação de uma folha inventada e da folha real na entidade 1001; nada gravado.
+- **Ajuste depois de simular a folha real (2026-12-28):** a coluna ISBN também traz códigos de barras que não são ISBN. Vão para o Código de barras do livro, em vez de se perderem. Sem migration.
