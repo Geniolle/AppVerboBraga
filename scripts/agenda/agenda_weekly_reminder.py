@@ -18,6 +18,7 @@ from appgenesis.services.whatsapp_settings import (
     whatsapp_credentials_for_entity,
     public_whatsapp_settings,
 )
+from appgenesis.services.agenda_message_mapping import configured_summary
 from appgenesis.services.agenda_weekly_summary import (
     build_department_weekly_message,
     next_calendar_week,
@@ -76,6 +77,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             records = list_process_records(session, entity_id=selected_entity_id, menu_key="agenda", state="ativo")
             if args.send_test or args.scheduled:
                 configuration = whatsapp_credentials_for_entity(session, selected_entity_id)
+            configuration = configured_summary(session, selected_entity_id, configuration)
+            if not configuration:
+                if args.scheduled:
+                    continue
+                print("Verifique as origens da Agenda em Mensagens.")
+                return 2
         department = str(configuration.get("department_name") or "").strip()
         if not department:
             if not args.scheduled:

@@ -6,6 +6,7 @@ from appgenesis.services.agenda_weekly_summary import (
     build_department_weekly_message, select_next_department_meetings,
 )
 from appgenesis.services.process_records_service import list_process_records
+from appgenesis.services.agenda_message_mapping import SOURCES, configured_summary, mapping_enabled, resolve_sources
 from appgenesis.services.message_purposes import text_binding, text_purposes
 
 ################################################################################
@@ -31,6 +32,9 @@ def message_fields(menu_settings, entity_id, settings, departments, *, session=N
         row["field_key"]: row.get("header_key") for row in definition.get("process_visible_field_rows", [])
         if row.get("field_key")
     })
+    mapped = mapping_enabled(menu_settings, settings)
+    if mapped:
+        source_lists, meeting_types, _ = resolve_sources(menu_settings, settings)
     result = []
     for field in fields:
         raw = field["key"]
@@ -64,6 +68,16 @@ def message_fields(menu_settings, entity_id, settings, departments, *, session=N
             options = departments
         elif kind == "list" and not options:
             options = [dict(value=v, label=v) for v in source.get("manual_list_items") or []]
+        if mapped and raw in SOURCES:
+            kind = "list"
+            options = source_lists[raw]
+            value = value or SOURCES[raw][0]
+        if mapped and key == "meeting_type":
+            options = meeting_types
+        if mapped and (raw in SOURCES or key == "meeting_type") and not any(
+            o["value"] == value for o in options
+        ):
+            value = ""
         if key == "weekday":
             options = [dict(value=i, label=opt["label"]) for i, opt in enumerate(options)]
         group = metadata.get(source.get("field_group")) or {}
@@ -94,6 +108,9 @@ def preview_message(session, entity_id, settings):
     if not department or not any(
         item["value"] == department for item in _active_department_options_v1(session, entity_id)
     ):
+        return ""
+    settings = configured_summary(session, entity_id, settings)
+    if not settings:
         return ""
     now = datetime.now(ZoneInfo(settings["timezone"]))
     meetings = select_next_department_meetings(

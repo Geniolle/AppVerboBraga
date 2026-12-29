@@ -76,22 +76,23 @@ def _meeting_details(record: dict[str, Any], config) -> dict[str, Any] | None:
     values = record.get("values")
     if not isinstance(values, dict):
         return None
+    sources = config.get("agenda_sources", {})
     wanted = _normalized_text(config.get("meeting_type", DEFAULT_MEETING_TYPE))
-    if not wanted or _normalized_text(values.get(AGENDA_MEETING_TYPE_FIELD)) != wanted:
+    if not wanted or _normalized_text(values.get(sources.get(AGENDA_MEETING_TYPE_FIELD, AGENDA_MEETING_TYPE_FIELD))) != wanted:
         return None
     texts = {**SUMMARY_DEFAULTS, **config}
-    meeting_date = _parse_agenda_date(values.get(AGENDA_DATE_FIELD))
-    title = str(values.get(AGENDA_TITLE_FIELD) or "").strip()
-    target_department = str(values.get(AGENDA_TARGET_DEPARTMENT_FIELD) or "").strip()
+    meeting_date = _parse_agenda_date(values.get(sources.get(AGENDA_DATE_FIELD, AGENDA_DATE_FIELD)))
+    title = str(values.get(sources.get(AGENDA_TITLE_FIELD, AGENDA_TITLE_FIELD)) or "").strip()
+    target_department = str(values.get(sources.get(AGENDA_TARGET_DEPARTMENT_FIELD, AGENDA_TARGET_DEPARTMENT_FIELD)) or "").strip()
     if meeting_date is None or not title or not target_department:
         return None
     return {
         "record_id": str(record.get("record_id") or "").strip(),
         "date": meeting_date,
-        "time": _format_agenda_time(values.get(AGENDA_START_TIME_FIELD), texts["missing_time"]),
+        "time": _format_agenda_time(values.get(sources.get(AGENDA_START_TIME_FIELD, AGENDA_START_TIME_FIELD)), texts["missing_time"]),
         "title": title,
-        "location": str(values.get(AGENDA_LOCATION_FIELD) or "").strip() or texts["missing_location"],
-        "details": str(values.get(AGENDA_DETAILS_FIELD) or "").strip(),
+        "location": str(values.get(sources.get(AGENDA_LOCATION_FIELD, AGENDA_LOCATION_FIELD)) or "").strip() or texts["missing_location"],
+        "details": str(values.get(sources.get(AGENDA_DETAILS_FIELD, AGENDA_DETAILS_FIELD)) or "").strip(),
         "department": target_department,
     }
 

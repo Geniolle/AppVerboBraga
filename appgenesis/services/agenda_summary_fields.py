@@ -13,7 +13,9 @@ LABELS = {
 }
 
 
-def add_fields(config):
+def add_fields(config, *, agenda_sources=False):
+    from appgenesis.services.agenda_message_mapping import SOURCES
+
     fields = config["additional_fields"]
     rows = config["process_visible_field_rows"]
     header = "custom_mensagens"
@@ -23,11 +25,17 @@ def add_fields(config):
     ):
         raise ValueError("Confirme os campos locais e o cabeçalho Mensagens.")
     added = 0
-    for name, label in LABELS.items():
-        key = "custom_wa_" + name
+    additions = (
+        [(key, label, "list") for key, (_, _, label) in SOURCES.items()]
+        if agenda_sources else [("custom_wa_" + name, label, "longtext") for name, label in LABELS.items()]
+    )
+    for key, label, field_type in additions:
         if key in keys:
             continue
-        fields.append({"key": key, "field_type": "longtext", "label": label})
+        item = {"key": key, "field_type": field_type, "label": label}
+        if agenda_sources:
+            item.update(is_required=True, header_key=header)
+        fields.append(item)
         rows.append({"field_key": key, "header_key": header})
         for prop in ("visible_fields", "process_visible_fields"):
             if prop in config and key not in config[prop]:
