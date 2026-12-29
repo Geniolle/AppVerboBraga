@@ -1,0 +1,38 @@
+name: Mobile lock update (manual)
+
+# Opção CI: corre expo install no GitHub Actions e devolve package.json e package-lock.json como artefacto.
+# Serve para comparar com a versão gerada no servidor. Só manual.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: appgenesis-mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar dependências
+        run: npm ci --ignore-scripts
+
+      - name: Instalar expo-notifications compatível com o SDK
+        run: npx --yes expo install expo-notifications
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-lock-update
+          path: |
+            appgenesis-mobile/package.json
+            appgenesis-mobile/package-lock.json
+          retention-days: 7
