@@ -158,8 +158,9 @@ async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: { Accept: 'application/json', ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
     });
     body = await response.json().catch(() => null);
-  } catch {
-    throw new ApiError('SEM_LIGACAO', 'Sem ligação ao Gênesis. Verifique a internet e tente de novo.');
+  } catch (error) {
+    const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    throw new ApiError('SEM_LIGACAO', `Sem ligação ao Gênesis. Verifique a internet e tente de novo. [${init.method ?? 'GET'} ${path}] ${reason}`);
   } finally {
     clearTimeout(timer);
   }
@@ -377,9 +378,11 @@ export const deleteRecord = (menu: string, id: string) => write(`${recordsPath(m
 // Foto de perfil: a mesma do site. O servidor devolve o caminho /static/profile_photos/...
 export const photoUri = (path?: string) => (path ? `${SITE_URL}${path}` : '');
 
-export function uploadPhoto(uri: string, mimeType: string) {
+export async function uploadPhoto(uri: string, mimeType: string) {
+  // Blob real em vez de { uri, name, type }: o FormData do Expo rejeita o objeto ("Unsupported FormDataPart").
+  const file = await fetch(uri).then((response) => response.blob());
   const form = new FormData();
-  form.append('foto', { uri, name: 'foto', type: mimeType } as unknown as Blob);
+  form.append('foto', file, `foto.${mimeType.split('/')[1] ?? 'jpg'}`);
   return authorized<{ photo_url: string }>('/me/photo', { method: 'POST', body: form });
 }
 
