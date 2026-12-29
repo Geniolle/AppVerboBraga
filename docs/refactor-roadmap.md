@@ -1630,3 +1630,26 @@ Só configuração em produção, sem código nem deploy.
 - **Testes:** `tests/test_livraria_campanhas_v1.py`. Percurso num browser com Postgres 16: criar a campanha, vender, acabar a meio da venda, só com check-in e comprovativo; ecrãs em 1366, 1180, 820 e 390 px.
 - **Produção (29/12):** PR 1179, `bfc32eac`, com `mobilepush01` (PR 1172) e `livraria08`; backup antes: `appgenesis-prod-pre-bfc32eac-20261229-130934.sql.gz`. Livros, compras, movimentos e vendas com a mesma contagem (260, 11, 160 e 7). Nenhuma campanha criada; a regra da 1001 continua em 1 ponto por euro, 0 por livro e 100 pontos por voucher.
 - **Spec:** `docs/specs/livraria-campanhas-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
+
+## 2026-12-29 — Livraria: a loja passa da entidade 1001 para a 1000
+
+- **Pedido:** a Verbo Shop aparece só na entidade 1000. As pessoas da 1001 continuam a comprar com check-in, pontos e crédito.
+- **Mudança:** cada comprador passa a ser a entidade e a pessoa; em Caixa > Definições há nome, logótipo e «Entidades que compram nesta loja». Script `scripts/modules/move_bookstore_entity.py`.
+- **Migration `livraria09`:** tabela `bookstore_buyer_entities`, `store_name` e `logo_path` em `bookstore_settings`, e a entidade da pessoa em vendas, check-ins, pontos e vouchers. Testada em Postgres 16 (subir, descer, subir).
+- **Testes:** `tests/test_livraria_entidades_v1.py`, com duas pessoas de entidades diferentes com o mesmo número. Percurso num browser com Postgres 16, em 1366, 820 e 390 px. O logótipo impresso no comprovativo não foi visto em papel.
+- **Produção (29/12):** PR 1188, `5312777a`. Backup do deploy: `appgenesis-prod-pre-5312777a-20261229-153348.sql.gz`. A migration não obteve o bloqueio de `entity_members` com o web ligado (ligações do web em «idle in transaction»); repetiu-se com o web parado 18 segundos.
+- **Dados em produção:** backup `appgenesis-prod-pre-mudanca-livraria-20261229-153545.sql.gz`; o script correu primeiro em simulação.
+
+  | | 1001 antes | 1000 depois |
+  |---|---|---|
+  | Livros, listas, formas de pagamento | 260, 55, 4 | 260, 55, 4 |
+  | Compras e linhas | 11 e 148 | 11 e 148 |
+  | Movimentos de stock | 161 | 148 (só compras) |
+  | Livros em stock | 286 | 295 |
+  | Vendas, linhas, pagamentos (de teste, apagadas) | 8, 11, 12 | 0 |
+  | Caixas, movimentos, check-ins, pontos (de teste, apagados) | 3, 1, 3, 1 | 0 |
+
+  O módulo ficou ativo na 1000 e inativo na 1001. A 1001 não tem linhas da Livraria.
+- **Validação:** na 1000, com a conta IT Deixa Estar Service, os cinco menus abrem e a caixa está por abrir. Na 1001, as contas verificadas no servidor recebem 403 nos cinco ecrãs, e a app mostra os pontos da loja da 1000.
+- **Riscos:** voltar atrás é repor o backup da mudança. Os nomes dos menus da Livraria continuam na lista de configuração de Definições da 1001, como os de qualquer módulo inativo.
+- **Spec:** `docs/specs/livraria-entidades-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
