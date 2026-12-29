@@ -23,9 +23,11 @@ def apply_scale_swap_v1(
 ) -> dict[str, str]:
     """{profile_success|profile_error: mensagem}. Grava só quando corre bem."""
     who = {"entity_id": entity_id, "menu_config": menu_config}
-    if action not in {"answer", "request", "cancel", "accept", "seen"} or not can_answer_v1(
+    # Aceitar não depende de Editar: accept_swap valida departamento, função e disponibilidade.
+    needs_edit = action != "accept"
+    if action not in {"answer", "request", "cancel", "accept", "seen"} or (needs_edit and not can_answer_v1(
         session, user_id=user_id, menu_key=menu_key, **who
-    ):
+    )):
         return {"profile_error": "Sem permissão para esta ação neste processo."}
     try:
         if action == "answer":
