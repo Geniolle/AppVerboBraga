@@ -378,9 +378,11 @@ export const deleteRecord = (menu: string, id: string) => write(`${recordsPath(m
 // Foto de perfil: a mesma do site. O servidor devolve o caminho /static/profile_photos/...
 export const photoUri = (path?: string) => (path ? `${SITE_URL}${path}` : '');
 
-export function uploadPhoto(uri: string, mimeType: string) {
+export async function uploadPhoto(uri: string, mimeType: string) {
+  // Blob real em vez de { uri, name, type }: o FormData do Expo rejeita o objeto ("Unsupported FormDataPart").
+  const file = await fetch(uri).then((response) => response.blob());
   const form = new FormData();
-  form.append('foto', { uri, name: 'foto', type: mimeType } as unknown as Blob);
+  form.append('foto', file, `foto.${mimeType.split('/')[1] ?? 'jpg'}`);
   return authorized<{ photo_url: string }>('/me/photo', { method: 'POST', body: form });
 }
 
