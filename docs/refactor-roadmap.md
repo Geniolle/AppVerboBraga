@@ -1662,3 +1662,12 @@ Só configuração em produção, sem código nem deploy.
 - **Validação:** por fazer em produção: ligar na 1001, abrir os cinco menus e confirmar o catálogo vazio.
 - **Riscos:** ao ligar na 1001, as pessoas dela deixam de comprar na loja da 1000. Voltar a ligá-las faz-se em Caixa → Definições, na 1000, com a loja da 1001 desligada.
 - **Spec:** `docs/specs/livraria-entidades-v1.md`. **Adam:** sem capacidades novas.
+
+### 2026-12-29: Livraria da entidade 1000, categorias, função de vendas e teste
+
+- **Etapa:** o nome de uma categoria fica só com a primeira letra maiúscula, ao criar, editar ou importar (`save_item`). Sem migration.
+- **Produção, #1204:** `7d9dbe95`; backup antes: `appgenesis-prod-pre-merge-1204-20261229-204541.sql.gz`. A Livraria continua ativa só na 1000.
+- **Produção, acesso:** perfil «Livraria: vendas» (Ponto de venda, Exibir e Criar) e função «Vendedor da Livraria», criados pelo ecrã na 1000, só para a Owner e sem pessoas. Backup antes: `appgenesis-prod-pre-funcao-venda-1000-20261229-205134.sql.gz`.
+- **Produção, teste de venda:** abrir caixa, duas vendas, anular e fechar, pelo ecrã. Depois apagaram-se só esses registos, com autorização: vendas 2 para 0, linhas 2 para 0, pagamentos 3 para 0, caixas 1 para 0, movimentos de caixa 2 para 0 e movimentos de stock 152 para 148. Livros (260), compras (11) e exemplares (295) iguais. Backup antes: `appgenesis-prod-pre-apagar-teste-1000-20261229-205850.sql.gz`.
+- **Por fazer em produção:** voltar a guardar as categorias «BÍBLIA» e «LIVRO» da 1000, para a regra as acertar.
+- **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** sem capacidades novas.

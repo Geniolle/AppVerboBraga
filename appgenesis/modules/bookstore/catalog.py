@@ -234,6 +234,8 @@ def save_item(
     clean = clean_text(name, 160, "Nome")
     if not clean:
         raise CatalogError("Indique o nome.")
+    if kind == "category":
+        clean = clean.capitalize()  # «BÍBLIA» e «bíblia» ficam «Bíblia», venham do ecra ou da folha.
     site = normalize_website(website) if kind == "supplier" else None
     lock_entity(session, entity_id)
     row = get_item(session, entity_id, kind, item_id) if item_id is not None else None

@@ -161,7 +161,7 @@ def test_simular_nao_grava_e_importar_grava_o_que_o_relatorio_mostrou(admin, fac
         purchase = session.scalars(select(BookstorePurchase)).one()
         assert (purchase.supplier_name, purchase.purchased_on) == ("Editora X", date(2025, 9, 20))
         assert {(row.kind, row.name) for row in session.scalars(select(BookstoreList))} == {
-            ("category", "LIVRO"), ("author", "Autor A"), ("author", "Autor B"), ("publisher", "Editora X"),
+            ("category", "Livro"), ("author", "Autor A"), ("author", "Autor B"), ("publisher", "Editora X"),
             ("publisher", "Editora Y"),
         }
         assert stock_differences(session, IGREJA) == []

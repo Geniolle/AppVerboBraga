@@ -283,7 +283,7 @@ def test_listas_criar_editar_inativar_eliminar(admin, factory, tab, kind):
     _refused(_post(admin, tab, nome="VIDA CRISTÃ"), "já existe")
     with factory() as session:
         row = session.scalars(select(BookstoreList)).one()
-        assert (row.kind, row.name) == (kind, "Vida Cristã")
+        assert (row.kind, row.name) == (kind, "Vida cristã" if kind == "category" else "Vida Cristã")
         session.add(BookstoreProduct(entity_id=IGREJA, number=1, title="A", price=1, **{f"{kind}_id": row.id}))
         session.commit()
     key = str(row.id)
@@ -294,6 +294,17 @@ def test_listas_criar_editar_inativar_eliminar(admin, factory, tab, kind):
         session.delete(session.scalars(select(BookstoreProduct)).one())
         session.commit()
     _saved(_post(admin, tab, key, operacao="eliminar"))
+
+
+def test_categoria_so_com_a_primeira_letra_maiuscula(admin, factory):
+    def name():
+        with factory() as session:
+            return session.scalars(select(BookstoreList)).one()
+
+    for typed in ("BÍBLIA", "bíblia", "ÓCULOS E bÍBLIAS"):
+        key = str(name().id) if typed != "BÍBLIA" else ""
+        _saved(_post(admin, "categorias", key, nome=typed, estado="ativo"))
+        assert name().name == ("Óculos e bíblias" if "ÓCULOS" in typed else "Bíblia")
 
 
 # ###################################################################################
