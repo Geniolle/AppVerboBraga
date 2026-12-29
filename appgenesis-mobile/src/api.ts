@@ -2,7 +2,7 @@
 import { readRefreshToken, writeRefreshToken } from '@/vault';
 
 export type Entity = { id: number; name: string; logo_url: string };
-export type Profile = { user: { id: number; name: string; email: string }; entity: Entity };
+export type Profile = { user: { id: number; name: string; email: string; photo_url?: string }; entity: Entity };
 export type EntityChoice = { entity_id: number; entity_user_id: number; entity_name: string };
 export type Menu = {
   key: string;
@@ -155,7 +155,7 @@ async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init,
       credentials: 'omit',
       signal: controller.signal,
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...init.headers },
+      headers: { Accept: 'application/json', ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
     });
     body = await response.json().catch(() => null);
   } catch {
@@ -373,3 +373,14 @@ export const checkIn = (token: string) =>
   authorized<{ message: string }>('/bookstore/checkin', { method: 'POST', body: JSON.stringify({ token }) });
 
 export const deleteRecord = (menu: string, id: string) => write(`${recordsPath(menu, id)}/delete`);
+
+// Foto de perfil: a mesma do site. O servidor devolve o caminho /static/profile_photos/...
+export const photoUri = (path?: string) => (path ? `${SITE_URL}${path}` : '');
+
+export function uploadPhoto(uri: string, mimeType: string) {
+  const form = new FormData();
+  form.append('foto', { uri, name: 'foto', type: mimeType } as unknown as Blob);
+  return authorized<{ photo_url: string }>('/me/photo', { method: 'POST', body: form });
+}
+
+export const removePhoto = () => authorized<{ photo_url: string }>('/me/photo', { method: 'DELETE' });
