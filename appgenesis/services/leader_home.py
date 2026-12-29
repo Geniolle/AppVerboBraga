@@ -286,7 +286,7 @@ def _unconfirmed(
              if row["menu_key"] in visible and record.get("record_id") == row["record_id"]), None,
         )
         return {
-            "name": row["name"], "date": dia_e_data(row["date"]), "menu_key": row["menu_key"],
+            "name": row["name"], "date": f"{row['date']:%d/%m}", "menu_key": row["menu_key"],
             "record_id": row["record_id"], "can_open": opened is not None,
             "section_key": (opened or {}).get("section_key") or "",
             "icon_key": (menus[row["menu_key"]].get("menu_config") or {}).get("sidebar_icon") or "",
@@ -321,7 +321,8 @@ def _unconfirmed(
             # Cor da etiqueta: amarelo enquanto um colega pode aceitar, vermelho quando já é o líder a decidir.
             tone = "vermelho" if row["urgent"] else "amarelo"
             # Quem está ausente também pede troca: aparece em Solicitações pendentes; em Para resolver não se repete.
-            swaps.append({**_record(row), "role": row["role"], "department": row["department"] if many else "", "tone": tone})
+            swaps.append({**_record(row), "date": dia_e_data(row["date"]), "role": row["role"],
+                          "department": row["department"] if many else "", "tone": tone})
             if row["urgent"] and row["record_id"] not in absent:
                 refused.append({**_record(row), "answer": "", "role": row["role"], "label": row["title"], "tone": tone})
     # Ícone: o processo de origem da vista (Escala de trabalho).
