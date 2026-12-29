@@ -243,7 +243,7 @@ def swap_pending_blocks_v1(
                 when = date.fromisoformat(values[config["date"]][:10])
                 # A última célula não se mostra no sino.
                 rows.append({"record_id": record_id, "section_key": "",
-                             "cells": [_text(values[config["person"]]), f"{when:%d/%m}", role, "-"]})
+                             "cells": [_text(values[config["person"]]), dia_e_data(when), role, "-"]})
         if rows:
             title = swap.get("title") or DEFAULT_TITLE
             blocks.append({**base, "label": title, "title": title, "swap": True, "rows": rows})
@@ -334,3 +334,11 @@ __all__ = [
     "accept_swap", "can_answer_v1", "dismiss_accepted", "list_department_swaps", "request_swap",
     "swap_pending_blocks_v1",
 ]
+
+
+# Dia da semana antes da data (Seg 17/02): ajuda a ver se e fim de semana ou meio da semana.
+DIAS_DA_SEMANA = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+
+
+def dia_e_data(day: date) -> str:
+    return f"{DIAS_DA_SEMANA[day.weekday()]} {day:%d/%m}"

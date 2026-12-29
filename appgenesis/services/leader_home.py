@@ -31,7 +31,7 @@ from appgenesis.services.pending_records import (
 )
 from appgenesis.services.process_records_service import list_process_records
 from appgenesis.services.scale_absences import list_leader_absences
-from appgenesis.services.scale_swaps import list_department_swaps
+from appgenesis.services.scale_swaps import dia_e_data, list_department_swaps
 
 ABSENCE_MENU_KEY = "ausencias"
 # Ícone do card "A minha equipa": o do processo Meus dados (chave do menu, como no menu lateral).
@@ -321,7 +321,8 @@ def _unconfirmed(
             # Cor da etiqueta: amarelo enquanto um colega pode aceitar, vermelho quando já é o líder a decidir.
             tone = "vermelho" if row["urgent"] else "amarelo"
             # Quem está ausente também pede troca: aparece em Solicitações pendentes; em Para resolver não se repete.
-            swaps.append({**_record(row), "role": row["role"], "department": row["department"] if many else "", "tone": tone})
+            swaps.append({**_record(row), "date": dia_e_data(row["date"]), "role": row["role"],
+                          "department": row["department"] if many else "", "tone": tone})
             if row["urgent"] and row["record_id"] not in absent:
                 refused.append({**_record(row), "answer": "", "role": row["role"], "label": row["title"], "tone": tone})
     # Ícone: o processo de origem da vista (Escala de trabalho).
