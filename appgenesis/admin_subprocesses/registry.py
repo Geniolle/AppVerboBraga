@@ -135,6 +135,7 @@ ENTIDADE_CONFIG = AdminSubprocessConfig(
     singular_label="Entidade",
     plural_label="Entidades",
     edit_param="entity_edit_id",
+    row_click_edit=True,
     default_target="recent-entities-card",
     edit_target="edit-entity-card",
     create_title="Criar entidade",

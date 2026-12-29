@@ -1374,7 +1374,7 @@
         {% endif %}
 
         {% if entity_edit_data is defined and entity_edit_data.id %}
-        <section id="edit-entity-card" class="card entity-panel-card" data-menu-scope="administrativo" data-readonly-mode="{% if entity_readonly_mode %}1{% else %}0{% endif %}" {% if initial_menu != 'administrativo' or initial_menu_target != '#edit-entity-card' %}style="display: none;"{% endif %}>
+        <section id="edit-entity-card" class="card entity-panel-card" data-admin-subprocess="entidade" data-admin-inline-edit-form="1" data-menu-scope="administrativo" data-readonly-mode="{% if entity_readonly_mode %}1{% else %}0{% endif %}" {% if initial_menu != 'administrativo' or initial_menu_target != '#edit-entity-card' %}style="display: none;"{% endif %}>
           <h2>{% if entity_readonly_mode %}Exibir entidade{% else %}Editar entidade{% endif %}</h2>
           <p>Atualize os dados principais da entidade selecionada.</p>
 
