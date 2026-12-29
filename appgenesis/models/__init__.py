@@ -48,6 +48,7 @@ from appgenesis.models.enums import (
     UserAccountStatus,
 )
 from appgenesis.models.member import Member, MemberEntity
+from appgenesis.models.mobile_push import MobilePushDevice, MobilePushSend
 from appgenesis.models.mobile_session import MobileSession
 from appgenesis.models.modules import (
     AppModule,
@@ -121,6 +122,8 @@ __all__ = [
     "Member",
     "MemberEntity",
     "MobileSession",
+    "MobilePushDevice",
+    "MobilePushSend",
     "AppModule",
     "EntityModuleEntitlement",
     "SidebarMenuItem",
