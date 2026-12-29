@@ -12,13 +12,14 @@ não respondeu. docs/specs/minhas-escalas-v1.md
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any
 
 from sqlalchemy import func, select
 
 from appgenesis.models import SidebarMenuSetting
 from appgenesis.services import access_filter
-from appgenesis.services.own_records_view import own_records_config
+from appgenesis.services.own_records_view import dia_e_data, own_records_config
 from appgenesis.services.profile import _normalize_process_rule_lookup_text
 
 PENDING_RULE_KEY = "pending_rule"
@@ -90,6 +91,13 @@ def _is_recipient(
     return levels is None or levels.get(done_field, False)
 
 
+def _weekday_cell(value: Any) -> str:
+    try:
+        return dia_e_data(date.fromisoformat(str(value or "").strip()[:10]))
+    except ValueError:
+        return _display(value, "date", short=True)
+
+
 def _display(value: Any, field_type: str, *, short: bool = False) -> str:
     text = str(value or "").strip()
     if field_type == "flag":
@@ -110,11 +118,17 @@ def _list_fields(item: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[
     return fields, [key for key in dict.fromkeys(keys) if key in fields]
 
 
-def record_summary_v1(item: dict[str, Any], record: dict[str, Any], *, skip: Any = (), limit: int | None = 3) -> str:
-    """O que distingue o registo, numa linha: as primeiras colunas da lista que estão preenchidas."""
+def record_summary_v1(
+    item: dict[str, Any], record: dict[str, Any], *, skip: Any = (), limit: int | None = 3, weekday_key: str = "",
+) -> str:
+    """O que distingue o registo, numa linha: as primeiras colunas da lista que estão preenchidas.
+
+    weekday_key: campo de data que aparece com o dia da semana antes (Qua 17/02).
+    """
     fields, keys = _list_fields(item)
     values = record.get("values") or {}
     cells = [
+        _weekday_cell(values.get(key)) if weekday_key and key == weekday_key else
         _display(values.get(key), str(fields[key].get("field_type") or ""), short=True) for key in keys if key not in skip
     ]
     return " · ".join([cell for cell in cells if cell != "-"][:limit])
@@ -293,7 +307,7 @@ def own_swap_waiting_blocks_v1(
         rows = []
         for row in history_map.get(menu_key) or []:
             if row.get("swap") == "requested":
-                about = record_summary_v1(item, row, skip={own["answer"]}, limit=None)
+                about = record_summary_v1(item, row, skip={own["answer"]}, limit=None, weekday_key=own["date"])
                 rows.append({"record_id": row.get("record_id"), "section_key": row.get("section_key") or "",
                              "about": about, "cells": [about, "-"]})
         if rows:

@@ -29,6 +29,7 @@ from appgenesis.services.auto_scale.engine import Person, ScaleInput, Service, d
 from appgenesis.services.auto_scale.loader import AUTO_SCALE_KEY, ScaleConfigError, load_menu_config, load_scale_input
 from appgenesis.services.expiry_records import is_expired_v1
 from appgenesis.services.own_records_view import (
+    dia_e_data,
     SWAP_ACCEPTED_KEY,
     SWAP_REQUEST_KEY,
     _is_mine,
@@ -334,11 +335,3 @@ __all__ = [
     "accept_swap", "can_answer_v1", "dismiss_accepted", "list_department_swaps", "request_swap",
     "swap_pending_blocks_v1",
 ]
-
-
-# Dia da semana antes da data (Seg 17/02): ajuda a ver se e fim de semana ou meio da semana.
-DIAS_DA_SEMANA = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
-
-
-def dia_e_data(day: date) -> str:
-    return f"{DIAS_DA_SEMANA[day.weekday()]} {day:%d/%m}"
