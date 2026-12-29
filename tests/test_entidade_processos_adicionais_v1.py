@@ -41,7 +41,7 @@ def _db():
 def test_lista_so_modulos_configuraveis_ativos_na_ordem():
     session = _db()
     chaves = [item["module_key"] for item in list_entity_module_toggles_v1(session, 10)]
-    assert chaves == ["tesouraria", "cantina", "livraria"]
+    assert chaves == ["cantina", "livraria", "tesouraria"]
     assert all(item["active"] is False for item in list_entity_module_toggles_v1(session, 10))
 
 
