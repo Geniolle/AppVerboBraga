@@ -167,15 +167,14 @@ def test_sem_configuracao_nao_ha_troca(db):
 
 
 @pytest.mark.parametrize("change", [{"editar": False}, {"levels": {"resp": False}}])
-def test_sem_permissao_nao_se_pede_nem_se_aceita(db, access, change):
+def test_sem_editar_nao_se_cancela_mas_quem_tem_a_funcao_aceita(db, access, change):
+    """Aceitar é regra global (departamento + função), não depende de Editar. Cancelar e pedir continuam a exigir."""
     record_id = _add(db, ANA, 10)
     _do(db, ANA, "request", record_id)
     access.update(change)
-    before = _values(db, record_id)
-    assert _blocks(db, BRUNO) == []
-    for person, action in ((ANA, "cancel"), (BRUNO, "accept")):
-        assert "profile_error" in _do(db, person, action, record_id)
-    assert _values(db, record_id) == before
+    assert BRUNO in _who_sees(db)
+    assert "profile_error" in _do(db, ANA, "cancel", record_id)
+    assert "profile_success" in _do(db, BRUNO, "accept", record_id)
 
 
 # ###################################################################################
@@ -189,7 +188,8 @@ def test_so_os_colegas_da_mesma_funcao_recebem(db):
     block = _blocks(db, BRUNO)[0]
     when = TODAY + timedelta(10)
     assert (block["title"], block["rows"][0]["cells"][:3]) == ("Troca", ["Ana Exemplo", f"{when:%d/%m}", "Professor"])
-    assert _blocks(db, BRUNO, visible=()) == []
+    # Sem o menu visível (sem função de escala) o pedido chega igual: regra global do departamento.
+    assert _blocks(db, BRUNO, visible=()) == _blocks(db, BRUNO)
 
 
 def test_mesma_funcao_no_mesmo_dia_nao_recebe(db):

@@ -213,18 +213,20 @@ def swap_pending_blocks_v1(
     session: Session, *, entity_id: Optional[int], user_id: Optional[int], sidebar_menu_settings: Any,
     visible_menu_keys: Any,
 ) -> list[dict[str, Any]]:
-    """Trocas minhas que alguém aceitou e pedidos de colegas que posso aceitar, no formato das pendências."""
-    blocks, visible = [], set(visible_menu_keys or ())
+    """Trocas minhas que alguém aceitou e pedidos de colegas que posso aceitar, no formato das pendências.
+
+    Regra global, sem função de Editar: quem está no mesmo departamento e tem a função do lugar recebe o pedido.
+    accept_swap volta a validar isto (departamento, função e disponibilidade) antes de gravar.
+    """
+    blocks = []
     for item in sidebar_menu_settings or []:
         menu_key, menu_config = str(item.get("key") or "").strip().lower(), item.get("menu_config")
         swap = swap_config(menu_config)
-        if not swap or menu_key not in visible or entity_id is None or user_id is None:
+        if not swap or entity_id is None or user_id is None:
             continue
         config = own_records_config(menu_config)
         requests, accepted = _open_requests(session, entity_id, config), _accepted_rows(session, entity_id, user_id, config)
-        if not (requests or accepted) or not can_answer_v1(
-            session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, menu_config=menu_config
-        ):
+        if not (requests or accepted):
             continue
         base = {
             "menu_key": menu_key, "own": False, "columns": [], "href": "/users/new?menu=home#home-summary-card",
