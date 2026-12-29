@@ -4,6 +4,8 @@
 
   const page = window.parent.document; // a propria pagina, quando se abre pelo endereco
   const button = document.querySelector("[data-pos-fullscreen]");
+  // Todas as saidas: a do cabecalho e as dos ecras da caixa, que pos_v1.js desenha.
+  const EXIT = 'a[href="/users/new"]';
 
   function show() {
     const full = Boolean(page.fullscreenElement);
@@ -33,15 +35,15 @@
         restore = restore || Boolean(page.fullscreenElement);
       } else if (restore) {
         restore = false;
-        if (!page.fullscreenElement && !event.target.closest("[data-pos-fullscreen], [data-pos-exit]")) {
+        if (!page.fullscreenElement && !event.target.closest(`[data-pos-fullscreen], ${EXIT}`)) {
           page.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
         }
       }
     }, true);
   }
 
-  document.querySelector("[data-pos-exit]").addEventListener("click", (event) => {
-    if (window.frameElement) {
+  document.addEventListener("click", (event) => {
+    if (window.frameElement && event.target.closest(EXIT)) {
       event.preventDefault();
       window.frameElement.dispatchEvent(new window.parent.CustomEvent("pos-close"));
     }

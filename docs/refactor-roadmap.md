@@ -1589,7 +1589,7 @@ Só configuração em produção, sem código nem deploy.
 - **Âmbito:** o menu lateral e o botão «Abrir ponto de venda» abrem-no em ecrã inteiro; «Sair» repõe o ecrã e volta à página onde se estava. Botão no cabeçalho para entrar e sair do ecrã inteiro.
 - **Sem migration.** No iPhone, sem ecrã inteiro no browser, abre como antes.
 - **Riscos:** F5 e o Retroceder do browser saem do ponto de venda para a página anterior; a venda a meio fica guardada no aparelho.
-- **Validação:** suíte completa e browser (1366 e 390 px), com venda, comprovativo, Esc e sessão terminada. Produção: por fazer.
+- **Validação:** suíte completa e browser (1366 e 390 px), com venda, comprovativo, Esc e sessão terminada. Produção (28/12, backup antes): abre por cima da página e pede o ecrã inteiro; o browser usado no teste não o concede, falta ver num Chrome normal. Aí viu-se que as saídas dos ecrãs da caixa iam para o Home: corrigido para voltarem à página onde se estava.
 - **Spec:** `docs/specs/livraria-pos-v1.md`, secção 5. **Adam:** sem capacidades novas.
 
 ## 2026-12-28 — Acesso por função: default deny (PR 1157) e correções de dados em produção
