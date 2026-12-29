@@ -57,6 +57,7 @@ A folha não é copiada: repete o título e o autor em seis separadores e limita
 | `bookstore_sale_payments` | um ou mais pagamentos por venda, com entregue e troco | DB_VENDAS |
 | `bookstore_cash_sessions` e `bookstore_cash_movements` | abertura, contagem, fecho, diferença; reforços e entregas à Tesouraria, com o valor confirmado por quem recebeu | INTEGRAÇÃO VENDAS |
 | `bookstore_settings` | limite de desconto, venda sem stock, textos do comprovativo, regras dos pontos | (não existia) |
+| `bookstore_campaigns` | campanhas por entidade: tipo, valor, categoria e dias (`docs/specs/livraria-campanhas-v1.md`) | (não existia) |
 | `bookstore_checkins`, `bookstore_points` e `bookstore_vouchers` | check-in por QR, pontos e vouchers: `docs/specs/livraria-pontos-v1.md` | (não existia) |
 
 Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
@@ -105,7 +106,7 @@ Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
 - **Leitor:** uma sequência rápida de teclas com Enter é uma leitura. Junta o livro com o cursor em qualquer sítio e nunca escreve no valor recebido nem na contagem. O ISBN de 10 algarismos também é aceite.
 - **Teclado no ecrã** próprio: com um leitor USB ligado, o Windows pensa que há teclado e não mostra o dele.
 - O menu **Caixa** mostra cada caixa com as contas, a contagem, os movimentos e as vendas.
-- **Desconto:** em percentagem, por livro ou em toda a venda, com 5 %, 10 % ou outro valor. Cada livro tem uma só percentagem: a dele, se existir, ou a da venda. Nunca se somam, para 10 % mais 10 % não passarem do limite. O arredondamento é por linha, com meio cêntimo para cima, e a mesma conta corre no ecrã e no servidor. O limite aplica-se à percentagem, não ao valor arredondado, e muda-se no menu Caixa, em **Definições** (Editar). Um total de zero é recusado: um livro oferecido regista-se como oferta.
+- **Desconto:** em percentagem, por livro ou em toda a venda, com 5 %, 10 % ou outro valor. Cada livro tem uma só percentagem: a dele, se existir, ou a da venda. Num livro em campanha vale o desconto maior. Nunca se somam, para 10 % mais 10 % não passarem do limite. O arredondamento é por linha, com meio cêntimo para cima, e a mesma conta corre no ecrã e no servidor. O limite aplica-se à percentagem, não ao valor arredondado, e muda-se no menu Caixa, em **Definições** (Editar). Um total de zero é recusado: um livro oferecido regista-se como oferta.
 - **Dois pagamentos:** até duas formas diferentes por venda. O primeiro é o valor certo; só o último, se for em dinheiro, dá troco. A soma tem de ser igual ao total calculado no servidor.
 - **Espera:** a venda fica só nesse equipamento, com um nome opcional, e não reserva os livros. É do equipamento e não da pessoa: quem fecha a caixa vê o aviso das vendas em espera de todos. Retomar uma com outra venda no ecrã troca as duas.
 - **Anulação:** Eliminar no Ponto de venda, com motivo, a venda inteira, de qualquer dia e com a caixa aberta. Os livros voltam ao stock ao custo da venda. O dinheiro sai da caixa aberta e é recusado se não houver que chegue. O que foi pago por cartão ou MB WAY devolve-se primeiro no terminal ou na aplicação, e a pessoa confirma que o fez.

@@ -23,7 +23,7 @@ from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import BookstoreCashSession, Entity
 from appgenesis.models.bookstore import BOOK_LIST_KINDS
 from appgenesis.modules.bookstore import cash as cash_service
-from appgenesis.modules.bookstore import catalog, credit, points, sales, settings
+from appgenesis.modules.bookstore import campaigns, catalog, credit, points, sales, settings
 from appgenesis.modules.bookstore.catalog import CatalogError
 from appgenesis.modules.bookstore.customers import CustomerInput, member_names
 from appgenesis.modules.bookstore.payment_methods import ensure_methods, list_methods
@@ -59,6 +59,8 @@ class SaleLineBody(BaseModel):
     quantity: Annotated[int, Field(strict=True, ge=1, le=9999)]
     price: Cents
     percent: Percent = 0
+    # A percentagem da campanha que o ecra mostrava.
+    campaign: Percent = 0
 
 
 class PaymentBody(BaseModel):
@@ -180,6 +182,7 @@ def _sale_state(detail: SaleDetail) -> dict[str, Any]:
         "due": _cents(detail.due),
         "discount": _cents(sale.discount_total),
         "voucher": _cents(detail.voucher),
+        "campaigns": detail.campaigns,
         "points": sale.points,
         "books": sum(line.quantity for line in detail.lines),
         "lines": [
@@ -216,6 +219,7 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
     entity_id = access.entity_id
     sold = sales.sold_quantities(session, entity_id)
     methods = [row for row in list_methods(session, entity_id) if row.is_active]
+    running = campaigns.current_campaigns(session, entity_id)
     header, footer = settings.receipt_texts(session, entity_id)
     names = {
         kind: {row.id: row.name for row in catalog.list_items(session, entity_id, kind)} for kind in BOOK_LIST_KINDS
@@ -232,6 +236,9 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
                 "author": names["author"].get(row.author_id, ""),
                 "publisher": names["publisher"].get(row.publisher_id, ""),
                 "category": names["category"].get(row.category_id, ""),
+                # O desconto da campanha, sem e com check-in, em centesimos de percentagem.
+                "campaign": _cents(campaigns.best_discount(running, row.category_id, False)[0]),
+                "campaign_guest": _cents(campaigns.best_discount(running, row.category_id, True)[0]),
                 "codes": [code for code in (row.isbn, row.barcode) if code],
             }
             for row in catalog.list_products(session, entity_id) if row.is_active and row.price > 0
@@ -240,6 +247,7 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
             {"id": row.id, "name": row.name, "cash": row.gives_change}
             for row in methods if not row.is_credit
         ],
+        "campaigns": [{"name": row.name, "offer": campaigns.describe(session, row)} for row in running],
         # Com pontos, a barra de cima mostra o check-in.
         "points": settings.points_rules(session, entity_id).enabled,
         # A forma de pagamento a credito, se estiver ativa.
@@ -339,7 +347,7 @@ def pos_sale(request: Request, body: SaleBody) -> Response:
     def sell(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
         sale = sales.register_sale(
             session, access.entity_id, str(body.request_id),
-            [SaleLineInput(row.book, row.quantity, _euros(row.price), _euros(row.percent)) for row in body.lines],
+            [SaleLineInput(row.book, row.quantity, _euros(row.price), _euros(row.percent), _euros(row.campaign)) for row in body.lines],
             [_payment(row) for row in body.payments],
             actor, any_discount=ACTION_EDITAR in access.actions,
             customer=body.customer and CustomerInput(body.customer.member, body.customer.name, body.customer.phone),

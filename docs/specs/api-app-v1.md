@@ -43,7 +43,7 @@ Ligação do app Android/iPhone ao Gênesis: login, aparelhos, menus e registos 
 | GET | `/devices` | Aparelhos ligados a esta conta, em todas as entidades |
 | POST | `/devices/{id}/revoke` | Fechar um aparelho da própria conta |
 | GET | `/menus` | Menus do app, ordem, ícone, atalhos e ações do perfil |
-| GET | `/home` | Cartões do Início, já na ordem do Home do site |
+| GET | `/home` | Cartões do Início, já na ordem do Home do site, e `campaigns`, as campanhas da livraria em vigor (`docs/specs/livraria-campanhas-v1.md`) |
 | POST | `/home/actions` | Botão de um cartão: `action`, `menu`, `record_id`, `answer` |
 | POST | `/bookstore/checkin` | Check-in na livraria: `token` do QR do ponto de venda. Recusado: `CHECKIN_RECUSADO` (409). `docs/specs/livraria-pontos-v1.md` |
 | GET | `/menus/{menu}/records` | Abas, campos e registos. `tab`, `state`, `q`, `limit` (máx. 100), `offset` |

@@ -59,7 +59,7 @@ def _hash(token: str) -> str:
 def create_checkin(session: Session, entity_id: int, actor: Actor) -> tuple[BookstoreCheckin, str]:
     """O codigo so existe na resposta: na base de dados fica o hash."""
     if not points_rules(session, entity_id).enabled:
-        raise CatalogError("O check-in está desligado. Liga-se no menu Caixa, em Definições.")
+        raise CatalogError("O check-in está desligado. Liga-se no menu Caixa, em Campanhas.")
     used = select(BookstoreSale.checkin_id).where(
         BookstoreSale.entity_id == entity_id, BookstoreSale.checkin_id.is_not(None))
     # Os que acabaram sem venda nao servem para nada.
@@ -215,8 +215,10 @@ def voucher_shares(totals: Sequence[Decimal], amount: Decimal) -> list[Decimal]:
 # ###################################################################################
 # (3) GANHAR E PERDER PONTOS
 # ###################################################################################
-def points_for(session: Session, entity_id: int, total: Decimal) -> int:
-    return int(total * points_rules(session, entity_id).per_euro)
+def points_for(session: Session, entity_id: int, lines: Sequence[tuple[Decimal, int, int]]) -> int:
+    """lines: o que se pagou, os exemplares e por quanto a campanha multiplica. Arredonda-se so no fim, para baixo."""
+    rules = points_rules(session, entity_id)
+    return int(sum(((total * rules.per_euro + books * rules.per_book) * factor for total, books, factor in lines), ZERO))
 
 
 def _balance(session: Session, entity_id: int, member_id: int) -> int:

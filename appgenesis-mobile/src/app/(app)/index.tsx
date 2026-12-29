@@ -1,13 +1,15 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import * as api from '@/api';
+import { CampaignsNotice } from '@/Campaigns';
 import { splitByDate, toCard, type CardData } from '@/format';
 import { HomeCard } from '@/HomeCard';
 import { useSession, useSignedIn } from '@/session';
 import { recordChanged, useChanges } from '@/useChanges';
 import { useLoad } from '@/useLoad';
+import { readSeenCampaigns, writeSeenCampaigns } from '@/vault';
 import { Card, ErrorNote, menuPath, Notice, Placeholder, RecordRow, Screen, Text } from '@/ui';
 
 const PER_BLOCK = 3;
@@ -33,15 +35,36 @@ export default function Home() {
   const signedIn = useSignedIn();
   const { reloadMenus } = useSession();
   const menus = signedIn?.menus;
+  const person = signedIn ? `${signedIn.profile.entity.id}_${signedIn.profile.user.id}` : '';
   const load = useCallback(async () => {
-    const cards = await api.getHome();
+    const [{ cards, campaigns }, seen] = await Promise.all([api.getHome(), readSeenCampaigns(person)]);
     const covered = new Set(cards.flatMap((card) => card.menus));
     const others = (menus ?? []).filter((menu) => menu.kind === 'registos' && menu.shortcut && !covered.has(menu.key));
     const blocks = await Promise.all(others.map(loadBlock));
-    return { cards, blocks: blocks.filter((block) => block.cards.length || block.error) };
-  }, [menus]);
+    return {
+      cards,
+      blocks: blocks.filter((block) => block.cards.length || block.error),
+      running: campaigns.map((campaign) => campaign.id),
+      news: campaigns.filter((campaign) => !seen.includes(campaign.id)),
+    };
+  }, [menus, person]);
   const { data, error, loading, reload } = useLoad(load);
   const changed = useChanges(reload);
+  const [focused, setFocused] = useState(false);
+  const [closed, setClosed] = useState<number[]>([]);
+  // Quem deixa o app aberto também recebe a campanha de hoje: ao voltar ao app, pede-se o Início outra vez.
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      const change = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void reload();
+      });
+      return () => {
+        setFocused(false);
+        change.remove();
+      };
+    }, [reload]),
+  );
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState({ message: '', error: '' });
   if (!signedIn) return null;
@@ -64,6 +87,12 @@ export default function Home() {
     // Também depois de um erro: outra pessoa pode ter decidido entretanto.
     await reload();
     setBusy(false);
+  };
+  // Só com o Início à frente: nunca por cima do leitor do check-in.
+  const news = focused ? (data?.news ?? []).filter((campaign) => !closed.includes(campaign.id)) : [];
+  const closeNews = () => {
+    setClosed([...closed, ...news.map((campaign) => campaign.id)]);
+    void writeSeenCampaigns(person, data?.running ?? []);
   };
   const firstName = signedIn.profile.user.name.split(' ')[0];
   return (
@@ -100,6 +129,7 @@ export default function Home() {
           onAction={refresh}
         />
       )}
+      {news.length ? <CampaignsNotice campaigns={news} onClose={closeNews} /> : null}
     </Screen>
   );
 }

@@ -9,3 +9,13 @@ export async function readRefreshToken(): Promise<string | null> {
 export async function writeRefreshToken(token: string | null): Promise<void> {
   stored = token;
 }
+
+const seen = new Map<string, number[]>();
+
+export async function readSeenCampaigns(person: string): Promise<number[]> {
+  return seen.get(person) ?? [];
+}
+
+export async function writeSeenCampaigns(person: string, ids: number[]): Promise<void> {
+  seen.set(person, ids);
+}

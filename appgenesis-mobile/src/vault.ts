@@ -17,3 +17,19 @@ export async function writeRefreshToken(token: string | null): Promise<void> {
   if (token === null) await SecureStore.deleteItemAsync(KEY, OPTIONS);
   else await SecureStore.setItemAsync(KEY, token, OPTIONS);
 }
+
+// Campanhas já vistas por esta pessoa neste telemóvel: o aviso aparece uma vez por campanha.
+const seenKey = (person: string) => `campaigns_seen_${person}`;
+
+export async function readSeenCampaigns(person: string): Promise<number[]> {
+  try {
+    const seen: unknown = JSON.parse((await SecureStore.getItemAsync(seenKey(person))) ?? '[]');
+    return Array.isArray(seen) ? seen : [];
+  } catch {
+    // Na dúvida, mostra-se outra vez.
+    return [];
+  }
+}
+
+export const writeSeenCampaigns = (person: string, ids: number[]): Promise<void> =>
+  SecureStore.setItemAsync(seenKey(person), JSON.stringify(ids)).catch(() => undefined);

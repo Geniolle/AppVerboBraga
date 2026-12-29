@@ -75,6 +75,7 @@ class PointsRules:
     voucher_value: Decimal
     voucher_minimum: Decimal
     voucher_days: int
+    per_book: int = 0
 
 
 def points_rules(session: Session, entity_id: int) -> PointsRules:
@@ -85,14 +86,14 @@ def points_rules(session: Session, entity_id: int) -> PointsRules:
 
     return PointsRules(
         value("points_enabled"), value("points_per_euro"), value("voucher_points"), value("voucher_value"),
-        value("voucher_minimum"), value("voucher_days"),
+        value("voucher_minimum"), value("voucher_days"), value("points_per_book"),
     )
 
 
-def _whole(value: str, label: str, highest: int) -> int:
+def _whole(value: str, label: str, highest: int, lowest: int = 1) -> int:
     clean = str(value or "").strip()
-    if not re.fullmatch(r"[0-9]{1,6}", clean) or not 1 <= int(clean) <= highest:
-        raise CatalogError(f"{label}: indique um número inteiro de 1 a {highest}.")
+    if not re.fullmatch(r"[0-9]{1,6}", clean) or not lowest <= int(clean) <= highest:
+        raise CatalogError(f"{label}: indique um número inteiro de {lowest} a {highest}.")
     return int(clean)
 
 
@@ -105,20 +106,22 @@ def _money(value: str, label: str) -> Decimal:
 
 def save_points(
     session: Session, entity_id: int, enabled: bool, per_euro: str, voucher_points: str, voucher_value: str,
-    voucher_minimum: str, voucher_days: str,
+    voucher_minimum: str, voucher_days: str, per_book: str = "0",
 ) -> None:
-    """So vale para as vendas e os vouchers seguintes."""
+    """So vale para as vendas e os vouchers seguintes. Os pontos por euro e por livro somam-se; zero nao conta."""
     rules = PointsRules(
-        enabled, _whole(per_euro, "Pontos por euro", 1000), _whole(voucher_points, "Pontos por voucher", 100000),
+        enabled, _whole(per_euro, "Pontos por euro", 1000, 0), _whole(voucher_points, "Pontos por voucher", 100000),
         _money(voucher_value, "Valor do voucher"), _money(voucher_minimum, "Compra mínima"),
-        _whole(voucher_days, "Validade do voucher", 3650),
+        _whole(voucher_days, "Validade do voucher", 3650), _whole(per_book, "Pontos por livro", 1000, 0),
     )
+    if not rules.per_euro and not rules.per_book:
+        raise CatalogError("Indique pontos por euro, por livro ou pelos dois.")
     if rules.voucher_minimum <= rules.voucher_value:
         raise CatalogError("A compra mínima tem de ser maior do que o valor do voucher.")
     row = _row_to_change(session, entity_id)
     row.points_enabled, row.points_per_euro, row.voucher_points = rules.enabled, rules.per_euro, rules.voucher_points
     row.voucher_value, row.voucher_minimum = rules.voucher_value, rules.voucher_minimum
-    row.voucher_days = rules.voucher_days
+    row.voucher_days, row.points_per_book = rules.voucher_days, rules.per_book
     session.flush()
 
 

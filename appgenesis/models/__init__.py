@@ -5,6 +5,7 @@ from appgenesis.models.base import Base, TimestampMixin
 from appgenesis.models.bookstore import (
     HANDOVER_KINDS,
     sale_document,
+    BookstoreCampaign,
     BookstoreCashMovement,
     BookstoreCashSession,
     BookstoreCheckin,
@@ -76,6 +77,7 @@ __all__ = [
     "AuthAttemptBucket",
     "HANDOVER_KINDS",
     "sale_document",
+    "BookstoreCampaign",
     "BookstoreCashMovement",
     "BookstoreCashSession",
     "BookstoreCheckin",

@@ -20,6 +20,7 @@ from appgenesis.models import (
     BookstoreCashMovement, BookstoreCashSession, BookstorePaymentMethod, BookstoreProduct, BookstoreSale,
     BookstoreSaleLine, BookstoreSalePayment,
 )
+from appgenesis.modules.bookstore.campaigns import best_discount, current_campaigns, points_factor
 from appgenesis.modules.bookstore.cash import MAX_AMOUNT, cash_totals, is_stale, lock_open_cash
 from appgenesis.modules.bookstore.catalog import CatalogError, lock_entity
 from appgenesis.modules.bookstore.customers import CustomerInput, check_customer, customer_fields, customer_names
@@ -38,12 +39,20 @@ ZERO = Decimal("0")
 
 @dataclass(frozen=True)
 class SaleLineInput:
-    """price e o preco que a pessoa via no ecra. percent e o desconto deste livro, de 0 a 100."""
+    """price e o preco que a pessoa via no ecra. percent e o desconto dado por quem vende, de 0 a 100.
+
+    campaign e a percentagem da campanha que o ecra mostrava. As duas nunca se somam: vale a maior.
+    """
 
     product_number: int
     quantity: int
     price: Decimal
     percent: Decimal = ZERO
+    campaign: Decimal = ZERO
+
+    @property
+    def discount(self) -> Decimal:
+        return discount_amount(self.price, self.quantity, max(self.percent, self.campaign))
 
 
 @dataclass(frozen=True)
@@ -89,6 +98,10 @@ class SaleDetail:
     def voucher(self) -> Decimal:
         """A parte do desconto que veio de um voucher."""
         return sum((line.voucher_amount for line in self.lines), ZERO)
+
+    @property
+    def campaigns(self) -> list[str]:
+        return list(dict.fromkeys(line.campaign_name for line in self.lines if line.campaign_name))
 
     @property
     def drawer(self) -> Decimal:
@@ -177,7 +190,7 @@ def _same_request(
     return (
         {numbers[row.product_id]: (row.quantity, row.unit_price, row.discount_amount - row.voucher_amount)
          for row in detail.lines}
-        == {row.product_number: (row.quantity, row.price, discount_amount(row.price, row.quantity, row.percent))
+        == {row.product_number: (row.quantity, row.price, row.discount)
             for row in lines}
         and {row.payment_method_id: (row.amount, row.tendered_amount) for row in detail.original}
         == {row.method_id: (row.amount, row.tendered) for row in payments}
@@ -270,11 +283,17 @@ def register_sale(
             raise CatalogError(f"{product.title}: o desconto vai até {shown} %. Acima disso, só com autorização.")
 
     checkin = None if checkin_id is None else use_checkin(session, entity_id, checkin_id)
+    campaigns = current_campaigns(session, entity_id)
+    offers = [
+        best_discount(campaigns, products[line.product_number].category_id, checkin is not None) for line in lines]
+    # Sem isto, uma campanha que ja acabou passava por um desconto de quem vende.
+    if any(offer != line.campaign for line, (offer, _) in zip(lines, offers)):
+        raise CatalogError("As campanhas mudaram. Confirme o novo total; se o aviso voltar, recarregue a página.")
     if checkin is not None and customer is not None:
         raise CatalogError("Com check-in, o cliente é a pessoa que o fez.")
     if checkin is None and voucher_id is not None:
         raise CatalogError("Um voucher precisa do check-in da pessoa.")
-    discounts = [discount_amount(line.price, line.quantity, line.percent) for line in lines]
+    discounts = [line.discount for line in lines]
     vouchers = [ZERO] * len(lines)
     if checkin is not None:
         customer = CustomerInput(member_id=checkin.member_id)
@@ -301,15 +320,20 @@ def register_sale(
         seller_user_id=actor.user_id, seller_name=actor.name, subtotal=subtotal, discount_total=subtotal - total,
         total=total, customer_member_id=member_id, customer_name=customer_name, customer_phone=customer_phone,
         checkin_id=checkin_id, voucher_id=voucher_id,
-        points=0 if checkin is None else points_for(session, entity_id, total),
+        points=0 if checkin is None else points_for(session, entity_id, [
+            (line.price * line.quantity - discount, line.quantity,
+             points_factor(campaigns, products[line.product_number].category_id))
+            for line, discount in zip(lines, discounts)
+        ]),
     )
     session.add(sale)
     session.flush()
-    for position, (line, discount, share) in enumerate(zip(lines, discounts, vouchers), start=1):
+    for position, (line, discount, share, offer) in enumerate(zip(lines, discounts, vouchers, offers), start=1):
         product = products[line.product_number]
         row = BookstoreSaleLine(
             entity_id=entity_id, sale_id=sale.id, line_number=position, product_id=product.id, title=product.title,
             quantity=line.quantity, unit_price=product.price, discount_amount=discount,
+            campaign_name=offer[1] if offer[0] and offer[0] >= line.percent else None,
             voucher_amount=share, line_total=product.price * line.quantity - discount, unit_cost=product.average_cost,
         )
         session.add(row)

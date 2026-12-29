@@ -272,7 +272,11 @@ class HomeActionInput(BaseModel):
 @router.get("/home")
 def mobile_home_cards(request: Request) -> dict[str, Any]:
     with _authenticated(request) as (session, actor):
-        return {"cards": mobile_home.list_home_cards(session, actor)}
+        # campaigns: o que a app mostra num aviso ao abrir. As mesmas ficam num cartao.
+        return {
+            "cards": mobile_home.list_home_cards(session, actor),
+            "campaigns": mobile_bookstore.campaigns_view(session, actor.entity_id),
+        }
 
 
 @router.post("/home/actions")
