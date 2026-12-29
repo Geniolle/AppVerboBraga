@@ -1478,6 +1478,12 @@ Só configuração em produção, sem código nem deploy.
 - Reproduzido o erro com os parâmetros de navegação em teste isolado. Os parâmetros são excluídos da validação de chaves de configuração e nunca são persistidos ou utilizados como destino. Pedidos só com metadados ou com campos desconhecidos são rejeitados.
 - No Genesys passaram 23 testes focados, pyflakes e a suíte do CI com 2369 aprovados e 12 ignorados. A validação da nova imagem na ficha de produção depende do merge e deploy.
 
+### Agenda — acompanhamento da entrega no WhatsApp
+
+- Ramo fix/agenda-webhook-entrega. O envio individual ou semanal cria uma referência por tentativa na entidade antes da chamada. O webhook assinado confere o remetente e a referência ou o identificador da mensagem. Estados repetidos ou atrasados não apagam entregas. Conserva apenas estado, canal, código de erro e resumos criptográficos do remetente e identificador. Sem nova operação do Adam ou alteração de esquema.
+- No Genesys passaram 43 testes focados e a suíte com 2598 aprovados, 12 ignorados e dois avisos. Pyflakes, compilação e diff verificados. Sem envio real. A validação externa exige configurar o segredo da aplicação e o token de verificação, subscrever a aplicação correta e validar as permissões de envio. O registo anterior de aceitação não permite recuperar o motivo da não entrega.
+- Após deploy, validar a rota pública com subscrição verificada e uma única tentativa autorizada. Uma aceitação pela API não prova entrega. Sem repetição automática.
+
 ### Mensagens — origens dos campos da Agenda
 
 - A opção --agenda-sources em scripts/agenda/configure_summary_fields.py prepara sete seletores locais em Mensagens. A atribuição é explícita por entidade e simula por omissão. O tipo provém da lista da Agenda filtrada pela regra do departamento-alvo. Pré-visualização e rotina semanal partilham a resolução. Configuração inválida bloqueia o envio. As restantes entidades conservam o fluxo anterior. Sem nova operação do Adam.

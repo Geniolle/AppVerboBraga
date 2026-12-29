@@ -10,7 +10,7 @@ from appgenesis.domains.adam.context import load_context
 from appgenesis.services.access_filter import can_act_on_menu_v1
 from appgenesis.services.message_form import preview_message
 from appgenesis.use_cases.message_values import save_form
-from appgenesis.services.whatsapp import send_whatsapp_template_message
+from appgenesis.domains.webhooks.agenda_delivery import send_agenda_message
 from appgenesis.services.whatsapp_settings import (
     public_whatsapp_settings,
     whatsapp_credentials_for_entity,
@@ -74,7 +74,8 @@ def send_messages_test(request: Request):
     if not message:
         return _redirect("no_meetings")
 
-    success, message_id, _ = send_whatsapp_template_message(
+    success, message_id, _ = send_agenda_message(
+        context.entity_id, "test",
         configuration["test_recipient_phone"],
         message,
         access_token=configuration["access_token"],

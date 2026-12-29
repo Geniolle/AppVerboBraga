@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from appgenesis.config.settings import settings
+from appgenesis.domains.webhooks.agenda_delivery import record_agenda_status
 from appgenesis.domains.webhooks.repositories import find_member_by_whatsapp_message_id
 from appgenesis.services.whatsapp import map_whatsapp_delivery_status
 
@@ -62,6 +63,9 @@ def record_whatsapp_delivery_statuses(session: Session, payload: dict[str, Any])
                 if not message_id:
                     continue
 
+                if record_agenda_status(session, value, status_item, message_id):
+                    processed_statuses += 1
+                    continue
                 member = find_member_by_whatsapp_message_id(session, message_id)
                 if member is None:
                     continue
