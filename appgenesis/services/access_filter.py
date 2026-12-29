@@ -597,7 +597,7 @@ def allowed_object_fields_v1(
 
 @memo("object_field_modes_v1")
 def object_field_modes_v1(
-    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str, tab: str | None = None
 ) -> dict[str, frozenset[str]] | None:
     """Campo -> modos dados pelos perfis aplicaveis: "edit" (alterar) ou "view" (so visualizar).
 
@@ -646,27 +646,46 @@ def object_field_modes_v1(
         if not objeto:
             # Perfil sem Objeto: nao restringe campos (comportamento existente e perfis de lider em producao).
             return None
-        for part in objeto.split(","):
-            part = part.strip().lower()
-            if not part:
-                continue
-            view_only = part.endswith(":v")
-            if view_only:
-                part = part[:-2]
-            # Novo formato "processo.campo"; valor antigo (so o campo) vale para o processo do perfil.
-            process_part, dot, field_part = part.partition(".")
-            if dot:
-                if process_part != clean_menu_key:
-                    continue
-                target_field = field_part
-            elif menu_origin == clean_menu_key:
-                target_field = part
-            else:
-                continue
-            mode = "edit" if profile_can_edit and not view_only else "view"
+        for target_field, mode in objeto_field_modes_from_text_v1(
+            objeto, clean_menu_key=clean_menu_key, menu_origin=menu_origin,
+            can_edit=profile_can_edit, tab=tab,
+        ):
             modes.setdefault(target_field, set()).add(mode)
     # Default deny: sem perfil aplicavel nao ha campos. Com Objeto, so os campos marcados ficam visiveis.
     return {field: frozenset(field_modes) for field, field_modes in modes.items()}
+
+
+def objeto_field_modes_from_text_v1(
+    objeto: str, *, clean_menu_key: str, menu_origin: str, can_edit: bool, tab: str | None
+) -> list[tuple[str, str]]:
+    """Tokens do Objeto de um perfil -> [(campo, "edit"|"view")] para o menu e a aba pedidos.
+
+    Token "processo.campo" (ou "campo" antigo), sufixo ":v" = so visualizar,
+    sufixo "@aba" = so nessa aba ("@todos" = todas). Sem "@": todas as abas.
+    Sem tab (leitura sem aba), tokens com "@" nao valem: fail closed.
+    """
+    result: list[tuple[str, str]] = []
+    for part in str(objeto or "").split(","):
+        part = part.strip().lower()
+        if not part:
+            continue
+        view_only = part.endswith(":v")
+        if view_only:
+            part = part[:-2]
+        part, _, token_tab = part.partition("@")
+        if token_tab and token_tab != "todos" and (tab is None or token_tab != tab):
+            continue
+        process_part, dot, field_part = part.partition(".")
+        if dot:
+            if process_part != clean_menu_key:
+                continue
+            target_field = field_part
+        elif menu_origin == clean_menu_key:
+            target_field = part
+        else:
+            continue
+        result.append((target_field, "edit" if can_edit and not view_only else "view"))
+    return result
 
 
 @memo("granted_object_fields_v1")
@@ -702,6 +721,7 @@ def granted_object_fields_v1(
             part = part.strip()
             if part.endswith(":v"):
                 part = part[:-2]
+            part = part.partition("@")[0]
             process_part, dot, field_part = part.partition(".")
             if dot and process_part == clean_menu_key:
                 granted.add(field_part)
@@ -709,14 +729,14 @@ def granted_object_fields_v1(
 
 
 def object_field_levels_v1(
-    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str, tab: str | None = None
 ) -> dict[str, bool] | None:
     """Campo -> pode alterar (True) ou so visualizar (False), a partir do Objeto dos perfis aplicaveis.
 
     Um campo so pode alterar se algum perfil aplicavel der Editar (ou Editar fora do proprio registo).
     Campo fora do Objeto fica oculto. None: sem restricao.
     """
-    modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    modes = object_field_modes_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, tab=tab)
     if modes is None:
         return None
     return {field: "edit" in field_modes for field, field_modes in modes.items()}
