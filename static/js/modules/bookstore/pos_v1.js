@@ -1039,7 +1039,7 @@
     return `<h1>${h(entity)}</h1>${note(top)}<hr><p>${sale.document}\n${h(sale.at)}\nAtendido por ${h(sale.by)}${sale.customer ? `\nCliente: ${h(sale.customer)}` : ""}</p>` +
       `${sale.voided ? "<h2>ANULADA</h2>" : ""}<hr>${sale.lines.map((row) => `<div><span>${h(row.title)}</span></div>` +
         `${line(`${row.quantity} × ${euros(row.price)}`, row.price * row.quantity)}${row.discount ? line("Desconto", -row.discount) : ""}`).join("")}<hr>` +
-      `${line("Total", sale.total, "is-total")}${sale.payments.map((row) => line(row.name + (row.at ? `, ${row.at}` : ""), row.amount) +
+      `${line("Total", sale.total, "is-total")}${sale.voucher ? `<p>O desconto inclui um voucher de ${euros(sale.voucher)}.</p>` : ""}${sale.payments.map((row) => line(row.name + (row.at ? `, ${row.at}` : ""), row.amount) +
         (row.change ? line("Entregue", row.tendered) + line("Troco", row.change) : "")).join("")}` +
       `${sale.due ? line("Falta pagar", sale.due, "is-total") : ""}${pointsText(sale) ? `<hr><p>${pointsText(sale)}</p>` : ""}<hr><p>Documento interno. Não serve de fatura.</p>${note(footer)}`;
   }

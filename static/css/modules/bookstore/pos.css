@@ -912,6 +912,8 @@
 }
 
 @media (max-width: 520px) {
+  /* O telemovel tem o seu teclado, e a pesquisa precisa do lugar. */
+  .pos .pos-search [data-action="search-keys"], .pos .pos-pill[data-pos-fullscreen] { display: none; }
   .pos-pill > span { display: none; }
   .pos-chips { flex-wrap: wrap; }
   .pos-chips > div { flex-basis: 100%; }

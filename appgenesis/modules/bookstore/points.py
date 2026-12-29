@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_FLOOR, Decimal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
@@ -40,6 +41,12 @@ class Wallet:
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _last_day(days: int) -> datetime:
+    """O fim do ultimo dia: o voucher vale ate a data que se mostra, inclusive."""
+    day = _now().astimezone(ZoneInfo("Europe/Lisbon")) + timedelta(days=days)
+    return day.replace(hour=23, minute=59, second=59, microsecond=0).astimezone(timezone.utc)
 
 
 def _hash(token: str) -> str:
@@ -242,7 +249,7 @@ def earn_points(session: Session, sale: BookstoreSale) -> None:
         row = BookstoreVoucher(
             entity_id=entity_id, number=(last or 0) + 1, member_id=member_id, points=rules.voucher_points,
             amount=rules.voucher_value, minimum=rules.voucher_minimum,
-            expires_at=_now() + timedelta(days=rules.voucher_days),
+            expires_at=_last_day(rules.voucher_days),
         )
         session.add(row)
         session.flush()

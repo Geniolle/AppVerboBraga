@@ -7,6 +7,7 @@ from decimal import Decimal
 from io import BytesIO
 from types import SimpleNamespace
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -214,6 +215,15 @@ def test_o_voucher_e_um_desconto_dividido_pelos_livros(seller, factory):
     assert _done(_sale(seller, *lines, **body))["sale"]["number"] == sale["number"]
     _refused(_sale(seller, *lines, **{**body, "voucher": None, "off": 79}), "com outros valores")
     _refused(_sale(seller, checkin=_arrive(seller, factory), voucher=voucher, off=500), "voucher já não serve")
+
+
+def test_o_voucher_vale_ate_ao_fim_do_dia_mostrado(seller, factory):
+    voucher = _rich(seller, factory)
+    with factory() as session:
+        until = session.get(BookstoreVoucher, voucher).expires_at.replace(tzinfo=timezone.utc)
+    until = until.astimezone(ZoneInfo("Europe/Lisbon"))
+    assert (until.date() - datetime.now(ZoneInfo("Europe/Lisbon")).date()).days == 30
+    assert (until.hour, until.minute) == (23, 59)
 
 
 def test_voucher_recusado(seller, factory):
