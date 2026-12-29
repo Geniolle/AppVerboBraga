@@ -2,7 +2,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import * as api from '@/api';
@@ -73,7 +73,7 @@ export default function Checkin() {
     content = <Scanner onRead={scanned} />;
   }
   return (
-    <Screen title="Check-in na livraria" subtitle={signedIn.profile.entity.name} back>
+    <Screen title="Check-in" subtitle={signedIn.profile.entity.name} back>
       <ScrollView contentContainerStyle={styles.content}>
         {content}
         {done ? null : (
@@ -89,6 +89,10 @@ export default function Checkin() {
 function Scanner({ onRead }: { onRead: (text: string) => void }) {
   const [permission, ask] = useCameraPermissions();
   const [failed, setFailed] = useState(false);
+  // Pede a câmara logo ao abrir o ecrã, sem exigir mais um toque.
+  useEffect(() => {
+    if (permission && !permission.granted && permission.canAskAgain) void ask();
+  }, [permission, ask]);
   if (!permission) return <Placeholder loading />;
   if (!permission.granted) {
     return (
