@@ -85,3 +85,5 @@ Quando um módulo pago for implementado:
 3. Se `ModuleAccessDenied`, retornar erro `403 Forbidden`.
 4. O menu lateral deve verificar o acesso antes de renderizar entradas do módulo.
 5. Nunca confiar no frontend para esconder módulos pagos.
+
+Nas entidades que não são a Owner, os menus de um módulo inativo também não aparecem na lista de Definições nem no «Processo relacionado» dos tickets (`drop_inactive_module_rows_v1`). A Owner vê-os sempre, para os configurar.

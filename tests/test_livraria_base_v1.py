@@ -40,7 +40,7 @@ from appgenesis.models import (
 from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.routes.profile import page_handler
 from appgenesis.services import access_filter
-from appgenesis.services.page import resolve_visible_menu_keys_v1
+from appgenesis.services.page import _resolve_sidebar_menu_context, resolve_visible_menu_keys_v1
 from appgenesis.services.session import set_authenticated_session
 
 bookstore_module = import_module("appgenesis.routes.bookstore.router")
@@ -176,6 +176,17 @@ def test_modulo_desligado_fecha_ate_a_quem_ve_tudo(client, factory, values):
     _set_module(factory, **values)
     assert _visible(factory, ADMIN, IGREJA) == set()
     assert _opens(client, ADMIN, IGREJA) == set()
+
+
+def test_listas_de_menus_sem_os_modulos_inativos(factory):
+    def listed(entity_id, scope):
+        with factory() as session:
+            context = _resolve_sidebar_menu_context(session, True, scope, entity_id)
+            return {row["key"] for row in context["sidebar_menu_settings"]} & MENUS
+
+    assert listed(IGREJA, "legado") == MENUS and listed(OUTRA, "legado") == set()
+    # A Owner configura os menus das outras, mesmo sem o modulo ativo.
+    assert listed(OWNER, "owner") == MENUS
 
 
 def test_entidade_forjada_na_sessao_nao_abre(client):

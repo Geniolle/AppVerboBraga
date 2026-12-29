@@ -70,7 +70,7 @@ from appgenesis.services.user_entity_scope import (
     get_entities_for_user_edit_form_v1,
     get_legacy_entities_for_admin_form_v1,
 )
-from appgenesis.services.module_menus import drop_unavailable_module_menus_v1
+from appgenesis.services.module_menus import drop_inactive_module_rows_v1, drop_unavailable_module_menus_v1
 from appgenesis.services.permissions import get_user_entity_permissions, linked_entity_profile_scope_v1
 from appgenesis.services.user_status import (
     is_user_account_status_active_v1,
@@ -436,8 +436,11 @@ def _resolve_sidebar_menu_context(
     current_entity_scope: str,
     selected_entity_id: int | None = None,
 ) -> dict[str, Any]:
-    sidebar_menu_settings = get_sidebar_menu_settings(
-        session, active_entity_id=selected_entity_id
+    sidebar_menu_settings = drop_inactive_module_rows_v1(
+        session,
+        get_sidebar_menu_settings(session, active_entity_id=selected_entity_id),
+        entity_id=selected_entity_id,
+        entity_scope=current_entity_scope,
     )
     active_menu_rows = [
         row for row in sidebar_menu_settings
