@@ -11,7 +11,7 @@ from appgenesis.db.session import SessionLocal
 from appgenesis.models.entity import Entity
 from appgenesis.models import Department
 from appgenesis.services.process_records_service import list_process_records
-from appgenesis.services.whatsapp import send_whatsapp_template_message
+from appgenesis.domains.webhooks.agenda_delivery import send_agenda_message
 from appgenesis.services.whatsapp_settings import (
     claim_weekly_message_slot,
     finish_weekly_message_slot,
@@ -117,7 +117,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             with SessionLocal() as session:
                 if not claim_weekly_message_slot(session, selected_entity_id, week_key):
                     continue
-            success, _, _ = send_whatsapp_template_message(
+            success, _, _ = send_agenda_message(
+                selected_entity_id, "weekly",
                 configuration["scheduled_recipient"], message,
                 access_token=configuration["access_token"],
                 phone_number_id=configuration["phone_number_id"],
@@ -141,7 +142,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         ):
             print("Envio bloqueado: complete e ative a configuração individual na aba Mensagens.")
             return 2
-        success, message_id, error = send_whatsapp_template_message(
+        success, message_id, error = send_agenda_message(
+            selected_entity_id, "test",
             configuration["test_recipient_phone"], message,
             access_token=configuration["access_token"],
             phone_number_id=configuration["phone_number_id"],
@@ -153,7 +155,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Envio não confirmado: {error}")
             overall_status = 1
         else:
-            print(f"Mensagem aceite pelo WhatsApp. ID: {message_id}")
+            print("Mensagem aceite pelo WhatsApp. Entrega pendente de confirmação.")
     return overall_status
 
 
