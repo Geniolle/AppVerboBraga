@@ -17,6 +17,7 @@ export function HomeCard({ card, busy, onAction }: { card: api.HomeCard; busy: b
   const palette = usePalette();
   const ICON_COLOR: Record<string, string> = { vermelho: palette.error, amarelo: palette.warn };
   const open = useOpen();
+  const router = useRouter();
   return (
     <Card style={styles.card}>
       <Opens link={card.open} about={card.title}>
@@ -32,6 +33,7 @@ export function HomeCard({ card, busy, onAction }: { card: api.HomeCard; busy: b
         <Group key={`${group.title}-${index}`} group={group} busy={busy} onAction={onAction} />
       ))}
       {card.open ? <Button soft label="Abrir" onPress={() => open(card.open)} /> : null}
+      {card.scan ? <Button label="Fazer check-in" onPress={() => router.push('/checkin')} /> : null}
     </Card>
   );
 }

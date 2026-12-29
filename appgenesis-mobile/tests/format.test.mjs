@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import './alias.mjs';
 
-const { dateParts, displayValue, initials, linkFor, shortLabel, splitByDate, toCard } = await import('../src/format.ts');
+const { checkinToken, dateParts, displayValue, initials, linkFor, shortLabel, splitByDate, toCard } = await import('../src/format.ts');
 
 const field = (key, type, extra = {}) => ({ key, label: key, type, tab: 't', in_list: true, supported: true, ...extra });
 const FIELDS = [
@@ -79,4 +79,12 @@ test('só abre endereços de tipos conhecidos', () => {
 
 test('iniciais', () => {
   assert.deepEqual([initials('Ana Rita Sousa'), initials('Ana'), initials(' ')], ['AS', 'A', '?']);
+});
+
+test('check-in: só lê o endereço do ponto de venda', () => {
+  const code = 'S9s9GVjU8pgm-ia-werU0_abc';
+  assert.equal(checkinToken(`https://igreja.pt/livraria/checkin/${code}`), code);
+  for (const other of ['', code, 'https://igreja.pt/', 'https://igreja.pt/livraria/checkin/', `https://igreja.pt/livraria/checkin/${code}?x=1`]) {
+    assert.equal(checkinToken(other), '');
+  }
 });

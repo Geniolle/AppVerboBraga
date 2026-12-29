@@ -34,6 +34,7 @@ O ficheiro `genesis-teste-apk` fica 14 dias na página da execução, em **Actio
 - **Menus e campos vêm do servidor.** Não criar um ecrã por menu.
 - **Formulários:** campos, opções e obrigatórios vêm do servidor (`src/RecordForm.tsx`). Não repetir regras no app.
 - **O que o app não sabe desenhar** (`kind: "site"`, `supported: false`) mostra o nome e indica o site.
+- **Câmara:** só no check-in da livraria (`src/app/(app)/checkin.tsx`), para ler o QR. Não tira nem guarda imagens.
 - **Endereços nos registos:** só se abrem `http(s)`, telefone e email (`linkFor`).
 - **Ícones dos menus:** gerados do catálogo do site com `python appgenesis-mobile/scripts/generate_icons.py`.
 
