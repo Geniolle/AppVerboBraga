@@ -1,9 +1,10 @@
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from appgenesis.models import Entity
+from appgenesis.models import BookstoreBuyerEntity, BookstoreCashSession, Entity
 from appgenesis.models.modules import AppModule, EntityModuleEntitlement
 from appgenesis.services.entity_module_toggles import (
     list_entity_module_toggles_v1,
@@ -19,7 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _db():
     engine = create_engine("sqlite://")
-    for tabela in (Entity.__table__, AppModule.__table__, EntityModuleEntitlement.__table__):
+    for tabela in (Entity.__table__, AppModule.__table__, EntityModuleEntitlement.__table__,
+                   BookstoreBuyerEntity.__table__, BookstoreCashSession.__table__):
         tabela.create(engine)
     session = Session(engine)
     session.add(Entity(id=10, entity_number=1001, name="Verbo Braga"))
@@ -77,3 +79,18 @@ def test_template_tem_grupo_processos_adicionais_com_interruptores():
     assert "Livraria" not in form and "Cantina" not in form and "Tesouraria" not in form
     assert form.index('data-entity-group="imagem"') < form.index('data-entity-group="processos_adicionais"')
     assert form.index('data-entity-group="processos_adicionais"') < form.index('<div class="form-action-row">')
+
+
+def test_religar_limpa_a_expiracao_e_guardar_sem_mudar_nao_toca_no_estado():
+    session = _db()
+    ontem = datetime.now(timezone.utc) - timedelta(days=1)
+    session.add_all([
+        EntityModuleEntitlement(entity_id=10, module_key="livraria", status="active", expires_at=ontem),
+        EntityModuleEntitlement(entity_id=10, module_key="cantina", status="suspended"),
+    ])
+    session.commit()
+    assert not any(item["active"] for item in list_entity_module_toggles_v1(session, 10))
+    save_entity_module_toggles_v1(session, 10, {"livraria"}, user_id=None)
+    session.commit()
+    estados = {e.module_key: (e.status, e.expires_at) for e in session.query(EntityModuleEntitlement).all()}
+    assert estados == {"livraria": ("active", None), "cantina": ("suspended", None)}

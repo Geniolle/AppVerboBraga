@@ -1685,6 +1685,7 @@ def new_user_page(
         "entity_form_data": get_entity_form_defaults(),
         "entity_edit_data": entity_edit_data,
         "entity_module_toggles": entity_module_toggles,
+        "entity_module_toggles_editable": bool(entity_permissions.get("can_manage_tenant_structure")),
         "user_edit_data": user_edit_data,
         "user_function_options": user_function_options,
         "user_function_selected": user_function_selected,

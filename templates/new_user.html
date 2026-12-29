@@ -1533,9 +1533,12 @@
             <details class="process-field-layout-details-v1 entity-form-group-v1" data-entity-group="processos_adicionais">
               <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Processos adicionais</span></summary>
               <div class="process-field-layout-body-v1">
+                {% if entity_module_toggles_editable and not entity_readonly_mode %}
+                <input type="hidden" name="module_toggles_present" value="1">
+                {% endif %}
                 {% for modulo in entity_module_toggles %}
                 <label class="entity-module-toggle-v1">
-                  <input type="checkbox" name="enabled_module_keys" value="{{ modulo.module_key }}" {% if modulo.active %}checked{% endif %} {% if entity_readonly_mode %}disabled{% endif %}>
+                  <input type="checkbox" name="enabled_module_keys" value="{{ modulo.module_key }}" autocomplete="off" {% if modulo.active %}checked{% endif %} {% if entity_readonly_mode or not entity_module_toggles_editable %}disabled{% endif %}>
                   <span class="entity-module-toggle-switch-v1" aria-hidden="true"></span>
                   <span class="entity-module-toggle-name-v1">{{ modulo.module_name }}</span>
                 </label>
@@ -3150,6 +3153,7 @@
   </script>
   <script src="/static/js/modules/app_bootstrap_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/appgenesis_dialog_v1.js?v={{ asset_version }}"></script>
+  <script src="/static/js/modules/entity_module_toggles_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/process_field_options_resolver_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/configurable_items_manager_core_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/process_additional_fields_manager_v3.js?v={{ asset_version }}"></script>

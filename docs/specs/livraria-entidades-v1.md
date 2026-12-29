@@ -14,6 +14,15 @@ Pedido pelo dono do projeto em 2026-12-29: a Verbo Shop passa da entidade Nº 10
 | Tirar uma entidade | As pessoas dela deixam de fazer check-in, de aparecer na procura e de ver os cartões. Vendas, dívidas, pontos e vouchers ficam guardados, e as dívidas continuam a receber-se. |
 | Pessoa | É o par entidade e pessoa. O número da pessoa repete-se entre entidades: sozinho não diz quem é. |
 
+### Uma livraria por entidade
+
+Decidido pelo dono do projeto em 2026-12-29. Os ecrãs e os menus são iguais para todas; catálogo, compras, stock, caixa, vendas, definições e relatórios são de cada entidade e nunca se misturam.
+
+- Liga-se e desliga-se em **Administrativo → Entidade → Processos adicionais**, só pela Owner. O admin da entidade vê os menus se tiver uma função que os dê.
+- Ao ligar, a entidade fica com a sua loja, vazia, e deixa de comprar na de outra. O que lá ficou gravado não muda.
+- Desligar pede confirmação, exige a caixa fechada e não apaga nada. Ao religar, os dados voltam a aparecer.
+- Tudo o que existia em 2026-12-29 pertence à entidade Nº 1000.
+
 ## 2. Configuração
 
 **Caixa → Definições**, para quem tem Editar no menu Caixa:
@@ -50,4 +59,5 @@ python scripts/modules/move_bookstore_entity.py --de 1001 --para 1000 --loja "Ve
 | Quem compra e que loja serve cada entidade | `appgenesis/modules/bookstore/buyers.py` (`Buyer`, `store_of`, `buyer_entities`) |
 | Nome e logótipo | `settings.py` (`store_identity`) |
 | App e página do QR | `appgenesis/services/mobile_bookstore.py`, `routes/bookstore/checkin.py` |
-| Testes | `tests/test_livraria_entidades_v1.py` |
+| Ligar e desligar | `appgenesis/services/entity_module_toggles.py` |
+| Testes | `tests/test_livraria_entidades_v1.py`, `tests/test_livraria_duas_lojas_v1.py` |
