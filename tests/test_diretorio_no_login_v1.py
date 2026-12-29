@@ -119,7 +119,7 @@ def test_link_opens_login_filled_with_name_and_logo(client):
     response = client.get("/entrar/Entidade-Um")
     assert (response.status_code, response.headers["location"]) == (302, "/login")
     page = client.get("/login").text
-    assert 'value="entidade-um"' in page
+    assert 'name="login_directory"' not in page  # campo Entidade removido do login
     assert "Entidade Um" in page
     assert "/static/entities/um.png" in page
 
@@ -142,7 +142,6 @@ def test_saved_directory_that_no_longer_exists_is_ignored(client):
 def test_other_directory_hides_the_saved_entity_name(client):
     client.cookies.set(COOKIE, "entidade-um")
     page = _login(client, "errada-123", "dois2").text
-    assert 'value="dois2"' in page
     assert "login-entity" not in page
 
 
