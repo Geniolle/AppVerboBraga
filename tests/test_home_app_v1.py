@@ -201,7 +201,8 @@ def test_colaborador_so_ve_o_que_e_seu_e_responde(home):
     assert refuse["answer"] == NO and refuse["confirm"]["title"] == NO and refuse["soft"]
     assert home.act(COLABORADOR, "answer", MINE, first, answer=YES).json()["message"] == "Resposta guardada com sucesso."
     assert home.values(first)["resp"] == YES and not home.values(second).get("resp")
-    assert [card["tag"]["label"] for card in home.cards(COLABORADOR)] == ["Por confirmar", "Confirmado"]
+    # Confirmada sem troca em aberto sai do Home.
+    assert [card["tag"]["label"] for card in home.cards(COLABORADOR)] == ["Por confirmar"]
     # De outra pessoa, fora da lista ou noutro menu: nada muda.
     assert home.act(COLABORADOR, "answer", MINE, other, answer=YES).status_code == 422
     assert home.act(COLABORADOR, "answer", MINE, second, answer="Talvez").status_code == 422
