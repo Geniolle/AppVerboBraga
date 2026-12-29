@@ -1529,6 +1529,21 @@
               </div>
             </details>
 
+            {% if entity_module_toggles %}
+            <details class="process-field-layout-details-v1 entity-form-group-v1" data-entity-group="processos_adicionais">
+              <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Processos adicionais</span></summary>
+              <div class="process-field-layout-body-v1">
+                {% for modulo in entity_module_toggles %}
+                <label class="entity-module-toggle-v1">
+                  <input type="checkbox" name="enabled_module_keys" value="{{ modulo.module_key }}" {% if modulo.active %}checked{% endif %} {% if entity_readonly_mode %}disabled{% endif %}>
+                  <span class="entity-module-toggle-switch-v1" aria-hidden="true"></span>
+                  <span class="entity-module-toggle-name-v1">{{ modulo.module_name }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </details>
+            {% endif %}
+
             <div class="form-action-row">
               {% if not entity_readonly_mode %}
               <button type="submit" class="action-btn">Guardar</button>

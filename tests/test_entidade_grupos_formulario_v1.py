@@ -10,17 +10,17 @@ def _form_entidade() -> str:
     return texto[inicio:fim]
 
 
-def test_formulario_entidade_tem_tres_grupos_recolhiveis():
+def test_formulario_entidade_tem_grupos_recolhiveis_incluindo_processos_adicionais():
     form = _form_entidade()
-    assert form.count('class="process-field-layout-details-v1 entity-form-group-v1"') == 3
-    for chave in ("dados", "morada", "imagem"):
+    assert form.count('class="process-field-layout-details-v1 entity-form-group-v1"') == 4
+    for chave in ("dados", "morada", "imagem", "processos_adicionais"):
         assert f'data-entity-group="{chave}"' in form
 
 
 def test_grupos_fecham_por_defeito_e_tem_chevron():
     form = _form_entidade()
     assert "<details open" not in form
-    assert form.count('process-field-layout-chevron-v1') == 3
+    assert form.count('process-field-layout-chevron-v1') == 4
 
 
 def test_campos_continuam_no_formulario():
