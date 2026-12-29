@@ -93,7 +93,12 @@ def save_served_entities(session: Session, store_id: int, numbers: Collection[st
     session.flush()
 
 
+def leave_store(session: Session, entity_id: int) -> None:
+    """A entidade passa a ter a sua livraria: deixa de comprar na de outra. Nada do que la ficou gravado muda."""
+    session.execute(delete(BookstoreBuyerEntity).where(BookstoreBuyerEntity.buyer_entity_id == entity_id))
+
+
 __all__ = [
-    "Buyer", "buyer_entities", "can_serve_others", "entity_choices", "has_store", "save_served_entities",
+    "Buyer", "buyer_entities", "can_serve_others", "entity_choices", "has_store", "leave_store", "save_served_entities",
     "served_entities", "store_of",
 ]

@@ -5,10 +5,20 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from appgenesis.domains.modules.permissions import ModuleAccessGranted, resolve_module_access
+from appgenesis.domains.modules.repositories import find_entity_module_entitlement
 from appgenesis.models.modules import AppModule, EntityModuleEntitlement
+from appgenesis.modules.bookstore.buyers import leave_store
+from appgenesis.modules.bookstore.cash import current_cash
+from appgenesis.modules.bookstore.catalog import lock_entity
+from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY
 
 STATUS_ACTIVE_V1 = "active"
 STATUS_INACTIVE_V1 = "inactive"
+
+
+class ModuleToggleError(ValueError):
+    """O processo nao pode mudar agora. A mensagem mostra-se a quem gravou."""
 
 
 # ###################################################################################
@@ -29,27 +39,41 @@ def _modulos_configuraveis_v1(session: Session) -> list[AppModule]:
 # (2) LEITURA PARA O FORMULARIO DA ENTIDADE
 # ###################################################################################
 
+def _tem_acesso_v1(session: Session, entity_id: int, module_key: str) -> bool:
+    """A mesma regra dos menus e das rotas: o interruptor mostra o que a entidade tem de facto."""
+    return isinstance(resolve_module_access(session, entity_id, module_key), ModuleAccessGranted)
+
+
 def list_entity_module_toggles_v1(session: Session, entity_id: int) -> list[dict[str, object]]:
-    ativos = set(
-        session.scalars(
-            select(EntityModuleEntitlement.module_key).where(
-                EntityModuleEntitlement.entity_id == entity_id,
-                EntityModuleEntitlement.status == STATUS_ACTIVE_V1,
-            )
-        )
-    )
     return [
         {
             "module_key": modulo.module_key,
             "module_name": modulo.module_name,
-            "active": modulo.module_key in ativos,
+            "active": _tem_acesso_v1(session, entity_id, modulo.module_key),
         }
         for modulo in _modulos_configuraveis_v1(session)
     ]
 
 
 # ###################################################################################
-# (3) GRAVACAO: upsert de entitlements; chaves desconhecidas sao ignoradas
+# (3) REGRAS DA LIVRARIA: uma loja por entidade (docs/specs/livraria-entidades-v1.md)
+# ###################################################################################
+
+def _antes_de_ligar_v1(session: Session, entity_id: int, module_key: str) -> None:
+    if module_key == BOOKSTORE_MODULE_KEY:
+        leave_store(session, entity_id)
+
+
+def _antes_de_desligar_v1(session: Session, entity_id: int, module_key: str) -> None:
+    if module_key != BOOKSTORE_MODULE_KEY:
+        return
+    lock_entity(session, entity_id)
+    if current_cash(session, entity_id) is not None:
+        raise ModuleToggleError("A Livraria tem a caixa aberta. Feche a caixa antes de a desativar.")
+
+
+# ###################################################################################
+# (4) GRAVACAO: so muda o que mudou; chaves desconhecidas sao ignoradas; nunca apaga dados
 # ###################################################################################
 
 def save_entity_module_toggles_v1(
@@ -58,30 +82,21 @@ def save_entity_module_toggles_v1(
     enabled_keys: set[str],
     user_id: int | None,
 ) -> None:
-    agora = datetime.now(timezone.utc)
     for modulo in _modulos_configuraveis_v1(session):
-        quer_ativo = modulo.module_key in enabled_keys
-        entitlement = session.scalar(
-            select(EntityModuleEntitlement).where(
-                EntityModuleEntitlement.entity_id == entity_id,
-                EntityModuleEntitlement.module_key == modulo.module_key,
-            )
-        )
-        if entitlement is None:
-            if not quer_ativo:
-                continue
-            entitlement = EntityModuleEntitlement(
-                entity_id=entity_id,
-                module_key=modulo.module_key,
-                status=STATUS_ACTIVE_V1,
-                starts_at=agora,
-                enabled_by_user_id=user_id,
-            )
-            session.add(entitlement)
+        module_key = modulo.module_key
+        quer_ativo = module_key in enabled_keys
+        if quer_ativo == _tem_acesso_v1(session, entity_id, module_key):
             continue
-        novo_status = STATUS_ACTIVE_V1 if quer_ativo else STATUS_INACTIVE_V1
-        if entitlement.status != novo_status:
-            entitlement.status = novo_status
-            if quer_ativo:
-                entitlement.starts_at = agora
-                entitlement.enabled_by_user_id = user_id
+        entitlement = find_entity_module_entitlement(session, entity_id, module_key)
+        if not quer_ativo:
+            _antes_de_desligar_v1(session, entity_id, module_key)
+            entitlement.status = STATUS_INACTIVE_V1
+            continue
+        _antes_de_ligar_v1(session, entity_id, module_key)
+        if entitlement is None:
+            entitlement = EntityModuleEntitlement(entity_id=entity_id, module_key=module_key)
+            session.add(entitlement)
+        entitlement.status = STATUS_ACTIVE_V1
+        entitlement.starts_at = datetime.now(timezone.utc)
+        entitlement.expires_at = None
+        entitlement.enabled_by_user_id = user_id

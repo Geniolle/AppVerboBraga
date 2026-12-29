@@ -64,7 +64,7 @@ result = resolve_module_access(session, entity_id, "tesouraria")
 
 `appgenesis/modules/menus.py` diz que módulo e que rota pertencem a cada menu. `drop_unavailable_module_menus_v1` tira do menu lateral, do app e do Adam os menus cujo módulo a entidade não tem ativo, mesmo para quem vê todos os menus. A rota usa a mesma regra e responde 403.
 
-Não há ecrã para ativar um módulo numa entidade. Na Livraria faz-se com `scripts/modules/setup_bookstore.py --activate <Nº da entidade>`.
+Um módulo ativa-se por entidade em Administrativo → Entidade → Processos adicionais (`entity_module_toggles.py`). Só a Owner o muda, e só quando o grupo vem no formulário (`module_toggles_present`). A lista vem de `app_modules`. Regras próprias de um módulo ao ligar ou desligar ficam nesse serviço, como a da Livraria.
 
 ## Módulo Tesouraria — Estado Atual
 

@@ -1653,3 +1653,12 @@ Só configuração em produção, sem código nem deploy.
 - **Validação:** na 1000, com a conta IT Deixa Estar Service, os cinco menus abrem e a caixa está por abrir. Na 1001, as contas verificadas no servidor recebem 403 nos cinco ecrãs, e a app mostra os pontos da loja da 1000.
 - **Riscos:** voltar atrás é repor o backup da mudança. Os menus de módulos inativos deixam também de aparecer na lista de Definições e nos tickets das entidades que não são a Owner (`drop_inactive_module_rows_v1`, PR seguinte ao 1189).
 - **Spec:** `docs/specs/livraria-entidades-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
+
+### 2026-12-29: uma livraria por entidade
+
+- **Etapa:** os interruptores de Processos adicionais passam a ser só da Owner, pedem confirmação ao desligar e recusam desligar a Livraria com a caixa aberta. Ligar a Livraria termina a ligação à loja de outra entidade.
+- **Dados:** sem migration. As 17 tabelas da Livraria foram verificadas em produção: tudo pertence à entidade Nº 1000.
+- **Testes:** `tests/test_livraria_duas_lojas_v1.py` (duas lojas ativas) e a suíte do CI: 2628 passed, 13 skipped.
+- **Validação:** por fazer em produção: ligar na 1001, abrir os cinco menus e confirmar o catálogo vazio.
+- **Riscos:** ao ligar na 1001, as pessoas dela deixam de comprar na loja da 1000. Voltar a ligá-las faz-se em Caixa → Definições, na 1000, com a loja da 1001 desligada.
+- **Spec:** `docs/specs/livraria-entidades-v1.md`. **Adam:** sem capacidades novas.

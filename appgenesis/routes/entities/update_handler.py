@@ -27,7 +27,7 @@ from appgenesis.services.entities import (
 )
 from appgenesis.services.login_directory import build_login_directory_v1, validate_login_directory_v1
 from appgenesis.services.navigation_context import build_post_save_return_url_v1, build_return_url_v1
-from appgenesis.services.entity_module_toggles import save_entity_module_toggles_v1
+from appgenesis.services.entity_module_toggles import ModuleToggleError, save_entity_module_toggles_v1
 from appgenesis.services.page import build_users_new_url
 from appgenesis.services.permissions import (
     get_user_entity_permissions,
@@ -60,6 +60,7 @@ def update_entity(
     entity_profile_scope: str = Form(settings.ENTITY_PROFILE_SCOPE_LEGADO),
     remove_logo: str | None = Form(default=None),
     enabled_module_keys: list[str] | None = Form(default=None),
+    module_toggles_present: str = Form(""),
     entity_logo_file: UploadFile | None = File(default=None),
     return_menu: str = Form(""),
     return_admin_tab: str = Form(""),
@@ -275,6 +276,32 @@ def update_entity(
                 status_code=status.HTTP_303_SEE_OTHER,
             )
 
+        # ###################################################################################
+        # (2) PROCESSOS ADICIONAIS: so a Owner liga e desliga, e so com o grupo no formulario
+        # ###################################################################################
+        if can_manage_tenant_structure and module_toggles_present == "1":
+            try:
+                save_entity_module_toggles_v1(
+                    session,
+                    parsed_entity_id,
+                    set(enabled_module_keys or []),
+                    current_user["id"],
+                )
+            except ModuleToggleError as error:
+                session.rollback()
+                return RedirectResponse(
+                    url=build_return_url_v1(
+                        return_menu=return_menu,
+                        return_admin_tab=return_admin_tab,
+                        default_menu="administrativo",
+                        default_admin_tab="entidade",
+                        default_hash="#edit-entity-card",
+                        entity_error=str(error),
+                        entity_edit_id=str(parsed_entity_id),
+                    ),
+                    status_code=status.HTTP_303_SEE_OTHER,
+                )
+
         current_logo_url = entity.logo_url or ""
         stored_logo_url, logo_error = save_entity_logo_upload(entity_logo_file)
         if logo_error:
@@ -314,12 +341,6 @@ def update_entity(
         )
         if can_manage_tenant_structure:
             entity.is_active = clean_status == "active"
-        save_entity_module_toggles_v1(
-            session,
-            parsed_entity_id,
-            set(enabled_module_keys or []),
-            current_user["id"],
-        )
 
         try:
             session.commit()
