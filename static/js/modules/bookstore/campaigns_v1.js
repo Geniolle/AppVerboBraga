@@ -22,5 +22,11 @@
       sync(event.target.form);
     }
   });
+  // Cancelar repoe os valores; o evento chega antes de eles mudarem.
+  document.addEventListener("reset", (event) => {
+    if (event.target.matches("[data-campaign-form]")) {
+      window.setTimeout(sync, 0, event.target);
+    }
+  });
   document.querySelectorAll("[data-campaign-form]").forEach(sync);
 })(document);
