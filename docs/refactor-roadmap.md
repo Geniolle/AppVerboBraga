@@ -1622,4 +1622,5 @@ Só configuração em produção, sem código nem deploy.
 - **Migration `livraria08`:** tabela `bookstore_campaigns`, `bookstore_settings.points_per_book` e `bookstore_sale_lines.campaign_name`. Nenhuma venda nem regra existente muda. Testada em Postgres 16 (subir, descer, subir).
 - **App 0.6.0:** aviso no Início, uma vez por campanha, e cartão «Campanhas da livraria». Percurso testado na versão web.
 - **Testes:** `tests/test_livraria_campanhas_v1.py`. Percurso num browser com Postgres 16: criar a campanha, vender, acabar a meio da venda, só com check-in e comprovativo; ecrãs em 1366, 1180, 820 e 390 px.
+- **Produção (29/12):** PR 1179, `bfc32eac`, com `mobilepush01` (PR 1172) e `livraria08`; backup antes: `appgenesis-prod-pre-bfc32eac-20261229-130934.sql.gz`. Livros, compras, movimentos e vendas com a mesma contagem (260, 11, 160 e 7). Nenhuma campanha criada; a regra da 1001 continua em 1 ponto por euro, 0 por livro e 100 pontos por voucher.
 - **Spec:** `docs/specs/livraria-campanhas-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
