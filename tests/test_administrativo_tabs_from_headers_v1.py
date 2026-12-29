@@ -21,8 +21,8 @@ def test_administrativo_seeded_tabs_match_seed_labels():
         ("dados_empresa", "Dados da empresa", "#empresa-card"),
         ("utilizador", "Utilizador", "#create-user-card"),
         ("admin_sistema", "Administradores do sistema", "#system-admins-card"),
-        ("perfil_de_autorizacao", "Funções administrativas", "#auth-profile-card"),
-        ("funcoes_administrativas", "Perfil de autorização", "#funcoes-administrativas-card"),
+        ("funcoes_administrativas", "Funções administrativas", "#funcoes-administrativas-card"),
+        ("perfil_de_autorizacao", "Perfil de autorização", "#auth-profile-card"),
         ("adam", "Adam", "#adam-settings-card"),
     ]
 
@@ -47,3 +47,16 @@ def test_administrativo_tab_target_lookup():
     assert administrativo_tab_target_v1("dados_empresa") == "#empresa-card"
     assert administrativo_tab_target_v1("adam") == "#adam-settings-card"
     assert administrativo_tab_target_v1("nao_existe") == ""
+
+
+def test_cabecalho_funcoes_administrativas_abre_as_funcoes_e_nao_o_perfil():
+    from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
+    from appgenesis.services.administrativo_seed_v1 import ADMINISTRATIVO_SEED_HEADERS_V1
+    from appgenesis.services.process_tabs import ADMINISTRATIVO_HEADER_TABS_V1
+
+    labels = dict(ADMINISTRATIVO_SEED_HEADERS_V1)
+    tab, target = ADMINISTRATIVO_HEADER_TABS_V1["custom_funcoes_administrativas"]
+    assert labels["custom_funcoes_administrativas"] == "Funções administrativas"
+    assert tab == FUNCTIONS_ADMIN_CONFIG.key
+    assert target == "#" + FUNCTIONS_ADMIN_CONFIG.default_target
+    assert ADMINISTRATIVO_HEADER_TABS_V1["custom_perfil_de_autorizacao"][0] == "perfil_de_autorizacao"

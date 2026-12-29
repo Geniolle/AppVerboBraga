@@ -517,8 +517,8 @@ ADMINISTRATIVO_HEADER_TABS_V1 = {
     "custom_dados_empresa": ("dados_empresa", "#empresa-card"),
     "custom_utilizador": ("utilizador", "#create-user-card"),
     "custom_admin_sistema": ("admin_sistema", "#system-admins-card"),
-    "custom_funcoes_administrativas": ("perfil_de_autorizacao", "#auth-profile-card"),
-    "custom_perfil_de_autorizacao": ("funcoes_administrativas", "#funcoes-administrativas-card"),
+    "custom_funcoes_administrativas": ("funcoes_administrativas", "#funcoes-administrativas-card"),
+    "custom_perfil_de_autorizacao": ("perfil_de_autorizacao", "#auth-profile-card"),
     "custom_transportes": ("transportes", "#transportes-card"),
     "custom_adam": ("adam", "#adam-settings-card"),
 }
