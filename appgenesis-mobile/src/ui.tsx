@@ -1,6 +1,6 @@
 // Peças comuns a todos os ecrãs. Cores do site (static/css/new_user/01_base_layout.css), em claro e escuro.
 import { usePathname, useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   AccessibilityInfo,
@@ -41,7 +41,22 @@ const DARK: typeof LIGHT = {
   glass: 'rgba(255,255,255,0.08)', glassLine: 'rgba(255,255,255,0.18)', orbA: '#2a2f6b', orbB: '#4a1f45',
 };
 export type Palette = typeof LIGHT;
-export const usePalette = (): Palette => (useColorScheme() === 'dark' ? DARK : LIGHT);
+
+// A entrada é sempre de noite, como o login do site (static/css/login.css), seja qual for o tema do telemóvel.
+const NIGHT: Palette = {
+  ...DARK, bg: '#02040c', text: '#f4f7ff', muted: '#c3cde2', primary: '#a9c6ff', onPrimary: '#ffffff',
+  glass: 'rgba(5,9,22,0.5)', glassLine: 'rgba(255,255,255,0.34)',
+};
+const FixedPalette = createContext<Palette | null>(null);
+export function Night({ children }: { children: ReactNode }) {
+  return <FixedPalette.Provider value={NIGHT}>{children}</FixedPalette.Provider>;
+}
+
+export function usePalette(): Palette {
+  const fixed = useContext(FixedPalette);
+  const scheme = useColorScheme();
+  return fixed ?? (scheme === 'dark' ? DARK : LIGHT);
+}
 
 const SIZES = { small: 14, body: 16, title: 17, heading: 20, screen: 28 } as const;
 
