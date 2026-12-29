@@ -27,3 +27,8 @@ def test_campos_continuam_no_formulario():
     form = _form_entidade()
     for campo in ('name="name"', 'entity_tax_id', 'edit_entity_status'):
         assert campo in form or campo.split('"')[-2] in form
+
+
+def test_botoes_ficam_acima_dos_grupos_do_formulario_entidade():
+    form = _form_entidade()
+    assert form.index("form-action-row") < form.index('data-entity-group="dados"')
