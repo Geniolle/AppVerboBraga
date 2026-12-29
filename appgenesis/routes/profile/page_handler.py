@@ -1798,7 +1798,9 @@ def new_user_page(
                 session, user_id=current_user["id"], entity_id=entity_id, menu_key="agenda", action="exibir"
             )
             if resolved_menu == "sessoes" and context["messages_can_preview"] and request.query_params.get("preview") == "1":
-                context["messages_preview"] = preview_message(session, int(entity_id), settings_for_messages)
+                context["messages_preview"] = preview_message(
+                    session, int(entity_id), settings_for_messages, user_id=current_user["id"]
+                )
 
     return templates.TemplateResponse(request, "new_user.html", context)
 

@@ -1478,6 +1478,12 @@ Só configuração em produção, sem código nem deploy.
 - Reproduzido o erro com os parâmetros de navegação em teste isolado. Os parâmetros são excluídos da validação de chaves de configuração e nunca são persistidos ou utilizados como destino. Pedidos só com metadados ou com campos desconhecidos são rejeitados.
 - No Genesys passaram 23 testes focados, pyflakes e a suíte do CI com 2369 aprovados e 12 ignorados. A validação da nova imagem na ficha de produção depende do merge e deploy.
 
+### Mensagens — variáveis de texto por entidade
+
+- Em Definições > Menu, atribuir um campo adicional de texto simples ou longo ao cabeçalho Mensagens. Referenciar a chave completa, por exemplo `{custom_assinatura}`, na introdução, nos títulos de teste ou semanais ou no texto da reunião. O valor vem da ficha da entidade e é substituído uma vez. Um campo indisponível ou vazio bloqueia a composição. Credenciais, seletores e campos vinculados a outra finalidade ficam excluídos.
+- Ramo feat/mensagens-variaveis. No Genesys passaram 37 testes focados e a suíte do CI com 2536 aprovados, 12 ignorados e dois avisos. Pyflakes, compilação e diff verificados. Sem migração, nova ação do Adam ou alteração do agendamento. Validação desta fase na página de produção após aprovação e deploy.
+- PR #1160 em produção em 29/12/2026. Backup verificado antes da aplicação na entidade 1001. De 23 para 30 campos em Mensagens, sete origens aplicadas, zero alterações na segunda simulação. Gravação pelo browser com resposta 303 e sete seletores persistidos. Pré-visualização com duas reuniões de Pastoreio. Envio semanal desligado e sem envio de teste nesta validação.
+
 ### Mensagens — origens dos campos da Agenda
 
 - A opção --agenda-sources em scripts/agenda/configure_summary_fields.py prepara sete seletores locais em Mensagens. A atribuição é explícita por entidade e simula por omissão. O tipo provém da lista da Agenda filtrada pela regra do departamento-alvo. Pré-visualização e rotina semanal partilham a resolução. Configuração inválida bloqueia o envio. As restantes entidades conservam o fluxo anterior. Sem nova operação do Adam.

@@ -183,11 +183,15 @@ def build_department_weekly_message(
     count = len(selected)
     texts = {**SUMMARY_DEFAULTS, **(config or {})}
     key = ("weekly" if weekly_window else "preview") + ("_one" if count == 1 else "_many")
-    heading = render_summary_text(texts[key], {"quantidade": count, "departamento": department_name})
+    variables = texts.get("summary_variables", {})
+    heading = render_summary_text(texts[key], {**variables, "quantidade": count, "departamento": department_name})
     intro = str(intro_text or "").strip()
+    if variables:
+        intro = re.sub(r"\{(custom_\w+)\}", lambda m: variables[m[1]], intro)
     lines = [intro, heading] if intro else [heading]
     for index, meeting in enumerate(selected, start=1):
         values = {
+            **variables,
             "numero": index, "titulo": meeting["title"], "assuntos": meeting.get("details", ""),
             "data": meeting["date"].strftime("%d/%m/%Y"), "hora": meeting["time"], "local": meeting["location"],
         }

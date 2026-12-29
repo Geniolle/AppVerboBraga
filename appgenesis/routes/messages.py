@@ -70,7 +70,7 @@ def send_messages_test(request: Request):
             session, user_id=context.user_id, entity_id=context.entity_id, menu_key="agenda", action="exibir"
         ):
             raise HTTPException(403, "Sem acesso à Agenda.")
-        message = preview_message(session, context.entity_id, configuration)
+        message = preview_message(session, context.entity_id, configuration, user_id=context.user_id)
     if not message:
         return _redirect("no_meetings")
 

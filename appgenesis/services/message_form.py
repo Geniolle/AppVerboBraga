@@ -101,7 +101,7 @@ def message_fields(menu_settings, entity_id, settings, departments, *, session=N
 # (2) PRÉ-VISUALIZAÇÃO E TESTE COM A MESMA SELEÇÃO
 ################################################################################
 
-def preview_message(session, entity_id, settings):
+def preview_message(session, entity_id, settings, *, user_id=None):
     from appgenesis.services.page import _active_department_options_v1
 
     department = settings["department_name"]
@@ -109,7 +109,7 @@ def preview_message(session, entity_id, settings):
         item["value"] == department for item in _active_department_options_v1(session, entity_id)
     ):
         return ""
-    settings = configured_summary(session, entity_id, settings)
+    settings = configured_summary(session, entity_id, settings, user_id=user_id)
     if not settings:
         return ""
     now = datetime.now(ZoneInfo(settings["timezone"]))

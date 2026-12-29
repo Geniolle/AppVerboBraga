@@ -79,10 +79,17 @@ def resolve_sources(menus, settings):
     return options, choices, mapping
 
 
-def configured_summary(session, entity_id, settings):
+def configured_summary(session, entity_id, settings, *, user_id=None):
     from appgenesis.menu_settings import get_sidebar_menu_settings
 
     menus = get_sidebar_menu_settings(session, active_entity_id=entity_id)
+    from appgenesis.services.message_variables import variable_names, resolve_variables
+
+    if variable_names(settings):
+        variables = resolve_variables(session, entity_id, menus, settings, user_id=user_id)
+        if variables is None:
+            return None
+        settings = {**settings, "summary_variables": variables}
     if not mapping_enabled(menus, settings):
         return settings
     _, _, mapping = resolve_sources(menus, settings)

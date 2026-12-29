@@ -129,10 +129,10 @@ def save_form(session, entity_id, user_id, form):
         }
         if not resolve_sources(menus, proposed)[2]:
             raise HTTPException(422, "Verifique o tipo, o departamento-alvo e as origens da Agenda.")
-    persist_changes(session, entity_id, settings, changes)
+    persist_changes(session, entity_id, settings, changes, user_id=user_id)
 
 
-def persist_changes(session, entity_id, settings, changes):
+def persist_changes(session, entity_id, settings, changes, *, user_id=None):
     values = {**settings, **changes}
     values.pop("token_configured")
     extras = dict(values.pop("additional_values"))
@@ -143,4 +143,4 @@ def persist_changes(session, entity_id, settings, changes):
     values.setdefault("access_token", "")
     values.setdefault("clear_access_token", False)
     save_whatsapp_settings(session, entity_id=entity_id, summary_texts=texts,
-                           additional_values=extras, **values)
+                           additional_values=extras, user_id=user_id, **values)
