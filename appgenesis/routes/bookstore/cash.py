@@ -1,4 +1,4 @@
-"""Ecra Caixa: o historico das caixas, as entregas, as formas de pagamento e as definicoes. Vende-se e fecha-se a caixa no Ponto de venda."""
+"""Ecra Caixa: o historico das caixas, as entregas, as campanhas, as formas de pagamento e as definicoes. Vende-se e fecha-se a caixa no Ponto de venda."""
 
 from __future__ import annotations
 
@@ -11,10 +11,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from appgenesis.db.session import SessionLocal
-from appgenesis.models import HANDOVER_KINDS, BookstoreCashMovement, BookstoreCashSession, BookstorePaymentMethod, sale_document
+from appgenesis.models import HANDOVER_KINDS, BookstoreCampaign, BookstoreCashMovement, BookstoreCashSession, BookstorePaymentMethod, sale_document
 from appgenesis.modules.bookstore import cash as service
-from appgenesis.modules.bookstore import handovers, payment_methods, sales, settings
-from appgenesis.modules.bookstore.catalog import CatalogError
+from appgenesis.modules.bookstore import campaigns, handovers, payment_methods, sales, settings
+from appgenesis.modules.bookstore.catalog import CatalogError, list_items
+from appgenesis.modules.bookstore.purchases import today
 from appgenesis.modules.bookstore.stock import Actor
 from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.routes.bookstore.access import MenuAccess, open_menu, refuse
@@ -30,7 +31,11 @@ router = APIRouter()
 MENU_KEY = "livraria_caixa"
 ROUTE = MODULE_MENUS[MENU_KEY].route
 CASH_TAB, HANDOVERS_TAB, METHODS_TAB, SETTINGS_TAB = "caixas", "entregas", "formas", "definicoes"
-TABS = {CASH_TAB: "Caixas", HANDOVERS_TAB: "Entregas", METHODS_TAB: "Formas de pagamento", SETTINGS_TAB: "Definições"}
+CAMPAIGNS_TAB = "campanhas"
+TABS = {
+    CASH_TAB: "Caixas", HANDOVERS_TAB: "Entregas", CAMPAIGNS_TAB: "Campanhas", METHODS_TAB: "Formas de pagamento",
+    SETTINGS_TAB: "Definições",
+}
 KIND_LABELS = {
     "reinforcement": "Reforço", "handover": "Retirada para a Tesouraria",
     "closing_handover": "Entrega à Tesouraria no fecho", "refund": "Devolução",
@@ -211,23 +216,63 @@ def _methods_context(
 
 def _points_values(rules: settings.PointsRules) -> dict[str, str]:
     return {
-        "pontos": YES if rules.enabled else "nao", "por_euro": str(rules.per_euro),
+        "pontos": YES if rules.enabled else "nao", "por_euro": str(rules.per_euro), "por_livro": str(rules.per_book),
         "por_voucher": str(rules.voucher_points), "valor": f"{rules.voucher_value:.2f}".replace(".", ","),
         "minimo": f"{rules.voucher_minimum:.2f}".replace(".", ","), "dias": str(rules.voucher_days),
     }
 
 
-def _settings_context(session: Session, access: MenuAccess, typed: dict[str, str] | None) -> dict[str, Any]:
+def _campaign_values(row: BookstoreCampaign) -> dict[str, str]:
+    return {
+        "nome": row.name, "mensagem": row.message or "", "tipo": row.kind,
+        "valor": "" if row.value is None else f"{row.value.normalize():f}".replace(".", ","),
+        "categoria": str(row.category_id or ""), "checkin": YES if row.only_checkin else "nao",
+        "inicio": row.starts_on.isoformat(), "fim": row.ends_on.isoformat(),
+        "estado": "ativo" if row.is_active else INACTIVE,
+    }
+
+
+def _campaigns_context(
+    session: Session, access: MenuAccess, editing: int | None, typed: dict[str, str] | None
+) -> dict[str, Any]:
     # Dois formularios: so volta o que se escreveu naquele que foi recusado.
     typed_points = typed if typed and "por_euro" in typed else None
     typed = None if typed_points else typed
+    rules = settings.points_rules(session, access.entity_id)
+    found = campaigns.list_campaigns(session, access.entity_id)
+    chosen = next((row for row in found if row.id == editing), None)
+    rows = [
+        {
+            "id": row.id, "name": row.name, "offer": campaigns.describe(session, row) or "Só aviso",
+            "starts": f"{row.starts_on:%d/%m/%Y}", "ends": f"{row.ends_on:%d/%m/%Y}", "active": row.is_active,
+            "phase": campaigns.phase(row, rules.enabled),
+        }
+        for row in found
+    ]
+    day = today().isoformat()
+    return {
+        "active_rows": [row for row in rows if row["active"]],
+        "inactive_rows": [row for row in rows if not row["active"]],
+        "categories": [
+            (str(row.id), row.name) for row in list_items(session, access.entity_id, "category")
+            if row.is_active or (chosen and row.id == chosen.category_id)
+        ],
+        "new_values": {"inicio": day, "fim": day},
+        "message_limit": campaigns.MAX_MESSAGE,
+        "create_values": typed if editing is None else None,
+        "edit_values": {**(_campaign_values(chosen) if chosen else {}), **(typed or {})},
+        "points": typed_points or _points_values(rules),
+        "points_error": typed_points is not None,
+        "found": editing is None or chosen is not None,
+    }
+
+
+def _settings_context(session: Session, access: MenuAccess, typed: dict[str, str] | None) -> dict[str, Any]:
     limit = f"{settings.discount_limit(session, access.entity_id).normalize():f}".replace(".", ",")
     header, footer = settings.receipt_texts(session, access.entity_id)
     return {
         "values": typed or {"limite": limit, "cabecalho": header, "rodape": footer}, "found": True,
         "receipt_limit": settings.MAX_RECEIPT_TEXT,
-        "points": typed_points or _points_values(settings.points_rules(session, access.entity_id)),
-        "points_error": typed_points is not None,
     }
 
 
@@ -239,6 +284,7 @@ def _page(
         _cash_context(session, access, editing) if tab == CASH_TAB
         else _handovers_context(session, access, editing, typed) if tab == HANDOVERS_TAB
         else _settings_context(session, access, typed) if tab == SETTINGS_TAB
+        else _campaigns_context(session, access, editing, typed) if tab == CAMPAIGNS_TAB
         else _methods_context(session, access, editing, typed)
     )
     if not values["found"]:
@@ -350,7 +396,45 @@ def handover_confirm(
 
 
 # ###################################################################################
-# (5) DEFINICOES
+# (5) CAMPANHAS: docs/specs/livraria-campanhas-v1.md
+# ###################################################################################
+@router.post(f"{ROUTE}/campanhas", response_class=HTMLResponse, name=f"{MENU_KEY}_campanhas")
+def cash_campaign_save(
+    request: Request, editar: str = "", operacao: str = Form("guardar"), nome: str = Form(""),
+    mensagem: str = Form(""), tipo: str = Form(""), valor: str = Form(""), categoria: str = Form(""),
+    checkin: str = Form(""), inicio: str = Form(""), fim: str = Form(""), estado: str = Form(""),
+) -> Response:
+    with SessionLocal() as session:
+        access = open_menu(request, session, MENU_KEY)
+        if isinstance(access, Response):
+            return access
+        key, deleting = record_key(editar), operacao == "eliminar"
+        needed = ACTION_ELIMINAR if deleting else ACTION_EDITAR if editar else ACTION_CRIAR
+        if needed not in access.actions:
+            return refuse(request, "Não tem permissão para esta ação.")
+        if editar and key is None:
+            return refuse(request, "Este registo já não existe.", status.HTTP_404_NOT_FOUND)
+        try:
+            if deleting:
+                campaigns.delete_campaign(session, access.entity_id, key)
+            else:
+                campaigns.save_campaign(session, access.entity_id, campaigns.CampaignInput(
+                    nome, mensagem, tipo, valor, categoria, checkin == YES, inicio, fim, estado != INACTIVE), key)
+            session.commit()
+        except CatalogError as error:
+            session.rollback()
+            if deleting:
+                return _back(CAMPAIGNS_TAB, error=str(error))
+            typed = {
+                "nome": nome, "mensagem": mensagem, "tipo": tipo, "valor": valor, "categoria": categoria,
+                "checkin": checkin, "inicio": inicio, "fim": fim, "estado": estado,
+            }
+            return _page(request, session, access, CAMPAIGNS_TAB, key, typed, str(error))
+        return _back(CAMPAIGNS_TAB, success="Campanha eliminada." if deleting else "Campanha guardada.")
+
+
+# ###################################################################################
+# (6) DEFINICOES
 # ###################################################################################
 @router.post(f"{ROUTE}/definicoes", response_class=HTMLResponse, name=f"{MENU_KEY}_definicoes")
 def cash_settings_save(
@@ -374,8 +458,8 @@ def cash_settings_save(
 
 @router.post(f"{ROUTE}/pontos", response_class=HTMLResponse, name=f"{MENU_KEY}_pontos")
 def cash_points_save(
-    request: Request, pontos: str = Form(""), por_euro: str = Form(""), por_voucher: str = Form(""),
-    valor: str = Form(""), minimo: str = Form(""), dias: str = Form(""),
+    request: Request, pontos: str = Form(""), por_euro: str = Form(""), por_livro: str = Form("0"),
+    por_voucher: str = Form(""), valor: str = Form(""), minimo: str = Form(""), dias: str = Form(""),
 ) -> Response:
     """Check-in, pontos e vouchers. docs/specs/livraria-pontos-v1.md"""
     with SessionLocal() as session:
@@ -386,16 +470,16 @@ def cash_points_save(
             return refuse(request, "Não tem permissão para esta ação.")
         try:
             settings.save_points(
-                session, access.entity_id, pontos == YES, por_euro, por_voucher, valor, minimo, dias)
+                session, access.entity_id, pontos == YES, por_euro, por_voucher, valor, minimo, dias, por_livro)
             session.commit()
         except CatalogError as error:
             session.rollback()
             typed = {
-                "pontos": pontos, "por_euro": por_euro, "por_voucher": por_voucher, "valor": valor, "minimo": minimo,
-                "dias": dias,
+                "pontos": pontos, "por_euro": por_euro, "por_livro": por_livro, "por_voucher": por_voucher,
+                "valor": valor, "minimo": minimo, "dias": dias,
             }
-            return _page(request, session, access, SETTINGS_TAB, typed=typed, error=str(error))
-        return _back(SETTINGS_TAB, success="Pontos e vouchers guardados.")
+            return _page(request, session, access, CAMPAIGNS_TAB, typed=typed, error=str(error))
+        return _back(CAMPAIGNS_TAB, success="Pontos e vouchers guardados.")
 
 
 __all__ = ["MENU_KEY", "ROUTE", "router"]

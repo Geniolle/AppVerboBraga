@@ -120,7 +120,10 @@
   const inCart = (number) => (cart.find((line) => line.book === number) || { quantity: 0 }).quantity;
   const percentOf = (line) => (line.percent === undefined ? percent : line.percent);
   const lineFull = (line) => bookOf(line.book).price * line.quantity;
-  const lineDiscount = (line) => rules.discountCents(bookOf(line.book).price, line.quantity, percentOf(line));
+  // A campanha vem do servidor, livro a livro, e nunca se guarda na venda. Com o desconto de quem vende, vale o maior.
+  const campaignOf = (book) => (guest ? book.campaign_guest : book.campaign);
+  const offOf = (line) => Math.max(percentOf(line), campaignOf(bookOf(line.book)));
+  const lineDiscount = (line) => rules.discountCents(bookOf(line.book).price, line.quantity, offOf(line));
   const cartDiscount = () => cart.reduce((sum, line) => sum + lineDiscount(line), 0);
   const beforeVoucher = () => cart.reduce((sum, line) => sum + lineFull(line), 0) - cartDiscount();
   const chosenVoucher = () => (guest ? guest.vouchers.find((row) => row.id === voucher && beforeVoucher() >= row.minimum) : null);
@@ -352,6 +355,7 @@
         ],
         lines: cart.map((line) => ({
           book: line.book, quantity: line.quantity, price: bookOf(line.book).price, percent: percentOf(line),
+          campaign: campaignOf(bookOf(line.book)),
         })),
         ...(guest ? { checkin: guest.id } : {}),
         ...(chosenVoucher() ? { voucher } : {}),
@@ -565,7 +569,7 @@
       const label = book.stock <= 0 ? "Esgotado" : book.stock === 1 ? "Último" : "";
       return `<button type="button" class="pos-book${left ? "" : " is-out"}" data-action="${left && state.can_sell ? "add" : "detail"}" data-value="${book.number}" data-book="${book.number}">` +
         `<span class="pos-badge" data-badge hidden></span>${label ? `<span class="pos-flag">${label}</span>` : ""}` +
-        `<span class="pos-art">${cover(book)}</span><span class="pos-tag">${euros(book.price)}</span>` +
+        `<span class="pos-art">${cover(book)}</span><span class="pos-tag">${euros(book.price)}${campaignOf(book) ? `<em>−${rules.percentText(campaignOf(book))}</em>` : ""}</span>` +
         `<span class="pos-title">${h(book.title)}</span><small>${h(book.author)}</small></button>`;
     }).join("")}</div>`;
   }
@@ -580,6 +584,9 @@
     return `<div class="pos-chips"><div>${chip("category", "", "Mais vendidos")}${categories.map((name) => chip("category", name, name)).join("")}</div>` +
       `${pick("author", "Autor", "user")}${pick("publisher", "Editora", "books")}</div>`;
   }
+
+  const campaignPanel = () => state.campaigns.map((row) =>
+    `<p class="pos-campaign"><b>${h(row.name)}</b>${row.offer ? ` ${h(row.offer)}` : ""}</p>`).join("");
 
   function guestPanel() {
     if (!guest) {
@@ -601,7 +608,7 @@
     }
     const held = heldSales().length;
     if (!cart.length) {
-      return `<h2>Venda</h2>${guestPanel()}<div class="pos-empty">${icon("books")}<p>Toque num livro da estante<br>para começar a venda.</p></div>` +
+      return `<h2>Venda</h2>${campaignPanel()}${guestPanel()}<div class="pos-empty">${icon("books")}<p>Toque num livro da estante<br>para começar a venda.</p></div>` +
         (held ? button("held", "", `${icon("pause")}${plural(held, "venda", "vendas")} em espera`, { css: "pos-big pos-plain pos-held-open" }) : "");
     }
     const lines = cart.map((line) => {
@@ -609,12 +616,12 @@
       return `<li>${button("detail", book.number, cover(book), { css: "pos-thumb", name: `Ver ${book.title}` })}<h3>${h(book.title)}</h3>` +
         `<div class="pos-step">${button("less", book.number, icon(line.quantity > 1 ? "minus" : "trash"), { name: `Tirar um: ${book.title}` })}` +
         `<b>${line.quantity}</b>${button("add", book.number, icon("plus"), { name: `Juntar um: ${book.title}` })}</div>` +
-        `<strong>${percentOf(line) ? `<small>−${rules.percentText(percentOf(line))}</small>` : ""}${euros(lineFull(line) - lineDiscount(line))}</strong></li>`;
+        `<strong>${offOf(line) ? `<small>−${rules.percentText(offOf(line))}</small>` : ""}${euros(lineFull(line) - lineDiscount(line))}</strong></li>`;
     }).join("");
     const discount = cartDiscount();
     return `<div class="pos-cart-head"><h2>Venda</h2><span>${plural(cartBooks(cart), "livro", "livros")}</span>` +
       `${button("held", "", `${icon("pause")}Espera${held ? `<i class="pos-count-badge">${held}</i>` : ""}`, { css: "pos-hold" })}` +
-      `${button("clear", "", icon("trash"), { css: "pos-icon", name: "Limpar a venda" })}</div><div class="pos-lines">${guestPanel()}<ul>${lines}</ul></div>` +
+      `${button("clear", "", icon("trash"), { css: "pos-icon", name: "Limpar a venda" })}</div><div class="pos-lines">${campaignPanel()}${guestPanel()}<ul>${lines}</ul></div>` +
       (state.discount_limit || discount
         ? button("discount", "", `${icon("percent")}<span>Desconto</span>${discount ? `<b>${euros(-discount)}</b>` : ""}`, { css: "pos-discount" }) : "") +
       button("charge", "", `<span>Cobrar</span><b>${euros(cartTotal())}</b>`, { css: "pos-pay" });
@@ -735,6 +742,8 @@
       confirmButton("void", "Anular venda", missing || (others && !ui.returned)) + button("void-stop", "", "Voltar", { css: "pos-big pos-plain" });
   }
 
+  const campaignText = (sale) => (sale.campaigns.length ? `Campanha: ${h(sale.campaigns.join(", "))}` : "");
+
   function salePanel() {
     const sale = ui.sales.find((row) => row.number === ui.chosen);
     if (!sale) {
@@ -747,7 +756,7 @@
     }
     return head + (sale.voided ? `<p class="pos-warning">Anulada em ${h(sale.voided.at)} por ${h(sale.voided.by)}: ${h(sale.voided.reason)}</p>` : "") +
       `<ul class="pos-moves">${sale.lines.map((line) => `<li><span>${line.quantity} × ${h(line.title)}${line.discount ? `<small>Desconto ${euros(line.discount)}</small>` : ""}</span><b>${euros(line.total)}</b></li>`).join("")}</ul>` +
-      `<div>${sale.discount ? sumRow("Desconto incluído", sale.discount, "pos-muted") : ""}${sale.voucher ? sumRow("Do qual, voucher", sale.voucher, "pos-muted") : ""}${sumRow("Total", sale.total)}${payments.map((row) => sumRow(sale.voided ? `Devolvido em ${row.name}` : row.name + (row.at ? `, ${row.at}` : ""), sale.voided ? -row.amount : row.amount, "pos-muted")).join("")}` +
+      `<div>${sale.discount ? sumRow("Desconto incluído", sale.discount, "pos-muted") : ""}${sale.voucher ? sumRow("Do qual, voucher", sale.voucher, "pos-muted") : ""}${campaignText(sale) ? `<p class="pos-muted">${campaignText(sale)}</p>` : ""}${sumRow("Total", sale.total)}${payments.map((row) => sumRow(sale.voided ? `Devolvido em ${row.name}` : row.name + (row.at ? `, ${row.at}` : ""), sale.voided ? -row.amount : row.amount, "pos-muted")).join("")}` +
       `${sale.due ? sumRow("Falta pagar", sale.due) : ""}${sale.customer_due > sale.due ? sumRow("Deve em todas as vendas", sale.customer_due, "pos-muted") : ""}</div>` +
       (state.can_sell && sale.due ? button("receive", sale.number, "Receber dívida", { css: "pos-big pos-primary" }) : "") +
       button("print", sale.number, `${icon("print")}Imprimir`, { css: "pos-big pos-plain pos-print" }) +
@@ -847,7 +856,7 @@
         (ui.received
           ? `<p>${h(sale.customer)} pagou ${euros(last.amount)} em ${names}. ${sale.due ? `Ainda deve ${euros(sale.due)} da venda ${sale.document}` : `A venda ${sale.document} está paga`}.</p>`
           : `<p>${sale.document}, de ${euros(sale.total)}, ${plural(sale.books, "livro", "livros")}, em ${names}</p>` +
-            `${sale.customer ? `<p>Cliente: ${h(sale.customer)}</p>` : ""}${sale.discount ? `<p>Desconto de ${euros(sale.discount)}${sale.voucher ? `, com voucher de ${euros(sale.voucher)}` : ""}</p>` : ""}`) +
+            `${sale.customer ? `<p>Cliente: ${h(sale.customer)}</p>` : ""}${sale.discount ? `<p>Desconto de ${euros(sale.discount)}${sale.voucher ? `, com voucher de ${euros(sale.voucher)}` : ""}</p>` : ""}${campaignText(sale) ? `<p>${campaignText(sale)}</p>` : ""}`) +
         `${pointsText(sale) ? `<p>${pointsText(sale)}</p>` : ""}` +
         `${button("next", "", "Nova venda", { css: "pos-big pos-plain" })}` +
         `${button("print", "", `${icon("print")}Imprimir comprovativo`, { css: "pos-big pos-ghost pos-print" })}</div>`;
@@ -1016,7 +1025,7 @@
           button("discount-set", value, value ? rules.percentText(value) : "Sem", { css: "pos-plain", on: now === value })).join("")}</div>` +
         `<div class="pos-box ${typed > limit ? "is-wrong" : ""}">Outro valor<b>${rules.percentText(typed)}</b></div>` +
         `<div class="pos-pad">${keys.map((key) => button("digit", key, key)).join("")}${button("digit", "back", icon("erase"), { name: "Apagar" })}</div>` +
-        `${button("discount-set", typed, "Aplicar", { css: "pos-big pos-primary", off: !typed || typed > limit })}<p class="pos-muted">${limit < 10000 ? `Pode dar até ${rules.percentText(limit)}.` : "Sem limite."} O desconto de um livro substitui o da venda.</p></div></div>`, "pos-sheet-discount");
+        `${button("discount-set", typed, "Aplicar", { css: "pos-big pos-primary", off: !typed || typed > limit })}<p class="pos-muted">${limit < 10000 ? `Pode dar até ${rules.percentText(limit)}.` : "Sem limite."} O desconto de um livro substitui o da venda.${state.campaigns.length ? " Nos livros em campanha vale o desconto maior." : ""}</p></div></div>`, "pos-sheet-discount");
     },
     "drop-held": () => sheet("Apagar da espera", `${sheetHead("Apagar da espera?")}<p>Esta venda não ficou registada e não se recupera. O stock não muda.</p><div class="pos-actions">` +
       `${button("drop-held-yes", ui.heldId, "Apagar", { css: "pos-big pos-primary" })}${button("close-layer", "", "Voltar", { css: "pos-big pos-plain" })}</div>`),
@@ -1039,7 +1048,7 @@
     return `<h1>${h(entity)}</h1>${note(top)}<hr><p>${sale.document}\n${h(sale.at)}\nAtendido por ${h(sale.by)}${sale.customer ? `\nCliente: ${h(sale.customer)}` : ""}</p>` +
       `${sale.voided ? "<h2>ANULADA</h2>" : ""}<hr>${sale.lines.map((row) => `<div><span>${h(row.title)}</span></div>` +
         `${line(`${row.quantity} × ${euros(row.price)}`, row.price * row.quantity)}${row.discount ? line("Desconto", -row.discount) : ""}`).join("")}<hr>` +
-      `${line("Total", sale.total, "is-total")}${sale.voucher ? `<p>O desconto inclui um voucher de ${euros(sale.voucher)}.</p>` : ""}${sale.payments.map((row) => line(row.name + (row.at ? `, ${row.at}` : ""), row.amount) +
+      `${line("Total", sale.total, "is-total")}${sale.voucher ? `<p>O desconto inclui um voucher de ${euros(sale.voucher)}.</p>` : ""}${campaignText(sale) ? `<p>${campaignText(sale)}</p>` : ""}${sale.payments.map((row) => line(row.name + (row.at ? `, ${row.at}` : ""), row.amount) +
         (row.change ? line("Entregue", row.tendered) + line("Troco", row.change) : "")).join("")}` +
       `${sale.due ? line("Falta pagar", sale.due, "is-total") : ""}${pointsText(sale) ? `<hr><p>${pointsText(sale)}</p>` : ""}<hr><p>Documento interno. Não serve de fatura.</p>${note(footer)}`;
   }

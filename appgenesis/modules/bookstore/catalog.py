@@ -275,7 +275,7 @@ def delete_product(session: Session, entity_id: int, number: int) -> str:
 def delete_item(session: Session, entity_id: int, kind: str, item_id: int) -> None:
     lock_entity(session, entity_id)
     row = get_item(session, entity_id, kind, item_id)
-    delete_inactive(session, row, "Há livros com este valor. Fica nos inativos.")
+    delete_inactive(session, row, "Há livros ou campanhas com este valor. Fica nos inativos.")
 
 
 __all__ = [

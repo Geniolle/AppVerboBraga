@@ -116,3 +116,11 @@ test('check-in manda só o código lido', async () => {
   await api.checkIn('abc');
   assert.deepEqual(server.writes, [{ path: '/bookstore/checkin', data: { token: 'abc' } }]);
 });
+
+test('Início: um servidor sem campanhas não parte o ecrã, e as vistas ficam por pessoa', async () => {
+  await enter();
+  assert.deepEqual((await api.getHome()).campaigns, []);
+  await vault.writeSeenCampaigns('1_1', [3, 4]);
+  assert.deepEqual(await vault.readSeenCampaigns('1_1'), [3, 4]);
+  assert.deepEqual(await vault.readSeenCampaigns('1_2'), []);
+});

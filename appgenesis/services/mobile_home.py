@@ -12,7 +12,7 @@ from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import User
 from appgenesis.services.access_filter import resolve_menu_actions_v1
 from appgenesis.services.home_cards import build_home_blocks_v1
-from appgenesis.services.mobile_bookstore import points_view
+from appgenesis.services.mobile_bookstore import campaigns_view, points_view
 from appgenesis.services.mobile_forms import _denied, _refused
 from appgenesis.services.mobile_sessions import MobileActor
 from appgenesis.services.mobile_views import _app_menu_settings, _is_record_menu, _key, _load
@@ -234,12 +234,19 @@ class _Shape:
 
 
 def _bookstore_cards(session: Any, actor: MobileActor) -> list[dict[str, Any]]:
-    """Pontos e vouchers da livraria. scan: a app mostra o leitor do check-in."""
+    """Campanhas, pontos e vouchers da livraria. scan: a app mostra o leitor do check-in."""
+    cards = []
+    running = campaigns_view(session, actor.entity_id)
+    if running:
+        cards.append(_Shape.card("livraria-campanhas", "Campanhas da livraria", [_Shape.group([
+            _Shape.row(row["title"], _join(row["offer"], row["message"], row["until"])) for row in running
+        ])], icon="megaphone"))
     view = points_view(session, actor.entity_id, actor.entity_user_id)
     if view is None:
-        return []
+        return cards
     rows = [_Shape.row(view["balance"], view["missing"]), *(_Shape.row(*voucher) for voucher in view["vouchers"])]
-    return [_Shape.card("livraria-pontos", "Pontos da livraria", [_Shape.group(rows)], icon="book-open", scan=True)]
+    return [*cards, _Shape.card(
+        "livraria-pontos", "Pontos da livraria", [_Shape.group(rows)], icon="book-open", note=view["earning"], scan=True)]
 
 
 def list_home_cards(session: Any, actor: MobileActor) -> list[dict[str, Any]]:

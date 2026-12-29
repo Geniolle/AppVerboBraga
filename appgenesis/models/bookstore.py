@@ -48,6 +48,7 @@ SALE_STATUSES = ("completed", "voided")
 # earn e voucher_void somam; earn_void e voucher tiram.
 POINT_KINDS = ("earn", "earn_void", "voucher", "voucher_void")
 CASH_SESSION_STATUSES = ("open", "closed")
+CAMPAIGN_KINDS = ("discount", "points", "notice")
 
 MONEY = Numeric(10, 2)
 COST = Numeric(12, 4)
@@ -93,6 +94,7 @@ class BookstoreSettings(TimestampMixin, Base):
     # Check-in, pontos e vouchers: docs/specs/livraria-pontos-v1.md
     points_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     points_per_euro: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default=text("1"))
+    points_per_book: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     voucher_points: Mapped[int] = mapped_column(Integer, nullable=False, default=100, server_default=text("100"))
     voucher_value: Mapped[Decimal] = mapped_column(
         MONEY, nullable=False, default=Decimal("5"), server_default=text("5")
@@ -105,8 +107,8 @@ class BookstoreSettings(TimestampMixin, Base):
     __table_args__ = (
         # Com a compra minima acima do valor do voucher, uma venda nunca fica a zero.
         CheckConstraint(
-            "points_per_euro > 0 AND voucher_points > 0 AND voucher_value > 0 AND voucher_minimum > voucher_value "
-            "AND voucher_days > 0",
+            "points_per_euro >= 0 AND points_per_book >= 0 AND points_per_euro + points_per_book > 0 "
+            "AND voucher_points > 0 AND voucher_value > 0 AND voucher_minimum > voucher_value AND voucher_days > 0",
             name="ck_bookstore_settings_points",
         ),
         CheckConstraint(
@@ -405,6 +407,8 @@ class BookstoreSaleLine(Base):
     voucher_amount: Mapped[Decimal] = mapped_column(
         MONEY, nullable=False, default=Decimal("0"), server_default=text("0")
     )
+    # A campanha que deu o desconto desta linha, com o nome desse dia.
+    campaign_name: Mapped[Optional[str]] = mapped_column(String(80))
     line_total: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
     unit_cost: Mapped[Decimal] = mapped_column(COST, nullable=False)
 
@@ -633,4 +637,39 @@ class BookstorePoint(Base):
             name="ck_bookstore_points_origin",
         ),
         Index("ix_bookstore_points_member", "entity_id", "member_id"),
+    )
+
+
+# ###################################################################################
+# (8) CAMPANHAS: docs/specs/livraria-campanhas-v1.md
+# ###################################################################################
+class BookstoreCampaign(TimestampMixin, Base):
+    """value: a percentagem de desconto, ou por quanto se multiplicam os pontos. Um aviso nao tem valor."""
+
+    __tablename__ = "bookstore_campaigns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    message: Mapped[Optional[str]] = mapped_column(String(300))
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    value: Mapped[Optional[Decimal]] = mapped_column(PERCENT)
+    # So os livros desta categoria. Vazio: todos.
+    category_id: Mapped[Optional[int]] = mapped_column(Integer)
+    only_checkin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # Dias de Lisboa, os dois incluidos.
+    starts_on: Mapped[date] = mapped_column(Date, nullable=False)
+    ends_on: Mapped[date] = mapped_column(Date, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+
+    __table_args__ = (
+        _entity_fk("category_id", "bookstore_lists", "fk_bookstore_campaigns_category"),
+        CheckConstraint(_in("kind", CAMPAIGN_KINDS), name="ck_bookstore_campaigns_kind"),
+        CheckConstraint(
+            "(kind = 'discount' AND value > 0 AND value < 100) OR (kind = 'points' AND value >= 2 AND value <= 10) "
+            "OR (kind = 'notice' AND value IS NULL AND category_id IS NULL AND message IS NOT NULL)",
+            name="ck_bookstore_campaigns_value",
+        ),
+        CheckConstraint("ends_on >= starts_on", name="ck_bookstore_campaigns_dates"),
+        Index("ix_bookstore_campaigns_dates", "entity_id", "ends_on"),
     )

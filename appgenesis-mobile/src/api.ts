@@ -110,6 +110,8 @@ export type HomeCard = {
   /** Mostra o botão que lê o QR do ponto de venda. */
   scan?: boolean;
 };
+/** Campanha da livraria em vigor, já em texto. */
+export type Campaign = { id: number; title: string; offer: string; message: string; until: string };
 export type Device = {
   id: string;
   name: string;
@@ -286,7 +288,10 @@ export async function logout(): Promise<void> {
 // ---------------------------------------------------------------------------
 export const getMenus = () => authorized<{ menus: Menu[] }>('/menus').then((data) => data.menus);
 
-export const getHome = () => authorized<{ cards: HomeCard[] }>('/home').then((data) => data.cards);
+export const getHome = () =>
+  authorized<{ cards: HomeCard[]; campaigns?: Campaign[] }>('/home').then((data) => ({
+    cards: data.cards, campaigns: data.campaigns ?? [],
+  }));
 
 export const getDevices = () => authorized<{ devices: Device[] }>('/devices').then((data) => data.devices);
 

@@ -731,6 +731,9 @@
 }
 
 /* Check-in do cliente. Com livros, desliza com eles: nunca empurra o botao Cobrar. */
+.pos-tag em { margin-left: 6px; color: var(--ok); font-size: 15px; font-style: normal; }
+.pos .pos-campaign { flex: none; margin: 0 16px 8px; padding: 8px 12px; border-radius: 10px; background: var(--okbg); font-size: 15px; overflow-wrap: anywhere; }
+.pos .pos-lines .pos-campaign { margin: 0 0 8px; }
 .pos-guest { flex: none; display: grid; gap: 8px; margin: 0 16px 10px; padding: 10px 6px 10px 14px; border-radius: 14px; background: #edf3fb; }
 .pos-guest > div { display: flex; align-items: center; gap: 10px; }
 .pos-guest > div > span { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }

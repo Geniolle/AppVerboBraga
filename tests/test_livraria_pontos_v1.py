@@ -303,9 +303,9 @@ def test_anular_uma_venda_a_credito_por_pagar_nao_mexe_nos_pontos(manager, facto
 # ###################################################################################
 def test_definicoes(client, factory):
     _enter(client, ADMIN)
-    form = {"pontos": "sim", "por_euro": "2", "por_voucher": "50", "valor": "2,50", "minimo": "5", "dias": "60"}
+    form = {"pontos": "sim", "por_euro": "2", "por_livro": "0", "por_voucher": "50", "valor": "2,50", "minimo": "5", "dias": "60"}
     assert client.post(f"{CASH_URL}/pontos", data=form, headers=ORIGIN).status_code == 303
-    page = client.get(f"{CASH_URL}?tab=definicoes").text
+    page = client.get(f"{CASH_URL}?tab=campanhas").text
     assert 'value="2,50"' in page and 'value="5,00"' in page
     bad = client.post(f"{CASH_URL}/pontos", data={**form, "minimo": "2,50"}, headers=ORIGIN)
     assert bad.status_code == 422 and "maior do que o valor do voucher" in bad.text
@@ -314,7 +314,7 @@ def test_definicoes(client, factory):
     # O outro formulario continua a gravar sozinho.
     other = {"limite": "15", "cabecalho": "", "rodape": ""}
     assert client.post(f"{CASH_URL}/definicoes", data=other, headers=ORIGIN).status_code == 303
-    assert 'value="2,50"' in client.get(f"{CASH_URL}?tab=definicoes").text
+    assert 'value="2,50"' in client.get(f"{CASH_URL}?tab=campanhas").text
 
 
 def test_relatorio_de_clientes(manager, factory):

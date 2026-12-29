@@ -10,6 +10,10 @@
   {% if pos_route %}<a class="bookstore-open-pos" href="{{ pos_route }}">Abrir ponto de venda</a>{% endif %}
 {% endblock %}
 
+{% block module_scripts %}
+  {% if tab == "campanhas" %}<script src="/static/js/modules/bookstore/campaigns_v1.js?v={{ asset_version }}" defer></script>{% endif %}
+{% endblock %}
+
 {% block module_tabs %}
   <nav id="submenu-items" class="menu-tabs" aria-label="Abas da caixa">
     {% for key, label in tabs %}
@@ -330,7 +334,7 @@
   <section id="livraria-definicoes" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1">
     <h2>Definições</h2>
     <form method="post" class="admin-subprocess-form-v1" action="{{ route }}/definicoes">
-      {% if error and not points_error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+      {% if error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
       <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
         <div class="field admin-subprocess-field-v1">
           <label for="definicoes-limite">Desconto máximo de quem vende (%) *</label>
@@ -358,15 +362,127 @@
   </section>
 {% endmacro %}
 
+{# ################################################################################### #}
+{# (5) CAMPANHAS #}
+{# ################################################################################### #}
+{% macro campaign_form(values, id, key, readonly) %}
+  <form method="post" class="admin-subprocess-form-v1" data-campaign-form action="{{ route }}/campanhas{% if key is not none %}?editar={{ key }}{% endif %}">
+    {% if error and not points_error and (key is not none or editing is none) %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+    <fieldset class="bookstore-form-grid"{% if readonly %} disabled{% endif %}>
+      <div class="field admin-subprocess-field-v1">
+        <label for="{{ id }}-nome">Nome *</label>
+        <input id="{{ id }}-nome" name="nome" type="text" maxlength="80" autocomplete="off" required value="{{ values.get('nome', '') }}">
+      </div>
+      {{ choice("tipo", "Tipo", id, [("discount", "Desconto"), ("points", "Pontos a multiplicar"), ("notice", "Só aviso")], values.get("tipo", "discount")) }}
+      <div class="field admin-subprocess-field-v1" data-campaign-for="discount points">
+        <label for="{{ id }}-valor" data-campaign-value>Desconto (%) *</label>
+        <input id="{{ id }}-valor" name="valor" type="text" inputmode="decimal" maxlength="6" autocomplete="off" value="{{ values.get('valor', '') }}">
+      </div>
+      <div class="field admin-subprocess-field-v1" data-campaign-for="discount points">
+        <label for="{{ id }}-categoria">Livros</label>
+        <select id="{{ id }}-categoria" name="categoria">
+          <option value="">Todos</option>
+          {% for value, label in categories %}<option value="{{ value }}"{% if values.get('categoria') == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field admin-subprocess-field-v1" data-campaign-for="discount">
+        <label for="{{ id }}-checkin">Quem recebe</label>
+        <select id="{{ id }}-checkin" name="checkin">
+          <option value="nao">Toda a gente</option>
+          <option value="sim"{% if values.get('checkin') == 'sim' %} selected{% endif %}>Só com check-in</option>
+        </select>
+      </div>
+      <div class="field admin-subprocess-field-v1">
+        <label for="{{ id }}-inicio">Primeiro dia *</label>
+        <input id="{{ id }}-inicio" name="inicio" type="date" required value="{{ values.get('inicio', '') }}">
+      </div>
+      <div class="field admin-subprocess-field-v1">
+        <label for="{{ id }}-fim">Último dia *</label>
+        <input id="{{ id }}-fim" name="fim" type="date" required value="{{ values.get('fim', '') }}">
+      </div>
+      {{ choice("estado", "Estado", id, [("ativo", "Ativa"), ("inativo", "Inativa")], values.get("estado", "ativo")) }}
+      <div class="field admin-subprocess-field-v1 bookstore-campaign-message">
+        <label for="{{ id }}-mensagem">Mensagem na app</label>
+        <textarea id="{{ id }}-mensagem" name="mensagem" rows="3" maxlength="{{ message_limit }}">{{ values.get('mensagem', '') }}</textarea>
+      </div>
+    </fieldset>
+    <p class="bookstore-hint">Enquanto decorre, a campanha aparece na app Gênesis de todas as pessoas da entidade. O desconto entra sozinho no ponto de venda e não conta para o limite de quem vende. Descontos não se somam: vale o maior.</p>
+    <div class="form-action-row admin-subprocess-actions-v1">
+      {% if not readonly %}<button type="submit" class="action-btn">Guardar</button>{% endif %}
+      <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">{{ "Fechar" if readonly else "Cancelar" }}</button>
+    </div>
+  </form>
+{% endmacro %}
+
+{% macro campaigns_card(rows, active) %}
+  {% set id = "livraria-campanhas-" ~ ("ativas" if active else "inativas") %}
+  <section id="{{ id }}" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1"
+    {% if active and can_create %}data-admin-subprocess-inline-create-enabled="1"{% endif %}>
+    <h2>Campanhas {{ "ativas" if active else "inativas" }}</h2>
+    {% if active and can_create %}
+    <button type="button" class="admin-subprocess-inline-create-btn-v1" data-admin-subprocess-inline-create="livraria-criar" title="Criar campanha">
+      <span class="admin-subprocess-inline-create-icon-v1" aria-hidden="true">+</span><span>Criar campanha</span>
+    </button>
+    {% endif %}
+    {% if rows %}
+    <div class="admin-subprocess-table-wrap-v1">
+      <table id="{{ id }}-table" class="admin-subprocess-table-v1 bookstore-table"
+        data-admin-responsive-table="1" data-admin-inline-edit-param="editar" data-admin-inline-tab="livraria-editar">
+        <thead>
+          <tr>
+            <th class="admin-col-main-v1" data-admin-column-key="title" data-admin-always-visible="1">Nome</th>
+            <th class="admin-col-text-v1" data-admin-column-key="offer" data-admin-responsive-priority="2">Campanha</th>
+            <th class="admin-col-text-v1" data-admin-column-key="starts" data-admin-responsive-priority="4">Primeiro dia</th>
+            <th class="admin-col-text-v1" data-admin-column-key="ends" data-admin-responsive-priority="3">Último dia</th>
+            <th class="admin-col-status-v1" data-admin-column-key="status" data-admin-always-visible="1">Estado</th>
+            <th class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          {% set href = route ~ "?tab=campanhas&editar=" ~ row.id %}
+          {% set verb = "Editar" if can_edit else "Exibir" %}
+          <tr class="admin-subprocess-row-clickable-v1" data-row-edit-href="{{ href }}" data-record-key="{{ row.id }}">
+            <td class="admin-col-main-v1" data-admin-column-key="title">{{ row.name }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="offer">{{ row.offer }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="starts">{{ row.starts }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="ends">{{ row.ends }}</td>
+            <td class="admin-col-status-v1" data-admin-column-key="status">{{ status_badge(row.phase == "A decorrer", row.phase) }}</td>
+            <td class="admin-col-actions-v1" data-admin-column-key="actions">
+              <div class="table-actions">
+                <a class="table-icon-btn" href="{{ href }}" title="{{ verb }}" aria-label="{{ verb }} {{ row.name }}">{{ verb }}</a>
+                {% if not active and can_delete %}
+                <form method="post" action="{{ route }}/campanhas?editar={{ row.id }}" data-appgenesis-confirm="1" data-appgenesis-confirm-title="Eliminar"
+                  data-appgenesis-confirm-message="Eliminar «{{ row.name }}»? Não é possível recuperar. As vendas já feitas não mudam."
+                  data-appgenesis-confirm-action-label="Eliminar" data-appgenesis-confirm-danger="1">
+                  <input type="hidden" name="operacao" value="eliminar">
+                  <button type="submit" title="Eliminar">Eliminar</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="{{ id }}-limiter" class="table-limiter"></div>
+    {% else %}
+    <p class="empty">Sem campanhas {{ "ativas" if active else "inativas" }}.</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
 {% macro points_card() %}
   <section id="livraria-pontos" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1">
-    <h2>Pontos e vouchers</h2>
+    <h2>Regra dos pontos</h2>
     <form method="post" class="admin-subprocess-form-v1" action="{{ route }}/pontos">
       {% if error and points_error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
       <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
         {{ choice("pontos", "Check-in e pontos", "pontos", [("nao", "Desligado"), ("sim", "Ligado")], points.pontos) }}
         {% for name, label, mode in [
-          ("por_euro", "Pontos por euro", "numeric"), ("por_voucher", "Pontos por voucher", "numeric"),
+          ("por_euro", "Pontos por cada euro", "numeric"), ("por_livro", "Pontos por cada livro", "numeric"),
+          ("por_voucher", "Pontos por voucher", "numeric"),
           ("valor", "Valor do voucher (€)", "decimal"), ("minimo", "Compra mínima para o usar (€)", "decimal"),
           ("dias", "Validade do voucher (dias)", "numeric"),
         ] %}
@@ -376,7 +492,7 @@
         </div>
         {% endfor %}
       </fieldset>
-      <p class="bookstore-hint">A pessoa ganha pontos quando faz check-in no ponto de venda com a app Gênesis. Ao chegar aos pontos de um voucher, ele aparece na app dela. Uma mudança vale para as vendas e os vouchers seguintes.</p>
+      <p class="bookstore-hint">A pessoa ganha pontos quando faz check-in no ponto de venda com a app Gênesis. Com 0, o euro ou o livro não conta; com os dois, somam-se. Ao chegar aos pontos de um voucher, ele aparece na app dela. Uma mudança vale para as vendas e os vouchers seguintes.</p>
       {% if can_edit %}
       <div class="form-action-row admin-subprocess-actions-v1">
         <button type="submit" class="action-btn">Guardar</button>
@@ -388,16 +504,17 @@
 {% endmacro %}
 
 {# ################################################################################### #}
-{# (5) PAGINA #}
+{# (6) PAGINA #}
 {# ################################################################################### #}
 {% block module_content %}
-  {% if tab == "formas" and can_create %}
+  {% if tab in ("formas", "campanhas") and can_create %}
+  {% set new_label = "Criar campanha" if tab == "campanhas" else "Criar forma de pagamento" %}
   <section class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1 appgenesis-process-action-card-v1"
     data-admin-subprocess="livraria-criar" data-admin-subprocess-role="form" data-admin-subprocess-inline-create-enabled="1">
     <div class="appgenesis-process-action-toolbar-v1">
       <details class="entity-create-collapse admin-subprocess-create-collapse-v1 appgenesis-process-action-details-v1"{% if create_values %} open{% endif %}>
-        <summary class="appgenesis-process-action-toggle-v1"><span>Criar forma de pagamento</span></summary>
-        <div class="entity-create-body appgenesis-process-action-panel-v1">{{ method_form(create_values or {}, "criar", none, false) }}</div>
+        <summary class="appgenesis-process-action-toggle-v1"><span>{{ new_label }}</span></summary>
+        <div class="entity-create-body appgenesis-process-action-panel-v1">{{ campaign_form(create_values or new_values, "criar", none, false) if tab == "campanhas" else method_form(create_values or {}, "criar", none, false) }}</div>
       </details>
     </div>
   </section>
@@ -405,7 +522,7 @@
   {% if editing is not none %}
   <section id="livraria-editar" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1"
     data-admin-subprocess="livraria-editar" data-admin-inline-edit-form="1">
-    {% if tab == "caixas" %}{{ cash_detail() }}{% elif tab == "entregas" %}{{ handover_detail() }}{% else %}{{ method_form(edit_values, "editar", editing, not can_edit) }}{% endif %}
+    {% if tab == "caixas" %}{{ cash_detail() }}{% elif tab == "entregas" %}{{ handover_detail() }}{% elif tab == "campanhas" %}{{ campaign_form(edit_values, "editar", editing, not can_edit) }}{% else %}{{ method_form(edit_values, "editar", editing, not can_edit) }}{% endif %}
   </section>
   {% endif %}
   {% if tab == "caixas" %}
@@ -415,6 +532,9 @@
     {{ handovers_card(confirmed_rows, true) }}
   {% elif tab == "definicoes" %}
     {{ settings_card() }}
+  {% elif tab == "campanhas" %}
+    {{ campaigns_card(active_rows, true) }}
+    {{ campaigns_card(inactive_rows, false) }}
     {{ points_card() }}
   {% else %}
     {{ methods_card(active_rows, true) }}

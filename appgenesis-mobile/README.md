@@ -35,6 +35,8 @@ O ficheiro `genesis-teste-apk` fica 14 dias na página da execução, em **Actio
 - **Formulários:** campos, opções e obrigatórios vêm do servidor (`src/RecordForm.tsx`). Não repetir regras no app.
 - **O que o app não sabe desenhar** (`kind: "site"`, `supported: false`) mostra o nome e indica o site.
 - **Câmara:** só no check-in da livraria (`src/app/(app)/checkin.tsx`), para ler o QR. Não tira nem guarda imagens.
+- **Campanhas da livraria:** aviso ao abrir o Início, uma vez por campanha, pessoa e telemóvel (`src/Campaigns.tsx`). Não são
+  notificações: com o app fechado, nada aparece.
 - **Endereços nos registos:** só se abrem `http(s)`, telefone e email (`linkFor`).
 - **Ícones dos menus:** gerados do catálogo do site com `python appgenesis-mobile/scripts/generate_icons.py`.
 

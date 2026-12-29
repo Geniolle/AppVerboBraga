@@ -21,7 +21,7 @@ Quem compra na livraria faz **check-in** no ponto de venda com o telemóvel. A v
 | QR Code | Serve uma vez, para uma pessoa, durante 5 minutos. Na base de dados fica só o hash. Ler o QR não basta: grava-se quando a pessoa confirma. Na app, ler dentro do leitor já é confirmar. |
 | Check-in feito | Vale 12 horas e uma só venda. Acompanha a venda posta em espera e sai quando ela acaba ou é limpa. |
 | Quem pode | Conta ativa da mesma entidade do ponto de venda, com pessoa associada. Não precisa de nenhum menu da Livraria. A conta de suporte não faz check-in. |
-| Pontos | Total pago, já com descontos, vezes os pontos por euro, arredondado para baixo. O número fixa-se na venda: mudar a regra não muda o passado. |
+| Pontos | Pelo valor pago, já com descontos, pelo número de livros ou pelos dois (`docs/specs/livraria-campanhas-v1.md`). O número fixa-se na venda: mudar a regra não muda o passado. |
 | Venda a crédito | Com check-in, quem deve é a pessoa do check-in. Os pontos entram quando a dívida fica toda paga. |
 | Voucher | É um desconto, não um pagamento: caixa e relatórios continuam certos. Divide-se pelos livros em proporção. Um por venda. Não conta para o limite de desconto de quem vende. |
 | Emissão | Automática, ao chegar aos pontos definidos; os pontos descem nesse momento. Valor, compra mínima e validade ficam os do dia da emissão. |
@@ -30,12 +30,13 @@ Quem compra na livraria faz **check-in** no ponto de venda com o telemóvel. A v
 
 ## 4. Configuração
 
-**Caixa → Definições → Pontos e vouchers**, por entidade, para quem tem Editar no menu Caixa:
+**Caixa → Campanhas → Regra dos pontos**, por entidade, para quem tem Editar no menu Caixa:
 
 | Campo | Valor inicial |
 |---|---|
 | Check-in e pontos | Desligado |
-| Pontos por euro | 1 |
+| Pontos por cada euro | 1 |
+| Pontos por cada livro | 0 |
 | Pontos por voucher | 100 |
 | Valor do voucher | 5,00 € |
 | Compra mínima para usar o voucher | 10,00 € (sempre maior do que o valor do voucher) |
@@ -49,7 +50,7 @@ Desligar esconde o check-in e o cartão da app. Pontos e vouchers ficam guardado
 - `bookstore_vouchers`: número por entidade, pessoa, valor, compra mínima, validade, pontos que custou, usado em, cancelado em.
 - `bookstore_points`: extrato com sinal (`earn`, `earn_void`, `voucher`, `voucher_void`). O saldo é a soma. Cada venda e cada voucher só entram uma vez por tipo.
 - `bookstore_sales`: `checkin_id` (único), `voucher_id` e `points`. `bookstore_sale_lines`: `voucher_amount`, a parte do voucher dentro do desconto da linha.
-- `bookstore_settings`: os seis campos da secção 4.
+- `bookstore_settings`: os campos da secção 4 (`points_per_book` veio com `livraria08`).
 
 ## 6. Privacidade
 
@@ -76,4 +77,6 @@ Desligar esconde o check-in e o cartão da app. Pontos e vouchers ficam guardado
 1. Servidor, ponto de venda, relatório, definições e logótipo da entidade na barra (em vez do nome).
 2. App 0.5.0, com o leitor de QR. Depois do servidor, porque a app de testes usa a produção.
 
-Fora do âmbito: aniversários, campanhas, pontos em atividades que não são compras e envio de notificações.
+As campanhas vieram depois: `docs/specs/livraria-campanhas-v1.md`.
+
+Fora do âmbito: aniversários, pontos em atividades que não são compras e envio de notificações.
