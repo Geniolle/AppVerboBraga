@@ -169,6 +169,7 @@ def send_whatsapp_template_message(
     graph_api_version: str,
     template_name: str,
     template_language: str,
+    callback_reference: str = "",
 ) -> tuple[bool, str, str]:
     """Send the complete Agenda summary as the first body parameter of an approved template."""
     clean_recipient = normalize_whatsapp_recipient(recipient_phone)
@@ -200,6 +201,8 @@ def send_whatsapp_template_message(
             }],
         },
     }
+    if callback_reference:
+        payload["biz_opaque_callback_data"] = callback_reference
     try:
         response = httpx.post(url, headers=headers, json=payload, timeout=20.0)
     except httpx.RequestError as exc:
@@ -209,6 +212,9 @@ def send_whatsapp_template_message(
     except ValueError:
         response_payload = {}
     if not response.is_success:
+        block = response_payload.get("error") if isinstance(response_payload, dict) else None
+        if callback_reference and isinstance(block, dict) and type(block.get("code")) is int:
+            return False, "", f"Meta #{block['code']}"
         return False, "", extract_whatsapp_api_error(response_payload)
     messages = response_payload.get("messages") if isinstance(response_payload, dict) else None
     message_id = (

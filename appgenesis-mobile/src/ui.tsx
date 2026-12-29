@@ -25,15 +25,19 @@ import { initials, shortLabel, type CardData } from '@/format';
 import { ICONS } from '@/icons';
 import { useSignedIn } from '@/session';
 
+const LENS_INSET = 4;
+
 const LIGHT = {
-  bg: '#ffffff', card: '#f4f5f9', line: '#dfe2ea', text: '#171a26', muted: '#5f6678',
+  bg: '#e9ecf8', card: '#f4f5f9', line: '#dfe2ea', text: '#171a26', muted: '#5f6678',
   primary: '#3f51b5', onPrimary: '#ffffff', tint: '#e9ecfb', error: '#a02a2a', errorBg: '#fdeeee',
   warn: '#6b4e00', warnBg: '#fdf0c8', ok: '#1c6538', okBg: '#def3e4',
+  glass: 'rgba(255,255,255,0.6)', glassLine: 'rgba(255,255,255,0.9)', orbA: '#c5cbf3', orbB: '#f3cfe2',
 };
 const DARK: typeof LIGHT = {
-  bg: '#101218', card: '#1a1d26', line: '#2f3443', text: '#f1f2f7', muted: '#a0a6b8',
+  bg: '#0c0e18', card: '#1a1d26', line: '#2f3443', text: '#f1f2f7', muted: '#a0a6b8',
   primary: '#aeb6ff', onPrimary: '#14172b', tint: '#262b49', error: '#ffb0a8', errorBg: '#3b1f1f',
   warn: '#f3d98b', warnBg: '#3b3317', ok: '#98dbae', okBg: '#1a3625',
+  glass: 'rgba(255,255,255,0.08)', glassLine: 'rgba(255,255,255,0.18)', orbA: '#2a2f6b', orbB: '#4a1f45',
 };
 export type Palette = typeof LIGHT;
 export const usePalette = (): Palette => (useColorScheme() === 'dark' ? DARK : LIGHT);
@@ -67,7 +71,22 @@ export function Icon({ name, size = 24, color }: { name: string; size?: number; 
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const palette = usePalette();
-  return <View style={[styles.card, { backgroundColor: palette.card }, style]}>{children}</View>;
+  return (
+    <View style={[styles.card, { backgroundColor: palette.glass, borderColor: palette.glassLine }, style]}>
+      {children}
+    </View>
+  );
+}
+
+/** Fundo com profundidade para o efeito de vidro: duas manchas suaves atrás do conteúdo. */
+export function Orbs() {
+  const palette = usePalette();
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
+      <View style={[styles.orb, styles.orbTop, { backgroundColor: palette.orbA }]} />
+      <View style={[styles.orb, styles.orbBottom, { backgroundColor: palette.orbB }]} />
+    </View>
+  );
 }
 
 // Cores das etiquetas do site: vermelho quando falta uma pessoa, amarelo no que está por resolver.
@@ -272,6 +291,7 @@ export function Screen({
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
     <View style={[styles.fill, { backgroundColor: palette.bg, paddingTop: insets.top }]}>
+      <Orbs />
       <View style={styles.header}>
         {back ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={onBack ?? goBack} style={[styles.touch, styles.backTouch]}>
@@ -292,7 +312,7 @@ export function Screen({
           </Pressable>
         ) : null}
       </View>
-      <View style={styles.fill}>{children}</View>
+      <View style={[styles.fill, back ? null : { paddingBottom: insets.bottom + 96 }]}>{children}</View>
       {back ? null : <BottomBar />}
     </View>
   );
@@ -313,6 +333,14 @@ function BottomBar() {
       .map((menu) => ({ path: menuPath(menu), label: shortLabel(menu.label), name: menu.label, icon: menu.icon })),
     { path: '/menu' as const, label: 'Menu', name: 'Menu', icon: 'ui-menu' },
   ];
+  const selectedIndex = Math.max(0, items.findIndex((item) => decodeURIComponent(pathname) === decodeURIComponent(item.path)));
+  const [trackWidth, setTrackWidth] = useState(0);
+  const itemWidth = items.length ? (trackWidth - LENS_INSET * 2) / items.length : 0;
+  // A lente desliza com mola até ao item ativo, como a barra de vidro líquido do iOS.
+  const [lens] = useState(() => new Animated.Value(selectedIndex));
+  useEffect(() => {
+    Animated.spring(lens, { toValue: selectedIndex, useNativeDriver: true, friction: 9, tension: 110 }).start();
+  }, [lens, selectedIndex]);
   const open = (path: (typeof items)[number]['path']) => {
     if (path === pathname) return;
     // O Início fica sempre por baixo: o botão "voltar" do Android regressa a ele.
@@ -321,27 +349,43 @@ function BottomBar() {
     else router.replace(path);
   };
   return (
-    <View
-      accessibilityRole="tablist"
-      style={[styles.bar, { backgroundColor: palette.bg, borderTopColor: palette.line, paddingBottom: insets.bottom + 6 }]}>
-      {items.map((item) => {
-        const selected = decodeURIComponent(pathname) === decodeURIComponent(item.path);
-        const color = selected ? palette.primary : palette.muted;
-        return (
-          <Pressable
-            key={item.path}
-            accessibilityRole="tab"
-            accessibilityLabel={item.name}
-            accessibilityState={{ selected }}
-            onPress={() => open(item.path)}
-            style={styles.barItem}>
-            <Icon name={item.icon} size={26} color={color} />
-            <Text size="small" bold={selected} numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color }}>
-              {item.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+    <View pointerEvents="box-none" style={[styles.barWrap, { paddingBottom: insets.bottom + 10 }]}>
+      <View
+        accessibilityRole="tablist"
+        onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
+        style={[styles.bar, { backgroundColor: palette.glass, borderColor: palette.glassLine }]}>
+        {itemWidth > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.lens,
+              {
+                width: itemWidth,
+                backgroundColor: palette.glassLine,
+                transform: [{ translateX: Animated.multiply(lens, itemWidth) }],
+              },
+            ]}
+          />
+        ) : null}
+        {items.map((item, index) => {
+          const selected = index === selectedIndex;
+          const color = selected ? palette.primary : palette.muted;
+          return (
+            <Pressable
+              key={item.path}
+              accessibilityRole="tab"
+              accessibilityLabel={item.name}
+              accessibilityState={{ selected }}
+              onPress={() => open(item.path)}
+              style={({ pressed }) => [styles.barItem, { opacity: pressed ? 0.7 : 1 }]}>
+              <Icon name={item.icon} size={24} color={color} />
+              <Text size="small" bold={selected} numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color }}>
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -380,7 +424,10 @@ export function RecordRow({ card, first, onPress }: { card: CardData; first?: bo
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
-  card: { borderRadius: 20, padding: 18 },
+  card: { borderRadius: 20, padding: 18, borderWidth: 1 },
+  orb: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.55 },
+  orbTop: { top: -90, right: -80 },
+  orbBottom: { bottom: -120, left: -100 },
   tag: { alignSelf: 'flex-start', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
   button: { minHeight: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 10 },
   chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: 'center' },
@@ -397,8 +444,10 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 12, minHeight: 68 },
   touch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   avatar: { borderRadius: 22 },
-  bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, paddingHorizontal: 6 },
-  barItem: { flex: 1, minWidth: 0, alignItems: 'center', gap: 2, minHeight: 50 },
+  barWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, alignItems: 'center' },
+  bar: { flexDirection: 'row', width: '100%', borderRadius: 32, borderWidth: 1, paddingVertical: 6, paddingHorizontal: LENS_INSET, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
+  lens: { position: 'absolute', top: 6, bottom: 6, left: LENS_INSET, borderRadius: 26 },
+  barItem: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 56 },
   record: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 72, paddingVertical: 14 },
   date: { minWidth: 40, alignItems: 'center' },
   dateDay: { fontSize: 23, lineHeight: 27 },
