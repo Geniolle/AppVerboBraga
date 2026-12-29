@@ -3,7 +3,7 @@
 Idempotente. Regras: docs/specs/notificacoes-push-v1.md.
 
 Revision ID: mobilepush01
-Revises: livraria06
+Revises: livraria07
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "mobilepush01"
-down_revision = "livraria06"
+down_revision = "livraria07"
 branch_labels = None
 depends_on = None
 
