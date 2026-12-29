@@ -1651,5 +1651,5 @@ Só configuração em produção, sem código nem deploy.
 
   O módulo ficou ativo na 1000 e inativo na 1001. A 1001 não tem linhas da Livraria.
 - **Validação:** na 1000, com a conta IT Deixa Estar Service, os cinco menus abrem e a caixa está por abrir. Na 1001, as contas verificadas no servidor recebem 403 nos cinco ecrãs, e a app mostra os pontos da loja da 1000.
-- **Riscos:** voltar atrás é repor o backup da mudança. Os nomes dos menus da Livraria continuam na lista de configuração de Definições da 1001, como os de qualquer módulo inativo.
+- **Riscos:** voltar atrás é repor o backup da mudança. Os menus de módulos inativos deixam também de aparecer na lista de Definições e nos tickets das entidades que não são a Owner (`drop_inactive_module_rows_v1`, PR seguinte ao 1189).
 - **Spec:** `docs/specs/livraria-entidades-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
