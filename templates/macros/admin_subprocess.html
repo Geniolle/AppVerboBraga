@@ -679,12 +679,7 @@
     {% if _is_active and state.config.create_toggle_in_active_header %}data-admin-subprocess-inline-create-enabled="1"{% endif %}
     {% if not _is_active_subprocess or _is_same_edit_target %}style="display: none;"{% endif %}
   >
-    {% if _is_active and state.config.key == "entidade" %}
-    <details class="admin-active-collapse-v1" open>
-      <summary class="admin-active-collapse-head-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="admin-active-collapse-title-v1">{{ title }}</span></summary>
-    {% else %}
     <h2>{{ title }}</h2>
-    {% endif %}
     {% if _is_active and state.config.create_toggle_in_active_header %}
       {{ render_admin_subprocess_inline_create_button(state.config) }}
     {% endif %}
@@ -793,9 +788,6 @@
       <div id="{{ _limiter_id }}" class="table-limiter"></div>
     {% else %}
       <p class="empty">{{ _empty_msg or _empty_fallback }}</p>
-    {% endif %}
-    {% if _is_active and state.config.key == "entidade" %}
-    </details>
     {% endif %}
     {% if state.config.row_click_edit %}
     <script>
