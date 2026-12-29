@@ -24,6 +24,7 @@ configuração cai numa **request**; a request é liberada e transportada para o
 - Rotas de configuração (menus, campos, listas, regras, sessões, departamentos) têm
   `@track_config_transport_v1`. Funções e perfis de autorização não: gravam sem request.
 - Sem request atual: a gravação é recusada ("Escolha ou crie uma request…").
+- Exceção: a configuração do **aplicativo** (`/settings/menu/mobile-app`: mostrar, atalho na barra de baixo, ordem, visualização) não é do site e grava sem request.
 - O registo é automático: compara as tabelas de configuração antes/depois e regista os objetos alterados.
 
 ## Objeto

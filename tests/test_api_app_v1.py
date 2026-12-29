@@ -558,6 +558,22 @@ def test_rota_de_definicoes_exige_permissao(factory, monkeypatch, allowed):
     assert ("mobile_app" in _stored(factory)) is allowed
 
 
+def test_atalho_do_aplicativo_grava_sem_request_de_transporte(factory, monkeypatch):
+    # Com transportes ativos e sem request atual, o site recusa; o aplicativo não é configuração do site.
+    monkeypatch.setattr(settings_routes, "get_current_user", lambda *a: {"id": ADMIN})
+    monkeypatch.setattr(settings_routes, "get_session_entity_id", lambda *a: 1)
+    monkeypatch.setattr(settings_routes, "can_act_on_menu_v1", lambda *a, **k: True)
+    monkeypatch.setattr("appgenesis.services.transport_requests.transport_enabled", lambda: True)
+    monkeypatch.setattr("appgenesis.services.transport_requests.get_current_request", lambda *a, **k: None)
+    response = TestClient(create_app()).post(
+        "/settings/menu/mobile-app", headers={"Origin": "http://testserver"}, follow_redirects=False,
+        data={"menu_key": HIDDEN_MENU, "mobile_enabled": "1", "mobile_shortcut": "1", "mobile_view": "lista"})
+    location = unquote_plus(response.headers["location"])
+    assert "Aplicativo atualizado" in location
+    assert "request" not in location.lower()
+    assert "mobile_app" in _stored(factory)
+
+
 def test_formulario_so_para_quem_criou_o_menu_e_nunca_nos_de_sistema():
     setting = {"key": MENU, "owner_entity_id": 1, "menu_config": _config(**ON)}
     editor = mobile_settings.mobile_settings_editor_v1(setting, 1)
