@@ -94,3 +94,21 @@ def test_cabecalho_normal_continua_sem_sufixo():
     values = [value for value, _label in options]
     assert "app_reporte.custom_status" in values
     assert "app_reporte.custom_cabecalho_outro" not in values
+
+
+def test_tab_coringa_devolve_todas_as_abas_para_o_menu():
+    token = "app_reporte.custom_status@custom_reporte_ocorrencia,app_reporte.custom_data"
+    assert sorted(_modes(token, "*")) == [("custom_data", "edit"), ("custom_status", "edit")]
+
+
+def test_tokens_com_aba_ficam_com_o_escopo_para_o_browser():
+    from appgenesis.services.access_filter import objeto_tokens_v1
+
+    assert objeto_tokens_v1(
+        "app_reporte.custom_status@custom_reporte_ocorrencia:v,app_reporte.custom_data,app_reporte.custom_x@todos",
+        clean_menu_key="app_reporte", menu_origin="app_reporte", can_edit=True,
+    ) == [
+        ("custom_status", "view", "custom_reporte_ocorrencia"),
+        ("custom_data", "edit", "*"),
+        ("custom_x", "edit", "*"),
+    ]

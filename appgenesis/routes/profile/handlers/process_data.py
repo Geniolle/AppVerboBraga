@@ -190,6 +190,7 @@ async def update_dynamic_process_profile(request: Request) -> RedirectResponse:
                 process_setting=process_setting,
                 menu_key=clean_menu_key,
                 section_key=requested_section_key,
+                view_section_key=str(submitted_form.get("view_section_key") or "").strip(),
                 section_field_keys=section_field_keys,
                 history_action=requested_history_action,
                 record_id=requested_history_record_id,

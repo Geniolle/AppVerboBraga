@@ -334,6 +334,7 @@ def save_process_record_v1(
     entity_id: int,
     user_id: int,
     menu_settings: Any = (),
+    view_section_key: str = "",
 ) -> SaveResult:
     """Criar, editar, mudar estado ou eliminar um registo de processo partilhado por entidade.
 
@@ -423,7 +424,11 @@ def save_process_record_v1(
     values: dict[str, str] = {}
     missing_labels: list[str] = []
     # Objeto de autorizacao: campos so de visualizar (Alterar desligado) nao podem mudar.
-    object_levels = object_field_levels_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    # Objeto por aba: a aba do formulario (consulta ou secao) decide que campos o perfil concede.
+    object_tab = str(view_section_key or section_key or "").strip().lower() or None
+    object_levels = object_field_levels_v1(
+        session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, tab=object_tab,
+    )
     readonly_object_keys = {key for key, can_edit in (object_levels or {}).items() if not can_edit}
     stored_values: dict[str, Any] = {}
     stored_record: dict[str, Any] | None = None
