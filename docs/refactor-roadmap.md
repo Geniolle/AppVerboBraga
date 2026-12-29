@@ -1669,5 +1669,6 @@ Só configuração em produção, sem código nem deploy.
 - **Produção, #1204:** `7d9dbe95`; backup antes: `appgenesis-prod-pre-merge-1204-20261229-204541.sql.gz`. A Livraria continua ativa só na 1000.
 - **Produção, acesso:** perfil «Livraria: vendas» (Ponto de venda, Exibir e Criar) e função «Vendedor da Livraria», criados pelo ecrã na 1000, só para a Owner e sem pessoas. Backup antes: `appgenesis-prod-pre-funcao-venda-1000-20261229-205134.sql.gz`.
 - **Produção, teste de venda:** abrir caixa, duas vendas, anular e fechar, pelo ecrã. Depois apagaram-se só esses registos, com autorização: vendas 2 para 0, linhas 2 para 0, pagamentos 3 para 0, caixas 1 para 0, movimentos de caixa 2 para 0 e movimentos de stock 152 para 148. Livros (260), compras (11) e exemplares (295) iguais. Backup antes: `appgenesis-prod-pre-apagar-teste-1000-20261229-205850.sql.gz`.
-- **Por fazer em produção:** voltar a guardar as categorias «BÍBLIA» e «LIVRO» da 1000, para a regra as acertar.
+- **Produção, categorias:** #1205, `ff1e4b05`; «BÍBLIA» e «LIVRO» da 1000 voltaram a guardar-se e ficaram «Bíblia» e «Livro». Backup antes: `appgenesis-prod-pre-merge-1205-20261229-211853.sql.gz`.
+- **Autores e editoras:** maiúscula em cada nome (`proper_name`), na mesma gravação. Por fazer em produção: voltar a guardar os 45 autores e as 7 editoras da 1000.
 - **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** sem capacidades novas.

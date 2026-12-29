@@ -14,7 +14,7 @@ from sqlalchemy import select
 from appgenesis.config.settings import settings
 from appgenesis.models import BookstoreList, BookstoreProduct, BookstoreStockMovement
 from appgenesis.modules.bookstore import covers
-from appgenesis.modules.bookstore.catalog import CatalogError, normalize_isbn, parse_price
+from appgenesis.modules.bookstore.catalog import CatalogError, normalize_isbn, parse_price, proper_name, save_item
 from appgenesis.services import access_filter
 
 from test_livraria_base_v1 import (  # noqa: F401 - client e factory sao fixtures
@@ -294,6 +294,20 @@ def test_listas_criar_editar_inativar_eliminar(admin, factory, tab, kind):
         session.delete(session.scalars(select(BookstoreProduct)).one())
         session.commit()
     _saved(_post(admin, tab, key, operacao="eliminar"))
+
+
+@pytest.mark.parametrize("typed,expected", [
+    ("KENNETH E. HAGIN", "Kenneth E. Hagin"), ("E. W. KENYON", "E. W. Kenyon"), ("t. l. osborn", "T. L. Osborn"),
+    ("JOAO ROBERTO DE ALBUQUERQUE", "Joao Roberto de Albuquerque"), ("LUCIANO SUBIRÁ", "Luciano Subirá"),
+    ("DA VINCI E FILHOS", "Da Vinci e Filhos"), ("ANTOINE DE SAINT-EXUPÉRY", "Antoine de Saint-Exupéry"),
+    ("PATRICK O'BRIEN", "Patrick O'Brien"), ("THOMAS NELSON'S", "Thomas Nelson's"), ("PR. AUGUSTO", "Pr. Augusto"),
+    ("RHEMA BRASIL PUBLICAC\u0327O\u0303ES", "Rhema Brasil Publicações"), ("EDITORA JCWE", "Editora Jcwe"),
+])
+def test_autores_e_editoras_com_maiuscula_em_cada_nome(factory, typed, expected):
+    assert proper_name(typed) == proper_name(expected) == expected
+    with factory() as session:
+        for kind, name in (("author", expected), ("publisher", expected), ("supplier", typed)):
+            assert save_item(session, IGREJA, kind, typed).name == name
 
 
 def test_categoria_so_com_a_primeira_letra_maiuscula(admin, factory):
