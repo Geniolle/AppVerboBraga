@@ -8,7 +8,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import * as api from '@/api';
 import { checkinToken } from '@/format';
 import { useSignedIn } from '@/session';
-import { Button, ErrorNote, Screen, Skeleton, Text } from '@/ui';
+import { Button, ErrorNote, Placeholder, Screen, Skeleton, Text } from '@/ui';
 
 export default function Checkin() {
   const signedIn = useSignedIn();
