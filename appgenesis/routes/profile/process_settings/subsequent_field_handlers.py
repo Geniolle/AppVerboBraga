@@ -425,8 +425,9 @@ def edit_sidebar_menu_list_actions_handler(
         )
 
 
+# Sem track_config_transport_v1: a configuração do aplicativo (atalhos, ordem, visibilidade) não é do site
+# e não exige request de transporte. Ver docs/specs/transportes-configuracao.md.
 @router.post("/settings/menu/mobile-app", response_class=HTMLResponse)
-@track_config_transport_v1
 def edit_sidebar_menu_mobile_app_handler(
     request: Request,
     menu_key: str = Form(...),
