@@ -252,7 +252,7 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
         from appgenesis.services.profile import (
             resolve_active_menu_options_v1,
             resolve_active_session_options_v1,
-            resolve_active_tab_options_v1,
+            resolve_auth_tab_options_v1,
         )
         from appgenesis.menu_settings import get_sidebar_menu_settings
 
@@ -297,7 +297,7 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
             )
         allowed_tab_origins = {
             option["value"]
-            for option in resolve_active_tab_options_v1(sidebar_settings_for_origin)
+            for option in resolve_auth_tab_options_v1(sidebar_settings_for_origin)
             if option["menu"] == clean_menu_origin
         }
         if not keep_stored_origin and clean_tab_origin not in allowed_tab_origins:

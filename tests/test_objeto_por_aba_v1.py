@@ -49,3 +49,48 @@ def test_outro_processo_e_ignorado():
 
 def test_token_antigo_sem_processo_usa_o_menu_de_origem():
     assert _modes("custom_data", "custom_reporte_sala") == [("custom_data", "edit")]
+
+
+def _settings():
+    return [
+        {
+            "key": "app_reporte",
+            "menu_config": {
+                "query_tabs": [
+                    {"key": "custom_reporte_ocorrencia", "label": "Reporte ocorrência", "source_section": "custom_reporte_sala"}
+                ]
+            },
+            "process_field_options": [
+                {"key": "custom_data", "label": "Data", "field_type": "date"},
+                {"key": "custom_status", "label": "Status incidente", "field_type": "select"},
+                {"key": "custom_resolucao_do_incidente", "label": "Resolução do incidente", "field_type": "textarea"},
+                {"key": "custom_cabecalho_outro", "label": "Outro", "field_type": "text"},
+            ],
+            "process_visible_field_rows": [
+                {"field_key": "custom_data", "header_key": "custom_reporte_sala"},
+                {"field_key": "custom_status", "header_key": "custom_reporte_sala"},
+                {"field_key": "custom_resolucao_do_incidente", "header_key": "custom_reporte_sala"},
+                {"field_key": "custom_cabecalho_outro", "header_key": "custom_outro"},
+            ],
+        }
+    ]
+
+
+def test_consulta_oferece_campos_da_seccao_de_origem_marcados_na_consulta():
+    from appgenesis.services.profile import resolve_auth_object_options_v1
+
+    options, groups = resolve_auth_object_options_v1(_settings(), ["app_reporte:custom_reporte_ocorrencia"])
+    values = [value for value, _label in options]
+    assert "app_reporte.custom_status@custom_reporte_ocorrencia" in values
+    assert "app_reporte.custom_resolucao_do_incidente@custom_reporte_ocorrencia" in values
+    assert "app_reporte.custom_cabecalho_outro@custom_reporte_ocorrencia" not in values
+    assert ("app_reporte.custom_status@custom_reporte_ocorrencia", "app_reporte:custom_reporte_ocorrencia") in groups
+
+
+def test_cabecalho_normal_continua_sem_sufixo():
+    from appgenesis.services.profile import resolve_auth_object_options_v1
+
+    options, _ = resolve_auth_object_options_v1(_settings(), ["app_reporte:custom_reporte_sala"])
+    values = [value for value, _label in options]
+    assert "app_reporte.custom_status" in values
+    assert "app_reporte.custom_cabecalho_outro" not in values

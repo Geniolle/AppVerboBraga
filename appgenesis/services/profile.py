@@ -653,6 +653,24 @@ def resolve_active_tab_options_v1(
     return options
 
 
+def resolve_auth_tab_options_v1(sidebar_menu_settings: list[dict[str, Any]] | None) -> list[dict[str, str]]:
+    """Cabecalhos do perfil: os de resolve_active_tab_options_v1 mais as consultas (menu:consulta)."""
+    options = list(resolve_active_tab_options_v1(sidebar_menu_settings))
+    active_menus = {option["value"] for option in resolve_active_menu_options_v1(sidebar_menu_settings)}
+    for row in sidebar_menu_settings or []:
+        if not isinstance(row, dict):
+            continue
+        menu_key = str(row.get("key") or "").strip().lower()
+        if menu_key not in active_menus:
+            continue
+        for query in (row.get("menu_config") or {}).get("query_tabs") or []:
+            if not isinstance(query, dict) or not str(query.get("key") or "").strip():
+                continue
+            key = str(query["key"]).strip().lower()
+            options.append({"value": f"{menu_key}:{key}", "label": str(query.get("label") or key), "menu": menu_key})
+    return options
+
+
 def resolve_auth_object_options_v1(
     sidebar_menu_settings: list[dict[str, Any]] | None,
     tab_values: list[str],
@@ -672,7 +690,17 @@ def resolve_auth_object_options_v1(
     seen: set[str] = set()
     for tab_value in tab_values:
         menu_key, _, tab_key = str(tab_value or "").partition(":")
+        tab_key = tab_key.strip().lower()
         row = rows_by_menu.get(menu_key.strip().lower()) or {}
+        # Consulta (query_tabs): campos da seccao de origem, marcados so nessa aba ("campo@consulta").
+        query_source = {
+            str(query.get("key") or "").strip().lower(): str(query.get("source_section") or "").strip().lower()
+            for query in (row.get("menu_config") or {}).get("query_tabs") or []
+            if isinstance(query, dict)
+        }
+        is_query = tab_key in query_source
+        header_filter = query_source[tab_key] if is_query else tab_key
+        suffix = f"@{tab_key}" if is_query else ""
         labels = {
             str(opt.get("key") or "").strip().lower(): str(opt.get("label") or opt.get("key") or "")
             for opt in (row.get("process_field_options") or [])
@@ -685,10 +713,10 @@ def resolve_auth_object_options_v1(
             header_key = str(visible.get("header_key") or "").strip().lower()
             if field_key not in labels:
                 continue
-            if tab_key != "todos" and header_key != tab_key:
+            if header_filter != "todos" and header_key != header_filter:
                 continue
             # Valor "processo.campo" (unico por processo); rotulo so o nome do campo.
-            value = f"{menu_key.strip().lower()}.{field_key}"
+            value = f"{menu_key.strip().lower()}.{field_key}{suffix}"
             groups.append((value, tab_value))
             if value not in seen:
                 seen.add(value)
@@ -696,7 +724,7 @@ def resolve_auth_object_options_v1(
         # Estado do registo (Ativo/Inativo) nao e um campo do menu, mas o Objeto tambem o controla.
         status_key = str(row.get("process_record_status_field_key") or "").strip().lower()
         if row.get("process_record_state_enabled") and status_key and status_key not in labels:
-            value = f"{menu_key.strip().lower()}.{status_key}"
+            value = f"{menu_key.strip().lower()}.{status_key}{suffix}"
             groups.append((value, tab_value))
             if value not in seen:
                 seen.add(value)
