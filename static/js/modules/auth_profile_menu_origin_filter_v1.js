@@ -52,8 +52,10 @@
     selectEl.value = keepPrevious ? previousValue : (visible[0] ? visible[0].value : "");
 
     // Cascata: os select dependentes deste (ex.: Menu -> Cabecalho) tambem se atualizam.
+    // Objeto e Ocultar sao listas multi: tem de se atualizar aqui, senao ficam com os campos da aba antiga.
     if (formEl) {
       formEl.querySelectorAll('select[data-depends-on="' + selectEl.name + '"]').forEach(applyDependentSelectV1);
+      formEl.querySelectorAll('[data-multi-depends][data-depends-on="' + selectEl.name + '"]').forEach((wrapEl) => applyDependentMultiV2(wrapEl, true));
     }
   }
 
