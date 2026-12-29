@@ -223,6 +223,7 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
     methods = [row for row in list_methods(session, entity_id) if row.is_active]
     running = campaigns.current_campaigns(session, entity_id)
     header, footer = settings.receipt_texts(session, entity_id)
+    store_name, logo = settings.store_identity(session, entity_id)
     names = {
         kind: {row.id: row.name for row in catalog.list_items(session, entity_id, kind)} for kind in BOOK_LIST_KINDS
     }
@@ -254,7 +255,7 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
         "points": settings.points_rules(session, entity_id).enabled,
         # A forma de pagamento a credito, se estiver ativa.
         "credit": next(({"id": row.id, "name": row.name} for row in methods if row.is_credit), None),
-        "receipt": {"entity": settings.store_identity(session, entity_id)[0], "header": header, "footer": footer},
+        "receipt": {"entity": store_name, "logo": logo, "header": header, "footer": footer},
         "cash": _cash_state(session, entity_id),
         "suggested_opening": _cents(cash_service.last_counted(session, entity_id)),
     }

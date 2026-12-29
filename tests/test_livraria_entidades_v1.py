@@ -195,6 +195,11 @@ def test_definicoes_da_loja(shop, factory, monkeypatch, tmp_path):
         assert name == "Loja Nova" and logo.startswith("/static/bookstore/")
         assert buyers.served_entities(session, OWNER) == [IGREJA, OUTRA]
     assert len(list(tmp_path.iterdir())) == 1 and logo in shop.get(URL).text
+    assert _state(shop)["receipt"]["logo"] == logo
+    with factory() as session:
+        _, token = points.create_checkin(session, OWNER, Actor(DONO, "Teste"))
+        session.commit()
+    assert f'src="{logo}"' in shop.get(f"/livraria/checkin/{token}").text
     bad = save({"logotipo": ("l.png", b"nada", "image/png")}, compradoras=["1002"])
     assert bad.status_code == 422 and "O logótipo não é uma imagem" in bad.text and 'value="1001">' in bad.text
     assert save(compradoras=["9"]).status_code == 422

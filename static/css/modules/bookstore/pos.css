@@ -936,6 +936,7 @@
   body.pos > :not(#pos-receipt) { display: none !important; }
 
   #pos-receipt { display: block; width: 100%; max-width: 72mm; color: #000; font: 12px/1.4 Arial, sans-serif; }
+  #pos-receipt img { display: block; max-width: 40mm; max-height: 20mm; margin: 0 auto 4px; }
   #pos-receipt h1 { margin: 0 0 4px; font-size: 16px; text-align: center; }
   #pos-receipt h2 { margin: 6px 0 0; font-size: 18px; text-align: center; }
   #pos-receipt p { margin: 4px 0; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
