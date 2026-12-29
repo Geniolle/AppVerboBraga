@@ -1166,6 +1166,9 @@ body {
   min-width: 0;
   width: 100%;
 }
+.home-process-card-v1 .home-process-list-v1 {
+  min-width: 0;
+}
 .home-process-card-v1 .home-process-list-v1 td {
   overflow-wrap: anywhere;
 }
