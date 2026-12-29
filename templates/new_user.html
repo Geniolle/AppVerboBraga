@@ -493,12 +493,18 @@
             {% if company_profile_data.logo_url %}
             <img class="profile-photo-readonly-v1" src="{{ company_profile_data.logo_url }}" alt="Imagem da entidade">
             {% endif %}
-            {% for grupo in dados_empresa_grupos_visiveis %}{% if grupo.chave in ["dados_empresa", "dados_morada"] %}<details class="process-field-layout-details-v1 {{ 'entity-company-details-v1' if grupo.chave == 'dados_empresa' else 'entity-morada-details-v1' }}">
+            {% for grupo in dados_empresa_grupos_visiveis %}{% if grupo.chave in ["dados_empresa", "dados_morada", "dados_organizativos"] %}<details class="process-field-layout-details-v1 {{ 'entity-company-details-v1' if grupo.chave == 'dados_empresa' else ('entity-organizational-details-v1' if grupo.chave == 'dados_organizativos' else 'entity-morada-details-v1') }}">
               <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">{{ grupo.rotulo }}</span></summary>
               <div class="personal-grid">
               {% for campo in dados_empresa_config.campos if campo.visivel and campo.grupo == grupo.chave %}
               <div class="personal-item"><span class="personal-label">{{ campo.rotulo }}</span><strong class="personal-value">{{ company_profile_data[campo.chave] or '-' }}</strong></div>
               {% endfor %}
+              {% if grupo.chave == "dados_organizativos" %}
+              <div class="personal-item"><span class="personal-label">{{ dados_empresa_config.calendario.pergunta }}</span><strong class="personal-value">{% if company_organizational_data.calendario_ativo %}Sim{% else %}Não{% endif %}</strong></div>
+              {% if company_organizational_data.calendario_ativo %}
+              <div class="personal-item"><span class="personal-label">{{ dados_empresa_config.calendario.dias_titulo }}</span><strong class="personal-value">{% for dia in dados_empresa_config.dias if dia.visivel and dia.chave in company_organizational_data.dias_de_culto %}{{ dia.rotulo }}{% if not loop.last %}, {% endif %}{% endfor %}</strong></div>
+              {% endif %}
+              {% endif %}
               </div>
             </details>
             {% endif %}{% endfor %}<div class="personal-grid">
