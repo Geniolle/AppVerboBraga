@@ -244,6 +244,12 @@ def mobile_push_register(request: Request, data: PushTokenInput) -> dict[str, An
         return {"status": "ok", "enabled": True}
 
 
+@router.get("/push/setting")
+def mobile_push_status(request: Request) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        return mobile_push.device_push_status(session, actor)
+
+
 @router.post("/push/setting")
 def mobile_push_setting(request: Request, data: PushSettingInput) -> dict[str, Any]:
     with _authenticated(request) as (session, actor):
