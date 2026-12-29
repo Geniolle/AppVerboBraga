@@ -1610,5 +1610,7 @@ Só configuração em produção, sem código nem deploy.
 - **Migration `livraria07`:** tabelas `bookstore_checkins`, `bookstore_points` e `bookstore_vouchers`; colunas novas em `bookstore_settings`, `bookstore_sales` e `bookstore_sale_lines`. As vendas já feitas não mudam. Testada em Postgres 16 (subir, descer, subir).
 - **Dependência nova:** `segno`, que desenha o QR.
 - **Testes:** `tests/test_livraria_pontos_v1.py`. Percurso completo num browser com Postgres 16: QR lido da imagem, check-in pela API da app, voucher, espera entre duas pessoas, crédito e código acabado; ecrãs em 1366, 1180, 1024, 820 e 390 px.
-- **Riscos:** ler o QR dentro da app pede a versão 0.5.0; até lá, a câmara do telemóvel abre a página do site, onde é preciso ter a sessão aberta.
+- **App 0.5.0:** botão **Fazer check-in** no cartão «Pontos da livraria» e leitura do QR com `expo-camera`. A única permissão nova é a câmara. Percurso testado na versão web, com uma câmara simulada a ler um QR verdadeiro; falta num telemóvel.
+- **Produção (29/12):** PR 1174, `2b3ea165`, com `livraria07`; backup antes: `appgenesis-prod-pre-2b3ea165-20261229-113054.sql.gz`. Livros, compras, movimentos e vendas com a mesma contagem (260, 11, 160 e 7). Na entidade 1001, os pontos passaram de desligados a ligados com `save_points`: 1 ponto por euro, 100 pontos por voucher, 5,00 € em compras a partir de 10,00 €, 90 dias.
+- **Riscos:** na 1001 ainda não houve uma venda com check-in. Sem a app 0.5.0, a câmara do telemóvel abre a página do site, onde é preciso ter a sessão aberta.
 - **Spec:** `docs/specs/livraria-pontos-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).
