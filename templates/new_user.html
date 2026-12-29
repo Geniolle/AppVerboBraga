@@ -1382,7 +1382,21 @@
             <input type="hidden" name="return_menu" value="administrativo">
             <input type="hidden" name="return_admin_tab" value="entidade">
             <input type="hidden" name="return_target" value="#edit-entity-card">
-                        <details class="process-field-layout-details-v1 entity-form-group-v1" data-entity-group="dados">
+                        <div class="form-action-row">
+              {% if not entity_readonly_mode %}
+              <button type="submit" class="action-btn">Guardar</button>
+              {% endif %}
+              <button
+                type="button"
+                class="action-btn-cancel"
+                data-appgenesis-cancel="1"
+                data-appgenesis-cancel-target="edit-entity-card"
+                data-appgenesis-cancel-return-target="recent-entities-card"
+                data-appgenesis-cancel-return-url="/users/new?menu=administrativo&admin_tab=entidade#recent-entities-card"
+              >{% if entity_readonly_mode %}Fechar{% else %}Cancelar{% endif %}</button>
+            </div>
+
+            <details class="process-field-layout-details-v1 entity-form-group-v1" data-entity-group="dados">
               <summary class="process-field-layout-toggle-v1"><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="process-field-layout-title-v1">Dados da entidade</span></summary>
               <div class="process-field-layout-body-v1">
             <div class="entity-first-row">
@@ -1529,19 +1543,6 @@
               </div>
             </details>
 
-            <div class="form-action-row">
-              {% if not entity_readonly_mode %}
-              <button type="submit" class="action-btn">Guardar</button>
-              {% endif %}
-              <button
-                type="button"
-                class="action-btn-cancel"
-                data-appgenesis-cancel="1"
-                data-appgenesis-cancel-target="edit-entity-card"
-                data-appgenesis-cancel-return-target="recent-entities-card"
-                data-appgenesis-cancel-return-url="/users/new?menu=administrativo&admin_tab=entidade#recent-entities-card"
-              >{% if entity_readonly_mode %}Fechar{% else %}Cancelar{% endif %}</button>
-            </div>
           </form>
         </section>
         {% endif %}
