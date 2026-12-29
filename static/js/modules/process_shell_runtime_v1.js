@@ -826,6 +826,32 @@
   // (4) CONTROLLER DO FOOTER "MAIS"
   //###################################################################################
 
+  // Escolha de "entradas por página" guardada por lista, na sessão do separador: refresh mantém; o login (página /login) limpa.
+  const PAGE_SIZE_STORAGE_PREFIX_V1 = "appgenesis_page_size_v1:";
+
+  function pageSizeStorageKey_v1(tableEl) {
+    const card = tableEl.closest("section, article, [class*='card']") || tableEl.parentElement;
+    const title = card ? normalizeText((card.querySelector("h1, h2, h3") || {}).textContent, "") : "";
+    const heads = Array.from(tableEl.querySelectorAll("th")).map((th) => normalizeText(th.textContent, "")).join("|");
+    return `${PAGE_SIZE_STORAGE_PREFIX_V1}${global.location.pathname}:${title}:${heads}`;
+  }
+
+  function readStoredPageSize_v1(key) {
+    try {
+      return global.sessionStorage.getItem(key) || "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function writeStoredPageSize_v1(key, value) {
+    try {
+      global.sessionStorage.setItem(key, String(value));
+    } catch (error) {
+      // Sem storage (modo privado): a lista volta ao valor por omissão.
+    }
+  }
+
   function createLoadMoreTableController(config) {
     const safeConfig = config && typeof config === "object" ? config : {};
     const tableEl = safeConfig.table || null;
@@ -883,6 +909,14 @@
       }
 
       return allRows.slice();
+    }
+
+    // Repõe no select a última escolha desta lista (guardada na sessão do separador).
+    function applyStoredPageSize() {
+      const stored = readStoredPageSize_v1(pageSizeStorageKey_v1(tableEl));
+      if (pageSizeSelectEl && stored && pageSizeSelectEl.querySelector(`option[value="${stored}"]`)) {
+        pageSizeSelectEl.value = stored;
+      }
     }
 
     function readPageSize() {
@@ -1077,6 +1111,7 @@
         recacheRows();
       }
 
+      applyStoredPageSize();
       pageSize = readPageSize();
 
       if (safeOptions.preserveFilter !== false && activeFilter) {
@@ -1126,6 +1161,7 @@
 
     function handlePageSizeChange() {
       pageSize = readPageSize();
+      writeStoredPageSize_v1(pageSizeStorageKey_v1(tableEl), pageSize);
       visibleCount = Math.min(filteredRows.length, pageSize);
       render();
     }
@@ -1144,6 +1180,7 @@
       }
 
       ensureFooterStructure();
+      applyStoredPageSize();
       recacheRows();
       filteredRows = allRows.slice();
       pageSize = readPageSize();

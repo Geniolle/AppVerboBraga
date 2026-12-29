@@ -258,5 +258,11 @@
         btn.setAttribute("aria-pressed", show ? "true" : "false");
       });
     });
+    // Entrar de novo começa com o número de entradas por página por omissão (ver process_shell_runtime_v1.js).
+    try {
+      Object.keys(window.sessionStorage).forEach(function (key) {
+        if (key.indexOf("appgenesis_page_size_v1:") === 0) window.sessionStorage.removeItem(key);
+      });
+    } catch (e) {}
   </script>
 {% endblock %}
