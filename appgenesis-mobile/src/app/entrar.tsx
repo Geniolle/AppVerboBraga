@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as api from '@/api';
 import { useSession } from '@/session';
-import { Button, ErrorNote, Icon, Text, usePalette } from '@/ui';
+import { Button, ErrorNote, Icon, Orbs, Text, usePalette } from '@/ui';
 
 import logo from '../../assets/icon.png';
 
@@ -28,8 +28,6 @@ export default function SignIn() {
   const passwordInput = useRef<InputHandle>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [directory, setDirectory] = useState('');
-  const [showDirectory, setShowDirectory] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +51,7 @@ export default function SignIn() {
 
   function submit() {
     if (!email.trim() || !password) return setError('Escreva o email e a palavra-passe.');
-    void run(() => api.login(email.trim(), password, directory.trim(), device));
+    void run(() => api.login(email.trim(), password, '', device));
   }
 
   const notice = state.status === 'out' ? state.notice : '';
@@ -61,6 +59,7 @@ export default function SignIn() {
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.fill, { backgroundColor: palette.bg }]}>
+      <Orbs />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24 }]}>
@@ -79,7 +78,7 @@ export default function SignIn() {
                   accessibilityState={{ busy, disabled: busy }}
                   disabled={busy}
                   onPress={() => void run(() => api.chooseEntity(choice.token, entity, device))}
-                  style={({ pressed }) => [styles.entity, { backgroundColor: palette.card, opacity: pressed || busy ? 0.6 : 1 }]}>
+                  style={({ pressed }) => [styles.entity, { backgroundColor: palette.glass, borderColor: palette.glassLine, borderWidth: 1, opacity: pressed || busy ? 0.6 : 1 }]}>
                   <Text size="title" bold style={styles.fill}>{entity.entity_name}</Text>
                   <Icon name="ui-next" color={palette.muted} />
                 </Pressable>
@@ -108,13 +107,7 @@ export default function SignIn() {
                   <Text size="small" bold tone="primary">{showPassword ? 'Esconder' : 'Mostrar'}</Text>
                 </Pressable>
               </Input>
-              {showDirectory ? (
-                <Input label="Entidade" value={directory} onChangeText={setDirectory} placeholder="@entidade" maxLength={31} />
-              ) : null}
               <Button label="Entrar" busy={busy} onPress={submit} />
-              {showDirectory ? null : (
-                <Button plain label="Indicar a entidade (opcional)" onPress={() => setShowDirectory(true)} />
-              )}
             </>
           )}
         </View>
@@ -130,7 +123,7 @@ function Input({
   return (
     <View style={styles.field}>
       <Text size="small" bold>{label}</Text>
-      <View style={[styles.box, { backgroundColor: palette.card, borderColor: palette.line }]}>
+      <View style={[styles.box, { backgroundColor: palette.glass, borderColor: palette.glassLine }]}>
         <TextInput
           ref={inputRef}
           accessibilityLabel={label}
