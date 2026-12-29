@@ -85,6 +85,14 @@ def check_customer(session: Session, entity_id: int, customer: CustomerInput | N
 # ###################################################################################
 # (2) LEITURA
 # ###################################################################################
+def member_names(session: Session, entity_id: int, member_ids: Iterable[int]) -> dict[int, str]:
+    """O nome de cada pessoa, mesmo que ja tenha saido dos Contactos."""
+    wanted = set(member_ids)
+    names = dict(session.execute(select(EntityMember.id, EntityMember.full_name).where(
+        EntityMember.entity_id == entity_id, EntityMember.id.in_(wanted))).all()) if wanted else {}
+    return {member_id: names.get(member_id) or "Sem nome" for member_id in wanted}
+
+
 def customer_names(session: Session, sales: Iterable[BookstoreSale]) -> dict[int, str]:
     """O nome de cada cliente, por id da venda. Quem saiu dos Contactos continua a dever: o nome le-se na mesma."""
     rows = [sale for sale in sales if sale.customer_member_id is not None or sale.customer_name]
@@ -136,5 +144,5 @@ def search_customers(session: Session, entity_id: int, text: str) -> list[FoundC
 
 __all__ = [
     "CustomerInput", "FoundCustomer", "check_customer", "customer_fields", "customer_key", "customer_names",
-    "search_customers",
+    "member_names", "search_customers",
 ]

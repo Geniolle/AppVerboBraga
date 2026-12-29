@@ -11,6 +11,7 @@
   const noticeBox = $("#pos-notice");
   const header = $(".pos-top");
   const cashPill = $("[data-pos-cash]");
+  const checkinPill = $("[data-pos-checkin]");
   const searchBox = $("[data-pos-search-box]");
   const STORAGE_KEY = `appgenesis:livraria-pos-v1:${data.storage_key}`;
   const HELD_KEY = `appgenesis:livraria-pos-v1:espera:${data.held_key}`;
@@ -25,6 +26,10 @@
   let cart = [];
   let percent = 0;
   let pending = null;
+  // guest: quem fez check-in para esta venda. voucher: o que se quer usar, ou 0. Andam sempre com os livros:
+  // em espera, ao limpar e no fim, para nunca passarem para a pessoa seguinte.
+  let guest = null;
+  let voucher = 0;
   let busy = false;
   let turn = 0;
   const ui = {
@@ -35,6 +40,8 @@
     target: 0, split: false, first: null, sales: [], chosen: 0, saleNumber: "", voiding: false, returned: false,
     // customer: quem fica a dever nesta venda. debt: a venda de que se recebe a divida. thenCredit: o resto fica a dever.
     customer: null, clients: [], clientText: "", newName: "", newPhone: "", debt: null, received: false, thenCredit: false,
+    // checkin: o QR que esta no ecra. checkinEnd: porque ja nao serve.
+    checkin: null, checkinEnd: "",
   };
 
   //###################################################################################
@@ -85,8 +92,8 @@
 
   function save() {
     try {
-      if (cart.length || pending) {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ cart, percent, pending }));
+      if (cart.length || pending || guest) {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ cart, percent, pending, guest, voucher }));
       } else {
         window.localStorage.removeItem(STORAGE_KEY);
       }
@@ -101,6 +108,8 @@
       cart = Array.isArray(saved.cart) ? saved.cart : [];
       percent = saved.percent || 0;
       pending = saved.pending || null;
+      guest = saved.guest || null;
+      voucher = saved.voucher || 0;
     } catch (error) {
       cart = [];
       pending = null;
@@ -113,7 +122,10 @@
   const lineFull = (line) => bookOf(line.book).price * line.quantity;
   const lineDiscount = (line) => rules.discountCents(bookOf(line.book).price, line.quantity, percentOf(line));
   const cartDiscount = () => cart.reduce((sum, line) => sum + lineDiscount(line), 0);
-  const cartTotal = () => cart.reduce((sum, line) => sum + lineFull(line), 0) - cartDiscount();
+  const beforeVoucher = () => cart.reduce((sum, line) => sum + lineFull(line), 0) - cartDiscount();
+  const chosenVoucher = () => (guest ? guest.vouchers.find((row) => row.id === voucher && beforeVoucher() >= row.minimum) : null);
+  const voucherCents = () => (chosenVoucher() || { amount: 0 }).amount;
+  const cartTotal = () => beforeVoucher() - voucherCents();
   const cartBooks = (lines) => lines.reduce((sum, line) => sum + line.quantity, 0);
   const limitOf = (book) => (state.sell_without_stock ? 9999 : Math.max(book.stock, 0));
 
@@ -140,6 +152,8 @@
   function emptyCart() {
     cart = [];
     percent = 0;
+    guest = null;
+    voucher = 0;
     save();
   }
 
@@ -182,17 +196,17 @@
     }
   }
 
-  const currentAsHeld = (name) => ({ id: window.crypto.randomUUID(), name, at: Date.now(), cart, percent });
+  const currentAsHeld = (name) => ({ id: window.crypto.randomUUID(), name, at: Date.now(), cart, percent, guest, voucher });
 
   //###################################################################################
   // (3) SERVIDOR
   //###################################################################################
 
-  // null: nao se sabe se o servidor gravou.
-  async function call(path, body) {
+  // null: nao se sabe se o servidor gravou. quiet: um pedido que nao traz o estado nem atrasa os outros.
+  async function call(path, body, quiet) {
     const control = new AbortController();
     const timer = window.setTimeout(() => control.abort(), REQUEST_TIMEOUT_MS);
-    turn += 1;
+    turn += quiet ? 0 : 1;
     try {
       const response = await window.fetch(`${data.route}/${path}`, {
         method: body ? "POST" : "GET", credentials: "same-origin", cache: "no-store", signal: control.signal,
@@ -316,11 +330,14 @@
     ui.method = state.methods.length ? state.methods[0].id : null;
   }
 
+  // Quem fica a dever: com check-in e sempre essa pessoa.
+  const debtor = () => guest || ui.customer;
+
   function pay() {
     const method = methodOf(ui.method);
     const tendered = rules.parseCents(ui.typed);
     if (busy || pending || ui.split || !method || !cart.length || due() <= 0 || (method.cash && tendered < due())
-      || (method.credit && !ui.customer)) {
+      || (method.credit && !debtor())) {
       return;
     }
     const { member, name, phone } = ui.customer || {};
@@ -336,7 +353,9 @@
         lines: cart.map((line) => ({
           book: line.book, quantity: line.quantity, price: bookOf(line.book).price, percent: percentOf(line),
         })),
-        ...(method.credit ? { customer: member ? { member } : { name, phone } } : {}),
+        ...(guest ? { checkin: guest.id } : {}),
+        ...(chosenVoucher() ? { voucher } : {}),
+        ...(method.credit && !guest ? { customer: member ? { member } : { name, phone } } : {}),
       },
     };
     save();
@@ -377,6 +396,54 @@
       notice(answer ? answer.error : sale ? "O servidor não respondeu e nada ficou registado. Tente outra vez."
         : "Sem ligação ao servidor. Tente outra vez: não se recebe duas vezes.");
     });
+  }
+
+  const CHECKIN_POLL_MS = 1500;
+
+  // O QR fica no ecra ate a pessoa confirmar no telemovel, ou ate o codigo acabar.
+  async function startCheckin() {
+    ui.layer = "checkin";
+    ui.checkin = null;
+    ui.checkinEnd = "";
+    render();
+    const answer = await call("checkin", {}, true);
+    if (ui.layer !== "checkin" || ui.checkin) {
+      return;
+    }
+    if (!answer || !answer.ok) {
+      ui.checkinEnd = answer ? answer.error : "Sem ligação ao servidor.";
+    } else {
+      ui.checkin = answer.checkin;
+      window.setTimeout(pollCheckin, CHECKIN_POLL_MS, answer.checkin);
+    }
+    render();
+  }
+
+  async function pollCheckin(own) {
+    const watching = () => ui.layer === "checkin" && ui.checkin === own;
+    if (!watching()) {
+      return;
+    }
+    const answer = await call(`checkin?numero=${own.id}`, null, true);
+    if (!watching()) {
+      return;
+    }
+    if (answer && answer.status === 401) {
+      ui.checkinEnd = answer.error;
+    } else if (answer && answer.ok && answer.guest) {
+      guest = answer.guest;
+      voucher = 0;
+      save();
+      ui.layer = "";
+      notice(`Check-in de ${guest.name}.`);
+    } else if (answer && answer.ok && answer.stage === "expired") {
+      ui.checkinEnd = "Este código acabou.";
+    } else {
+      window.setTimeout(pollCheckin, CHECKIN_POLL_MS, own);
+      return;
+    }
+    ui.checkin = null;
+    render();
   }
 
   const loadDebts = () => work(async () => {
@@ -514,13 +581,27 @@
       `${pick("author", "Autor", "user")}${pick("publisher", "Editora", "books")}</div>`;
   }
 
+  function guestPanel() {
+    if (!guest) {
+      return "";
+    }
+    const total = beforeVoucher();
+    return `<div class="pos-guest"><div>${icon("user")}<span>${h(guest.name)}<small>${plural(guest.points, "ponto", "pontos")}</small></span>` +
+      `${button("guest-out", "", icon("close"), { css: "pos-icon", name: `Tirar o check-in de ${guest.name}` })}</div>` +
+      guest.vouchers.map((row) => {
+        const used = chosenVoucher() === row;
+        return button("voucher", row.id, `<span>Voucher de ${euros(row.amount)}<small>${total < row.minimum ? `Em compras a partir de ${euros(row.minimum)}` : `Até ${h(row.until)}`}</small></span>${used ? icon("check") : "Usar"}`,
+          { css: "pos-voucher", on: used, off: total < row.minimum });
+      }).join("") + "</div>";
+  }
+
   function cartPanel() {
     if (!state.can_sell) {
       return `<div class="pos-empty">${icon("books")}<p>Pode consultar os livros.<br>Para vender, peça acesso ao administrador.</p></div>`;
     }
     const held = heldSales().length;
     if (!cart.length) {
-      return `<h2>Venda</h2><div class="pos-empty">${icon("books")}<p>Toque num livro da estante<br>para começar a venda.</p></div>` +
+      return `<h2>Venda</h2>${guestPanel()}<div class="pos-empty">${icon("books")}<p>Toque num livro da estante<br>para começar a venda.</p></div>` +
         (held ? button("held", "", `${icon("pause")}${plural(held, "venda", "vendas")} em espera`, { css: "pos-big pos-plain pos-held-open" }) : "");
     }
     const lines = cart.map((line) => {
@@ -533,7 +614,7 @@
     const discount = cartDiscount();
     return `<div class="pos-cart-head"><h2>Venda</h2><span>${plural(cartBooks(cart), "livro", "livros")}</span>` +
       `${button("held", "", `${icon("pause")}Espera${held ? `<i class="pos-count-badge">${held}</i>` : ""}`, { css: "pos-hold" })}` +
-      `${button("clear", "", icon("trash"), { css: "pos-icon", name: "Limpar a venda" })}</div><ul class="pos-lines">${lines}</ul>` +
+      `${button("clear", "", icon("trash"), { css: "pos-icon", name: "Limpar a venda" })}</div><div class="pos-lines">${guestPanel()}<ul>${lines}</ul></div>` +
       (state.discount_limit || discount
         ? button("discount", "", `${icon("percent")}<span>Desconto</span>${discount ? `<b>${euros(-discount)}</b>` : ""}`, { css: "pos-discount" }) : "") +
       button("charge", "", `<span>Cobrar</span><b>${euros(cartTotal())}</b>`, { css: "pos-pay" });
@@ -626,7 +707,7 @@
   }
 
   function creditPanel(total) {
-    const customer = ui.customer;
+    const customer = debtor();
     if (!customer) {
       return `<div class="pos-list">${textField("pos-client", "Quem fica a dever? Nome ou telefone", ui.clientText, 120)}<div data-clients>${clientRows()}</div>` +
         `<h3>Não está nos Contactos</h3><div class="pos-find">${textField("pos-name", "Nome", ui.newName, 150)}${textField("pos-phone", "Telefone", ui.newPhone, 20, "number")}` +
@@ -637,7 +718,7 @@
       (customer.due ? `<p class="pos-warning">Já deve ${euros(customer.due)}. Passa a dever ${euros(customer.due + total)}.</p>` : customer.contact ? "" : '<p class="pos-muted">Não tem outras dívidas.</p>') +
       confirmButton("pay", "Registar a crédito", false) +
       (ui.first || total < 2 || !state.methods.length ? "" : button("pay-part", "", "Receber já uma parte", { css: "pos-big pos-plain" })) +
-      `${button("other-client", "", "Escolher outra pessoa", { css: "pos-big pos-plain" })}</div>`;
+      `${guest ? "" : button("other-client", "", "Escolher outra pessoa", { css: "pos-big pos-plain" })}</div>`;
   }
 
   // O dinheiro sai da gaveta aberta agora; o resto devolve-se no terminal ou na aplicacao, antes de anular.
@@ -666,7 +747,7 @@
     }
     return head + (sale.voided ? `<p class="pos-warning">Anulada em ${h(sale.voided.at)} por ${h(sale.voided.by)}: ${h(sale.voided.reason)}</p>` : "") +
       `<ul class="pos-moves">${sale.lines.map((line) => `<li><span>${line.quantity} × ${h(line.title)}${line.discount ? `<small>Desconto ${euros(line.discount)}</small>` : ""}</span><b>${euros(line.total)}</b></li>`).join("")}</ul>` +
-      `<div>${sale.discount ? sumRow("Desconto incluído", sale.discount, "pos-muted") : ""}${sumRow("Total", sale.total)}${payments.map((row) => sumRow(sale.voided ? `Devolvido em ${row.name}` : row.name + (row.at ? `, ${row.at}` : ""), sale.voided ? -row.amount : row.amount, "pos-muted")).join("")}` +
+      `<div>${sale.discount ? sumRow("Desconto incluído", sale.discount, "pos-muted") : ""}${sale.voucher ? sumRow("Do qual, voucher", sale.voucher, "pos-muted") : ""}${sumRow("Total", sale.total)}${payments.map((row) => sumRow(sale.voided ? `Devolvido em ${row.name}` : row.name + (row.at ? `, ${row.at}` : ""), sale.voided ? -row.amount : row.amount, "pos-muted")).join("")}` +
       `${sale.due ? sumRow("Falta pagar", sale.due) : ""}${sale.customer_due > sale.due ? sumRow("Deve em todas as vendas", sale.customer_due, "pos-muted") : ""}</div>` +
       (state.can_sell && sale.due ? button("receive", sale.number, "Receber dívida", { css: "pos-big pos-primary" }) : "") +
       button("print", sale.number, `${icon("print")}Imprimir`, { css: "pos-big pos-plain pos-print" }) +
@@ -705,6 +786,9 @@
       (cash.credit ? row("Vendido a crédito", cash.credit, "pos-muted") : "") +
       cash.other_refunds.map((method) => row(`Devolvido em ${method.name}`, -method.amount, "pos-muted")).join("");
   }
+
+  const pointsText = (sale) => (!sale.points || sale.voided ? ""
+    : `${sale.due ? "Ganha" : "Ganhou"} ${plural(sale.points, "ponto", "pontos")}${sale.due ? " quando pagar tudo" : ""}`);
 
   const VIEWS = {
     venda: () => `<div class="pos-sale"><section class="pos-wall" aria-label="Livros" data-shelves></section><section class="pos-cart" aria-label="Venda" data-cart></section></div>`,
@@ -763,7 +847,8 @@
         (ui.received
           ? `<p>${h(sale.customer)} pagou ${euros(last.amount)} em ${names}. ${sale.due ? `Ainda deve ${euros(sale.due)} da venda ${sale.document}` : `A venda ${sale.document} está paga`}.</p>`
           : `<p>${sale.document}, de ${euros(sale.total)}, ${plural(sale.books, "livro", "livros")}, em ${names}</p>` +
-            `${sale.customer ? `<p>Cliente: ${h(sale.customer)}</p>` : ""}${sale.discount ? `<p>Desconto de ${euros(sale.discount)}</p>` : ""}`) +
+            `${sale.customer ? `<p>Cliente: ${h(sale.customer)}</p>` : ""}${sale.discount ? `<p>Desconto de ${euros(sale.discount)}${sale.voucher ? `, com voucher de ${euros(sale.voucher)}` : ""}</p>` : ""}`) +
+        `${pointsText(sale) ? `<p>${pointsText(sale)}</p>` : ""}` +
         `${button("next", "", "Nova venda", { css: "pos-big pos-plain" })}` +
         `${button("print", "", `${icon("print")}Imprimir comprovativo`, { css: "pos-big pos-ghost pos-print" })}</div>`;
     },
@@ -889,6 +974,11 @@
     `<div class="pos-sheet-head"><h2>${h(title)}</h2>${button("close-layer", "", icon("close"), { css: "pos-icon", name: "Fechar" })}</div>`;
 
   const LAYERS = {
+    checkin: () => sheet("Check-in", `${sheetHead("Check-in")}<div class="pos-qr">` + (ui.checkinEnd
+      ? `<p class="pos-warning" role="alert">${h(ui.checkinEnd)}</p>${button("checkin", "", "Novo código", { css: "pos-big pos-primary" })}`
+      : ui.checkin
+        ? `<img src="${h(ui.checkin.image)}" alt="Código QR do check-in"><p><b>Leia este código com a app Gênesis</b><br>ou com a câmara do telemóvel.</p><p class="pos-muted">Serve uma vez, durante ${Math.round(ui.checkin.seconds / 60)} minutos.</p>`
+        : '<p class="pos-muted">A preparar o código…</p>') + "</div>"),
     detail() {
       const book = bookOf(ui.book);
       const left = limitOf(book) - inCart(book.number);
@@ -949,9 +1039,9 @@
     return `<h1>${h(entity)}</h1>${note(top)}<hr><p>${sale.document}\n${h(sale.at)}\nAtendido por ${h(sale.by)}${sale.customer ? `\nCliente: ${h(sale.customer)}` : ""}</p>` +
       `${sale.voided ? "<h2>ANULADA</h2>" : ""}<hr>${sale.lines.map((row) => `<div><span>${h(row.title)}</span></div>` +
         `${line(`${row.quantity} × ${euros(row.price)}`, row.price * row.quantity)}${row.discount ? line("Desconto", -row.discount) : ""}`).join("")}<hr>` +
-      `${line("Total", sale.total, "is-total")}${sale.payments.map((row) => line(row.name + (row.at ? `, ${row.at}` : ""), row.amount) +
+      `${line("Total", sale.total, "is-total")}${sale.voucher ? `<p>O desconto inclui um voucher de ${euros(sale.voucher)}.</p>` : ""}${sale.payments.map((row) => line(row.name + (row.at ? `, ${row.at}` : ""), row.amount) +
         (row.change ? line("Entregue", row.tendered) + line("Troco", row.change) : "")).join("")}` +
-      `${sale.due ? line("Falta pagar", sale.due, "is-total") : ""}<hr><p>Documento interno. Não serve de fatura.</p>${note(footer)}`;
+      `${sale.due ? line("Falta pagar", sale.due, "is-total") : ""}${pointsText(sale) ? `<hr><p>${pointsText(sale)}</p>` : ""}<hr><p>Documento interno. Não serve de fatura.</p>${note(footer)}`;
   }
 
   function printReceipt(sale) {
@@ -1055,6 +1145,7 @@
     screenBox.inert = Boolean(ui.layer);
     header.inert = Boolean(ui.layer) || !selling;
     cashPill.hidden = !state.cash;
+    checkinPill.hidden = !state.points || !state.can_sell || Boolean(guest);
     document.body.dataset.screen = ui.screen;
     if (keysInput && !keysInput.isConnected) {
       hideKeys();
@@ -1129,6 +1220,9 @@
       ui.typed = "";
       render();
     },
+    checkin: () => { startCheckin(); },
+    "guest-out"() { guest = null; voucher = 0; save(); render(); },
+    voucher(value) { voucher = voucher === Number(value) ? 0 : Number(value); save(); drawCart(); },
     held() { open("espera"); render(); },
     hold() {
       if (keepHeld([...heldSales(), currentAsHeld(ui.notes.trim())])) {
@@ -1147,6 +1241,8 @@
         const swapped = cart.length > 0;
         cart = chosen.cart;
         percent = chosen.percent;
+        guest = chosen.guest || null;
+        voucher = chosen.voucher || 0;
         ui.screen = "venda";
         const warning = reconcile();
         notice(warning || (swapped ? "A outra venda ficou em espera." : ""));

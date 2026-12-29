@@ -1,0 +1,29 @@
+{# O que o QR do ponto de venda abre na camara do telemovel: docs/specs/livraria-pontos-v1.md #}
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block head_extra %}
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/static/css/modules/bookstore/screen.css?v={{ asset_version }}">
+{% endblock %}
+{% block body_class %}bookstore-screen{% endblock %}
+{% block body %}
+  <main class="bookstore-panel">
+    <h1>{{ "Check-in feito" if step == "done" else title }}</h1>
+    {% if entity %}<p><strong>{{ entity }}</strong></p>{% endif %}
+    {% if message %}<p role="alert">{{ message }}</p>{% endif %}
+    {% if step == "app" %}
+    <p>Faça o check-in na app Gênesis para esta compra dar pontos.</p>
+    <a class="bookstore-back" href="appgenesis://checkin?t={{ token }}">Abrir na app Gênesis</a>
+    {% if not message %}<p>Sem a app, <a href="/login">entre no site</a> e leia o código outra vez.</p>{% endif %}
+    {% elif step == "confirm" %}
+    <p>Olá, {{ person }}. Ao confirmar, esta compra fica ligada a si e dá pontos. Na livraria veem o seu nome, os seus pontos, os seus vouchers e o que tiver por pagar.</p>
+    <form method="post"><button type="submit" class="bookstore-back">Fazer check-in</button></form>
+    {% elif step == "done" %}
+    <p>Esta compra dá pontos. Já pode voltar ao balcão.</p>
+    {% if view %}
+    <p><strong>{{ view.balance }}</strong>{% if view.missing %}<br>{{ view.missing }}{% endif %}</p>
+    {% for name, detail in view.vouchers %}<p><strong>{{ name }}</strong><br>{{ detail }}</p>{% endfor %}
+    {% endif %}
+    {% endif %}
+  </main>
+{% endblock %}

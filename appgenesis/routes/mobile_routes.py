@@ -24,7 +24,8 @@ from appgenesis.domains.auth.use_cases import (
     execute_entity_login_choice,
     execute_login,
 )
-from appgenesis.services import mobile_forms, mobile_home, mobile_sessions, mobile_views
+from appgenesis.modules.bookstore.catalog import CatalogError
+from appgenesis.services import mobile_bookstore, mobile_forms, mobile_home, mobile_sessions, mobile_views
 from appgenesis.services.auth_attempts import reserve_auth_attempt
 from appgenesis.services.process_settings.normalizers import (
     _MENU_REQUEST_ENTITY_ID_V1,
@@ -281,6 +282,20 @@ def mobile_home_action(request: Request, data: HomeActionInput) -> dict[str, Any
             session, actor, action=data.action, menu_key=data.menu, record_id=data.record_id, answer=data.answer,
         )
         return {"message": message, "record_id": data.record_id}
+
+
+class CheckinInput(BaseModel):
+    token: str = Field(min_length=1, max_length=120)
+
+
+@router.post("/bookstore/checkin")
+def mobile_bookstore_checkin(request: Request, data: CheckinInput) -> dict[str, Any]:
+    """A pessoa leu o QR do ponto de venda. docs/specs/livraria-pontos-v1.md"""
+    with _authenticated(request) as (session, actor):
+        try:
+            return mobile_bookstore.check_in(session, actor, data.token)
+        except CatalogError as error:
+            raise _error(409, "CHECKIN_RECUSADO", str(error)) from error
 
 
 # ###################################################################################

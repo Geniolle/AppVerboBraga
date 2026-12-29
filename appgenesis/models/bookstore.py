@@ -45,6 +45,8 @@ STOCK_MOVEMENT_KINDS = ("purchase", "purchase_void", "sale", "void", "adjustment
 HANDOVER_KINDS = ("handover", "closing_handover")
 CASH_MOVEMENT_KINDS = ("reinforcement", *HANDOVER_KINDS, "refund")
 SALE_STATUSES = ("completed", "voided")
+# earn e voucher_void somam; earn_void e voucher tiram.
+POINT_KINDS = ("earn", "earn_void", "voucher", "voucher_void")
 CASH_SESSION_STATUSES = ("open", "closed")
 
 MONEY = Numeric(10, 2)
@@ -88,8 +90,25 @@ class BookstoreSettings(TimestampMixin, Base):
     )
     receipt_header: Mapped[Optional[str]] = mapped_column(Text)
     receipt_footer: Mapped[Optional[str]] = mapped_column(Text)
+    # Check-in, pontos e vouchers: docs/specs/livraria-pontos-v1.md
+    points_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    points_per_euro: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default=text("1"))
+    voucher_points: Mapped[int] = mapped_column(Integer, nullable=False, default=100, server_default=text("100"))
+    voucher_value: Mapped[Decimal] = mapped_column(
+        MONEY, nullable=False, default=Decimal("5"), server_default=text("5")
+    )
+    voucher_minimum: Mapped[Decimal] = mapped_column(
+        MONEY, nullable=False, default=Decimal("10"), server_default=text("10")
+    )
+    voucher_days: Mapped[int] = mapped_column(Integer, nullable=False, default=90, server_default=text("90"))
 
     __table_args__ = (
+        # Com a compra minima acima do valor do voucher, uma venda nunca fica a zero.
+        CheckConstraint(
+            "points_per_euro > 0 AND voucher_points > 0 AND voucher_value > 0 AND voucher_minimum > voucher_value "
+            "AND voucher_days > 0",
+            name="ck_bookstore_settings_points",
+        ),
         CheckConstraint(
             "discount_limit_percent >= 0 AND discount_limit_percent <= 100", name="ck_bookstore_settings_discount"
         ),
@@ -331,6 +350,10 @@ class BookstoreSale(Base):
     void_reason: Mapped[Optional[str]] = mapped_column(Text)
     # A caixa aberta quando se anulou: e nela que a devolucao conta, mesmo que a venda seja de outra ja fechada.
     voided_cash_session_id: Mapped[Optional[int]] = mapped_column(Integer)
+    checkin_id: Mapped[Optional[int]] = mapped_column(Integer)
+    voucher_id: Mapped[Optional[int]] = mapped_column(Integer)
+    # Os pontos que esta venda da, fixados no momento. Entram no saldo quando fica toda paga.
+    points: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
 
     @property
     def document_number(self) -> str:
@@ -341,7 +364,10 @@ class BookstoreSale(Base):
         UniqueConstraint("entity_id", "number", name="uq_bookstore_sales_number"),
         UniqueConstraint("entity_id", "client_request_id", name="uq_bookstore_sales_client_request"),
         _entity_fk("cash_session_id", "bookstore_cash_sessions", "fk_bookstore_sales_cash_session"),
+        UniqueConstraint("entity_id", "checkin_id", name="uq_bookstore_sales_checkin"),
         _entity_fk("customer_member_id", "entity_members", "fk_bookstore_sales_customer"),
+        _entity_fk("checkin_id", "bookstore_checkins", "fk_bookstore_sales_checkin"),
+        _entity_fk("voucher_id", "bookstore_vouchers", "fk_bookstore_sales_voucher"),
         _entity_fk("voided_cash_session_id", "bookstore_cash_sessions", "fk_bookstore_sales_voided_cash_session"),
         CheckConstraint(_in("status", SALE_STATUSES), name="ck_bookstore_sales_status"),
         CheckConstraint(
@@ -352,6 +378,7 @@ class BookstoreSale(Base):
             "AND voided_cash_session_id IS NOT NULL)",
             name="ck_bookstore_sales_voided",
         ),
+        CheckConstraint("points >= 0", name="ck_bookstore_sales_points"),
         Index("ix_bookstore_sales_entity_date", "entity_id", "sold_at"),
         Index("ix_bookstore_sales_cash_session", "entity_id", "cash_session_id"),
         Index("ix_bookstore_sales_voided_cash_session", "entity_id", "voided_cash_session_id"),
@@ -374,6 +401,10 @@ class BookstoreSaleLine(Base):
     discount_amount: Mapped[Decimal] = mapped_column(
         MONEY, nullable=False, default=Decimal("0"), server_default=text("0")
     )
+    # A parte do voucher, ja incluida em discount_amount.
+    voucher_amount: Mapped[Decimal] = mapped_column(
+        MONEY, nullable=False, default=Decimal("0"), server_default=text("0")
+    )
     line_total: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
     unit_cost: Mapped[Decimal] = mapped_column(COST, nullable=False)
 
@@ -386,6 +417,9 @@ class BookstoreSaleLine(Base):
         CheckConstraint(
             "discount_amount >= 0 AND line_total >= 0 AND line_total = quantity * unit_price - discount_amount",
             name="ck_bookstore_sale_lines_total",
+        ),
+        CheckConstraint(
+            "voucher_amount >= 0 AND voucher_amount <= discount_amount", name="ck_bookstore_sale_lines_voucher"
         ),
         Index("ix_bookstore_sale_lines_product", "entity_id", "product_id"),
     )
@@ -512,4 +546,91 @@ class BookstoreStockMovement(Base):
             name="ck_bookstore_stock_movements_origin",
         ),
         Index("ix_bookstore_stock_movements_product", "entity_id", "product_id", "created_at"),
+    )
+
+
+# ###################################################################################
+# (7) CHECK-IN, PONTOS E VOUCHERS: docs/specs/livraria-pontos-v1.md
+# ###################################################################################
+class BookstoreCheckin(Base):
+    """Um QR Code do ponto de venda. Do codigo so fica o hash."""
+
+    __tablename__ = "bookstore_checkins"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    # Ate quando se pode confirmar; depois de confirmado, ate quando se pode usar numa venda.
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    member_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    claimed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "id", name="uq_bookstore_checkins_entity_id"),
+        UniqueConstraint("token_hash", name="uq_bookstore_checkins_token"),
+        _entity_fk("member_id", "entity_members", "fk_bookstore_checkins_member"),
+        CheckConstraint("(member_id IS NULL) = (claimed_at IS NULL)", name="ck_bookstore_checkins_claimed"),
+    )
+
+
+class BookstoreVoucher(Base):
+    """Valor, compra minima e validade sao os do dia em que saiu."""
+
+    __tablename__ = "bookstore_vouchers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    member_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    points: Mapped[int] = mapped_column(Integer, nullable=False)
+    amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    minimum: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "id", name="uq_bookstore_vouchers_entity_id"),
+        UniqueConstraint("entity_id", "number", name="uq_bookstore_vouchers_number"),
+        _entity_fk("member_id", "entity_members", "fk_bookstore_vouchers_member"),
+        CheckConstraint("points > 0 AND amount > 0 AND minimum > amount", name="ck_bookstore_vouchers_values"),
+        CheckConstraint("used_at IS NULL OR cancelled_at IS NULL", name="ck_bookstore_vouchers_state"),
+        Index("ix_bookstore_vouchers_member", "entity_id", "member_id"),
+    )
+
+
+class BookstorePoint(Base):
+    """Extrato dos pontos. O saldo e a soma, e pode ficar negativo depois de anular uma venda."""
+
+    __tablename__ = "bookstore_points"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    member_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    points: Mapped[int] = mapped_column(Integer, nullable=False)
+    sale_id: Mapped[Optional[int]] = mapped_column(Integer)
+    voucher_id: Mapped[Optional[int]] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "sale_id", "kind", name="uq_bookstore_points_sale"),
+        UniqueConstraint("entity_id", "voucher_id", "kind", name="uq_bookstore_points_voucher"),
+        _entity_fk("member_id", "entity_members", "fk_bookstore_points_member"),
+        _entity_fk("sale_id", "bookstore_sales", "fk_bookstore_points_sale"),
+        _entity_fk("voucher_id", "bookstore_vouchers", "fk_bookstore_points_voucher"),
+        CheckConstraint(_in("kind", POINT_KINDS), name="ck_bookstore_points_kind"),
+        CheckConstraint(
+            "(kind IN ('earn', 'voucher_void') AND points > 0) OR (kind IN ('earn_void', 'voucher') AND points < 0)",
+            name="ck_bookstore_points_sign",
+        ),
+        CheckConstraint(
+            "(kind IN ('earn', 'earn_void') AND sale_id IS NOT NULL AND voucher_id IS NULL) "
+            "OR (kind IN ('voucher', 'voucher_void') AND voucher_id IS NOT NULL AND sale_id IS NULL)",
+            name="ck_bookstore_points_origin",
+        ),
+        Index("ix_bookstore_points_member", "entity_id", "member_id"),
     )

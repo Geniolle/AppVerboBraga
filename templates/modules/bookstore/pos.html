@@ -12,10 +12,16 @@
     <div class="pos-search" data-pos-search-box></div>
     <span class="pos-space"></span>
     <button type="button" class="pos-pill" data-action="cash" data-pos-cash data-value="" aria-label="Caixa aberta" hidden><i class="pos-dot"></i><span>Caixa aberta</span></button>
-    <span class="pos-pill pos-seller">{{ pos.seller }}</span>
+    <button type="button" class="pos-pill" data-action="checkin" data-pos-checkin data-value="" aria-label="Check-in do cliente" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18v2M18 18h2v2h-2z"/></svg>
+      <span>Check-in</span>
+    </button>
     <button type="button" class="pos-pill" data-pos-fullscreen aria-label="Ecrã inteiro" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg>
     </button>
+    <span class="pos-logo" role="img" aria-label="{{ pos.seller }}" title="{{ pos.seller }}">
+      {% if pos.logo %}<img src="{{ pos.logo }}" alt="">{% else %}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>{% endif %}
+    </span>
     <a class="pos-pill" href="/users/new" aria-label="Sair do ponto de venda" title="Sair do ponto de venda">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </a>
