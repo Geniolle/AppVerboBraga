@@ -23,6 +23,7 @@
     },
     "web": { "output": "single", "favicon": "./assets/icon.png" },
     "plugins": ["expo-router", "expo-status-bar", "expo-secure-store"],
-    "experiments": { "typedRoutes": true }
+    "experiments": { "typedRoutes": true },
+    "extra": { "eas": { "projectId": "2c6ca27f-08ec-4eba-8bc1-a35b2e313c5b" } }
   }
 }
