@@ -27,6 +27,7 @@ from appgenesis.services.entities import (
 )
 from appgenesis.services.login_directory import build_login_directory_v1, validate_login_directory_v1
 from appgenesis.services.navigation_context import build_post_save_return_url_v1, build_return_url_v1
+from appgenesis.services.entity_module_toggles import save_entity_module_toggles_v1
 from appgenesis.services.page import build_users_new_url
 from appgenesis.services.permissions import (
     get_user_entity_permissions,
@@ -58,6 +59,7 @@ def update_entity(
     entity_status: str = Form("active"),
     entity_profile_scope: str = Form(settings.ENTITY_PROFILE_SCOPE_LEGADO),
     remove_logo: str | None = Form(default=None),
+    enabled_module_keys: list[str] | None = Form(default=None),
     entity_logo_file: UploadFile | None = File(default=None),
     return_menu: str = Form(""),
     return_admin_tab: str = Form(""),
@@ -312,6 +314,12 @@ def update_entity(
         )
         if can_manage_tenant_structure:
             entity.is_active = clean_status == "active"
+        save_entity_module_toggles_v1(
+            session,
+            parsed_entity_id,
+            set(enabled_module_keys or []),
+            current_user["id"],
+        )
 
         try:
             session.commit()

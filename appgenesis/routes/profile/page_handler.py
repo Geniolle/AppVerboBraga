@@ -72,6 +72,7 @@ from appgenesis.menu_settings import (
 )
 from appgenesis.modules.menus import module_menu_route_v1
 from appgenesis.services.auth import is_admin_user
+from appgenesis.services.entity_module_toggles import list_entity_module_toggles_v1
 from appgenesis.services.page import (
     _active_department_options_v1,
     get_entity_edit_data,
@@ -782,6 +783,11 @@ def new_user_page(
             session,
             parsed_entity_edit_id,
             allowed_entity_ids=entity_permissions["allowed_entity_ids"],
+        )
+        entity_module_toggles = (
+            list_entity_module_toggles_v1(session, parsed_entity_edit_id)
+            if parsed_entity_edit_id is not None and entity_edit_data.get("id")
+            else []
         )
         user_edit_data = get_user_edit_data(
             session,
@@ -1678,6 +1684,7 @@ def new_user_page(
         "form_data": get_form_defaults(),
         "entity_form_data": get_entity_form_defaults(),
         "entity_edit_data": entity_edit_data,
+        "entity_module_toggles": entity_module_toggles,
         "user_edit_data": user_edit_data,
         "user_function_options": user_function_options,
         "user_function_selected": user_function_selected,
