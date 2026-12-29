@@ -26,14 +26,16 @@ import { ICONS } from '@/icons';
 import { useSignedIn } from '@/session';
 
 const LIGHT = {
-  bg: '#ffffff', card: '#f4f5f9', line: '#dfe2ea', text: '#171a26', muted: '#5f6678',
+  bg: '#e9ecf8', card: '#f4f5f9', line: '#dfe2ea', text: '#171a26', muted: '#5f6678',
   primary: '#3f51b5', onPrimary: '#ffffff', tint: '#e9ecfb', error: '#a02a2a', errorBg: '#fdeeee',
   warn: '#6b4e00', warnBg: '#fdf0c8', ok: '#1c6538', okBg: '#def3e4',
+  glass: 'rgba(255,255,255,0.6)', glassLine: 'rgba(255,255,255,0.9)', orbA: '#c5cbf3', orbB: '#f3cfe2',
 };
 const DARK: typeof LIGHT = {
-  bg: '#101218', card: '#1a1d26', line: '#2f3443', text: '#f1f2f7', muted: '#a0a6b8',
+  bg: '#0c0e18', card: '#1a1d26', line: '#2f3443', text: '#f1f2f7', muted: '#a0a6b8',
   primary: '#aeb6ff', onPrimary: '#14172b', tint: '#262b49', error: '#ffb0a8', errorBg: '#3b1f1f',
   warn: '#f3d98b', warnBg: '#3b3317', ok: '#98dbae', okBg: '#1a3625',
+  glass: 'rgba(255,255,255,0.08)', glassLine: 'rgba(255,255,255,0.18)', orbA: '#2a2f6b', orbB: '#4a1f45',
 };
 export type Palette = typeof LIGHT;
 export const usePalette = (): Palette => (useColorScheme() === 'dark' ? DARK : LIGHT);
@@ -67,7 +69,22 @@ export function Icon({ name, size = 24, color }: { name: string; size?: number; 
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const palette = usePalette();
-  return <View style={[styles.card, { backgroundColor: palette.card }, style]}>{children}</View>;
+  return (
+    <View style={[styles.card, { backgroundColor: palette.glass, borderColor: palette.glassLine }, style]}>
+      {children}
+    </View>
+  );
+}
+
+/** Fundo com profundidade para o efeito de vidro: duas manchas suaves atrás do conteúdo. */
+export function Orbs() {
+  const palette = usePalette();
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
+      <View style={[styles.orb, styles.orbTop, { backgroundColor: palette.orbA }]} />
+      <View style={[styles.orb, styles.orbBottom, { backgroundColor: palette.orbB }]} />
+    </View>
+  );
 }
 
 // Cores das etiquetas do site: vermelho quando falta uma pessoa, amarelo no que está por resolver.
@@ -272,6 +289,7 @@ export function Screen({
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
     <View style={[styles.fill, { backgroundColor: palette.bg, paddingTop: insets.top }]}>
+      <Orbs />
       <View style={styles.header}>
         {back ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={onBack ?? goBack} style={[styles.touch, styles.backTouch]}>
@@ -380,7 +398,10 @@ export function RecordRow({ card, first, onPress }: { card: CardData; first?: bo
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
-  card: { borderRadius: 20, padding: 18 },
+  card: { borderRadius: 20, padding: 18, borderWidth: 1 },
+  orb: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.55 },
+  orbTop: { top: -90, right: -80 },
+  orbBottom: { bottom: -120, left: -100 },
   tag: { alignSelf: 'flex-start', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
   button: { minHeight: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 10 },
   chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: 'center' },
