@@ -110,3 +110,9 @@ test('um botão do Início manda só o que o servidor lhe deu e a escolha da pes
     { path: '/home/actions', data: { action: 'replace', menu: 'escala', record_id: 'r1', answer: '', choices: { e1: '7' } } },
   ]);
 });
+
+test('check-in manda só o código lido', async () => {
+  await enter();
+  await api.checkIn('abc');
+  assert.deepEqual(server.writes, [{ path: '/bookstore/checkin', data: { token: 'abc' } }]);
+});

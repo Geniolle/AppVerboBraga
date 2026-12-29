@@ -107,6 +107,8 @@ export type HomeCard = {
   /** Menus que este cartão já resume. */
   menus: string[];
   groups: HomeGroup[];
+  /** Mostra o botão que lê o QR do ponto de venda. */
+  scan?: boolean;
 };
 export type Device = {
   id: string;
@@ -349,5 +351,9 @@ export const runHomeAction = (button: HomeButton, choices: Record<string, string
   write('/home/actions', {
     action: button.action, menu: button.menu, record_id: button.record, answer: button.answer, choices,
   });
+
+/** Repetir é seguro: o servidor aceita o mesmo código da mesma pessoa. */
+export const checkIn = (token: string) =>
+  authorized<{ message: string }>('/bookstore/checkin', { method: 'POST', body: JSON.stringify({ token }) });
 
 export const deleteRecord = (menu: string, id: string) => write(`${recordsPath(menu, id)}/delete`);

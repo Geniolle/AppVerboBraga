@@ -61,7 +61,10 @@ não há registo no app. Conta de demonstração, só com dados inventados: *(pr
 |---|---|---|
 | Nome e email | Conta | Não |
 | Textos, datas e escolhas dos registos | Funcionamento | Não |
+| Compras na livraria com check-in: livros, valores, pontos e vouchers | Pontos e descontos | Não |
 | Nome e sistema do telemóvel, versão do app, último uso | Lista de aparelhos ligados | Não |
+
+A câmara serve só para ler o código do check-in na livraria: nenhuma imagem é gravada nem enviada.
 
 Sem publicidade, sem estatísticas e sem localização. Tudo cifrado em trânsito (HTTPS). A palavra-passe serve só para entrar e não
 fica guardada no telemóvel. Um registo pode conter dados sensíveis, como o motivo de uma ausência: rever as respostas com quem
@@ -81,7 +84,7 @@ regra, não se aplica. As páginas não falam de contas criadas pela administra�
 > **Quem é responsável.** [Nome legal, NIPC, morada]. Contacto para questões de dados: [email].
 >
 > **Que dados usamos.** Nome, email, a organização e os departamentos a que pertence; os registos que cria ou consulta, como
-> escalas, ausências e reportes; o nome e o sistema do telemóvel, a versão do app e a data do último uso.
+> escalas, ausências e reportes; as compras na livraria em que faz check-in, com os pontos e os vouchers; o nome e o sistema do telemóvel, a versão do app e a data do último uso.
 >
 > **Para quê.** Para entrar na conta, organizar as atividades e mostrar que aparelhos estão ligados. Não usamos os dados para
 > publicidade nem os vendemos.
