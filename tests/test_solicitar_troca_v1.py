@@ -187,7 +187,7 @@ def test_so_os_colegas_da_mesma_funcao_recebem(db):
     assert _who_sees(db) == {BRUNO, EVA}
     block = _blocks(db, BRUNO)[0]
     when = TODAY + timedelta(10)
-    assert (block["title"], block["rows"][0]["cells"][:3]) == ("Troca", ["Ana Exemplo", f"{when:%d/%m}", "Professor"])
+    assert (block["title"], block["rows"][0]["cells"][:3]) == ("Troca", ["Ana Exemplo", swaps.dia_e_data(when), "Professor"])
     # Sem o menu visível (sem função de escala) o pedido chega igual: regra global do departamento.
     assert _blocks(db, BRUNO, visible=()) == _blocks(db, BRUNO)
 
@@ -518,3 +518,8 @@ def test_trocas_ficam_no_topo_do_home(db):
     html = _render("partials/home_leader_blocks_v1.html", leader_home=_leader(db))
     assert html.index('data-leader-block="trocas"') < html.index('data-leader-block="equipa"')
     assert html.count('data-leader-block="trocas"') == 1 and "Aguardando confirmação" not in html.split('data-leader-block="equipa"')[0]
+
+
+def test_dia_da_semana_antes_da_data_no_pedido_de_troca():
+    assert swaps.dia_e_data(date(2027, 2, 17)) == "Qua 17/02"
+    assert swaps.dia_e_data(date(2027, 2, 21)) == "Dom 21/02"

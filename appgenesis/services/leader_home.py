@@ -31,7 +31,7 @@ from appgenesis.services.pending_records import (
 )
 from appgenesis.services.process_records_service import list_process_records
 from appgenesis.services.scale_absences import list_leader_absences
-from appgenesis.services.scale_swaps import list_department_swaps
+from appgenesis.services.scale_swaps import dia_e_data, list_department_swaps
 
 ABSENCE_MENU_KEY = "ausencias"
 # Ícone do card "A minha equipa": o do processo Meus dados (chave do menu, como no menu lateral).
@@ -286,7 +286,7 @@ def _unconfirmed(
              if row["menu_key"] in visible and record.get("record_id") == row["record_id"]), None,
         )
         return {
-            "name": row["name"], "date": f"{row['date']:%d/%m}", "menu_key": row["menu_key"],
+            "name": row["name"], "date": dia_e_data(row["date"]), "menu_key": row["menu_key"],
             "record_id": row["record_id"], "can_open": opened is not None,
             "section_key": (opened or {}).get("section_key") or "",
             "icon_key": (menus[row["menu_key"]].get("menu_config") or {}).get("sidebar_icon") or "",
