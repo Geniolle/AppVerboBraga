@@ -8,6 +8,7 @@
 {% block body_class %}bookstore-screen{% endblock %}
 {% block body %}
   <main class="bookstore-panel">
+    {% if logo %}<img class="bookstore-logo" src="{{ logo }}" alt="">{% endif %}
     <h1>{{ "Check-in feito" if step == "done" else title }}</h1>
     {% if entity %}<p><strong>{{ entity }}</strong></p>{% endif %}
     {% if message %}<p role="alert">{{ message }}</p>{% endif %}

@@ -19,6 +19,11 @@
   text-align: center;
 }
 
+.bookstore-logo {
+  max-width: 160px;
+  max-height: 96px;
+}
+
 .bookstore-panel h1,
 .bookstore-panel p {
   margin: 0;

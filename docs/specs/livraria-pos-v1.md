@@ -121,7 +121,8 @@ Ranking Titulos e APP_FIN_* deixam de existir como dados: são consultas.
 - **Margem:** vendas menos o custo gravado em cada linha da venda, arredondado por linha, para dar a mesma soma por livro, autor, editora ou categoria. O IVA não se separa, porque o sistema não o guarda, e as perdas e ofertas não entram. O ecrã avisa se se vendeu algum livro sem custo conhecido.
 - **Stock parado:** com exemplares e sem venda nem compra há 90, 180 ou 365 dias. «Esgotados ou no mínimo» usa a regra do Catálogo e só conta livros ativos.
 - **Excel:** cada relatório transfere-se em `.xlsx`, com a tabela numa folha e o resumo noutra. As Dívidas levam nomes, mas nunca telefones. Um título ou nome começado por «=» fica como texto.
-- **Check-in, pontos e vouchers:** `docs/specs/livraria-pontos-v1.md`. No cabeçalho, quem vende aparece só com o logotipo da entidade, antes de «Sair»; o nome fica no título.
+- **Check-in, pontos e vouchers:** `docs/specs/livraria-pontos-v1.md`. No cabeçalho, quem vende aparece só com o logotipo da loja, antes de «Sair»; o nome fica no título.
+- **Uma loja para várias entidades, nome e logótipo da loja:** `docs/specs/livraria-entidades-v1.md`.
 - Um menu pode abrir a rota de um módulo: a ligação entre menu, módulo e rota está em `appgenesis/modules/menus.py`. O nome, o ícone, a ordem e a secção continuam em Definições > Menu.
 - O menu lateral e a rota usam a mesma regra (`resolve_visible_menu_keys_v1`): o que não aparece no menu responde 403. Vale também para quem tem a função com todos os menus, se a entidade não tiver o módulo.
 - `scripts/modules/setup_bookstore.py` cria o módulo, a secção e os menus; com `--activate <Nº>` ativa-o numa entidade. O acesso das pessoas dá-se nos perfis de autorização.

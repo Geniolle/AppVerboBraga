@@ -8,20 +8,21 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_FLOOR, Decimal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.orm import Session
 
 from appgenesis.models import (
-    BookstoreCheckin, BookstorePoint, BookstoreSale, BookstoreVoucher, Entity, EntityMember, EntityUser,
+    BookstoreCheckin, BookstorePoint, BookstoreSale, BookstoreVoucher, EntityMember, EntityUser,
 )
+from appgenesis.modules.bookstore.buyers import Buyer, buyer_entities, has_store
 from appgenesis.modules.bookstore.catalog import CatalogError
-from appgenesis.modules.bookstore.settings import points_rules
+from appgenesis.modules.bookstore.settings import points_rules, store_identity
 from appgenesis.modules.bookstore.stock import Actor
 from appgenesis.services.support_account import is_support_account_email
 
@@ -85,7 +86,7 @@ def find_open_checkin(session: Session, token: str) -> BookstoreCheckin | None:
     ))
 
 
-def member_of_user(session: Session, entity_id: int, entity_user_id: int | None) -> int | None:
+def buyer_of_user(session: Session, entity_id: int, entity_user_id: int | None) -> Buyer | None:
     """A pessoa desta conta na entidade. A conta de suporte nao e uma pessoa."""
     if entity_user_id is None:
         return None
@@ -96,35 +97,42 @@ def member_of_user(session: Session, entity_id: int, entity_user_id: int | None)
     ).first()
     if row is None or is_support_account_email(row.email) or is_support_account_email(row.login_email):
         return None
-    return row.id
+    return Buyer(entity_id, row.id)
 
 
-def claim_checkin(session: Session, entity_id: int, entity_user_id: int | None, token: str) -> int:
-    """Liga o codigo a pessoa, uma so vez. Repetir com a mesma pessoa nao e erro. Devolve a pessoa."""
-    member_id = member_of_user(session, entity_id, entity_user_id)
-    if member_id is None:
-        raise CatalogError("Esta conta não pode fazer check-in nesta entidade.")
+def claim_checkin(session: Session, entity_id: int, entity_user_id: int | None, token: str) -> Buyer:
+    """Liga o codigo a pessoa, uma so vez. Repetir com a mesma pessoa nao e erro. Devolve a pessoa.
+
+    entity_id e a entidade da conta. A loja e a do codigo.
+    """
     row = session.scalar(select(BookstoreCheckin).where(BookstoreCheckin.token_hash == _hash(token)))
-    if row is not None and row.entity_id != entity_id:
-        name = session.get(Entity, row.entity_id).name
-        raise CatalogError(f"Este código é de {name}. Entre na app com a conta dessa entidade.")
-    if row is not None and row.member_id == member_id:
-        return member_id
-    if not points_rules(session, entity_id).enabled:
+    closed = CatalogError("Este código já não serve. Peça outro na livraria.")
+    if row is None:
+        raise closed
+    store_id = row.entity_id
+    if entity_id not in buyer_entities(session, store_id):
+        name = store_identity(session, store_id)[0]
+        raise CatalogError(f"Este código é de {name}. A entidade desta conta não compra nesta loja.")
+    buyer = buyer_of_user(session, entity_id, entity_user_id)
+    if buyer is None:
+        raise CatalogError("Esta conta não pode fazer check-in.")
+    if (row.member_entity_id, row.member_id) == buyer:
+        return buyer
+    if not has_store(session, store_id) or not points_rules(session, store_id).enabled:
         raise CatalogError("O check-in está desligado nesta livraria.")
     now = _now()
     claimed = session.execute(
         update(BookstoreCheckin)
         .where(
-            BookstoreCheckin.entity_id == entity_id, BookstoreCheckin.token_hash == _hash(token),
-            BookstoreCheckin.member_id.is_(None), BookstoreCheckin.expires_at > now,
+            BookstoreCheckin.id == row.id, BookstoreCheckin.member_id.is_(None), BookstoreCheckin.expires_at > now,
         )
-        .values(member_id=member_id, claimed_at=now, expires_at=now + CHECKIN_LIFE)
+        .values(
+            member_entity_id=buyer.entity_id, member_id=buyer.member_id, claimed_at=now, expires_at=now + CHECKIN_LIFE)
         .execution_options(synchronize_session=False)
     )
     if claimed.rowcount != 1:
-        raise CatalogError("Este código já não serve. Peça outro na livraria.")
-    return member_id
+        raise closed
+    return buyer
 
 
 def checkin_status(
@@ -165,31 +173,43 @@ def _usable() -> tuple:
     )
 
 
-def wallets(session: Session, entity_id: int, member_ids: Sequence[int]) -> dict[int, Wallet]:
-    found = {member_id: Wallet() for member_id in member_ids}
-    for member_id, points in session.execute(
-        select(BookstorePoint.member_id, func.sum(BookstorePoint.points))
-        .where(BookstorePoint.entity_id == entity_id, BookstorePoint.member_id.in_(found))
-        .group_by(BookstorePoint.member_id)
+def checkin_buyer(checkin: BookstoreCheckin) -> Buyer:
+    return Buyer(checkin.member_entity_id, checkin.member_id)
+
+
+def sale_buyer(sale: BookstoreSale) -> Buyer:
+    return Buyer(sale.customer_entity_id, sale.customer_member_id)
+
+
+def wallets(session: Session, store_id: int, buyers: Collection[Buyer]) -> dict[Buyer, Wallet]:
+    found = {buyer: Wallet() for buyer in buyers}
+    if not found:
+        return found
+    point, voucher = BookstorePoint, BookstoreVoucher
+    for entity_id, member_id, points in session.execute(
+        select(point.member_entity_id, point.member_id, func.sum(point.points))
+        .where(point.entity_id == store_id, tuple_(point.member_entity_id, point.member_id).in_(found))
+        .group_by(point.member_entity_id, point.member_id)
     ):
-        found[member_id].points = int(points)
+        found[Buyer(entity_id, member_id)].points = int(points)
     for row in session.scalars(
-        select(BookstoreVoucher)
-        .where(BookstoreVoucher.entity_id == entity_id, BookstoreVoucher.member_id.in_(found), *_usable())
-        .order_by(BookstoreVoucher.expires_at, BookstoreVoucher.id)
+        select(voucher)
+        .where(voucher.entity_id == store_id, tuple_(voucher.member_entity_id, voucher.member_id).in_(found), *_usable())
+        .order_by(voucher.expires_at, voucher.id)
     ):
-        found[row.member_id].vouchers.append(row)
+        found[Buyer(row.member_entity_id, row.member_id)].vouchers.append(row)
     return found
 
 
-def wallet(session: Session, entity_id: int, member_id: int) -> Wallet:
-    return wallets(session, entity_id, [member_id])[member_id]
+def wallet(session: Session, store_id: int, buyer: Buyer) -> Wallet:
+    return wallets(session, store_id, [buyer])[buyer]
 
 
 def use_voucher(session: Session, checkin: BookstoreCheckin, voucher_id: int, total: Decimal) -> BookstoreVoucher:
     """total: a venda ja com os descontos de quem vende."""
     row = session.scalar(select(BookstoreVoucher).where(
         BookstoreVoucher.entity_id == checkin.entity_id, BookstoreVoucher.id == voucher_id,
+        BookstoreVoucher.member_entity_id == checkin.member_entity_id,
         BookstoreVoucher.member_id == checkin.member_id, *_usable(),
     ).execution_options(populate_existing=True))
     if row is None:
@@ -221,12 +241,15 @@ def points_for(session: Session, entity_id: int, lines: Sequence[tuple[Decimal, 
     return int(sum(((total * rules.per_euro + books * rules.per_book) * factor for total, books, factor in lines), ZERO))
 
 
-def _balance(session: Session, entity_id: int, member_id: int) -> int:
-    return wallet(session, entity_id, member_id).points
+def _balance(session: Session, entity_id: int, buyer: Buyer) -> int:
+    return wallet(session, entity_id, buyer).points
 
 
-def _add(session: Session, entity_id: int, member_id: int, kind: str, points: int, **origin: int) -> None:
-    session.add(BookstorePoint(entity_id=entity_id, member_id=member_id, kind=kind, points=points, **origin))
+def _add(session: Session, entity_id: int, buyer: Buyer, kind: str, points: int, **origin: int) -> None:
+    session.add(BookstorePoint(
+        entity_id=entity_id, member_entity_id=buyer.entity_id, member_id=buyer.member_id, kind=kind, points=points,
+        **origin,
+    ))
     session.flush()
 
 
@@ -240,22 +263,22 @@ def earn_points(session: Session, sale: BookstoreSale) -> None:
     """Chama-se quando a venda fica toda paga. Repetir nao soma outra vez."""
     if not sale.points or sale.checkin_id is None or _has(session, sale, "earn"):
         return
-    entity_id, member_id = sale.entity_id, sale.customer_member_id
-    _add(session, entity_id, member_id, "earn", sale.points, sale_id=sale.id)
+    entity_id, buyer = sale.entity_id, sale_buyer(sale)
+    _add(session, entity_id, buyer, "earn", sale.points, sale_id=sale.id)
     rules = points_rules(session, entity_id)
     # Desligado, uma divida antiga ainda da os seus pontos, mas nao saem vouchers.
     if not rules.enabled:
         return
-    for _ in range(_balance(session, entity_id, member_id) // rules.voucher_points):
+    for _ in range(_balance(session, entity_id, buyer) // rules.voucher_points):
         last = session.scalar(select(func.max(BookstoreVoucher.number)).where(BookstoreVoucher.entity_id == entity_id))
         row = BookstoreVoucher(
-            entity_id=entity_id, number=(last or 0) + 1, member_id=member_id, points=rules.voucher_points,
-            amount=rules.voucher_value, minimum=rules.voucher_minimum,
-            expires_at=_last_day(rules.voucher_days),
+            entity_id=entity_id, number=(last or 0) + 1, member_entity_id=buyer.entity_id,
+            member_id=buyer.member_id, points=rules.voucher_points, amount=rules.voucher_value,
+            minimum=rules.voucher_minimum, expires_at=_last_day(rules.voucher_days),
         )
         session.add(row)
         session.flush()
-        _add(session, entity_id, member_id, "voucher", -row.points, voucher_id=row.id)
+        _add(session, entity_id, buyer, "voucher", -row.points, voucher_id=row.id)
 
 
 def undo_points(session: Session, sale: BookstoreSale) -> None:
@@ -265,17 +288,18 @@ def undo_points(session: Session, sale: BookstoreSale) -> None:
         session.flush()
     if not _has(session, sale, "earn"):
         return
-    entity_id, member_id = sale.entity_id, sale.customer_member_id
-    _add(session, entity_id, member_id, "earn_void", -sale.points, sale_id=sale.id)
+    entity_id, buyer = sale.entity_id, sale_buyer(sale)
+    _add(session, entity_id, buyer, "earn_void", -sale.points, sale_id=sale.id)
     # O mais recente primeiro: e o que estes pontos deram.
-    for row in sorted(wallet(session, entity_id, member_id).vouchers, key=lambda voucher: -voucher.id):
-        if _balance(session, entity_id, member_id) >= 0:
+    for row in sorted(wallet(session, entity_id, buyer).vouchers, key=lambda voucher: -voucher.id):
+        if _balance(session, entity_id, buyer) >= 0:
             return
         row.cancelled_at = _now()
-        _add(session, entity_id, member_id, "voucher_void", row.points, voucher_id=row.id)
+        _add(session, entity_id, buyer, "voucher_void", row.points, voucher_id=row.id)
 
 
 __all__ = [
-    "QR_LIFE", "Wallet", "checkin_status", "claim_checkin", "create_checkin", "earn_points", "find_open_checkin",
-    "member_of_user", "points_for", "undo_points", "use_checkin", "use_voucher", "voucher_shares", "wallet", "wallets",
+    "QR_LIFE", "Wallet", "buyer_of_user", "checkin_buyer", "checkin_status", "claim_checkin", "create_checkin",
+    "earn_points", "find_open_checkin", "points_for", "sale_buyer", "undo_points", "use_checkin", "use_voucher",
+    "voucher_shares", "wallet", "wallets",
 ]

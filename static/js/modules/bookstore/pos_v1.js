@@ -343,7 +343,7 @@
       || (method.credit && !debtor())) {
       return;
     }
-    const { member, name, phone } = ui.customer || {};
+    const { entity, member, name, phone } = ui.customer || {};
     pending = {
       total: cartTotal(),
       body: {
@@ -359,7 +359,7 @@
         })),
         ...(guest ? { checkin: guest.id } : {}),
         ...(chosenVoucher() ? { voucher } : {}),
-        ...(method.credit && !guest ? { customer: member ? { member } : { name, phone } } : {}),
+        ...(method.credit && !guest ? { customer: member ? { entity, member } : { name, phone } } : {}),
       },
     };
     save();
@@ -710,7 +710,7 @@
       return ui.clientText.trim().length > 1 ? '<p class="pos-muted">Ninguém encontrado.</p>' : "";
     }
     return `<ul>${ui.clients.map((row, index) => `<li>${button("client", index,
-      `<span><b>${h(row.name)}</b><small>${h([row.member ? "Contactos" : "Já comprou a crédito", row.phone].filter(Boolean).join(", "))}</small></span>${row.due ? `<em>Deve ${euros(row.due)}</em>` : ""}`)}</li>`).join("")}</ul>`;
+      `<span><b>${h(row.name)}</b><small>${h([row.member ? row.place : "Já comprou a crédito", row.phone].filter(Boolean).join(", "))}</small></span>${row.due ? `<em>Deve ${euros(row.due)}</em>` : ""}`)}</li>`).join("")}</ul>`;
   }
 
   function creditPanel(total) {
@@ -721,7 +721,7 @@
         `${button("use-client", "", "Usar", { css: "pos-big pos-plain" })}</div></div>`;
     }
     return `<div class="pos-wait">${icon("user")}<p><b>${h(customer.name)}</b> fica a dever <b>${euros(total)}</b>.</p>` +
-      (customer.contact ? `<p class="pos-warning">Este telefone é de ${h(customer.contact.name)}, nos Contactos${customer.contact.due ? `, que já deve ${euros(customer.contact.due)}` : ""}.</p>` : "") +
+      (customer.contact ? `<p class="pos-warning">Este telefone é de ${h(customer.contact.name)} (${h(customer.contact.place)})${customer.contact.due ? `, que já deve ${euros(customer.contact.due)}` : ""}.</p>` : "") +
       (customer.due ? `<p class="pos-warning">Já deve ${euros(customer.due)}. Passa a dever ${euros(customer.due + total)}.</p>` : customer.contact ? "" : '<p class="pos-muted">Não tem outras dívidas.</p>') +
       confirmButton("pay", "Registar a crédito", false) +
       (ui.first || total < 2 || !state.methods.length ? "" : button("pay-part", "", "Receber já uma parte", { css: "pos-big pos-plain" })) +
@@ -1042,10 +1042,10 @@
   document.body.append(receiptBox);
 
   function receipt(sale) {
-    const { entity, header: top, footer } = state.receipt;
+    const { entity, logo, header: top, footer } = state.receipt;
     const line = (label, value, css = "") => `<div class="${css}"><span>${h(label)}</span><span>${euros(value)}</span></div>`;
     const note = (text) => (text ? `<p>${h(text)}</p>` : "");
-    return `<h1>${h(entity)}</h1>${note(top)}<hr><p>${sale.document}\n${h(sale.at)}\nAtendido por ${h(sale.by)}${sale.customer ? `\nCliente: ${h(sale.customer)}` : ""}</p>` +
+    return `${logo ? `<img src="${h(logo)}" alt="">` : ""}<h1>${h(entity)}</h1>${note(top)}<hr><p>${sale.document}\n${h(sale.at)}\nAtendido por ${h(sale.by)}${sale.customer ? `\nCliente: ${h(sale.customer)}` : ""}</p>` +
       `${sale.voided ? "<h2>ANULADA</h2>" : ""}<hr>${sale.lines.map((row) => `<div><span>${h(row.title)}</span></div>` +
         `${line(`${row.quantity} × ${euros(row.price)}`, row.price * row.quantity)}${row.discount ? line("Desconto", -row.discount) : ""}`).join("")}<hr>` +
       `${line("Total", sale.total, "is-total")}${sale.voucher ? `<p>O desconto inclui um voucher de ${euros(sale.voucher)}.</p>` : ""}${campaignText(sale) ? `<p>${campaignText(sale)}</p>` : ""}${sale.payments.map((row) => line(row.name + (row.at ? `, ${row.at}` : ""), row.amount) +
@@ -1053,8 +1053,14 @@
       `${sale.due ? line("Falta pagar", sale.due, "is-total") : ""}${pointsText(sale) ? `<hr><p>${pointsText(sale)}</p>` : ""}<hr><p>Documento interno. Não serve de fatura.</p>${note(footer)}`;
   }
 
-  function printReceipt(sale) {
+  async function printReceipt(sale) {
     receiptBox.innerHTML = receipt(sale);
+    const logo = receiptBox.querySelector("img");
+    if (logo) {
+      // Sem esperar, a primeira impressao saia sem logotipo. Se ele falhar ou demorar, imprime-se sem ele.
+      const late = new Promise((_, reject) => { window.setTimeout(reject, 3000); });
+      await Promise.race([logo.decode(), late]).catch(() => logo.remove());
+    }
     window.print();
   }
 

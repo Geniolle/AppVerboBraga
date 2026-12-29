@@ -18,6 +18,7 @@ from appgenesis.models import (
     BookstoreCheckin, BookstorePoint, BookstoreProduct, BookstoreSale, BookstoreSaleLine, BookstoreVoucher, EntityUser,
 )
 from appgenesis.modules.bookstore import points
+from appgenesis.modules.bookstore.buyers import Buyer
 from appgenesis.modules.bookstore.settings import save_points
 from appgenesis.modules.bookstore.stock import Actor, add_movement
 from appgenesis.routes import mobile_routes
@@ -81,7 +82,7 @@ def _sale(client, *lines, checkin=None, voucher=None, off=0, credit=False, reque
 
 def _wallet(factory, user=ANA):
     with factory() as session:
-        mine = points.wallet(session, IGREJA, user)
+        mine = points.wallet(session, IGREJA, Buyer(IGREJA, user))
         return mine.points, [row.id for row in mine.vouchers]
 
 

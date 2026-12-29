@@ -163,7 +163,7 @@ def test_repetir_com_outro_cliente_e_recusado(seller, factory):
 # ###################################################################################
 def test_procurar_clientes_e_ver_o_que_devem(seller, factory):
     _done(_call(seller, "abrir", {"amount": 0}))
-    assert _search(seller, "conceicao an") == [{"member": ANA, "name": "Ana Conceição", "phone": "…111", "due": 0}]
+    assert _search(seller, "conceicao an") == [{"entity": IGREJA, "member": ANA, "place": "Contactos", "name": "Ana Conceição", "phone": "…111", "due": 0}]
     # So a Ana da entidade: nem a apagada, nem a conta de suporte, nem as de outra entidade.
     assert [row["name"] for row in _search(seller, "ana")] == ["Ana Conceição"]
     assert _search(seller, "a") == [] and _search(seller, " ") == []
@@ -175,7 +175,7 @@ def test_procurar_clientes_e_ver_o_que_devem(seller, factory):
     # O mesmo telefone e a mesma pessoa, mesmo com outro nome.
     assert [(row["member"], row["due"]) for row in _search(seller, "912 345 678")] == [(None, 1578)] * 2
     # Pelo telefone, a pessoa dos Contactos vem com o que deve: o ecra avisa antes de a tratar como outra.
-    assert _search(seller, "910000111") == [{"member": ANA, "name": "Ana Conceição", "phone": "…111", "due": 2789}]
+    assert _search(seller, "910000111") == [{"entity": IGREJA, "member": ANA, "place": "Contactos", "name": "Ana Conceição", "phone": "…111", "due": 2789}]
     assert _debts(seller) == [
         (1, "Ana Conceição", 2000, 2789), (2, "Ana Conceição", 789, 2789), (4, "José Silva", 789, 1578),
         (3, "Zé Silva", 789, 1578)]

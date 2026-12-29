@@ -20,7 +20,7 @@ Quem compra na livraria faz **check-in** no ponto de venda com o telemóvel. A v
 |---|---|
 | QR Code | Serve uma vez, para uma pessoa, durante 5 minutos. Na base de dados fica só o hash. Ler o QR não basta: grava-se quando a pessoa confirma. Na app, ler dentro do leitor já é confirmar. |
 | Check-in feito | Vale 12 horas e uma só venda. Acompanha a venda posta em espera e sai quando ela acaba ou é limpa. |
-| Quem pode | Conta ativa da mesma entidade do ponto de venda, com pessoa associada. Não precisa de nenhum menu da Livraria. A conta de suporte não faz check-in. |
+| Quem pode | Conta ativa, com pessoa associada, da entidade do ponto de venda ou de uma entidade que compre nesta loja (`docs/specs/livraria-entidades-v1.md`). Não precisa de nenhum menu da Livraria. A conta de suporte não faz check-in. |
 | Pontos | Pelo valor pago, já com descontos, pelo número de livros ou pelos dois (`docs/specs/livraria-campanhas-v1.md`). O número fixa-se na venda: mudar a regra não muda o passado. |
 | Venda a crédito | Com check-in, quem deve é a pessoa do check-in. Os pontos entram quando a dívida fica toda paga. |
 | Voucher | É um desconto, não um pagamento: caixa e relatórios continuam certos. Divide-se pelos livros em proporção. Um por venda. Não conta para o limite de desconto de quem vende. |

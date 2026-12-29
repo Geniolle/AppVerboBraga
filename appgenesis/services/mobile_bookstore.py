@@ -2,22 +2,20 @@
 
 Regras: docs/specs/livraria-pontos-v1.md e docs/specs/livraria-campanhas-v1.md.
 
-Quem compra nao tem menus da Livraria: vale o modulo ativo na entidade, e cada pessoa so ve o que e seu.
+Quem compra nao tem menus da Livraria: vale a loja que serve a entidade da pessoa, que pode ser de outra entidade
+(docs/specs/livraria-entidades-v1.md). Cada pessoa so ve o que e seu.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from appgenesis.domains.modules.permissions import require_module_access
+from appgenesis.modules.bookstore.buyers import store_of
 from appgenesis.modules.bookstore.campaigns import current_campaigns, describe
-from appgenesis.modules.bookstore.catalog import CatalogError
-from appgenesis.modules.bookstore.points import claim_checkin, member_of_user, wallet
+from appgenesis.modules.bookstore.points import buyer_of_user, claim_checkin, wallet
 from appgenesis.modules.bookstore.settings import PointsRules, points_rules
-from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY
 from appgenesis.services.mobile_sessions import MobileActor
 
 
@@ -25,24 +23,17 @@ def _euros(value: Any) -> str:
     return f"{value:.2f} €".replace(".", ",")
 
 
-def _has_module(session: Session, entity_id: int) -> bool:
-    try:
-        require_module_access(session, entity_id, BOOKSTORE_MODULE_KEY)
-    except HTTPException:
-        return False
-    return True
-
-
 def campaigns_view(session: Session, entity_id: int) -> list[dict[str, Any]]:
     """As campanhas em vigor, ja em texto. Nao dependem dos pontos: um desconto vale para toda a gente."""
-    if not _has_module(session, entity_id):
+    store_id = store_of(session, entity_id)
+    if store_id is None:
         return []
     return [
         {
             "id": row.id, "title": row.name, "offer": describe(session, row), "message": row.message or "",
             "until": "Só hoje" if row.starts_on == row.ends_on else f"Até {row.ends_on:%d/%m/%Y}",
         }
-        for row in current_campaigns(session, entity_id)
+        for row in current_campaigns(session, store_id)
     ]
 
 
@@ -55,14 +46,15 @@ def _earning(rules: PointsRules) -> str:
 
 
 def points_view(session: Session, entity_id: int, entity_user_id: int | None) -> dict[str, Any] | None:
-    """O saldo e os vouchers, ja em texto. None: sem modulo, com os pontos desligados ou sem pessoa."""
-    if not _has_module(session, entity_id):
+    """O saldo e os vouchers, ja em texto. None: sem loja, com os pontos desligados ou sem pessoa."""
+    store_id = store_of(session, entity_id)
+    if store_id is None:
         return None
-    rules = points_rules(session, entity_id)
-    member_id = member_of_user(session, entity_id, entity_user_id) if rules.enabled else None
-    if member_id is None:
+    rules = points_rules(session, store_id)
+    buyer = buyer_of_user(session, entity_id, entity_user_id) if rules.enabled else None
+    if buyer is None:
         return None
-    mine = wallet(session, entity_id, member_id)
+    mine = wallet(session, store_id, buyer)
     missing = rules.voucher_points - mine.points
     return {
         "earning": _earning(rules),
@@ -78,10 +70,6 @@ def points_view(session: Session, entity_id: int, entity_user_id: int | None) ->
 
 
 def check_in(session: Session, actor: MobileActor, token: str) -> dict[str, Any]:
-    try:
-        require_module_access(session, actor.entity_id, BOOKSTORE_MODULE_KEY)
-    except HTTPException as error:
-        raise CatalogError(error.detail) from error
     claim_checkin(session, actor.entity_id, actor.entity_user_id, token)
     session.commit()
     return {"message": "Check-in feito. Esta compra dá pontos."}

@@ -1,6 +1,6 @@
 """Cliente de uma venda a credito. docs/specs/livraria-pos-v1.md
 
-Ou uma pessoa da entidade, de que a venda guarda so a ligacao, ou um nome e um telefone.
+Ou uma pessoa das entidades que compram na loja, de que a venda guarda so a ligacao, ou um nome e um telefone.
 """
 
 from __future__ import annotations
@@ -9,10 +9,11 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
-from appgenesis.models import BookstoreSale, EntityMember
+from appgenesis.models import BookstoreSale, Entity, EntityMember
+from appgenesis.modules.bookstore.buyers import Buyer, buyer_entities
 from appgenesis.modules.bookstore.catalog import CatalogError, clean_text, sort_key
 from appgenesis.services.support_account import is_support_account_email
 
@@ -25,21 +26,22 @@ MIN_PHONE_DIGITS = 6
 
 @dataclass(frozen=True)
 class CustomerInput:
-    """member_id, ou name e phone. Nunca os dois."""
+    """buyer, ou name e phone. Nunca os dois."""
 
-    member_id: int | None = None
+    buyer: Buyer | None = None
     name: str = ""
     phone: str = ""
 
 
 @dataclass(frozen=True)
 class FoundCustomer:
-    """phone so vem inteiro quando nao e uma pessoa dos Contactos."""
+    """phone so vem inteiro quando nao e uma pessoa dos Contactos. place: onde esta a pessoa."""
 
     key: tuple[str, str]
-    member_id: int | None
+    buyer: Buyer | None
     name: str
     phone: str
+    place: str = ""
 
 
 def _digits(text: str | None) -> str:
@@ -50,32 +52,36 @@ def _phone_key(phone: str | None) -> tuple[str, str]:
     return ("phone", _digits(phone)[-PHONE_DIGITS:])
 
 
+def buyer_key(buyer: Buyer) -> tuple[str, str]:
+    return ("member", f"{buyer.entity_id}:{buyer.member_id}")
+
+
 def customer_key(sale: BookstoreSale) -> tuple[str, str]:
     """Junta as dividas da mesma pessoa."""
     if sale.customer_member_id is not None:
-        return ("member", str(sale.customer_member_id))
+        return buyer_key(Buyer(sale.customer_entity_id, sale.customer_member_id))
     return _phone_key(sale.customer_phone)
 
 
 # ###################################################################################
 # (1) GRAVAR NA VENDA
 # ###################################################################################
-def customer_fields(customer: CustomerInput | None) -> tuple[int | None, str | None, str | None]:
-    """O que a venda guarda: pessoa, nome e telefone."""
+def customer_fields(customer: CustomerInput | None) -> tuple[int | None, int | None, str | None, str | None]:
+    """O que a venda guarda: entidade da pessoa, pessoa, nome e telefone."""
     if customer is None:
-        return None, None, None
-    if customer.member_id is not None:
-        return customer.member_id, None, None
+        return None, None, None, None
+    if customer.buyer is not None:
+        return *customer.buyer, None, None
     name, phone = clean_text(customer.name, 150, "Nome"), clean_text(customer.phone, 40, "Telefone")
-    return None, name or None, phone or None
+    return None, None, name or None, phone or None
 
 
 def check_customer(session: Session, entity_id: int, customer: CustomerInput | None) -> None:
-    member_id, name, phone = customer_fields(customer)
+    person_entity_id, member_id, name, phone = customer_fields(customer)
     if member_id is not None:
         found = session.execute(select(EntityMember.email).where(
-            EntityMember.entity_id == entity_id, EntityMember.id == member_id, EntityMember.deleted_at.is_(None)
-        )).first()
+            EntityMember.entity_id == person_entity_id, EntityMember.id == member_id, EntityMember.deleted_at.is_(None)
+        )).first() if person_entity_id in buyer_entities(session, entity_id) else None
         if found is None or is_support_account_email(found.email):
             raise CatalogError("Esta pessoa já não está nos Contactos. Escolha outra.")
     elif not name or not MIN_PHONE_DIGITS <= len(_digits(phone)) <= 15:
@@ -85,28 +91,24 @@ def check_customer(session: Session, entity_id: int, customer: CustomerInput | N
 # ###################################################################################
 # (2) LEITURA
 # ###################################################################################
-def member_names(session: Session, entity_id: int, member_ids: Iterable[int]) -> dict[int, str]:
+def buyer_names(session: Session, buyers: Iterable[Buyer]) -> dict[Buyer, str]:
     """O nome de cada pessoa, mesmo que ja tenha saido dos Contactos."""
-    wanted = set(member_ids)
-    names = dict(session.execute(select(EntityMember.id, EntityMember.full_name).where(
-        EntityMember.entity_id == entity_id, EntityMember.id.in_(wanted))).all()) if wanted else {}
-    return {member_id: names.get(member_id) or "Sem nome" for member_id in wanted}
+    wanted = set(buyers)
+    names = {Buyer(entity_id, member_id): name for entity_id, member_id, name in session.execute(
+        select(EntityMember.entity_id, EntityMember.id, EntityMember.full_name)
+        .where(tuple_(EntityMember.entity_id, EntityMember.id).in_(wanted))
+    )} if wanted else {}
+    return {buyer: names.get(buyer) or "Sem nome" for buyer in wanted}
 
 
 def customer_names(session: Session, sales: Iterable[BookstoreSale]) -> dict[int, str]:
     """O nome de cada cliente, por id da venda. Quem saiu dos Contactos continua a dever: o nome le-se na mesma."""
-    rows = [sale for sale in sales if sale.customer_member_id is not None or sale.customer_name]
-    wanted = {(sale.entity_id, sale.customer_member_id) for sale in rows if sale.customer_member_id is not None}
-    names = {(entity_id, member_id): name for entity_id, member_id, name in session.execute(
-        select(EntityMember.entity_id, EntityMember.id, EntityMember.full_name).where(
-            EntityMember.entity_id.in_({entity_id for entity_id, _ in wanted}),
-            EntityMember.id.in_({member_id for _, member_id in wanted}),
-        )
-    )} if wanted else {}
-    return {
-        sale.id: sale.customer_name or names.get((sale.entity_id, sale.customer_member_id)) or "Sem nome"
-        for sale in rows
+    rows = {
+        sale.id: (Buyer(sale.customer_entity_id, sale.customer_member_id), sale.customer_name)
+        for sale in sales if sale.customer_member_id is not None or sale.customer_name
     }
+    names = buyer_names(session, (buyer for buyer, name in rows.values() if not name))
+    return {sale_id: name or names[buyer] for sale_id, (buyer, name) in rows.items()}
 
 
 def search_customers(session: Session, entity_id: int, text: str) -> list[FoundCustomer]:
@@ -123,15 +125,20 @@ def search_customers(session: Session, entity_id: int, text: str) -> list[FoundC
         return all(word in folded for word in words)
 
     found: dict[tuple[str, str, str], FoundCustomer] = {}
-    for member_id, name, phone, email in session.execute(
-        select(EntityMember.id, EntityMember.full_name, EntityMember.primary_phone, EntityMember.email)
-        .where(EntityMember.entity_id == entity_id, EntityMember.deleted_at.is_(None))
+    for person_entity_id, member_id, name, phone, email, place in session.execute(
+        select(
+            EntityMember.entity_id, EntityMember.id, EntityMember.full_name, EntityMember.primary_phone,
+            EntityMember.email, Entity.name,
+        )
+        .join(Entity, Entity.id == EntityMember.entity_id)
+        .where(EntityMember.entity_id.in_(buyer_entities(session, entity_id)), EntityMember.deleted_at.is_(None))
     ):
         if name and matches(name, phone) and not is_support_account_email(email):
             # So o fim do telefone, para distinguir duas pessoas com o mesmo nome.
             hint = f"…{_digits(phone)[-3:]}" if _digits(phone) else ""
-            key = ("member", str(member_id))
-            found[(*key, "")] = FoundCustomer(key, member_id, name, hint)
+            buyer = Buyer(person_entity_id, member_id)
+            found[(*buyer_key(buyer), "")] = FoundCustomer(
+                buyer_key(buyer), buyer, name, hint, "Contactos" if person_entity_id == entity_id else place)
     for name, phone in session.execute(
         select(BookstoreSale.customer_name, BookstoreSale.customer_phone)
         .where(BookstoreSale.entity_id == entity_id, BookstoreSale.customer_name.is_not(None)).distinct()
@@ -143,6 +150,6 @@ def search_customers(session: Session, entity_id: int, text: str) -> list[FoundC
 
 
 __all__ = [
-    "CustomerInput", "FoundCustomer", "check_customer", "customer_fields", "customer_key", "customer_names",
-    "member_names", "search_customers",
+    "CustomerInput", "FoundCustomer", "buyer_key", "buyer_names", "check_customer", "customer_fields", "customer_key",
+    "customer_names", "search_customers",
 ]

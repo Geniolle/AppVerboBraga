@@ -13,9 +13,10 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from appgenesis.models import BookstoreSale, BookstoreSalePayment
+from appgenesis.modules.bookstore.buyers import Buyer
 from appgenesis.modules.bookstore.cash import is_stale, lock_open_cash
 from appgenesis.modules.bookstore.catalog import CatalogError, sort_key
-from appgenesis.modules.bookstore.customers import FoundCustomer, customer_key, search_customers
+from appgenesis.modules.bookstore.customers import FoundCustomer, buyer_key, customer_key, search_customers
 from appgenesis.modules.bookstore.points import earn_points
 from appgenesis.modules.bookstore.sales import (
     ZERO, PaymentInput, SaleDetail, add_payment, check_payments, get_sale, sale_details,
@@ -70,9 +71,9 @@ def find_customers(session: Session, entity_id: int, text: str) -> list[tuple[Fo
     return [(row, totals.get(row.key, ZERO)) for row in found]
 
 
-def member_due(session: Session, entity_id: int, member_id: int) -> Decimal:
+def buyer_due(session: Session, entity_id: int, buyer: Buyer) -> Decimal:
     """Quanto uma pessoa dos Contactos ja deve."""
-    return _due_by_customer(_open_sales(session, entity_id)).get(("member", str(member_id)), ZERO)
+    return _due_by_customer(_open_sales(session, entity_id)).get(buyer_key(buyer), ZERO)
 
 
 # ###################################################################################
@@ -104,4 +105,4 @@ def receive_debt(
     return sale
 
 
-__all__ = ["Debt", "find_customers", "list_debts", "member_due", "receive_debt"]
+__all__ = ["Debt", "buyer_due", "find_customers", "list_debts", "receive_debt"]
