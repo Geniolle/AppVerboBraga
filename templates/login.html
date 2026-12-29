@@ -215,13 +215,6 @@
       <form method="post" action="/login">
         <input type="hidden" name="login_mode" value="login">
         <div class="field">
-          <label for="login_directory">{{ t('auth.login.entity') }}</label>
-          <div class="directory-field">
-            <span aria-hidden="true">@</span>
-            <input id="login_directory" name="login_directory" maxlength="31" autocomplete="off" autocapitalize="none" spellcheck="false" value="{{ login_directory }}" placeholder="{{ t('auth.login.entity_placeholder') }}">
-          </div>
-        </div>
-        <div class="field">
           <label for="email">{{ t('auth.login.email') }}</label>
           <input id="email" name="email" type="email" required value="{{ email }}" placeholder="{{ t('auth.login.email_placeholder') }}">
         </div>
