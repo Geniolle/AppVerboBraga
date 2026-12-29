@@ -1161,3 +1161,25 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 .record-notice-v1 svg {
   flex: none;
 }
+
+/* Entidade ativa: recolher/exibir a lista pelo chevron (AGENTS §18). */
+.admin-active-collapse-v1 > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  margin: 0 0 12px;
+}
+.admin-active-collapse-v1 > summary::-webkit-details-marker {
+  display: none;
+}
+.admin-active-collapse-title-v1 {
+  color: #12213a;
+  font-size: 22px;
+  font-weight: 800;
+}
+.admin-active-collapse-v1[open] > summary .process-field-layout-chevron-v1 {
+  transform: rotate(180deg);
+}
