@@ -239,7 +239,7 @@ def test_titulos_repetidos_e_edicoes_diferentes(admin, factory):
     ))
     with factory() as session:
         assert sorted(session.scalars(select(BookstoreProduct.isbn))) == sorted([ISBN_A, ISBN_B, ISBN_C])
-        assert session.scalars(select(BookstoreList.name).where(BookstoreList.kind == "author")).all() == ["Autor A", "JOÃO"]
+        assert session.scalars(select(BookstoreList.name).where(BookstoreList.kind == "author")).all() == ["Autor A", "João"]
     notes = _notes(final, "avisos")
     assert [note[:2] for note in notes] == [
         ("TITULOS", "2"), ("TITULOS", "3"), ("TITULOS", "4"), ("TITULOS", "6"), ("DB_COMPRAS", "4")]

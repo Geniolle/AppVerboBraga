@@ -56,6 +56,18 @@ def clean_text(value: str, limit: int, label: str) -> str:
     return clean
 
 
+def proper_name(value: str) -> str:
+    """«KENNETH E. HAGIN» fica «Kenneth E. Hagin»: maiuscula em cada nome, menos nas particulas do meio."""
+    text = unicodedata.normalize("NFC", value)
+    return re.sub(
+        r"[^\W\d_]+(?:['’][^\W\d_]\b)?",
+        lambda match: match[0].lower() if match.start() and re.fullmatch(
+            r"\s(?:de|da|do|das|dos|e)\s", text[match.start() - 1:match.end() + 1], re.IGNORECASE,
+        ) else match[0].capitalize(),
+        text,
+    )
+
+
 def _ean_check_digit(first_twelve: str) -> str:
     total = sum(int(digit) * (3 if index % 2 else 1) for index, digit in enumerate(first_twelve))
     return str(-total % 10)
@@ -236,6 +248,8 @@ def save_item(
         raise CatalogError("Indique o nome.")
     if kind == "category":
         clean = clean.capitalize()  # «BÍBLIA» e «bíblia» ficam «Bíblia», venham do ecra ou da folha.
+    elif kind in ("author", "publisher"):
+        clean = proper_name(clean)
     site = normalize_website(website) if kind == "supplier" else None
     lock_entity(session, entity_id)
     row = get_item(session, entity_id, kind, item_id) if item_id is not None else None
@@ -282,5 +296,5 @@ def delete_item(session: Session, entity_id: int, kind: str, item_id: int) -> No
 
 __all__ = [
     "CatalogError", "ProductInput", "clean_text", "delete_inactive", "delete_item", "delete_product", "get_item", "get_product", "is_other_barcode",
-    "list_items", "list_products", "lock_entity", "normalize_isbn", "normalize_website", "parse_price", "save_item", "save_product", "sort_key",
+    "list_items", "list_products", "lock_entity", "normalize_isbn", "normalize_website", "parse_price", "proper_name", "save_item", "save_product", "sort_key",
 ]
