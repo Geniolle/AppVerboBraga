@@ -298,6 +298,17 @@ export const getDevices = () => authorized<{ devices: Device[] }>('/devices').th
 export const revokeDevice = (id: string) =>
   authorized(`/devices/${encodeURIComponent(id)}/revoke`, { method: 'POST' });
 
+// Notificações push: o interruptor da Minha conta.
+export type PushSetting = { has_token: boolean; enabled: boolean };
+
+export const getPushSetting = () => authorized<PushSetting>('/push/setting');
+
+export const registerPushToken = (token: string) =>
+  authorized('/push/token', { method: 'POST', body: JSON.stringify({ token }) });
+
+export const setPushEnabled = (enabled: boolean) =>
+  authorized('/push/setting', { method: 'POST', body: JSON.stringify({ enabled }) });
+
 export function getRecords(menu: string, query: RecordQuery = {}) {
   const search = Object.entries(query)
     .filter(([, value]) => value !== undefined && value !== '')

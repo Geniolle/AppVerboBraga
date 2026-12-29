@@ -58,6 +58,14 @@ def register_device_token(session: Session, actor: MobileActor, token: str) -> b
     return True
 
 
+def device_push_status(session: Session, actor: MobileActor) -> dict[str, bool]:
+    """Estado do interruptor deste aparelho: se tem token registado e se está ligado."""
+    row = session.scalar(select(MobilePushDevice).where(MobilePushDevice.session_id == actor.session_id))
+    if row is None:
+        return {"has_token": False, "enabled": False}
+    return {"has_token": True, "enabled": bool(row.enabled)}
+
+
 def set_device_enabled(session: Session, actor: MobileActor, enabled: bool) -> bool:
     """Interruptor do Menu: só afeta o aparelho desta sessão."""
     row = session.scalar(select(MobilePushDevice).where(MobilePushDevice.session_id == actor.session_id))

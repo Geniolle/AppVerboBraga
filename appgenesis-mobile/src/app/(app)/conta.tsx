@@ -1,12 +1,13 @@
 import Constants from 'expo-constants';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import * as api from '@/api';
 import { initials, lastSeen } from '@/format';
+import { setPushConsent } from '@/push';
 import { useSession, useSignedIn } from '@/session';
 import { useLoad } from '@/useLoad';
-import { Button, Card, ErrorNote, Icon, Placeholder, Screen, Text, usePalette } from '@/ui';
+import { Button, Card, ErrorNote, Icon, Notice, Placeholder, Screen, Text, usePalette } from '@/ui';
 
 export default function Account() {
   const signedIn = useSignedIn();
@@ -16,6 +17,12 @@ export default function Account() {
   const [confirming, setConfirming] = useState('');
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState('');
+  const [push, setPush] = useState<api.PushSetting | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushNote, setPushNote] = useState('');
+  useEffect(() => {
+    void api.getPushSetting().then(setPush).catch(() => setPush(null));
+  }, []);
   if (!signedIn) return null;
   const { user, entity } = signedIn.profile;
 
@@ -34,6 +41,21 @@ export default function Account() {
     }
   };
 
+  const togglePush = async (enable: boolean) => {
+    setPushBusy(true);
+    setPushNote('');
+    try {
+      const result = await setPushConsent(enable);
+      if (result === 'negado') setPushNote('Sem permissão. Ative as notificações nas definições do telemóvel.');
+      if (result === 'indisponivel') setPushNote('As notificações funcionam no telemóvel, com a app instalada.');
+      setPush(await api.getPushSetting());
+    } catch (reason) {
+      setPushNote(reason instanceof Error ? reason.message : 'Não foi possível alterar as notificações.');
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
   return (
     <Screen title="A minha conta" back>
       <ScrollView contentContainerStyle={styles.content}>
@@ -45,6 +67,25 @@ export default function Account() {
           <Text tone="muted" style={styles.center}>{user.email}</Text>
           <Text tone="muted" style={styles.center}>{entity.name}</Text>
         </View>
+
+        <Text accessibilityRole="header" size="heading" bold>Notificações</Text>
+        <Card style={styles.device}>
+          <View style={styles.label}>
+            <Text bold>Avisos no telemóvel</Text>
+            <Text size="small" tone="muted">
+              Aceito receber um aviso no telemóvel quando tiver uma escala para resolver ou à espera de confirmação.
+              Ao ligar, o telemóvel pede a permissão.
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Avisos no telemóvel"
+            value={push?.enabled ?? false}
+            disabled={!push || pushBusy}
+            onValueChange={(value) => void togglePush(value)}
+            trackColor={{ true: palette.primary }}
+          />
+        </Card>
+        <Notice message={pushNote} />
 
         <Text accessibilityRole="header" size="heading" bold>Aparelhos ligados</Text>
         <ErrorNote message={actionError} />
