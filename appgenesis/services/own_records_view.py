@@ -274,3 +274,11 @@ __all__ = [
     "keep_answer", "list_own_records", "list_unconfirmed_records", "mark_answer_fields", "own_records_config",
     "save_own_answer",
 ]
+
+
+# Dia da semana antes da data (Seg 17/02): ajuda a ver se e fim de semana ou meio da semana.
+DIAS_DA_SEMANA = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+
+
+def dia_e_data(day: date) -> str:
+    return f"{DIAS_DA_SEMANA[day.weekday()]} {day:%d/%m}"
