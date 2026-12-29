@@ -655,16 +655,15 @@ def object_field_modes_v1(
     return {field: frozenset(field_modes) for field, field_modes in modes.items()}
 
 
-def objeto_field_modes_from_text_v1(
-    objeto: str, *, clean_menu_key: str, menu_origin: str, can_edit: bool, tab: str | None
-) -> list[tuple[str, str]]:
-    """Tokens do Objeto de um perfil -> [(campo, "edit"|"view")] para o menu e a aba pedidos.
+def objeto_tokens_v1(
+    objeto: str, *, clean_menu_key: str, menu_origin: str, can_edit: bool
+) -> list[tuple[str, str, str]]:
+    """Tokens do Objeto de um perfil -> [(campo, "edit"|"view", aba)]; aba "*" = todas as abas.
 
     Token "processo.campo" (ou "campo" antigo), sufixo ":v" = so visualizar,
-    sufixo "@aba" = so nessa aba ("@todos" = todas). Sem "@": todas as abas.
-    Sem tab (leitura sem aba), tokens com "@" nao valem: fail closed.
+    sufixo "@aba" = so nessa aba ("@todos" e token sem "@" = todas).
     """
-    result: list[tuple[str, str]] = []
+    result: list[tuple[str, str, str]] = []
     for part in str(objeto or "").split(","):
         part = part.strip().lower()
         if not part:
@@ -673,8 +672,7 @@ def objeto_field_modes_from_text_v1(
         if view_only:
             part = part[:-2]
         part, _, token_tab = part.partition("@")
-        if token_tab and token_tab != "todos" and (tab is None or token_tab != tab):
-            continue
+        scope = "*" if not token_tab or token_tab == "todos" else token_tab
         process_part, dot, field_part = part.partition(".")
         if dot:
             if process_part != clean_menu_key:
@@ -684,7 +682,23 @@ def objeto_field_modes_from_text_v1(
             target_field = part
         else:
             continue
-        result.append((target_field, "edit" if can_edit and not view_only else "view"))
+        result.append((target_field, "edit" if can_edit and not view_only else "view", scope))
+    return result
+
+
+def objeto_field_modes_from_text_v1(
+    objeto: str, *, clean_menu_key: str, menu_origin: str, can_edit: bool, tab: str | None
+) -> list[tuple[str, str]]:
+    """Campo -> modo ("edit"|"view") para a aba pedida.
+
+    tab "*": todas as abas (usado para o que o menu mostra). tab None: so tokens sem aba (fail closed).
+    """
+    result: list[tuple[str, str]] = []
+    for field, mode, scope in objeto_tokens_v1(
+        objeto, clean_menu_key=clean_menu_key, menu_origin=menu_origin, can_edit=can_edit
+    ):
+        if tab == "*" or scope == "*" or (tab is not None and scope == tab):
+            result.append((field, mode))
     return result
 
 
@@ -742,6 +756,61 @@ def object_field_levels_v1(
     return {field: "edit" in field_modes for field, field_modes in modes.items()}
 
 
+@memo("object_field_scopes_v1")
+def object_field_scopes_v1(
+    session: Any, *, entity_id: int | None, user_id: int | None, menu_key: str
+) -> dict[str, frozenset[str]] | None:
+    """Campo -> abas onde o Objeto dos perfis aplicaveis o concede ("*" = todas). None: sem restricao.
+
+    Mesma selecao de perfis que object_field_modes_v1; usado pelo browser para esconder campos fora da aba.
+    """
+    if entity_id is None or user_id is None:
+        return None
+    system_type = user_system_type_v1(session, user_id)
+    clean_system_type = str(system_type or "").strip().lower()
+    all_menus, all_profiles, profile_keys = _user_functions_v1(
+        session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
+    )
+    clean_menu_key = str(menu_key or "").strip().lower()
+    if all_menus or clean_menu_key in CORE_MENU_KEYS_V1:
+        return None
+    if not all_profiles and not profile_keys:
+        return {}
+    entity_number = session.execute(select(Entity.entity_number).where(Entity.id == entity_id).limit(1)).scalar()
+    profile_rows = AuthorizationProfileAdminRepository(AUTHORIZATION_PROFILE_CONFIG).list_rows(
+        session,
+        context={"selected_entity_id": entity_id, "entity_number": "" if entity_number is None else str(entity_number)},
+    )
+    sections: dict[str, str] | None = None
+    scopes: dict[str, set[str]] = {}
+    for profile_row in profile_rows:
+        if profile_row.get("status") != "ativo":
+            continue
+        if not all_profiles and str(profile_row.get("key") or "").lower() not in profile_keys:
+            continue
+        profile_actions = normalize_actions(profile_row.get("authorization_level"))
+        if "exibir" not in profile_actions:
+            continue
+        menu_origin = str(profile_row.get("menu_origin") or "").strip().lower()
+        all_menus_section = parse_all_menus_origin_v1(menu_origin)
+        if all_menus_section:
+            if sections is None:
+                sections = _menu_section_by_key_v1(session, entity_id)
+            if all_menus_section != sections.get(clean_menu_key, ""):
+                continue
+        elif menu_origin != clean_menu_key:
+            continue
+        objeto = str(profile_row.get("objeto") or "").strip()
+        if not objeto:
+            return None
+        for field, _mode, scope in objeto_tokens_v1(
+            objeto, clean_menu_key=clean_menu_key, menu_origin=menu_origin,
+            can_edit="editar" in profile_actions,
+        ):
+            scopes.setdefault(field, set()).add(scope)
+    return {field: frozenset(values) for field, values in scopes.items()}
+
+
 @memo("can_act_on_menu_v1")
 def can_act_on_menu_v1(session: Any, *, user_id: int | None, entity_id: int | None, menu_key: str, action: str) -> bool:
     """Permissao por funcao: True se alguma funcao atribuida da entidade da a acao no menu. Sem fixos por tipo."""
@@ -794,6 +863,7 @@ __all__ = [
     "DEPARTMENT_RECORD_SCOPE_V1",
     "allowed_object_fields_v1",
     "object_field_levels_v1",
+    "object_field_scopes_v1",
     "MENU_SESSOES_KEY_V1",
     "apply_access_filter_to_menu_keys_v1",
     "resolve_allowed_menu_keys_v1",

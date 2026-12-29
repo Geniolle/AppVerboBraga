@@ -28,6 +28,7 @@ from appgenesis.services.system_fields import apply_system_fields_v1
 from appgenesis.services.contactos_view import admin_storage_key
 from appgenesis.services.access_filter import (
     object_field_levels_v1,
+    object_field_scopes_v1,
     hidden_tab_keys_v1,
     hide_process_tabs_v1,
     HIDDEN_INACTIVE_RECORDS_KEY_V1,
@@ -975,14 +976,25 @@ def _apply_actor_access_filter_v1(
     for _row in sidebar_menu_settings:
         if not isinstance(_row, dict):
             continue
+        # tab="*": o menu guarda todos os campos de todas as abas; a aba ativa e filtrada no browser.
         _field_levels = object_field_levels_v1(
             session,
             entity_id=selected_entity_id,
             user_id=actor_user_id,
             menu_key=str(_row.get("key") or ""),
+            tab="*",
         )
         if _field_levels is None:
             continue
+        _row["process_object_scopes"] = {
+            _field: sorted(_scopes)
+            for _field, _scopes in (object_field_scopes_v1(
+                session,
+                entity_id=selected_entity_id,
+                user_id=actor_user_id,
+                menu_key=str(_row.get("key") or ""),
+            ) or {}).items()
+        }
         for _list_key in ("process_visible_field_rows", "process_field_options", "process_additional_fields"):
             _items = _row.get(_list_key)
             if not isinstance(_items, list):

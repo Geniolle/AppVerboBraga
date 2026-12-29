@@ -492,6 +492,20 @@ function getFieldSectionMap(setting) {
   return sectionMap;
 }
 
+// Objeto por aba: o campo so aparece na aba (secao ou consulta) que o Objeto concede ("*" = todas).
+// Sem process_object_scopes o processo nao tem restricao por aba.
+function isFieldInObjetoViewV1(setting, fieldKey, viewKey) {
+  const scopesByField = setting && setting.process_object_scopes;
+  if (!scopesByField || typeof scopesByField !== "object") {
+    return true;
+  }
+  const scopes = scopesByField[normalizeMenuKey(fieldKey)];
+  if (!Array.isArray(scopes)) {
+    return false;
+  }
+  return scopes.includes("*") || scopes.includes(normalizeMenuKey(viewKey));
+}
+
 function getProcessQuantityStorageKey(menuKey, ruleKey) {
   const cleanMenuKey = normalizeMenuKey(menuKey);
   const cleanRuleKey = normalizeMenuKey(ruleKey);

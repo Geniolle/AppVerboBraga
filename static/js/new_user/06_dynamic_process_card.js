@@ -784,7 +784,9 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
   const sectionFieldsWithRules = selectedSection && Array.isArray(selectedSection.fields)
     ? selectedSection.fields.filter((field) => {
         const fieldSectionKey = fieldSectionMap.get(normalizeMenuKey(field && field.key)) || selectedSectionKey;
-        return !hiddenTargets.has(fieldSectionKey);
+        // Objeto por aba: a secao ativa (ou a consulta) decide quais campos aparecem.
+        return !hiddenTargets.has(fieldSectionKey)
+          && isFieldInObjetoViewV1(processSetting, field && field.key, selectedSection.key);
       })
     : [];
   const isRuleHiddenField = (field) => hiddenTargets.has(normalizeMenuKey(field && field.key));
