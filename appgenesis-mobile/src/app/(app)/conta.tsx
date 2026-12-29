@@ -109,10 +109,10 @@ export default function Account() {
           <Text tone="muted" style={styles.center}>{entity.name}</Text>
         </View>
 
-        <Text accessibilityRole="header" size="heading" bold>Livraria</Text>
-        <Card style={styles.device}>
-          <Text bold>Check-in na livraria</Text>
-          <Text tone="muted">Leia o QR do ponto de venda para registar a sua compra.</Text>
+        <Text accessibilityRole="header" size="heading" bold>Check-in</Text>
+        <Card style={styles.checkin}>
+          <Text bold>Check-in</Text>
+          <Text tone="muted">Leia o QR Code do ponto de venda.</Text>
           <Button label="Fazer check-in" onPress={() => router.push('/checkin')} />
         </Card>
 
@@ -182,6 +182,7 @@ export default function Account() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingBottom: 32, gap: 12 },
   device: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  checkin: { flexDirection: 'column', alignItems: 'stretch', gap: 12 },
   label: { flex: 1, minWidth: 0 },
   person: { alignItems: 'center', gap: 2, paddingVertical: 12 },
   photoRow: { alignItems: 'center', gap: 8, marginVertical: 10 },
