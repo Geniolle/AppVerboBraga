@@ -105,14 +105,17 @@ def test_duas_escalas_no_mesmo_dia_distinguem_se_pela_sala(access):
     ]
 
 
-def test_as_ja_confirmadas_aparecem_sem_contar_como_pendencia(access):
+def test_confirmadas_so_aparecem_com_troca_em_aberto(access):
     history = {MENU: [_row(3, "Confirmada"), _row(6, "Não posso"), _row(10), _row(13, "Confirmada")]}
     who = {"sidebar_menu_settings": [SETTING], "history_map": history}
+    # Confirmada sem nada em aberto sai do Home: so fica se houver troca solicitada.
+    assert pr.own_confirmed_blocks_v1(visible_menu_keys={MENU}, skip={"r13"}, **who) == []
+    assert pr.own_confirmed_blocks_v1(visible_menu_keys=(), **who) == []
+    history[MENU][0]["swap"] = "requested"
     blocks = pr.own_confirmed_blocks_v1(visible_menu_keys={MENU}, skip={"r13"}, **who)
     assert [row["record_id"] for row in blocks[0]["rows"]] == ["r3"]
-    assert pr.own_confirmed_blocks_v1(visible_menu_keys=(), **who) == []
     html = _render("partials/home_summary_card_v1.html", blocks)
-    assert "Troca solicitada" not in html
+    assert "Troca solicitada" in html
     history[MENU][0]["swap"] = "requested"
     asked = _render("partials/home_summary_card_v1.html", pr.own_confirmed_blocks_v1(visible_menu_keys={MENU}, **who))
     assert asked.count("Troca solicitada") == 1

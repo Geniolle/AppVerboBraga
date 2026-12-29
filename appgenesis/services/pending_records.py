@@ -227,6 +227,8 @@ def own_confirmed_blocks_v1(
             for row in history_map.get(menu_key) or []
             if row.get("record_id") not in skip
             and _norm((row.get("values") or {}).get(own["answer"])) == _norm(own["confirmed"])
+            # Confirmada e sem nada em aberto (ex.: troca concluida): sai da lista.
+            and row.get("swap") == "requested"
         ]
         if rows:
             label = str(item.get("label") or menu_key)
