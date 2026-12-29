@@ -175,7 +175,8 @@ def test_login_devolve_tokens_perfil_e_nenhum_cookie(client, factory):
     response = _login(client, COLABORADOR)
     data = response.json()
     assert response.status_code == 200 and data["status"] == "ok"
-    assert data["user"] == {"id": 1, "name": "Colaborador Teste", "email": "u1@x.pt"}
+    # photo_url: foto de perfil do site ("" quando a pessoa não tem foto). Ver tests/test_mobile_photo_v1.py.
+    assert data["user"] == {"id": 1, "name": "Colaborador Teste", "email": "u1@x.pt", "photo_url": ""}
     assert data["entity"]["id"] == 1
     assert "set-cookie" not in response.headers and response.headers["cache-control"] == "no-store"
     with factory() as session:
