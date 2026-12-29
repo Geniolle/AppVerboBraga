@@ -158,8 +158,9 @@ async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: { Accept: 'application/json', ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
     });
     body = await response.json().catch(() => null);
-  } catch {
-    throw new ApiError('SEM_LIGACAO', 'Sem ligação ao Gênesis. Verifique a internet e tente de novo.');
+  } catch (error) {
+    const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    throw new ApiError('SEM_LIGACAO', `Sem ligação ao Gênesis. Verifique a internet e tente de novo. [${init.method ?? 'GET'} ${path}] ${reason}`);
   } finally {
     clearTimeout(timer);
   }
