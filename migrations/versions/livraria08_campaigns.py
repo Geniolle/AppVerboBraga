@@ -4,7 +4,7 @@ Idempotente. Nenhuma venda existente muda, e quem ja tinha pontos por euro conti
 Regras: docs/specs/livraria-campanhas-v1.md.
 
 Revision ID: livraria08
-Revises: livraria07
+Revises: mobilepush01
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "livraria08"
-down_revision = "livraria07"
+down_revision = "mobilepush01"
 branch_labels = None
 depends_on = None
 

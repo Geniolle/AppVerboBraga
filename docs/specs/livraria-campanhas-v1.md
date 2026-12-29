@@ -47,7 +47,7 @@ O estado na lista é calculado: Agendada, A decorrer, Terminada, Check-in deslig
 - `GET /api/mobile/v1/home` devolve `campaigns`: `id`, `title`, `offer`, `message` e `until`, já em texto, só com as campanhas em vigor.
 - A partir da app 0.6.0, o Início mostra um aviso com as campanhas que a pessoa ainda não viu nesse telemóvel, ao abrir o app ou ao voltar a ele. Aparece uma vez por campanha e nunca por cima de outro ecrã.
 - O cartão **Campanhas da livraria** fica no Início enquanto a campanha durar, também na app 0.5.0.
-- Não é uma notificação: com o app fechado, nada aparece.
+- Não é uma notificação push: com o app fechado, nada aparece. A base das push já existe (`docs/specs/notificacoes-push-v1.md`); enviar também as campanhas é um passo seguinte, depois de a app as receber.
 
 ## 5. Dados (migration `livraria08`)
 
@@ -64,4 +64,4 @@ O estado na lista é calculado: Agendada, A decorrer, Terminada, Check-in deslig
 | Aba | `routes/bookstore/cash.py`, `templates/modules/bookstore/cash.html`, `static/js/modules/bookstore/campaigns_v1.js` |
 | App | `appgenesis/services/mobile_bookstore.py`, `appgenesis-mobile/src/Campaigns.tsx` |
 
-Fora do âmbito: notificações com o app fechado (exigem Firebase e as credenciais da entidade), «leve 2, pague 1», campanhas por livro ou por pessoa, e relatório por campanha.
+Fora do âmbito: campanhas por notificação push, «leve 2, pague 1», campanhas por livro ou por pessoa, e relatório por campanha.
