@@ -19,12 +19,13 @@ export default function RootLayout() {
 
 function Bar() {
   const scheme = useColorScheme();
+  const style = useSession().state.status === 'out' ? 'light' : 'auto'; // a entrada é sempre escura
   useEffect(() => {
     // Ao mudar entre claro e escuro com o app aberto, o Android volta à cor antiga: repete-se depois.
-    const timer = setTimeout(() => StatusBar.setStyle('auto'), 600);
+    const timer = setTimeout(() => StatusBar.setStyle(style), 600);
     return () => clearTimeout(timer);
-  }, [scheme]);
-  return <StatusBar style="auto" />;
+  }, [scheme, style]);
+  return <StatusBar style={style} />;
 }
 
 function Navigator() {
