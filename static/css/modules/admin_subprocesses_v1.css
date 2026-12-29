@@ -1161,3 +1161,11 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 .record-notice-v1 svg {
   flex: none;
 }
+
+/* Editar entidade (inline): grupos sem texto de cabecalho, com espaco entre eles. */
+#edit-entity-card details.entity-form-group-v1 {
+  margin: 0 0 12px;
+}
+#edit-entity-card > form > details.entity-form-group-v1:first-of-type {
+  margin-top: 0;
+}
