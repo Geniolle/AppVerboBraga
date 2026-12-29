@@ -24,4 +24,4 @@ def test_abre_em_ecra_inteiro_so_para_quem_ve_o_ponto_de_venda(client):  # noqa:
 def test_o_ponto_de_venda_tem_o_botao_e_a_saida(client):  # noqa: F811
     client.get(f"/test-login/{VENDEDOR}/{IGREJA}")
     page = client.get("/livraria/pos").text
-    assert "data-pos-fullscreen" in page and "data-pos-exit" in page and OPENER not in page
+    assert "data-pos-fullscreen" in page and 'href="/users/new"' in page and OPENER not in page
