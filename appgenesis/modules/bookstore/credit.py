@@ -16,6 +16,7 @@ from appgenesis.models import BookstoreSale, BookstoreSalePayment
 from appgenesis.modules.bookstore.cash import is_stale, lock_open_cash
 from appgenesis.modules.bookstore.catalog import CatalogError, sort_key
 from appgenesis.modules.bookstore.customers import FoundCustomer, customer_key, search_customers
+from appgenesis.modules.bookstore.points import earn_points
 from appgenesis.modules.bookstore.sales import (
     ZERO, PaymentInput, SaleDetail, add_payment, check_payments, get_sale, sale_details,
 )
@@ -69,6 +70,11 @@ def find_customers(session: Session, entity_id: int, text: str) -> list[tuple[Fo
     return [(row, totals.get(row.key, ZERO)) for row in found]
 
 
+def member_due(session: Session, entity_id: int, member_id: int) -> Decimal:
+    """Quanto uma pessoa dos Contactos ja deve."""
+    return _due_by_customer(_open_sales(session, entity_id)).get(("member", str(member_id)), ZERO)
+
+
 # ###################################################################################
 # (2) RECEBER
 # ###################################################################################
@@ -93,7 +99,9 @@ def receive_debt(
     if method.is_credit:
         raise CatalogError("Uma dívida não se paga a crédito. Escolha outra forma de pagamento.")
     add_payment(session, sale, cash, payment, method, actor)
+    if payment.amount == due:
+        earn_points(session, sale)
     return sale
 
 
-__all__ = ["Debt", "find_customers", "list_debts", "receive_debt"]
+__all__ = ["Debt", "find_customers", "list_debts", "member_due", "receive_debt"]

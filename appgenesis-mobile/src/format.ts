@@ -138,3 +138,7 @@ export function lastSeen(seconds: number, now = Date.now()): string {
   const days = Math.floor(hours / 24);
   return days === 1 ? 'há 1 dia' : `há ${days} dias`;
 }
+
+/** O código de um QR do ponto de venda, que é o endereço da página do check-in. Vazio: é outro QR. */
+export const checkinToken = (text: string): string =>
+  /^https?:\/\/[^/]+\/livraria\/checkin\/([\w-]{20,120})$/.exec(text.trim())?.[1] ?? '';

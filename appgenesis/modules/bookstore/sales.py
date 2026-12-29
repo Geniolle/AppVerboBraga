@@ -23,6 +23,9 @@ from appgenesis.models import (
 from appgenesis.modules.bookstore.cash import MAX_AMOUNT, cash_totals, is_stale, lock_open_cash
 from appgenesis.modules.bookstore.catalog import CatalogError, lock_entity
 from appgenesis.modules.bookstore.customers import CustomerInput, check_customer, customer_fields, customer_names
+from appgenesis.modules.bookstore.points import (
+    earn_points, points_for, undo_points, use_checkin, use_voucher, voucher_shares,
+)
 from appgenesis.modules.bookstore.settings import allows_sale_without_stock, discount_limit
 from appgenesis.modules.bookstore.stock import Actor, add_movement, lock_products, parse_reason
 
@@ -81,6 +84,11 @@ class SaleDetail:
     def due(self) -> Decimal:
         """O que falta pagar. Uma venda anulada nao deve nada."""
         return ZERO if self.sale.status == "voided" else self.sale.total - self.paid
+
+    @property
+    def voucher(self) -> Decimal:
+        """A parte do desconto que veio de um voucher."""
+        return sum((line.voucher_amount for line in self.lines), ZERO)
 
     @property
     def drawer(self) -> Decimal:
@@ -158,7 +166,7 @@ def find_sales(session: Session, entity_id: int, number: int | None = None) -> l
 # ###################################################################################
 def _same_request(
     session: Session, sale: BookstoreSale, lines: Sequence[SaleLineInput], payments: Sequence[PaymentInput],
-    customer: CustomerInput | None,
+    customer: CustomerInput | None, checkin_id: int | None, voucher_id: int | None,
 ) -> bool:
     """O mesmo identificador com outro conteudo nao e uma repeticao: responder com sucesso perdia livros."""
     detail = sale_detail(session, sale)
@@ -167,12 +175,16 @@ def _same_request(
         .where(BookstoreProduct.id.in_([line.product_id for line in detail.lines]))
     ).all())
     return (
-        {numbers[row.product_id]: (row.quantity, row.unit_price, row.discount_amount) for row in detail.lines}
+        {numbers[row.product_id]: (row.quantity, row.unit_price, row.discount_amount - row.voucher_amount)
+         for row in detail.lines}
         == {row.product_number: (row.quantity, row.price, discount_amount(row.price, row.quantity, row.percent))
             for row in lines}
         and {row.payment_method_id: (row.amount, row.tendered_amount) for row in detail.original}
         == {row.method_id: (row.amount, row.tendered) for row in payments}
-        and (sale.customer_member_id, sale.customer_name, sale.customer_phone) == customer_fields(customer)
+        and (sale.checkin_id, sale.voucher_id) == (checkin_id, voucher_id)
+        # Com check-in, o cliente e quem o fez: nao vem no pedido.
+        and (checkin_id is not None or (sale.customer_member_id, sale.customer_name, sale.customer_phone)
+             == customer_fields(customer))
     )
 
 
@@ -216,11 +228,12 @@ def add_payment(
 def register_sale(
     session: Session, entity_id: int, request_id: str, lines: Sequence[SaleLineInput],
     payments: Sequence[PaymentInput], actor: Actor, any_discount: bool = False,
-    customer: CustomerInput | None = None,
+    customer: CustomerInput | None = None, checkin_id: int | None = None, voucher_id: int | None = None,
 ) -> BookstoreSale:
     """Regista a venda. Repetir o mesmo pedido devolve a que ja existe, sem vender outra vez.
 
     any_discount: a pessoa pode passar o limite de desconto da entidade. customer: so numa venda a credito.
+    checkin_id: o check-in do cliente, que da pontos e deixa usar um voucher (docs/specs/livraria-pontos-v1.md).
     """
     lock_entity(session, entity_id)
     existing = session.scalar(select(BookstoreSale).where(
@@ -228,7 +241,7 @@ def register_sale(
     ))
     # Antes de qualquer outra regra: uma repeticao nao falha porque o preco ou o limite mudou entretanto.
     if existing is not None:
-        if not _same_request(session, existing, lines, payments, customer):
+        if not _same_request(session, existing, lines, payments, customer, checkin_id, voucher_id):
             raise CatalogError(f"Este pagamento já ficou registado na venda {existing.document_number}, com outros valores.")
         if existing.status == "voided":
             raise CatalogError(f"Esta venda já tinha ficado registada, com o número {existing.number}, e foi anulada.")
@@ -256,7 +269,20 @@ def register_sale(
             shown = f"{limit.normalize():f}".replace(".", ",")
             raise CatalogError(f"{product.title}: o desconto vai até {shown} %. Acima disso, só com autorização.")
 
+    checkin = None if checkin_id is None else use_checkin(session, entity_id, checkin_id)
+    if checkin is not None and customer is not None:
+        raise CatalogError("Com check-in, o cliente é a pessoa que o fez.")
+    if checkin is None and voucher_id is not None:
+        raise CatalogError("Um voucher precisa do check-in da pessoa.")
     discounts = [discount_amount(line.price, line.quantity, line.percent) for line in lines]
+    vouchers = [ZERO] * len(lines)
+    if checkin is not None:
+        customer = CustomerInput(member_id=checkin.member_id)
+        if voucher_id is not None:
+            left = [line.price * line.quantity - discount for line, discount in zip(lines, discounts)]
+            voucher = use_voucher(session, checkin, voucher_id, sum(left, ZERO))
+            vouchers = voucher_shares(left, voucher.amount)
+            discounts = [discount + share for discount, share in zip(discounts, vouchers)]
     subtotal = sum((line.price * line.quantity for line in lines), ZERO)
     total = subtotal - sum(discounts, ZERO)
     if total <= 0:
@@ -266,7 +292,7 @@ def register_sale(
     paid = check_payments(session, entity_id, payments, total)
     if any(method.is_credit for _, method in paid):
         check_customer(session, entity_id, customer)
-    elif customer is not None:
+    elif customer is not None and checkin is None:
         raise CatalogError("Só uma venda a crédito leva o nome do cliente.")
     member_id, customer_name, customer_phone = customer_fields(customer)
     last = session.scalar(select(func.max(BookstoreSale.number)).where(BookstoreSale.entity_id == entity_id))
@@ -274,21 +300,25 @@ def register_sale(
         entity_id=entity_id, number=(last or 0) + 1, client_request_id=request_id, cash_session_id=cash.id,
         seller_user_id=actor.user_id, seller_name=actor.name, subtotal=subtotal, discount_total=subtotal - total,
         total=total, customer_member_id=member_id, customer_name=customer_name, customer_phone=customer_phone,
+        checkin_id=checkin_id, voucher_id=voucher_id,
+        points=0 if checkin is None else points_for(session, entity_id, total),
     )
     session.add(sale)
     session.flush()
-    for position, (line, discount) in enumerate(zip(lines, discounts), start=1):
+    for position, (line, discount, share) in enumerate(zip(lines, discounts, vouchers), start=1):
         product = products[line.product_number]
         row = BookstoreSaleLine(
             entity_id=entity_id, sale_id=sale.id, line_number=position, product_id=product.id, title=product.title,
             quantity=line.quantity, unit_price=product.price, discount_amount=discount,
-            line_total=product.price * line.quantity - discount, unit_cost=product.average_cost,
+            voucher_amount=share, line_total=product.price * line.quantity - discount, unit_cost=product.average_cost,
         )
         session.add(row)
         session.flush()
         add_movement(session, product, "sale", -line.quantity, actor, sale_line_id=row.id)
     for payment, method in paid:
         add_payment(session, sale, cash, payment, method, actor)
+    if not any(method.is_credit for _, method in paid):
+        earn_points(session, sale)
     return sale
 
 
@@ -332,6 +362,7 @@ def void_sale(
     sale.voided_by_user_id, sale.voided_by_name = actor.user_id, actor.name
     sale.voided_cash_session_id = cash.id
     session.flush()
+    undo_points(session, sale)
     return sale
 
 

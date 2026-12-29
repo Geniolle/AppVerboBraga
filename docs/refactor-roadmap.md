@@ -1602,3 +1602,15 @@ Só configuração em produção, sem código nem deploy.
 - **Validação:** no servidor, para o utilizador 163, a consulta Reporte ocorrência fica oculta e os campos Estado e Nº da entidade ficam fora. No browser, as abas mostram só «Reporte sala». Formulário não aberto visualmente.
 - **Riscos:** na visita anterior, o browser mostrou a aba Reporte ocorrência; a causa não foi confirmada, e o recarregamento seguinte já não a mostrou. Reverter: repor o valor anterior de cada alteração com o backup correspondente.
 - **Spec:** `docs/specs/acesso-por-funcoes.md`. **Adam:** não avaliado nesta entrega.
+
+## 2026-12-29 — Livraria: check-in por QR, pontos e vouchers
+
+- **Âmbito:** no ponto de venda, **Check-in** mostra um QR; a pessoa lê-o com a app ou com a câmara e a venda fica em nome dela. Cada euro dá pontos e os pontos dão vouchers de desconto, que aparecem no Home da app. Relatório **Clientes**. No cabeçalho, só o logotipo da entidade, antes de «Sair».
+- **Configuração:** Caixa > Definições > Pontos e vouchers. Vem desligado.
+- **Migration `livraria07`:** tabelas `bookstore_checkins`, `bookstore_points` e `bookstore_vouchers`; colunas novas em `bookstore_settings`, `bookstore_sales` e `bookstore_sale_lines`. As vendas já feitas não mudam. Testada em Postgres 16 (subir, descer, subir).
+- **Dependência nova:** `segno`, que desenha o QR.
+- **Testes:** `tests/test_livraria_pontos_v1.py`. Percurso completo num browser com Postgres 16: QR lido da imagem, check-in pela API da app, voucher, espera entre duas pessoas, crédito e código acabado; ecrãs em 1366, 1180, 1024, 820 e 390 px.
+- **App 0.5.0:** botão **Fazer check-in** no cartão «Pontos da livraria» e leitura do QR com `expo-camera`. A única permissão nova é a câmara. Percurso testado na versão web, com uma câmara simulada a ler um QR verdadeiro; falta num telemóvel.
+- **Produção (29/12):** PR 1174, `2b3ea165`, com `livraria07`; backup antes: `appgenesis-prod-pre-2b3ea165-20261229-113054.sql.gz`. Livros, compras, movimentos e vendas com a mesma contagem (260, 11, 160 e 7). Na entidade 1001, os pontos passaram de desligados a ligados com `save_points`: 1 ponto por euro, 100 pontos por voucher, 5,00 € em compras a partir de 10,00 €, 90 dias.
+- **Riscos:** na 1001 ainda não houve uma venda com check-in. Sem a app 0.5.0, a câmara do telemóvel abre a página do site, onde é preciso ter a sessão aberta.
+- **Spec:** `docs/specs/livraria-pontos-v1.md`. **Adam:** sem capacidades novas (`docs/adam/COVERAGE.md`).

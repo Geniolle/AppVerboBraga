@@ -24,7 +24,8 @@ from appgenesis.domains.auth.use_cases import (
     execute_entity_login_choice,
     execute_login,
 )
-from appgenesis.services import mobile_forms, mobile_home, mobile_sessions, mobile_views
+from appgenesis.modules.bookstore.catalog import CatalogError
+from appgenesis.services import mobile_bookstore, mobile_forms, mobile_home, mobile_push, mobile_sessions, mobile_views
 from appgenesis.services.auth_attempts import reserve_auth_attempt
 from appgenesis.services.process_settings.normalizers import (
     _MENU_REQUEST_ENTITY_ID_V1,
@@ -224,6 +225,33 @@ def mobile_revoke_device(request: Request, device_id: str) -> dict[str, Any]:
 # ###################################################################################
 # (5) MENUS E REGISTOS: LER
 # ###################################################################################
+# ###################################################################################
+# (4b) NOTIFICAÇÕES PUSH: TOKEN E INTERRUPTOR
+# ###################################################################################
+class PushTokenInput(BaseModel):
+    token: str = Field(max_length=200)
+
+
+class PushSettingInput(BaseModel):
+    enabled: bool
+
+
+@router.post("/push/token")
+def mobile_push_register(request: Request, data: PushTokenInput) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        if not mobile_push.register_device_token(session, actor, data.token):
+            raise _error(400, "TOKEN_INVALIDO", "Token de notificações inválido.")
+        return {"status": "ok", "enabled": True}
+
+
+@router.post("/push/setting")
+def mobile_push_setting(request: Request, data: PushSettingInput) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        if not mobile_push.set_device_enabled(session, actor, data.enabled):
+            raise _error(404, "SEM_TOKEN", "Este aparelho ainda não tem notificações registadas.")
+        return {"status": "ok", "enabled": data.enabled}
+
+
 @router.get("/menus")
 def mobile_menus(request: Request) -> dict[str, Any]:
     with _authenticated(request) as (session, actor):
@@ -281,6 +309,20 @@ def mobile_home_action(request: Request, data: HomeActionInput) -> dict[str, Any
             session, actor, action=data.action, menu_key=data.menu, record_id=data.record_id, answer=data.answer,
         )
         return {"message": message, "record_id": data.record_id}
+
+
+class CheckinInput(BaseModel):
+    token: str = Field(min_length=1, max_length=120)
+
+
+@router.post("/bookstore/checkin")
+def mobile_bookstore_checkin(request: Request, data: CheckinInput) -> dict[str, Any]:
+    """A pessoa leu o QR do ponto de venda. docs/specs/livraria-pontos-v1.md"""
+    with _authenticated(request) as (session, actor):
+        try:
+            return mobile_bookstore.check_in(session, actor, data.token)
+        except CatalogError as error:
+            raise _error(409, "CHECKIN_RECUSADO", str(error)) from error
 
 
 # ###################################################################################

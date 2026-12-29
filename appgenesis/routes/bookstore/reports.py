@@ -1,4 +1,4 @@
-"""Ecra Relatorios: vendas, livros, stock e dividas, no ecra ou em Excel. So leitura: basta Exibir."""
+"""Ecra Relatorios: vendas, livros, clientes, stock e dividas, no ecra ou em Excel. So leitura: basta Exibir."""
 
 from __future__ import annotations
 
@@ -26,9 +26,11 @@ router = APIRouter()
 
 MENU_KEY = "livraria_relatorios"
 ROUTE = MODULE_MENUS[MENU_KEY].route
-SALES_TAB, BOOKS_TAB, STOCK_TAB, DEBTS_TAB = "vendas", "livros", "stock", "dividas"
-TABS = {SALES_TAB: "Vendas", BOOKS_TAB: "Livros", STOCK_TAB: "Stock", DEBTS_TAB: "Dívidas"}
-PERIOD_TABS = (SALES_TAB, BOOKS_TAB)
+SALES_TAB, BOOKS_TAB, CUSTOMERS_TAB, STOCK_TAB, DEBTS_TAB = "vendas", "livros", "clientes", "stock", "dividas"
+TABS = {
+    SALES_TAB: "Vendas", BOOKS_TAB: "Livros", CUSTOMERS_TAB: "Clientes", STOCK_TAB: "Stock", DEBTS_TAB: "Dívidas",
+}
+PERIOD_TABS = (SALES_TAB, BOOKS_TAB, CUSTOMERS_TAB)
 # A escolha de cada separador: (nome, opcoes, a que vem escolhida).
 CHOICES = {
     BOOKS_TAB: ("Agrupar por", service.GROUPS, service.BY_BOOK),
@@ -84,6 +86,8 @@ def _build(
     params = {"tab": tab, "de": period.first.isoformat(), "ate": period.last.isoformat()}
     if tab == SALES_TAB:
         return service.sales_report(session, entity_id, period), params
+    if tab == CUSTOMERS_TAB:
+        return service.customers_report(session, entity_id, period), params
     return service.books_report(session, entity_id, period, choice), {**params, "ver": choice}
 
 

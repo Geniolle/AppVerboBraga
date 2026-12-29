@@ -156,7 +156,7 @@ def test_password_reset_page_is_filled_and_answers_the_same(client, monkeypatch)
     seen = []
     monkeypatch.setattr(password_reset_handlers, "_send_password_reset", lambda *args: seen.append(args[1:]))
     client.cookies.set(COOKIE, "dois2")
-    assert 'value="dois2"' in client.get("/password/forgot").text
+    assert 'name="login_directory"' not in client.get("/password/forgot").text  # campo Entidade removido
     known = client.post("/password/forgot", data={"email": EMAIL, "login_directory": "dois2"})
     unknown = client.post("/password/forgot", data={"email": EMAIL, "login_directory": "nao-existe"})
     assert known.text == unknown.text

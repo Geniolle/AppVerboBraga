@@ -14,7 +14,7 @@
   <nav id="submenu-items" class="menu-tabs" aria-label="Relatórios">
     {% for key, label in tabs %}
     {# O periodo escolhido passa de Vendas para Livros e volta. #}
-    <a href="{{ route }}?tab={{ key }}{% if has_period and report and key in ('vendas', 'livros') %}&amp;de={{ params.de }}&amp;ate={{ params.ate }}{% endif %}" class="submenu-item{% if key == tab %} active{% endif %}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+    <a href="{{ route }}?tab={{ key }}{% if has_period and report and key in ('vendas', 'livros', 'clientes') %}&amp;de={{ params.de }}&amp;ate={{ params.ate }}{% endif %}" class="submenu-item{% if key == tab %} active{% endif %}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>
 {% endblock %}
@@ -70,7 +70,7 @@
 {# (2) LISTA #}
 {# ################################################################################### #}
 {% macro table_card() %}
-  {% set list_titles = {"vendas": "Dia a dia", "livros": "Livros vendidos", "stock": "Livros em stock", "dividas": "Quem deve"} %}
+  {% set list_titles = {"vendas": "Dia a dia", "livros": "Livros vendidos", "clientes": "Quem comprou", "stock": "Livros em stock", "dividas": "Quem deve"} %}
   {% set wide = {"text": "admin-col-text-v1", "day": "bookstore-col-date"} %}
   <section id="livraria-relatorio" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1">
     <h2>{{ list_titles[tab] }}</h2>
@@ -100,7 +100,7 @@
     </div>
     <div id="livraria-relatorio-limiter" class="table-limiter"></div>
     {% else %}
-    <p class="empty">{{ {"vendas": "Sem vendas neste período.", "livros": "Sem vendas neste período.", "stock": "Nenhum livro nesta situação.", "dividas": "Ninguém deve nada."}[tab] }}</p>
+    <p class="empty">{{ {"vendas": "Sem vendas neste período.", "livros": "Sem vendas neste período.", "clientes": "Nenhuma venda com cliente neste período.", "stock": "Nenhum livro nesta situação.", "dividas": "Ninguém deve nada."}[tab] }}</p>
     {% endif %}
   </section>
 {% endmacro %}

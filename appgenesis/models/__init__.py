@@ -7,8 +7,10 @@ from appgenesis.models.bookstore import (
     sale_document,
     BookstoreCashMovement,
     BookstoreCashSession,
+    BookstoreCheckin,
     BookstoreList,
     BookstorePaymentMethod,
+    BookstorePoint,
     BookstoreProduct,
     BookstorePurchase,
     BookstorePurchaseLine,
@@ -17,6 +19,7 @@ from appgenesis.models.bookstore import (
     BookstoreSalePayment,
     BookstoreSettings,
     BookstoreStockMovement,
+    BookstoreVoucher,
 )
 from appgenesis.models.department import (
     Department,
@@ -45,6 +48,7 @@ from appgenesis.models.enums import (
     UserAccountStatus,
 )
 from appgenesis.models.member import Member, MemberEntity
+from appgenesis.models.mobile_push import MobilePushDevice, MobilePushSend
 from appgenesis.models.mobile_session import MobileSession
 from appgenesis.models.modules import (
     AppModule,
@@ -75,8 +79,10 @@ __all__ = [
     "sale_document",
     "BookstoreCashMovement",
     "BookstoreCashSession",
+    "BookstoreCheckin",
     "BookstoreList",
     "BookstorePaymentMethod",
+    "BookstorePoint",
     "BookstoreProduct",
     "BookstorePurchase",
     "BookstorePurchaseLine",
@@ -85,6 +91,7 @@ __all__ = [
     "BookstoreSalePayment",
     "BookstoreSettings",
     "BookstoreStockMovement",
+    "BookstoreVoucher",
     "Base",
     "SupportEntityLink",
     "SupportEntityLinkEvent",
@@ -115,6 +122,8 @@ __all__ = [
     "Member",
     "MemberEntity",
     "MobileSession",
+    "MobilePushDevice",
+    "MobilePushSend",
     "AppModule",
     "EntityModuleEntitlement",
     "SidebarMenuItem",
