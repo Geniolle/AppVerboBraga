@@ -24,15 +24,15 @@ MAX_SIZE = (600, 900)
 # ###################################################################################
 # (1) GRAVAR
 # ###################################################################################
-def cover_bytes(content: bytes) -> bytes:
-    """A capa pronta a gravar ou a mostrar."""
+def cover_bytes(content: bytes, label: str = "A capa") -> bytes:
+    """A imagem pronta a gravar ou a mostrar."""
     if len(content) > MAX_MB * 1024 * 1024:
-        raise CatalogError(f"A capa é demasiado grande. O limite é {MAX_MB} MB.")
+        raise CatalogError(f"{label} é demasiado grande. O limite é {MAX_MB} MB.")
     try:
         with Image.open(BytesIO(content), formats=("JPEG", "PNG", "WEBP")) as image:
             # Antes de abrir os pixeis: um ficheiro pequeno pode esconder uma imagem enorme.
             if image.width * image.height > MAX_PIXELS:
-                raise CatalogError("A capa tem dimensões demasiado grandes.")
+                raise CatalogError(f"{label} tem dimensões demasiado grandes.")
             image.draft("RGB", (MAX_SIZE[0] * 2, MAX_SIZE[1] * 2))
             cover = ImageOps.exif_transpose(image)
             # CMYK (capas de grafica) nao passa diretamente a RGBA.
@@ -40,7 +40,7 @@ def cover_bytes(content: bytes) -> bytes:
     except CatalogError:
         raise
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
-        raise CatalogError("A capa não é uma imagem válida. Use PNG, JPG ou WEBP.") from error
+        raise CatalogError(f"{label} não é uma imagem válida. Use PNG, JPG ou WEBP.") from error
     cover.thumbnail(MAX_SIZE, Image.Resampling.LANCZOS)
     page = Image.new("RGB", cover.size, "white")
     page.paste(cover, mask=cover.getchannel("A"))
@@ -49,9 +49,9 @@ def cover_bytes(content: bytes) -> bytes:
     return output.getvalue()
 
 
-def store_cover(source: BinaryIO) -> str:
+def store_cover(source: BinaryIO, label: str = "A capa") -> str:
     """Grava a capa e devolve o endereco publico."""
-    cover = cover_bytes(source.read(MAX_MB * 1024 * 1024 + 1))
+    cover = cover_bytes(source.read(MAX_MB * 1024 * 1024 + 1), label)
     name = f"cover_{secrets.token_hex(16)}.webp"
     (settings.BOOKSTORE_COVERS_DIR / name).write_bytes(cover)
     return f"{COVER_URL_PREFIX}{name}"

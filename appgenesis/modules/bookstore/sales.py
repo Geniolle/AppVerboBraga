@@ -25,7 +25,7 @@ from appgenesis.modules.bookstore.cash import MAX_AMOUNT, cash_totals, is_stale,
 from appgenesis.modules.bookstore.catalog import CatalogError, lock_entity
 from appgenesis.modules.bookstore.customers import CustomerInput, check_customer, customer_fields, customer_names
 from appgenesis.modules.bookstore.points import (
-    earn_points, points_for, undo_points, use_checkin, use_voucher, voucher_shares,
+    checkin_buyer, earn_points, points_for, undo_points, use_checkin, use_voucher, voucher_shares,
 )
 from appgenesis.modules.bookstore.settings import allows_sale_without_stock, discount_limit
 from appgenesis.modules.bookstore.stock import Actor, add_movement, lock_products, parse_reason
@@ -196,7 +196,8 @@ def _same_request(
         == {row.method_id: (row.amount, row.tendered) for row in payments}
         and (sale.checkin_id, sale.voucher_id) == (checkin_id, voucher_id)
         # Com check-in, o cliente e quem o fez: nao vem no pedido.
-        and (checkin_id is not None or (sale.customer_member_id, sale.customer_name, sale.customer_phone)
+        and (checkin_id is not None
+             or (sale.customer_entity_id, sale.customer_member_id, sale.customer_name, sale.customer_phone)
              == customer_fields(customer))
     )
 
@@ -296,7 +297,7 @@ def register_sale(
     discounts = [line.discount for line in lines]
     vouchers = [ZERO] * len(lines)
     if checkin is not None:
-        customer = CustomerInput(member_id=checkin.member_id)
+        customer = CustomerInput(checkin_buyer(checkin))
         if voucher_id is not None:
             left = [line.price * line.quantity - discount for line, discount in zip(lines, discounts)]
             voucher = use_voucher(session, checkin, voucher_id, sum(left, ZERO))
@@ -313,13 +314,13 @@ def register_sale(
         check_customer(session, entity_id, customer)
     elif customer is not None and checkin is None:
         raise CatalogError("Só uma venda a crédito leva o nome do cliente.")
-    member_id, customer_name, customer_phone = customer_fields(customer)
+    person_entity_id, member_id, customer_name, customer_phone = customer_fields(customer)
     last = session.scalar(select(func.max(BookstoreSale.number)).where(BookstoreSale.entity_id == entity_id))
     sale = BookstoreSale(
         entity_id=entity_id, number=(last or 0) + 1, client_request_id=request_id, cash_session_id=cash.id,
         seller_user_id=actor.user_id, seller_name=actor.name, subtotal=subtotal, discount_total=subtotal - total,
-        total=total, customer_member_id=member_id, customer_name=customer_name, customer_phone=customer_phone,
-        checkin_id=checkin_id, voucher_id=voucher_id,
+        total=total, customer_entity_id=person_entity_id, customer_member_id=member_id,
+        customer_name=customer_name, customer_phone=customer_phone, checkin_id=checkin_id, voucher_id=voucher_id,
         points=0 if checkin is None else points_for(session, entity_id, [
             (line.price * line.quantity - discount, line.quantity,
              points_factor(campaigns, products[line.product_number].category_id))

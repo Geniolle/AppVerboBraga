@@ -20,12 +20,13 @@ from sqlalchemy.orm import Session
 from appgenesis.config.settings import settings as app_settings
 from appgenesis.db.session import SessionLocal
 from appgenesis.menu_settings import get_sidebar_menu_settings
-from appgenesis.models import BookstoreCashSession, Entity
+from appgenesis.models import BookstoreCashSession
 from appgenesis.models.bookstore import BOOK_LIST_KINDS
 from appgenesis.modules.bookstore import cash as cash_service
 from appgenesis.modules.bookstore import campaigns, catalog, credit, points, sales, settings
+from appgenesis.modules.bookstore.buyers import Buyer
 from appgenesis.modules.bookstore.catalog import CatalogError
-from appgenesis.modules.bookstore.customers import CustomerInput, member_names
+from appgenesis.modules.bookstore.customers import CustomerInput, buyer_names
 from appgenesis.modules.bookstore.payment_methods import ensure_methods, list_methods
 from appgenesis.modules.bookstore.sales import PaymentInput, SaleDetail, SaleLineInput
 from appgenesis.modules.bookstore.stock import Actor
@@ -70,8 +71,9 @@ class PaymentBody(BaseModel):
 
 
 class CustomerBody(BaseModel):
-    """Uma pessoa dos Contactos, ou nome e telefone."""
+    """Uma pessoa dos Contactos, ou nome e telefone. entity: a entidade da pessoa; sem ela, a da loja."""
 
+    entity: Number | None = None
     member: Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)] | None = None
     name: Annotated[str, Field(max_length=2000)] = ""
     phone: Annotated[str, Field(max_length=2000)] = ""
@@ -252,7 +254,7 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
         "points": settings.points_rules(session, entity_id).enabled,
         # A forma de pagamento a credito, se estiver ativa.
         "credit": next(({"id": row.id, "name": row.name} for row in methods if row.is_credit), None),
-        "receipt": {"entity": session.get(Entity, entity_id).name, "header": header, "footer": footer},
+        "receipt": {"entity": settings.store_identity(session, entity_id)[0], "header": header, "footer": footer},
         "cash": _cash_state(session, entity_id),
         "suggested_opening": _cents(cash_service.last_counted(session, entity_id)),
     }
@@ -287,7 +289,7 @@ def pos_page(request: Request) -> Response:
                     # As vendas em espera sao do equipamento: quem fecha a caixa ve as de toda a gente.
                     "held_key": str(access.entity_id),
                     "seller": access.user["full_name"],
-                    "logo": session.get(Entity, access.entity_id).logo_url or "",
+                    "logo": settings.store_identity(session, access.entity_id)[1],
                     "denominations": cash_service.DENOMINATIONS,
                     "state": _state(session, access),
                 },
@@ -338,6 +340,13 @@ def pos_state(request: Request) -> Response:
     return _run(request, None)
 
 
+def _customer(row: CustomerBody | None, store_id: int) -> CustomerInput | None:
+    if row is None:
+        return None
+    buyer = None if row.member is None else Buyer(row.entity or store_id, row.member)
+    return CustomerInput(buyer, row.name, row.phone)
+
+
 def _payment(row: PaymentBody) -> PaymentInput:
     return PaymentInput(row.method, _euros(row.amount), None if row.tendered is None else _euros(row.tendered))
 
@@ -350,7 +359,7 @@ def pos_sale(request: Request, body: SaleBody) -> Response:
             [SaleLineInput(row.book, row.quantity, _euros(row.price), _euros(row.percent), _euros(row.campaign)) for row in body.lines],
             [_payment(row) for row in body.payments],
             actor, any_discount=ACTION_EDITAR in access.actions,
-            customer=body.customer and CustomerInput(body.customer.member, body.customer.name, body.customer.phone),
+            customer=_customer(body.customer, access.entity_id),
             checkin_id=body.checkin, voucher_id=body.voucher,
         )
         return {"sale": _sale_state(sales.sale_detail(session, sale))}
@@ -381,10 +390,11 @@ def pos_checkin_status(request: Request, numero: int = Query(ge=1, le=999_999_99
         stage, row = points.checkin_status(session, entity_id, numero, actor.user_id)
         if row is None or row.member_id is None:
             return {"stage": stage}
-        mine = points.wallet(session, entity_id, row.member_id)
+        buyer = points.checkin_buyer(row)
+        mine = points.wallet(session, entity_id, buyer)
         return {"stage": stage, "guest": {
-            "id": row.id, "name": member_names(session, entity_id, [row.member_id])[row.member_id],
-            "points": mine.points, "due": _cents(credit.member_due(session, entity_id, row.member_id)),
+            "id": row.id, "name": buyer_names(session, [buyer])[buyer],
+            "points": mine.points, "due": _cents(credit.buyer_due(session, entity_id, buyer)),
             "vouchers": [
                 {"id": voucher.id, "amount": _cents(voucher.amount), "minimum": _cents(voucher.minimum),
                  "until": voucher.expires_at.strftime("%d/%m/%Y")}
@@ -418,7 +428,8 @@ def pos_customers(request: Request, body: CustomerSearchBody) -> Response:
     """POST para o nome da pessoa nao ficar nos registos do servidor."""
     def read(session: Session, access: MenuAccess, _: Actor) -> dict[str, Any]:
         return {"customers": [
-            {"member": row.member_id, "name": row.name, "phone": row.phone, "due": _cents(due)}
+            {**({"entity": row.buyer.entity_id, "member": row.buyer.member_id} if row.buyer else {"member": None}),
+             "place": row.place, "name": row.name, "phone": row.phone, "due": _cents(due)}
             for row, due in credit.find_customers(session, access.entity_id, body.text)
         ]}
 

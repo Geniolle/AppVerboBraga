@@ -2,7 +2,8 @@
 
 Regras que valem em todas:
 - entity_id em todas as linhas; as ligacoes entre tabelas levam o entity_id, por isso a base de dados
-  recusa ligar dados de entidades diferentes.
+  recusa ligar dados de entidades diferentes. As pessoas sao a excecao: levam a entidade delas, que pode ser
+  outra que compre nesta loja (docs/specs/livraria-entidades-v1.md).
 - `id` e interno. `number` e o numero que se mostra, sequencial por entidade.
 - Precos e totais em Numeric(10, 2). Custos em Numeric(12, 4), para a media nao perder centimos.
 - Quem fez fica com o id e o nome do momento, sem chave estrangeira para users (como nos transportes).
@@ -72,6 +73,10 @@ def _entity_fk(column: str, table: str, name: str, **kwargs: Any) -> ForeignKeyC
     return ForeignKeyConstraint(["entity_id", column], [f"{table}.entity_id", f"{table}.id"], name=name, **kwargs)
 
 
+def _person_fk(entity: str, member: str, name: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint([entity, member], ["entity_members.entity_id", "entity_members.id"], name=name)
+
+
 # ###################################################################################
 # (1) CONFIGURACAO DA LOJA
 # ###################################################################################
@@ -89,6 +94,9 @@ class BookstoreSettings(TimestampMixin, Base):
     allow_sale_without_stock: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
+    # Vazios: o nome e o logotipo da entidade.
+    store_name: Mapped[Optional[str]] = mapped_column(String(80))
+    logo_path: Mapped[Optional[str]] = mapped_column(String(255))
     receipt_header: Mapped[Optional[str]] = mapped_column(Text)
     receipt_footer: Mapped[Optional[str]] = mapped_column(Text)
     # Check-in, pontos e vouchers: docs/specs/livraria-pontos-v1.md
@@ -335,7 +343,8 @@ class BookstoreSale(Base):
     sold_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     seller_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
     seller_name: Mapped[str] = mapped_column(String(150), nullable=False)
-    # Cliente: ou uma pessoa da entidade (sem copiar os dados dela), ou so nome e telefone.
+    # Cliente: ou uma pessoa, com a entidade dela (sem copiar os dados), ou so nome e telefone.
+    customer_entity_id: Mapped[Optional[int]] = mapped_column(Integer)
     customer_member_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     customer_name: Mapped[Optional[str]] = mapped_column(String(150))
     customer_phone: Mapped[Optional[str]] = mapped_column(String(40))
@@ -367,7 +376,9 @@ class BookstoreSale(Base):
         UniqueConstraint("entity_id", "client_request_id", name="uq_bookstore_sales_client_request"),
         _entity_fk("cash_session_id", "bookstore_cash_sessions", "fk_bookstore_sales_cash_session"),
         UniqueConstraint("entity_id", "checkin_id", name="uq_bookstore_sales_checkin"),
-        _entity_fk("customer_member_id", "entity_members", "fk_bookstore_sales_customer"),
+        _person_fk("customer_entity_id", "customer_member_id", "fk_bookstore_sales_customer"),
+        CheckConstraint(
+            "(customer_entity_id IS NULL) = (customer_member_id IS NULL)", name="ck_bookstore_sales_person"),
         _entity_fk("checkin_id", "bookstore_checkins", "fk_bookstore_sales_checkin"),
         _entity_fk("voucher_id", "bookstore_vouchers", "fk_bookstore_sales_voucher"),
         _entity_fk("voided_cash_session_id", "bookstore_cash_sessions", "fk_bookstore_sales_voided_cash_session"),
@@ -568,13 +579,15 @@ class BookstoreCheckin(Base):
     created_by_name: Mapped[str] = mapped_column(String(150), nullable=False)
     # Ate quando se pode confirmar; depois de confirmado, ate quando se pode usar numa venda.
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    member_entity_id: Mapped[Optional[int]] = mapped_column(Integer)
     member_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     claimed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         UniqueConstraint("entity_id", "id", name="uq_bookstore_checkins_entity_id"),
         UniqueConstraint("token_hash", name="uq_bookstore_checkins_token"),
-        _entity_fk("member_id", "entity_members", "fk_bookstore_checkins_member"),
+        _person_fk("member_entity_id", "member_id", "fk_bookstore_checkins_member"),
+        CheckConstraint("(member_entity_id IS NULL) = (member_id IS NULL)", name="ck_bookstore_checkins_person"),
         CheckConstraint("(member_id IS NULL) = (claimed_at IS NULL)", name="ck_bookstore_checkins_claimed"),
     )
 
@@ -587,6 +600,7 @@ class BookstoreVoucher(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
     number: Mapped[int] = mapped_column(Integer, nullable=False)
+    member_entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
     member_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     points: Mapped[int] = mapped_column(Integer, nullable=False)
     amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
@@ -599,10 +613,10 @@ class BookstoreVoucher(Base):
     __table_args__ = (
         UniqueConstraint("entity_id", "id", name="uq_bookstore_vouchers_entity_id"),
         UniqueConstraint("entity_id", "number", name="uq_bookstore_vouchers_number"),
-        _entity_fk("member_id", "entity_members", "fk_bookstore_vouchers_member"),
+        _person_fk("member_entity_id", "member_id", "fk_bookstore_vouchers_member"),
         CheckConstraint("points > 0 AND amount > 0 AND minimum > amount", name="ck_bookstore_vouchers_values"),
         CheckConstraint("used_at IS NULL OR cancelled_at IS NULL", name="ck_bookstore_vouchers_state"),
-        Index("ix_bookstore_vouchers_member", "entity_id", "member_id"),
+        Index("ix_bookstore_vouchers_member", "entity_id", "member_entity_id", "member_id"),
     )
 
 
@@ -613,6 +627,7 @@ class BookstorePoint(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    member_entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
     member_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     points: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -623,7 +638,7 @@ class BookstorePoint(Base):
     __table_args__ = (
         UniqueConstraint("entity_id", "sale_id", "kind", name="uq_bookstore_points_sale"),
         UniqueConstraint("entity_id", "voucher_id", "kind", name="uq_bookstore_points_voucher"),
-        _entity_fk("member_id", "entity_members", "fk_bookstore_points_member"),
+        _person_fk("member_entity_id", "member_id", "fk_bookstore_points_member"),
         _entity_fk("sale_id", "bookstore_sales", "fk_bookstore_points_sale"),
         _entity_fk("voucher_id", "bookstore_vouchers", "fk_bookstore_points_voucher"),
         CheckConstraint(_in("kind", POINT_KINDS), name="ck_bookstore_points_kind"),
@@ -636,7 +651,7 @@ class BookstorePoint(Base):
             "OR (kind IN ('voucher', 'voucher_void') AND voucher_id IS NOT NULL AND sale_id IS NULL)",
             name="ck_bookstore_points_origin",
         ),
-        Index("ix_bookstore_points_member", "entity_id", "member_id"),
+        Index("ix_bookstore_points_member", "entity_id", "member_entity_id", "member_id"),
     )
 
 
@@ -672,4 +687,20 @@ class BookstoreCampaign(TimestampMixin, Base):
         ),
         CheckConstraint("ends_on >= starts_on", name="ck_bookstore_campaigns_dates"),
         Index("ix_bookstore_campaigns_dates", "entity_id", "ends_on"),
+    )
+
+
+# ###################################################################################
+# (9) ENTIDADES QUE COMPRAM NESTA LOJA: docs/specs/livraria-entidades-v1.md
+# ###################################################################################
+class BookstoreBuyerEntity(Base):
+    """Uma entidade compra numa so loja: a app sabe sempre qual mostrar."""
+
+    __tablename__ = "bookstore_buyer_entities"
+
+    buyer_entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), primary_key=True, autoincrement=False)
+    store_entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("store_entity_id <> buyer_entity_id", name="ck_bookstore_buyer_entities_other"),
     )

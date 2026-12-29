@@ -12,11 +12,12 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from appgenesis.models import BookstoreSettings
-from appgenesis.modules.bookstore.catalog import CatalogError, lock_entity
+from appgenesis.models import BookstoreSettings, Entity
+from appgenesis.modules.bookstore.catalog import CatalogError, clean_text, lock_entity
 
 DEFAULT_DISCOUNT_LIMIT = BookstoreSettings.__table__.c.discount_limit_percent.default.arg
 MAX_RECEIPT_TEXT = 300
+MAX_STORE_NAME = 80
 
 
 def discount_limit(session: Session, entity_id: int) -> Decimal:
@@ -28,6 +29,23 @@ def discount_limit(session: Session, entity_id: int) -> Decimal:
 def allows_sale_without_stock(session: Session, entity_id: int) -> bool:
     row = session.get(BookstoreSettings, entity_id)
     return bool(row and row.allow_sale_without_stock)
+
+
+def store_identity(session: Session, entity_id: int) -> tuple[str, str]:
+    """O nome e o logotipo da loja. O que nao esta preenchido e o da entidade."""
+    row, entity = session.get(BookstoreSettings, entity_id), session.get(Entity, entity_id)
+    return (row and row.store_name) or entity.name, (row and row.logo_path) or entity.logo_url or ""
+
+
+def own_identity(session: Session, entity_id: int) -> tuple[str, str]:
+    """So o que foi preenchido nas definicoes."""
+    row = session.get(BookstoreSettings, entity_id)
+    return (row.store_name or "", row.logo_path or "") if row else ("", "")
+
+
+def save_logo(session: Session, entity_id: int, path: str | None) -> None:
+    _row_to_change(session, entity_id).logo_path = path
+    session.flush()
 
 
 def receipt_texts(session: Session, entity_id: int) -> tuple[str, str]:
@@ -53,13 +71,16 @@ def _row_to_change(session: Session, entity_id: int) -> BookstoreSettings:
     return row
 
 
-def save_settings(session: Session, entity_id: int, limit: str, header: str, footer: str) -> None:
+def save_settings(
+    session: Session, entity_id: int, limit: str, header: str, footer: str, store_name: str,
+) -> None:
     clean = str(limit or "").replace("%", "").strip().replace(",", ".")
     if not re.fullmatch(r"[0-9]{1,3}(\.[0-9]{1,2})?", clean) or Decimal(clean) > 100:
         raise CatalogError("O limite tem de ser uma percentagem de 0 a 100.")
+    name = clean_text(store_name, MAX_STORE_NAME, "Nome da loja")
     texts = _receipt_text(header, "Cabeçalho"), _receipt_text(footer, "Rodapé")
     row = _row_to_change(session, entity_id)
-    row.discount_limit_percent = Decimal(clean)
+    row.discount_limit_percent, row.store_name = Decimal(clean), name or None
     row.receipt_header, row.receipt_footer = texts
     session.flush()
 
@@ -126,6 +147,6 @@ def save_points(
 
 
 __all__ = [
-    "MAX_RECEIPT_TEXT", "PointsRules", "allows_sale_without_stock", "discount_limit", "points_rules", "receipt_texts",
-    "save_points", "save_settings",
+    "MAX_RECEIPT_TEXT", "MAX_STORE_NAME", "PointsRules", "allows_sale_without_stock", "discount_limit", "own_identity",
+    "points_rules", "receipt_texts", "save_logo", "save_points", "save_settings", "store_identity",
 ]

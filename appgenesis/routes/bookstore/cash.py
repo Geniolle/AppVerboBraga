@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Form, Request, status
+from fastapi import APIRouter, File, Form, Request, UploadFile, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.models import HANDOVER_KINDS, BookstoreCampaign, BookstoreCashMovement, BookstoreCashSession, BookstorePaymentMethod, sale_document
 from appgenesis.modules.bookstore import cash as service
-from appgenesis.modules.bookstore import campaigns, handovers, payment_methods, sales, settings
+from appgenesis.modules.bookstore import buyers, campaigns, handovers, payment_methods, sales, settings
 from appgenesis.modules.bookstore.catalog import CatalogError, list_items
+from appgenesis.modules.bookstore.covers import MAX_MB, delete_cover, store_cover
 from appgenesis.modules.bookstore.purchases import today
 from appgenesis.modules.bookstore.stock import Actor
 from appgenesis.modules.menus import MODULE_MENUS
@@ -267,18 +268,28 @@ def _campaigns_context(
     }
 
 
-def _settings_context(session: Session, access: MenuAccess, typed: dict[str, str] | None) -> dict[str, Any]:
+def _settings_context(session: Session, access: MenuAccess, typed: dict[str, Any] | None) -> dict[str, Any]:
     limit = f"{settings.discount_limit(session, access.entity_id).normalize():f}".replace(".", ",")
     header, footer = settings.receipt_texts(session, access.entity_id)
+    name, logo = settings.own_identity(session, access.entity_id)
+    served = buyers.served_entities(session, access.entity_id)
+    # So a entidade Owner vende a pessoas de outras entidades.
+    choices = (
+        buyers.entity_choices(session, access.entity_id) if buyers.can_serve_others(session, access.entity_id) else [])
     return {
-        "values": typed or {"limite": limit, "cabecalho": header, "rodape": footer}, "found": True,
-        "receipt_limit": settings.MAX_RECEIPT_TEXT,
+        "values": typed or {
+            "limite": limit, "cabecalho": header, "rodape": footer, "loja": name,
+            "compradoras": [str(row.entity_number) for row in choices if row.id in served],
+        },
+        "found": True, "receipt_limit": settings.MAX_RECEIPT_TEXT, "name_limit": settings.MAX_STORE_NAME,
+        "logo": logo, "logo_max_mb": MAX_MB,
+        "buyer_choices": [(str(row.entity_number), row.name) for row in choices],
     }
 
 
 def _page(
     request: Request, session: Session, access: MenuAccess, tab: str, editing: int | None = None,
-    typed: dict[str, str] | None = None, error: str = "",
+    typed: dict[str, Any] | None = None, error: str = "",
 ) -> Response:
     values = (
         _cash_context(session, access, editing) if tab == CASH_TAB
@@ -438,7 +449,9 @@ def cash_campaign_save(
 # ###################################################################################
 @router.post(f"{ROUTE}/definicoes", response_class=HTMLResponse, name=f"{MENU_KEY}_definicoes")
 def cash_settings_save(
-    request: Request, limite: str = Form(""), cabecalho: str = Form(""), rodape: str = Form(""),
+    request: Request, limite: str = Form(""), cabecalho: str = Form(""), rodape: str = Form(""), loja: str = Form(""),
+    compradoras: Annotated[list[str] | None, Form()] = None, logotipo: UploadFile | None = File(None),
+    retirar_logotipo: str = Form(""),
 ) -> Response:
     with SessionLocal() as session:
         access = open_menu(request, session, MENU_KEY)
@@ -446,13 +459,30 @@ def cash_settings_save(
             return access
         if ACTION_EDITAR not in access.actions:
             return refuse(request, "Não tem permissão para esta ação.")
+        entity_id, chosen, new_logo = access.entity_id, compradoras or [], ""
         try:
-            settings.save_settings(session, access.entity_id, limite, cabecalho, rodape)
+            settings.save_settings(session, entity_id, limite, cabecalho, rodape, loja)
+            if buyers.can_serve_others(session, entity_id):
+                buyers.save_served_entities(session, entity_id, chosen)
+            old_logo = settings.own_identity(session, entity_id)[1]
+            if logotipo is not None and logotipo.filename:
+                new_logo = store_cover(logotipo.file, "O logótipo")
+                settings.save_logo(session, entity_id, new_logo)
+            elif retirar_logotipo:
+                settings.save_logo(session, entity_id, None)
+            logo = settings.own_identity(session, entity_id)[1]
             session.commit()
         except CatalogError as error:
             session.rollback()
-            typed = {"limite": limite, "cabecalho": cabecalho, "rodape": rodape}
+            typed = {
+                "limite": limite, "cabecalho": cabecalho, "rodape": rodape, "loja": loja, "compradoras": chosen}
             return _page(request, session, access, SETTINGS_TAB, typed=typed, error=str(error))
+        except Exception:
+            # O ficheiro so fica no disco se a base de dados ficar com ele.
+            delete_cover(new_logo)
+            raise
+        if old_logo != logo:
+            delete_cover(old_logo)
         return _back(SETTINGS_TAB, success="Definições guardadas.")
 
 

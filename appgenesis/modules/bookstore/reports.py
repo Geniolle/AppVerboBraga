@@ -24,7 +24,7 @@ from appgenesis.modules.bookstore.cash import DAY_STARTS_AT, cash_day, is_later_
 from appgenesis.modules.bookstore.catalog import CatalogError, list_items, list_products, sort_key
 from appgenesis.modules.bookstore.credit import list_debts
 from appgenesis.modules.bookstore.customers import customer_key, customer_names
-from appgenesis.modules.bookstore.points import wallets
+from appgenesis.modules.bookstore.points import sale_buyer, wallets
 
 ZERO, CENT = Decimal("0"), Decimal("0.01")
 # O tipo de cada valor: o ecra e o Excel formatam-no cada um a sua maneira.
@@ -327,15 +327,17 @@ def customers_report(session: Session, entity_id: int, period: Period) -> Report
         if sale_id not in names:
             unknown += sign
             continue
-        row = people.setdefault(customer_key(sales[sale_id]), [names[sale_id], 0, ZERO, None])
+        bought = sales[sale_id]
+        buyer = sale_buyer(bought) if bought.customer_member_id is not None else None
+        row = people.setdefault(customer_key(bought), [names[sale_id], 0, ZERO, None, buyer])
         row[1] += sign
         row[2] += sign * total
         if sign > 0:
             row[3] = max(row[3] or day, day)
-    found = wallets(session, entity_id, [int(key) for kind, key in people if kind == "member"])
+    found = wallets(session, entity_id, [row[4] for row in people.values() if row[4]])
     rows = []
-    for (kind, key), (name, count, total, last) in people.items():
-        mine = found[int(key)] if kind == "member" else None
+    for name, count, total, last, buyer in people.values():
+        mine = found.get(buyer)
         rows.append((name, count, last, mine.points if mine else None, len(mine.vouchers) if mine else None, total))
     rows.sort(key=lambda row: (-row[5], sort_key(row[0])))
     return Report(

@@ -11,6 +11,7 @@
 {% endblock %}
 
 {% block module_scripts %}
+  {% if tab == "definicoes" %}<script src="/static/js/modules/bookstore/catalog_v1.js?v={{ asset_version }}" defer></script>{% endif %}
   {% if tab == "campanhas" %}<script src="/static/js/modules/bookstore/campaigns_v1.js?v={{ asset_version }}" defer></script>{% endif %}
 {% endblock %}
 
@@ -333,8 +334,43 @@
 {% macro settings_card() %}
   <section id="livraria-definicoes" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1">
     <h2>Definições</h2>
-    <form method="post" class="admin-subprocess-form-v1" action="{{ route }}/definicoes">
+    <form method="post" enctype="multipart/form-data" class="admin-subprocess-form-v1" action="{{ route }}/definicoes">
       {% if error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+      <h3 class="bookstore-cash-title">Loja</h3>
+      <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
+        <div class="field admin-subprocess-field-v1 bookstore-field-nome">
+          <label for="definicoes-loja">Nome da loja</label>
+          <input id="definicoes-loja" name="loja" type="text" maxlength="{{ name_limit }}" autocomplete="off" value="{{ values.loja }}">
+        </div>
+        <div class="field admin-subprocess-field-v1 bookstore-field-capa" data-cover-field>
+          <label for="definicoes-logotipo">Logótipo da loja</label>
+          <div class="bookstore-cover-row">
+            <img class="bookstore-cover-preview bookstore-logo-preview" data-cover-preview alt="Logótipo atual"{% if logo %} src="{{ logo }}"{% else %} hidden{% endif %}>
+            <div>
+              {% if can_edit %}
+              <input id="definicoes-logotipo" name="logotipo" type="file" accept="image/png,image/jpeg,image/webp" data-cover-input data-label="O logótipo" data-max-mb="{{ logo_max_mb }}">
+              <p class="bookstore-hint">PNG, JPG ou WEBP, até {{ logo_max_mb }} MB.</p>
+              {% if logo %}
+              <label class="bookstore-check"><input type="checkbox" name="retirar_logotipo" value="1"> Retirar o logótipo</label>
+              {% endif %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </fieldset>
+      <p class="bookstore-hint">Aparecem no ponto de venda, no comprovativo e no check-in. Vazios, valem o nome e o logótipo da entidade.</p>
+      {% if buyer_choices %}
+      <h3 class="bookstore-cash-title" id="definicoes-compradoras">Entidades que compram nesta loja</h3>
+      <fieldset class="bookstore-form-grid" aria-labelledby="definicoes-compradoras"{% if not can_edit %} disabled{% endif %}>
+        <div class="bookstore-field-capa">
+          {% for number, name in buyer_choices %}
+          <label class="bookstore-check"><input type="checkbox" name="compradoras" value="{{ number }}"{% if number in values.compradoras %} checked{% endif %}> {{ number }} - {{ name }}</label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <p class="bookstore-hint">As pessoas destas entidades fazem check-in, ganham pontos, compram a crédito e veem as campanhas na app. Quem vende vê o nome delas. Não ganham acesso aos menus da Livraria.</p>
+      {% endif %}
+      <h3 class="bookstore-cash-title">Venda</h3>
       <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
         <div class="field admin-subprocess-field-v1">
           <label for="definicoes-limite">Desconto máximo de quem vende (%) *</label>
@@ -351,7 +387,7 @@
         </div>
         {% endfor %}
       </fieldset>
-      <p class="bookstore-hint">O cabeçalho sai por baixo do nome da entidade. A frase «Documento interno. Não serve de fatura.» sai sempre.</p>
+      <p class="bookstore-hint">O cabeçalho sai por baixo do nome da loja. A frase «Documento interno. Não serve de fatura.» sai sempre.</p>
       {% if can_edit %}
       <div class="form-action-row admin-subprocess-actions-v1">
         <button type="submit" class="action-btn">Guardar</button>

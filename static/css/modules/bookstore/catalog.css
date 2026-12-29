@@ -130,6 +130,11 @@
   object-fit: cover;
 }
 
+.bookstore-cover-preview.bookstore-logo-preview {
+  height: 80px;
+  object-fit: contain;
+}
+
 .bookstore-cover-preview[hidden] {
   display: none;
 }

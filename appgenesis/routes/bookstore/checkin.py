@@ -1,22 +1,20 @@
 """Pagina que o QR do ponto de venda abre na camara do telemovel. docs/specs/livraria-pontos-v1.md
 
-Quem compra nao tem menus da Livraria: basta a conta da entidade. Abrir a pagina nao faz o check-in.
+Quem compra nao tem menus da Livraria: basta a conta de uma entidade que compre na loja. Abrir a pagina nao faz o check-in.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
-from sqlalchemy.orm import Session
 
 from appgenesis.db.session import SessionLocal
-from appgenesis.domains.modules.permissions import require_module_access
-from appgenesis.models import Entity
 from appgenesis.modules.bookstore import points
+from appgenesis.modules.bookstore.buyers import buyer_entities, store_of
 from appgenesis.modules.bookstore.catalog import CatalogError
-from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY
+from appgenesis.modules.bookstore.settings import store_identity
 from appgenesis.services.mobile_bookstore import points_view
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.web.templates import templates
@@ -40,24 +38,20 @@ def _page(request: Request, status_code: int = 200, **values: Any) -> Response:
         request, "modules/bookstore/checkin.html", context, status_code=status_code, headers=HEADERS)
 
 
-def _entity_name(session: Session, entity_id: int) -> str:
-    return session.get(Entity, entity_id).name
-
-
 @router.get(f"{ROUTE}/{{token}}", response_class=HTMLResponse, name="livraria_checkin")
 def checkin_page(request: Request, token: str) -> Response:
     with SessionLocal() as session:
         row = points.find_open_checkin(session, token)
         if row is None:
             return _page(request, 404, message=CLOSED)
-        entity = _entity_name(session, row.entity_id)
+        entity = store_identity(session, row.entity_id)[0]
         user = get_current_user(request, session)
         if user is None:
             return _page(request, step="app", token=token, entity=entity)
-        if get_session_entity_id(request) != row.entity_id:
+        if get_session_entity_id(request) not in buyer_entities(session, row.entity_id):
             return _page(
                 request, step="app", token=token, entity=entity,
-                message=f"No site está noutra entidade. Faça o check-in na app, com a conta de {entity}.")
+                message=f"No site está numa entidade que não compra em {entity}. Faça o check-in na app.")
         return _page(request, step="confirm", token=token, entity=entity, person=user["full_name"])
 
 
@@ -69,14 +63,14 @@ def checkin_confirm(request: Request, token: str) -> Response:
         if user is None or entity_id is None:
             return _page(request, 401, message="A sessão terminou. Entre no site e leia o código outra vez.")
         try:
-            require_module_access(session, entity_id, BOOKSTORE_MODULE_KEY)
             points.claim_checkin(session, entity_id, user["entity_user_id"], token)
             session.commit()
-        except (CatalogError, HTTPException) as error:
+        except CatalogError as error:
             session.rollback()
-            return _page(request, 409, message=error.detail if isinstance(error, HTTPException) else str(error))
+            return _page(request, 409, message=str(error))
+        store_id = store_of(session, entity_id)
         return _page(
-            request, step="done", entity=_entity_name(session, entity_id),
+            request, step="done", entity=store_identity(session, store_id)[0] if store_id else "",
             view=points_view(session, entity_id, user["entity_user_id"]))
 
 

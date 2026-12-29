@@ -343,7 +343,7 @@
       || (method.credit && !debtor())) {
       return;
     }
-    const { member, name, phone } = ui.customer || {};
+    const { entity, member, name, phone } = ui.customer || {};
     pending = {
       total: cartTotal(),
       body: {
@@ -359,7 +359,7 @@
         })),
         ...(guest ? { checkin: guest.id } : {}),
         ...(chosenVoucher() ? { voucher } : {}),
-        ...(method.credit && !guest ? { customer: member ? { member } : { name, phone } } : {}),
+        ...(method.credit && !guest ? { customer: member ? { entity, member } : { name, phone } } : {}),
       },
     };
     save();
@@ -710,7 +710,7 @@
       return ui.clientText.trim().length > 1 ? '<p class="pos-muted">Ninguém encontrado.</p>' : "";
     }
     return `<ul>${ui.clients.map((row, index) => `<li>${button("client", index,
-      `<span><b>${h(row.name)}</b><small>${h([row.member ? "Contactos" : "Já comprou a crédito", row.phone].filter(Boolean).join(", "))}</small></span>${row.due ? `<em>Deve ${euros(row.due)}</em>` : ""}`)}</li>`).join("")}</ul>`;
+      `<span><b>${h(row.name)}</b><small>${h([row.member ? row.place : "Já comprou a crédito", row.phone].filter(Boolean).join(", "))}</small></span>${row.due ? `<em>Deve ${euros(row.due)}</em>` : ""}`)}</li>`).join("")}</ul>`;
   }
 
   function creditPanel(total) {
@@ -721,7 +721,7 @@
         `${button("use-client", "", "Usar", { css: "pos-big pos-plain" })}</div></div>`;
     }
     return `<div class="pos-wait">${icon("user")}<p><b>${h(customer.name)}</b> fica a dever <b>${euros(total)}</b>.</p>` +
-      (customer.contact ? `<p class="pos-warning">Este telefone é de ${h(customer.contact.name)}, nos Contactos${customer.contact.due ? `, que já deve ${euros(customer.contact.due)}` : ""}.</p>` : "") +
+      (customer.contact ? `<p class="pos-warning">Este telefone é de ${h(customer.contact.name)} (${h(customer.contact.place)})${customer.contact.due ? `, que já deve ${euros(customer.contact.due)}` : ""}.</p>` : "") +
       (customer.due ? `<p class="pos-warning">Já deve ${euros(customer.due)}. Passa a dever ${euros(customer.due + total)}.</p>` : customer.contact ? "" : '<p class="pos-muted">Não tem outras dívidas.</p>') +
       confirmButton("pay", "Registar a crédito", false) +
       (ui.first || total < 2 || !state.methods.length ? "" : button("pay-part", "", "Receber já uma parte", { css: "pos-big pos-plain" })) +
