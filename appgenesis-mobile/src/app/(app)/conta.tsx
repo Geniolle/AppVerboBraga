@@ -1,5 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 
@@ -14,6 +15,7 @@ export default function Account() {
   const signedIn = useSignedIn();
   const { leave, setPhoto } = useSession();
   const palette = usePalette();
+  const router = useRouter();
   const { data: devices, error, loading, reload } = useLoad(api.getDevices);
   const [confirming, setConfirming] = useState('');
   const [busy, setBusy] = useState('');
@@ -106,6 +108,13 @@ export default function Account() {
           <Text tone="muted" style={styles.center}>{user.email}</Text>
           <Text tone="muted" style={styles.center}>{entity.name}</Text>
         </View>
+
+        <Text accessibilityRole="header" size="heading" bold>Livraria</Text>
+        <Card style={styles.device}>
+          <Text bold>Check-in na livraria</Text>
+          <Text tone="muted">Leia o QR do ponto de venda para registar a sua compra.</Text>
+          <Button label="Fazer check-in" onPress={() => router.push('/checkin')} />
+        </Card>
 
         <Text accessibilityRole="header" size="heading" bold>Notificações</Text>
         <Card style={styles.device}>
