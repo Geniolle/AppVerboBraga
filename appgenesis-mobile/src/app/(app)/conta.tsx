@@ -1,17 +1,18 @@
+import * as ImagePicker from 'expo-image-picker';
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import * as api from '@/api';
-import { initials, lastSeen } from '@/format';
+import { lastSeen } from '@/format';
 import { setPushConsent } from '@/push';
 import { useSession, useSignedIn } from '@/session';
 import { useLoad } from '@/useLoad';
-import { Button, Card, ErrorNote, Icon, Notice, Placeholder, Screen, Text, usePalette } from '@/ui';
+import { Avatar, Button, Card, ErrorNote, Icon, Notice, Placeholder, Screen, Text, usePalette } from '@/ui';
 
 export default function Account() {
   const signedIn = useSignedIn();
-  const { leave } = useSession();
+  const { leave, setPhoto } = useSession();
   const palette = usePalette();
   const { data: devices, error, loading, reload } = useLoad(api.getDevices);
   const [confirming, setConfirming] = useState('');
@@ -20,6 +21,8 @@ export default function Account() {
   const [push, setPush] = useState<api.PushSetting | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushNote, setPushNote] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoNote, setPhotoNote] = useState('');
   useEffect(() => {
     void api.getPushSetting().then(setPush).catch(() => setPush(null));
   }, []);
@@ -38,6 +41,39 @@ export default function Account() {
       setActionError(reason instanceof Error ? reason.message : 'Não foi possível desligar o aparelho.');
     } finally {
       setBusy('');
+    }
+  };
+
+
+  const pickPhoto = async () => {
+    setPhotoNote('');
+    const picked = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (picked.canceled) return;
+    const asset = picked.assets?.[0];
+    if (!asset) return;
+    setPhotoBusy(true);
+    try {
+      const data = await api.uploadPhoto(asset.uri, asset.mimeType ?? 'image/jpeg');
+      setPhoto(data.photo_url);
+    } catch (reason) {
+      setPhotoNote(reason instanceof Error ? reason.message : 'Não foi possível guardar a foto.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const dropPhoto = async () => {
+    setPhotoNote('');
+    try {
+      await api.removePhoto();
+      setPhoto('');
+    } catch (reason) {
+      setPhotoNote(reason instanceof Error ? reason.message : 'Não foi possível remover a foto.');
     }
   };
 
@@ -60,9 +96,12 @@ export default function Account() {
     <Screen title="A minha conta" back>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.person}>
-          <View style={[styles.avatar, { backgroundColor: palette.tint }]}>
-            <Text size="screen" bold tone="primary" maxFontSizeMultiplier={1.2}>{initials(user.name)}</Text>
+          <Avatar name={user.name} photo={user.photo_url} size={84} />
+          <View style={styles.photoRow}>
+            <Button label="Escolher foto" busy={photoBusy} onPress={() => void pickPhoto()} />
+            {user.photo_url ? <Button plain label="Remover foto" onPress={() => void dropPhoto()} /> : null}
           </View>
+          <Notice message={photoNote} />
           <Text size="heading" bold style={styles.center}>{user.name}</Text>
           <Text tone="muted" style={styles.center}>{user.email}</Text>
           <Text tone="muted" style={styles.center}>{entity.name}</Text>
@@ -136,7 +175,7 @@ const styles = StyleSheet.create({
   device: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   label: { flex: 1, minWidth: 0 },
   person: { alignItems: 'center', gap: 2, paddingVertical: 12 },
-  avatar: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  photoRow: { alignItems: 'center', gap: 8, marginVertical: 10 },
   leave: { marginTop: 12 },
   center: { textAlign: 'center' },
 });

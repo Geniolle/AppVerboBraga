@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   AccessibilityInfo,
   Animated,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -20,7 +21,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 
-import type { Menu } from '@/api';
+import { photoUri, type Menu } from '@/api';
 import { initials, shortLabel, type CardData } from '@/format';
 import { ICONS } from '@/icons';
 import { useSignedIn } from '@/session';
@@ -308,7 +309,7 @@ export function Screen({
             accessibilityLabel="A minha conta"
             onPress={() => router.push('/conta')}
             style={[styles.touch, styles.avatar, { backgroundColor: palette.tint }]}>
-            <Text bold tone="primary" maxFontSizeMultiplier={1.2}>{initials(signedIn.profile.user.name)}</Text>
+            <Avatar name={signedIn.profile.user.name} photo={signedIn.profile.user.photo_url} size={44} />
           </Pressable>
         ) : null}
       </View>
@@ -459,3 +460,18 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28, borderTopRightRadius: 28,
   },
 });
+
+/** Foto de perfil do site; sem foto, as iniciais no mesmo círculo. */
+export function Avatar({ name, photo, size }: { name: string; photo?: string; size: number }) {
+  const palette = usePalette();
+  const uri = photoUri(photo);
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', backgroundColor: palette.tint, alignItems: 'center', justifyContent: 'center' }}>
+      {uri ? (
+        <Image source={{ uri }} accessibilityIgnoresInvertColors style={{ width: size, height: size }} />
+      ) : (
+        <Text bold tone="primary" maxFontSizeMultiplier={1.2}>{initials(name)}</Text>
+      )}
+    </View>
+  );
+}

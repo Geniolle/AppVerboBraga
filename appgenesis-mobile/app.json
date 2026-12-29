@@ -29,6 +29,12 @@
       "expo-secure-store",
       "expo-notifications",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "A app acede às fotos para escolher a foto de perfil."
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "A câmara lê o código do check-in na livraria. Não grava imagens.",

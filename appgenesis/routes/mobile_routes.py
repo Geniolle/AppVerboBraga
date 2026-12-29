@@ -8,11 +8,12 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import Annotated, Any, Callable, Iterator, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from appgenesis.db.session import SessionLocal
@@ -24,9 +25,12 @@ from appgenesis.domains.auth.use_cases import (
     execute_entity_login_choice,
     execute_login,
 )
+from appgenesis.models import Member, User
 from appgenesis.modules.bookstore.catalog import CatalogError
 from appgenesis.services import mobile_bookstore, mobile_forms, mobile_home, mobile_push, mobile_sessions, mobile_views
 from appgenesis.services.auth_attempts import reserve_auth_attempt
+from appgenesis.services.entity_scoped_sync import mirror_member_to_entity
+from appgenesis.services.profile_photo import delete_profile_photo_file, save_profile_photo_upload
 from appgenesis.services.process_settings.normalizers import (
     _MENU_REQUEST_ENTITY_ID_V1,
     set_menu_request_entity_id_v1,
@@ -136,11 +140,25 @@ def _tokens(tokens: mobile_sessions.MobileTokens) -> dict[str, Any]:
     }
 
 
-def _profile(actor: mobile_sessions.MobileActor) -> dict[str, Any]:
+def _member_for(session: Session, actor: mobile_sessions.MobileActor) -> Member | None:
+    return session.scalar(select(Member).join(User, User.member_id == Member.id).where(User.id == actor.user_id))
+
+
+def _profile(actor: mobile_sessions.MobileActor, photo_url: str = "") -> dict[str, Any]:
     return {
-        "user": {"id": actor.entity_user_id, "name": actor.full_name, "email": actor.login_email},
+        "user": {
+            "id": actor.entity_user_id,
+            "name": actor.full_name,
+            "email": actor.login_email,
+            "photo_url": photo_url,
+        },
         "entity": {"id": actor.entity_id, "name": actor.entity_name, "logo_url": actor.entity_logo_url},
     }
+
+
+def _photo_url(session: Session, actor: mobile_sessions.MobileActor) -> str:
+    member = _member_for(session, actor)
+    return str(member.photo_url or "") if member else ""
 
 
 def _login_response(session: Session, result: Any, device: DeviceInput) -> dict[str, Any]:
@@ -152,7 +170,7 @@ def _login_response(session: Session, result: Any, device: DeviceInput) -> dict[
     tokens, actor = mobile_sessions.open_mobile_session(session, result, device.model_dump())
     if actor is None:
         raise _error(403, "LOGIN_RECUSADO", "Não tem permissão para entrar nesta entidade.")
-    return {"status": "ok", **_tokens(tokens), **_profile(actor)}
+    return {"status": "ok", **_tokens(tokens), **_profile(actor, _photo_url(session, actor))}
 
 
 @router.post("/auth/login")
@@ -204,8 +222,38 @@ def mobile_logout(data: RefreshInput) -> dict[str, Any]:
 # ###################################################################################
 @router.get("/me")
 def mobile_me(request: Request) -> dict[str, Any]:
-    with _authenticated(request) as (_session, actor):
-        return _profile(actor)
+    with _authenticated(request) as (session, actor):
+        return _profile(actor, _photo_url(session, actor))
+
+
+def _store_photo(session: Session, actor: mobile_sessions.MobileActor, photo_url: str) -> None:
+    """Mesma gravação do site: foto na pessoa e espelho na pessoa desta entidade."""
+    member = _member_for(session, actor)
+    if member is None:
+        raise _error(404, "SEM_PESSOA", "Esta conta não tem pessoa associada.")
+    delete_profile_photo_file(member.photo_url)
+    member.photo_url = photo_url or None
+    mirror_member_to_entity(session, member, actor.entity_id, actor.login_email, actor.login_email)
+    session.commit()
+
+
+@router.post("/me/photo")
+def mobile_set_photo(request: Request, foto: UploadFile = File(...)) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        url, photo_error = save_profile_photo_upload(foto)
+        if photo_error:
+            raise _error(400, "FOTO_INVALIDA", photo_error)
+        if not url:
+            raise _error(400, "FOTO_EM_FALTA", "Escolha uma foto.")
+        _store_photo(session, actor, url)
+        return {"status": "ok", "photo_url": url}
+
+
+@router.delete("/me/photo")
+def mobile_remove_photo(request: Request) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        _store_photo(session, actor, "")
+        return {"status": "ok", "photo_url": ""}
 
 
 @router.get("/devices")
