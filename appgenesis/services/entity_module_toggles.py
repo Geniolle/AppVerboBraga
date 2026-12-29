@@ -20,7 +20,7 @@ def _modulos_configuraveis_v1(session: Session) -> list[AppModule]:
         session.scalars(
             select(AppModule)
             .where(AppModule.is_core.is_(False), AppModule.is_active.is_(True))
-            .order_by(AppModule.display_order, AppModule.module_key)
+            .order_by(AppModule.module_name, AppModule.module_key)
         )
     )
 

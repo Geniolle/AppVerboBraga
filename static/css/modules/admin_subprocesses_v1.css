@@ -1213,7 +1213,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 }
 
 #edit-entity-card .entity-module-toggle-v1 input[type="checkbox"]:checked + .entity-module-toggle-switch-v1 {
-  background: #64748b;
+  background: #16a34a;
 }
 
 #edit-entity-card .entity-module-toggle-v1 input[type="checkbox"]:checked + .entity-module-toggle-switch-v1::after {
