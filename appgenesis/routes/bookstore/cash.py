@@ -209,12 +209,25 @@ def _methods_context(
     }
 
 
+def _points_values(rules: settings.PointsRules) -> dict[str, str]:
+    return {
+        "pontos": YES if rules.enabled else "nao", "por_euro": str(rules.per_euro),
+        "por_voucher": str(rules.voucher_points), "valor": f"{rules.voucher_value:.2f}".replace(".", ","),
+        "minimo": f"{rules.voucher_minimum:.2f}".replace(".", ","), "dias": str(rules.voucher_days),
+    }
+
+
 def _settings_context(session: Session, access: MenuAccess, typed: dict[str, str] | None) -> dict[str, Any]:
+    # Dois formularios: so volta o que se escreveu naquele que foi recusado.
+    typed_points = typed if typed and "por_euro" in typed else None
+    typed = None if typed_points else typed
     limit = f"{settings.discount_limit(session, access.entity_id).normalize():f}".replace(".", ",")
     header, footer = settings.receipt_texts(session, access.entity_id)
     return {
         "values": typed or {"limite": limit, "cabecalho": header, "rodape": footer}, "found": True,
         "receipt_limit": settings.MAX_RECEIPT_TEXT,
+        "points": typed_points or _points_values(settings.points_rules(session, access.entity_id)),
+        "points_error": typed_points is not None,
     }
 
 
@@ -357,6 +370,32 @@ def cash_settings_save(
             typed = {"limite": limite, "cabecalho": cabecalho, "rodape": rodape}
             return _page(request, session, access, SETTINGS_TAB, typed=typed, error=str(error))
         return _back(SETTINGS_TAB, success="Definições guardadas.")
+
+
+@router.post(f"{ROUTE}/pontos", response_class=HTMLResponse, name=f"{MENU_KEY}_pontos")
+def cash_points_save(
+    request: Request, pontos: str = Form(""), por_euro: str = Form(""), por_voucher: str = Form(""),
+    valor: str = Form(""), minimo: str = Form(""), dias: str = Form(""),
+) -> Response:
+    """Check-in, pontos e vouchers. docs/specs/livraria-pontos-v1.md"""
+    with SessionLocal() as session:
+        access = open_menu(request, session, MENU_KEY)
+        if isinstance(access, Response):
+            return access
+        if ACTION_EDITAR not in access.actions:
+            return refuse(request, "Não tem permissão para esta ação.")
+        try:
+            settings.save_points(
+                session, access.entity_id, pontos == YES, por_euro, por_voucher, valor, minimo, dias)
+            session.commit()
+        except CatalogError as error:
+            session.rollback()
+            typed = {
+                "pontos": pontos, "por_euro": por_euro, "por_voucher": por_voucher, "valor": valor, "minimo": minimo,
+                "dias": dias,
+            }
+            return _page(request, session, access, SETTINGS_TAB, typed=typed, error=str(error))
+        return _back(SETTINGS_TAB, success="Pontos e vouchers guardados.")
 
 
 __all__ = ["MENU_KEY", "ROUTE", "router"]

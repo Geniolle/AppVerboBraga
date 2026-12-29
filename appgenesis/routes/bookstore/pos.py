@@ -11,23 +11,26 @@ from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
+import segno
 from fastapi import APIRouter, Query, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from appgenesis.config.settings import settings as app_settings
 from appgenesis.db.session import SessionLocal
 from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import BookstoreCashSession, Entity
 from appgenesis.models.bookstore import BOOK_LIST_KINDS
 from appgenesis.modules.bookstore import cash as cash_service
-from appgenesis.modules.bookstore import catalog, credit, sales, settings
+from appgenesis.modules.bookstore import catalog, credit, points, sales, settings
 from appgenesis.modules.bookstore.catalog import CatalogError
-from appgenesis.modules.bookstore.customers import CustomerInput
+from appgenesis.modules.bookstore.customers import CustomerInput, member_names
 from appgenesis.modules.bookstore.payment_methods import ensure_methods, list_methods
 from appgenesis.modules.bookstore.sales import PaymentInput, SaleDetail, SaleLineInput
 from appgenesis.modules.bookstore.stock import Actor
 from appgenesis.modules.menus import MODULE_MENUS
+from appgenesis.routes.bookstore.checkin import checkin_url
 from appgenesis.routes.bookstore.access import NO_ACCESS, MenuAccess, open_menu
 from appgenesis.services.access_actions import ACTION_CRIAR, ACTION_EDITAR, ACTION_ELIMINAR
 from appgenesis.services.request_cache import cached_request
@@ -77,6 +80,8 @@ class SaleBody(BaseModel):
     lines: Annotated[list[SaleLineBody], Field(min_length=1, max_length=MAX_LINES)]
     payments: Annotated[list[PaymentBody], Field(min_length=1, max_length=sales.MAX_PAYMENTS)]
     customer: CustomerBody | None = None
+    checkin: Number | None = None
+    voucher: Number | None = None
 
 
 class CustomerSearchBody(BaseModel):
@@ -174,6 +179,8 @@ def _sale_state(detail: SaleDetail) -> dict[str, Any]:
         "customer": detail.customer_name,
         "due": _cents(detail.due),
         "discount": _cents(sale.discount_total),
+        "voucher": _cents(detail.voucher),
+        "points": sale.points,
         "books": sum(line.quantity for line in detail.lines),
         "lines": [
             {
@@ -233,6 +240,8 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
             {"id": row.id, "name": row.name, "cash": row.gives_change}
             for row in methods if not row.is_credit
         ],
+        # Com pontos, a barra de cima mostra o check-in.
+        "points": settings.points_rules(session, entity_id).enabled,
         # A forma de pagamento a credito, se estiver ativa.
         "credit": next(({"id": row.id, "name": row.name} for row in methods if row.is_credit), None),
         "receipt": {"entity": session.get(Entity, entity_id).name, "header": header, "footer": footer},
@@ -270,6 +279,7 @@ def pos_page(request: Request) -> Response:
                     # As vendas em espera sao do equipamento: quem fecha a caixa ve as de toda a gente.
                     "held_key": str(access.entity_id),
                     "seller": access.user["full_name"],
+                    "logo": session.get(Entity, access.entity_id).logo_url or "",
                     "denominations": cash_service.DENOMINATIONS,
                     "state": _state(session, access),
                 },
@@ -287,9 +297,12 @@ def _reply(status_code: int = 200, **content: Any) -> Response:
 
 def _run(
     request: Request, operation: Callable[[Session, MenuAccess, Actor], dict[str, Any]] | None,
-    needed: frozenset[str] = frozenset({ACTION_CRIAR}),
+    needed: frozenset[str] = frozenset({ACTION_CRIAR}), with_state: bool = True,
 ) -> Response:
-    """Valida o acesso, grava e devolve o estado. Sem operacao, so devolve o estado. Basta uma das acoes de needed."""
+    """Valida o acesso, grava e devolve o estado. Sem operacao, so devolve o estado. Basta uma das acoes de needed.
+
+    with_state=False: para um pedido que se repete de segundos a segundos e nao muda os livros nem a caixa.
+    """
     with SessionLocal() as session:
         access = open_menu(request, session, MENU_KEY)
         if isinstance(access, Response):
@@ -308,8 +321,8 @@ def _run(
                 session.commit()
             except CatalogError as error:
                 session.rollback()
-                return _reply(409, error=str(error), state=_state(session, access))
-        return _reply(state=_state(session, access), **result)
+                return _reply(409, error=str(error), **({"state": _state(session, access)} if with_state else {}))
+        return _reply(**({"state": _state(session, access)} if with_state else {}), **result)
 
 
 @router.get(f"{ROUTE}/estado", name=f"{MENU_KEY}_estado")
@@ -330,10 +343,48 @@ def pos_sale(request: Request, body: SaleBody) -> Response:
             [_payment(row) for row in body.payments],
             actor, any_discount=ACTION_EDITAR in access.actions,
             customer=body.customer and CustomerInput(body.customer.member, body.customer.name, body.customer.phone),
+            checkin_id=body.checkin, voucher_id=body.voucher,
         )
         return {"sale": _sale_state(sales.sale_detail(session, sale))}
 
     return _run(request, sell)
+
+
+@router.post(f"{ROUTE}/checkin", name=f"{MENU_KEY}_checkin")
+def pos_checkin(request: Request) -> Response:
+    """Um codigo novo, para a pessoa ler. docs/specs/livraria-pontos-v1.md"""
+    def create(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
+        row, token = points.create_checkin(session, access.entity_id, actor)
+        base = app_settings.APP_PUBLIC_URL or str(request.base_url).rstrip("/")
+        code = segno.make_qr(f"{base}{checkin_url(token)}", error="m")
+        return {"checkin": {
+            "id": row.id, "seconds": int(points.QR_LIFE.total_seconds()),
+            "image": code.svg_data_uri(scale=8, border=3, light="#fff"),
+        }}
+
+    return _run(request, create, with_state=False)
+
+
+@router.get(f"{ROUTE}/checkin", name=f"{MENU_KEY}_checkin_estado")
+def pos_checkin_status(request: Request, numero: int = Query(ge=1, le=999_999_999)) -> Response:
+    """Se a pessoa ja confirmou, o que o ponto de venda mostra dela."""
+    def read(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
+        entity_id = access.entity_id
+        stage, row = points.checkin_status(session, entity_id, numero, actor.user_id)
+        if row is None or row.member_id is None:
+            return {"stage": stage}
+        mine = points.wallet(session, entity_id, row.member_id)
+        return {"stage": stage, "guest": {
+            "id": row.id, "name": member_names(session, entity_id, [row.member_id])[row.member_id],
+            "points": mine.points, "due": _cents(credit.member_due(session, entity_id, row.member_id)),
+            "vouchers": [
+                {"id": voucher.id, "amount": _cents(voucher.amount), "minimum": _cents(voucher.minimum),
+                 "until": voucher.expires_at.strftime("%d/%m/%Y")}
+                for voucher in mine.vouchers
+            ],
+        }}
+
+    return _run(request, read, with_state=False)
 
 
 @router.get(f"{ROUTE}/vendas", name=f"{MENU_KEY}_vendas")

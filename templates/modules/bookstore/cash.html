@@ -330,7 +330,7 @@
   <section id="livraria-definicoes" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1">
     <h2>Definições</h2>
     <form method="post" class="admin-subprocess-form-v1" action="{{ route }}/definicoes">
-      {% if error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+      {% if error and not points_error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
       <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
         <div class="field admin-subprocess-field-v1">
           <label for="definicoes-limite">Desconto máximo de quem vende (%) *</label>
@@ -348,6 +348,35 @@
         {% endfor %}
       </fieldset>
       <p class="bookstore-hint">O cabeçalho sai por baixo do nome da entidade. A frase «Documento interno. Não serve de fatura.» sai sempre.</p>
+      {% if can_edit %}
+      <div class="form-action-row admin-subprocess-actions-v1">
+        <button type="submit" class="action-btn">Guardar</button>
+        <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+      </div>
+      {% endif %}
+    </form>
+  </section>
+{% endmacro %}
+
+{% macro points_card() %}
+  <section id="livraria-pontos" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1">
+    <h2>Pontos e vouchers</h2>
+    <form method="post" class="admin-subprocess-form-v1" action="{{ route }}/pontos">
+      {% if error and points_error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+      <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
+        {{ choice("pontos", "Check-in e pontos", "pontos", [("nao", "Desligado"), ("sim", "Ligado")], points.pontos) }}
+        {% for name, label, mode in [
+          ("por_euro", "Pontos por euro", "numeric"), ("por_voucher", "Pontos por voucher", "numeric"),
+          ("valor", "Valor do voucher (€)", "decimal"), ("minimo", "Compra mínima para o usar (€)", "decimal"),
+          ("dias", "Validade do voucher (dias)", "numeric"),
+        ] %}
+        <div class="field admin-subprocess-field-v1">
+          <label for="pontos-{{ name }}">{{ label }} *</label>
+          <input id="pontos-{{ name }}" name="{{ name }}" type="text" inputmode="{{ mode }}" maxlength="8" autocomplete="off" required value="{{ points[name] }}">
+        </div>
+        {% endfor %}
+      </fieldset>
+      <p class="bookstore-hint">A pessoa ganha pontos quando faz check-in no ponto de venda com a app Gênesis. Ao chegar aos pontos de um voucher, ele aparece na app dela. Uma mudança vale para as vendas e os vouchers seguintes.</p>
       {% if can_edit %}
       <div class="form-action-row admin-subprocess-actions-v1">
         <button type="submit" class="action-btn">Guardar</button>
@@ -386,6 +415,7 @@
     {{ handovers_card(confirmed_rows, true) }}
   {% elif tab == "definicoes" %}
     {{ settings_card() }}
+    {{ points_card() }}
   {% else %}
     {{ methods_card(active_rows, true) }}
     {{ methods_card(inactive_rows, false) }}

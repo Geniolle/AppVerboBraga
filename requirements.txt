@@ -19,3 +19,4 @@ defusedxml>=0.7,<1.0
 onnxruntime==1.30.0
 tokenizers==0.23.2
 numpy==2.5.3
+segno>=1.6,<2.0

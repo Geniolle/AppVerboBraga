@@ -202,7 +202,9 @@
   font-weight: 600;
 }
 
-.pos-seller { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Quem esta a vender: so o logotipo da entidade. O nome fica no titulo. */
+.pos-logo { display: grid; flex: none; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: 50%; background: #fff; color: var(--navy); }
+.pos-logo img { width: 100%; height: 100%; object-fit: contain; }
 .pos-dot { width: 10px; height: 10px; border-radius: 9px; background: #62d394; }
 
 /* (3) ESTANTE */
@@ -728,6 +730,18 @@
   text-align: center;
 }
 
+/* Check-in do cliente. Com livros, desliza com eles: nunca empurra o botao Cobrar. */
+.pos-guest { flex: none; display: grid; gap: 8px; margin: 0 16px 10px; padding: 10px 6px 10px 14px; border-radius: 14px; background: #edf3fb; }
+.pos-guest > div { display: flex; align-items: center; gap: 10px; }
+.pos-guest > div > span { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.pos-guest small { display: block; color: var(--mut); font-size: 15px; font-weight: 500; }
+.pos-lines .pos-guest { margin: 0 0 10px; }
+.pos .pos-voucher { display: flex; align-items: center; gap: 10px; margin-right: 8px; padding: 6px 12px; border: 1.5px solid #b9c8dc; background: #fff; font-weight: 600; text-align: left; }
+.pos .pos-voucher span { flex: 1; min-width: 0; }
+.pos .pos-voucher[aria-pressed="true"] { border-color: var(--ok); background: var(--okbg); }
+.pos-qr { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.pos-qr img { width: min(340px, 100%, 52vh); height: auto; }
+
 /* (7) FIM */
 .pos-done {
   position: fixed;
@@ -851,7 +865,7 @@
 /* (10) ECRAS MAIS PEQUENOS */
 @media (max-width: 1180px) {
   .pos { --cart: 340px; }
-  .pos-top h1, .pos-seller { display: none !important; }
+  .pos-top h1 { display: none !important; }
   .pos-cart-head { gap: 6px; }
   .pos .pos-hold { padding: 0 2px; }
   .pos-money { gap: 14px 16px; padding: 18px; }

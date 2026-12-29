@@ -12,6 +12,7 @@ from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import User
 from appgenesis.services.access_filter import resolve_menu_actions_v1
 from appgenesis.services.home_cards import build_home_blocks_v1
+from appgenesis.services.mobile_bookstore import points_view
 from appgenesis.services.mobile_forms import _denied, _refused
 from appgenesis.services.mobile_sessions import MobileActor
 from appgenesis.services.mobile_views import _app_menu_settings, _is_record_menu, _key, _load
@@ -232,6 +233,15 @@ class _Shape:
         )
 
 
+def _bookstore_cards(session: Any, actor: MobileActor) -> list[dict[str, Any]]:
+    """Pontos e vouchers da livraria. scan: a app mostra o leitor do check-in."""
+    view = points_view(session, actor.entity_id, actor.entity_user_id)
+    if view is None:
+        return []
+    rows = [_Shape.row(view["balance"], view["missing"]), *(_Shape.row(*voucher) for voucher in view["vouchers"])]
+    return [_Shape.card("livraria-pontos", "Pontos da livraria", [_Shape.group(rows)], icon="book-open", scan=True)]
+
+
 def list_home_cards(session: Any, actor: MobileActor) -> list[dict[str, Any]]:
     processes = _load(session, actor, include_records=True)
     blocks = build_home_blocks_v1(
@@ -244,6 +254,7 @@ def list_home_cards(session: Any, actor: MobileActor) -> list[dict[str, Any]]:
     return [
         *shape.leader(blocks["leader_home"]),
         *(shape.process(block, index) for index, block in enumerate(blocks["home_pending_blocks"])),
+        *_bookstore_cards(session, actor),
     ]
 
 

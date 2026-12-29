@@ -1,4 +1,4 @@
-"""Relatorios da Livraria: vendas, livros, stock e dividas. docs/specs/livraria-pos-v1.md
+"""Relatorios da Livraria: vendas, livros, clientes, stock e dividas. docs/specs/livraria-pos-v1.md
 
 So leitura. Uma anulacao conta no dia em que foi feita, com o sinal contrario: um mes ja entregue nunca muda.
 O dia e o da caixa, que acaba as 05:00 de Lisboa. O mesmo relatorio serve o ecra e o Excel.
@@ -23,7 +23,8 @@ from appgenesis.models import (
 from appgenesis.modules.bookstore.cash import DAY_STARTS_AT, cash_day, is_later_payment
 from appgenesis.modules.bookstore.catalog import CatalogError, list_items, list_products, sort_key
 from appgenesis.modules.bookstore.credit import list_debts
-from appgenesis.modules.bookstore.customers import customer_key
+from appgenesis.modules.bookstore.customers import customer_key, customer_names
+from appgenesis.modules.bookstore.points import wallets
 
 ZERO, CENT = Decimal("0"), Decimal("0.01")
 # O tipo de cada valor: o ecra e o Excel formatam-no cada um a sua maneira.
@@ -309,7 +310,53 @@ def debts_report(session: Session, entity_id: int) -> Report:
     )
 
 
+# ###################################################################################
+# (6) QUEM COMPROU
+# ###################################################################################
+def customers_report(session: Session, entity_id: int, period: Period) -> Report:
+    """Uma linha por pessoa: check-in ou venda a credito. Pontos e vouchers sao os de agora."""
+    sale = BookstoreSale
+    sales = {
+        row.id: row for moment in (sale.sold_at, sale.voided_at)
+        for row in session.scalars(select(sale).where(sale.entity_id == entity_id, *_within(moment, period)))
+    }
+    names = customer_names(session, sales.values())
+    people: dict[tuple[str, str], list[Any]] = {}
+    unknown = 0
+    for sign, day, sale_id, total in _events(session, entity_id, period, sale.id, sale.total):
+        if sale_id not in names:
+            unknown += sign
+            continue
+        row = people.setdefault(customer_key(sales[sale_id]), [names[sale_id], 0, ZERO, None])
+        row[1] += sign
+        row[2] += sign * total
+        if sign > 0:
+            row[3] = max(row[3] or day, day)
+    found = wallets(session, entity_id, [int(key) for kind, key in people if kind == "member"])
+    rows = []
+    for (kind, key), (name, count, total, last) in people.items():
+        mine = found[int(key)] if kind == "member" else None
+        rows.append((name, count, last, mine.points if mine else None, len(mine.vouchers) if mine else None, total))
+    rows.sort(key=lambda row: (-row[5], sort_key(row[0])))
+    return Report(
+        columns=[
+            Column("name", "Cliente"), Column("sales", "Compras", NUMBER), Column("last", "Última compra", DAY),
+            Column("points", "Pontos", NUMBER), Column("vouchers", "Vouchers por usar", NUMBER),
+            Column("total", "Total comprado", MONEY),
+        ],
+        rows=rows,
+        summary=[
+            ("Total comprado", MONEY, sum((row[5] for row in rows), ZERO)), ("Clientes", NUMBER, len(rows)),
+            ("Compras com cliente", NUMBER, sum(row[1] for row in rows)), ("Compras sem cliente", NUMBER, unknown),
+        ],
+        notes=[
+            "O cliente fica na venda quando faz check-in ou quando compra a crédito.",
+            "Os pontos e os vouchers são os de agora. Uma venda anulada desconta no dia em que se anulou.",
+        ],
+    )
+
+
 __all__ = [
     "ALL_STOCK", "BY_BOOK", "DAY", "GROUPS", "MONEY", "NUMBER", "PERCENT", "STOCK_FILTERS", "TEXT", "Column", "Period",
-    "Report", "books_report", "debts_report", "parse_period", "sales_report", "stock_report", "today",
+    "Report", "books_report", "customers_report", "debts_report", "parse_period", "sales_report", "stock_report", "today",
 ]

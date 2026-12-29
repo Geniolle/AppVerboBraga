@@ -6,7 +6,9 @@ Uma linha por entidade. Sem linha valem os valores por omissao das colunas. Nenh
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -42,19 +44,85 @@ def _receipt_text(value: str, label: str) -> str | None:
     return clean or None
 
 
-def save_settings(session: Session, entity_id: int, limit: str, header: str, footer: str) -> None:
-    clean = str(limit or "").replace("%", "").strip().replace(",", ".")
-    if not re.fullmatch(r"[0-9]{1,3}(\.[0-9]{1,2})?", clean) or Decimal(clean) > 100:
-        raise CatalogError("O limite tem de ser uma percentagem de 0 a 100.")
-    texts = _receipt_text(header, "Cabeçalho"), _receipt_text(footer, "Rodapé")
+def _row_to_change(session: Session, entity_id: int) -> BookstoreSettings:
     lock_entity(session, entity_id)
     row = session.get(BookstoreSettings, entity_id)
     if row is None:
         row = BookstoreSettings(entity_id=entity_id)
         session.add(row)
+    return row
+
+
+def save_settings(session: Session, entity_id: int, limit: str, header: str, footer: str) -> None:
+    clean = str(limit or "").replace("%", "").strip().replace(",", ".")
+    if not re.fullmatch(r"[0-9]{1,3}(\.[0-9]{1,2})?", clean) or Decimal(clean) > 100:
+        raise CatalogError("O limite tem de ser uma percentagem de 0 a 100.")
+    texts = _receipt_text(header, "Cabeçalho"), _receipt_text(footer, "Rodapé")
+    row = _row_to_change(session, entity_id)
     row.discount_limit_percent = Decimal(clean)
     row.receipt_header, row.receipt_footer = texts
     session.flush()
 
 
-__all__ = ["MAX_RECEIPT_TEXT", "allows_sale_without_stock", "discount_limit", "receipt_texts", "save_settings"]
+# ###################################################################################
+# (1) PONTOS E VOUCHERS: docs/specs/livraria-pontos-v1.md
+# ###################################################################################
+@dataclass(frozen=True)
+class PointsRules:
+    enabled: bool
+    per_euro: int
+    voucher_points: int
+    voucher_value: Decimal
+    voucher_minimum: Decimal
+    voucher_days: int
+
+
+def points_rules(session: Session, entity_id: int) -> PointsRules:
+    row = session.get(BookstoreSettings, entity_id)
+
+    def value(name: str) -> Any:
+        return getattr(row, name) if row else BookstoreSettings.__table__.c[name].default.arg
+
+    return PointsRules(
+        value("points_enabled"), value("points_per_euro"), value("voucher_points"), value("voucher_value"),
+        value("voucher_minimum"), value("voucher_days"),
+    )
+
+
+def _whole(value: str, label: str, highest: int) -> int:
+    clean = str(value or "").strip()
+    if not re.fullmatch(r"[0-9]{1,6}", clean) or not 1 <= int(clean) <= highest:
+        raise CatalogError(f"{label}: indique um número inteiro de 1 a {highest}.")
+    return int(clean)
+
+
+def _money(value: str, label: str) -> Decimal:
+    clean = str(value or "").replace("€", "").strip().replace(",", ".")
+    if not re.fullmatch(r"[0-9]{1,4}(\.[0-9]{1,2})?", clean) or Decimal(clean) <= 0:
+        raise CatalogError(f"{label}: indique um valor em euros.")
+    return Decimal(clean)
+
+
+def save_points(
+    session: Session, entity_id: int, enabled: bool, per_euro: str, voucher_points: str, voucher_value: str,
+    voucher_minimum: str, voucher_days: str,
+) -> None:
+    """So vale para as vendas e os vouchers seguintes."""
+    rules = PointsRules(
+        enabled, _whole(per_euro, "Pontos por euro", 1000), _whole(voucher_points, "Pontos por voucher", 100000),
+        _money(voucher_value, "Valor do voucher"), _money(voucher_minimum, "Compra mínima"),
+        _whole(voucher_days, "Validade do voucher", 3650),
+    )
+    if rules.voucher_minimum <= rules.voucher_value:
+        raise CatalogError("A compra mínima tem de ser maior do que o valor do voucher.")
+    row = _row_to_change(session, entity_id)
+    row.points_enabled, row.points_per_euro, row.voucher_points = rules.enabled, rules.per_euro, rules.voucher_points
+    row.voucher_value, row.voucher_minimum = rules.voucher_value, rules.voucher_minimum
+    row.voucher_days = rules.voucher_days
+    session.flush()
+
+
+__all__ = [
+    "MAX_RECEIPT_TEXT", "PointsRules", "allows_sale_without_stock", "discount_limit", "points_rules", "receipt_texts",
+    "save_points", "save_settings",
+]
