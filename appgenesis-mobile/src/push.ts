@@ -42,3 +42,14 @@ export async function setPushConsent(enable: boolean): Promise<PushResult> {
   await api.registerPushToken(token.data);
   return 'ligado';
 }
+
+// Toque numa notificação de pendência: abre o registo (menu e registo vêm em `data`, como no servidor).
+export function listenPushTaps(open: (menu: string, record: string) => void): () => void {
+  const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+    const data = response.notification.request.content.data as { menu?: unknown; record?: unknown };
+    if (typeof data.menu === 'string' && typeof data.record === 'string' && data.menu && data.record) {
+      open(data.menu, data.record);
+    }
+  });
+  return () => subscription.remove();
+}

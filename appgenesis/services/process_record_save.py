@@ -325,6 +325,22 @@ def save_process_record_v1(
     *,
     session: Session,
     submitted: Any,
+    **kwargs: Any,
+) -> SaveResult:
+    """Grava e, se correu bem, avisa por push quem ganhou pendência (Para resolver / Aguardando confirmação)."""
+    result = _save_process_record_core(session=session, submitted=submitted, **kwargs)
+    if result.ok:
+        # Import local: o módulo de push importa o Início, que importa este serviço.
+        from appgenesis.services.mobile_push_pendencias import notify_pendencias_seguro
+
+        notify_pendencias_seguro(session, kwargs["entity_id"])
+    return result
+
+
+def _save_process_record_core(
+    *,
+    session: Session,
+    submitted: Any,
     process_setting: dict[str, Any],
     menu_key: str,
     section_key: str,
