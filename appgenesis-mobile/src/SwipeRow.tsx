@@ -65,6 +65,6 @@ export function SwipeRow({ enabled, onDelete, children, label }: {
 
 const styles = StyleSheet.create({
   wrap: { overflow: 'hidden' },
-  behind: { ...StyleSheet.absoluteFillObject, alignItems: 'flex-end', justifyContent: 'center' },
+  behind: { ...StyleSheet.absoluteFill, alignItems: 'flex-end', justifyContent: 'center' },
   trash: { width: REVEAL, height: '100%', alignItems: 'center', justifyContent: 'center' },
 });
