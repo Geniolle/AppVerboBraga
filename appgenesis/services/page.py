@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from appgenesis.admin_subprocesses.registry import list_admin_subprocess_configs
 from appgenesis.admin_subprocesses.rotulos import load_rotulos_v1, rotulos_editor_v1
 from appgenesis.services.phone_country import list_phone_country_options
-from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, mark_contactos_readonly_fields
+from appgenesis.services.contactos_view import CONTACTOS_VIEW_MENU_KEY, hide_department_block_without_edit_v1, mark_contactos_readonly_fields
 from appgenesis.services.equipa_view import EQUIPA_MENU_KEY, mark_equipa_readonly_fields
 from appgenesis.services.own_records_view import list_own_records, mark_answer_fields, own_records_config
 from appgenesis.services.scale_absences import mark_absences
@@ -1061,6 +1061,7 @@ def _apply_actor_access_filter_v1(
     for _row in sidebar_menu_settings:
         if isinstance(_row, dict):
             mark_contactos_readonly_fields(_row, _meu_perfil_fields, _contactos_levels)
+            hide_department_block_without_edit_v1(_row, _contactos_levels)
             mark_equipa_readonly_fields(_row, _equipa_levels)
             mark_answer_fields(_row)
     if allowed_menu_keys is not None:

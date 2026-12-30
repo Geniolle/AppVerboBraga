@@ -499,6 +499,46 @@ def mark_contactos_readonly_fields(
         ]
 
 
+DEPARTMENT_GROUP_KEY = "custom_dados_departamentais"  # Grupo "Dados departamentais" de Meus dados (espelhado em Contactos)
+
+
+def hide_department_block_without_edit_v1(menu_setting: dict[str, Any], levels: Any) -> None:
+    """Contactos: o bloco Dados departamentais so aparece a quem pode alterar algum dos seus campos.
+
+    Quem so ve (ex.: Colaborador) nao recebe o bloco: retira a regra departamento_cargo, o grupo e os campos.
+    levels None = sem restricao (Owner/administracao): nada muda.
+    """
+    if levels is None or not is_contactos_view(menu_setting.get("key")):
+        return
+    rules = menu_setting.get("process_quantity_fields") or []
+    rule = next(
+        (q for q in rules if isinstance(q, dict) and str(q.get("key") or "").strip().lower() == DEPARTMENT_RULE_KEY),
+        None,
+    )
+    if rule is None:
+        return
+    rule_keys = {str(k or "").strip().lower() for k in (rule.get("repeated_field_keys") or [])}
+    if any(levels.get(key, False) for key in rule_keys):
+        return
+    menu_setting["process_quantity_fields"] = [q for q in rules if q is not rule]
+    for list_key in ("process_visible_field_rows", "process_field_options", "process_additional_fields"):
+        items = menu_setting.get(list_key)
+        if not isinstance(items, list):
+            continue
+        menu_setting[list_key] = [
+            item
+            for item in items
+            if not (
+                isinstance(item, dict)
+                and (
+                    str(item.get("field_key") or item.get("key") or "").strip().lower() in rule_keys
+                    or str(item.get("field_group") or "").strip().lower() == DEPARTMENT_GROUP_KEY
+                    or str(item.get("key") or "").strip().lower() == DEPARTMENT_GROUP_KEY
+                )
+            )
+        ]
+
+
 __all__ = [
     "COLUMN_FIELDS",
     "CONTACTOS_VIEW_MENU_KEY",
@@ -509,5 +549,6 @@ __all__ = [
     "is_contactos_view",
     "list_contactos",
     "mark_contactos_readonly_fields",
+    "hide_department_block_without_edit_v1",
     "update_contacto",
 ]
