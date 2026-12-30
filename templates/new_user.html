@@ -2534,6 +2534,10 @@
                     {% endfor %}
                   </select>
                 </label>
+                <label class="training-option-row">
+                  <input type="checkbox" name="delete_active" value="1" {% if (settings_edit_data.menu_config or {}).get("expiry_delete_active") %}checked{% endif %}>
+                  <span>Na app, permitir eliminar registos ativos até a data passar</span>
+                </label>
                 <div class="form-action-row">
                   <button type="submit" class="action-btn">Guardar</button>
                   <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>

@@ -226,6 +226,7 @@ def edit_sidebar_menu_expiry_field_handler(
     request: Request,
     menu_key: str = Form(...),
     expiry_field_key: str = Form(""),
+    delete_active: str = Form(""),
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
@@ -238,7 +239,9 @@ def edit_sidebar_menu_expiry_field_handler(
             return RedirectResponse(url="/login?error=Efetue login para continuar.", status_code=HTTP_302_FOUND)
 
         if can_act_on_menu_v1(session, user_id=current_user["id"], entity_id=get_session_entity_id(request), menu_key=MENU_SESSOES_KEY_V1, action="editar"):
-            ok, error_message = update_sidebar_menu_expiry_field_v1(session, clean_menu_key, expiry_field_key)
+            ok, error_message = update_sidebar_menu_expiry_field_v1(
+                session, clean_menu_key, expiry_field_key, delete_active=delete_active == "1"
+            )
         else:
             ok, error_message = False, "Sem permissão para configurar os registos vencidos."
 

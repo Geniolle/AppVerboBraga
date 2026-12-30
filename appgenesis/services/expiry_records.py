@@ -17,6 +17,8 @@ from sqlalchemy import func, select
 from appgenesis.models import SidebarMenuSetting
 
 EXPIRY_FIELD_KEY = "expiry_date_field"
+# Opcional: enquanto nao vence, o registo elimina-se mesmo ativo (sem ela, so inativos).
+DELETE_ACTIVE_KEY = "expiry_delete_active"
 
 
 # ###################################################################################
@@ -32,6 +34,18 @@ def is_expired_v1(values: dict[str, Any], field_key: str) -> bool:
         return False
     try:
         return date.fromisoformat(str((values or {}).get(field_key) or "").strip()[:10]) < _today_v1()
+    except ValueError:
+        return False
+
+
+def deletable_while_active_v1(menu_config: Any, values: dict[str, Any]) -> bool:
+    """Menu com a opção ligada e registo com data igual ou posterior a hoje."""
+    config = menu_config if isinstance(menu_config, dict) else {}
+    field_key = str(config.get(EXPIRY_FIELD_KEY) or "").strip().lower()
+    if not field_key or config.get(DELETE_ACTIVE_KEY) is not True:
+        return False
+    try:
+        return date.fromisoformat(str((values or {}).get(field_key) or "").strip()[:10]) >= _today_v1()
     except ValueError:
         return False
 
@@ -74,7 +88,9 @@ def _date_field_keys_v1(config: dict[str, Any]) -> set[str]:
     }
 
 
-def update_sidebar_menu_expiry_field_v1(session: Any, menu_key: str, raw_field: Any) -> tuple[bool, str]:
+def update_sidebar_menu_expiry_field_v1(
+    session: Any, menu_key: str, raw_field: Any, delete_active: bool = False
+) -> tuple[bool, str]:
     """Grava ou remove (campo vazio) a regra de registos vencidos em todas as linhas do menu."""
     rows = _menu_configs_v1(session, menu_key)
     if not rows:
@@ -83,8 +99,11 @@ def update_sidebar_menu_expiry_field_v1(session: Any, menu_key: str, raw_field: 
     if field_key and not any(field_key in _date_field_keys_v1(config) for _row, config in rows):
         return False, "Escolha um campo de data deste processo."
     for row, config in rows:
+        config.pop(DELETE_ACTIVE_KEY, None)
         if field_key and field_key in _date_field_keys_v1(config):
             config[EXPIRY_FIELD_KEY] = field_key
+            if delete_active:
+                config[DELETE_ACTIVE_KEY] = True
         else:
             config.pop(EXPIRY_FIELD_KEY, None)
         row.menu_config = json.dumps(config, ensure_ascii=False)

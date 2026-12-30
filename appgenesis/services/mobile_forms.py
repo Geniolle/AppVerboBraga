@@ -20,6 +20,7 @@ from appgenesis.models import User
 from appgenesis.services.access_filter import record_scope_for_menu_v1, resolve_menu_actions_v1
 from appgenesis.services.contactos_view import is_contactos_view
 from appgenesis.services.equipa_view import is_equipa_view
+from appgenesis.services.expiry_records import deletable_while_active_v1
 from appgenesis.services.list_actions import disabled_list_actions_v1
 from appgenesis.services.mobile_sessions import MobileActor
 from appgenesis.services.mobile_views import _key, _record_menu, _tabs, _visible_fields
@@ -45,7 +46,6 @@ from appgenesis.services.profile import (
 )
 from appgenesis.services.query_tabs import QUERY_TABS_KEY
 from appgenesis.services.request_cache import bypass_request_cache
-from appgenesis.services.scale_absences import is_open_absence
 from appgenesis.services.process_settings.additional_field_service import AUTO_FILL_INHERITED_V1
 from appgenesis.services.system_fields import SYSTEM_FIELD_TYPES_V1
 
@@ -182,9 +182,8 @@ def _record_actions(session: Any, actor: MobileActor, menu: _Menu, record: dict[
             action=action, menu_key=menu.key, menu_visible=True, granted_actions=menu.granted, record_scope=scope,
             record_owner_id=record.get("created_by_user_id"), user_id=actor.user_id,
             record_state=record.get("state"), section_key=tab, hidden_tabs=frozenset(),
-            active_deletable=action == "eliminar" and is_open_absence(
-                get_sidebar_menu_settings(session, active_entity_id=actor.entity_id), entity_id=actor.entity_id,
-                menu_key=menu.key, values=record.get("values") or {},
+            active_deletable=action == "eliminar" and deletable_while_active_v1(
+                menu.setting.get("menu_config"), record.get("values") or {}
             ),
         )
 

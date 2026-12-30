@@ -77,3 +77,46 @@ def test_vencido_nao_se_reativa_a_mao(monkeypatch):
         )
 
         assert "A data já passou" in unquote_plus(response.headers["location"])
+
+
+# Opção "Permitir eliminar registos ativos até a data passar".
+def _delete(session, config, value):
+    create_process_record(session, **KEY, values={"fim": value, "motivo": "x"}, created_by_user_id=1)
+    session.commit()
+    record_id = list_process_records(session, **KEY)[0]["record_id"]
+    response = process_data._save_entity_process_record(
+        session=session, submitted_form={}, process_setting={"menu_config": config},
+        menu_key="ausencias", section_key="", section_field_keys=[], history_action="delete",
+        record_id=record_id, entity_id=1, user_id=1,
+    )
+    return unquote_plus(response.headers["location"])
+
+
+def test_eliminar_ativo_so_com_a_opcao_e_antes_de_vencer(monkeypatch):
+    monkeypatch.setattr(process_record_save, "record_scope_for_menu_v1", lambda *a, **k: "todos")
+    today = str(expiry_records._today_v1())
+    rule = {"expiry_date_field": "fim"}
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        assert "Só se eliminam registos inativos" in _delete(session, rule, today)
+        assert "Só se eliminam registos inativos" in _delete(session, {**rule, "expiry_delete_active": True}, "")
+        before = len(list_process_records(session, **KEY))
+        assert "eliminado" in _delete(session, {**rule, "expiry_delete_active": True}, today)
+        assert len(list_process_records(session, **KEY)) == before
+    past = {"fim": str(expiry_records._today_v1() - timedelta(days=1))}
+    assert not expiry_records.deletable_while_active_v1({**rule, "expiry_delete_active": True}, past)
+
+
+def test_opcao_grava_se_com_o_campo_e_sai_com_ele():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine, tables=[SidebarMenuSetting.__table__])
+    config = json.dumps({"additional_fields": [{"key": "fim", "field_type": "date"}]})
+    with Session(engine) as session:
+        session.add(SidebarMenuSetting(entity_id=1, menu_key="ausencias", menu_label="A", menu_config=config))
+        session.commit()
+        saved = lambda: json.loads(session.query(SidebarMenuSetting).one().menu_config)  # noqa: E731
+        expiry_records.update_sidebar_menu_expiry_field_v1(session, "ausencias", "fim", delete_active=True)
+        assert saved()["expiry_delete_active"] is True
+        expiry_records.update_sidebar_menu_expiry_field_v1(session, "ausencias", "", delete_active=True)
+        assert "expiry_delete_active" not in saved()

@@ -1686,3 +1686,11 @@ Só configuração em produção, sem código nem deploy.
 - **Ativação:** só o Owner com a entidade 1000 como contexto liga e desliga processos adicionais (`pode_gerir_modulos_v1`).
 - **Sem migration.** **Adam:** pendente (perfis passam a ter `module_key`).
 - **Validação:** testes focados de perfis, módulos e entidades (76 passed) e `tests/test_perfil_modulo_v1.py` (5 passed). Falta CI e validação em produção.
+
+## 2026-12-30 — Eliminar ausências ativas na app
+
+- **Etapa:** opção "Na app, permitir eliminar registos ativos até a data passar" em Registos vencidos (`expiry_delete_active`). Substitui a regra da PR #1228, que dependia da ligação à Escala e por isso não valia na entidade 1000. Spec: `docs/specs/registos-vencidos-v1.md`.
+- **Migration:** `eliminarvencer01` liga a opção no menu Ausências.
+- **Dados em produção (PR #1228):** perfil `ausensias` (entidade 1000, Default) de `v2:exibir,editar,criar` para `v2:exibir,editar,criar,eliminar`; 8 perfis antes e depois. Backup antes: `appgenesis-prod-pre-486eefdd-20261230-115554.sql.gz`.
+- **Adam:** sem alteração.
+- **Validação:** `tests/test_registos_vencidos_v1.py` no CI. Falta o deploy e a validação em produção.

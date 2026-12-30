@@ -51,7 +51,7 @@ def record_action_reasons_v1(
 ) -> list[Reason]:
     """Todos os motivos que impedem `action` no registo. Vazio = permitido.
 
-    active_deletable: ausência que ainda não acabou; elimina-se sem a inativar antes.
+    active_deletable: menu que deixa eliminar o que ainda não venceu (Registos vencidos).
     """
     reasons: list[Reason] = []
     clean_action = str(action or "").strip().lower()

@@ -220,7 +220,7 @@ def update_process_record(
 def delete_process_record(
     session: Session, *, entity_id: Any, menu_key: Any, record_id: Any, allow_active: bool = False
 ) -> bool:
-    """Eliminar de vez um registo inativo. Ativos nao se eliminam, salvo allow_active (ausencia por acabar)."""
+    """Eliminar de vez um registo inativo. Ativos nao se eliminam, salvo allow_active (deletable_while_active_v1)."""
     row = _find_row(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
     if row is None:
         return False
