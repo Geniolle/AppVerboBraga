@@ -47,8 +47,12 @@ def record_action_reasons_v1(
     record_state: str | None,
     section_key: str | None,
     hidden_tabs: frozenset[str] | set[str],
+    active_deletable: bool = False,
 ) -> list[Reason]:
-    """Todos os motivos que impedem `action` no registo. Vazio = permitido."""
+    """Todos os motivos que impedem `action` no registo. Vazio = permitido.
+
+    active_deletable: ausência que ainda não acabou; elimina-se sem a inativar antes.
+    """
     reasons: list[Reason] = []
     clean_action = str(action or "").strip().lower()
     clean_menu = str(menu_key or "").strip().lower()
@@ -65,7 +69,7 @@ def record_action_reasons_v1(
         reasons.append(Reason("ABA_OCULTA", {"menu": clean_menu, "aba": clean_section}))
     if record_scope == "proprio" and (record_owner_id is None or record_owner_id != user_id):
         reasons.append(Reason("REGISTO_DE_OUTRO", {"menu": clean_menu}))
-    if clean_action == ACAO_ELIMINAR and clean_state == ESTADO_ATIVO:
+    if clean_action == ACAO_ELIMINAR and clean_state == ESTADO_ATIVO and not active_deletable:
         reasons.append(Reason("REGISTO_ATIVO", {"menu": clean_menu, "estado": clean_state}))
     return reasons
 

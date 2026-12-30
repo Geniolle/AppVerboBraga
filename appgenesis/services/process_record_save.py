@@ -68,7 +68,7 @@ from appgenesis.services.profile import (
     get_readonly_process_targets_from_rules,
     parse_menu_process_quantity_values,
 )
-from appgenesis.services.scale_absences import mark_leader_saved, track_absence
+from appgenesis.services.scale_absences import is_open_absence, mark_leader_saved, track_absence
 from appgenesis.services.process_settings.additional_field_service import AUTO_FILL_INHERITED_V1
 from appgenesis.services.system_fields import SYSTEM_FIELD_TYPES_V1
 from appgenesis.services.unique_records import (
@@ -232,7 +232,8 @@ def _actor_leader_for_values_v1(session: Session, user_id: int, entity_id: int, 
 
 
 def _record_action_reasons_v1(
-    session: Session, *, action: str, entity_id: int, user_id: int, menu_key: str, record: dict[str, Any]
+    session: Session, *, action: str, entity_id: int, user_id: int, menu_key: str, record: dict[str, Any],
+    active_deletable: bool = False,
 ) -> list[Reason]:
     """Motivos (E2) que impedem `action` neste registo. A permissao no menu ja foi validada pelo guarda _menu_action_denied_v1."""
     return record_action_reasons_v1(
@@ -246,6 +247,7 @@ def _record_action_reasons_v1(
         record_state=record.get("state"),
         section_key=record.get("section_key"),
         hidden_tabs=frozenset(),
+        active_deletable=active_deletable,
     )
 
 
@@ -403,11 +405,16 @@ def _save_process_record_core(
         if record and list_action in disabled_list_actions_v1(process_setting.get("menu_config"), record.get("section_key")):
             return _refused("Ação desligada neste processo.")
     # Eliminar: motivos do servico E2 (registo de outro, registo ativo). Editar: regra antiga.
+    open_absence = False
     if history_action == "delete" and record_id:
         delete_record = get_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
         if delete_record:
+            open_absence = is_open_absence(
+                menu_settings, entity_id=entity_id, menu_key=menu_key, values=delete_record.get("values") or {}
+            )
             codes = {reason.code for reason in _record_action_reasons_v1(
                 session, action="eliminar", entity_id=entity_id, user_id=user_id, menu_key=menu_key, record=delete_record,
+                active_deletable=open_absence,
             )}
             if "REGISTO_DE_OUTRO" in codes:
                 return _refused("Registo não encontrado.")
@@ -426,7 +433,9 @@ def _save_process_record_core(
     # Eliminar nao le campos do formulario; a permissao "eliminar" e validada na rota.
     if history_action == "delete":
         # Contactos nao tem linhas em process_records: o servico devolve False.
-        deleted = delete_process_record(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
+        deleted = delete_process_record(
+            session, entity_id=entity_id, menu_key=menu_key, record_id=record_id, allow_active=open_absence
+        )
         if not deleted:
             return _refused("Só se eliminam registos inativos.")
         session.commit()

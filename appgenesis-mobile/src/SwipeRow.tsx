@@ -7,10 +7,9 @@ import { Icon, usePalette } from '@/ui';
 
 const REVEAL = 76;
 
-// Posição atual do Animated.Value (fechado 0, aberto -REVEAL).
-function position(value: Animated.Value): number {
-  return (value as unknown as { __getValue: () => number }).__getValue();
-}
+// Sem driver nativo: o dedo e a animação mexem no mesmo valor, e o toque na lixeira cai onde ela se vê.
+const slide = (x: Animated.Value, to: number) =>
+  Animated.spring(x, { toValue: to, useNativeDriver: false, friction: 9, tension: 90 }).start();
 
 export function SwipeRow({ enabled, onDelete, children, label }: {
   enabled: boolean;
@@ -22,39 +21,45 @@ export function SwipeRow({ enabled, onDelete, children, label }: {
   const [x] = useState(() => new Animated.Value(0));
 
   const pan = useMemo(() => {
-    const spring = (to: number) =>
-      Animated.spring(x, { toValue: to, useNativeDriver: true, friction: 9, tension: 90 }).start();
+    const settle = () => {
+      x.flattenOffset();
+      x.stopAnimation((value) => slide(x, value < -REVEAL / 2 ? -REVEAL : 0));
+    };
     return PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gesture) =>
-        enabled && Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
-      onPanResponderMove: (_, gesture) => {
-        x.setValue(Math.max(-REVEAL, Math.min(0, position(x) + gesture.dx)));
+      // Captura: o gesto horizontal ganha ao toque que abre o registo.
+      onMoveShouldSetPanResponderCapture: (_, gesture) =>
+        Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
+      onPanResponderGrant: () => {
+        x.stopAnimation();
+        x.extractOffset();
       },
-      onPanResponderRelease: (_, gesture) => {
-        spring(position(x) < -REVEAL / 2 ? -REVEAL : 0);
-      },
-      onPanResponderTerminate: () => spring(0),
+      onPanResponderMove: (_, gesture) => x.setValue(gesture.dx),
+      onPanResponderRelease: settle,
+      onPanResponderTerminate: settle,
+      // A lista não fica com o gesto a meio.
+      onPanResponderTerminationRequest: () => false,
     });
-  }, [enabled, x]);
+  }, [x]);
 
   if (!enabled) return <>{children}</>;
 
+  const range = { inputRange: [-REVEAL, 0], extrapolate: 'clamp' as const };
+  const row = x.interpolate({ ...range, outputRange: [-REVEAL, 0] });
+  const trash = x.interpolate({ ...range, outputRange: [0, REVEAL] });
   return (
-    <View style={styles.wrap}>
-      <View style={[styles.behind, { backgroundColor: palette.error }]}>
+    <View style={styles.wrap} {...pan.panHandlers}>
+      <Animated.View style={{ transform: [{ translateX: row }] }}>{children}</Animated.View>
+      <Animated.View style={[styles.trash, { backgroundColor: palette.error, transform: [{ translateX: trash }] }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Eliminar ${label}`}
           onPress={() => {
-            Animated.spring(x, { toValue: 0, useNativeDriver: true, friction: 9, tension: 90 }).start();
+            slide(x, 0);
             onDelete();
           }}
-          style={styles.trash}>
+          style={styles.press}>
           <Icon name="ui-trash" size={24} color={palette.onPrimary} />
         </Pressable>
-      </View>
-      <Animated.View style={{ transform: [{ translateX: x }], backgroundColor: palette.bg }} {...pan.panHandlers}>
-        {children}
       </Animated.View>
     </View>
   );
@@ -62,6 +67,6 @@ export function SwipeRow({ enabled, onDelete, children, label }: {
 
 const styles = StyleSheet.create({
   wrap: { overflow: 'hidden' },
-  behind: { ...StyleSheet.absoluteFill, alignItems: 'flex-end', justifyContent: 'center' },
-  trash: { width: REVEAL, height: '100%', alignItems: 'center', justifyContent: 'center' },
+  trash: { position: 'absolute', top: 0, bottom: 0, right: 0, width: REVEAL },
+  press: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
