@@ -246,7 +246,7 @@ def list_app_records(
         "create_tabs": list_create_tabs(session, actor, setting),
         "fields": fields,
         "records": [row for row, _ in page],
-        "total": len(rows),
+        "total": len(pairs),
         "limit": size,
         "offset": start,
     }
