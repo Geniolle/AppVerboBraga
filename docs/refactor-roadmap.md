@@ -1670,5 +1670,12 @@ Só configuração em produção, sem código nem deploy.
 - **Produção, acesso:** perfil «Livraria: vendas» (Ponto de venda, Exibir e Criar) e função «Vendedor da Livraria», criados pelo ecrã na 1000, só para a Owner e sem pessoas. Backup antes: `appgenesis-prod-pre-funcao-venda-1000-20261229-205134.sql.gz`.
 - **Produção, teste de venda:** abrir caixa, duas vendas, anular e fechar, pelo ecrã. Depois apagaram-se só esses registos, com autorização: vendas 2 para 0, linhas 2 para 0, pagamentos 3 para 0, caixas 1 para 0, movimentos de caixa 2 para 0 e movimentos de stock 152 para 148. Livros (260), compras (11) e exemplares (295) iguais. Backup antes: `appgenesis-prod-pre-apagar-teste-1000-20261229-205850.sql.gz`.
 - **Produção, categorias:** #1205, `ff1e4b05`; «BÍBLIA» e «LIVRO» da 1000 voltaram a guardar-se e ficaram «Bíblia» e «Livro». Backup antes: `appgenesis-prod-pre-merge-1205-20261229-211853.sql.gz`.
-- **Autores e editoras:** maiúscula em cada nome (`proper_name`), na mesma gravação. Por fazer em produção: voltar a guardar os 45 autores e as 7 editoras da 1000.
+- **Autores e editoras:** maiúscula em cada nome (`proper_name`), na mesma gravação. Em produção com #1206, `bf6119d8`: dos 45 autores e 7 editoras da 1000 mudaram 48 nomes, sem criar, apagar nem desligar nenhum livro. Backup antes: `appgenesis-prod-pre-merge-1206-20261229-214409.sql.gz`.
 - **Spec:** `docs/specs/livraria-pos-v1.md`. **Adam:** sem capacidades novas.
+
+### 2026-12-29: login em vidro sobre o universo
+
+- **Etapa:** fundo do universo e cartão em vidro no login, na escolha da entidade, na recuperação da palavra-passe, no registo, no modo administrador e no convite (`static/css/login.css`). Saem os textos de exemplo do login e do pedido de nova palavra-passe. Sem migration.
+- **Validação:** dez ecrãs a 1280 px e sete a 390 px, com os templates reais, sem transbordo nem erros na consola.
+- **Convite:** passa a carregar `login.css`; `user_invite_accept.css` fica só com o que acrescenta.
+- **Guia:** `docs/ui-style-guide.md`. **Adam:** sem alteração.
