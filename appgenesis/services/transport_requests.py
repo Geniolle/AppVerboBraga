@@ -42,6 +42,9 @@ TRANSPORT_STATUS_RELEASED = "liberada"
 TRANSPORT_TAB_URL_V1 = "/users/new?menu=administrativo&admin_tab=transportes#transportes-card"
 
 MSG_NO_REQUEST_V1 = "Escolha ou crie uma request em Administrativo > Transportes antes de gravar configuração."
+# Bloqueia a gravação de configuração sem request aberta. Desligado: sem staging em uso, não se geram requests
+# nem se recusam gravações. Para voltar a ligar, pôr True e rever tests/test_transportes_v1.py.
+VALIDAR_GRAVACAO_EM_REQUEST_V1 = False
 
 # Tabelas de configuracao vigiadas: tabela -> (tipo de objeto, colunas da chave primaria).
 CONFIG_TABLES_V1: dict[str, tuple[str, tuple[str, ...]]] = {
@@ -547,7 +550,7 @@ def _lock_message(locked: list[tuple[ObjectRef, TransportRequest]]) -> str:
 
 def _before_save(handler: Callable, request: Request | None):
     """Devolve (resposta de bloqueio, contexto). Contexto None = nao vigiar esta gravacao."""
-    if request is None or not transport_enabled():
+    if request is None or not transport_enabled() or not VALIDAR_GRAVACAO_EM_REQUEST_V1:
         return None, None
     from appgenesis.routes.profile.process_settings.common import _PREVIEW_CONNECTION_V1
     from appgenesis.services.session import get_current_user, get_session_entity_id

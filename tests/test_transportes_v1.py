@@ -121,7 +121,17 @@ def test_descricao_obrigatoria(db):
         transports.create_request(session, entity_id=1, user=USERS[1], description="   ")
 
 
-def test_sem_request_atual_bloqueia_a_gravacao(db):
+def test_sem_request_atual_nao_bloqueia_a_gravacao(db, monkeypatch):
+    # Validação desligada (VALIDAR_GRAVACAO_EM_REQUEST_V1): gravar sem request, sem gerar nenhuma.
+    monkeypatch.setattr(transports, "VALIDAR_GRAVACAO_EM_REQUEST_V1", False)
+    assert save_menu_handler(request=_request(), value=2) == "gravado"
+    assert _menu_config() == {"a": 2}
+    with SessionLocal() as session:
+        assert session.execute(select(TransportRequest)).first() is None
+
+
+def test_sem_request_atual_bloqueia_a_gravacao_quando_validacao_ligada(db, monkeypatch):
+    monkeypatch.setattr(transports, "VALIDAR_GRAVACAO_EM_REQUEST_V1", True)
     response = save_menu_handler(request=_request(), value=2)
     assert response.status_code == 303
     assert "error=" in response.headers["location"]
@@ -132,7 +142,9 @@ def test_sem_request_atual_bloqueia_a_gravacao(db):
     assert ajax.status_code == 409
 
 
-def test_gravacao_cai_na_request_atual(db):
+def test_gravacao_cai_na_request_atual(db, monkeypatch):
+    # Captura de objetos ligada só neste teste (VALIDAR_GRAVACAO_EM_REQUEST_V1 está desligado).
+    monkeypatch.setattr(transports, "VALIDAR_GRAVACAO_EM_REQUEST_V1", True)
     request_id, _code = _create(1)
     assert save_menu_handler(request=_request(), value=2) == "gravado"
     assert save_menu_handler(request=_request(), value=3) == "gravado"
@@ -156,7 +168,9 @@ def test_carimbo_refresh_version_nao_conta_como_alteracao():
     assert transports.diff_snapshots(before, after) == {}
 
 
-def test_objeto_preso_noutra_request_desfaz_a_gravacao(db):
+def test_objeto_preso_noutra_request_desfaz_a_gravacao(db, monkeypatch):
+    # Captura de objetos ligada só neste teste (VALIDAR_GRAVACAO_EM_REQUEST_V1 está desligado).
+    monkeypatch.setattr(transports, "VALIDAR_GRAVACAO_EM_REQUEST_V1", True)
     _create(1)
     save_menu_handler(request=_request(), value=2)
     _ACTIVE_USER["id"] = 2
@@ -167,7 +181,9 @@ def test_objeto_preso_noutra_request_desfaz_a_gravacao(db):
     assert _menu_config() == {"a": 2}
 
 
-def test_liberar_captura_versao_final_e_solta_o_objeto(db):
+def test_liberar_captura_versao_final_e_solta_o_objeto(db, monkeypatch):
+    # Captura de objetos ligada só neste teste (VALIDAR_GRAVACAO_EM_REQUEST_V1 está desligado).
+    monkeypatch.setattr(transports, "VALIDAR_GRAVACAO_EM_REQUEST_V1", True)
     request_id, code = _create(1)
     save_menu_handler(request=_request(), value=5)
     with SessionLocal() as session:
@@ -193,7 +209,9 @@ def test_request_de_outro_utilizador_nao_pode_ser_atual(db):
         transports.set_current_request(session, user_id=2, request_id=request_id, entity_id=1)
 
 
-def test_retirar_objeto_da_request(db):
+def test_retirar_objeto_da_request(db, monkeypatch):
+    # Captura de objetos ligada só neste teste (VALIDAR_GRAVACAO_EM_REQUEST_V1 está desligado).
+    monkeypatch.setattr(transports, "VALIDAR_GRAVACAO_EM_REQUEST_V1", True)
     request_id, _ = _create(1)
     save_menu_handler(request=_request(), value=2)
     with SessionLocal() as session:
