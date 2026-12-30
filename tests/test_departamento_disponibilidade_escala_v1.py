@@ -143,7 +143,7 @@ def test_opcoes_pessoas_do_mesmo_departamento_isoladas_por_entidade(db):
 def test_editor_grava_so_campos_editaveis_com_payload_do_formulario(db):
     import json
 
-    from appgenesis.routes.profile.handlers.personal import _save_department_source_rule_v1
+    from appgenesis.services.personal_profile_save import _save_department_source_rule_v1
 
     rule = {
         "key": "mult_custom_departamento",
@@ -170,7 +170,7 @@ def test_ligacao_oculta_mantem_se_ao_gravar_disponibilidade(db):
     """Solteiro: Ligação de escala oculta. O formulario envia-a vazia e o valor gravado (dos dois lados) fica."""
     import json
 
-    from appgenesis.routes.profile.handlers.personal import _save_department_source_rule_v1
+    from appgenesis.services.personal_profile_save import _save_department_source_rule_v1
 
     dm.save_department_row_preferences(
         db, entity_id=1, entity_member_id=98,
@@ -199,7 +199,7 @@ def test_ligacao_oculta_mantem_se_ao_gravar_disponibilidade(db):
 def test_departamento_oculto_nao_grava_nada(db):
     import json
 
-    from appgenesis.routes.profile.handlers.personal import _save_department_source_rule_v1
+    from appgenesis.services.personal_profile_save import _save_department_source_rule_v1
 
     rule = {"key": "mult_custom_departamento", "repeated_field_keys": KEYS, "read_only_fields": [DEPT, ROLE]}
     form = {"process_quantity_payload__mult_custom_departamento": json.dumps([{"membership_id": "2", AVAIL: "x"}])}

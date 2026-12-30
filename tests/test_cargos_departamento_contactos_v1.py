@@ -141,7 +141,7 @@ def test_sem_o_campo_configurado_nada_muda(db):
 
 
 def test_meus_dados_mostra_os_cargos_e_nao_os_grava(db):
-    from appgenesis.routes.profile.handlers.personal import _save_department_source_rule_v1
+    from appgenesis.services.personal_profile_save import _save_department_source_rule_v1
 
     _save(db, [_row("Louvor", "Bateria"), _row("Crianças", "")])
     keys, funcs = dm.split_department_rule_keys(KEYS, FIELDS)

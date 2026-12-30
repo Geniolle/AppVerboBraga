@@ -55,13 +55,14 @@ function Control({ field, value, onChange, error }: FieldProps) {
   if (field.type === 'date') return <DateChoice field={field} value={value} onChange={onChange} error={error} />;
   const long = field.type === 'longtext';
   const plainText = field.type === 'text' || long;
+  const name = field.type === 'nome';
   return (
     <TextInput
       accessibilityLabel={field.label}
       value={value}
       onChangeText={(text) => onChange(field.type === 'time' ? maskTime(text) : text)}
       keyboardType={KEYBOARDS[field.type] ?? 'default'}
-      autoCapitalize={plainText ? 'sentences' : 'none'}
+      autoCapitalize={plainText ? 'sentences' : name ? 'words' : 'none'}
       autoCorrect={plainText}
       multiline={long}
       maxLength={field.max_length}

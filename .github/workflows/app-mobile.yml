@@ -57,6 +57,9 @@ jobs:
           "$tools/aapt2" dump badging "$apk" | grep -E "^package|dkVersion|^uses-permission|^application-label:"
           "$tools/apksigner" verify --print-certs "$apk"
           unzip -p "$apk" assets/index.android.bundle | grep -a -q "$EXPO_PUBLIC_API_URL"
+          # Sem o google-services.json a app abre, mas os avisos nao se conseguem ligar.
+          "$tools/aapt2" dump resources "$apk" > resources.txt
+          grep -q google_app_id resources.txt
           if "$tools/aapt2" dump badging "$apk" | grep -E "SYSTEM_ALERT_WINDOW|EXTERNAL_STORAGE"; then exit 1; fi
           mv "$apk" genesis-teste.apk
           sha256sum genesis-teste.apk

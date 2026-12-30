@@ -63,6 +63,22 @@ export type RecordForm = {
   fields: FormField[];
   site_only: boolean;
 };
+/** Meus dados: os campos de uma aba e os grupos de linhas (ex.: filhos, departamentos). */
+export type FormRow = { id: string; fields: FormField[] };
+export type FormGroup = {
+  key: string;
+  label: string;
+  item_label: string;
+  /** Número de linhas pedido noutro campo (quantity_label). null: acrescenta-se e remove-se aqui. */
+  count: number | null;
+  quantity_label: string;
+  max: number;
+  can_add: boolean;
+  rows: FormRow[];
+  blank: FormField[];
+};
+export type ProfileForm = RecordForm & { groups: FormGroup[]; can_edit: boolean };
+export type RowValues = { id: string; values: Record<string, string> };
 export type FormRequest = { record_id?: string; tab?: string; values?: Record<string, string> };
 export type Saved = { message: string; record_id: string };
 /** Início: os cartões do Home do site. O app desenha-os sem conhecer os processos. */
@@ -374,6 +390,15 @@ export const checkIn = (token: string) =>
   authorized<{ message: string }>('/bookstore/checkin', { method: 'POST', body: JSON.stringify({ token }) });
 
 export const deleteRecord = (menu: string, id: string) => write(`${recordsPath(menu, id)}/delete`);
+
+// Meus dados: os mesmos do site. Repetir a gravação é seguro, por isso não passa por write().
+export const getMyData = (tab: string, values: Record<string, string> = {}) =>
+  authorized<ProfileForm>('/me/form', { method: 'POST', body: JSON.stringify({ tab, values }) });
+
+export const saveMyData = (tab: string, values: Record<string, string>, groups: Record<string, RowValues[]>) =>
+  authorized<{ message: string; user: { name: string; email: string } }>('/me/data', {
+    method: 'POST', body: JSON.stringify({ tab, values, groups }),
+  });
 
 // Foto de perfil: a mesma do site. O servidor devolve o caminho /static/profile_photos/...
 export const photoUri = (path?: string) => (path ? `${SITE_URL}${path}` : '');

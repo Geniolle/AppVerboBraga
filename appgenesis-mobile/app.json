@@ -3,13 +3,14 @@
     "name": "Gênesis",
     "slug": "appgenesis-mobile",
     "scheme": "appgenesis",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": { "supportsTablet": false },
     "android": {
       "package": "pt.appgenesis.teste",
+      "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",

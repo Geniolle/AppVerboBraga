@@ -38,7 +38,11 @@ export async function setPushConsent(enable: boolean): Promise<PushResult> {
   const permission = current.granted ? current : await Notifications.requestPermissionsAsync();
   if (!permission.granted) return 'negado';
 
-  const token = await Notifications.getExpoPushTokenAsync({ projectId: projectId() });
+  const token = await Notifications.getExpoPushTokenAsync({ projectId: projectId() }).catch((reason: unknown) => {
+    // O erro do sistema vem em inglês e com nomes de ficheiros: fica no registo, não no ecrã.
+    console.warn('push', reason);
+    throw new Error('Não foi possível ligar os avisos neste telemóvel. Verifique a internet e tente de novo.');
+  });
   await api.registerPushToken(token.data);
   return 'ligado';
 }

@@ -1701,3 +1701,12 @@ Só configuração em produção, sem código nem deploy.
 - **Também:** `entity_menu_fields.label` ganha no modelo o valor por omissão que a tabela já tem; `support_entity_link_events.link_id` passa a BIGINT como a chave que referencia (migration `supportlinkbig01`).
 - **Proteção:** o job `browser` do CI corre `alembic check` depois das migrations.
 - **Adam:** sem alteração. **Validação:** CI. Falta o deploy.
+
+## 2026-12-30 — App 0.7.0: avisos, foto e Meus dados
+
+- **Avisos no telemóvel:** o APK saía sem a configuração do Firebase (a PR #1194 foi fechada sem o ficheiro estar no `master`). `google-services.json` passa a estar no projeto e o workflow falha se o APK sair sem ela.
+- **Foto:** lápis sobre a foto, com Alterar imagem e Remover imagem.
+- **Meus dados na app:** `POST /me/form` e `POST /me/data`. A gravação do site saiu de `handlers/personal.py` para `appgenesis/services/personal_profile_save.py`, usada pelos dois. Spec: `docs/specs/api-app-v1.md`.
+- **Correção no site:** uma opção de lista com mais de 30 caracteres (ex.: países) ficava cortada ao gravar Meus dados.
+- **Adam:** sem alteração (Meus dados continua manual). **Sem migration nova**; o deploy leva a `supportlinkbig01`.
+- **Validação:** testes focados no servidor, em contentor descartável, e CI. Falta o deploy e a validação em produção.

@@ -40,6 +40,8 @@ Ligação do app Android/iPhone ao Gênesis: login, aparelhos, menus e registos 
 | POST | `/auth/refresh` | Renovar os tokens |
 | POST | `/auth/logout` | Sair neste aparelho, com o token de renovação |
 | GET | `/me` | Pessoa e entidade |
+| POST | `/me/form` | Uma aba de Meus dados para os valores atuais. Não grava. `tab`, `values` |
+| POST | `/me/data` | Gravar uma aba de Meus dados: `tab`, `values` e `groups`, só com o que mudou |
 | GET | `/devices` | Aparelhos ligados a esta conta, em todas as entidades |
 | POST | `/devices/{id}/revoke` | Fechar um aparelho da própria conta |
 | GET | `/menus` | Menus do app, ordem, ícone, atalhos e ações do perfil |
@@ -78,6 +80,22 @@ negócio repetidas.
 
 Erros: `RECUSADO` (422, a mensagem é para a pessoa), `SEM_PERMISSAO` (403), `NAO_ENCONTRADO` (404) e `SO_NO_SITE` (409).
 
+## Meus dados
+
+A minha conta > Atualizar os meus dados. São os dados do site, não uma cópia: a leitura e a gravação usam a mesma
+pessoa na entidade (`entity_members`) e o mesmo serviço (`personal_profile_save.py`), por isso o que muda num lado vê-se
+logo no outro.
+
+- Abas, campos, rótulos, listas, obrigatórios e regras vêm da configuração do menu Meus dados. Exige `exibir` para ver e
+  `editar` para gravar; sem `editar`, `can_edit` é falso e nada se altera.
+- O serviço do site trata um campo em falta como vazio. O servidor junta o que a pessoa mudou a tudo o que está gravado,
+  incluindo os campos que o perfil dela esconde: gravar uma aba sem mudanças não altera nada.
+- `groups`: grupos Multiplicar. `{regra: [{id, values}]}`, com o grupo inteiro; linha nova sem `id`, linha que falta
+  apaga-se. `count` é o número de linhas pedido noutro campo (`null`: acrescenta-se à mão). Nos departamentos só se
+  alteram a disponibilidade e a ligação.
+- Telefone novo escreve-se com o indicativo (`+351...`); o país acompanha o indicativo, como no site.
+- Mudar o email muda o email de entrada e mantém a sessão do aparelho.
+
 ## Início: os cartões do Home do site
 
 - **Mesma origem:** `build_home_blocks_v1` (`services/home_cards.py`) monta os dados para a página e para o app. A ordem, os títulos e os blocos ligados vêm de Definições > Home, como no site.
@@ -105,10 +123,13 @@ Só a entidade dona do menu altera a opção; num menu partilhado, é a que o cr
 
 - Grupos Multiplicar e campos de linhas (`rows`) vão com `supported: false`: não se veem nem se alteram no app.
 - Criar não é repetível sem risco: se a resposta se perder, o app pede para confirmar na lista antes de repetir.
-- Menus com ecrã próprio (Home, Meus dados, Serviços e suporte) vão com `kind: "site"`.
+- Menus com ecrã próprio (Home, Meus dados, Serviços e suporte) vão com `kind: "site"`. Meus dados abre-se em A minha conta, por `/me/form`.
+- Meus dados: a ligação de escala só se altera se a lista trouxer pessoas do departamento da linha; senão vê-se.
 - Cada pedido de registos carrega os menus todos, como a página do site. Rever se ficar lento.
 
 ## Testes
+
+`tests/test_api_app_meus_dados_v1.py`: Meus dados (gravar sem mudanças não altera nada, grupos, email, telefone, permissões).
 
 `tests/test_api_app_v1.py`: colaborador, líder e administrador contra os registos da página do site, e a gravação
 com cada perfil.

@@ -15,6 +15,7 @@ type SessionValue = {
   leave: () => Promise<void>;
   reloadMenus: () => Promise<void>;
   setPhoto: (photoUrl: string) => void;
+  setUser: (user: { name: string; email: string }) => void;
 };
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -83,6 +84,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
       setPhoto: (photoUrl) => {
         setState((current) => (current.status === 'in'
           ? { ...current, profile: { ...current.profile, user: { ...current.profile.user, photo_url: photoUrl } } }
+          : current));
+      },
+      setUser: (user) => {
+        setState((current) => (current.status === 'in'
+          ? { ...current, profile: { ...current.profile, user: { ...current.profile.user, ...user } } }
           : current));
       },
       reloadMenus: async () => {

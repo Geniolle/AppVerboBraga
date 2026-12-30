@@ -422,6 +422,27 @@ def _stored_values(session: Any, actor: MobileActor, menu: _Menu, record: dict[s
     return dict(stored.get("values") or {})
 
 
+def _apply_changes(
+    setting: dict[str, Any], tab: str, stored: dict[str, Any], values: dict[str, Any], *, creating: bool
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """(campos da aba, todos os valores) depois de juntar ao gravado o que a pessoa mudou, ja validado."""
+    sent = _clean(values)
+    if set(sent) - {field["key"] for field in _visible_fields(setting)}:
+        raise _refused("O formulário mudou. Volte a abri-lo e tente de novo.")
+    while True:
+        current = {key: str(value or "") for key, value in stored.items()}
+        current.update(sent)
+        before = dict(current)
+        fields = _form_fields(setting, tab, current, stored, creating=creating)
+        # O que nao esta no formulario nao conta, nem para decidir as regras dos outros campos.
+        extra = set(sent) - {field["key"] for field in fields}
+        if not extra:
+            break
+        sent = {key: value for key, value in sent.items() if key not in extra}
+    _check_values(fields, {key: before[key] for key in sent}, stored)
+    return fields, current
+
+
 # ###################################################################################
 # (4) O QUE O APP PEDE
 # ###################################################################################
@@ -527,24 +548,9 @@ def save_app_record(
     """Criar (sem record_id) ou editar. `values`: so o que a pessoa mudou; o resto mantem o gravado."""
     menu = _load_menu(session, actor, menu_key)
     clean_tab, stored = _target(session, actor, menu, record_id=record_id, tab=tab)
-    sent = _clean(values)
-    visible = {field["key"] for field in _visible_fields(menu.setting)}
-    if set(sent) - visible:
-        raise _refused("O formulário mudou. Volte a abri-lo e tente de novo.")
-    while True:
-        current = {key: str(value or "") for key, value in stored.items()}
-        current.update(sent)
-        before = dict(current)
-        fields = _form_fields(menu.setting, clean_tab, current, stored, creating=not record_id)
-        # O que nao esta no formulario nao conta, nem para decidir as regras dos outros campos.
-        extra = set(sent) - {field["key"] for field in fields}
-        if not extra:
-            break
-        sent = {key: value for key, value in sent.items() if key not in extra}
+    fields, current = _apply_changes(menu.setting, clean_tab, stored, values, creating=not record_id)
     if any(field["required"] and not field["supported"] for field in fields) and not record_id:
         raise MobileFormError(409, "SO_NO_SITE", "Este registo tem campos que só se preenchem no site.")
-    _check_values(fields, {key: before[key] for key in sent}, stored)
-
     # Campo que as regras esconderam: o formulario do site tambem nao o envia. O resto segue com o valor gravado.
     definitions = _definitions(menu.setting)
     dropped = {
