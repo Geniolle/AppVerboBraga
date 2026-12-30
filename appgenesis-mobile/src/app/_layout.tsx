@@ -1,9 +1,10 @@
 import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 
 import { SessionProvider, useSession } from '@/session';
+import { Splash } from '@/Splash';
 import { Button, Placeholder, usePalette } from '@/ui';
 
 void SplashScreen.preventAutoHideAsync();
@@ -31,21 +32,19 @@ function Bar() {
 function Navigator() {
   const { state, retry, leave } = useSession();
   const palette = usePalette();
+  const [splash, setSplash] = useState(true);
+  const finishSplash = useCallback(() => setSplash(false), []);
   if (state.status !== 'loading') SplashScreen.hide();
-  if (state.status === 'loading' || state.status === 'offline') {
+  if (state.status === 'offline') {
     return (
       <View style={[styles.center, { backgroundColor: palette.bg }]}>
-        {state.status === 'loading' ? (
-          <Placeholder loading />
-        ) : (
-          <>
-            <Placeholder title="Não foi possível abrir" message={state.message} action="Tentar de novo" onAction={retry} />
-            <Button plain label="Sair" onPress={() => void leave()} />
-          </>
-        )}
+        <Placeholder title="Não foi possível abrir" message={state.message} action="Tentar de novo" onAction={retry} />
+        <Button plain label="Sair" onPress={() => void leave()} />
       </View>
     );
   }
+  // A entrada fica até a sessão estar pronta e até o fade acabar.
+  if (splash) return <Splash done={state.status !== 'loading'} onDone={finishSplash} />;
   const signedIn = state.status === 'in';
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg } }}>

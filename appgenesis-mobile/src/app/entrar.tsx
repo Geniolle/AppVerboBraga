@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as api from '@/api';
 import { useSession } from '@/session';
 import { Button, ErrorNote, Icon, Night, Text, usePalette } from '@/ui';
+import { Waves } from '@/Waves';
 
 import logo from '../../assets/icon.png';
 import universe from '../../assets/universo.webp';
@@ -66,6 +67,7 @@ function SignInForm() {
   return (
     <View style={[styles.fill, { backgroundColor: palette.bg }]} onLayout={(event) => setArea(event.nativeEvent.layout)}>
       <Image source={universe} accessible={false} resizeMode="cover" style={styles.universe} />
+      <Waves height={300} tones={[palette.primary, palette.orbB]} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.fill}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -104,7 +106,8 @@ function SignInForm() {
               </>
             ) : (
               <>
-                <Text tone="muted">Use o mesmo email e palavra-passe do site.</Text>
+                <Text size="heading" bold>Bem-vindo de volta</Text>
+                <Text tone="muted">Continue de onde parou. Use o mesmo email e palavra-passe do site.</Text>
                 <ErrorNote message={error || notice} />
                 <Input
                   label="Email" value={email} onChangeText={setEmail} keyboardType="email-address"
