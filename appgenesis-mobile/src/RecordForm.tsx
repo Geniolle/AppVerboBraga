@@ -96,6 +96,29 @@ export function RecordFormScreen({ menu, id = '', tab: firstTab = '' }: { menu: 
 
 type FormState = { fields: api.FormField[]; values: Values; base: Values };
 
+// Para cada data, a data mais recente já escolhida antes dela no formulário (ex.: o início, para a data fim).
+function dateLimits(fields: api.FormField[], values: Values): Record<string, { iso: string; label: string }> {
+  const limits: Record<string, { iso: string; label: string }> = {};
+  let latest: { iso: string; label: string } | undefined;
+  for (const field of fields) {
+    if (field.type !== 'date') continue;
+    if (latest) limits[field.key] = latest;
+    const value = values[field.key] ?? '';
+    if (value) latest = { iso: value, label: field.label };
+  }
+  return limits;
+}
+
+function dateOrderError(fields: api.FormField[], values: Values): string {
+  const limits = dateLimits(fields, values);
+  for (const field of fields) {
+    const limit = limits[field.key];
+    const value = values[field.key] ?? '';
+    if (limit && value && value < limit.iso) return `${field.label} não pode ser antes de ${limit.label}.`;
+  }
+  return '';
+}
+
 function FormBody({ form, onDirty, onSaved }: { form: api.RecordForm; onDirty: () => void; onSaved: (message: string) => void }) {
   const insets = useSafeAreaInsets();
   const editing = Boolean(form.record_id);
@@ -153,10 +176,14 @@ function FormBody({ form, onDirty, onSaved }: { form: api.RecordForm; onDirty: (
   };
 
   const missing = missingFields(state.fields, state.values);
+  const drawn = state.fields.filter((field) => field.supported && (field.editable || state.values[field.key]));
+  const limits = dateLimits(drawn, state.values);
   const save = async () => {
     if (lock.current) return;
     setChecked(true);
     if (missing.length) return setError(`Falta preencher: ${missing.map((field) => field.label).join(', ')}.`);
+    const order = dateOrderError(drawn, state.values);
+    if (order) return setError(order);
     const values = valuesToSend(state.fields, state.values, editing ? state.base : null);
     if (editing && !Object.keys(values).length) return setError('Ainda não mudou nada.');
     lock.current = true;
@@ -174,7 +201,6 @@ function FormBody({ form, onDirty, onSaved }: { form: api.RecordForm; onDirty: (
     setSaving(false);
   };
 
-  const drawn = state.fields.filter((field) => field.supported && (field.editable || state.values[field.key]));
   const onSite = state.fields.filter((field) => !field.supported);
   if (form.site_only) {
     return (
@@ -193,6 +219,7 @@ function FormBody({ form, onDirty, onSaved }: { form: api.RecordForm; onDirty: (
               key={field.key}
               field={field}
               value={state.values[field.key] ?? ''}
+              minDate={limits[field.key]?.iso}
               onChange={(value) => change(field, value)}
               error={checked && missing.includes(field) ? 'Preencha este campo.' : undefined}
             />

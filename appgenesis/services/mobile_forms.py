@@ -8,9 +8,12 @@ se apagarem, e recusa-se o que o formulario do site tambem nao deixaria escolher
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import User
@@ -130,6 +133,16 @@ def _record_tab(menu: _Menu, record: dict[str, Any]) -> str:
     return _key(record.get("section_key")) or (menu.tabs[0]["key"] if menu.tabs else "")
 
 
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def record_vencido(record: dict[str, Any], today: date | None = None) -> bool:
+    """Vencido: a data mais recente do registo já passou (hoje ainda conta como não vencido)."""
+    today = today or datetime.now(ZoneInfo("Europe/Lisbon")).date()
+    dates = [str(value) for value in (record.get("values") or {}).values() if _ISO_DATE.match(str(value or ""))]
+    return bool(dates) and max(dates) < today.isoformat()
+
+
 def _is_inherited(definition: dict[str, Any]) -> bool:
     return _key(definition.get("auto_fill")) == AUTO_FILL_INHERITED_V1
 
@@ -179,7 +192,8 @@ def _record_actions(session: Any, actor: MobileActor, menu: _Menu, record: dict[
         and not menu.setting.get("process_record_state_field_readonly")
     ):
         actions.append("estado")
-    if not own and "eliminar" not in off and _allowed("eliminar"):
+    # Registo vencido não se elimina: só enquanto a data mais recente ainda não passou.
+    if not own and "eliminar" not in off and not record_vencido(record) and _allowed("eliminar"):
         actions.append("eliminar")
     return actions
 
