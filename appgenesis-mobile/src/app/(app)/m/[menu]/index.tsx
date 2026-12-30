@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as api from '@/api';
@@ -9,7 +9,8 @@ import { useSignedIn } from '@/session';
 import { useChanges } from '@/useChanges';
 import { useLoad } from '@/useLoad';
 import {
-  Chip, ErrorNote, FloatingButton, Icon, menuPath, Notice, Placeholder, RecordRow, Screen, Segments, Text, usePalette,
+  Check, Chip, Confirm, ErrorNote, type FloatingAction, FloatingButton, Icon, menuPath, Notice, Placeholder, RecordRow,
+  Screen, Segments, Text, usePalette,
 } from '@/ui';
 
 const PAGE = 50;
@@ -99,6 +100,59 @@ function RecordList({ menu }: { menu: api.Menu }) {
     }));
   }, [calendar, data, extra, second]);
 
+  // Só se elimina o que o servidor marca com a ação "eliminar" (data igual ou posterior a hoje).
+  const deletable = useMemo(
+    () => new Set([...(data?.records ?? []), ...(extra?.records ?? [])].filter((record) => record.actions?.includes('eliminar')).map((record) => record.id)),
+    [data, extra],
+  );
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [bulkError, setBulkError] = useState('');
+  const stopSelecting = () => {
+    setSelecting(false);
+    setPicked([]);
+  };
+  const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((item) => item !== id) : [...now, id]));
+  const removePicked = async () => {
+    setConfirmRemove(false);
+    setRemoving(true);
+    setBulkError('');
+    let failed = 0;
+    for (const id of picked) {
+      try {
+        await api.deleteRecord(menu.key, id);
+      } catch {
+        failed += 1;
+      }
+    }
+    setRemoving(false);
+    stopSelecting();
+    if (failed) setBulkError(`${failed} registo(s) não foram eliminados.`);
+    void reload();
+  };
+  const actions: FloatingAction[] = [];
+  if (data?.create_tabs.length) {
+    actions.push({
+      label: 'Novo registo',
+      onPress: () => {
+        const chosen = data.create_tabs.some((item) => item.key === tab) ? `?tab=${encodeURIComponent(tab)}` : '';
+        router.push(`${menuPath(menu)}/novo${chosen}`);
+      },
+    });
+  }
+  if (deletable.size) {
+    actions.push({
+      label: 'Eliminar',
+      onPress: () => {
+        setBulkError('');
+        setSelecting(true);
+        setPicked([]);
+      },
+    });
+  }
+
   const labels: [string, string] = calendar ? ['A seguir', 'Anteriores'] : ['Ativos', 'Inativos'];
   const emptyTitle = search ? 'Nada encontrado' : calendar && !second ? 'Nada marcado a partir de hoje' : 'Sem registos';
   return (
@@ -131,8 +185,10 @@ function RecordList({ menu }: { menu: api.Menu }) {
           </ScrollView>
         ) : null}
       </View>
+      {bulkError ? <ErrorNote message={bulkError} /> : null}
       <FlatList
         data={rows}
+        extraData={[selecting, picked, deletable]}
         keyExtractor={(row) => row.key}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
@@ -140,17 +196,32 @@ function RecordList({ menu }: { menu: api.Menu }) {
         onRefresh={() => void reload()}
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={0.4}
-        renderItem={({ item }) =>
-          item.type === 'month' ? (
-            <Text accessibilityRole="header" bold tone="primary" style={styles.month}>{item.title}</Text>
-          ) : (
+        renderItem={({ item }) => {
+          if (item.type === 'month') {
+            return <Text accessibilityRole="header" bold tone="primary" style={styles.month}>{item.title}</Text>;
+          }
+          const id = item.card.id;
+          const canDelete = deletable.has(id);
+          if (!selecting) {
+            return (
+              <RecordRow
+                card={item.card}
+                first={item.first}
+                onPress={() => router.push(`${menuPath(menu)}/${encodeURIComponent(id)}`)}
+              />
+            );
+          }
+          return (
             <RecordRow
               card={item.card}
               first={item.first}
-              onPress={() => router.push(`${menuPath(menu)}/${encodeURIComponent(item.card.id)}`)}
+              onPress={() => {
+                if (canDelete) toggle(id);
+              }}
+              leading={<Check label={`Selecionar ${item.card.title}`} checked={picked.includes(id)} disabled={!canDelete} />}
             />
-          )
-        }
+          );
+        }}
         ListHeaderComponent={error && data ? <ErrorNote message={error} /> : <Notice message={notice} />}
         ListEmptyComponent={
           loading ? (
@@ -179,15 +250,41 @@ function RecordList({ menu }: { menu: api.Menu }) {
           </View>
         }
       />
-      {data?.create_tabs.length ? (
+      {selecting ? (
+        // A barra de baixo ocupa ~80 px acima da margem do telemóvel; esta barra fica por cima dela.
+        <View pointerEvents="box-none" style={[styles.selectBar, { bottom: insets.bottom + 96 }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancelar seleção"
+            onPress={stopSelecting}
+            style={({ pressed }) => [styles.selectCancel, { backgroundColor: palette.glass, borderColor: palette.glassLine, opacity: pressed ? 0.8 : 1 }]}>
+            <Text bold>Cancelar</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Eliminar selecionados"
+            accessibilityState={{ disabled: !picked.length || removing }}
+            disabled={!picked.length || removing}
+            onPress={() => setConfirmRemove(true)}
+            style={({ pressed }) => [styles.selectTrash, { backgroundColor: palette.error, opacity: !picked.length ? 0.4 : pressed ? 0.85 : 1 }]}>
+            <Icon name="ui-trash" size={26} color={palette.onPrimary} />
+          </Pressable>
+        </View>
+      ) : actions.length ? (
         <FloatingButton
-          label="Novo registo"
+          actions={actions}
           // A barra de baixo ocupa ~80 px acima da margem do telemóvel; o botão fica por cima dela.
           bottom={insets.bottom + 96}
-          onPress={() => {
-            const chosen = data.create_tabs.some((item) => item.key === tab) ? `?tab=${encodeURIComponent(tab)}` : '';
-            router.push(`${menuPath(menu)}/novo${chosen}`);
-          }}
+        />
+      ) : null}
+      {confirmRemove ? (
+        <Confirm
+          title="Eliminar registos?"
+          message={`Vai eliminar ${picked.length} registo(s). Não dá para desfazer.`}
+          action="Eliminar"
+          danger
+          onConfirm={() => void removePicked()}
+          onClose={() => setConfirmRemove(false)}
         />
       ) : null}
     </Screen>
@@ -196,6 +293,9 @@ function RecordList({ menu }: { menu: api.Menu }) {
 
 const styles = StyleSheet.create({
   filters: { gap: 12, paddingBottom: 8 },
+  selectBar: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  selectCancel: { minHeight: 48, borderRadius: 24, borderWidth: 1, paddingHorizontal: 22, justifyContent: 'center' },
+  selectTrash: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
   segments: { paddingHorizontal: 20 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 20, paddingHorizontal: 14, borderRadius: 14 },
   searchInput: { flex: 1, minWidth: 0, minHeight: 48, fontSize: 16 },

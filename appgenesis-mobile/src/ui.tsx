@@ -186,27 +186,30 @@ export function Segments({ labels, second, onChange }: { labels: [string, string
 }
 
 /** Ação principal de uma lista: flutua, para a lista ocupar o ecrã todo. */
-/** Botão + centrado acima da barra de baixo. Toque abre a única ação (balão de vidro); o + roda para × e fecha. */
-export function FloatingButton({ label, bottom, onPress }: { label: string; bottom: number; onPress: () => void }) {
+export type FloatingAction = { label: string; onPress: () => void };
+
+/** Botão + à direita, acima da barra de baixo. Toque abre balões de vidro com as ações; o + roda para × e fecha. */
+export function FloatingButton({ actions, bottom }: { actions: FloatingAction[]; bottom: number }) {
   const palette = usePalette();
   const [open, setOpen] = useState(false);
   return (
     <View pointerEvents="box-none" style={[styles.floatWrap, { bottom }]}>
-      {open ? (
+      {open ? actions.map((action) => (
         <Pressable
+          key={action.label}
           accessibilityRole="button"
-          accessibilityLabel={label}
+          accessibilityLabel={action.label}
           onPress={() => {
             setOpen(false);
-            onPress();
+            action.onPress();
           }}
           style={({ pressed }) => [styles.floatAction, { backgroundColor: palette.glass, borderColor: palette.glassLine, opacity: pressed ? 0.8 : 1 }]}>
-          <Text bold>{label}</Text>
+          <Text bold>{action.label}</Text>
         </Pressable>
-      ) : null}
+      )) : null}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={open ? 'Fechar' : 'Novo registo'}
+        accessibilityLabel={open ? 'Fechar' : 'Mais opções'}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((value) => !value)}
         style={({ pressed }) => [styles.floatButton, { backgroundColor: palette.primary, opacity: pressed ? 0.85 : 1 }]}>
@@ -427,7 +430,21 @@ function BottomBar() {
 // ---------------------------------------------------------------------------
 // Registo numa lista: data, título e o resto numa linha
 // ---------------------------------------------------------------------------
-export function RecordRow({ card, first, onPress }: { card: CardData; first?: boolean; onPress: () => void }) {
+/** Caixa de seleção para eliminar em massa. Desativada quando o registo não pode ser eliminado. */
+export function Check({ checked, disabled, label }: { checked: boolean; disabled?: boolean; label: string }) {
+  const palette = usePalette();
+  return (
+    <View
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked, disabled }}
+      style={[styles.check, { borderColor: palette.primary, backgroundColor: checked ? palette.primary : 'transparent', opacity: disabled ? 0.35 : 1 }]}>
+      {checked ? <Icon name="ui-check" size={18} color={palette.onPrimary} /> : null}
+    </View>
+  );
+}
+
+export function RecordRow({ card, first, onPress, leading }: { card: CardData; first?: boolean; onPress: () => void; leading?: ReactNode }) {
   const palette = usePalette();
   const weekday = card.date ? card.date.long.split(',')[0] : '';
   const details = [weekday, ...card.lines].filter(Boolean).join(', ');
@@ -440,6 +457,7 @@ export function RecordRow({ card, first, onPress }: { card: CardData; first?: bo
         !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
         pressed && { opacity: 0.6 },
       ]}>
+      {leading}
       {card.date ? (
         <View style={styles.date}>
           <Text bold maxFontSizeMultiplier={1.3} style={styles.dateDay}>{card.date.day}</Text>
@@ -473,6 +491,7 @@ const styles = StyleSheet.create({
     boxShadow: '0 4px 14px rgba(0,0,0,0.22)',
   },
   floatAction: { minHeight: 48, borderRadius: 24, borderWidth: 1, paddingHorizontal: 22, justifyContent: 'center' },
+  check: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginRight: 2 },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   note: { borderRadius: 14, padding: 14 },
   placeholder: { paddingVertical: 48, paddingHorizontal: 24, gap: 8, alignItems: 'center' },

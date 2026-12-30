@@ -216,7 +216,7 @@ def list_app_records(
     session: Any, actor: MobileActor, menu_key: str, *, tab: str = "", state: str = "", query: str = "",
     limit: int = 50, offset: int = 0,
 ) -> dict[str, Any] | None:
-    from appgenesis.services.mobile_forms import list_create_tabs  # mobile_forms usa este modulo
+    from appgenesis.services.mobile_forms import list_create_tabs, list_record_actions  # mobile_forms usa este modulo
 
     loaded = _record_menu(session, actor, menu_key)
     if loaded is None:
@@ -225,23 +225,27 @@ def list_app_records(
     fields = _visible_fields(setting)
     tabs = _tabs(setting, fields)
     clean_tab, clean_state, needle = _key(tab), _key(state), str(query or "").strip().casefold()
-    rows = [
-        _serialize_record(setting, fields, record) for record in records
+    pairs = [
+        (_serialize_record(setting, fields, record), record) for record in records
         if not clean_tab or _in_tab(setting, fields, tabs, clean_tab, record)
     ]
     # A pesquisa so ve o que a pessoa ve: corre depois de retirar os campos ocultos.
-    rows = [
-        row for row in rows
+    pairs = [
+        (row, record) for row, record in pairs
         if (not clean_state or row["state"] == clean_state)
         and (not needle or any(needle in value.casefold() for value in row["values"].values()))
     ]
     start, size = max(0, offset), max(1, min(limit, MAX_PAGE_SIZE))
+    page = pairs[start:start + size]
+    # As acoes de cada registo da pagina (ex.: eliminar, para a seleccao em massa no app).
+    for row, record in page:
+        row["actions"] = list_record_actions(session, actor, setting, record)
     return {
         "menu": {"key": _key(setting.get("key")), "label": str(setting.get("label") or "")},
         "tabs": tabs,
         "create_tabs": list_create_tabs(session, actor, setting),
         "fields": fields,
-        "records": rows[start:start + size],
+        "records": [row for row, _ in page],
         "total": len(rows),
         "limit": size,
         "offset": start,
