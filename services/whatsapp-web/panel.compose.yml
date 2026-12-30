@@ -1,0 +1,10 @@
+services:
+  web:
+    environment:
+      WA_PAIRING_ENTITIES: "${WA_PAIRING_ENTITIES:-}"
+    volumes:
+      - wa_socket:/run/wa/${WA_ENTITY_NUMBER:?}:ro
+volumes:
+  wa_socket:
+    external: true
+    name: genesis-wa-${WA_ENTITY_NUMBER:?}_ipc

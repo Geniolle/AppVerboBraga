@@ -14,6 +14,8 @@ from appgenesis.services.message_purposes import text_binding, text_purposes
 ################################################################################
 
 def message_fields(menu_settings, entity_id, settings, departments, *, session=None, user_id=None):
+    from appgenesis.services.message_transport import TRANSPORT_FIELD, transport_key
+    from appgenesis.services.message_transport import SESSION_FIELD, ACTIONS
     from appgenesis.services.process_tabs import resolve_subprocess_section_fields_v1
 
     fields = resolve_subprocess_section_fields_v1(
@@ -78,12 +80,30 @@ def message_fields(menu_settings, entity_id, settings, departments, *, session=N
             o["value"] == value for o in options
         ):
             value = ""
+        controls = {}
+        if raw in (TRANSPORT_FIELD, SESSION_FIELD):
+            if kind != "list":
+                continue
+            labels = {}
+            for entry in source.get("manual_list_items") or []:
+                code, _, label = entry.partition("|")
+                if code.strip() and label.strip():
+                    labels[code.strip()] = label.strip()
+            if raw == TRANSPORT_FIELD:
+                value = transport_key(settings.get("additional_values", {}))
+                options = [dict(value=k, label=v) for k, v in labels.items()]
+                if value not in labels:
+                    value = ""
+            else:
+                controls = labels
+                kind = "actions"
         if key == "weekday":
             options = [dict(value=i, label=opt["label"]) for i, opt in enumerate(options)]
         group = metadata.get(source.get("field_group")) or {}
         if group.get("field_type") != "group":
             group = {}
         result.append(dict(
+            controls=controls, actions=[key for key in controls if key in ACTIONS],
             field_group=group.get("key", ""), field_group_label=group.get("label", ""),
             occupation=source.get("occupation", "normal"), row_size=source.get("row_size") or "",
             purpose_source=binding if binding in choices else "",

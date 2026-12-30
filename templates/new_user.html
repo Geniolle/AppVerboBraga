@@ -104,7 +104,16 @@
                    data-row-size="{{ field.row_size }}"
                    {% if field.field_group %}data-field-group="{{ field.field_group }}" data-field-group-label="{{ field.field_group_label }}"{% endif %}>
                 <label for="messages_{{ field.key }}">{{ field.label }}</label>
-                {% if field.kind == "list" %}
+                {% if field.kind == "actions" %}
+                <div data-private-actions="/settings/mensagens/session/" data-labels="{{ field.controls|tojson|forceescape }}"
+                     data-entity="{{ current_entity_number }}" id="messages_{{ field.key }}" role="group" aria-label="{{ field.label }}">
+                  {% for action in field.actions %}
+                  <button type="button" class="process-simulate-btn-v1" data-private-action="{{ action }}" {% if field.readonly %}disabled{% endif %}>{{ field.controls[action] }}</button>
+                  {% endfor %}
+                  <output role="status"></output>
+                  <img hidden alt="{{ field.label }}" style="max-width:100%">
+                </div>
+                {% elif field.kind == "list" %}
                 <select id="messages_{{ field.key }}" name="{{ field.key }}" {{ attrs }}>
                   {% if field.value == "" %}<option value="">Selecione</option>{% endif %}
                   {% for option in field.options %}
@@ -3199,6 +3208,7 @@
   <script src="/static/js/new_user/14_post_save_return.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/15_meu_perfil_sections.js?v={{ asset_version }}"></script>
   <script src="/static/js/new_user/16_ui_feedback.js?v={{ asset_version }}"></script>
+  <script src="/static/js/new_user/17_private_actions_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/auth_profile_inline_editor_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/admin_subprocess_inline_editor_v1.js?v={{ asset_version }}"></script>
   <script src="/static/js/modules/admin_profile_multi_select_v1.js?v={{ asset_version }}"></script>
