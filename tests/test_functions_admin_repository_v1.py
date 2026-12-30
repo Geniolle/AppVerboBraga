@@ -430,10 +430,10 @@ def test_saved_function_exposes_system_profile_label():
     payload["system_profile"] = "legado"
     ok, _reason, key = _repo().save_row(session, payload, context=CONTEXT)
     assert ok is True
-    # O rotulo vem da lista Perfis no sistema (sem lista, mostra a chave interna).
+    # O rotulo vem da lista Perfis no sistema (semente: Legado).
     row = next(r for r in _repo().list_rows(session, context=CONTEXT, with_labels=True) if r["key"] == key)
     assert row["system_profile"] == "legado"
-    assert row["system_profile_label"] == "legado"
+    assert row["system_profile_label"] == "Legado"
     assert _repo()._build_row(
         {"system_profile": "legado", "label": "Diretor", "key": key}, {"legado": "Legado"}
     )["system_profile_label"] == "Legado"

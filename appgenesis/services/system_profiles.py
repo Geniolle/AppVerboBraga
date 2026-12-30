@@ -45,7 +45,8 @@ def load_system_profile_config_v1(session: Session | None) -> dict[str, Any]:
     # Configuracao do menu Administrativo (onde vive a lista Perfis no sistema). Sem sessao, vazio.
     if session is None:
         return {}
-    return _load_menu_config(session, SYSTEM_PROFILE_MENU_KEY)
+    # Sem lista gravada, usa a semente (mesma lista inicial). Lista gravada passa a ter prioridade.
+    return ensure_system_profile_list_v1(_load_menu_config(session, SYSTEM_PROFILE_MENU_KEY))
 
 
 def load_system_profile_options_v1(session: Session | None) -> list[tuple[str, str]]:
