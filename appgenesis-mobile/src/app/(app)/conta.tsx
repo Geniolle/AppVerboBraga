@@ -2,14 +2,14 @@ import * as ImagePicker from 'expo-image-picker';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import * as api from '@/api';
 import { lastSeen } from '@/format';
 import { setPushConsent } from '@/push';
 import { useSession, useSignedIn } from '@/session';
 import { useLoad } from '@/useLoad';
-import { Avatar, Button, Card, ErrorNote, Icon, Notice, Placeholder, Screen, Text, usePalette } from '@/ui';
+import { Avatar, Button, Card, ErrorNote, Icon, Notice, Placeholder, Screen, Sheet, Text, usePalette } from '@/ui';
 
 export default function Account() {
   const signedIn = useSignedIn();
@@ -25,6 +25,7 @@ export default function Account() {
   const [pushNote, setPushNote] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoNote, setPhotoNote] = useState('');
+  const [photoMenu, setPhotoMenu] = useState(false);
   useEffect(() => {
     void api.getPushSetting().then(setPush).catch(() => setPush(null));
   }, []);
@@ -46,8 +47,8 @@ export default function Account() {
     }
   };
 
-
   const pickPhoto = async () => {
+    setPhotoMenu(false);
     setPhotoNote('');
     const picked = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
@@ -70,12 +71,16 @@ export default function Account() {
   };
 
   const dropPhoto = async () => {
+    setPhotoMenu(false);
     setPhotoNote('');
+    setPhotoBusy(true);
     try {
       await api.removePhoto();
       setPhoto('');
     } catch (reason) {
       setPhotoNote(reason instanceof Error ? reason.message : 'Não foi possível remover a foto.');
+    } finally {
+      setPhotoBusy(false);
     }
   };
 
@@ -98,16 +103,36 @@ export default function Account() {
     <Screen title="A minha conta" back>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.person}>
-          <Avatar name={user.name} photo={user.photo_url} size={84} />
-          <View style={styles.photoRow}>
-            <Button label="Escolher foto" busy={photoBusy} onPress={() => void pickPhoto()} />
-            {user.photo_url ? <Button plain label="Remover foto" onPress={() => void dropPhoto()} /> : null}
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mudar a foto de perfil"
+            accessibilityState={{ busy: photoBusy, disabled: photoBusy }}
+            disabled={photoBusy}
+            onPress={() => setPhotoMenu(true)}
+            style={styles.photo}>
+            <Avatar name={user.name} photo={user.photo_url} size={84} />
+            <View style={[styles.pencil, { backgroundColor: palette.primary, borderColor: palette.bg }]}>
+              {photoBusy
+                ? <ActivityIndicator size="small" color={palette.onPrimary} />
+                : <Icon name="ui-edit" size={16} color={palette.onPrimary} />}
+            </View>
+          </Pressable>
           <Notice message={photoNote} />
           <Text size="heading" bold style={styles.center}>{user.name}</Text>
           <Text tone="muted" style={styles.center}>{user.email}</Text>
           <Text tone="muted" style={styles.center}>{entity.name}</Text>
         </View>
+
+        <Pressable accessibilityRole="button" onPress={() => router.push('/dados')}>
+          <Card style={styles.device}>
+            <Icon name="user-round" color={palette.primary} />
+            <View style={styles.label}>
+              <Text bold>Atualizar os meus dados</Text>
+              <Text size="small" tone="muted">Os mesmos dados do site, sempre iguais nos dois lados.</Text>
+            </View>
+            <Icon name="ui-next" color={palette.muted} />
+          </Card>
+        </Pressable>
 
         <Text accessibilityRole="header" size="heading" bold>Check-in</Text>
         <Card style={styles.checkin}>
@@ -175,6 +200,13 @@ export default function Account() {
         />
         <Text size="small" tone="muted" style={styles.center}>Versão {Constants.expoConfig?.version}</Text>
       </ScrollView>
+      {photoMenu ? (
+        <Sheet title="Foto de perfil" onClose={() => setPhotoMenu(false)}>
+          <Button label="Alterar imagem" onPress={() => void pickPhoto()} />
+          {user.photo_url ? <Button soft tone="error" label="Remover imagem" onPress={() => void dropPhoto()} /> : null}
+          <Button plain label="Cancelar" onPress={() => setPhotoMenu(false)} />
+        </Sheet>
+      ) : null}
     </Screen>
   );
 }
@@ -185,7 +217,11 @@ const styles = StyleSheet.create({
   checkin: { flexDirection: 'column', alignItems: 'stretch', gap: 12 },
   label: { flex: 1, minWidth: 0 },
   person: { alignItems: 'center', gap: 2, paddingVertical: 12 },
-  photoRow: { alignItems: 'center', gap: 8, marginVertical: 10 },
+  photo: { marginBottom: 8 },
+  pencil: {
+    position: 'absolute', right: -4, bottom: -4, width: 32, height: 32, borderRadius: 16, borderWidth: 2,
+    alignItems: 'center', justifyContent: 'center',
+  },
   leave: { marginTop: 12 },
   center: { textAlign: 'center' },
 });

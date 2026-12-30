@@ -34,6 +34,6 @@ def test_visualizacao_usa_a_ocupacao_da_linha():
 
 
 def test_telefone_internacional_gravado_sem_espacos():
-    source = _read("appgenesis/routes/profile/handlers/personal.py")
+    source = _read("appgenesis/services/personal_profile_save.py")
     assert 'clean_primary_phone = "".join(clean_primary_phone.split())' in source
     assert "Dados atualizados com sucesso." in source

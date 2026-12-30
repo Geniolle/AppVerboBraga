@@ -44,3 +44,36 @@ test('escolher quem fica: a primeira é a sugestão e nomes iguais ficam distint
   assert.deepEqual(form.choiceLabels(options), ['Ana · sugestão', 'Rui', 'Rui (2)']);
   assert.deepEqual(form.choiceLabels([]), []);
 });
+
+const group = (extra = {}) => ({
+  key: 'filhos', label: 'Filhos', item_label: 'Filho', count: null, quantity_label: '', max: 10, can_add: true,
+  rows: [{ id: '1', fields: [field('nome', 'Ana', { required: true })] }],
+  blank: [field('nome', '', { required: true })],
+  ...extra,
+});
+
+test('grupo: sem mudanças não se envia; mudar, acrescentar ou remover envia o grupo inteiro', () => {
+  const family = group();
+  const rows = form.rowsOf(family);
+  assert.equal(form.rowsToSend(family, rows), null);
+  assert.deepEqual(form.rowsToSend(family, [{ ...rows[0], values: { nome: 'Rita' } }]), [{ id: '1', values: { nome: 'Rita' } }]);
+  const added = { ...form.newRow(family, 'x'), values: { nome: 'Rui' } };
+  assert.deepEqual(form.rowsToSend(family, [...rows, added]), [{ id: '1', values: {} }, { id: '', values: { nome: 'Rui' } }]);
+  assert.deepEqual(form.rowsToSend(family, []), []);
+});
+
+test('grupo com número pedido: completa linhas e nunca tira uma com dados', () => {
+  const family = group({ count: 3 });
+  const rows = form.fitRows(family, form.rowsOf(family));
+  assert.equal(rows.length, 3);
+  assert.equal(form.rowsToSend(family, rows), null);
+  const typed = [rows[0], { ...rows[1], values: { nome: 'Rui' } }, rows[2]];
+  assert.deepEqual(form.fitRows({ ...family, count: 1 }, typed).map((row) => row.values.nome), ['Ana', 'Rui']);
+});
+
+test('grupo: linha vazia só falta preencher quando foi a pessoa a acrescentá-la', () => {
+  const family = group();
+  const blank = form.newRow(family, 'x');
+  assert.deepEqual(form.missingInRow(family, blank).map((item) => item.key), ['nome']);
+  assert.deepEqual(form.missingInRow({ ...family, count: 2 }, blank), []);
+});

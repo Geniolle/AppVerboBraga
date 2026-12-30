@@ -1,5 +1,5 @@
 // Regras dos formulários, sem ecrã. Quem decide campos, opções e obrigatórios é o servidor.
-import type { FormField } from '@/api';
+import type { FormField, FormGroup, RowValues } from '@/api';
 
 export type Values = Record<string, string>;
 
@@ -59,3 +59,40 @@ export function choiceLabels(options: { label: string }[]): string[] {
     return `${label}${before ? ` (${before + 1})` : ''}${index === 0 ? ' · sugestão' : ''}`;
   });
 }
+
+// ---------------------------------------------------------------------------
+// Grupos de linhas (Meus dados)
+// ---------------------------------------------------------------------------
+/** Uma linha no ecrã. `id` vazio: linha nova. `slot` só serve para o ecrã a distinguir das outras. */
+export type Row = { slot: string; id: string; fields: FormField[]; values: Values };
+
+export const rowsOf = (group: FormGroup): Row[] =>
+  group.rows.map((row) => ({ slot: row.id, id: row.id, fields: row.fields, values: valuesOf(row.fields) }));
+
+export const isBlank = (row: Row): boolean => !Object.values(row.values).some((value) => value.trim());
+
+export const newRow = (group: FormGroup, slot: string): Row => ({
+  slot, id: '', fields: group.blank, values: valuesOf(group.blank),
+});
+
+/** Com um número de linhas pedido, completa até lá. Uma linha com dados nunca sai sozinha. */
+export function fitRows(group: FormGroup, rows: Row[]): Row[] {
+  if (group.count === null) return rows;
+  const fitted = [...rows];
+  while (fitted.length > group.count && !fitted[fitted.length - 1].id && isBlank(fitted[fitted.length - 1])) fitted.pop();
+  while (fitted.length < group.count) fitted.push(newRow(group, `nova-${fitted.length + 1}`));
+  return fitted;
+}
+
+/** As linhas a enviar, ou null se nada mudou. Vai sempre o grupo inteiro: uma linha que falta apaga-se. */
+export function rowsToSend(group: FormGroup, rows: Row[]): RowValues[] | null {
+  const changed = rows.map((row) => ({ id: row.id, values: valuesToSend(row.fields, row.values, valuesOf(row.fields)) }));
+  const same = rows.length >= group.rows.length
+    && rows.every((row, index) => (row.id ? row.id === group.rows[index]?.id : isBlank(row)))
+    && changed.every((row) => !Object.keys(row.values).length);
+  return same ? null : changed;
+}
+
+/** Campos por preencher numa linha. Linha vazia num grupo com número pedido conta como limpa. */
+export const missingInRow = (group: FormGroup, row: Row): FormField[] =>
+  group.count !== null && isBlank(row) ? [] : missingFields(row.fields, row.values);

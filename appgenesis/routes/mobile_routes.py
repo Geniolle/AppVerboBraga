@@ -27,7 +27,15 @@ from appgenesis.domains.auth.use_cases import (
 )
 from appgenesis.models import Member, User
 from appgenesis.modules.bookstore.catalog import CatalogError
-from appgenesis.services import mobile_bookstore, mobile_forms, mobile_home, mobile_push, mobile_sessions, mobile_views
+from appgenesis.services import (
+    mobile_bookstore,
+    mobile_forms,
+    mobile_home,
+    mobile_profile,
+    mobile_push,
+    mobile_sessions,
+    mobile_views,
+)
 from appgenesis.services.auth_attempts import reserve_auth_attempt
 from appgenesis.services.entity_scoped_sync import mirror_member_to_entity
 from appgenesis.services.profile_photo import delete_profile_photo_file, save_profile_photo_upload
@@ -441,3 +449,36 @@ def mobile_record_state(request: Request, menu_key: str, record_id: str, data: S
 def mobile_delete_record(request: Request, menu_key: str, record_id: str) -> dict[str, Any]:
     with _authenticated(request) as (session, actor):
         return mobile_forms.delete_app_record(session, actor, menu_key, record_id)
+
+
+# ###################################################################################
+# (7) MEUS DADOS
+# ###################################################################################
+class ProfileFormInput(BaseModel):
+    tab: str = Field("", max_length=120)
+    values: FieldValues = {}
+
+
+class GroupRowInput(BaseModel):
+    id: str = Field("", max_length=20)
+    values: FieldValues = {}
+
+
+class ProfileInput(BaseModel):
+    tab: str = Field(max_length=120)
+    values: FieldValues = {}
+    groups: Annotated[dict[FieldKey, Annotated[list[GroupRowInput], Field(max_length=100)]], Field(max_length=50)] = {}
+
+
+@router.post("/me/form")
+def mobile_profile_form(request: Request, data: ProfileFormInput) -> dict[str, Any]:
+    """Uma aba de Meus dados para os valores atuais. Nao grava nada."""
+    with _authenticated(request) as (session, actor):
+        return mobile_profile.get_app_profile_form(session, actor, tab=data.tab, values=data.values)
+
+
+@router.post("/me/data")
+def mobile_profile_save(request: Request, data: ProfileInput) -> dict[str, Any]:
+    with _authenticated(request) as (session, actor):
+        groups = {key: [row.model_dump() for row in rows] for key, rows in data.groups.items()}
+        return mobile_profile.save_app_profile(session, actor, tab=data.tab, values=data.values, groups=groups)

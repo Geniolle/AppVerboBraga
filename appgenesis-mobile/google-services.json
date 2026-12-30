@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "834168406592",
+    "project_id": "appgenesis-8fbdb",
+    "storage_bucket": "appgenesis-8fbdb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:834168406592:android:833d93a303d231e4c495a5",
+        "android_client_info": {
+          "package_name": "pt.appgenesis.teste"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAFXhnM4kfLKZ0VTKlPNN6IUhSituRtstE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

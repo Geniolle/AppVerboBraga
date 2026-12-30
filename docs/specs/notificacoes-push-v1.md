@@ -30,4 +30,6 @@ Decisões fechadas com o dono do projeto em 2026-12-29.
 ## Estado
 
 - Feito: tabelas, migration, token, interruptor, rotas, testes do formato e do corpo do envio.
-- Por fazer: gatilho na gravação da pendência, `clear_notice` ao resolver, app (`expo-notifications`, interruptor, toque).
+- Feito: gatilho na gravação da pendência e interruptor em A minha conta.
+- O APK precisa de `appgenesis-mobile/google-services.json` (`android.googleServicesFile` no `app.json`). Sem ele o Android responde "Default FirebaseApp is not initialized" ao ligar os avisos. É configuração do cliente, não um segredo; a chave da conta de serviço fica só no EAS. O workflow "App móvel" falha se o APK sair sem ela.
+- Por confirmar em cada APK novo: ligar os avisos num telemóvel e receber um.
