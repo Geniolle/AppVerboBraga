@@ -1,15 +1,18 @@
-import { SplashScreen, Stack } from 'expo-router';
+import { SplashScreen, Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 
 import { SessionProvider, useSession } from '@/session';
+import { listenPushTaps } from '@/push';
 import { Splash } from '@/Splash';
 import { Button, Placeholder, usePalette } from '@/ui';
 
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const router = useRouter();
+  useEffect(() => listenPushTaps((menu, record) => router.push(`/m/${encodeURIComponent(menu)}/${encodeURIComponent(record)}` as never)), [router]);
   return (
     <SessionProvider>
       <Bar />
