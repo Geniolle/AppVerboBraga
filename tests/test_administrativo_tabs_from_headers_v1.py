@@ -21,8 +21,8 @@ def test_administrativo_seeded_tabs_match_seed_labels():
         ("dados_empresa", "Dados da empresa", "#empresa-card"),
         ("utilizador", "Utilizador", "#create-user-card"),
         ("admin_sistema", "Administradores do sistema", "#system-admins-card"),
-        ("funcoes_administrativas", "Perfil de autorização", "#funcoes-administrativas-card"),
-        ("perfil_de_autorizacao", "Funções administrativas", "#auth-profile-card"),
+        ("funcoes_administrativas", "Funções administrativas", "#funcoes-administrativas-card"),
+        ("perfil_de_autorizacao", "Perfil de autorização", "#auth-profile-card"),
         ("adam", "Adam", "#adam-settings-card"),
     ]
 
@@ -56,7 +56,7 @@ def test_cabecalho_funcoes_administrativas_abre_as_funcoes_e_nao_o_perfil():
 
     labels = dict(ADMINISTRATIVO_SEED_HEADERS_V1)
     tab, target = ADMINISTRATIVO_HEADER_TABS_V1["custom_funcoes_administrativas"]
-    assert labels["custom_funcoes_administrativas"] == "Perfil de autorização"
+    assert labels["custom_funcoes_administrativas"] == "Funções administrativas"
     assert tab == FUNCTIONS_ADMIN_CONFIG.key
     assert target == "#" + FUNCTIONS_ADMIN_CONFIG.default_target
     assert ADMINISTRATIVO_HEADER_TABS_V1["custom_perfil_de_autorizacao"][0] == "perfil_de_autorizacao"
