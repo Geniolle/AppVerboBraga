@@ -74,3 +74,22 @@ def test_lista_do_campo_modulo_vem_da_configuracao_nao_do_codigo(monkeypatch):
         lambda session: [Modulo("livraria", "Livraria"), Modulo("cantina", "Cantina")],
     )
     assert toggles.list_configurable_modules_v1(None) == [("livraria", "Livraria"), ("cantina", "Cantina")]
+
+
+def test_perfil_atribuido_ao_modulo_so_aparece_onde_o_modulo_esta_ativo(monkeypatch):
+    # Atribuir o perfil ao modulo: o perfil com module_key so fica visivel na entidade com o modulo ativo.
+    from appgenesis.admin_subprocesses.repositories import auth_profile_repository as repo_module
+
+    ativos = {(1001, "livraria")}
+    monkeypatch.setattr(toggles, "_tem_acesso_v1", lambda session, entity_id, key: (entity_id, key) in ativos)
+    monkeypatch.setattr(repo_module, "resolve_entity_id_for_auth_profiles_v1", lambda session, ctx: ctx["selected_entity_id"])
+
+    com_modulo = {"key": "vendedor_da_livraria", "module_key": "livraria"}
+    sem_modulo = {"key": "dados_basicos", "module_key": ""}
+
+    def visiveis(entity_id):
+        ctx = {"selected_entity_id": entity_id}
+        return [row["key"] for row in (com_modulo, sem_modulo) if repo_module._modulo_visivel_v1(None, ctx, row)]
+
+    assert visiveis(1001) == ["vendedor_da_livraria", "dados_basicos"]
+    assert visiveis(1002) == ["dados_basicos"]
