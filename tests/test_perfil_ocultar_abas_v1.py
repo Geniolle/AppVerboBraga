@@ -60,6 +60,24 @@ def test_opcoes_do_perfil_so_oferecem_registos_inativos():
     assert groups == [("app_reporte.__inativos", "app_reporte:sala")]
 
 
+def test_app_nao_mostra_inativos_quando_o_perfil_os_oculta():
+    from appgenesis.services.access_filter import HIDDEN_INACTIVE_RECORDS_KEY_V1
+    from appgenesis.services.mobile_views import _without_profile_hidden
+
+    records = [
+        {"record_id": "1", "section_key": "sala", "state": "ativo"},
+        {"record_id": "2", "section_key": "sala", "state": "inativo"},
+        {"record_id": "3", "section_key": "outra", "state": "ativo"},
+    ]
+    # Sem regra de ocultar, nada sai.
+    assert [row["record_id"] for row in _without_profile_hidden(records, frozenset())] == ["1", "2", "3"]
+    # Com "Ocultar registos inativos": so sai o inativo.
+    hidden = frozenset({HIDDEN_INACTIVE_RECORDS_KEY_V1})
+    assert [row["record_id"] for row in _without_profile_hidden(records, hidden)] == ["1", "3"]
+    # Aba oculta: sai a aba inteira.
+    assert [row["record_id"] for row in _without_profile_hidden(records, frozenset({"outra"}))] == ["1", "2"]
+
+
 def test_aba_de_consulta_nao_e_um_cabecalho_do_perfil():
     setting = {
         "key": "app_reporte",

@@ -152,9 +152,11 @@ function RecordList({ menu }: { menu: api.Menu }) {
             style={[styles.searchInput, { color: palette.text }]}
           />
         </View>
-        <View style={styles.segments}>
-          <Segments labels={labels} second={second} onChange={setSecond} />
-        </View>
+        {data?.hide_inactive_records ? null : (
+          <View style={styles.segments}>
+            <Segments labels={labels} second={second} onChange={setSecond} />
+          </View>
+        )}
         {data && data.tabs.length > 1 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             <Chip label="Tudo" selected={!tab} onPress={() => setTab('')} />
