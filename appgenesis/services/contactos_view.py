@@ -11,6 +11,7 @@ Nao se criam pessoas em Contactos: entram por conta ou convite.
 from __future__ import annotations
 
 import json
+import unicodedata
 from typing import Any, Optional
 
 from sqlalchemy import select
@@ -298,6 +299,17 @@ def _departments_by_member(session: Session, entity_id: int) -> dict[int, list[t
     return grouped
 
 
+def _name_sort_key(record: dict[str, Any]) -> tuple[bool, str, str]:
+    # A-Z pelo nome, sem maiusculas nem acentos; sem nome vai para o fim.
+    name = str(record["values"].get("custom_nome") or "").strip()
+    folded = "".join(c for c in unicodedata.normalize("NFKD", name.casefold()) if not unicodedata.combining(c))
+    return (not folded, folded, str(record["record_id"]))
+
+
+def sort_by_name(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(records, key=_name_sort_key)
+
+
 def list_contactos(
     session: Session,
     *,
@@ -323,7 +335,7 @@ def list_contactos(
     ]
     if state is not None:
         records = [r for r in records if r["state"] == state]
-    return records
+    return sort_by_name(records)
 
 
 def _find_member(session: Session, entity_id: int, record_id: Any) -> Optional[EntityMember]:
