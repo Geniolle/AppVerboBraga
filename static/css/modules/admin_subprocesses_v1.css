@@ -1072,12 +1072,6 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
   align-items: center;
 }
 
-.admin-hidden-rules-help-v1 {
-  margin: 4px 0 8px;
-  color: #64748b;
-  font-size: 0.85rem;
-}
-
 @media (max-width: 720px) {
   .admin-hidden-rule-row-v1 {
     grid-template-columns: 1fr;
