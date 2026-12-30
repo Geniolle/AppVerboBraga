@@ -10,6 +10,10 @@ Este guia define o padrao visual minimo para campos e botoes no AppGenesis.
   - `static/css/login.css`
   - `static/css/user_invite_accept.css`
 
+## Entrada (login) em vidro
+
+O login, a escolha da entidade, as páginas da palavra-passe e o convite partilham `static/css/login.css`: fundo do universo (`static/img/login-universo.webp`, gerado para o projeto, sem direitos de terceiros), cartão em vidro e texto claro. As cores vêm das variáveis do topo desse ficheiro; uma cor clara fixa num campo ou num cartão deixa o texto ilegível. Quem pede menos transparência no sistema recebe o cartão opaco. `user_invite_accept.css` só tem o que o convite acrescenta.
+
 ## Campos (input/select/textarea)
 
 - Altura padrao de controle: `42px`

@@ -1,15 +1,19 @@
+/* Entrada em vidro sobre o universo. Vale tambem para escolher entidade e para redefinir a palavra-passe. */
 :root {
-  --page-bg: #eef1f8;
-  --card-bg: #ffffff;
-  --text: #17233a;
-  --muted: #7a879d;
-  --line: #d3dced;
+  color-scheme: dark;
+  --page-bg: #02040c;
+  --glass: linear-gradient(145deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05) 45%, rgba(120, 150, 255, 0.07)), rgba(8, 13, 30, 0.38);
+  --control-bg: rgba(5, 9, 22, 0.5);
+  --text: #f4f7ff;
+  --muted: #c3cde2;
+  --line: rgba(255, 255, 255, 0.34);
+  --link: #a9c6ff;
   --primary: #2f6ce5;
   --primary-hover: #2458c3;
-  --ok: #1f7a49;
-  --ok-bg: #e8f7ef;
-  --error: #a22f2f;
-  --error-bg: #feefef;
+  --ok: #b6f2cf;
+  --ok-bg: rgba(16, 92, 54, 0.55);
+  --error: #ffd0d0;
+  --error-bg: rgba(122, 26, 34, 0.6);
 }
 
 * {
@@ -22,28 +26,29 @@ body {
   padding: 24px;
   display: grid;
   place-items: center;
-  background:
-    radial-gradient(circle at -8% 40%, #dfe6f6 0, #dfe6f6 10%, transparent 10.5%),
-    radial-gradient(circle at 110% 30%, #e4e9f7 0, #e4e9f7 9%, transparent 9.5%),
-    var(--page-bg);
+  background: var(--page-bg);
   font-family: "Source Sans 3", "Segoe UI", Tahoma, sans-serif;
   color: var(--text);
 }
 
-body.is-admin {
-  background:
-    radial-gradient(circle at 12% 12%, #ffecc9 0, #ffecc9 8%, transparent 8.5%),
-    radial-gradient(circle at 90% 88%, #d9e6ff 0, #d9e6ff 10%, transparent 10.5%),
-    #f6f7fb;
+/* Camada fixa em vez de background-attachment: fixed, que o iPhone nao respeita. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url("/static/img/login-universo.webp") center / cover no-repeat;
 }
 
    .card {
   width: min(540px, 100%);
-  background: var(--card-bg);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
   border-radius: 18px;
-  border: 1px solid #dde4f2;
+  border: 1px solid rgba(255, 255, 255, 0.24);
   padding: 36px 34px 30px;
-  box-shadow: 0 22px 40px rgba(20, 37, 70, 0.09);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
    .admin-card {
@@ -61,7 +66,7 @@ body.is-admin {
    .language-form__label {
   font-size: 14px;
   font-weight: 700;
-  color: #41506b;
+  color: var(--text);
 }
 
    .language-form__select {
@@ -71,7 +76,7 @@ body.is-admin {
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 0 14px;
-  background: #fff;
+  background: var(--control-bg);
   color: var(--text);
   font-size: 14px;
 }
@@ -94,9 +99,9 @@ h1 {
   margin-bottom: 14px;
   padding: 5px 11px;
   border-radius: 999px;
-  border: 1px solid #d7e2fb;
-  color: #1a4eb7;
-  background: #edf3ff;
+  border: 1px solid var(--line);
+  color: var(--link);
+  background: var(--control-bg);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -113,13 +118,13 @@ h1 {
    .alert.ok {
   color: var(--ok);
   background: var(--ok-bg);
-  border-color: #bce6ce;
+  border-color: rgba(126, 226, 168, 0.45);
 }
 
    .alert.error {
   color: var(--error);
   background: var(--error-bg);
-  border-color: #f2c7c7;
+  border-color: rgba(255, 150, 150, 0.5);
 }
 
    .field {
@@ -137,29 +142,47 @@ h1 {
    .field select {
   width: 100%;
   min-height: var(--ui-control-height);
-  border: 1px solid var(--ui-control-border-color);
+  border: 1px solid var(--line);
   border-radius: var(--ui-control-border-radius);
   padding: 0 var(--ui-control-padding-x);
   font-size: var(--ui-control-font-size);
   color: var(--text);
-  background: #fff;
+  background: var(--control-bg);
   outline: none;
 }
 
-   .field input.readonly-field {
-  background: #f3f6fb;
-  color: #526176;
+/* A lista aberta de um select nao tem o vidro por tras. */
+select option {
+  color: var(--text);
+  background: #0b1226;
+}
+
+/* O browser pinta de claro o que preenche sozinho: fica com as cores do vidro. */
+.field input:-webkit-autofill,
+.field input:-webkit-autofill:hover,
+.field input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  transition: background-color 99999s;
+}
+
+/* Campo bloqueado: passa por cima do cinzento claro de ui-standards.css, que usa !important. */
+body .card .field input:is(:disabled, [readonly]):not([type="hidden"]) {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: var(--muted) !important;
+  -webkit-text-fill-color: var(--muted);
+  opacity: 1;
   cursor: not-allowed;
 }
 
    .field input::placeholder {
-  color: #98a4b8;
+  color: #aab6cf;
 }
 
    .field input:focus,
    .field select:focus {
-  border-color: var(--ui-control-focus-border);
-  box-shadow: var(--ui-control-focus-ring);
+  border-color: var(--link);
+  box-shadow: 0 0 0 3px rgba(130, 170, 255, 0.38);
 }
 
    .field-help {
@@ -184,7 +207,7 @@ h1 {
 
    .inline-link {
   font-size: 16px;
-  color: var(--primary);
+  color: var(--link);
   text-decoration: none;
   font-weight: 500;
 }
@@ -211,6 +234,16 @@ h1 {
 
    .primary-btn:hover {
   background: var(--primary-hover);
+}
+
+/* O contorno de foco tem de se ver no vidro escuro. */
+.primary-btn:focus-visible,
+.inline-link:focus-visible,
+.switch-mode a:focus-visible,
+.toggle-password:focus-visible,
+.language-form__select:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
 }
 
    .providers {
@@ -264,7 +297,7 @@ h1 {
   margin: 30px 0 0;
   text-align: center;
   font-size: 17px;
-  color: #1d2940;
+  color: var(--text);
 }
 
    .switch-mode.secondary {
@@ -274,7 +307,7 @@ h1 {
 }
 
    .switch-mode a {
-  color: var(--primary);
+  color: var(--link);
   text-decoration: none;
   font-weight: 700;
 }
@@ -298,16 +331,16 @@ h1 {
 }
 
    .metric-card {
-  border: 1px solid #dbe4f8;
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px;
-  background: #f9fbff;
+  background: var(--control-bg);
 }
 
    .metric-label {
   display: block;
   font-size: 12px;
-  color: #5d6981;
+  color: var(--muted);
   margin-bottom: 6px;
 }
 
@@ -316,7 +349,7 @@ h1 {
   font-size: 24px;
   line-height: 1.1;
   font-weight: 800;
-  color: #1b2f57;
+  color: var(--text);
 }
 
 @media (max-width: 560px) {
@@ -361,6 +394,9 @@ h1 {
 .login-entity img {
   width: 48px;
   height: 48px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #ffffff; /* um logotipo escuro perdia-se no vidro */
   object-fit: contain;
 }
 
@@ -411,17 +447,26 @@ h1 {
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #6b7483;
+  color: #dbe5ff;
   cursor: pointer;
 }
 
 .toggle-password:hover,
 .toggle-password:focus-visible {
-  color: #0e5abc;
-  background: #edf1f6;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .toggle-password svg {
   width: 18px;
   height: 18px;
+}
+
+/* Quem pede menos transparencia no sistema fica com o cartao opaco. */
+@media (prefers-reduced-transparency: reduce) {
+  .card {
+    background: #0b1226;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

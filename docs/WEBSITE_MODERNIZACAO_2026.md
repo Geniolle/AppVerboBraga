@@ -63,7 +63,7 @@ Redesenho visual e funcional da página inicial pública (`/`) da Igreja Verbo d
 
 ## 12. Problemas conhecidos e pendências
 - **Fotografias reais** da igreja ainda não existem: a imagem provisória é o cartaz EKBALLO.
-- **Login e recuperação de palavra-passe** não foram redesenhados: partilham `login.css` com o modo administrador e os fluxos de palavra-passe. Fica para uma iteração própria.
+- **Login e recuperação de palavra-passe**: redesenhados em 2026-12-29, em vidro sobre o universo (`docs/ui-style-guide.md`).
 - **Eventos com o mesmo cartaz**: a sheet usa o mesmo `ID_DA_IMAGEM` em vários eventos. Cada evento precisa do seu ficheiro.
 - **Chá de mulheres**: imagem `779ec938.ID_DA_IMAGEM.154809.png` ainda não está na pasta do Drive.
 - **Vídeo de fundo**: não implementado (não há vídeo autorizado).

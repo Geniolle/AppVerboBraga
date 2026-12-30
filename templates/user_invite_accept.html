@@ -3,20 +3,13 @@
 {% block title %}Ativar conta{% endblock %}
 
 {% block head_extra %}
+  <link rel="stylesheet" href="/static/css/login.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/css/user_invite_accept.css?v={{ asset_version }}">
-  <style>
-    .password-pair { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .password-field { position: relative; }
-    .password-field input { width: 100%; padding-right: 44px; }
-    .toggle-password { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
-    .toggle-password:hover, .toggle-password:focus-visible { color: var(--primary); background: var(--readonly-bg); }
-    .toggle-password svg { width: 18px; height: 18px; }
-  </style>
 {% endblock %}
 
 {% block body %}
   <main class="page">
-    <section class="card">
+    <section class="card invite-card">
       <h1>Ativar conta</h1>
       <p class="subtitle">Complete os dados abaixo para ativar o acesso.</p>
 
@@ -98,7 +91,7 @@
             </div>
           </div>
           <div class="actions">
-            <button type="submit">Ativar conta</button>
+            <button class="primary-btn" type="submit">Ativar conta</button>
             <a class="link-btn" href="/login">Voltar ao login</a>
           </div>
         </form>

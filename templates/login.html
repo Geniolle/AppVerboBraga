@@ -216,7 +216,7 @@
         <input type="hidden" name="login_mode" value="login">
         <div class="field">
           <label for="email">{{ t('auth.login.email') }}</label>
-          <input id="email" name="email" type="email" required value="{{ email }}" placeholder="{{ t('auth.login.email_placeholder') }}">
+          <input id="email" name="email" type="email" required value="{{ email }}">
         </div>
 
         <div class="field-row">
@@ -225,7 +225,7 @@
         </div>
         <div class="field">
           <div class="password-field">
-            <input id="password" name="password" type="password" required placeholder="{{ t('auth.login.password_placeholder') }}">
+            <input id="password" name="password" type="password" required>
             <button type="button" class="toggle-password" data-toggle-password="password" aria-label="Exibir palavra-passe" aria-pressed="false" title="Exibir palavra-passe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
         </div>
