@@ -160,7 +160,7 @@ Sempre que existir uma listagem administrativa com estado ativo/inativo, o layou
    - Ativo: `entity-status entity-status-active`, com cor verde.
    - Inativo: `entity-status entity-status-inactive`, com cor vermelha.
 5. O botão de eliminar deve aparecer apenas no bloco de inativos.
-6. O backend também deve validar a regra de eliminação, impedindo eliminar registos ativos. Exceção: ausências por acabar (`docs/specs/minhas-escalas-v1.md`).
+6. O backend também deve validar a regra de eliminação, impedindo eliminar registos ativos. Exceção: menus com "Na app, permitir eliminar registos ativos até a data passar" (`docs/specs/registos-vencidos-v1.md`).
 7. O rodapé das tabelas deve seguir o padrão visual da aba Entidade:
    - seletor de entradas por página com espaçamento da linha superior;
    - paginação alinhada à direita;

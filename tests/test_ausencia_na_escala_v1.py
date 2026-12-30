@@ -16,7 +16,6 @@ from appgenesis.services import process_record_save
 from appgenesis.routes.profile.handlers.scale_absence import apply_scale_absence_v1
 from appgenesis.services import leader_home as lh
 from appgenesis.services import scale_absences as absences
-from appgenesis.services.process_records_service import create_process_record
 
 access, db = base.access, base.db
 ANA, BRUNO, DORA, LIA, EVA, NAMES = base.ANA, base.BRUNO, base.DORA, base.LIA, base.EVA, base.NAMES
@@ -352,32 +351,3 @@ def test_lugar_da_ausencia_em_aberto_deixa_simular_mesmo_sem_pessoa(db):
     assert escala in absences.waiting_place_ids(db, entity_id=1, menu_settings=MENUS)
     _leader_ok(db)
     assert escala not in absences.waiting_place_ids(db, entity_id=1, menu_settings=MENUS)
-
-
-# ###################################################################################
-# ELIMINAR (app: deslizar a linha)
-# ###################################################################################
-def test_ausencia_ativa_que_nao_acabou_elimina_se(db):
-    _post(db, ANA, 0, 0)  # acaba hoje: ainda conta
-    record = _absence(db)
-    assert record.state == "ativo"
-    assert "eliminado" in _post(db, ANA, 0, 0, action="delete", record_id=record.record_id)
-    assert _absence(db) is None
-
-
-def test_ausencia_ativa_que_ja_acabou_nao_se_elimina(db):
-    create_process_record(
-        db, entity_id=1, menu_key=ABSENCES, created_by_user_id=100 + ANA,
-        values={"de": _day(-3), "ate": _day(-1), "motivo": "Férias"},
-    )
-    db.commit()
-    record = _absence(db)
-    assert "Só se eliminam registos inativos" in _post(db, ANA, -3, -1, action="delete", record_id=record.record_id)
-    assert _absence(db) is not None
-
-
-def test_so_o_menu_das_ausencias_deixa_eliminar_ativos():
-    values = {"de": _day(1), "ate": _day(2)}
-    assert absences.is_open_absence(MENUS, entity_id=1, menu_key=ABSENCES, values=values)
-    assert not absences.is_open_absence(MENUS, entity_id=1, menu_key=SCALE, values=values)
-    assert not absences.is_open_absence(MENUS, entity_id=1, menu_key=ABSENCES, values={})
