@@ -1478,6 +1478,13 @@ Só configuração em produção, sem código nem deploy.
 - Reproduzido o erro com os parâmetros de navegação em teste isolado. Os parâmetros são excluídos da validação de chaves de configuração e nunca são persistidos ou utilizados como destino. Pedidos só com metadados ou com campos desconhecidos são rejeitados.
 - No Genesys passaram 23 testes focados, pyflakes e a suíte do CI com 2369 aprovados e 12 ignorados. A validação da nova imagem na ficha de produção depende do merge e deploy.
 
+### Agenda — serviço de sessões WhatsApp Web (fase 3)
+
+- Ramo feat/whatsapp-web-sessoes. Compose separado por número de entidade, perfil persistente e socket Unix privado. Sem portas publicadas, ligação automática, alteração de dados ou operação nova no Adam. A fase 4 trata da autorização, dos campos e da ligação ao painel.
+- No Genesys, a fase 2 (#1239) foi publicada com backup verificado, aplicação saudável e preparação validada na entidade 1001 sem envio. Para a fase 3 passaram 4 testes Node, o arranque e fecho do Chromium sem rede, node --check, npm audit das dependências instaladas, 52 testes focados e a suíte após rebase (2709 aprovados, 12 ignorados).
+- O Chromium não iniciou com a sandbox interna no Docker do Genesys. O teste sem rede usou CONTAINER_ONLY_SANDBOX=1 em contentor descartável sem privilégios. A opção reduz isolamento e fica desligada por defeito. Exige decisão antes de qualquer ligação real. A versão de Puppeteer difere da original para evitar dependências vulneráveis. A compatibilidade com o WhatsApp real fica por validar.
+- Reversão do serviço isolado com docker compose down no respetivo projeto e entidade, preservando volumes. Sem sessão emparelhada ou envio real nesta fase.
+
 ### Agenda — seleção do método de envio por entidade (fase 2)
 
 - PR do ramo refactor/mensagens-metodos-envio. O painel, o teste por comando e a rotina semanal usam a mesma preparação. A ausência do campo mantém a Cloud API. Um método inválido ou indisponível bloqueia o envio antes da reserva semanal.

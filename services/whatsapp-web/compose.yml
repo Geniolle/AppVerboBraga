@@ -1,0 +1,30 @@
+name: genesis-wa-${ENTITY_NUMBER:?}
+services:
+  connector:
+    build: .
+    environment:
+      ENTITY_NUMBER: ${ENTITY_NUMBER:?}
+      CONTAINER_ONLY_SANDBOX: "${CONTAINER_ONLY_SANDBOX:-0}"
+    init: true
+    restart: unless-stopped
+    user: node
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=192m
+    shm_size: 192m
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 180
+    volumes:
+      - auth:/sessions
+      - ipc:/run/wa
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').request({socketPath:'/run/wa/api.sock',path:'/v1/'+process.env.ENTITY_NUMBER+'/status',method:'POST',headers:{'Content-Type':'application/json'}},r=>process.exit(r.statusCode===200?0:1)).end('{}')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  auth:
+  ipc:
