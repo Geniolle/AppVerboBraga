@@ -29,3 +29,18 @@ def test_convite_usa_o_mesmo_visual():
     html = Path("templates/user_invite_accept.html").read_text(encoding="utf-8")
     assert html.index("/static/css/login.css") < html.index("/static/css/user_invite_accept.css")
     assert "#ffffff" not in Path("static/css/user_invite_accept.css").read_text(encoding="utf-8")
+
+
+def test_campos_de_nova_palavra_passe_nao_mostram_o_olho_nativo():
+    # Edge (Chromium) mostra o seu proprio olho, que ::-ms-reveal nao esconde; autocomplete="new-password" evita-o.
+    checks = {
+        "templates/user_invite_accept.html": ("invite_password", "invite_confirm_password"),
+        "templates/login.html": ("password", "confirm_password"),
+        "templates/password_reset_confirm.html": ("password", "confirm_password"),
+    }
+    for name, fields in checks.items():
+        html = Path(name).read_text(encoding="utf-8")
+        for field in fields:
+            # So o campo de criar palavra-passe (com minlength); o login do administrador usa outro id e fica como esta.
+            tag = next(part.split(">", 1)[0] for part in html.split(f'id="{field}"')[1:] if "minlength" in part.split(">", 1)[0])
+            assert 'autocomplete="new-password"' in tag, (name, field)
