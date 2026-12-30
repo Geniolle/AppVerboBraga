@@ -11,7 +11,7 @@ from appgenesis.db.session import SessionLocal
 from appgenesis.models.entity import Entity
 from appgenesis.models import Department
 from appgenesis.services.process_records_service import list_process_records
-from appgenesis.domains.webhooks.agenda_delivery import send_agenda_message
+from appgenesis.services.message_transport import prepare_delivery
 from appgenesis.services.whatsapp_settings import (
     claim_weekly_message_slot,
     finish_weekly_message_slot,
@@ -108,24 +108,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print("Sem reuniões elegíveis; nenhuma mensagem preparada.")
             continue
         if args.scheduled:
-            if not configuration.get("scheduled_enabled") or not all(
-                configuration.get(key) for key in (
-                    "scheduled_recipient", "access_token", "phone_number_id", "template_name", "template_language"
-                )
-            ):
+            delivery = prepare_delivery(selected_entity_id, "weekly", configuration)
+            if delivery is None:
                 continue
             with SessionLocal() as session:
                 if not claim_weekly_message_slot(session, selected_entity_id, week_key):
                     continue
-            success, _, _ = send_agenda_message(
-                selected_entity_id, "weekly",
-                configuration["scheduled_recipient"], message,
-                access_token=configuration["access_token"],
-                phone_number_id=configuration["phone_number_id"],
-                graph_api_version=configuration["graph_api_version"],
-                template_name=configuration["template_name"],
-                template_language=configuration["template_language"],
-            )
+            success, _, _ = delivery.send(message)
             with SessionLocal() as session:
                 finish_weekly_message_slot(session, selected_entity_id, week_key, accepted=success)
             if not success:
@@ -135,22 +124,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not args.send_test:
             print("Modo de pré-visualização: nenhuma mensagem enviada.")
             continue
-        if not configuration.get("enabled") or not all(
-            configuration.get(key) for key in (
-                "test_recipient_phone", "access_token", "phone_number_id", "template_name", "template_language"
-            )
-        ):
+        delivery = prepare_delivery(selected_entity_id, "test", configuration)
+        if delivery is None:
             print("Envio bloqueado: complete e ative a configuração individual na aba Mensagens.")
             return 2
-        success, message_id, error = send_agenda_message(
-            selected_entity_id, "test",
-            configuration["test_recipient_phone"], message,
-            access_token=configuration["access_token"],
-            phone_number_id=configuration["phone_number_id"],
-            graph_api_version=configuration["graph_api_version"],
-            template_name=configuration["template_name"],
-            template_language=configuration["template_language"],
-        )
+        success, _, error = delivery.send(message)
         if not success:
             print(f"Envio não confirmado: {error}")
             overall_status = 1
