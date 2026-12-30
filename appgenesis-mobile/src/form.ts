@@ -79,7 +79,9 @@ export const newRow = (group: FormGroup, slot: string): Row => ({
 export function fitRows(group: FormGroup, rows: Row[]): Row[] {
   if (group.count === null) return rows;
   const fitted = [...rows];
-  while (fitted.length > group.count && !fitted[fitted.length - 1].id && isBlank(fitted[fitted.length - 1])) fitted.pop();
+  for (let last = fitted.at(-1); last && fitted.length > group.count && !last.id && isBlank(last); last = fitted.at(-1)) {
+    fitted.pop();
+  }
   while (fitted.length < group.count) fitted.push(newRow(group, `nova-${fitted.length + 1}`));
   return fitted;
 }
