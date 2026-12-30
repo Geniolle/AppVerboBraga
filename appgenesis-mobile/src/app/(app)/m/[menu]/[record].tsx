@@ -115,8 +115,6 @@ function Details({ detail }: { detail: api.RecordDetail }) {
   const key = toCard(record, fields).titleKey;
   const heading = filled.find((field) => field.key === key && !linkFor(field, record.values[key] ?? ''));
   const rows = filled.filter((field) => field !== heading);
-  // O servidor não manda o valor destes: diz-se o nome, sem afirmar que está preenchido.
-  const onSite = fields.filter((field) => !field.supported);
   return (
     <>
       {heading ? (
@@ -137,9 +135,6 @@ function Details({ detail }: { detail: api.RecordDetail }) {
           </View>
         ))}
       </View>
-      {onSite.length ? (
-        <Text size="small" tone="muted">Só no site, por agora: {onSite.map((field) => field.label).join(', ')}.</Text>
-      ) : null}
     </>
   );
 }
