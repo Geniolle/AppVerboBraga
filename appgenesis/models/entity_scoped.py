@@ -236,7 +236,7 @@ class EntityMenuField(TimestampMixin, Base):
     menu_key: Mapped[str] = mapped_column(String(80), primary_key=True)
     field_key: Mapped[str] = mapped_column(String(80), primary_key=True)
     field_type: Mapped[str] = mapped_column(String(20), nullable=False, default="text", server_default=text("'text'"))
-    label: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    label: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default=text("''"))
     is_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
