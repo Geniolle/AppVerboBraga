@@ -51,7 +51,7 @@ def _parse(field, raw):
 
 def validated_changes(fields, form, rules, has_token):
     by_key = {f["key"]: f for f in fields}
-    allowed = set(by_key)
+    allowed = {k for k, field in by_key.items() if field["kind"] != "actions"}
     if "access_token" in allowed:
         allowed.add("clear_access_token")
     # Metadados do controlador de navegação. Nunca gravar nem usar como destino.

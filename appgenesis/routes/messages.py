@@ -74,3 +74,19 @@ def send_messages_test(request: Request):
 
 
 __all__ = ["router", "public_whatsapp_settings"]
+
+
+################################################################################
+# (3) CONTROLO PRIVADO DA SESSÃO
+################################################################################
+
+@router.post("/settings/mensagens/session/{action}")
+def manage_session(request: Request, action: str):
+    from fastapi.responses import JSONResponse
+    from appgenesis.use_cases.message_session import authorized_number, session_result
+
+    with SessionLocal() as session:
+        number = authorized_number(session, _require_messages_admin(request, session), action)
+    if request.headers.get("X-Entity-Number") != str(number):
+        raise HTTPException(409, "Atualize a entidade ativa.")
+    return JSONResponse(session_result(number, action), headers={"Cache-Control": "no-store, private"})

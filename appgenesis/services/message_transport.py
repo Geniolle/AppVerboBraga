@@ -8,6 +8,8 @@ from appgenesis.domains.webhooks.agenda_delivery import send_agenda_message
 # (1) MÉTODO E DESTINO DA ENTIDADE
 ################################################################################
 
+SESSION_FIELD = "custom_message_session"
+ACTIONS = ("status", "start", "qr", "stop")
 TRANSPORT_FIELD = "custom_message_transport"
 CLOUD_API = "cloud_api"
 WHATSAPP_WEB = "whatsapp_web"

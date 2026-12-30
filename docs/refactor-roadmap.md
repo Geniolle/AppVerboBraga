@@ -1478,6 +1478,13 @@ Só configuração em produção, sem código nem deploy.
 - Reproduzido o erro com os parâmetros de navegação em teste isolado. Os parâmetros são excluídos da validação de chaves de configuração e nunca são persistidos ou utilizados como destino. Pedidos só com metadados ou com campos desconhecidos são rejeitados.
 - No Genesys passaram 23 testes focados, pyflakes e a suíte do CI com 2369 aprovados e 12 ignorados. A validação da nova imagem na ficha de produção depende do merge e deploy.
 
+### Agenda — controlo de sessão em Mensagens (fase 4)
+
+- PR do ramo feat/whatsapp-web-painel. Fase 3 (#1241) publicada após backup verificado de 60 tabelas. A máscara de criação do backup restringiu os ficheiros novos do serviço. Corrigidas permissões apenas do código. Serviço 1001 saudável, inativo, sem portas publicadas ou redução da sandbox.
+- O comando configure_summary_fields --web-session cria no cabeçalho Mensagens duas listas locais. As opções usam chave técnica seguida de | e rótulo editável. A simulação com a estrutura da entidade 1001 passa de 30 para 32 campos sem duplicar. Sem escrita na base de produção.
+- O painel verifica permissões, regras e número ativo. O complemento panel.compose.yml monta só o socket de WA_ENTITY_NUMBER. Manter WA_PAIRING_ENTITIES vazio até autorização de ligação. QR transitório, sem cache. Adam não recebe ações de emparelhamento nem acesso ao QR.
+- Testes no Genesys com 64 focados, 2717 aprovados e 12 ignorados na suíte, 7 verificações após rebase do PR de perfis. Chromium em 1280 e 390 com QR simulado. Socket real em leitura respondeu 200 para 1001 e 404 para outro número. Por validar após deploy a ficha em produção. Nenhuma sessão emparelhada ou mensagem enviada.
+
 ### Agenda — serviço de sessões WhatsApp Web (fase 3)
 
 - Ramo feat/whatsapp-web-sessoes. Compose separado por número de entidade, perfil persistente e socket Unix privado. Sem portas publicadas, ligação automática, alteração de dados ou operação nova no Adam. A fase 4 trata da autorização, dos campos e da ligação ao painel.
