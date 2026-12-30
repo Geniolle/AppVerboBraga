@@ -1,4 +1,5 @@
-import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { AppState } from 'react-native';
 
 import * as api from '@/api';
 
@@ -69,6 +70,22 @@ export function SessionProvider({ children }: PropsWithChildren) {
     void follow(restoredState());
   }, [follow]);
 
+  // Perfil e menus vêm do servidor: o que o site muda (perfil, menus, campos) entra ao voltar à app.
+  const loadSignedIn = useCallback(async () => {
+    const [profile, menus] = await Promise.all([api.getProfile(), api.getMenus()]);
+    setState((current) => (current.status === 'in' ? { ...current, profile, menus } : current));
+  }, []);
+  const signedInRef = useRef(false);
+  useEffect(() => {
+    signedInRef.current = state.status === 'in';
+  }, [state.status]);
+  useEffect(() => {
+    const change = AppState.addEventListener('change', (status) => {
+      if (status === 'active' && signedInRef.current) void loadSignedIn().catch(() => undefined);
+    });
+    return () => change.remove();
+  }, [loadSignedIn]);
+
   const value = useMemo<SessionValue>(
     () => ({
       state,
@@ -91,12 +108,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
           ? { ...current, profile: { ...current.profile, user: { ...current.profile.user, ...user } } }
           : current));
       },
-      reloadMenus: async () => {
-        const menus = await api.getMenus();
-        setState((current) => (current.status === 'in' ? { ...current, menus } : current));
-      },
+      reloadMenus: loadSignedIn,
     }),
-    [state, follow],
+    [state, follow, loadSignedIn],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;
