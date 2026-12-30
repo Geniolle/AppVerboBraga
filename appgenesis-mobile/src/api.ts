@@ -304,6 +304,7 @@ export async function logout(): Promise<void> {
 // Leitura
 // ---------------------------------------------------------------------------
 export const getMenus = () => authorized<{ menus: Menu[] }>('/menus').then((data) => data.menus);
+export const getProfile = () => authorized<Profile>('/me');
 
 export const getHome = () =>
   authorized<{ cards: HomeCard[]; campaigns?: Campaign[] }>('/home').then((data) => ({
