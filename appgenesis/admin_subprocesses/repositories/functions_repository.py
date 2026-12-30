@@ -14,6 +14,7 @@ from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
 from appgenesis.admin_subprocesses.rotulos import all_departments_label, all_roles_label, load_rotulos_v1
+from appgenesis.services.system_profiles import load_system_profile_options_v1, system_profile_labels_v1
 from appgenesis.services.user_system import (
     ALLOWED_USER_SYSTEM_TYPES,
     get_user_system_type_label_v1,
@@ -296,7 +297,7 @@ def _module_key_from_payload_v1(session: Any, payload: dict[str, Any], context: 
 
 
 class FunctionsAdminRepository(BaseAdminSubprocessRepository):
-    def _build_row(self, item: dict[str, Any]) -> dict[str, Any]:
+    def _build_row(self, item: dict[str, Any], system_labels: dict[str, str]) -> dict[str, Any]:
         status_value = _normalize_status(item.get("status"))
         scope_mode = _normalize_scope_mode(item.get("visibility_scope_mode"))
         label = str(item.get("label") or "").strip()
@@ -310,7 +311,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             "key": str(item.get("key") or ""),
             "label": label,
             "system_profile": system_profile,
-            "system_profile_label": get_user_system_type_label_v1(system_profile),
+            "system_profile_label": get_user_system_type_label_v1(system_profile, system_labels),
             "status": status_value,
             "status_label": FUNCTIONS_STATUS_LABELS[status_value],
             "visibility_scope_mode": scope_mode,
@@ -359,7 +360,8 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                 if not active_by_module[module_key]:
                     continue
             visible.append(item)
-        rows = [self._build_row(item) for item in visible if str(item.get("key") or "").strip()]
+        system_labels = system_profile_labels_v1(load_system_profile_options_v1(session))
+        rows = [self._build_row(item, system_labels) for item in visible if str(item.get("key") or "").strip()]
         if with_labels:
             _add_organization_labels_v1(session, context, rows)
         return rows

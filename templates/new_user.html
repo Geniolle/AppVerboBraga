@@ -980,11 +980,9 @@
                       <div class="field">
                         <label for="create_user_system_profile">Perfil no Sistema</label>
                         <select id="create_user_system_profile" name="system_profile">
-                          <option value="default" {% if not form_data.system_profile or form_data.system_profile == "default" %}selected{% endif %}>User</option>
-                          {% if current_user_can_manage_tenant_structure %}
-                          <option value="owner" {% if form_data.system_profile == "owner" %}selected{% endif %}>Admin</option>
-                          <option value="super_user" {% if form_data.system_profile == "super_user" %}selected{% endif %}>Super User</option>
-                          {% endif %}
+                          {% for value, label in system_profile_options %}
+                          <option value="{{ value }}" {% if (form_data.system_profile or "default") == value %}selected{% endif %}>{{ label }}</option>
+                          {% endfor %}
                         </select>
                       </div>
                       <div class="field">
@@ -1057,16 +1055,14 @@
                   <label for="edit_user_system_profile">Perfil no Sistema</label>
                   {% if user_edit_data.system_type == "legado" %}
                   <select id="edit_user_system_profile" disabled>
-                    <option value="legado" selected>Legado</option>
+                    <option value="legado" selected>{{ system_profile_labels.get("legado", "") }}</option>
                   </select>
                   <input type="hidden" name="system_profile" value="legado">
                   {% else %}
                   <select id="edit_user_system_profile" name="system_profile" {% if user_readonly_mode %}disabled{% endif %}>
-                    <option value="default" {% if user_edit_data.system_type == "default" %}selected{% endif %}>User</option>
-                    {% if current_user_can_manage_tenant_structure %}
-                    <option value="owner" {% if user_edit_data.system_type == "owner" %}selected{% endif %}>Admin</option>
-                    <option value="super_user" {% if user_edit_data.system_type == "super_user" %}selected{% endif %}>Super User</option>
-                    {% endif %}
+                    {% for value, label in system_profile_options %}
+                    <option value="{{ value }}" {% if user_edit_data.system_type == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
                   </select>
                   {% endif %}
                 </div>
@@ -1174,11 +1170,18 @@
                         <div class="entity-create-body appgenesis-process-action-panel-v1">
                           <div class="admin-subsection">
                             <form id="create-system-admin-form" method="post" action="/users/new">
-                              <input type="hidden" name="system_profile" value="legado">
                               <input type="hidden" name="return_menu" value="administrativo">
                               <input type="hidden" name="return_admin_tab" value="admin_sistema">
                               <input type="hidden" name="return_target" value="#system-admins-card">
                               <div class="grid">
+                                <div class="field">
+                                  <label for="system_admin_system_profile">Perfil no sistema *</label>
+                                  <select id="system_admin_system_profile" name="system_profile" required>
+                                    {% for value, label in system_admin_profile_options %}
+                                    <option value="{{ value }}" {% if (form_data.system_profile or "legado") == value %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                  </select>
+                                </div>
                                 <div class="field">
                                   <label for="system_admin_full_name">Nome completo *</label>
                                   <input id="system_admin_full_name" name="full_name" required value="{{ form_data.full_name if form_data and form_data.system_profile == 'legado' else '' }}">

@@ -29,10 +29,16 @@ def test_legado_profile_rejected_on_normal_user_form():
     assert any("Administradores do sistema" in e for e in payload.errors)
 
 
-def test_legacy_admin_form_forces_legado_profile():
+def test_legacy_admin_form_accepts_legado_or_owner():
+    assert _normalize(system_profile="owner", legacy_admin_form=True).clean_system_type == "owner"
+    assert _normalize(system_profile="legado", legacy_admin_form=True).clean_system_type == "legado"
     payload = _normalize(system_profile="owner", legacy_admin_form=True)
-    assert payload.clean_system_type == "legado"
     assert payload.errors == []
+
+
+def test_legacy_admin_form_defaults_to_legado_for_other_profiles():
+    assert _normalize(system_profile="default", legacy_admin_form=True).clean_system_type == "legado"
+    assert _normalize(system_profile="super_user", legacy_admin_form=True).clean_system_type == "legado"
 
 
 def test_owner_tab_listed_for_administrativo():

@@ -78,6 +78,7 @@ from appgenesis.services.user_status import (
     normalize_user_account_status_v1,
     user_account_status_label_pt_v1,
 )
+from appgenesis.services.system_profiles import load_system_profile_options_v1, system_profile_labels_v1
 from appgenesis.services.user_system import (
     get_user_system_type_label_v1,
     normalize_user_system_type_v1,
@@ -794,6 +795,7 @@ def _resolve_scoped_users(
     scoped_entity_ids: list[int],
     system_types: set[str] | None = None,
 ) -> dict[str, Any]:
+    system_labels = system_profile_labels_v1(load_system_profile_options_v1(session))
     users_stmt = (
         select(
             User.id,
@@ -888,7 +890,7 @@ def _resolve_scoped_users(
             "entity_name": entity_name_by_member_id.get(int(row.member_id), "-"),
             "entity_number": entity_number_by_member_id.get(int(row.member_id)),
             "system_type": normalize_user_system_type_v1(row.system_type),
-            "system_type_label": get_user_system_type_label_v1(row.system_type),
+            "system_type_label": get_user_system_type_label_v1(row.system_type, system_labels),
             "created_at": row.created_at.strftime("%Y-%m-%d %H:%M") if row.created_at else "-",
         }
         for row in user_rows

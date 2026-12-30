@@ -861,11 +861,7 @@ FUNCTIONS_ADMIN_TECHNICAL_FIELDS = (
         input_name="functions_system_profile",
         field_type="select",
         required=True,
-        options=(
-            ("default", "User"),
-            ("super_user", "Super User"),
-            ("legado", "Legado"),
-        ),
+        options=(),
     ),
     AdminFieldConfig(
         key="visibility_scope_mode",
