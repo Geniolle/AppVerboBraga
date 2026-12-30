@@ -21,7 +21,7 @@ from appgenesis.services.user_system import (
 )
 
 from appgenesis.services.entity_menu_data import get_entity_menu_data, get_entity_menu_data_pair, set_entity_menu_data
-from appgenesis.services.entity_module_toggles import list_configurable_modules_v1
+from appgenesis.services.entity_module_toggles import list_configurable_modules_v1, module_active_v1
 from appgenesis.services.owner_scope import owner_entity_id_v1
 
 # Funcao automatica: aplica-se a todos os utilizadores (nao depende de atribuicao).
@@ -347,7 +347,19 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
         self, session: Any, context: dict[str, Any] | None = None, *, with_labels: bool = True
     ) -> list[dict[str, Any]]:
         _menu_config, items = _load_functions(session, context)
-        rows = [self._build_row(item) for item in items if str(item.get("key") or "").strip()]
+        # Funcao com Modulo inativo na entidade do contexto nao aparece na lista (mesma regra do acesso).
+        entity_id = _entity_id_from_context(context)
+        active_by_module: dict[str, bool] = {}
+        visible: list[dict[str, Any]] = []
+        for item in items:
+            module_key = str(item.get("module_key") or "").strip().lower()
+            if module_key and entity_id is not None:
+                if module_key not in active_by_module:
+                    active_by_module[module_key] = module_active_v1(session, entity_id, module_key)
+                if not active_by_module[module_key]:
+                    continue
+            visible.append(item)
+        rows = [self._build_row(item) for item in visible if str(item.get("key") or "").strip()]
         if with_labels:
             _add_organization_labels_v1(session, context, rows)
         return rows

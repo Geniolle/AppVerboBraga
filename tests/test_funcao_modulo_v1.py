@@ -7,7 +7,11 @@ escolhe o Modulo; a lista vem de app_modules.
 
 from dataclasses import dataclass
 
-from appgenesis.admin_subprocesses.registry import AUTHORIZATION_PROFILE_TECHNICAL_FIELDS, FUNCTIONS_ADMIN_TECHNICAL_FIELDS
+from appgenesis.admin_subprocesses.registry import (
+    AUTHORIZATION_PROFILE_TECHNICAL_FIELDS,
+    FUNCTIONS_ADMIN_CONFIG,
+    FUNCTIONS_ADMIN_TECHNICAL_FIELDS,
+)
 from appgenesis.admin_subprocesses.repositories import functions_repository as funcoes
 from appgenesis.services import access_filter
 from appgenesis.services import entity_module_toggles as toggles
@@ -77,3 +81,17 @@ def test_lista_do_modulo_vem_da_configuracao(monkeypatch):
         toggles, "_modulos_configuraveis_v1", lambda session: [Modulo("livraria", "Livraria"), Modulo("cantina", "Cantina")]
     )
     assert toggles.list_configurable_modules_v1(None) == [("livraria", "Livraria"), ("cantina", "Cantina")]
+
+
+def test_lista_nao_mostra_funcao_com_modulo_inativo_na_entidade(monkeypatch):
+    itens = [
+        {"key": "livraria_admin", "label": "Livraria (Admin)", "module_key": "livraria", "status": "ativo"},
+        {"key": "dados_basicos", "label": "Dados Básicos", "module_key": "", "status": "ativo"},
+    ]
+    monkeypatch.setattr(funcoes, "_load_functions", lambda session, context: ({}, [dict(i) for i in itens]))
+    monkeypatch.setattr(funcoes, "_add_organization_labels_v1", lambda session, context, rows: None)
+    monkeypatch.setattr(funcoes, "module_active_v1", lambda session, entity_id, key: entity_id == 1000)
+    na_1001 = funcoes.FunctionsAdminRepository(FUNCTIONS_ADMIN_CONFIG).list_rows(None, {"entity_id": 1001})
+    assert [row["key"] for row in na_1001] == ["dados_basicos"]
+    na_1000 = funcoes.FunctionsAdminRepository(FUNCTIONS_ADMIN_CONFIG).list_rows(None, {"entity_id": 1000})
+    assert [row["key"] for row in na_1000] == ["livraria_admin", "dados_basicos"]
