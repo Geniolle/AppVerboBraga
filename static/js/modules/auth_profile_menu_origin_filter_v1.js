@@ -101,6 +101,34 @@
     (root || global.document).querySelectorAll("[data-multi-depends]").forEach((wrapEl) => applyDependentMultiV2(wrapEl, false));
   }
 
+  // Objeto de autorizacao: botao Todos por coluna (Visualizar ou Alterar). Liga ou desliga so as linhas visiveis.
+  global.document.addEventListener("click", (event) => {
+    const buttonEl = event.target && event.target.closest ? event.target.closest("[data-object-select-all]") : null;
+    if (!buttonEl) {
+      return;
+    }
+    const panelEl = buttonEl.closest(".admin-object-levels-panel-v1");
+    if (!panelEl) {
+      return;
+    }
+    const kind = buttonEl.getAttribute("data-object-select-all");
+    const inputSelector = kind === "edit" ? "input[data-object-edit]" : "input[data-object-view]";
+    const inputs = Array.from(panelEl.querySelectorAll(inputSelector)).filter((inputEl) => {
+      const rowEl = inputEl.closest(".admin-object-level-row-v1");
+      return !inputEl.disabled && !(rowEl && rowEl.style.display === "none");
+    });
+    if (!inputs.length) {
+      return;
+    }
+    const turnOn = !inputs.every((inputEl) => inputEl.checked);
+    inputs.forEach((inputEl) => {
+      if (inputEl.checked !== turnOn) {
+        inputEl.checked = turnOn;
+        inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  });
+
   // Objeto de autorizacao: Alterar so com Visualizar; desligar Visualizar tambem desliga Alterar.
   global.document.addEventListener("change", (event) => {
     const target = event.target;
