@@ -176,7 +176,7 @@
         <div class="field">
           <label for="password">{{ t('auth.signup.password') }}</label>
           <div class="password-field">
-            <input id="password" name="password" type="password" minlength="8" required placeholder="{{ t('auth.signup.password_placeholder') }}">
+            <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required placeholder="{{ t('auth.signup.password_placeholder') }}">
             <button type="button" class="toggle-password" data-toggle-password="password" aria-label="Exibir palavra-passe" aria-pressed="false" title="Exibir palavra-passe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
         </div>
@@ -184,7 +184,7 @@
         <div class="field">
           <label for="confirm_password">{{ t('auth.signup.confirm_password') }}</label>
           <div class="password-field">
-            <input id="confirm_password" name="confirm_password" type="password" minlength="8" required placeholder="{{ t('auth.signup.confirm_password_placeholder') }}">
+            <input id="confirm_password" name="confirm_password" type="password" minlength="8" autocomplete="new-password" required placeholder="{{ t('auth.signup.confirm_password_placeholder') }}">
             <button type="button" class="toggle-password" data-toggle-password="confirm_password" aria-label="Exibir palavra-passe" aria-pressed="false" title="Exibir palavra-passe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
         </div>
