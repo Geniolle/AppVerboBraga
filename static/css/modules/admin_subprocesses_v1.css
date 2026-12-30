@@ -758,7 +758,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 {
   align-items: end;
 }
 
-/* Funcoes: linha 1 = Nome da funcao (3 colunas) + Estado (1); linha 2 = Entidade, Sistema, Departamento, Cargo. */
+/* Funcoes: linha 1 = Nome da funcao (3 colunas) + Estado (1); linha 2 = Departamento, Cargo, Sistema, Entidade. */
 @media (min-width: 721px) {
   form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -774,22 +774,22 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 {
     grid-row: 1;
   }
 
-  form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="entity_number"] {
+  form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="department_id"] {
     grid-column: 1;
     grid-row: 2;
   }
 
-  form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="visibility_scope_mode"] {
+  form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="role_id"] {
     grid-column: 2;
     grid-row: 2;
   }
 
-  form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="department_id"] {
+  form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="visibility_scope_mode"] {
     grid-column: 3;
     grid-row: 2;
   }
 
-  form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="role_id"] {
+  form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="entity_number"] {
     grid-column: 4;
     grid-row: 2;
   }
