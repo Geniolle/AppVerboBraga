@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
   chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: 'center' },
   segments: { flexDirection: 'row', borderRadius: 14, padding: 4 },
   segment: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  floatWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 12 },
+  floatWrap: { position: 'absolute', right: 20, alignItems: 'flex-end', gap: 12 },
   floatButton: {
     width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center',
     boxShadow: '0 4px 14px rgba(0,0,0,0.22)',
