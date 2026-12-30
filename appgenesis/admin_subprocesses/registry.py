@@ -856,6 +856,18 @@ FUNCTIONS_ADMIN_TECHNICAL_FIELDS = (
         ),
     ),
     AdminFieldConfig(
+        key="system_profile",
+        label="Perfil no sistema",
+        input_name="functions_system_profile",
+        field_type="select",
+        required=True,
+        options=(
+            ("default", "User"),
+            ("super_user", "Super User"),
+            ("legado", "Legado"),
+        ),
+    ),
+    AdminFieldConfig(
         key="visibility_scope_mode",
         label="Sistema",
         input_name="functions_visibility_scope_mode",
