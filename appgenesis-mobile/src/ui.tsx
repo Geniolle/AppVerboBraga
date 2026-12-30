@@ -186,17 +186,35 @@ export function Segments({ labels, second, onChange }: { labels: [string, string
 }
 
 /** Ação principal de uma lista: flutua, para a lista ocupar o ecrã todo. */
+/** Botão + centrado acima da barra de baixo. Toque abre a única ação (balão de vidro); o + roda para × e fecha. */
 export function FloatingButton({ label, bottom, onPress }: { label: string; bottom: number; onPress: () => void }) {
   const palette = usePalette();
+  const [open, setOpen] = useState(false);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [styles.floating, { bottom, backgroundColor: palette.primary, opacity: pressed ? 0.85 : 1 }]}>
-      <Icon name="ui-plus" color={palette.onPrimary} />
-      <Text bold tone="onPrimary">{label}</Text>
-    </Pressable>
+    <View pointerEvents="box-none" style={[styles.floatWrap, { bottom }]}>
+      {open ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={() => {
+            setOpen(false);
+            onPress();
+          }}
+          style={({ pressed }) => [styles.floatAction, { backgroundColor: palette.glass, borderColor: palette.glassLine, opacity: pressed ? 0.8 : 1 }]}>
+          <Text bold>{label}</Text>
+        </Pressable>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={open ? 'Fechar' : 'Novo registo'}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((value) => !value)}
+        style={({ pressed }) => [styles.floatButton, { backgroundColor: palette.primary, opacity: pressed ? 0.85 : 1 }]}>
+        <View style={{ transform: [{ rotate: open ? '45deg' : '0deg' }] }}>
+          <Icon name="ui-plus" size={30} color={palette.onPrimary} />
+        </View>
+      </Pressable>
+    </View>
   );
 }
 
@@ -449,10 +467,12 @@ const styles = StyleSheet.create({
   chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: 'center' },
   segments: { flexDirection: 'row', borderRadius: 14, padding: 4 },
   segment: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  floating: {
-    position: 'absolute', right: 20, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56,
-    borderRadius: 28, paddingLeft: 18, paddingRight: 24, boxShadow: '0 4px 14px rgba(0,0,0,0.22)',
+  floatWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 12 },
+  floatButton: {
+    width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center',
+    boxShadow: '0 4px 14px rgba(0,0,0,0.22)',
   },
+  floatAction: { minHeight: 48, borderRadius: 24, borderWidth: 1, paddingHorizontal: 22, justifyContent: 'center' },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   note: { borderRadius: 14, padding: 14 },
   placeholder: { paddingVertical: 48, paddingHorizontal: 24, gap: 8, alignItems: 'center' },
