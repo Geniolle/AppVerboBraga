@@ -239,30 +239,42 @@ body {
 }
 
    .dropdown-logout-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
-  margin: 0;
-  background: transparent;
-  color: #102746;
-  border: 0;
-  padding: 8px 2px;
-  text-align: left;
-  font-size: 16px;
-  font-weight: 500;
+  margin: 4px 0 0;
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  border-radius: 8px;
-  transition: background-color 0.16s ease, color 0.16s ease;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
-   .dropdown-logout-btn:hover,
+   .dropdown-logout-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10);
+}
+
    .dropdown-logout-btn:focus-visible {
-  background: #5f79cf;
-  color: #ffffff;
-  outline: none;
+  outline: 2px solid #5f79cf;
+  outline-offset: 2px;
 }
 
    .dropdown-logout-btn:active {
-  background: #4f68b8;
-  color: #ffffff;
+  background: #e2e8f0;
+  border-color: #64748b;
+  color: #0f172a;
+  box-shadow: none;
 }
 
    .layout {
