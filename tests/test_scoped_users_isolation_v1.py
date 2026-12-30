@@ -6,6 +6,7 @@ from sqlalchemy.pool import StaticPool
 
 from appgenesis.models import Base, Entity, Member, MemberEntity, MemberEntityStatus, User
 from appgenesis.models.entity_scoped import EntityMember, EntityUser
+from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 from appgenesis.services.page import _resolve_scoped_users
 
 
@@ -19,8 +20,9 @@ def _session():
     Base.metadata.create_all(
         engine,
         # entity_users: a lista mostra o ID do utilizador na entidade.
+        # sidebar_menu_settings: rotulos de Perfil no sistema (lista do menu Administrativo).
         tables=[Entity.__table__, Member.__table__, MemberEntity.__table__, User.__table__,
-                EntityMember.__table__, EntityUser.__table__],
+                EntityMember.__table__, EntityUser.__table__, SidebarMenuSetting.__table__],
     )
     return sessionmaker(bind=engine, future=True)()
 
