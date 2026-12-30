@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from appgenesis.services.system_profiles import ensure_system_profile_list_v1
 from typing import Any
 
 # Seed do menu administrativo: valores iniciais editaveis (cabecalhos de aba e configuracao de Dados da empresa).
@@ -84,6 +85,7 @@ def apply_administrativo_seed_v1(menu_config: dict[str, Any]) -> dict[str, Any]:
         if key not in existing_keys:
             fields.append({"key": key, "label": label, "field_type": "header"})
     result["additional_fields"] = fields
+    result = ensure_system_profile_list_v1(result)
     if not isinstance(result.get("dados_empresa_config"), dict):
         result["dados_empresa_config"] = administrativo_seed_dados_empresa_config_v1()
     else:

@@ -48,3 +48,20 @@ def test_valor_interno_e_normalizado_e_sem_rotulo_removido():
 def test_lista_inexistente_devolve_vazio():
     assert get_process_list_options_v1(_config(), "list_nao_existe") == []
     assert get_process_list_options_v1(None, "list_perfis_no_sistema") == []
+
+
+def test_seed_acrescenta_a_lista_sem_duplicar():
+    from appgenesis.services.administrativo_seed_v1 import apply_administrativo_seed_v1
+    from appgenesis.services.system_profiles import ensure_system_profile_list_v1
+
+    seeded = apply_administrativo_seed_v1({})
+    lists = [item for item in seeded["process_lists"] if item["key"] == "list_perfis_no_sistema"]
+    assert len(lists) == 1
+    assert get_process_list_options_v1(seeded, "list_perfis_no_sistema") == [
+        ("default", "User"),
+        ("owner", "Admin"),
+        ("super_user", "Super User"),
+        ("legado", "Legado"),
+    ]
+    again = ensure_system_profile_list_v1(seeded)
+    assert len([i for i in again["process_lists"] if i["key"] == "list_perfis_no_sistema"]) == 1
