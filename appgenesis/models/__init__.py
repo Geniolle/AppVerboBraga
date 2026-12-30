@@ -1,4 +1,3 @@
-from typing import TYPE_CHECKING
 
 from appgenesis.models.auth_attempt import AuthAttemptBucket
 from appgenesis.models.base import Base, TimestampMixin
@@ -69,9 +68,6 @@ from appgenesis.models.transport import (
 )
 from appgenesis.models.user import User
 
-if TYPE_CHECKING:
-    from appgenesis.models.profile import Profile, UserProfile
-
 __all__ = [
     "TransportCurrentRequest",
     "TransportImport",
@@ -133,19 +129,8 @@ __all__ = [
     "AppModule",
     "EntityModuleEntitlement",
     "SidebarMenuItem",
-    "Profile",
-    "UserProfile",
     "SidebarMenuSetting",
     "User",
 ]
 
 
-def __getattr__(name: str):
-    if name in {"Profile", "UserProfile"}:
-        from appgenesis.models.profile import Profile, UserProfile
-
-        return {
-            "Profile": Profile,
-            "UserProfile": UserProfile,
-        }[name]
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

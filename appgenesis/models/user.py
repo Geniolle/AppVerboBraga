@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -11,13 +11,6 @@ from appgenesis.models.enums import UserAccountStatus
 
 if TYPE_CHECKING:
     from appgenesis.models.member import Member
-    from appgenesis.models.profile import UserProfile
-
-
-def _resolve_user_profile_model_v1():
-    from appgenesis.models.profile import UserProfile
-
-    return UserProfile
 
 
 class User(Base, TimestampMixin):
@@ -43,10 +36,6 @@ class User(Base, TimestampMixin):
     created_by_user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
 
     member: Mapped["Member"] = relationship(back_populates="user_account")
-    profiles: Mapped[List["UserProfile"]] = relationship(
-        _resolve_user_profile_model_v1,
-        back_populates="user",
-    )
 
     __table_args__ = (
         CheckConstraint(
