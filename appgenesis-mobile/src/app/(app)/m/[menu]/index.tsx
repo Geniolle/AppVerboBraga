@@ -108,21 +108,17 @@ function RecordList({ menu }: { menu: api.Menu }) {
   );
   // Eliminar é 1 a 1: desliza-se o registo para a esquerda e toca-se na lixeira.
   const [removing, setRemoving] = useState<{ id: string; title: string } | null>(null);
-  const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState('');
   const removeOne = async () => {
     const target = removing;
     setRemoving(null);
     if (!target) return;
-    setBusy(true);
     setRemoveError('');
     try {
       await api.deleteRecord(menu.key, target.id);
       void reload();
     } catch (reason) {
       setRemoveError(reason instanceof Error ? reason.message : 'Não foi possível eliminar.');
-    } finally {
-      setBusy(false);
     }
   };
   const actions: FloatingAction[] = [];

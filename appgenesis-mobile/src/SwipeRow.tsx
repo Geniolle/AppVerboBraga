@@ -1,6 +1,6 @@
 // Linha que se desliza para a esquerda e mostra a lixeira no canto. Um registo de cada vez.
 // Sem gestos nativos extra: PanResponder e Animated do próprio React Native.
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon, usePalette } from '@/ui';
@@ -15,30 +15,28 @@ export function SwipeRow({ enabled, onDelete, children, label }: {
 }) {
   const palette = usePalette();
   const [x] = useState(() => new Animated.Value(0));
-  const offset = useRef(0);
 
-  const snap = (to: number) => {
-    offset.current = to;
-    Animated.spring(x, { toValue: to, useNativeDriver: true, friction: 9, tension: 90 }).start();
-  };
-
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          enabled && Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
-        onPanResponderMove: (_, gesture) => {
-          x.setValue(Math.max(-REVEAL, Math.min(0, offset.current + gesture.dx)));
-        },
-        onPanResponderRelease: (_, gesture) => {
-          const end = offset.current + gesture.dx;
-          snap(end < -REVEAL / 2 ? -REVEAL : 0);
-        },
-        onPanResponderTerminate: () => snap(offset.current),
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [enabled, x],
-  );
+  const pan = useMemo(() => {
+    let base = 0; // posição quando o gesto começa: fechado (0) ou aberto (-REVEAL)
+    const settle = (to: number) => {
+      base = to;
+      Animated.spring(x, { toValue: to, useNativeDriver: true, friction: 9, tension: 90 }).start();
+    };
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        enabled && Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
+      onPanResponderGrant: () => {
+        base = (x as Animated.Value & { __getValue: () => number }).__getValue();
+      },
+      onPanResponderMove: (_, gesture) => {
+        x.setValue(Math.max(-REVEAL, Math.min(0, base + gesture.dx)));
+      },
+      onPanResponderRelease: (_, gesture) => {
+        settle(base + gesture.dx < -REVEAL / 2 ? -REVEAL : 0);
+      },
+      onPanResponderTerminate: () => settle(base),
+    });
+  }, [enabled, x]);
 
   if (!enabled) return <>{children}</>;
 
@@ -49,7 +47,7 @@ export function SwipeRow({ enabled, onDelete, children, label }: {
           accessibilityRole="button"
           accessibilityLabel={`Eliminar ${label}`}
           onPress={() => {
-            snap(0);
+            Animated.spring(x, { toValue: 0, useNativeDriver: true, friction: 9, tension: 90 }).start();
             onDelete();
           }}
           style={styles.trash}>
