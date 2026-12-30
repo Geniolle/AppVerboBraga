@@ -55,7 +55,7 @@
     // Objeto e Ocultar sao listas multi: tem de se atualizar aqui, senao ficam com os campos da aba antiga.
     if (formEl) {
       formEl.querySelectorAll('select[data-depends-on="' + selectEl.name + '"]').forEach(applyDependentSelectV1);
-      formEl.querySelectorAll('[data-multi-depends][data-depends-on="' + selectEl.name + '"]').forEach((wrapEl) => applyDependentMultiV2(wrapEl, true));
+      formEl.querySelectorAll('[data-multi-depends][data-depends-on="' + selectEl.name + '"]').forEach((wrapEl) => applyDependentMultiV3(wrapEl, true));
     }
   }
 
@@ -96,9 +96,48 @@
     }
   }
 
+  // V3: o reset (marcar tudo) so acontece quando a aba muda de facto. Antes, a cascata ao abrir
+  // o formulario marcava todas as linhas do Objeto e apagava o valor gravado na vista.
+  function applyDependentMultiV3(wrapEl, resetChecks) {
+    const formEl = wrapEl.closest("form");
+    const parentName = wrapEl.getAttribute("data-depends-on") || "";
+    const parentEl = formEl && parentName ? formEl.querySelector('[name="' + parentName + '"]') : null;
+    if (!parentEl) {
+      return;
+    }
+    const parentValue = String(parentEl.value || "");
+    const lastParent = wrapEl.getAttribute("data-last-parent");
+    wrapEl.setAttribute("data-last-parent", parentValue);
+    const parentChanged = lastParent !== null && lastParent !== parentValue;
+    const shouldReset = resetChecks && parentChanged;
+    wrapEl.querySelectorAll("[data-groups]").forEach((itemEl) => {
+      const groups = itemEl.getAttribute("data-groups").split(" ");
+      const visible = groups.indexOf(parentValue) !== -1;
+      const inputs = Array.from(itemEl.querySelectorAll("input[type=checkbox]"));
+      itemEl.style.display = visible ? "" : "none";
+      inputs.forEach((inputEl) => {
+        if (!visible) {
+          inputEl.checked = false;
+        } else if (shouldReset) {
+          inputEl.checked = !wrapEl.hasAttribute("data-default-off");
+        }
+      });
+    });
+    const names = Array.from(wrapEl.querySelectorAll("[data-groups]"))
+      .filter((itemEl) => itemEl.style.display !== "none" && itemEl.querySelector("input[type=checkbox]") && itemEl.querySelector("input[type=checkbox]").checked)
+      .map((itemEl) => {
+        const nameEl = itemEl.querySelector(".admin-object-level-name-v1");
+        return nameEl ? nameEl.textContent.trim() : itemEl.textContent.trim();
+      });
+    const summaryEl = wrapEl.querySelector("[data-multi-summary]");
+    if (summaryEl) {
+      summaryEl.textContent = names.length ? names.join(", ") : "Selecione";
+    }
+  }
+
   function applyAllV1(root) {
     (root || global.document).querySelectorAll("select[data-depends-on]").forEach(applyDependentSelectV1);
-    (root || global.document).querySelectorAll("[data-multi-depends]").forEach((wrapEl) => applyDependentMultiV2(wrapEl, false));
+    (root || global.document).querySelectorAll("[data-multi-depends]").forEach((wrapEl) => applyDependentMultiV3(wrapEl, false));
   }
 
   // Objeto de autorizacao: botao Todos por coluna (Visualizar ou Alterar). Liga ou desliga so as linhas visiveis.
@@ -166,7 +205,7 @@
       return;
     }
     formEl.querySelectorAll('select[data-depends-on="' + target.name + '"]').forEach(applyDependentSelectV1);
-    formEl.querySelectorAll('[data-multi-depends][data-depends-on="' + target.name + '"]').forEach((wrapEl) => applyDependentMultiV2(wrapEl, true));
+    formEl.querySelectorAll('[data-multi-depends][data-depends-on="' + target.name + '"]').forEach((wrapEl) => applyDependentMultiV3(wrapEl, true));
   });
 
   if (global.document.readyState === "loading") {
