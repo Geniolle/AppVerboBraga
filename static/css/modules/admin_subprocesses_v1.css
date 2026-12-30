@@ -889,8 +889,8 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 }
 
 form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="entity_number"] input {
-  width: 130px;
-  min-width: 130px;
+  width: 100%;
+  min-width: 0;
 }
 
 /* Sessoes: NOME, Nº DA ENTIDADE, SISTEMA e ESTADO com a mesma largura; AÇÕES fica estreita. */
