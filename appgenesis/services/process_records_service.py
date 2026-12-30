@@ -110,8 +110,22 @@ def list_process_records(
     clean_entity_id = _require_entity_id(entity_id)
     clean_menu_key = _normalize_menu_key(menu_key)
     if contactos_view.is_contactos_view(clean_menu_key):
+        # Condicao "Registos do departamento da funcao" aplica-se a Contactos aqui (pessoas do departamento).
+        from appgenesis.services.access_filter import department_scope_v1, record_scope_for_menu_v1
+        from appgenesis.services.department_record_scope import DEPARTMENT_RECORD_SCOPE_V1
+
+        department_names = None
+        if viewer_user_id is not None and record_scope_for_menu_v1(
+            session, entity_id=clean_entity_id, user_id=viewer_user_id, menu_key=clean_menu_key
+        ) == DEPARTMENT_RECORD_SCOPE_V1:
+            department_names = department_scope_v1(
+                session, entity_id=clean_entity_id, user_id=viewer_user_id, menu_key=clean_menu_key
+            )[0]
         return contactos_view.list_contactos(
-            session, entity_id=clean_entity_id, state=_normalize_state(state) if state is not None else None
+            session,
+            entity_id=clean_entity_id,
+            state=_normalize_state(state) if state is not None else None,
+            department_names=department_names,
         )
     if equipa_view.is_equipa_view(clean_menu_key):
         team = equipa_view.list_team(session, entity_id=clean_entity_id, viewer_user_id=viewer_user_id)
