@@ -39,6 +39,7 @@ Para quem já confirmou e afinal vai faltar.
 - Só contam as escalas ativas de hoje em diante. Uma ausência em aberto já conta como ausência na escala automática e nas trocas.
 - Um departamento sem líder não tem quem receba o pedido: resolve-se no menu Escala.
 - **Permissões:** o líder precisa de Editar na Escala, nesse departamento, como se a alterasse à mão.
+- **Eliminar:** uma ausência que acaba hoje ou depois elimina-se mesmo ativa, sem a inativar antes. No app, desliza-se a linha para a esquerda e toca-se na lixeira. Precisa da ação Eliminar no perfil. As já acabadas não se eliminam no app. É a exceção à regra "só se eliminam inativos", que se mantém nos outros menus.
 - Sem configuração nova: usa `auto_scale.absences` e `auto_scale.scale` da Escala e `own_records_view`.
 
 ## Na Escala de trabalho

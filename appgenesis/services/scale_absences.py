@@ -118,6 +118,15 @@ def _period(link: _Link, values: dict[str, Any]) -> Optional[tuple[date, date]]:
     return min(start, end), max(start, end)
 
 
+def is_open_absence(menu_settings: Any, *, entity_id: Optional[int], menu_key: str, values: dict[str, Any]) -> bool:
+    """Registo do menu das ausências que acaba hoje ou depois: pode eliminar-se mesmo ativo."""
+    for link in _links(menu_settings, entity_id):
+        period = _period(link, values) if link.menu == menu_key else None
+        if period and period[1] >= _today():
+            return True
+    return False
+
+
 def _scales(session: Session, entity_id: int, link: _Link) -> list[tuple[str, dict[str, Any]]]:
     rows = session.execute(
         select(ProcessRecord.record_id, ProcessRecord.values_json).where(

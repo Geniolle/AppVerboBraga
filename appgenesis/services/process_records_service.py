@@ -217,10 +217,14 @@ def update_process_record(
     return True
 
 
-def delete_process_record(session: Session, *, entity_id: Any, menu_key: Any, record_id: Any) -> bool:
-    """Eliminar de vez um registo inativo. Ativos nao se eliminam."""
+def delete_process_record(
+    session: Session, *, entity_id: Any, menu_key: Any, record_id: Any, allow_active: bool = False
+) -> bool:
+    """Eliminar de vez um registo inativo. Ativos nao se eliminam, salvo allow_active (ausencia por acabar)."""
     row = _find_row(session, entity_id=entity_id, menu_key=menu_key, record_id=record_id)
-    if row is None or _to_dict(row, expiry_field_for_menu_v1(session, row.menu_key))["state"] != STATE_INACTIVE:
+    if row is None:
+        return False
+    if not allow_active and _to_dict(row, expiry_field_for_menu_v1(session, row.menu_key))["state"] != STATE_INACTIVE:
         return False
     session.delete(row)
     session.flush()

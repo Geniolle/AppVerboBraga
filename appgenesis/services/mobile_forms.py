@@ -45,6 +45,7 @@ from appgenesis.services.profile import (
 )
 from appgenesis.services.query_tabs import QUERY_TABS_KEY
 from appgenesis.services.request_cache import bypass_request_cache
+from appgenesis.services.scale_absences import is_open_absence
 from appgenesis.services.process_settings.additional_field_service import AUTO_FILL_INHERITED_V1
 from appgenesis.services.system_fields import SYSTEM_FIELD_TYPES_V1
 
@@ -181,6 +182,10 @@ def _record_actions(session: Any, actor: MobileActor, menu: _Menu, record: dict[
             action=action, menu_key=menu.key, menu_visible=True, granted_actions=menu.granted, record_scope=scope,
             record_owner_id=record.get("created_by_user_id"), user_id=actor.user_id,
             record_state=record.get("state"), section_key=tab, hidden_tabs=frozenset(),
+            active_deletable=action == "eliminar" and is_open_absence(
+                get_sidebar_menu_settings(session, active_entity_id=actor.entity_id), entity_id=actor.entity_id,
+                menu_key=menu.key, values=record.get("values") or {},
+            ),
         )
 
     actions = []
