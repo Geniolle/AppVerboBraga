@@ -44,7 +44,7 @@ export function Splash({ done, onDone }: { done: boolean; onDone: () => void }) 
 }
 
 const styles = StyleSheet.create({
-  fill: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  fill: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   bottom: { top: undefined, bottom: 0 },
   center: { alignItems: 'center', gap: 14 },
   logoWrap: { width: 112, height: 112, borderRadius: 28, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
