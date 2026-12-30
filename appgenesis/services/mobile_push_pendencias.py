@@ -103,7 +103,6 @@ def notify_pendencias_seguro(session: Session, entity_id: int) -> None:
     try:
         notify_pendencias(session, entity_id)
     except Exception:  # noqa: BLE001 - o registo já está gravado; o push é acessório
-        session.rollback()
         logger.exception("push: falha ao avisar pendências da entidade %s", entity_id)
 
 
