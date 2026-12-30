@@ -27,6 +27,8 @@ export type Tab = { key: string; label: string };
 export type RecordPage = {
   menu: { key: string; label: string };
   tabs: Tab[];
+  // Perfil com "Ocultar registos inativos": o servidor já não manda inativos; não se mostra o separador.
+  hide_inactive_records?: boolean;
   create_tabs: Tab[];
   fields: Field[];
   records: AppRecord[];

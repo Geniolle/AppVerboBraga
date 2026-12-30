@@ -10,7 +10,11 @@ from __future__ import annotations
 from typing import Any
 
 from appgenesis.models import User
-from appgenesis.services.access_filter import resolve_menu_actions_v1
+from appgenesis.services.access_filter import (
+    HIDDEN_INACTIVE_RECORDS_KEY_V1,
+    hidden_tab_keys_v1,
+    resolve_menu_actions_v1,
+)
 from appgenesis.services.mobile_sessions import MobileActor
 from appgenesis.services.mobile_settings import MAX_SHORTCUTS, is_site_only_menu_v1, mobile_options_v1
 from appgenesis.services.page import resolve_actor_processes_v1
@@ -209,7 +213,23 @@ def _record_menu(session: Any, actor: MobileActor, menu_key: str) -> tuple[dict[
     )
     if setting is None:
         return None
-    return setting, processes["process_maps"]["menu_process_history_map"].get(clean_menu_key) or []
+    records = processes["process_maps"]["menu_process_history_map"].get(clean_menu_key) or []
+    hidden = hidden_tab_keys_v1(session, entity_id=actor.entity_id, user_id=actor.user_id, menu_key=clean_menu_key)
+    if HIDDEN_INACTIVE_RECORDS_KEY_V1 in hidden:
+        setting["hide_inactive_records"] = True
+    return setting, _without_profile_hidden(records, hidden)
+
+
+def _without_profile_hidden(records: list[dict[str, Any]], hidden: frozenset[str]) -> list[dict[str, Any]]:
+    """Mesma regra do site (page.py): sem abas ocultas e, com "Ocultar registos inativos", sem inativos."""
+    if not hidden:
+        return records
+    hide_inactive = HIDDEN_INACTIVE_RECORDS_KEY_V1 in hidden
+    return [
+        row for row in records
+        if _key(row.get("section_key")) not in hidden
+        and not (hide_inactive and _key(row.get("state")) == "inativo")
+    ]
 
 
 def list_app_records(
@@ -243,6 +263,8 @@ def list_app_records(
     return {
         "menu": {"key": _key(setting.get("key")), "label": str(setting.get("label") or "")},
         "tabs": tabs,
+        # O app esconde o separador Inativos quando o perfil o oculta.
+        "hide_inactive_records": bool(setting.get("hide_inactive_records")),
         "create_tabs": list_create_tabs(session, actor, setting),
         "fields": fields,
         "records": [row for row, _ in page],
