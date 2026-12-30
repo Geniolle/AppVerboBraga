@@ -1694,3 +1694,10 @@ Só configuração em produção, sem código nem deploy.
 - **Dados em produção (PR #1228):** perfil `ausensias` (entidade 1000, Default) de `v2:exibir,editar,criar` para `v2:exibir,editar,criar,eliminar`; 8 perfis antes e depois. Backup antes: `appgenesis-prod-pre-486eefdd-20261230-115554.sql.gz`.
 - **Adam:** sem alteração.
 - **Validação:** `tests/test_registos_vencidos_v1.py` no CI. Falta o deploy e a validação em produção.
+
+## 2026-12-30 — `alembic check` limpo
+
+- **Causa:** `ProcessRecord` não era importado em `appgenesis/models/__init__.py`, por isso o Alembic dava a tabela `process_records` como sobra e propunha apagá-la. Passa a ser importado.
+- **Também:** `entity_menu_fields.label` ganha no modelo o valor por omissão que a tabela já tem; `support_entity_link_events.link_id` passa a BIGINT como a chave que referencia (migration `supportlinkbig01`).
+- **Proteção:** o job `browser` do CI corre `alembic check` depois das migrations.
+- **Adam:** sem alteração. **Validação:** CI. Falta o deploy.

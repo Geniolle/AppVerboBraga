@@ -103,6 +103,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: |
           python init_db.py
+          python -m alembic check  # modelos e migrations iguais; se falhar, nao aceitar as operacoes sem as ler
           python bootstrap_admin.py --name "CI Admin" --phone 910000000 --email "$ADMIN_LOGIN_EMAIL" --password "$ADMIN_LOGIN_PASSWORD" --entity "Entidade CI"
           python scripts/ci_seed_browser.py
       - name: Start app

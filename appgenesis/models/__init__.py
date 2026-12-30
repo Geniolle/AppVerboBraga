@@ -57,6 +57,7 @@ from appgenesis.models.modules import (
     EntityModuleEntitlement,
     SidebarMenuItem,
 )
+from appgenesis.models.process_record import ProcessRecord
 from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
 from appgenesis.models.support import SupportEvent, SupportMessage, SupportTicket
 from appgenesis.models.support_link import SupportEntityLink, SupportEntityLinkEvent
@@ -106,6 +107,7 @@ __all__ = [
     "EntitySequence",
     "EntityUser",
     "EntityUserRole",
+    "ProcessRecord",
     "ProcessRecordAudit",
     "RolePermission",
     "TimestampMixin",
