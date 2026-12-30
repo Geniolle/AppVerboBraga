@@ -594,8 +594,8 @@ def _resolve_actor_menu_process_maps(
                 menu_history_rows = [
                     row for row in menu_history_rows if row.get("created_by_user_id") == actor_user_id
                 ]
-            elif record_scope == DEPARTMENT_RECORD_SCOPE_V1:
-                # Condicao "Registos do departamento da funcao".
+            elif record_scope == DEPARTMENT_RECORD_SCOPE_V1 and menu_key != CONTACTOS_VIEW_MENU_KEY:
+                # Condicao "Registos do departamento da funcao" (Contactos ja filtra em list_contactos).
                 department_scope = load_department_record_scope_v1(
                     session,
                     entity_id=selected_entity_id,

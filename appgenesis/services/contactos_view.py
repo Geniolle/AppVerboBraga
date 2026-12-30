@@ -298,12 +298,25 @@ def _departments_by_member(session: Session, entity_id: int) -> dict[int, list[t
     return grouped
 
 
-def list_contactos(session: Session, *, entity_id: int, state: Optional[str] = None) -> list[dict[str, Any]]:
+def list_contactos(
+    session: Session,
+    *,
+    entity_id: int,
+    state: Optional[str] = None,
+    department_names: Optional[frozenset[str]] = None,
+) -> list[dict[str, Any]]:
+    """department_names (minusculas): Condicao "Registos do departamento da funcao". So entram pessoas
+    com vinculo ativo a um desses departamentos. None: sem restricao de departamento."""
     people = _people(session, entity_id)
     user_ids = _user_ids_by_member(session, [int(p.legacy_member_id) for p in people if p.legacy_member_id])
     admin_fields = _admin_fields(session, entity_id)
     rules = _quantity_rules(session, entity_id)
     departments = _departments_by_member(session, entity_id)
+    if department_names is not None:
+        people = [
+            p for p in people
+            if any(str(dept[0]).strip().casefold() in department_names for dept in departments.get(int(p.id), []))
+        ]
     records = [
         _to_record(p, user_ids.get(int(p.legacy_member_id or 0)), admin_fields, rules, departments.get(int(p.id), []))
         for p in people
