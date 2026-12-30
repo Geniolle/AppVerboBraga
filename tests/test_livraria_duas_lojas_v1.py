@@ -135,13 +135,16 @@ FORM = {
 }
 
 
-@pytest.mark.parametrize(("manages", "extra", "expected"), [
-    (True, {"module_toggles_present": "1"}, ["active"]),
-    (False, {"module_toggles_present": "1"}, []),
-    (True, {}, []),
+@pytest.mark.parametrize(("manages", "context", "extra", "expected"), [
+    # Processos adicionais so ligam com o Owner e com a entidade 1000 como contexto (perfil-modulo-v1).
+    (True, OWNER, {"module_toggles_present": "1"}, ["active"]),
+    (True, IGREJA, {"module_toggles_present": "1"}, []),
+    (False, OWNER, {"module_toggles_present": "1"}, []),
+    (True, OWNER, {}, []),
 ])
-def test_gravar_a_entidade(client, factory, monkeypatch, manages, extra, expected):
+def test_gravar_a_entidade(client, factory, monkeypatch, manages, context, extra, expected):
     monkeypatch.setattr(update_handler, "SessionLocal", factory)
+    monkeypatch.setattr(update_handler, "get_session_entity_id", lambda *_: context)
     monkeypatch.setattr(update_handler, "get_current_user", lambda *_: {"id": ADMIN, "login_email": "a@x.pt"})
     monkeypatch.setattr(update_handler, "is_admin_user", lambda *_: True)
     monkeypatch.setattr(update_handler, "is_entity_within_permissions", lambda *_: True)
