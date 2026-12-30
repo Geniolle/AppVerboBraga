@@ -181,7 +181,7 @@ function RecordList({ menu }: { menu: api.Menu }) {
       />
       {data?.create_tabs.length ? (
         <FloatingButton
-          label={data.create_tabs.find((item) => item.key === tab)?.label ?? data.create_tabs[0].label}
+          label={data.create_tabs.find((item) => item.key === tab)?.label ?? data.create_tabs[0]?.label ?? 'Novo registo'}
           // A barra de baixo ocupa ~80 px acima da margem do telemóvel; o botão fica por cima dela.
           bottom={insets.bottom + 96}
           onPress={() => {
