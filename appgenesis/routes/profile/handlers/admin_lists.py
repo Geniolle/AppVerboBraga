@@ -18,6 +18,7 @@ from appgenesis.services.auth_profile_entity_scope import (
     get_entity_profile_scope_v1,
     resolve_visibility_scope_for_entity_v1,
 )
+from appgenesis.services.entity_module_toggles import pode_gerir_modulos_v1
 from appgenesis.services.page import resolve_visible_menu_keys_v1
 from appgenesis.services.process_tabs import resolve_subprocess_section_fields_v1
 from appgenesis.services.permissions import get_user_entity_permissions
@@ -45,6 +46,8 @@ _FUNCTIONS_ERROR_MESSAGES = {
     "system_profile_required": "Escolha o perfil no sistema da função.",
     "system_profile_admin_not_allowed": "O Admin vê todos os menus e não usa funções. Escolha User, Super User ou Legado.",
     "profile_required": "Escolha pelo menos um perfil de autorização.",
+    "invalid_module": "Módulo inválido.",
+    "module_owner_only": "Só o Owner na entidade 1000 escolhe o Módulo.",
     "profile_duplicate": "Cada perfil de autorização só pode ser escolhido uma vez.",
     "profile_not_found": "Perfil de autorização inválido ou inativo.",
     "menu_not_found": "Menu Administrativo não configurado para esta entidade.",
@@ -80,6 +83,12 @@ def _functions_actor_allowed(request: Request, session: Session) -> tuple[dict[s
         permissions=entity_permissions,
     )
     entity_context["member_profiles_only"] = actor_manages_only_member_functions_v1(entity_permissions)
+    # Modulo da funcao: so o Owner na entidade 1000 (mesma regra do campo Modulo do perfil).
+    entity_context["pode_gerir_modulos"] = pode_gerir_modulos_v1(
+        session,
+        selected_entity_id,
+        bool(entity_permissions.get("can_manage_tenant_structure")),
+    )
     return current_user, entity_context
 
 
@@ -132,12 +141,18 @@ async def save_authorization_function(request: Request) -> RedirectResponse:
                     if f"functions_{key}" in submitted_form
                 },
                 "hidden_field_rules": submitted_form.get("functions_hidden_field_rules") or "[]",
+                **(
+                    {"module_key": str(submitted_form.get("functions_module_key") or "")}
+                    if "functions_module_key" in submitted_form
+                    else {}
+                ),
             },
             context={
                 "entity_id": get_session_entity_id(request),
                 "entity_number": entity_number,
                 "allowed_profile_keys": allowed_profile_keys,
                 "member_profiles_only": entity_context.get("member_profiles_only", True),
+                "pode_gerir_modulos": entity_context.get("pode_gerir_modulos", False),
             },
             edit_key=edit_key,
         )

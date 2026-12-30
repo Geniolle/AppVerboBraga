@@ -32,6 +32,7 @@ from appgenesis.admin_subprocesses.repositories.functions_repository import (
 from appgenesis.models import Entity, User
 from appgenesis.services.access_actions import ACTION_EXIBIR, ALL_ACTIONS, normalize_actions
 from appgenesis.services.profile import parse_all_menus_origin_v1
+from appgenesis.services.entity_module_toggles import module_active_v1
 
 ALL_MENUS_FUNCTION_FLAG = "all_menus"
 
@@ -101,9 +102,27 @@ def _membership_pairs(session: Any, entity_id: int, user_id: int) -> frozenset[t
     return frozenset(pairs)
 
 
+def _functions_with_active_module_v1(
+    session: Any, functions: list[dict[str, Any]], *, entity_id: int,
+) -> list[dict[str, Any]]:
+    """Primeiro passo do acesso: a funcao com Modulo inativo na entidade sai aqui, antes de ler os perfis."""
+    active_by_module: dict[str, bool] = {}
+    kept: list[dict[str, Any]] = []
+    for row in functions:
+        module_key = str(row.get("module_key") or "").strip().lower()
+        if module_key:
+            if module_key not in active_by_module:
+                active_by_module[module_key] = module_active_v1(session, entity_id, module_key)
+            if not active_by_module[module_key]:
+                continue
+        kept.append(row)
+    return kept
+
+
 def effective_functions_v1(
     session: Any, functions: list[dict[str, Any]], *, entity_id: int, user_id: int | None, user_system_type: str,
 ) -> list[dict[str, Any]]:
+    functions = _functions_with_active_module_v1(session, functions, entity_id=entity_id)
     pairs = frozenset()
     if user_id and entity_id and any(
         row.get("status") == "ativo" and row.get("department_id") and row.get("role_id")

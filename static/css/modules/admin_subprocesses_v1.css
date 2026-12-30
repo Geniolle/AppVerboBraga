@@ -758,7 +758,7 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 {
   align-items: end;
 }
 
-/* Funcoes: linha 1 = Nome da funcao (3 colunas) + Estado (1); linha 2 = Departamento, Cargo, Sistema, Entidade. */
+/* Funcoes: linha 1 = Nome da funcao (3 colunas) + Estado (1); linha 2 = Departamento, Cargo, Sistema, Entidade; linha 3 = Modulo. */
 @media (min-width: 721px) {
   form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -792,6 +792,12 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 {
   form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="entity_number"] {
     grid-column: 4;
     grid-row: 2;
+  }
+
+  /* Modulo (so o Owner na 1000): primeira verificacao do acesso, em linha propria. */
+  form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [data-admin-subprocess-field-key="module_key"] {
+    grid-column: 1 / span 2;
+    grid-row: 3;
   }
 }
 

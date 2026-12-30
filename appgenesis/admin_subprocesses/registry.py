@@ -394,14 +394,6 @@ AUTHORIZATION_PROFILE_TECHNICAL_FIELDS = (
         ),
     ),
     AdminFieldConfig(
-        key="module_key",
-        label="Módulo",
-        input_name="auth_profile_module_key",
-        field_type="select",
-        required=False,
-        options=(),
-    ),
-    AdminFieldConfig(
         key="status",
         label="Estado",
         input_name="auth_profile_status",
@@ -835,6 +827,15 @@ CONTAS_CONFIG = AdminSubprocessConfig(
 
 
 FUNCTIONS_ADMIN_TECHNICAL_FIELDS = (
+    # Modulo primeiro: a funcao so da acesso se o modulo estiver ativo na entidade (antes de ler perfis).
+    AdminFieldConfig(
+        key="module_key",
+        label="Módulo",
+        input_name="functions_module_key",
+        field_type="select",
+        required=False,
+        options=(),
+    ),
     AdminFieldConfig(
         key="label",
         label="Nome da função",

@@ -16,7 +16,6 @@ from appgenesis.admin_subprocesses.repositories.auth_profile_entity_store import
     resolve_entity_id_for_auth_profiles_v1,
     save_entity_auth_profile_store_v1,
 )
-from appgenesis.services.entity_module_toggles import module_active_v1
 from appgenesis.services.owner_scope import OWNER_ENTITY_NUMBER_V1, owner_entity_id_v1
 from appgenesis.services.access_actions import normalize_actions, serialize_actions
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
@@ -322,14 +321,6 @@ def _sync_legacy_profile_fields_after_record_change(
             existing_profile_fields.pop(legacy_field_key, None)
 
 
-def _modulo_visivel_v1(session: Any, context: dict[str, Any] | None, row: dict[str, Any]) -> bool:
-    """Sem Módulo: visível sem consultar a entidade. Com Módulo: só se a entidade do contexto o tem ativo."""
-    module_key = str(row.get("module_key") or "").strip()
-    if not module_key:
-        return True
-    return module_active_v1(session, resolve_entity_id_for_auth_profiles_v1(session, context), module_key)
-
-
 class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
     def _resolve_member(
         self,
@@ -499,7 +490,6 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
                     "objeto": normalize_auth_profile_object_tokens_v1(values.get(AUTH_PROFILE_OBJETO_KEY)),
                     "abas_ocultas": str(values.get(AUTH_PROFILE_HIDDEN_TABS_KEY) or "").strip(),
                     "visibility_scope_label": scope_label or _scope_label(scope_mode),
-                    "module_key": str(values.get(AUTH_PROFILE_MODULE_KEY) or "").strip().lower(),
                     "status": status_value,
                     "status_label": _status_label(status_value),
                     "created_at": str(raw_record.get("created_at") or "").strip(),
@@ -536,9 +526,6 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
             for row in rows
             if _row_matches_entity_context_v1(row, context=context)
         ]
-        # Perfil com Módulo só aparece se a entidade que o vê tem o módulo ativo (ver perfil-modulo-v1).
-        if not (context or {}).get("skip_module_filter"):
-            entity_rows = [row for row in entity_rows if _modulo_visivel_v1(session, context, row)]
         # Perfis Default do Owner (scope 'all'): so leitura nas outras entidades.
         owner_id = owner_entity_id_v1(session)
         if owner_id is None:
@@ -547,17 +534,13 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
         if entity_id is None or owner_id == entity_id:
             return entity_rows
         own_keys = {str(row.get("key") or "").strip().lower() for row in entity_rows}
-        # O filtro de Módulo do Owner não serve: cada entidade que vê o perfil decide pelo seu próprio módulo.
         owner_context = {
             "selected_entity_id": owner_id,
             "entity_number": str(OWNER_ENTITY_NUMBER_V1),
-            "skip_module_filter": True,
         }
         for row in self.list_rows(session, owner_context):
             key = str(row.get("key") or "").strip().lower()
             if key in own_keys or str(row.get("visibility_scope_mode") or "") != "all":
-                continue
-            if not _modulo_visivel_v1(session, {"selected_entity_id": entity_id}, row):
                 continue
             entity_rows.append({**row, "inherited": True, "can_manage": False, "can_delete": False})
         return entity_rows
@@ -711,12 +694,6 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
             else {}
         )
         target_values[AUTH_PROFILE_TECHNICAL_KEY] = generated_key
-        if payload.get("module_key") is not None:  # None: o campo nao e editavel aqui, mantem o guardado
-            module_key = str(payload.get("module_key") or "").strip().lower()
-            if module_key:
-                target_values[AUTH_PROFILE_MODULE_KEY] = module_key
-            else:
-                target_values.pop(AUTH_PROFILE_MODULE_KEY, None)
         if selected_menu_key:
             target_values[AUTH_PROFILE_MENU_VALUE_KEY] = selected_menu_key
         else:

@@ -21,6 +21,7 @@ from appgenesis.services.user_system import (
 )
 
 from appgenesis.services.entity_menu_data import get_entity_menu_data, get_entity_menu_data_pair, set_entity_menu_data
+from appgenesis.services.entity_module_toggles import list_configurable_modules_v1
 from appgenesis.services.owner_scope import owner_entity_id_v1
 
 # Funcao automatica: aplica-se a todos os utilizadores (nao depende de atribuicao).
@@ -279,6 +280,21 @@ def _add_organization_labels_v1(session: Any, context: dict[str, Any] | None, ro
         row["role_label"] = role_names.get(row.get("role_id") or "", "—") or "—"
 
 
+def _module_key_from_payload_v1(session: Any, payload: dict[str, Any], context: dict[str, Any] | None) -> str | bool:
+    """Modulo pedido na funcao. Sem 'module_key' no payload: None (nao mexe). Invalido ou sem permissao: False.
+    Caso contrario: "" (sem modulo) ou a chave do modulo. So o Owner na entidade 1000 altera (pode_gerir_modulos)."""
+    if "module_key" not in payload:
+        return None
+    value = str(payload.get("module_key") or "").strip().lower()
+    if not (context or {}).get("pode_gerir_modulos"):
+        return False
+    if not value:
+        return ""
+    if value not in {key for key, _label in list_configurable_modules_v1(session)}:
+        return False
+    return value
+
+
 class FunctionsAdminRepository(BaseAdminSubprocessRepository):
     def _build_row(self, item: dict[str, Any]) -> dict[str, Any]:
         status_value = _normalize_status(item.get("status"))
@@ -303,6 +319,8 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
             "created_at": str(item.get("created_at") or ""),
             "authorization_profiles": profile_keys,
             "hidden_field_rules": normalize_hidden_field_rules(item.get("hidden_field_rules")),
+            # Modulo adicional da funcao (vazio = sempre ativa). Sem modulo ativo, a funcao nao da acesso.
+            "module_key": str(item.get("module_key") or "").strip().lower(),
             # Utilizadores a quem a funcao foi atribuida diretamente (ficha do utilizador).
             "user_ids": normalize_user_ids(item.get("user_ids")),
             # Funcao do Owner (herdada, so leitura) e funcao automatica (Dados Basicos).
@@ -320,6 +338,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                 "entity_number": str(item.get("entity_number") or ""),
                 "authorization_profiles": profile_keys,
                 "hidden_field_rules": normalize_hidden_field_rules(item.get("hidden_field_rules")),
+                "module_key": str(item.get("module_key") or "").strip().lower(),
             },
         }
 
@@ -435,6 +454,12 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                 return False, "invalid_organization", ""
             organization[key] = identifier
 
+        # Modulo da funcao: so o Owner na entidade 1000 escolhe; a lista vem de app_modules.
+        module_key = _module_key_from_payload_v1(session, payload, context)
+        if module_key is False:
+            return False, "invalid_module", ""
+        module_changes = module_key is not None
+
         # A opção sem restrição só abrange o departamento validado.
         if organization.get("role_id") == ALL_ROLES_VALUE and not organization.get("department_id"):
             return False, "department_required_for_all_roles", ""
@@ -463,6 +488,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                     "authorization_profiles": profile_keys,
                     **organization,
                     **({"hidden_field_rules": hidden_rules} if hidden_rules is not None else {}),
+                    **({"module_key": module_key or None} if module_changes else {}),
                 }
             )
             saved_key = str(target.get("key") or clean_edit_key)
@@ -484,6 +510,7 @@ class FunctionsAdminRepository(BaseAdminSubprocessRepository):
                     "entity_number": entity_number,
                     "authorization_profiles": profile_keys,
                     "hidden_field_rules": hidden_rules or [],
+                    "module_key": module_key or None,
                     **organization,
                     "created_at": now,
                 }

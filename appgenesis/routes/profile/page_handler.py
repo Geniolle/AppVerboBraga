@@ -1320,15 +1320,6 @@ def new_user_page(
                     object_option_groups=_object_groups_v1,
                     hidden_tab_options=_hidden_tab_options_v1,
                     hidden_tab_option_groups=_hidden_tab_groups_v1,
-                    module_options=(
-                        [("", "—"), *list_configurable_modules_v1(session)]
-                        if pode_gerir_modulos_v1(
-                            session,
-                            selected_entity_id,
-                            bool(entity_permissions.get("can_manage_tenant_structure")),
-                        )
-                        else None
-                    ),
                 )
                 # Rotulos legiveis para as colunas de origem do perfil (Definicao, Menu, Cabecalho, Autorizacao).
                 _auth_session_labels_v1 = {o["value"]: o["label"] for o in resolve_active_session_options_v1(page_data.get("sidebar_menu_settings") or [])}
@@ -1417,6 +1408,16 @@ def new_user_page(
                     funcoes_config_v1,
                     funcoes_entity_context_v1,
                     authorization_profile_options=funcoes_profile_options_v1,
+                    # Modulo da funcao: so o Owner na entidade 1000 (lista de app_modules, A-Z).
+                    module_options=(
+                        [("", "—"), *list_configurable_modules_v1(session)]
+                        if pode_gerir_modulos_v1(
+                            session,
+                            selected_entity_id,
+                            bool(entity_permissions.get("can_manage_tenant_structure")),
+                        )
+                        else None
+                    ),
                 )
                 # Editor de Campos ocultos: lista de processos e campos (dados do menu, por entidade).
                 _hidden_rules_source_v1 = build_hidden_rules_source_v1(
