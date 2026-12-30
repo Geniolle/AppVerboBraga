@@ -7,7 +7,8 @@ import { maskTime, monthWeeks, splitChoices } from '@/form';
 import { dateParts, displayValue, todayIso } from '@/format';
 import { Button, Chip, Icon, Sheet, Text, usePalette } from '@/ui';
 
-type FieldProps = { field: FormField; value: string; onChange: (value: string) => void; error?: string };
+// minDate: data mais antiga já escolhida noutro campo de data do mesmo formulário (ex.: início).
+type FieldProps = { field: FormField; value: string; onChange: (value: string) => void; error?: string; minDate?: string };
 const SEARCH_FROM = 9;
 const KEYBOARDS: Record<string, KeyboardTypeOptions> = {
   number: 'numbers-and-punctuation', email: 'email-address', phone: 'phone-pad', time: 'number-pad',
@@ -165,7 +166,7 @@ function Options({ field, value, onChange, onClose }: FieldProps & { onClose: ()
 // ---------------------------------------------------------------------------
 // Datas
 // ---------------------------------------------------------------------------
-function DateChoice({ field, value, onChange, error }: FieldProps) {
+function DateChoice({ field, value, onChange, error, minDate }: FieldProps) {
   const [open, setOpen] = useState(false);
   const parts = dateParts(value);
   const text = parts ? `${value.slice(8)}/${value.slice(5, 7)}/${value.slice(0, 4)}, ${parts.weekday}` : value;
@@ -178,7 +179,7 @@ function DateChoice({ field, value, onChange, error }: FieldProps) {
       <Opener label={field.label} text={text} icon="event" error={error} onPress={() => setOpen(true)} />
       {open ? (
         <Sheet title={field.label} onClose={() => setOpen(false)}>
-          <Calendar value={parts ? value : ''} onPick={finish} />
+          <Calendar value={parts ? value : ''} minDate={minDate} onPick={finish} />
           {value ? <Button plain label="Limpar" onPress={() => finish('')} /> : null}
         </Sheet>
       ) : null}
@@ -186,10 +187,11 @@ function DateChoice({ field, value, onChange, error }: FieldProps) {
   );
 }
 
-function Calendar({ value, onPick }: { value: string; onPick: (iso: string) => void }) {
+// Abre no mês do valor, senão no mês de minDate (início), senão no mês de hoje. Dias antes de minDate não se escolhem.
+function Calendar({ value, minDate = '', onPick }: { value: string; minDate?: string; onPick: (iso: string) => void }) {
   const palette = usePalette();
   const today = todayIso();
-  const start = value || today;
+  const start = value || minDate || today;
   const [view, setView] = useState({ year: Number(start.slice(0, 4)), month: Number(start.slice(5, 7)) - 1 });
   const move = (months: number) => {
     const next = new Date(view.year, view.month + months, 1);
@@ -219,17 +221,20 @@ function Calendar({ value, onPick }: { value: string; onPick: (iso: string) => v
             if (!iso) return <View key={`vazio-${index}`} style={styles.day} />;
             const day = dateParts(iso)?.day;
             const selected = iso === value;
+            const early = Boolean(minDate) && iso < minDate;
             return (
               <Pressable
                 key={iso}
                 accessibilityRole="button"
                 accessibilityLabel={`${day} de ${title}`}
-                accessibilityState={{ selected }}
+                accessibilityState={{ selected, disabled: early }}
+                disabled={early}
                 onPress={() => onPick(iso)}
                 style={[
                   styles.day,
                   iso === today && { backgroundColor: palette.tint },
                   selected && { backgroundColor: palette.primary },
+                  early && { opacity: 0.35 },
                 ]}>
                 <Text bold={selected || iso === today} maxFontSizeMultiplier={1.3} tone={selected ? 'onPrimary' : 'text'}>
                   {day}

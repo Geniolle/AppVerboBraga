@@ -22,7 +22,7 @@ export type Field = {
   in_list: boolean;
   supported: boolean;
 };
-export type AppRecord = { id: string; tab: string; state: string; values: Record<string, string> };
+export type AppRecord = { id: string; tab: string; state: string; values: Record<string, string>; actions?: string[] };
 export type Tab = { key: string; label: string };
 export type RecordPage = {
   menu: { key: string; label: string };

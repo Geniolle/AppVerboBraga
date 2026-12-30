@@ -6,10 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as api from '@/api';
 import { splitByDate, toCard, type CardData } from '@/format';
 import { useSignedIn } from '@/session';
+import { SwipeRow } from '@/SwipeRow';
 import { useChanges } from '@/useChanges';
 import { useLoad } from '@/useLoad';
 import {
-  Chip, ErrorNote, FloatingButton, Icon, menuPath, Notice, Placeholder, RecordRow, Screen, Segments, Text, usePalette,
+  Chip, Confirm, ErrorNote, type FloatingAction, FloatingButton, Icon, menuPath, Notice, Placeholder, RecordRow,
+  Screen, Segments, Text, usePalette,
 } from '@/ui';
 
 const PAGE = 50;
@@ -99,6 +101,37 @@ function RecordList({ menu }: { menu: api.Menu }) {
     }));
   }, [calendar, data, extra, second]);
 
+  // Só se elimina o que o servidor marca com a ação "eliminar" (data igual ou posterior a hoje).
+  const deletable = useMemo(
+    () => new Set([...(data?.records ?? []), ...(extra?.records ?? [])].filter((record) => record.actions?.includes('eliminar')).map((record) => record.id)),
+    [data, extra],
+  );
+  // Eliminar é 1 a 1: desliza-se o registo para a esquerda e toca-se na lixeira.
+  const [removing, setRemoving] = useState<{ id: string; title: string } | null>(null);
+  const [removeError, setRemoveError] = useState('');
+  const removeOne = async () => {
+    const target = removing;
+    setRemoving(null);
+    if (!target) return;
+    setRemoveError('');
+    try {
+      await api.deleteRecord(menu.key, target.id);
+      void reload();
+    } catch (reason) {
+      setRemoveError(reason instanceof Error ? reason.message : 'Não foi possível eliminar.');
+    }
+  };
+  const actions: FloatingAction[] = [];
+  if (data?.create_tabs.length) {
+    actions.push({
+      label: 'Novo registo',
+      onPress: () => {
+        const chosen = data.create_tabs.some((item) => item.key === tab) ? `?tab=${encodeURIComponent(tab)}` : '';
+        router.push(`${menuPath(menu)}/novo${chosen}`);
+      },
+    });
+  }
+
   const labels: [string, string] = calendar ? ['A seguir', 'Anteriores'] : ['Ativos', 'Inativos'];
   const emptyTitle = search ? 'Nada encontrado' : calendar && !second ? 'Nada marcado a partir de hoje' : 'Sem registos';
   return (
@@ -131,8 +164,10 @@ function RecordList({ menu }: { menu: api.Menu }) {
           </ScrollView>
         ) : null}
       </View>
+      {removeError ? <ErrorNote message={removeError} /> : null}
       <FlatList
         data={rows}
+        extraData={deletable}
         keyExtractor={(row) => row.key}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
@@ -140,17 +175,24 @@ function RecordList({ menu }: { menu: api.Menu }) {
         onRefresh={() => void reload()}
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={0.4}
-        renderItem={({ item }) =>
-          item.type === 'month' ? (
-            <Text accessibilityRole="header" bold tone="primary" style={styles.month}>{item.title}</Text>
-          ) : (
-            <RecordRow
-              card={item.card}
-              first={item.first}
-              onPress={() => router.push(`${menuPath(menu)}/${encodeURIComponent(item.card.id)}`)}
-            />
-          )
-        }
+        renderItem={({ item }) => {
+          if (item.type === 'month') {
+            return <Text accessibilityRole="header" bold tone="primary" style={styles.month}>{item.title}</Text>;
+          }
+          const id = item.card.id;
+          return (
+            <SwipeRow
+              enabled={deletable.has(id)}
+              label={item.card.title}
+              onDelete={() => setRemoving({ id, title: item.card.title })}>
+              <RecordRow
+                card={item.card}
+                first={item.first}
+                onPress={() => router.push(`${menuPath(menu)}/${encodeURIComponent(id)}`)}
+              />
+            </SwipeRow>
+          );
+        }}
         ListHeaderComponent={error && data ? <ErrorNote message={error} /> : <Notice message={notice} />}
         ListEmptyComponent={
           loading ? (
@@ -179,15 +221,21 @@ function RecordList({ menu }: { menu: api.Menu }) {
           </View>
         }
       />
-      {data?.create_tabs.length ? (
+      {actions.length ? (
         <FloatingButton
-          label="Novo registo"
+          actions={actions}
           // A barra de baixo ocupa ~80 px acima da margem do telemóvel; o botão fica por cima dela.
           bottom={insets.bottom + 96}
-          onPress={() => {
-            const chosen = data.create_tabs.some((item) => item.key === tab) ? `?tab=${encodeURIComponent(tab)}` : '';
-            router.push(`${menuPath(menu)}/novo${chosen}`);
-          }}
+        />
+      ) : null}
+      {removing ? (
+        <Confirm
+          title="Eliminar registo?"
+          message={`Vai eliminar "${removing.title}". Não dá para desfazer.`}
+          action="Eliminar"
+          danger
+          onConfirm={() => void removeOne()}
+          onClose={() => setRemoving(null)}
         />
       ) : null}
     </Screen>
