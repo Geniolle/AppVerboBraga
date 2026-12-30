@@ -313,12 +313,26 @@ export function Skeleton({ height = 16, width = '100%', radius = 8 }: { height?:
   return <Animated.View accessibilityLabel="A carregar" style={{ height, width, borderRadius: radius, backgroundColor: palette.tint, opacity: pulse }} />;
 }
 
+// Lugar das linhas enquanto carrega: mostra a forma do conteúdo, sem roda a girar.
+export function SkeletonList({ rows = 4 }: { rows?: number }) {
+  return (
+    <View style={styles.skeletonList}>
+      {Array.from({ length: rows }, (_, index) => (
+        <View key={index} style={styles.skeletonRow}>
+          <Skeleton height={16} width="55%" />
+          <Skeleton height={12} width="85%" />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function Placeholder({
   loading, icon, title, message, action, onAction,
 }: { loading?: boolean; icon?: string; title?: string; message?: string; action?: string; onAction?: () => void }) {
   const palette = usePalette();
   if (loading) {
-    return <ActivityIndicator size="large" color={palette.primary} style={styles.placeholder} accessibilityLabel="A carregar" />;
+    return <SkeletonList />;
   }
   return (
     <View style={styles.placeholder}>
@@ -512,6 +526,8 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   note: { borderRadius: 14, padding: 14 },
   placeholder: { paddingVertical: 48, paddingHorizontal: 24, gap: 8, alignItems: 'center' },
+  skeletonList: { paddingHorizontal: 20, paddingVertical: 12, gap: 20 },
+  skeletonRow: { gap: 8 },
   center: { textAlign: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 12, minHeight: 68 },
   touch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
