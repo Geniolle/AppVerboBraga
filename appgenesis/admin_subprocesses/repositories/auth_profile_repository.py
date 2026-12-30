@@ -711,11 +711,12 @@ class AuthorizationProfileAdminRepository(BaseAdminSubprocessRepository):
             else {}
         )
         target_values[AUTH_PROFILE_TECHNICAL_KEY] = generated_key
-        module_key = str(payload.get("module_key") or "").strip().lower()
-        if module_key:
-            target_values[AUTH_PROFILE_MODULE_KEY] = module_key
-        else:
-            target_values.pop(AUTH_PROFILE_MODULE_KEY, None)
+        if payload.get("module_key") is not None:  # None: o campo nao e editavel aqui, mantem o guardado
+            module_key = str(payload.get("module_key") or "").strip().lower()
+            if module_key:
+                target_values[AUTH_PROFILE_MODULE_KEY] = module_key
+            else:
+                target_values.pop(AUTH_PROFILE_MODULE_KEY, None)
         if selected_menu_key:
             target_values[AUTH_PROFILE_MENU_VALUE_KEY] = selected_menu_key
         else:

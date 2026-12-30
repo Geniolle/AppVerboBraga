@@ -93,3 +93,25 @@ def test_perfil_atribuido_ao_modulo_so_aparece_onde_o_modulo_esta_ativo(monkeypa
 
     assert visiveis(1001) == ["vendedor_da_livraria", "dados_basicos"]
     assert visiveis(1002) == ["dados_basicos"]
+
+
+def test_campo_modulo_so_aparece_na_entidade_owner():
+    from dataclasses import dataclass
+
+    from appgenesis.admin_subprocesses.registry import AUTHORIZATION_PROFILE_TECHNICAL_FIELDS
+    from appgenesis.services.auth_profile_entity_scope import build_auth_profile_config_for_context_v1
+
+    @dataclass(frozen=True)
+    class Config:
+        fields: tuple
+
+    base = Config(fields=AUTHORIZATION_PROFILE_TECHNICAL_FIELDS)
+    # Fora da entidade 1000: sem lista (module_options=None), o campo sai do formulario.
+    fora = build_auth_profile_config_for_context_v1(base, {}, module_options=None)
+    assert "module_key" not in [field.key for field in fora.fields]
+    # Owner 1000: campo presente, com a opcao vazia primeiro e os modulos adicionais depois.
+    owner = build_auth_profile_config_for_context_v1(
+        base, {}, module_options=[("", "—"), ("livraria", "Livraria")]
+    )
+    campo = next(field for field in owner.fields if field.key == "module_key")
+    assert campo.options == (("", "—"), ("livraria", "Livraria"))

@@ -88,7 +88,9 @@ def build_auth_profile_config_for_context_v1(
             adjusted_fields.append(replace(field, options=tuple(session_options or ())))
             continue
         if field.key == "module_key":
-            adjusted_fields.append(replace(field, options=tuple(module_options or ())))
+            # Campo Módulo so existe na entidade Owner (1000): sem lista, o campo sai do formulario.
+            if module_options is not None:
+                adjusted_fields.append(replace(field, options=tuple(module_options)))
             continue
         if field.key == "tab_origin":
             adjusted_fields.append(
