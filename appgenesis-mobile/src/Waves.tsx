@@ -1,6 +1,6 @@
 // Ondas em gradiente que deslizam sem fim. Três camadas com velocidades diferentes, como no login do vídeo.
 // O sinal tem o período da largura do ecrã: a volta ao início não se vê. Sem animação se o sistema pedir reduzir movimento.
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
@@ -36,7 +36,7 @@ export function Waves({ height, tones, style }: { height: number; tones: WaveTon
 function Layer({
   width, height, tones, amp, phase, speed, opacity,
 }: { width: number; height: number; tones: WaveTones; amp: number; phase: number; speed: number; opacity: number }) {
-  const shift = useRef(new Animated.Value(0)).current;
+  const [shift] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(
       Animated.timing(shift, { toValue: 1, duration: speed, easing: Easing.linear, useNativeDriver: true }),

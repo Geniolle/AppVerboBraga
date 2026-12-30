@@ -1,6 +1,6 @@
 // Entrada do app: logo e nome com ondas em gradiente e um pulso de carregamento.
 // Quando a sessão fica pronta, desaparece em fade e dá lugar ao ecrã seguinte.
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, StyleSheet, View } from 'react-native';
 
 import { Text, usePalette } from '@/ui';
@@ -10,8 +10,8 @@ import logo from '../assets/icon.png';
 
 export function Splash({ done, onDone }: { done: boolean; onDone: () => void }) {
   const palette = usePalette();
-  const fade = useRef(new Animated.Value(1)).current;
-  const pulse = useRef(new Animated.Value(1)).current;
+  const [fade] = useState(() => new Animated.Value(1));
+  const [pulse] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     const loop = Animated.loop(
