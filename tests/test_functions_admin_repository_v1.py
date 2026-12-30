@@ -545,10 +545,13 @@ def test_save_without_system_profile_field_defaults_to_user_on_create():
     assert row["system_profile"] == "default"
 
 
-def test_functions_form_has_no_system_profile_field():
+def test_functions_form_has_system_profile_select_with_allowed_options():
     from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
 
-    assert "system_profile" not in [f.key for f in FUNCTIONS_ADMIN_CONFIG.fields]
+    field = next(f for f in FUNCTIONS_ADMIN_CONFIG.fields if f.key == "system_profile")
+    assert field.input_name == "functions_system_profile"
+    assert field.field_type == "select"
+    assert [value for value, _label in field.options] == ["default", "super_user", "legado"]
 
 
 def test_select_with_stale_value_forces_a_new_choice():
