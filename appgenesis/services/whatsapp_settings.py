@@ -219,9 +219,12 @@ def save_whatsapp_settings(
     method = transport_key(extras)
     if method not in (CLOUD_API, WHATSAPP_WEB):
         raise HTTPException(422, "Método de envio inválido.")
-    if method == WHATSAPP_WEB and (enabled or scheduled_enabled):
-        raise HTTPException(422, "O WhatsApp Web ainda não está disponível para envio.")
-    if enabled and not (
+    if method == WHATSAPP_WEB:
+        if scheduled_enabled:
+            raise HTTPException(422, "Desative o envio semanal antes de escolher o WhatsApp Web.")
+        if enabled and not (department and clean_recipient):
+            raise HTTPException(422, "Indique o departamento e o número de teste.")
+    elif enabled and not (
         department and phone_id and version and clean_template_name and clean_template_language
         and encrypted_token and clean_recipient
     ):

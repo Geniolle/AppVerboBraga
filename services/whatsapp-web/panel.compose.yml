@@ -2,6 +2,8 @@ services:
   web:
     environment:
       WA_PAIRING_ENTITIES: "${WA_PAIRING_ENTITIES:-}"
+      WA_WEB_TEST_ENTITY: "${WA_ENTITY_NUMBER:?}"
+      WA_WEB_TEST_ID: "${WA_WEB_TEST_ID:-}"
     volumes:
       - wa_socket:/run/wa/${WA_ENTITY_NUMBER:?}:ro
 volumes:

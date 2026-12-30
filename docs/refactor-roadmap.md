@@ -1478,6 +1478,12 @@ Só configuração em produção, sem código nem deploy.
 - Reproduzido o erro com os parâmetros de navegação em teste isolado. Os parâmetros são excluídos da validação de chaves de configuração e nunca são persistidos ou utilizados como destino. Pedidos só com metadados ou com campos desconhecidos são rejeitados.
 - No Genesys passaram 23 testes focados, pyflakes e a suíte do CI com 2369 aprovados e 12 ignorados. A validação da nova imagem na ficha de produção depende do merge e deploy.
 
+### Agenda — teste individual pelo WhatsApp Web (fase 5)
+
+- Ramo feat/whatsapp-web-teste-individual. Publicado o PR #1244 com backup verificado de 60 tabelas. Na entidade 1001 foram acrescentados dois campos ao cabeçalho Mensagens (30 para 32, zero pendentes na segunda simulação). O perfil de edição recebe ambos. Validação do fragmento real em Chromium isolado, socket privado inativo, sem emparelhamento ou mudança de método.
+- O teste do painel verifica o método e a entidade atuais, campos editáveis, acesso à Agenda, número guardado e sessão pronta. O complemento Compose identifica a entidade pelo número e exige WA_WEB_TEST_ID de 32 dígitos hexadecimais minúsculos por teste autorizado. Vazio bloqueia o envio. Nunca renovar após resultado incerto sem reconciliação. Sem envio por grupo, agendamento Web ou operação nova no Adam.
+- No Genesys passaram 73 testes focados e a suíte com 2730 aprovados e 12 ignorados. Chromium isolado validou o formulário dos dois métodos. Foram simuladas confirmações, falhas e ausência de resposta. A prova real depende de publicação, isolamento do Chromium, emparelhamento e autorização de um teste. Sem alteração na sandbox de produção.
+
 ### Agenda — controlo de sessão em Mensagens (fase 4)
 
 - PR do ramo feat/whatsapp-web-painel. Fase 3 (#1241) publicada após backup verificado de 60 tabelas. A máscara de criação do backup restringiu os ficheiros novos do serviço. Corrigidas permissões apenas do código. Serviço 1001 saudável, inativo, sem portas publicadas ou redução da sandbox.
