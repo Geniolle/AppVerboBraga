@@ -15,6 +15,7 @@ from sqlalchemy import select, text
 from appgenesis.config.settings import settings
 from appgenesis.services.agenda_weekly_summary import DEFAULT_MEETING_TYPE, SUMMARY_DEFAULTS
 from appgenesis.models import Department
+from appgenesis.services.message_transport import CLOUD_API, WHATSAPP_WEB, transport_key
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
 
 
@@ -55,7 +56,10 @@ def _stored_settings(session: Any, entity_id: int) -> dict[str, Any]:
 
 
 def public_whatsapp_settings(session: Any, entity_id: int) -> dict[str, Any]:
-    stored = _stored_settings(session, entity_id)
+    return _public_settings(_stored_settings(session, entity_id))
+
+
+def _public_settings(stored):
     return {
         "enabled": bool(stored.get("enabled")),
         "scheduled_enabled": bool(stored.get("scheduled_enabled")),
@@ -80,11 +84,14 @@ def public_whatsapp_settings(session: Any, entity_id: int) -> dict[str, Any]:
 
 def whatsapp_credentials_for_entity(session: Any, entity_id: int) -> dict[str, Any]:
     stored = _stored_settings(session, entity_id)
+    public = _public_settings(stored)
+    if transport_key(public["additional_values"]) != CLOUD_API:
+        return {**public, "access_token": ""}
     try:
         access_token = _decrypt_access_token(str(stored.get("access_token_encrypted") or ""))
     except Exception as exc:
         raise HTTPException(503, "A credencial WhatsApp não pode ser lida. Volte a configurá-la.") from exc
-    return {**public_whatsapp_settings(session, entity_id), "access_token": access_token}
+    return {**public, "access_token": access_token}
 
 
 def claim_weekly_message_slot(session: Any, entity_id: int, week_key: str) -> bool:
@@ -208,6 +215,12 @@ def save_whatsapp_settings(
         if not clean_recipient:
             raise HTTPException(422, "Indique um número de teste válido com código do país.")
 
+    extras = {**(stored.get("additional_values") or {}), **(additional_values or {})}
+    method = transport_key(extras)
+    if method not in (CLOUD_API, WHATSAPP_WEB):
+        raise HTTPException(422, "Método de envio inválido.")
+    if method == WHATSAPP_WEB and (enabled or scheduled_enabled):
+        raise HTTPException(422, "O WhatsApp Web ainda não está disponível para envio.")
     if enabled and not (
         department and phone_id and version and clean_template_name and clean_template_language
         and encrypted_token and clean_recipient
@@ -231,7 +244,7 @@ def save_whatsapp_settings(
         raise HTTPException(422, "Complete a configuração e o destino semanal para ativar.")
     updated = {
         **stored,
-        "additional_values": {**(stored.get("additional_values") or {}), **(additional_values or {})},
+        "additional_values": extras,
         "weekday": weekday, "send_time": send_time, "timezone": timezone,
         "preview_limit": preview_limit, "scheduled_enabled": scheduled_enabled,
         "scheduled_recipient": destination, "meeting_type": selected_type, **texts,
