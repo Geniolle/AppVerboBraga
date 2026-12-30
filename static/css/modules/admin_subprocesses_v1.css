@@ -1014,6 +1014,34 @@ form[action="/users/functions/save"] .admin-subprocess-grid-auth-profile-v1 > [d
 .admin-object-level-head-v1 span {
   text-align: center;
 }
+.admin-object-level-col-v1 {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.admin-object-select-all-v1 {
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: none;
+  color: #334155;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+.admin-object-select-all-v1:hover {
+  background: #f1f5f9;
+}
+.admin-object-select-all-v1:focus-visible {
+  outline: 2px solid #94a3b8;
+  outline-offset: 2px;
+}
+.admin-object-select-all-v1:active {
+  background: #e2e8f0;
+}
 .admin-object-level-name-v1 {
   font-size: 14px;
   color: #1f2937;
