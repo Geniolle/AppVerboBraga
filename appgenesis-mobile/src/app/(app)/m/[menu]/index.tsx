@@ -181,9 +181,9 @@ function RecordList({ menu }: { menu: api.Menu }) {
       />
       {data?.create_tabs.length ? (
         <FloatingButton
-          label="Novo registo"
-          // Sem a barra de baixo, o botão fica acima da navegação do telemóvel.
-          bottom={menu.shortcut ? 16 : insets.bottom + 16}
+          label={data.create_tabs.find((item) => item.key === tab)?.label ?? data.create_tabs[0]?.label ?? 'Novo registo'}
+          // A barra de baixo ocupa ~80 px acima da margem do telemóvel; o botão fica por cima dela.
+          bottom={insets.bottom + 96}
           onPress={() => {
             const chosen = data.create_tabs.some((item) => item.key === tab) ? `?tab=${encodeURIComponent(tab)}` : '';
             router.push(`${menuPath(menu)}/novo${chosen}`);
