@@ -27,7 +27,11 @@ from appgenesis.services.entities import (
 )
 from appgenesis.services.login_directory import build_login_directory_v1, validate_login_directory_v1
 from appgenesis.services.navigation_context import build_post_save_return_url_v1, build_return_url_v1
-from appgenesis.services.entity_module_toggles import ModuleToggleError, save_entity_module_toggles_v1
+from appgenesis.services.entity_module_toggles import (
+    ModuleToggleError,
+    pode_gerir_modulos_v1,
+    save_entity_module_toggles_v1,
+)
 from appgenesis.services.page import build_users_new_url
 from appgenesis.services.permissions import (
     get_user_entity_permissions,
@@ -279,7 +283,7 @@ def update_entity(
         # ###################################################################################
         # (2) PROCESSOS ADICIONAIS: so a Owner liga e desliga, e so com o grupo no formulario
         # ###################################################################################
-        if can_manage_tenant_structure and module_toggles_present == "1":
+        if module_toggles_present == "1" and pode_gerir_modulos_v1(session, selected_entity_id, can_manage_tenant_structure):
             try:
                 save_entity_module_toggles_v1(
                     session,

@@ -72,6 +72,7 @@ def build_auth_profile_config_for_context_v1(
     hidden_tab_options: list[tuple[str, str]] | None = None,
     hidden_tab_option_groups: list[tuple[str, str]] | None = None,
     authorization_profile_options: list[tuple[str, str]] | None = None,
+    module_options: list[tuple[str, str]] | None = None,
 ) -> AdminSubprocessConfig:
     entity_number_display = str((entity_context or {}).get("selected_entity_number") or "")
 
@@ -85,6 +86,9 @@ def build_auth_profile_config_for_context_v1(
             continue
         if field.key == "session_origin":
             adjusted_fields.append(replace(field, options=tuple(session_options or ())))
+            continue
+        if field.key == "module_key":
+            adjusted_fields.append(replace(field, options=tuple(module_options or ())))
             continue
         if field.key == "tab_origin":
             adjusted_fields.append(

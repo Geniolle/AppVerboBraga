@@ -394,6 +394,14 @@ AUTHORIZATION_PROFILE_TECHNICAL_FIELDS = (
         ),
     ),
     AdminFieldConfig(
+        key="module_key",
+        label="Módulo",
+        input_name="auth_profile_module_key",
+        field_type="select",
+        required=False,
+        options=(),
+    ),
+    AdminFieldConfig(
         key="status",
         label="Estado",
         input_name="auth_profile_status",

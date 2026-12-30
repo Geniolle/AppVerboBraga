@@ -72,7 +72,11 @@ from appgenesis.menu_settings import (
 )
 from appgenesis.modules.menus import module_menu_route_v1
 from appgenesis.services.auth import is_admin_user
-from appgenesis.services.entity_module_toggles import list_entity_module_toggles_v1
+from appgenesis.services.entity_module_toggles import (
+    list_configurable_modules_v1,
+    list_entity_module_toggles_v1,
+    pode_gerir_modulos_v1,
+)
 from appgenesis.services.page import (
     _active_department_options_v1,
     get_entity_edit_data,
@@ -1316,6 +1320,7 @@ def new_user_page(
                     object_option_groups=_object_groups_v1,
                     hidden_tab_options=_hidden_tab_options_v1,
                     hidden_tab_option_groups=_hidden_tab_groups_v1,
+                    module_options=list_configurable_modules_v1(session),
                 )
                 # Rotulos legiveis para as colunas de origem do perfil (Definicao, Menu, Cabecalho, Autorizacao).
                 _auth_session_labels_v1 = {o["value"]: o["label"] for o in resolve_active_session_options_v1(page_data.get("sidebar_menu_settings") or [])}
@@ -1685,7 +1690,11 @@ def new_user_page(
         "entity_form_data": get_entity_form_defaults(),
         "entity_edit_data": entity_edit_data,
         "entity_module_toggles": entity_module_toggles,
-        "entity_module_toggles_editable": bool(entity_permissions.get("can_manage_tenant_structure")),
+        "entity_module_toggles_editable": pode_gerir_modulos_v1(
+            session,
+            selected_entity_id,
+            bool(entity_permissions.get("can_manage_tenant_structure")),
+        ),
         "user_edit_data": user_edit_data,
         "user_function_options": user_function_options,
         "user_function_selected": user_function_selected,

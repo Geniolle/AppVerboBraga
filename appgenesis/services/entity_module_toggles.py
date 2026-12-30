@@ -12,6 +12,7 @@ from appgenesis.modules.bookstore.buyers import leave_store
 from appgenesis.modules.bookstore.cash import current_cash
 from appgenesis.modules.bookstore.catalog import lock_entity
 from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY
+from appgenesis.services.owner_scope import owner_entity_id_v1
 
 STATUS_ACTIVE_V1 = "active"
 STATUS_INACTIVE_V1 = "inactive"
@@ -33,6 +34,28 @@ def _modulos_configuraveis_v1(session: Session) -> list[AppModule]:
             .order_by(AppModule.module_name, AppModule.module_key)
         )
     )
+
+
+def list_configurable_modules_v1(session: Session) -> list[tuple[str, str]]:
+    """Lista do campo Módulo dos perfis de autorização: todos os processos adicionais, A-Z."""
+    return [(modulo.module_key, modulo.module_name) for modulo in _modulos_configuraveis_v1(session)]
+
+
+def module_active_v1(session: Session, entity_id: int | None, module_key: str | None) -> bool:
+    """Perfil sem módulo: sempre visível. Com módulo: só se a entidade o tem ativo."""
+    clean_key = str(module_key or "").strip().lower()
+    if not clean_key:
+        return True
+    if entity_id is None:
+        return False
+    return _tem_acesso_v1(session, entity_id, clean_key)
+
+
+def pode_gerir_modulos_v1(session: Session, selected_entity_id: int | None, can_manage_tenant_structure: bool) -> bool:
+    """Só o Owner, com a entidade 1000 como contexto ativo, liga e desliga processos adicionais."""
+    if not can_manage_tenant_structure or selected_entity_id is None:
+        return False
+    return int(selected_entity_id) == owner_entity_id_v1(session)
 
 
 # ###################################################################################
