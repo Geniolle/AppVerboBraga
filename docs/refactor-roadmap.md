@@ -1679,3 +1679,10 @@ Só configuração em produção, sem código nem deploy.
 - **Validação:** dez ecrãs a 1280 px e sete a 390 px, com os templates reais, sem transbordo nem erros na consola.
 - **Convite:** passa a carregar `login.css`; `user_invite_accept.css` fica só com o que acrescenta.
 - **Guia:** `docs/ui-style-guide.md`. **Adam:** sem alteração.
+
+## 2026-12-30 — Perfil de autorização com Módulo
+
+- **Etapa:** campo Módulo no perfil de autorização (lista de `app_modules`, A-Z). Perfil com módulo só aparece e dá acesso na entidade que tem esse processo ativo; inativo fica atribuído, mas oculto. Spec: `docs/specs/perfil-modulo-v1.md`.
+- **Ativação:** só o Owner com a entidade 1000 como contexto liga e desliga processos adicionais (`pode_gerir_modulos_v1`).
+- **Sem migration.** **Adam:** pendente (perfis passam a ter `module_key`).
+- **Validação:** testes focados de perfis, módulos e entidades (76 passed) e `tests/test_perfil_modulo_v1.py` (5 passed). Falta CI e validação em produção.

@@ -28,6 +28,7 @@ from appgenesis.services.page import (
     build_users_new_url,
     resolve_visible_menu_keys_v1,
 )
+from appgenesis.services.entity_module_toggles import list_configurable_modules_v1, pode_gerir_modulos_v1
 from appgenesis.services.permissions import get_user_entity_permissions
 from appgenesis.services.session import (
     get_current_user,
@@ -101,6 +102,8 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
     clean_status = _normalize_process_state(
         submitted_form.get("auth_profile_status")
     )
+    clean_module_key = str(submitted_form.get("auth_profile_module_key") or "").strip().lower()
+    module_field_editable = False
     clean_condicao = str(submitted_form.get("auth_profile_condicao") or "").strip().lower()
     clean_objetos = [
         str(value or "").strip().lower()
@@ -333,6 +336,16 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
                     "Opção a ocultar inválida para o menu escolhido.",
                     is_error=True,
                 )
+        module_field_editable = pode_gerir_modulos_v1(
+            session,
+            resolved_selected_entity_id,
+            bool(entity_permissions.get("can_manage_tenant_structure", entity_permissions.get("can_manage_all_entities", False))),
+        )
+        if module_field_editable and clean_module_key and clean_module_key not in {key for key, _label in list_configurable_modules_v1(session)}:
+            return _redirect_with_profile_feedback(
+                "Módulo inválido.",
+                is_error=True,
+            )
         if clean_condicao not in {"todos_registos", "registo_utilizador", "departamento_funcao"}:
             return _redirect_with_profile_feedback(
                 "Condição inválida.",
@@ -356,6 +369,7 @@ async def save_authorization_profile_subprocess(request: Request) -> RedirectRes
                 "condicao": clean_condicao,
                 "objeto": clean_objeto,
                 "abas_ocultas": ",".join(clean_hidden_tabs),
+                "module_key": clean_module_key if module_field_editable else None,
                 "dynamic_values": dynamic_field_values,
             },
             context={
