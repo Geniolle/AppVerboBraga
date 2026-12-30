@@ -1,5 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 
@@ -14,6 +15,7 @@ export default function Account() {
   const signedIn = useSignedIn();
   const { leave, setPhoto } = useSession();
   const palette = usePalette();
+  const router = useRouter();
   const { data: devices, error, loading, reload } = useLoad(api.getDevices);
   const [confirming, setConfirming] = useState('');
   const [busy, setBusy] = useState('');
@@ -107,6 +109,13 @@ export default function Account() {
           <Text tone="muted" style={styles.center}>{entity.name}</Text>
         </View>
 
+        <Text accessibilityRole="header" size="heading" bold>Check-in</Text>
+        <Card style={styles.checkin}>
+          <Text bold>Check-in</Text>
+          <Text tone="muted">Leia o QR Code do ponto de venda.</Text>
+          <Button label="Fazer check-in" onPress={() => router.push('/checkin')} />
+        </Card>
+
         <Text accessibilityRole="header" size="heading" bold>Notificações</Text>
         <Card style={styles.device}>
           <View style={styles.label}>
@@ -173,6 +182,7 @@ export default function Account() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingBottom: 32, gap: 12 },
   device: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  checkin: { flexDirection: 'column', alignItems: 'stretch', gap: 12 },
   label: { flex: 1, minWidth: 0 },
   person: { alignItems: 'center', gap: 2, paddingVertical: 12 },
   photoRow: { alignItems: 'center', gap: 8, marginVertical: 10 },

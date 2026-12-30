@@ -2,13 +2,13 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import * as api from '@/api';
 import { checkinToken } from '@/format';
 import { useSignedIn } from '@/session';
-import { Button, ErrorNote, Placeholder, Screen, Text } from '@/ui';
+import { Button, ErrorNote, Placeholder, Screen, Skeleton, Text } from '@/ui';
 
 export default function Checkin() {
   const signedIn = useSignedIn();
@@ -61,7 +61,7 @@ export default function Checkin() {
       </View>
     );
   } else if (busy) {
-    content = <Placeholder loading />;
+    content = <CheckinSkeleton />;
   } else if (linked) {
     content = (
       <View style={styles.block}>
@@ -73,7 +73,7 @@ export default function Checkin() {
     content = <Scanner onRead={scanned} />;
   }
   return (
-    <Screen title="Check-in na livraria" subtitle={signedIn.profile.entity.name} back>
+    <Screen title="Check-in" subtitle={signedIn.profile.entity.name} back>
       <ScrollView contentContainerStyle={styles.content}>
         {content}
         {done ? null : (
@@ -86,10 +86,24 @@ export default function Checkin() {
   );
 }
 
+// Forma do ecrã enquanto carrega: linha de texto e moldura da câmara (frame) ou bloco de confirmação.
+function CheckinSkeleton({ frame }: { frame?: boolean }) {
+  return (
+    <View style={styles.block}>
+      <Skeleton height={18} width="70%" />
+      {frame ? <Skeleton height={300} radius={20} /> : <Skeleton height={44} radius={12} />}
+    </View>
+  );
+}
+
 function Scanner({ onRead }: { onRead: (text: string) => void }) {
   const [permission, ask] = useCameraPermissions();
   const [failed, setFailed] = useState(false);
-  if (!permission) return <Placeholder loading />;
+  // Pede a câmara logo ao abrir o ecrã, sem exigir mais um toque.
+  useEffect(() => {
+    if (permission && !permission.granted && permission.canAskAgain) void ask();
+  }, [permission, ask]);
+  if (!permission) return <CheckinSkeleton frame />;
   if (!permission.granted) {
     return (
       <View style={styles.block}>

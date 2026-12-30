@@ -296,6 +296,23 @@ export function Confirm({
 }
 
 /** Vazio, erro ou a carregar: ocupa o lugar do conteúdo e diz o que fazer. */
+// Bloco cinzento a pulsar, com a forma do conteúdo que vai aparecer.
+export function Skeleton({ height = 16, width = '100%', radius = 8 }: { height?: number; width?: number | `${number}%`; radius?: number }) {
+  const palette = usePalette();
+  const [pulse] = useState(() => new Animated.Value(0.45));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.45, duration: 700, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return <Animated.View accessibilityLabel="A carregar" style={{ height, width, borderRadius: radius, backgroundColor: palette.tint, opacity: pulse }} />;
+}
+
 export function Placeholder({
   loading, icon, title, message, action, onAction,
 }: { loading?: boolean; icon?: string; title?: string; message?: string; action?: string; onAction?: () => void }) {
