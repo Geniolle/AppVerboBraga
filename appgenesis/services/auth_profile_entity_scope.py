@@ -73,6 +73,7 @@ def build_auth_profile_config_for_context_v1(
     hidden_tab_option_groups: list[tuple[str, str]] | None = None,
     authorization_profile_options: list[tuple[str, str]] | None = None,
     module_options: list[tuple[str, str]] | None = None,
+    system_profile_options: list[tuple[str, str]] | None = None,
 ) -> AdminSubprocessConfig:
     entity_number_display = str((entity_context or {}).get("selected_entity_number") or "")
 
@@ -86,6 +87,10 @@ def build_auth_profile_config_for_context_v1(
             continue
         if field.key == "session_origin":
             adjusted_fields.append(replace(field, options=tuple(session_options or ())))
+            continue
+        if field.key == "system_profile":
+            # Perfil no sistema: opcoes vem da lista Perfis no sistema (sem texto fixo no codigo).
+            adjusted_fields.append(replace(field, options=tuple(system_profile_options or ())))
             continue
         if field.key == "module_key":
             # Campo Módulo so existe na entidade Owner (1000): sem lista, o campo sai do formulario.

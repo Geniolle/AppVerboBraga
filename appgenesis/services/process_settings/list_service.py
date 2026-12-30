@@ -443,8 +443,48 @@ def normalize_menu_process_lists_v5(raw_lists: Any) -> list[dict[str, Any]]:
         item["status"] = status
         item["is_active"] = status == "ativo"
         item["status_label"] = _process_list_status_label_v1(status)
+        item["item_values"] = _normalize_process_list_item_values_v1(
+            raw_item.get("item_values"), item.get("items") or []
+        )
 
     return normalized
+
+
+# ###################################################################################
+# (5) VALOR INTERNO DOS ITENS (chave fixa + rotulo editavel)
+# ###################################################################################
+def _normalize_process_list_item_value_v1(raw_value: Any) -> str:
+    clean_value = re.sub(r"[^a-z0-9_]+", "_", str(raw_value or "").strip().lower())
+    return re.sub(r"_+", "_", clean_value).strip("_")
+
+
+def _normalize_process_list_item_values_v1(raw_values: Any, items: list[str]) -> dict[str, str]:
+    # Mapa rotulo -> valor interno. So guarda rotulos que ainda existem na lista.
+    if not isinstance(raw_values, dict):
+        return {}
+    valid_labels = set(items)
+    normalized: dict[str, str] = {}
+    for label, raw_value in raw_values.items():
+        clean_label = " ".join(str(label or "").strip().split())
+        clean_value = _normalize_process_list_item_value_v1(raw_value)
+        if clean_label in valid_labels and clean_value:
+            normalized[clean_label] = clean_value
+    return normalized
+
+
+def get_process_list_options_v1(
+    menu_config: dict[str, Any] | None,
+    list_key: str,
+) -> list[tuple[str, str]]:
+    # Opcoes (valor interno, rotulo) de uma lista ativa. Rotulo sem valor interno fica de fora.
+    if not isinstance(menu_config, dict):
+        return []
+    for item in normalize_menu_process_lists_v5(menu_config.get("process_lists")):
+        if item.get("key") != list_key or not item.get("is_active"):
+            continue
+        values = item.get("item_values") or {}
+        return [(values[label], label) for label in item.get("items") or [] if label in values]
+    return []
 
 
 def get_process_list_source_subprocess_map_v1(

@@ -209,7 +209,8 @@ def normalize_create_user_input_v1(
     # Perfil Legado so existe no separador Administradores do sistema (owner).
     legacy_profile_error = ""
     if legacy_admin_form:
-        clean_system_type = "legado"
+        # Separador Administradores do sistema: so Legado ou Owner (lista Perfis no sistema).
+        clean_system_type = clean_system_type if clean_system_type in {"legado", "owner"} else "legado"
     elif clean_system_type == "legado":
         clean_system_type = LEGACY_USER_SYSTEM_TYPE_DEFAULT
         legacy_profile_error = "O perfil Legado só pode ser criado em Administradores do sistema."

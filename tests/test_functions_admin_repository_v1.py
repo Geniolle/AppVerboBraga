@@ -430,9 +430,13 @@ def test_saved_function_exposes_system_profile_label():
     payload["system_profile"] = "legado"
     ok, _reason, key = _repo().save_row(session, payload, context=CONTEXT)
     assert ok is True
-    row = next(r for r in _repo().list_rows(session, context=CONTEXT) if r["key"] == key)
+    # O rotulo vem da lista Perfis no sistema (semente: Legado).
+    row = next(r for r in _repo().list_rows(session, context=CONTEXT, with_labels=True) if r["key"] == key)
     assert row["system_profile"] == "legado"
     assert row["system_profile_label"] == "Legado"
+    assert _repo()._build_row(
+        {"system_profile": "legado", "label": "Diretor", "key": key}, {"legado": "Legado"}
+    )["system_profile_label"] == "Legado"
 
 
 def test_save_refuses_admin_system_profile():
@@ -545,13 +549,22 @@ def test_save_without_system_profile_field_defaults_to_user_on_create():
     assert row["system_profile"] == "default"
 
 
-def test_functions_form_has_system_profile_select_with_allowed_options():
+def test_functions_form_has_system_profile_select_from_list():
     from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
+    from appgenesis.services.auth_profile_entity_scope import build_auth_profile_config_for_context_v1
 
     field = next(f for f in FUNCTIONS_ADMIN_CONFIG.fields if f.key == "system_profile")
     assert field.input_name == "functions_system_profile"
     assert field.field_type == "select"
-    assert [value for value, _label in field.options] == ["default", "super_user", "legado"]
+    # Opcoes nao ficam no codigo: entram pela lista Perfis no sistema.
+    assert field.options == ()
+    adjusted = build_auth_profile_config_for_context_v1(
+        FUNCTIONS_ADMIN_CONFIG,
+        {"selected_entity_number": "1000"},
+        system_profile_options=[("default", "User"), ("super_user", "Super User"), ("legado", "Legado")],
+    )
+    adjusted_field = next(f for f in adjusted.fields if f.key == "system_profile")
+    assert [value for value, _label in adjusted_field.options] == ["default", "super_user", "legado"]
 
 
 def test_select_with_stale_value_forces_a_new_choice():

@@ -99,6 +99,7 @@ from appgenesis.services.leader_home import normalize_leader_blocks_v1
 from appgenesis.services.support_entity_links import build_entity_links_context
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.profile import get_user_personal_data
+from appgenesis.services.system_profiles import load_system_profile_options_v1
 from appgenesis.services.mobile_settings import mobile_settings_editor_v1
 from appgenesis.services.request_cache import cached_request
 from appgenesis.services.session import get_current_user, get_session_entity_id
@@ -1408,6 +1409,12 @@ def new_user_page(
                     funcoes_config_v1,
                     funcoes_entity_context_v1,
                     authorization_profile_options=funcoes_profile_options_v1,
+                    # Perfil no sistema das funcoes: lista sem Owner (regra do save_row).
+                    system_profile_options=[
+                        option
+                        for option in load_system_profile_options_v1(session)
+                        if option[0] != "owner"
+                    ],
                     # Modulo da funcao: so o Owner na entidade 1000 (lista de app_modules, A-Z).
                     module_options=(
                         [("", "—"), *list_configurable_modules_v1(session)]
@@ -1765,6 +1772,23 @@ def new_user_page(
         "admin_subprocess_user_state": admin_subprocess_user_state,
         "admin_subprocess_system_admin_state": admin_subprocess_system_admin_state,
         "current_user_can_manage_tenant_structure": bool(entity_permissions.get("can_manage_tenant_structure", entity_permissions.get("can_manage_all_entities", False))),
+        # Perfil no sistema: opcoes da lista (Utilizador: User; Owner e Super User so para quem gere a estrutura).
+        "system_profile_options": [
+            option
+            for option in load_system_profile_options_v1(session)
+            if option[0] == "default"
+            or (
+                option[0] in {"owner", "super_user"}
+                and bool(entity_permissions.get("can_manage_tenant_structure", entity_permissions.get("can_manage_all_entities", False)))
+            )
+        ],
+        # Administradores do sistema: so Legado e Owner (separador de administradores).
+        "system_admin_profile_options": [
+            option
+            for option in load_system_profile_options_v1(session)
+            if option[0] in {"legado", "owner"}
+        ],
+        "system_profile_labels": dict(load_system_profile_options_v1(session)),
         # Aba Sessao do editor de processo: pela funcao (acao editar no menu sessoes), nao so Owner.
         "current_user_can_edit_sessoes": bool(
             current_user_is_admin
