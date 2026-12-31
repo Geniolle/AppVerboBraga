@@ -205,3 +205,16 @@ def test_outside_examples_are_compared_but_never_suggested(monkeypatch):
     phrases = [phrase for phrase, _ in similarity.outside_examples()]
     assert len(phrases) == len(set(phrases)) and all(phrase == normalize(phrase) for phrase in phrases)
     assert not set(phrases) & {phrase for phrase, _ in similarity.examples()}
+
+
+@pytest.mark.parametrize("message", [
+    "Olá Adam, pode me ajudar?", "Bom dia! Podes ajudar-me?", "Adam, em que você pode me ajudar?", "Oi, o que você faz?"])
+def test_a_greeting_does_not_hide_the_question(message):
+    assert understanding.small_talk(message) == "quem"
+
+
+def test_only_the_greeting_is_removed():
+    assert understanding.without_greeting("Olá Adam, quem lidera o Louvor?") == "quem lidera o Louvor?"
+    assert understanding.without_greeting("Adam Silva não vê a Agenda") == "Adam Silva não vê a Agenda"
+    assert understanding.without_greeting("Olá Adam!") == "Olá Adam!"
+    assert understanding.small_talk("Olá Adam!") == "cumprimento"

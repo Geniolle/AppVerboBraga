@@ -307,6 +307,8 @@ def _two_queries(session, ctx, message):
 
 def _understand(session, ctx, message, params, current, recent=None):
     """Frase livre: devolve (capacidade, parâmetros, resposta, aviso). Com resposta, a conversa para aí."""
+    if not current:
+        message = understanding.without_greeting(message)
     text_value = message.strip()
 
     def stop(response):

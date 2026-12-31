@@ -170,3 +170,32 @@ def test_menu_with_its_own_rule_explains_it_and_has_no_total(setup, monkeypatch)
     response = setup(menu="equipa")
     assert "mostra só as pessoas dos departamentos que cada um lidera" in response["message"]
     assert "Resultado" not in _steps(response)
+
+
+@pytest.mark.parametrize("message", [
+    "Qual o motivo da colaboradora Ana Dentro não ter acesso a mais de 23 colaboradores?",
+    "Porque é que a Ana Dentro não tem acesso a todos os contactos?",
+    "Qual o motivo da Ana Dentro só ver 23 colaboradores?",
+    "Porque é que a Ana Dentro só vê os colaboradores do departamento dela?",
+    "Quantos colaboradores consegue a Ana Dentro ver?",
+    "Olá Adam, porque é que a Ana Dentro só tem acesso a algumas pessoas?",
+])
+def test_other_ways_to_ask_reach_the_same_answer(setup, message):
+    ctx = setup.church.person(10, 1, admin=True)
+    key, params, response, _ = service._understand(setup.church.db, ctx, message, {}, None)
+    assert response is None and key == "authorization.scope"
+    assert params == {"user": "#2", "menu": "membresia"}
+
+
+def test_people_words_never_replace_a_named_menu(setup):
+    ctx = setup.church.person(10, 1, admin=True)
+    key, params, _, _ = service._understand(
+        setup.church.db, ctx, "Porque é que a Ana Dentro só vê 3 pessoas no Reporte?", {}, None)
+    assert key == "authorization.scope" and params == {"user": "#2", "menu": "reporte"}
+
+
+def test_access_to_a_menu_is_not_a_question_about_its_records():
+    for message in ("A Ana não tem acesso à Agenda", "A Ana não tem mais acesso à Agenda", "A Ana ficou sem acesso à Agenda"):
+        assert interpret(message)[0].key == "authorization.diagnose", message
+    assert interpret("A Ana não vê mais a Agenda")[0] is None
+    assert interpret("Quantos colaboradores tem o Louvor?")[0].key == "collaborator.count"

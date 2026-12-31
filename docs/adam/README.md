@@ -76,6 +76,8 @@ Ao retirar um vínculo, o Adam só pergunta o cargo se a pessoa tiver mais do qu
 - **Fonte.** O âmbito vem de `record_scope_for_menu_v1` e a contagem de `visible_entity_records_v1`, o mesmo filtro da página. Os nomes do caminho, do perfil e da Condição são os do ecrã, nunca texto fixo.
 - **Contactos.** "Contactos" ou "contatos" é sempre esse menu numa consulta, mesmo que a entidade lhe tenha dado outro nome.
 
+A pergunta pode ser feita de muitas formas: "só vê", "não tem acesso a mais de 23 colaboradores", "não tem acesso a todos os contactos", "quantos colaboradores consegue ver". Nesta consulta, "colaboradores", "pessoas" e "membros" indicam o menu Contactos quando a frase não diz outro menu. "Não tem acesso à Agenda" continua a ser um diagnóstico de acesso ao menu.
+
 ## Compreensão da pergunta (A4)
 
 Antes de escolher uma ação, o Adam verifica o que a pessoa está a dizer. Tudo corre no servidor, com regras e a IA de semelhança.
@@ -83,7 +85,7 @@ Antes de escolher uma ação, o Adam verifica o que a pessoa está a dizer. Tudo
 - **Recusas e dúvidas.** "Não quero eliminar o departamento" e "O que acontece se eu o inativar?" nunca preparam uma alteração. "Não quero eliminar, quero inativar" fica com a parte pedida.
 - **A meio de um pedido.** "Esquece isso", "não sei" ou "para que serve isso" não passam a ser o valor do campo.
 - **Assunto anterior.** "E a Agenda?" repete a última consulta com outro nome, e "Que permissões tem?" usa a pessoa de que se falava. Só em consultas: uma escrita nunca herda nomes. Um nome desconhecido na frase nunca é trocado pelo anterior. O acesso é verificado de novo em cada pergunta. O assunto fica só na memória, por pessoa e entidade, durante dez minutos, e «Nova conversa» apaga-o.
-- **Conversa e limites.** Responde a cumprimentos e agradecimentos. Se a frase se parecer mais com `data/fora.json` do que com uma capacidade, diz "Isso ainda não sei fazer".
+- **Conversa e limites.** Responde a cumprimentos e agradecimentos. Uma saudação antes da pergunta ("Olá Adam, …") é ignorada. Se a frase se parecer mais com `data/fora.json` do que com uma capacidade, diz "Isso ainda não sei fazer".
 - **Erros de escrita num nome.** "Ajenda" mostra a Agenda como opção, sem a assumir. Não se aplica a escritas.
 
 - **Duas perguntas na mesma frase (A5).** "Quem é o líder das Crianças e quantas pessoas tem?" recebe duas respostas, e "Como funciona a Agenda e o Reporte Infantil?" explica os dois. Só quando as duas partes são consultas claras e completas; cada uma passa pelas verificações normais. Uma alteração nunca é metade de uma resposta dupla. A segunda resposta vem em `more`.
