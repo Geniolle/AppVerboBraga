@@ -47,6 +47,16 @@ def _menu_section_by_key_v1(session: Any, entity_id: int | None) -> dict[str, st
     }
 
 
+def _function_scope_matches_v1(row: dict[str, Any], membership_pairs: frozenset[tuple[str, str]]) -> bool:
+    """Departamento e cargo vazios abrangem mais: sem nada = todos; so cargo = esse cargo em qualquer departamento;
+    so departamento = todos os cargos desse departamento."""
+    department = str(row.get("department_id") or "").strip()
+    role = str(row.get("role_id") or "").strip()
+    if not department and not role:
+        return True
+    return ((department or ALL_DEPARTMENTS_VALUE), (role or ALL_ROLES_VALUE)) in membership_pairs
+
+
 def functions_for_user_v1(
     functions: list[dict[str, Any]],
     *,
@@ -65,7 +75,7 @@ def functions_for_user_v1(
             or (not row.get("inherited") and not row.get("all_menus")
                 and row.get("system_profile") == "default"
                 and ALL_PROFILES_VALUE not in (row.get("authorization_profiles") or [])
-                and (row.get("department_id"), row.get("role_id")) in membership_pairs)
+                and _function_scope_matches_v1(row, membership_pairs))
         )
     ]
 
@@ -125,8 +135,7 @@ def effective_functions_v1(
     functions = _functions_with_active_module_v1(session, functions, entity_id=entity_id)
     pairs = frozenset()
     if user_id and entity_id and any(
-        row.get("status") == "ativo" and row.get("department_id") and row.get("role_id")
-        for row in functions
+        row.get("status") == "ativo" and (row.get("department_id") or row.get("role_id")) for row in functions
     ):
         pairs = _membership_pairs(session, entity_id, user_id)
     return functions_for_user_v1(functions, user_id=user_id, user_system_type=user_system_type,
