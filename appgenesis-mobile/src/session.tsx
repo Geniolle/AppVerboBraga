@@ -2,6 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { AppState } from 'react-native';
 
 import * as api from '@/api';
+import { restorePushConsent } from '@/push';
 
 type State =
   | { status: 'loading' }
@@ -15,6 +16,8 @@ type SessionValue = {
   enter: (profile: api.Profile) => Promise<void>;
   leave: () => Promise<void>;
   reloadMenus: () => Promise<void>;
+  bell: api.Bell;
+  refreshBell: () => Promise<void>;
   setPhoto: (photoUrl: string) => void;
   setUser: (user: { name: string; email: string }) => void;
 };
@@ -70,15 +73,29 @@ export function SessionProvider({ children }: PropsWithChildren) {
     void follow(restoredState());
   }, [follow]);
 
+  const [bell, setBell] = useState<api.Bell>(api.NO_BELL);
+  const refreshBell = useCallback(async () => {
+    const home = await api.getHome().catch(() => null);
+    if (home) setBell(home.bell);
+  }, []);
   // Perfil e menus vêm do servidor: o que o site muda (perfil, menus, campos) entra ao voltar à app.
   const loadSignedIn = useCallback(async () => {
     const [profile, menus] = await Promise.all([api.getProfile(), api.getMenus()]);
     setState((current) => (current.status === 'in' ? { ...current, profile, menus } : current));
-  }, []);
+    void refreshBell();
+  }, [refreshBell]);
   const signedInRef = useRef(false);
   useEffect(() => {
     signedInRef.current = state.status === 'in';
   }, [state.status]);
+  useEffect(() => {
+    if (state.status !== 'in') {
+      setBell(api.NO_BELL);
+      return;
+    }
+    void restorePushConsent().catch(() => undefined);
+    void refreshBell();
+  }, [state.status, refreshBell]);
   useEffect(() => {
     const change = AppState.addEventListener('change', (status) => {
       if (status === 'active' && signedInRef.current) void loadSignedIn().catch(() => undefined);
@@ -109,8 +126,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
           : current));
       },
       reloadMenus: loadSignedIn,
+      bell,
+      refreshBell,
     }),
-    [state, follow, loadSignedIn],
+    [state, follow, loadSignedIn, bell, refreshBell],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

@@ -362,8 +362,10 @@ class HomeActionInput(BaseModel):
 def mobile_home_cards(request: Request) -> dict[str, Any]:
     with _authenticated(request) as (session, actor):
         # campaigns: o que a app mostra num aviso ao abrir. As mesmas ficam num cartao.
+        cards = mobile_home.list_home_cards(session, actor)
         return {
-            "cards": mobile_home.list_home_cards(session, actor),
+            "cards": cards,
+            "bell": mobile_home.bell_for(session, actor, cards),
             "campaigns": mobile_bookstore.campaigns_view(session, actor.entity_id),
         }
 

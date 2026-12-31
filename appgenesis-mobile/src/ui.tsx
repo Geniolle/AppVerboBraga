@@ -24,7 +24,7 @@ import { SvgXml } from 'react-native-svg';
 import { photoUri, type Menu } from '@/api';
 import { initials, shortLabel, type CardData } from '@/format';
 import { ICONS } from '@/icons';
-import { useSignedIn } from '@/session';
+import { useSession, useSignedIn } from '@/session';
 
 const LENS_INSET = 4;
 
@@ -370,6 +370,7 @@ export function Screen({
           <Text accessibilityRole="header" size={back ? 'heading' : 'screen'} bold numberOfLines={2}>{title}</Text>
           {subtitle ? <Text size="small" tone="muted" numberOfLines={1}>{subtitle}</Text> : null}
         </View>
+        {!back && signedIn ? <BellButton /> : null}
         {!back && signedIn ? (
           <Pressable
             accessibilityRole="button"
@@ -505,6 +506,71 @@ export function RecordRow({ card, first, onPress, leading }: { card: CardData; f
   );
 }
 
+// Sino do cabeçalho: o mesmo número e as mesmas pendências do sino do site (docs/specs/pendencias-home-sino-v1.md).
+const BELL_PATH = 'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.91V4a1 1 0 0 0-2 0v1.09A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2z';
+
+export function BellButton() {
+  const palette = usePalette();
+  const router = useRouter();
+  const { bell, refreshBell } = useSession();
+  const [open, setOpen] = useState(false);
+  const total = bell.pending_total + bell.support_unread_total;
+  const openRecord = (menu: string, record: string) => {
+    setOpen(false);
+    router.push(`/m/${encodeURIComponent(menu)}/${encodeURIComponent(record)}` as never);
+  };
+  const openAll = () => {
+    setOpen(false);
+    router.push('/');
+  };
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={total ? `Notificações, ${total}` : 'Notificações'}
+        onPress={() => {
+          setOpen(true);
+          void refreshBell();
+        }}
+        style={styles.touch}>
+        <SvgXml
+          xml={`<svg viewBox="0 0 24 24" fill="${palette.text}"><path d="${BELL_PATH}"/></svg>`}
+          width={24}
+          height={24}
+          accessible={false}
+        />
+        {total ? (
+          <View style={[styles.badge, { backgroundColor: palette.primary }]}>
+            <Text size="small" bold tone="onPrimary">{total > 99 ? '99+' : String(total)}</Text>
+          </View>
+        ) : null}
+      </Pressable>
+      {open ? (
+        <Sheet title="Notificações" onClose={() => setOpen(false)}>
+          {total === 0 ? <Text tone="muted">Sem notificações.</Text> : null}
+          {bell.items.map((item) => (
+            <Pressable
+              key={`${item.menu}-${item.record}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Abrir ${item.title}`}
+              onPress={() => openRecord(item.menu, item.record)}
+              style={styles.bellRow}>
+              <Text bold numberOfLines={1}>{item.title}</Text>
+              {item.text ? <Text size="small" tone="muted" numberOfLines={2}>{item.text}</Text> : null}
+            </Pressable>
+          ))}
+          {bell.support_unread_total > 0 ? (
+            <Text size="small" tone="muted">{`Suporte: ${bell.support_unread_total} novidade(s)`}</Text>
+          ) : null}
+          {bell.pending_total > bell.items.length ? (
+            <Button label="Ver todas" plain onPress={openAll} />
+          ) : null}
+        </Sheet>
+      ) : null}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   card: { borderRadius: 20, padding: 18, borderWidth: 1 },
@@ -532,6 +598,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 12, minHeight: 68 },
   touch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   avatar: { borderRadius: 22 },
+  badge: { position: 'absolute', top: 4, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
+  bellRow: { paddingVertical: 10, gap: 2 },
   barWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, alignItems: 'center' },
   bar: { flexDirection: 'row', width: '100%', borderRadius: 32, borderWidth: 1, paddingVertical: 6, paddingHorizontal: LENS_INSET, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
   lens: { position: 'absolute', top: 6, bottom: 6, left: LENS_INSET, borderRadius: 26 },

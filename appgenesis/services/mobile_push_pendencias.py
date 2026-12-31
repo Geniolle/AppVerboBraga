@@ -20,13 +20,13 @@ from appgenesis.models import EntityUser
 from appgenesis.models.mobile_push import MobilePushDevice, MobilePushSend
 from appgenesis.models.mobile_session import MobileSession
 from appgenesis.services import mobile_home
+from appgenesis.services.mobile_bell import pendencia_rows
 from appgenesis.services.mobile_push import send_notices
 from appgenesis.services.mobile_sessions import MobileActor
 
 logger = logging.getLogger(__name__)
 
 PREFIX = "pendencia:"
-TAG_CONFIRMAR = "Por confirmar"
 
 
 def _recipients(session: Session, entity_id: int) -> list[MobileActor]:
@@ -52,23 +52,7 @@ def _recipients(session: Session, entity_id: int) -> list[MobileActor]:
 
 def _pendencias_do_inicio(session: Session, actor: MobileActor) -> list[dict[str, Any]]:
     """Linhas abríveis de 'Para resolver' e 'Aguardando confirmação' no Início desta pessoa."""
-    notices: list[dict[str, Any]] = []
-    for card in mobile_home.list_home_cards(session, actor):
-        is_pendencia = str(card.get("key", "")).startswith("pendencias-")
-        is_confirmar = (card.get("tag") or {}).get("label") == TAG_CONFIRMAR
-        if not (is_pendencia or is_confirmar):
-            continue
-        for group in card.get("groups", []):
-            for row in group.get("rows", []):
-                target = row.get("open")
-                if not target or not target.get("record"):
-                    continue
-                notices.append({
-                    "menu": target["menu"], "record": target["record"],
-                    "title": card.get("title") or "AppGenesis",
-                    "text": row.get("text") or "",
-                })
-    return notices
+    return list(pendencia_rows(mobile_home.list_home_cards(session, actor)))
 
 
 def notify_pendencias(session: Session, entity_id: int) -> int:

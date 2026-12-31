@@ -308,9 +308,14 @@ export async function logout(): Promise<void> {
 export const getMenus = () => authorized<{ menus: Menu[] }>('/menus').then((data) => data.menus);
 export const getProfile = () => authorized<Profile>('/me');
 
+// Sino: o mesmo número e as mesmas pendências do sino do site.
+export type BellItem = { menu: string; record: string; title: string; text: string };
+export type Bell = { pending_total: number; support_unread_total: number; items: BellItem[] };
+export const NO_BELL: Bell = { pending_total: 0, support_unread_total: 0, items: [] };
+
 export const getHome = () =>
-  authorized<{ cards: HomeCard[]; campaigns?: Campaign[] }>('/home').then((data) => ({
-    cards: data.cards, campaigns: data.campaigns ?? [],
+  authorized<{ cards: HomeCard[]; campaigns?: Campaign[]; bell?: Bell }>('/home').then((data) => ({
+    cards: data.cards, campaigns: data.campaigns ?? [], bell: data.bell ?? NO_BELL,
   }));
 
 export const getDevices = () => authorized<{ devices: Device[] }>('/devices').then((data) => data.devices);
