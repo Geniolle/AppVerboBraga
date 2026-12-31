@@ -24,7 +24,7 @@ Para quem já confirmou e afinal vai faltar.
 - **Quem não recebe nem pode aceitar:** quem está ausente ou faz anos nesse dia, quem já tem a mesma função nessa data e quem já serve noutra função que não se acumula (`docs/specs/escala-automatica-v1.md`, 4.3). O descanso de 7 dias não impede: vale ao gerar a escala, não para quem se oferece.
 - **Aceitar:** o primeiro a aceitar fica com o lugar, já Confirmado, e quem pediu sai dessa data. É uma substituição: não se trocam datas. O servidor volta a verificar tudo nesse momento, com o mesmo bloqueio de Publicar.
 - **Aviso a quem pediu:** no card "Troca aceite" da Home e no sino, com quem ficou, a data e a função. Sai com **OK** ou quando a data passa.
-- **Líder:** vê os pedidos em aberto em "Solicitações pendentes", no bloco `presencas`. A `leader_days` dias da data (7), o pedido passa também para "Para resolver" e para o sino dele, para trocar a pessoa à mão.
+- **Líder:** vê os pedidos em aberto em "Solicitações pendentes", no bloco `presencas`. A `leader_days` dias da data (7), o pedido passa para "Para resolver" (sai do cartão das solicitações) e para o sino dele, para trocar a pessoa à mão.
 - **O pedido fecha** quando alguém aceita, quando é cancelado, quando a pessoa muda a resposta, quando o líder troca a pessoa ou a data, ou quando a data passa.
 - Se os dados do departamento não permitirem verificar as regras (por exemplo, dois nomes iguais), ninguém recebe o pedido e ele fica com o líder.
 - Na fila da escala automática conta como uma troca à mão: a vez é de quem ficou.

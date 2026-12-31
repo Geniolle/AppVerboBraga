@@ -356,18 +356,36 @@ def test_lider_ve_sempre_e_decide_a_sete_dias(db, days, urgent):
     _do(db, ANA, "request", record_id)
     home = _leader(db, visible_menu_keys=[SCALE], history_map={SCALE: [{"record_id": record_id, "section_key": "aba"}]})
     blocks = {block["key"]: block for block in home["blocks"]}
-    assert [(r["name"], r["can_open"]) for r in blocks["trocas"]["rows"]] == [("Ana Exemplo", True)]
+    # Cada pedido num só cartão: amarelo enquanto um colega pode aceitar, vermelho quando já é o líder a decidir.
+    assert ("trocas" in blocks) is not urgent
+    shown = blocks["pendencias" if urgent else "trocas"]["rows"]
+    assert [(r["name"], r["can_open"]) for r in shown] == [("Ana Exemplo", True)]
     assert blocks["equipa"]["waiting"] == []
     assert [r["label"] for r in blocks["pendencias"]["rows"]] == (["Troca"] if urgent else [])
     assert [b["title"] for b in lh.refused_pending_blocks_v1(home)] == (["Troca"] if urgent else [])
     html = _render("partials/home_leader_blocks_v1.html", leader_home=home)
-    assert "<strong>Solicitações de troca</strong>" in html
-    assert html.count(f"open_record={record_id}") == (2 if urgent else 1)
+    assert ("<strong>Solicitações de troca</strong>" in html) is not urgent
+    assert html.count(f"open_record={record_id}") == 1
     # Cartão "Solicitações de troca" sempre amarelo; a troca fora do prazo só fica vermelha em "Para resolver".
     # Data da troca sem bucket: texto simples na linha.
     assert html.count("dynamic-process-badge-amarelo-v1") == 0
     assert html.count("dynamic-process-badge-vermelho-v1") == 0
     assert html.count("home-process-icon-vermelho-v1") == (1 if urgent else 0)
+
+
+@pytest.mark.parametrize("can_open", [True, False])
+def test_sem_o_bloco_de_pendencias_a_troca_urgente_nao_se_perde(db, can_open):
+    record_id = _add(db, ANA, 3)
+    _do(db, ANA, "request", record_id)
+    home_menu = {"key": "home", "menu_config": {lh.BLOCKS_CONFIG_KEY: [{"key": "pendencias", "enabled": False}]}}
+    home = lh.build_leader_home_v1(
+        db, entity_id=1, user_id=100 + LIA, sidebar_menu_settings=[*MENUS, home_menu], today=TODAY,
+        visible_menu_keys=[SCALE] if can_open else [],
+        history_map={SCALE: [{"record_id": record_id, "section_key": "aba"}]},
+    )
+    in_yellow = any(block["key"] == "trocas" for block in home["blocks"])
+    in_red = bool(lh.refused_pending_blocks_v1(home))
+    assert (in_yellow, in_red) == (not can_open, can_open)
 
 
 def test_nao_posso_e_troca_ficam_em_assuntos_separados(db):
