@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 import test_api_app_v1 as base
-from appgenesis.domains.adam import process_guide
+from appgenesis.domains.adam import context, execution, process_guide, user_creation
+from appgenesis.models import Department
 from appgenesis.routes import adam as adam_routes
 from appgenesis.services.entity_menu_data import set_entity_menu_data
 
@@ -24,9 +25,9 @@ def adam(factory, monkeypatch):
                         lambda self, s, context=None: [*base.PROFILES, profile])
     monkeypatch.setattr(adam_routes, "SessionLocal", factory)
 
-    def enable(value=True):
+    def enable(value=True, execution=False):
         with factory() as session:
-            set_entity_menu_data(session, 1, "adam", "settings", {"enabled": value})
+            set_entity_menu_data(session, 1, "adam", "settings", {"enabled": value, "execution": execution})
             session.commit()
 
     enable()
@@ -66,6 +67,57 @@ def test_a_ajuda_fala_dos_botoes_do_app(client, adam):
     reply = client.post(f"{ADAM}/ask", json={"message": "Como funciona a Escala?"}, headers=_headers(client, base.LIDER)).json()
     assert reply["state"] == "VALIDADO", reply
     assert "no Menu, toque em «+»" in reply["message"] and "menu lateral" not in reply["message"]
+
+
+@pytest.fixture()
+def admin(client, adam, monkeypatch):
+    """Administrador com escrita ligada. O que se prova aqui é o caminho do app: token, entidade e pessoa."""
+    adam(True, execution=True)
+    monkeypatch.setattr(context, "is_entity_admin_v1", lambda *a, **k: True)
+    monkeypatch.setattr(context, "resolve_visible_menu_keys_v1", lambda *a: {"administrativo", "sessoes"})
+    monkeypatch.setattr(context, "can_act_on_menu_v1", lambda *a, **k: True)
+    monkeypatch.setattr(execution, "transport_enabled", lambda: False)
+    headers = _headers(client, base.ADMIN)
+
+    def post(path, **body):
+        response = client.post(f"{ADAM}/{path}", json=body, headers=headers)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    return post
+
+
+def test_alterar_so_grava_depois_de_confirmar_e_uma_vez(admin, factory):
+    def created():
+        with factory() as session:
+            return [row.entity_id for row in session.query(Department).filter_by(name="Jovens")]
+
+    params = {"name": "Jovens", "description": "Teste"}
+    cancelled = admin("ask", message="", capability="department.create", params=params)
+    assert cancelled["state"] == "AGUARDANDO_CONFIRMACAO" and cancelled["lines"] and created() == []
+    assert admin("confirm", confirmation=cancelled["confirmation"], cancel=True)["state"] == "CANCELADO"
+    assert created() == []
+    plan = admin("ask", message="", capability="department.create", params=params)
+    assert admin("confirm", confirmation=plan["confirmation"])["state"] == "CONCLUIDO"
+    assert created() == [1]
+    assert admin("confirm", confirmation=plan["confirmation"])["state"] == "BLOQUEADO"
+    assert created() == [1]
+
+
+def test_criar_utilizador_recebe_a_pessoa_e_a_entidade_do_token(admin, monkeypatch):
+    from types import SimpleNamespace
+
+    calls = []
+    monkeypatch.setattr(user_creation, "execute_create_user",
+                        lambda **values: calls.append(values) or SimpleNamespace(kind="blocked"))
+    plan = admin("ask", message="", capability="user.create",
+                 params={"name": "Pessoa Nova", "email": "nova@example.com", "phone": "910000001"})
+    assert plan["state"] == "AGUARDANDO_CONFIRMACAO", plan
+    assert admin("confirm", confirmation=plan["confirmation"])["state"] == "BLOQUEADO"
+    call = calls[0]
+    assert call["selected_entity_id"] == 1 and call["pending_only"] and call["request"] is not None
+    assert {key: call["actor_user"][key] for key in ("id", "full_name", "login_email")} == {
+        "id": base.ADMIN, "full_name": "Administrador Teste", "login_email": "u3@x.pt"}
 
 
 @pytest.mark.parametrize("key,expected", [

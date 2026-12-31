@@ -17,7 +17,11 @@ EVIDENCE_LABELS = {
     "conditions": "Condições", "field": "Campo", "configured_visible": "Visibilidade", "tab_hidden": "Aba oculta",
     "manual_users": "Utilizadores manuais", "tab": "Aba", "tabs": "Abas", "required": "Obrigatórios",
     "optional": "Opcionais", "repeated": "Pode repetir", "automatic": "Automáticos", "view_only": "Só leitura",
-    "change": "Alterar", "remove": "Eliminar",
+    "change": "Alterar", "remove": "Eliminar", "entity": "Entidade", "email": "Email", "phone": "Telefone",
+    "description": "Descrição", "validation": "Validação", "previous_status": "Estado anterior", "reason": "Motivo",
+    "module": "Módulo", "session": "Sessão", "process": "Processo", "list": "Lista", "option": "Opção", "scope": "Âmbito",
+    "trigger": "Campo acionador", "value": "Valor", "effect": "Efeito", "action": "Ação", "functions": "Funções",
+    "wildcard_functions": "Funções com todos os perfis", "request": "Request", "current": "Atual",
 }
 
 
