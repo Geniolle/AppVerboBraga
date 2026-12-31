@@ -62,3 +62,21 @@ def test_objeto_field_uses_visualizar_alterar_levels():
     objeto = next(f for f in AUTHORIZATION_PROFILE_CONFIG.fields if f.key == "objeto")
     assert objeto.object_levels is True
     assert isinstance(objeto, AdminFieldConfig)
+
+
+def test_core_menu_field_outside_objeto_is_hidden(monkeypatch):
+    # Menu core (agenda) nao ignora o Objeto: campo fora do Objeto do perfil fica oculto.
+    monkeypatch.setattr(af, "_user_functions_v1", lambda *a, **k: (False, {"agenda_user"}, {"agenda_user"}))
+    monkeypatch.setattr(af, "_menu_section_by_key_v1", lambda *a, **k: {})
+
+    class _Repo:
+        def __init__(self, *a, **k):
+            pass
+
+        def list_rows(self, *a, **k):
+            return [{"key": "agenda_user", "status": "ativo", "menu_origin": "agenda",
+                     "authorization_level": "v2:exibir", "objeto": "agenda.custom_titulo_da_agenda:v"}]
+
+    monkeypatch.setattr(af, "AuthorizationProfileAdminRepository", _Repo)
+    levels = object_field_levels_v1(_S(), entity_id=1, user_id=4, menu_key="agenda")
+    assert levels == {"custom_titulo_da_agenda": False}
