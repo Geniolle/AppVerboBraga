@@ -89,6 +89,7 @@
           {% elif _messages_result == 'sent' %}<p role="status">Mensagem de teste aceite pelo serviço de mensagens.</p>
           {% elif _messages_result == 'no_meetings' %}<p role="status">Não há reuniões futuras elegíveis para este departamento.</p>
           {% elif _messages_result == 'incomplete' %}<p role="alert">Complete e guarde a configuração antes de enviar o teste.</p>
+          {% elif _messages_result == 'web_unconfirmed' %}<p role="alert">Teste sem nova confirmação. Consulte o estado do pedido antes de repetir.</p>
           {% elif _messages_result == 'send_failed' %}<p role="alert">O serviço de mensagens não confirmou o envio. Verifique a configuração e tente novamente.</p>{% endif %}
           {% if messages_fields %}
           <form method="post" action="/settings/mensagens/save">
@@ -144,12 +145,12 @@
           <div id="messages-preview">
             {% if messages_preview %}
             <p>{% for line in messages_preview.splitlines() %}{{ line }}<br>{% endfor %}</p>
-            {% if messages_preview|length > 1024 %}<p role="alert">O resumo excede 1024 caracteres. Reduza o texto ou a quantidade de reuniões.</p>{% endif %}
+            {% if messages_preview|length > messages_limit|default(1024) %}<p role="alert">O resumo excede {{ messages_limit|default(1024) }} caracteres. Reduza o texto ou a quantidade de reuniões.</p>{% endif %}
             {% else %}<p>Não há reuniões futuras elegíveis para este departamento.</p>{% endif %}
           </div>
           {% endif %}
-          <form method="post" action="/settings/mensagens/send-test">
-            <button type="submit" class="action-btn-secondary" {% if not messages_settings.enabled or (messages_preview is defined and (not messages_preview or messages_preview|length > 1024)) %}disabled{% endif %}>Enviar teste individual</button>
+          <form method="post" action="/settings/mensagens/send-test?entity_number={{ current_entity_number }}&amp;method={{ messages_method|urlencode }}">
+            <button type="submit" class="action-btn-secondary" {% if not messages_settings.enabled or (messages_preview is defined and (not messages_preview or messages_preview|length > messages_limit|default(1024))) %}disabled{% endif %}>Enviar teste individual</button>
           </form>
           {% endif %}
           {% else %}

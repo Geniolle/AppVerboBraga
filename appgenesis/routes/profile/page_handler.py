@@ -1835,6 +1835,11 @@ def new_user_page(
             session, user_id=current_user["id"], entity_id=entity_id, menu_key="sessoes", action="editar"
         ):
             settings_for_messages = public_whatsapp_settings(session, int(entity_id))
+            from appgenesis.services.message_transport import WHATSAPP_WEB, transport_key
+
+            context["messages_method"] = transport_key(settings_for_messages.get("additional_values", {}))
+            web_method = context["messages_method"] == WHATSAPP_WEB
+            context["messages_limit"] = 4096 if web_method else 1024
             context["messages_settings"] = settings_for_messages
             context["messages_fields"] = message_fields(
                 sidebar_menu_settings, entity_id, settings_for_messages,

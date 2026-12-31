@@ -18,12 +18,14 @@ from appgenesis.services.whatsapp_settings import public_whatsapp_settings
 STATES = ("idle", "starting", "ready", "closing", "failed")
 
 
-def authorize(fields, rules, action, settings):
+def authorize(fields, rules, action, settings, *, individual=False):
     values = {f["source_key"]: f["value"] for f in fields}
     blocked = get_hidden_process_targets_from_rules(rules, values) | get_readonly_process_targets_from_rules(
         rules, values, values
     )
     editable = {f["source_key"]: f for f in fields if not f["readonly"] and f["source_key"] not in blocked}
+    if individual and not {"custom_wa_enabled", "custom_wa_test_recipient_phone"} <= editable.keys():
+        raise HTTPException(403, "Teste individual indisponível.")
     controls = editable.get(SESSION_FIELD, {}).get("controls", {})
     if ("custom_mensagens" in blocked or TRANSPORT_FIELD not in editable
             or action not in ACTIONS or action not in controls):
@@ -33,21 +35,26 @@ def authorize(fields, rules, action, settings):
         raise HTTPException(409, "Verifique o método de envio gravado.")
 
 
-def authorized_number(session, context, action):
+def active_number(session, context):
+    entity = session.get(Entity, context.entity_id)
+    if not entity or not entity.is_active or not entity.entity_number:
+        raise HTTPException(403, "Entidade indisponível.")
+    return entity.entity_number
+
+
+def authorized_number(session, context, action, *, individual=False):
     from appgenesis.menu_settings import get_sidebar_menu_settings
     from appgenesis.services.message_form import message_fields
     from appgenesis.services.page import _active_department_options_v1
 
-    entity = session.get(Entity, context.entity_id)
-    if not entity or not entity.is_active or not entity.entity_number:
-        raise HTTPException(403, "Entidade indisponível.")
-    settings = public_whatsapp_settings(session, entity.id)
-    menus = get_sidebar_menu_settings(session, active_entity_id=entity.id)
-    fields = message_fields(menus, entity.id, settings, _active_department_options_v1(session, entity.id),
+    number = active_number(session, context)
+    settings = public_whatsapp_settings(session, context.entity_id)
+    menus = get_sidebar_menu_settings(session, active_entity_id=context.entity_id)
+    fields = message_fields(menus, context.entity_id, settings, _active_department_options_v1(session, context.entity_id),
                             session=session, user_id=context.user_id)
     menu = next((m for m in menus if m.get("key") == "sessoes"), {})
-    authorize(fields, menu.get("process_subsequent_fields", []), action, settings)
-    return entity.entity_number
+    authorize(fields, menu.get("process_subsequent_fields", []), action, settings, individual=individual)
+    return number
 
 
 ################################################################################

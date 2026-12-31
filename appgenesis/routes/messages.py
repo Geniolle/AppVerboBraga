@@ -10,7 +10,7 @@ from appgenesis.domains.adam.context import load_context
 from appgenesis.services.access_filter import can_act_on_menu_v1
 from appgenesis.services.message_form import preview_message
 from appgenesis.use_cases.message_values import save_form
-from appgenesis.services.message_transport import prepare_delivery
+from appgenesis.services.message_transport import WHATSAPP_WEB, prepare_delivery, transport_key
 from appgenesis.services.whatsapp_settings import (
     public_whatsapp_settings,
     whatsapp_credentials_for_entity,
@@ -58,7 +58,23 @@ def send_messages_test(request: Request):
     with SessionLocal() as session:
         context = _require_messages_admin(request, session)
         configuration = whatsapp_credentials_for_entity(session, context.entity_id)
-        delivery = prepare_delivery(context.entity_id, "test", configuration)
+        if not configuration.get("enabled"):
+            return _redirect("incomplete")
+        method = transport_key(configuration.get("additional_values", {}))
+        if request.query_params.get("method") != method:
+            raise HTTPException(409, "Atualize o método de envio.")
+        number = None
+        if method == WHATSAPP_WEB:
+            from appgenesis.use_cases.message_session import authorized_number
+
+            number = authorized_number(session, context, "status", individual=True)
+        else:
+            from appgenesis.use_cases.message_session import active_number
+
+            number = active_number(session, context)
+        if request.query_params.get("entity_number") != str(number):
+            raise HTTPException(409, "Atualize a entidade ativa.")
+        delivery = prepare_delivery(context.entity_id, "test", configuration, entity_number=number)
         if delivery is None:
             return _redirect("incomplete")
         if "agenda" not in context.visible or not can_act_on_menu_v1(
@@ -69,7 +85,9 @@ def send_messages_test(request: Request):
     if not message:
         return _redirect("no_meetings")
 
-    success, message_id, _ = delivery.send(message)
+    success, message_id, error = delivery.send(message)
+    if method == WHATSAPP_WEB and not success:
+        return _redirect("incomplete" if error in ("offline", "invalid") else "web_unconfirmed")
     return _redirect("sent" if success and message_id else "send_failed")
 
 

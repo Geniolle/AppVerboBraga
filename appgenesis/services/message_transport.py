@@ -41,9 +41,14 @@ class AgendaDelivery:
         return bool(success and mid), mid, error
 
 
-def prepare_delivery(entity_id, channel, configuration):
+def prepare_delivery(entity_id, channel, configuration, *, entity_number=None):
     """Bloquear métodos indisponíveis antes de reservar a semana ou contactar o fornecedor."""
-    if transport_key(configuration.get("additional_values", {})) != CLOUD_API:
+    method = transport_key(configuration.get("additional_values", {}))
+    if method == WHATSAPP_WEB and channel == "test" and entity_number is not None:
+        from appgenesis.services.web_test_delivery import prepare_web_test
+
+        return prepare_web_test(entity_number, configuration)
+    if method != CLOUD_API:
         return None
     enabled, destination = _CHANNELS[channel]
     if not configuration.get(enabled) or not configuration.get("department_name"):
