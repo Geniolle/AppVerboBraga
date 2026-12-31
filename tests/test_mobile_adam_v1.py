@@ -44,7 +44,7 @@ def test_so_aparece_a_quem_tem_o_perfil_e_com_o_adam_ativo(client, adam):
     assert status["available"] and status["capabilities"] and not any(item["writes"] for item in status["capabilities"])
     assert set(status["suggestions"]) <= {item["key"] for item in status["capabilities"]}
     assert client.get(f"{ADAM}/status", headers=member).json() == {
-        "available": False, "capabilities": [], "suggestions": [], "history": []}
+        "available": False, "voice": False, "capabilities": [], "suggestions": [], "history": []}
     adam(False)
     assert client.get(f"{ADAM}/status", headers=leader).json()["available"] is False
 
