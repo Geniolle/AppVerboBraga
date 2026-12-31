@@ -89,10 +89,16 @@ export function SessionProvider({ children }: PropsWithChildren) {
     signedInRef.current = state.status === 'in';
   }, [state.status]);
   useEffect(() => {
-    if (state.status !== 'in') return;
+    if (state.status !== 'in') return undefined;
     void restorePushConsent().catch(() => undefined);
-    void refreshBell();
-  }, [state.status, refreshBell]);
+    let active = true;
+    void api.getHome().then((home) => {
+      if (active) setBell(home.bell);
+    }).catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [state.status]);
   useEffect(() => {
     const change = AppState.addEventListener('change', (status) => {
       if (status === 'active' && signedInRef.current) void loadSignedIn().catch(() => undefined);
