@@ -511,7 +511,8 @@ def test_ligar_ordenar_e_desligar_sem_tocar_no_resto(client, factory):
     assert _save(factory) == (True, "")
     headers = _auth(_login(client, ADMIN).json())
     menus = client.get(f"{API}/menus", headers=headers).json()["menus"]
-    assert [menu["key"] for menu in menus] == [HIDDEN_MENU, MENU]
+    # A-Z pelo nome, como no site: a ordem manual do app (order 2) já não decide.
+    assert [menu["key"] for menu in menus] == [MENU, HIDDEN_MENU]
     # Ligar no app nao da acesso: o colaborador nao ve este menu no site, logo tambem nao no app.
     assert [m["key"] for m in client.get(
         f"{API}/menus", headers=_auth(_login(client, COLABORADOR).json())).json()["menus"]] == [MENU]
@@ -874,3 +875,19 @@ def test_minhas_escalas_so_se_responde(client, factory, monkeypatch):
     ):
         assert call(path, **body).status_code == status, (path, body)
     assert answer not in _values(factory, ids[1])
+
+
+def test_app_ordena_os_menus_az_e_ignora_a_ordem_manual_do_app():
+    from appgenesis.services.mobile_views import _app_menu_settings
+
+    def menu(key, label, order):
+        return {"key": key, "label": label, "menu_config": {"mobile_app": {"enabled": True, "order": order}}}
+
+    processes = {
+        "visible_sidebar_menu_keys": ["agenda", "ausencias", "contatos", "home"],
+        "menu_context": {"sidebar_menu_settings": [
+            menu("home", "Home", 1), menu("contatos", "contatos", 2),
+            menu("agenda", "Agenda", 9), menu("ausencias", "Ausências", 3),
+        ]},
+    }
+    assert [row["key"] for row in _app_menu_settings(processes)] == ["agenda", "ausencias", "contatos", "home"]
