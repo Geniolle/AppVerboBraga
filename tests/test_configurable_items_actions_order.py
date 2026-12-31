@@ -62,11 +62,11 @@ def test_admin_subprocess_row_actions_macro_already_orders_move_before_edit() ->
     assert move_up_index < edit_index < delete_index
 
 
-def test_sidebar_menu_table_already_orders_move_before_edit() -> None:
+def test_sidebar_menu_table_sem_setas_de_mover() -> None:
+    # Regra global A a Z: os menus da barra lateral nao se reordenam a mao.
     html_path = PROJECT_ROOT / "templates" / "new_user.html"
     html_text = html_path.read_text(encoding="utf-8")
 
-    move_up_index = html_text.index('title="Subir pasta"')
-    edit_index = html_text.index('title="Editar menu"')
-
-    assert move_up_index < edit_index
+    assert 'title="Subir pasta"' not in html_text
+    assert 'title="Descer pasta"' not in html_text
+    assert 'title="Editar menu"' in html_text

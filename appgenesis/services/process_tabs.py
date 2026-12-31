@@ -1,4 +1,5 @@
 from typing import Any
+from appgenesis.services.nome_ordem import chave_ordem_nome_v1
 
 
 _SYSTEM_HARDCODED_PROCESS_KEYS: frozenset[str] = frozenset({"administrativo"})
@@ -555,7 +556,11 @@ def _resolve_sessoes_tabs_from_headers_v1(sidebar_menu_settings: list[dict[str, 
 def _resolve_administrativo_tabs_v1(sidebar_menu_settings: list[dict[str, Any]]) -> list[ProcessTabConfig]:
     from appgenesis.services.transport_requests import transport_enabled
 
-    tabs = _resolve_headers_tabs_v1("administrativo", sidebar_menu_settings, ADMINISTRATIVO_HEADER_TABS_V1)
+    # Regra global: abas do Administrativo por ordem A a Z do nome.
+    tabs = sorted(
+        _resolve_headers_tabs_v1("administrativo", sidebar_menu_settings, ADMINISTRATIVO_HEADER_TABS_V1),
+        key=lambda tab: chave_ordem_nome_v1(tab.label),
+    )
     # Transportes so existe com APP_ENVIRONMENT definido (staging/producao).
     return tabs if transport_enabled() else [tab for tab in tabs if tab.key != "transportes"]
 

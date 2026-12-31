@@ -233,7 +233,7 @@ def test_aba_transportes_so_com_ambiente(db, monkeypatch):
             ],
         }
     ]
-    assert [t.key for t in process_tabs._resolve_administrativo_tabs_v1(settings)] == ["utilizador", "transportes"]
+    assert [t.key for t in process_tabs._resolve_administrativo_tabs_v1(settings)] == ["transportes", "utilizador"]
     monkeypatch.delenv("APP_ENVIRONMENT")
     assert [t.key for t in process_tabs._resolve_administrativo_tabs_v1(settings)] == ["utilizador"]
     assert isinstance(process_tabs._resolve_administrativo_tabs_v1(settings)[0], ProcessTabConfig)

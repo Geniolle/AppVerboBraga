@@ -5,7 +5,6 @@ from sqlalchemy.orm import Session
 
 from appgenesis.menu_settings import (
     ADDITIONAL_FIELD_TYPES,
-    SIDEBAR_MENU_DEFAULTS,
     delete_sidebar_section,
     get_menu_process_default_visible_fields,
     get_menu_process_field_options,
@@ -13,17 +12,14 @@ from appgenesis.menu_settings import (
     get_menu_process_visible_field_rows,
     get_menu_process_header_options,
     get_menu_process_selectable_field_options,
-    get_sidebar_menu_settings,
     get_visible_sidebar_menu_keys,
-    move_sidebar_menu_setting,
     normalize_menu_process_additional_fields,
     normalize_menu_process_quantity_fields,
     resolve_menu_sidebar_section_key,
     normalize_sidebar_sections,
-    update_sidebar_menu_process_quantity_fields_v1,
 )
 from appgenesis.admin_subprocesses.registry import SESSOES_CONFIG
-from appgenesis.models import Base, Entity, SidebarMenuSetting
+from appgenesis.models import Base, SidebarMenuSetting
 from appgenesis.services.profile import (
     build_profile_menu_tabs_dependency_map_v1,
     resolve_field_list_options_v1,
@@ -1904,174 +1900,6 @@ def test_sessoes_config_exposes_delete_action_for_inactive_rows() -> None:
 
     assert delete_action.visible_when == ("inativo",)
     assert delete_action.condition_field == "can_delete"
-
-
-def test_move_sidebar_menu_setting_respects_active_menu_ordering() -> None:
-    engine = create_engine("sqlite+pysqlite:///:memory:", future=True)
-    Base.metadata.create_all(engine)
-
-    with Session(engine) as session:
-        default_rows = [
-            SidebarMenuSetting(
-                entity_id=1,
-                menu_key=item["key"],
-                menu_label=str(item["label"]),
-                is_active=(item["key"] == "home"),
-                is_deleted=False,
-                menu_config=json.dumps(
-                    {"display_order": index},
-                    ensure_ascii=False,
-                ),
-            )
-            for index, item in enumerate(SIDEBAR_MENU_DEFAULTS)
-        ]
-        session.add_all(
-            [
-                *default_rows,
-                SidebarMenuSetting(
-                    entity_id=1,
-                    menu_key="sistema",
-                    menu_label="Sistema",
-                    is_active=False,
-                    is_deleted=False,
-                    menu_config=json.dumps(
-                        {"display_order": len(SIDEBAR_MENU_DEFAULTS)},
-                        ensure_ascii=False,
-                    ),
-                ),
-                SidebarMenuSetting(
-                    entity_id=1,
-                    menu_key="agenda",
-                    menu_label="Agenda",
-                    is_active=True,
-                    is_deleted=False,
-                    menu_config=json.dumps(
-                        {"display_order": len(SIDEBAR_MENU_DEFAULTS) + 1},
-                        ensure_ascii=False,
-                    ),
-                ),
-                SidebarMenuSetting(
-                    entity_id=1,
-                    menu_key="contatos",
-                    menu_label="Contatos",
-                    is_active=True,
-                    is_deleted=False,
-                    menu_config=json.dumps(
-                        {"display_order": len(SIDEBAR_MENU_DEFAULTS) + 2},
-                        ensure_ascii=False,
-                    ),
-                ),
-            ]
-        )
-        session.commit()
-
-        ok, error_message = move_sidebar_menu_setting(session, "contatos", "up")
-
-        assert ok is True
-        assert error_message == ""
-
-        settings = get_sidebar_menu_settings(session)
-        active_keys = [
-            item["key"]
-            for item in settings
-            if item.get("is_active") and not item.get("is_deleted")
-        ]
-
-        assert active_keys == ["home", "contatos", "agenda"]
-
-
-def test_get_sidebar_menu_settings_limits_moves_to_visible_active_menus() -> None:
-    engine = create_engine("sqlite+pysqlite:///:memory:", future=True)
-    Base.metadata.create_all(engine)
-
-    with Session(engine) as session:
-        default_rows = [
-            SidebarMenuSetting(
-                entity_id=1,
-                menu_key=item["key"],
-                menu_label=str(item["label"]),
-                is_active=(item["key"] == "home"),
-                is_deleted=False,
-                menu_config=json.dumps(
-                    {"display_order": index},
-                    ensure_ascii=False,
-                ),
-            )
-            for index, item in enumerate(SIDEBAR_MENU_DEFAULTS)
-        ]
-        session.add_all(
-            [
-                *default_rows,
-                SidebarMenuSetting(
-                    entity_id=1,
-                    menu_key="sistema",
-                    menu_label="Sistema",
-                    is_active=False,
-                    is_deleted=False,
-                    menu_config=json.dumps(
-                        {"display_order": len(SIDEBAR_MENU_DEFAULTS)},
-                        ensure_ascii=False,
-                    ),
-                ),
-                SidebarMenuSetting(
-                    entity_id=1,
-                    menu_key="agenda",
-                    menu_label="Agenda",
-                    is_active=True,
-                    is_deleted=False,
-                    menu_config=json.dumps(
-                        {"display_order": len(SIDEBAR_MENU_DEFAULTS) + 1},
-                        ensure_ascii=False,
-                    ),
-                ),
-                SidebarMenuSetting(
-                    entity_id=1,
-                    menu_key="contatos",
-                    menu_label="Contatos",
-                    is_active=True,
-                    is_deleted=False,
-                    menu_config=json.dumps(
-                        {"display_order": len(SIDEBAR_MENU_DEFAULTS) + 2},
-                        ensure_ascii=False,
-                    ),
-                ),
-                SidebarMenuSetting(
-                    entity_id=1,
-                    menu_key="arquivo",
-                    menu_label="Arquivo",
-                    is_active=False,
-                    is_deleted=True,
-                    menu_config=json.dumps(
-                        {"display_order": len(SIDEBAR_MENU_DEFAULTS) + 3},
-                        ensure_ascii=False,
-                    ),
-                ),
-            ]
-        )
-        session.commit()
-
-        settings = get_sidebar_menu_settings(session)
-        active_rows = [
-            item
-            for item in settings
-            if item.get("is_active") and not item.get("is_deleted")
-        ]
-
-        assert [item["key"] for item in active_rows] == ["home", "agenda", "contatos"]
-        assert active_rows[0]["can_move_up"] is False
-        assert active_rows[0]["can_move_down"] is True
-        assert active_rows[1]["can_move_up"] is True
-        assert active_rows[1]["can_move_down"] is True
-        assert active_rows[2]["can_move_up"] is True
-        assert active_rows[2]["can_move_down"] is False
-
-        ok, error_message = move_sidebar_menu_setting(session, "home", "up")
-        assert ok is False
-        assert error_message == "Esta pasta já está no topo."
-
-        ok, error_message = move_sidebar_menu_setting(session, "contatos", "down")
-        assert ok is False
-        assert error_message == "Esta pasta já está no fim."
 
 
 def test_delete_sidebar_section_removes_only_target_inactive_custom_section() -> None:

@@ -11,7 +11,6 @@ from appgenesis.routes.profile.router import router
 from appgenesis.menu_settings import (
     create_sidebar_menu_setting,
     delete_sidebar_menu_setting,
-    move_sidebar_menu_setting,
     resolve_menu_key_alias,
 )
 from appgenesis.db.session import SessionLocal
@@ -22,7 +21,6 @@ from starlette.status import (
     HTTP_303_SEE_OTHER,
 )
 from appgenesis.routes.profile.process_settings.common import (
-    _build_settings_redirect_url,
     _require_menu_settings_owner_v1,
 )
 
@@ -117,55 +115,6 @@ async def menu_subprocess_save_handler_v1(
 
         return RedirectResponse(
             url=f"{clean_return_url}&success=Menu criado com sucesso.",
-            status_code=HTTP_303_SEE_OTHER,
-        )
-
-@router.post("/settings/menu/menu-move", response_class=HTMLResponse)
-@track_config_transport_v1
-def menu_subprocess_move_handler_v1(
-    request: Request,
-    menu_key: str = Form(...),
-    direction: str = Form(...),
-    subprocess_return_url: str = Form(_MENU_SUBPROCESS_DEFAULT_RETURN_URL),
-) -> RedirectResponse:
-    clean_menu_key = resolve_menu_key_alias(menu_key)
-    clean_return_url = (
-        str(subprocess_return_url or "").strip() or _MENU_SUBPROCESS_DEFAULT_RETURN_URL
-    )
-
-    with SessionLocal() as session:
-        blocked_response = _require_menu_settings_owner_v1(
-            session,
-            request,
-            "sessoes",
-            "#menu-subprocess-card-active",
-            return_url=clean_return_url,
-        )
-        if blocked_response is not None:
-            return blocked_response
-
-        ok, error_message = move_sidebar_menu_setting(
-            session, clean_menu_key, direction
-        )
-
-        if not ok:
-            return RedirectResponse(
-                url=_build_settings_redirect_url(
-                    error_message=error_message or "Não foi possível mover o menu.",
-                    redirect_menu="sessoes",
-                    redirect_target="#menu-subprocess-card-active",
-                    return_url=clean_return_url,
-                ),
-                status_code=HTTP_303_SEE_OTHER,
-            )
-
-        return RedirectResponse(
-            url=_build_settings_redirect_url(
-                success_message="Ordem do menu atualizada com sucesso.",
-                redirect_menu="sessoes",
-                redirect_target="#menu-subprocess-card-active",
-                return_url=clean_return_url,
-            ),
             status_code=HTTP_303_SEE_OTHER,
         )
 

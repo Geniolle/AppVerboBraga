@@ -8,7 +8,6 @@ from sqlalchemy.pool import StaticPool
 from appgenesis.menu_settings import (
     create_sidebar_menu_setting,
     delete_sidebar_menu_setting,
-    move_sidebar_menu_setting,
     resolve_menu_key_alias,
     set_sidebar_menu_visibility,
     update_sidebar_menu_label,
@@ -627,42 +626,3 @@ def test_update_sidebar_menu_label_accepts_legacy_alias_key():
 ####################################################################################
 # (10) MOVER: limites de topo/fim entre menus ativos e nao-eliminados.
 ####################################################################################
-
-def test_move_sidebar_menu_setting_rejects_invalid_direction():
-    SessionLocal = _build_session_factory()
-    session = SessionLocal()
-    ok, error = move_sidebar_menu_setting(session, "administrativo", "sideways")
-    session.close()
-
-    assert ok is False
-    assert error == "Direção inválida."
-
-
-def test_move_sidebar_menu_setting_rejects_nonexistent_menu():
-    SessionLocal = _build_session_factory()
-    session = SessionLocal()
-    ok, error = move_sidebar_menu_setting(session, "processo_inexistente", "up")
-    session.close()
-
-    assert ok is False
-    assert error == "Menu inválido."
-
-
-def test_move_sidebar_menu_setting_blocks_moving_first_active_item_up():
-    SessionLocal = _build_session_factory()
-    session = SessionLocal()
-    ok, error = move_sidebar_menu_setting(session, "home", "up")
-    session.close()
-
-    assert ok is False
-    assert error == "Esta pasta já está no topo."
-
-
-def test_move_sidebar_menu_setting_blocks_moving_last_active_item_down():
-    SessionLocal = _build_session_factory()
-    session = SessionLocal()
-    ok, error = move_sidebar_menu_setting(session, "sessoes", "down")
-    session.close()
-
-    assert ok is False
-    assert error == "Esta pasta já está no fim."

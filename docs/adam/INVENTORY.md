@@ -18,9 +18,7 @@ Das 54 superfícies inventariadas, 12 (22.2%) têm pelo menos uma operação de 
 | `/settings/menu/field-move` | `appgenesis/routes/profile/process_settings/additional_field_handlers.py` | Manual; regras de configuração partilhada e/ou âmbito de edição a integrar |
 | `/settings/menu/list-actions` | `appgenesis/routes/profile/process_settings/subsequent_field_handlers.py` | Manual; regras de configuração partilhada e/ou âmbito de edição a integrar |
 | `/settings/menu/menu-delete` | `appgenesis/routes/profile/handlers/menu_subprocess.py` | Manual; regras de configuração partilhada e/ou âmbito de edição a integrar |
-| `/settings/menu/menu-move` | `appgenesis/routes/profile/handlers/menu_subprocess.py` | Manual; regras de configuração partilhada e/ou âmbito de edição a integrar |
 | `/settings/menu/menu-save` | `appgenesis/routes/profile/handlers/menu_subprocess.py` | Manual; regras de configuração partilhada e/ou âmbito de edição a integrar |
-| `/settings/menu/move` | `appgenesis/routes/profile/process_settings/general_handlers.py` | Manual; regras de configuração partilhada e/ou âmbito de edição a integrar |
 | `/settings/menu/pending-rule` | `appgenesis/routes/profile/process_settings/subsequent_field_handlers.py` | Manual; regras de configuração partilhada e/ou âmbito de edição a integrar |
 | `/settings/menu/process-additional-fields` | `appgenesis/routes/profile/process_settings/additional_field_handlers.py` | Parcial — field.create_text (campo opcional Owner, sem alteração de dados ocultos) |
 | `/settings/menu/process-fields` | `appgenesis/routes/profile/process_settings/field_handlers.py` | Manual; regras de configuração partilhada e/ou âmbito de edição a integrar |

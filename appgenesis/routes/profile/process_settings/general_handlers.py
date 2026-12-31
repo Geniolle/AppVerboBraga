@@ -17,7 +17,6 @@ from appgenesis.routes.profile.process_settings.common import (
 from appgenesis.menu_settings import (
     create_sidebar_menu_setting,
     delete_sidebar_menu_setting,
-    move_sidebar_menu_setting,
     resolve_menu_key_alias,
     set_sidebar_menu_visibility,
     update_sidebar_menu_label,
@@ -240,54 +239,6 @@ def create_sidebar_menu_setting_handler_v1(
                     == "settings-menu-edit-card"
                     else ""
                 ),
-            ),
-            status_code=HTTP_303_SEE_OTHER,
-        )
-
-
-@router.post("/settings/menu/move", response_class=HTMLResponse)
-@track_config_transport_v1
-def move_sidebar_menu_setting_handler_v1(
-    request: Request,
-    menu_key: str = Form(...),
-    direction: str = Form(...),
-    redirect_menu: str = Form("administrativo"),
-    redirect_target: str = Form("#admin-account-status-card"),
-    return_url: str = Form(""),
-) -> RedirectResponse:
-    clean_menu_key = resolve_menu_key_alias(menu_key)
-
-    with SessionLocal() as session:
-        blocked_response = _require_menu_settings_owner_v1(
-            session,
-            request,
-            redirect_menu,
-            redirect_target,
-            return_url=return_url,
-        )
-        if blocked_response is not None:
-            return blocked_response
-
-        ok, error_message = move_sidebar_menu_setting(
-            session,
-            clean_menu_key,
-            direction,
-        )
-        if not ok:
-            return RedirectResponse(
-                url=_build_settings_redirect_url(
-                    error_message=error_message or "Não foi possível mover a pasta.",
-                    redirect_menu=redirect_menu,
-                    redirect_target=redirect_target,
-                ),
-                status_code=HTTP_303_SEE_OTHER,
-            )
-
-        return RedirectResponse(
-            url=_build_settings_redirect_url(
-                success_message="Ordem da pasta atualizada com sucesso.",
-                redirect_menu=redirect_menu,
-                redirect_target=redirect_target,
             ),
             status_code=HTTP_303_SEE_OTHER,
         )

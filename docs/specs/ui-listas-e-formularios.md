@@ -299,3 +299,11 @@ Sempre que uma área depender de “campos disponíveis” derivados de “Campo
    - renderização final do processo.
 3. Depois de criar, editar, remover ou reordenar um campo adicional, os consumidores dependentes devem reconstruir as opções a partir do resolver partilhado.
 4. A correção deve ser reutilizável para processos atuais e futuros, sem branch específica por menu.
+
+
+## Ordem A a Z dos menus e das abas do Administrativo
+
+- Dentro de cada secção da barra lateral (Sistema, Geral, Igreja, Relatórios...), os menus ficam por ordem A a Z do nome visível, sem distinguir maiúsculas nem acentos (`chave_ordem_nome_v1`, `appgenesis/services/nome_ordem.py`). A ordem das secções é a da própria secção.
+- Não há ordem manual dos menus: as setas de subir/descer foram retiradas de Definições e do menu Sessões. O campo `display_order` deixou de afetar a ordem.
+- As abas do Administrativo (cabeçalhos do processo) ficam por ordem A a Z do nome.
+- Implementação: `ordenar_menus_az_v1` (`appgenesis/menu_settings.py`) e `_resolve_administrativo_tabs_v1` (`appgenesis/services/process_tabs.py`). Testes: `tests/test_ordem_az_menus_v1.py`.
