@@ -632,8 +632,8 @@ def object_field_modes_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
     )
     clean_menu_key = str(menu_key or "").strip().lower()
-    # Campos: so o Objeto dos perfis decide, tambem em menus core. Acesso ao menu continua a ser por funcao.
-    if all_menus:
+    # Menu core sem nenhuma funcao: sem restricao (dados proprios). Com funcao, so o Objeto dos perfis libera campos.
+    if all_menus or (clean_menu_key in CORE_MENU_KEYS_V1 and not all_profiles and not profile_keys):
         return None
     if not all_profiles and not profile_keys:
         return {}
@@ -792,8 +792,8 @@ def object_field_scopes_v1(
         session, entity_id=entity_id, user_id=user_id, user_system_type=clean_system_type
     )
     clean_menu_key = str(menu_key or "").strip().lower()
-    # Campos: so o Objeto dos perfis decide, tambem em menus core. Acesso ao menu continua a ser por funcao.
-    if all_menus:
+    # Menu core sem nenhuma funcao: sem restricao (dados proprios). Com funcao, so o Objeto dos perfis libera campos.
+    if all_menus or (clean_menu_key in CORE_MENU_KEYS_V1 and not all_profiles and not profile_keys):
         return None
     if not all_profiles and not profile_keys:
         return {}
