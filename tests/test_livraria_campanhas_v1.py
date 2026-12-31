@@ -257,6 +257,7 @@ def test_sem_permissao_ou_de_outra_entidade_nao_grava(client, factory):
 def test_a_app_recebe_as_campanhas_de_hoje(seller, factory, monkeypatch):
     monkeypatch.setattr(mobile_routes, "SessionLocal", factory)
     monkeypatch.setattr(mobile_routes.mobile_home, "list_home_cards", lambda *_: [])
+    monkeypatch.setattr(mobile_routes.mobile_home, "bell_for", lambda *_: {"pending_total": 0, "support_unread_total": 0, "items": []})
     actor = SimpleNamespace(entity_id=IGREJA, entity_user_id=ANA, user_id=ANA)
     monkeypatch.setattr(mobile_sessions, "authenticate_access_token", lambda session, token: actor)
     key = _campaign(factory, value="10")
