@@ -66,6 +66,8 @@ services:
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL}
       SMTP_USE_TLS: ${SMTP_USE_TLS}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
+      # Scanner do Catálogo da Livraria. Vazia: o botão não aparece.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       # Apenas dados escritos em runtime. O codigo estatico (css/js/img) vem da imagem,
       # para que cada deploy o atualize sem docker cp.

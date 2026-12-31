@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 from appgenesis.db.session import SessionLocal
 from appgenesis.models import BookstoreProduct
 from appgenesis.modules.bookstore import catalog as service
-from appgenesis.modules.bookstore.catalog import CatalogError, ProductInput
+from appgenesis.modules.bookstore.book_scan import is_enabled as scan_is_enabled
+from appgenesis.modules.bookstore.catalog import NEW_PREFIX, CatalogError, ProductInput
 from appgenesis.modules.bookstore.covers import MAX_MB, delete_cover, store_cover
 from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.routes.bookstore.access import MenuAccess, menu_actions, open_menu, refuse
@@ -41,6 +42,8 @@ TABS: dict[str, tuple[str, str, str, bool]] = {
 ACTIVE, INACTIVE = "ativo", "inativo"
 IMPORT_ROUTE = f"{ROUTE}/importar"
 SEARCH_ROUTE = f"{ROUTE}/procurar"
+SCAN_ROUTE = f"{ROUTE}/scanner"
+FROM_SCANNER = "scanner"
 PURCHASES_MENU_KEY = "livraria_compras"
 TAB_LINKS = [(key, label) for key, (_, label, _, _) in TABS.items()]
 
@@ -124,6 +127,8 @@ def _page(
         "suppliers": tab == "fornecedores",
         "suppliers_route": f"{ROUTE}?tab=fornecedores",
         "search_route": SEARCH_ROUTE,
+        "scan_route": SCAN_ROUTE if tab == BOOKS_TAB and ACTION_CRIAR in access.actions and scan_is_enabled() else "",
+        "new_prefix": NEW_PREFIX,
         "can_create": ACTION_CRIAR in access.actions,
         "can_edit": ACTION_EDITAR in access.actions,
         "can_delete": ACTION_ELIMINAR in access.actions,
@@ -214,8 +219,9 @@ def _save(
         session,
         entity_id,
         ProductInput(
-            title=typed["titulo"], category_id=typed["categoria"], author_id=typed["autor"],
-            publisher_id=typed["editora"], isbn=typed["isbn"], barcode=typed["codigo_barras"],
+            title=typed["titulo"], category_id=typed["categoria"],
+            author_id=service.item_id_for(session, entity_id, "author", typed["autor"]),
+            publisher_id=service.item_id_for(session, entity_id, "publisher", typed["editora"]), isbn=typed["isbn"], barcode=typed["codigo_barras"],
             price=typed["preco"], min_stock=typed["stock_minimo"], is_active=is_active,
         ),
         key,
@@ -266,6 +272,7 @@ def catalog_save(
     estado: str = Form(ACTIVE),
     capa: UploadFile | None = File(None),
     retirar_capa: str = Form(""),
+    origem: str = Form(""),
 ) -> Response:
     with SessionLocal() as session:
         access = open_menu(request, session, MENU_KEY)
@@ -289,14 +296,18 @@ def catalog_save(
         typed = {
             "titulo": titulo, "categoria": categoria, "autor": autor, "editora": editora, "isbn": isbn,
             "codigo_barras": codigo_barras, "preco": preco, "stock_minimo": stock_minimo, "nome": nome, "site": site,
-            "estado": estado,
+            "estado": estado, "origem": origem,
         }
+        if ACTION_CRIAR not in access.actions and NEW_PREFIX in (autor[:len(NEW_PREFIX)], editora[:len(NEW_PREFIX)]):
+            return refuse(request, "Não tem permissão para esta ação.")
         try:
             _save(session, access.entity_id, tab, key, typed, capa, bool(retirar_capa))
         except CatalogError as error:
             session.rollback()
             return _page(request, session, access, tab, key, typed=typed, error=str(error))
-        return _back(tab, success=f"{singular} guardad{'a' if feminine else 'o'}.")
+        # Veio do Scanner: a pagina volta com ele aberto, pronto para o livro seguinte.
+        again = {"scanner": "1"} if origem == FROM_SCANNER and tab == BOOKS_TAB else {}
+        return _back(tab, success=f"{singular} guardad{'a' if feminine else 'o'}.", **again)
 
 
-__all__ = ["IMPORT_ROUTE", "MENU_KEY", "ROUTE", "SEARCH_ROUTE", "TAB_LINKS", "can_import", "router"]
+__all__ = ["IMPORT_ROUTE", "MENU_KEY", "ROUTE", "SCAN_ROUTE", "SEARCH_ROUTE", "TAB_LINKS", "can_import", "router"]

@@ -107,6 +107,7 @@ def factory(monkeypatch):
     monkeypatch.setattr(bookstore_module.catalog, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.importing, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.book_search, "SessionLocal", make)
+    monkeypatch.setattr(bookstore_module.book_scan, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.stock, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.pos, "SessionLocal", make)
     monkeypatch.setattr(bookstore_module.checkin, "SessionLocal", make)

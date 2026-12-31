@@ -24,8 +24,8 @@ MAX_SIZE = (600, 900)
 # ###################################################################################
 # (1) GRAVAR
 # ###################################################################################
-def cover_bytes(content: bytes, label: str = "A capa") -> bytes:
-    """A imagem pronta a gravar ou a mostrar."""
+def open_image(content: bytes, label: str = "A capa", size: tuple[int, int] = MAX_SIZE) -> Image.Image:
+    """A imagem direita, reduzida para caber em size, sobre branco e sem os dados da fotografia."""
     if len(content) > MAX_MB * 1024 * 1024:
         raise CatalogError(f"{label} é demasiado grande. O limite é {MAX_MB} MB.")
     try:
@@ -33,7 +33,7 @@ def cover_bytes(content: bytes, label: str = "A capa") -> bytes:
             # Antes de abrir os pixeis: um ficheiro pequeno pode esconder uma imagem enorme.
             if image.width * image.height > MAX_PIXELS:
                 raise CatalogError(f"{label} tem dimensões demasiado grandes.")
-            image.draft("RGB", (MAX_SIZE[0] * 2, MAX_SIZE[1] * 2))
+            image.draft("RGB", (size[0] * 2, size[1] * 2))
             cover = ImageOps.exif_transpose(image)
             # CMYK (capas de grafica) nao passa diretamente a RGBA.
             cover = (cover.convert("RGB") if cover.mode == "CMYK" else cover).convert("RGBA")
@@ -41,11 +41,16 @@ def cover_bytes(content: bytes, label: str = "A capa") -> bytes:
         raise
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
         raise CatalogError(f"{label} não é uma imagem válida. Use PNG, JPG ou WEBP.") from error
-    cover.thumbnail(MAX_SIZE, Image.Resampling.LANCZOS)
+    cover.thumbnail(size, Image.Resampling.LANCZOS)
     page = Image.new("RGB", cover.size, "white")
     page.paste(cover, mask=cover.getchannel("A"))
+    return page
+
+
+def cover_bytes(content: bytes, label: str = "A capa") -> bytes:
+    """A imagem pronta a gravar ou a mostrar."""
     output = BytesIO()
-    page.save(output, "WEBP", quality=82)
+    open_image(content, label).save(output, "WEBP", quality=82)
     return output.getvalue()
 
 
@@ -68,4 +73,4 @@ def delete_cover(url: str | None) -> None:
         (settings.BOOKSTORE_COVERS_DIR / name).unlink(missing_ok=True)
 
 
-__all__ = ["COVER_URL_PREFIX", "cover_bytes", "delete_cover", "store_cover"]
+__all__ = ["COVER_URL_PREFIX", "cover_bytes", "delete_cover", "open_image", "store_cover"]

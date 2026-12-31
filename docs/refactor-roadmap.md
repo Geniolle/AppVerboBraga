@@ -1770,3 +1770,10 @@ Só configuração em produção, sem código nem deploy.
 - **Etapa:** os dois resumos (sessão e abas de cada menu) passam a ser memorizados no pedido (`access_filter.py`). A memória continua a viver só no pedido e a ser esvaziada depois do bloqueio, por isso a releitura das permissões mantém-se.
 - **Medição no servidor, só leitura, administrador da 1001:** "Bom dia" 5,7 s para 1,1 s; explicação do acesso 5,9 s para 1,6 s. Comparados 343 valores de 13 pessoas (menus, ações, abas, âmbito e respostas): iguais.
 - **Sem migration nem mudança de dados.** **Testes:** `tests/test_request_cache_v1.py`. **Adam:** sem alteração de regras.
+
+## 2026-12-31 — Livraria: Scanner no Catálogo
+
+- **Etapa:** no telemóvel, fotografar a capa e a contracapa preenche o formulário do livro (título, autor, editora, ISBN, código de barras e capa). Nada se grava antes de Guardar. Autor e editora novos são criados com o livro. Depois de Guardar, o Scanner volta aberto para o seguinte.
+- **Serviço externo:** Claude Opus 5.6 (Anthropic), com a dependência nova `anthropic`. Sem `ANTHROPIC_API_KEY` no `.env` do servidor, o botão não aparece.
+- **Sem migration.**
+- **Testes:** `tests/test_livraria_scanner_v1.py`, com o SDK verdadeiro e uma rede de mentira. Falta medir a leitura e o custo com fotografias de livros reais.
