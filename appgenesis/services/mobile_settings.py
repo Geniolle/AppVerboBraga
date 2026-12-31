@@ -16,6 +16,9 @@ from appgenesis.models import SidebarMenuSetting
 from appgenesis.services.process_settings.normalizers import menu_row_entity_id_v1, resolve_menu_key_alias
 
 MOBILE_APP_KEY = "mobile_app"
+# Aviso do suporte no telemóvel: fica no menu Serviços e suporte (docs/specs/notificacoes-push-v1.md).
+MOBILE_SUPPORT_KEY = "mobile_support_notice"
+SUPPORT_MENU_KEY = "servicos_e_suporte"
 VIEW_LIST = "lista"
 VIEW_CALENDAR = "calendario"
 MOBILE_VIEWS = ((VIEW_CALENDAR, "Calendário"), (VIEW_LIST, "Lista"))
@@ -47,6 +50,22 @@ def mobile_options_v1(menu_config: Any) -> dict[str, Any]:
     }
 
 
+def support_notice_options_v1(menu_config: Any) -> dict[str, Any]:
+    """Aviso do suporte: ligado ou não, e as chaves das funções que recebem as respostas da Genesis."""
+    stored = menu_config.get(MOBILE_SUPPORT_KEY) if isinstance(menu_config, dict) else None
+    stored = stored if isinstance(stored, dict) else {}
+    recipients = stored.get("recipients")
+    return {
+        "enabled": stored.get("enabled") is True,
+        "recipients": [str(key) for key in recipients] if isinstance(recipients, list) else [],
+    }
+
+
+def _clean_function_keys(values: Any) -> list[str]:
+    keys = {str(value or "").strip().lower() for value in (values or [])}
+    return sorted(key for key in keys if key and key.replace("_", "").isalnum())
+
+
 def mobile_settings_editor_v1(setting: dict[str, Any] | None, entity_id: int | None) -> dict[str, Any] | None:
     """Valores do formulario em Definicoes, ou None se este menu nao se configura aqui."""
     if (
@@ -57,13 +76,28 @@ def mobile_settings_editor_v1(setting: dict[str, Any] | None, entity_id: int | N
     ):
         return None
     options = mobile_options_v1(setting.get("menu_config"))
+    is_support = resolve_menu_key_alias(setting.get("key")) == SUPPORT_MENU_KEY
     return {
         **options,
         "order": "" if options["order"] == MAX_ORDER else options["order"],
         "has_date": _has_date_field(setting.get("menu_config")),
         "views": MOBILE_VIEWS,
         "max_shortcuts": MAX_SHORTCUTS,
+        "is_support": is_support,
+        "support_notice": support_notice_options_v1(setting.get("menu_config")),
+        "functions": _entity_functions(int(entity_id)) if is_support else [],
     }
+
+
+def _entity_functions(entity_id: int) -> list[dict[str, str]]:
+    """Funções da entidade, para escolher quem recebe o aviso do suporte."""
+    from appgenesis.admin_subprocesses.registry import FUNCTIONS_ADMIN_CONFIG
+    from appgenesis.admin_subprocesses.repositories.functions_repository import FunctionsAdminRepository
+    from appgenesis.db.session import SessionLocal
+
+    with SessionLocal() as session:
+        rows = FunctionsAdminRepository(FUNCTIONS_ADMIN_CONFIG).list_rows(session, context={"entity_id": entity_id})
+    return [{"key": row["key"], "label": row["label"]} for row in rows if row.get("key") and row.get("status") == "ativo"]
 
 
 def _has_date_field(menu_config: Any) -> bool:
@@ -75,7 +109,8 @@ def _has_date_field(menu_config: Any) -> bool:
 # (2) GRAVAR (Definicoes)
 # ###################################################################################
 def update_mobile_app_settings_v1(
-    session: Any, menu_key: str, *, entity_id: int | None, enabled: bool, shortcut: bool, order: Any, view: str
+    session: Any, menu_key: str, *, entity_id: int | None, enabled: bool, shortcut: bool, order: Any, view: str,
+    support_notice_enabled: bool = False, support_recipients: Any = (),
 ) -> tuple[bool, str]:
     clean_menu_key = resolve_menu_key_alias(menu_key)
     if is_site_only_menu_v1(clean_menu_key):
@@ -113,6 +148,11 @@ def update_mobile_app_settings_v1(
         if len(others) >= MAX_SHORTCUTS:
             return False, f"Já existem {MAX_SHORTCUTS} atalhos: {', '.join(others)}. Retire um primeiro."
 
+    if clean_menu_key == SUPPORT_MENU_KEY:
+        menu_config[MOBILE_SUPPORT_KEY] = {
+            "enabled": bool(support_notice_enabled),
+            "recipients": _clean_function_keys(support_recipients),
+        }
     if enabled:
         menu_config[MOBILE_APP_KEY] = {
             "enabled": True,
@@ -134,5 +174,6 @@ __all__ = [
     "is_site_only_menu_v1",
     "mobile_options_v1",
     "mobile_settings_editor_v1",
+    "support_notice_options_v1",
     "update_mobile_app_settings_v1",
 ]
