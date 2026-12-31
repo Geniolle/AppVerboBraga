@@ -475,3 +475,31 @@ export const getAdamForm = (capability: string, fields: string[], department = '
 /** O código serve uma vez: repetir depois de uma falha de ligação nunca grava duas vezes. */
 export const confirmAdam = (confirmation: string, cancel: boolean) =>
   authorized<AdamReply>('/adam/confirm', { method: 'POST', body: JSON.stringify({ confirmation, cancel }) });
+
+// Ponto de venda: o mesmo serviço do site. Regras: docs/specs/livraria-pos-v1.md (secção App).
+export type PosBook = {
+  number: number; title: string; price: number; stock: number; sold: number; cover: string;
+  author: string; publisher: string; category: string; campaign: number; campaign_guest: number; codes: string[];
+};
+export type PosMethod = { id: number; name: string; cash: boolean };
+export type PosCash = { number: number; stale: boolean; opened_by: string; sales: number; expected: number };
+export type PosState = {
+  can_sell: boolean;
+  can_void: boolean;
+  sell_without_stock: boolean;
+  books: PosBook[];
+  methods: PosMethod[];
+  cash: PosCash | null;
+};
+export type PosLine = { book: number; title: string; price: number; campaign: number; quantity: number };
+export type PosSaleBody = {
+  request_id: string;
+  lines: { book: number; quantity: number; price: number; percent: number; campaign: number }[];
+  payments: { method: number; amount: number; tendered: number | null }[];
+};
+export type PosSale = { number: number; total: number };
+
+export const getPos = () => authorized<{ state: PosState }>('/bookstore/pos/estado').then((data) => data.state);
+
+export const sellPos = (body: PosSaleBody) =>
+  authorized<{ state: PosState; sale: PosSale }>('/bookstore/pos/venda', { method: 'POST', body: JSON.stringify(body) });

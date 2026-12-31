@@ -121,10 +121,10 @@ export function Tag({ label, tone }: { label: string; tone: string }) {
 }
 
 export function Button({
-  label, accessibilityLabel, onPress, busy, plain, soft, tone = 'primary', style,
+  label, accessibilityLabel, onPress, busy, disabled, plain, soft, tone = 'primary', style,
 }: {
-  label: string; accessibilityLabel?: string; onPress: () => void; busy?: boolean; plain?: boolean; soft?: boolean;
-  tone?: 'primary' | 'error'; style?: StyleProp<ViewStyle>;
+  label: string; accessibilityLabel?: string; onPress: () => void; busy?: boolean; disabled?: boolean; plain?: boolean;
+  soft?: boolean; tone?: 'primary' | 'error'; style?: StyleProp<ViewStyle>;
 }) {
   const palette = usePalette();
   const background = plain ? 'transparent' : soft ? palette[tone === 'error' ? 'errorBg' : 'tint'] : palette[tone];
@@ -133,12 +133,12 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ busy, disabled: busy }}
-      disabled={busy}
+      accessibilityState={{ busy, disabled: busy || disabled }}
+      disabled={busy || disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: background, opacity: pressed || busy ? 0.7 : 1 },
+        { backgroundColor: background, opacity: disabled ? 0.4 : pressed || busy ? 0.7 : 1 },
         style,
       ]}>
       {busy ? (
