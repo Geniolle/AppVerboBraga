@@ -167,11 +167,36 @@ def test_funcao_so_com_cargo_em_contactos_de_colaboradores(db):
     assert _visible(session, OUTRO_LIDER) == []
 
 
-def test_funcao_sem_departamento_e_cargo_nao_abre_registos(db):
+def test_funcao_generica_filtra_so_pelos_departamentos_da_pessoa(db):
+    session, state = db
+    state["functions"] = [_function("generica", "perfil_dep", None, None)]
+    assert sorted(_visible(session, LIDER)) == ["Crianças", "Louvor"]
+    assert _visible(session, OUTRO_LIDER) == ["Louvor"]
+    assert _visible(session, COLABORADOR) == ["Crianças"]
+
+
+def test_funcao_so_com_departamento_vale_para_todos_os_cargos_dele(db):
+    session, state = db
+    state["functions"] = [_function("crianças", "perfil_dep", "1", None)]
+    assert _visible(session, LIDER) == ["Crianças"]
+    assert _visible(session, COLABORADOR) == ["Crianças"]
+    assert _visible(session, OUTRO_LIDER) == []
+
+
+def test_pessoa_sem_vinculo_nao_ve_registos_mesmo_com_funcao_generica(db):
+    session, state = db
+    state["functions"] = [_function("generica", "perfil_dep", None, None)]
+    session.add(EntityMember(entity_id=1, id=99, full_name="P99", primary_phone="999", legacy_member_id=99))
+    session.add(User(id=99, member_id=99, login_email="u99@x.pt", password_hash="x", account_status="active"))
+    session.commit()
+    assert _visible(session, 99) == []
+
+
+def test_funcao_sem_nada_e_so_a_pessoa_com_perfil_ve_os_seus_departamentos(db):
     session, state = db
     state["functions"] = [_function("manual", "perfil_dep", None, None, user_ids=[COLABORADOR])]
-    assert _scope(session, COLABORADOR) == "departamento"
-    assert _visible(session, COLABORADOR) == []
+    assert _visible(session, COLABORADOR) == ["Crianças"]
+    assert sorted(_visible(session, LIDER)) == ["Crianças", "Louvor"]
 
 
 def test_perfil_com_todos_os_registos_prevalece(db):
