@@ -101,18 +101,6 @@ def _create_form(**overrides):
     return form
 
 
-def _move_form(**overrides):
-    form = dict(
-        menu_key="processo_a",
-        direction="up",
-        redirect_menu="administrativo",
-        redirect_target="#admin-account-status-card",
-        return_url="",
-    )
-    form.update(overrides)
-    return form
-
-
 def _delete_form(**overrides):
     form = dict(
         menu_key="processo_a",
@@ -488,105 +476,6 @@ def test_create_blocks_when_active_entity_cannot_be_resolved():
     location = response.headers["location"]
     assert "N%C3%A3o%20foi%20poss%C3%ADvel%20identificar%20a%20entidade%20ativa." in location
     assert _load_row(SessionLocal, "processo_novo") is None
-
-
-####################################################################################
-# (6) MOVE: comportamento estranho confirmado -- move_sidebar_menu_setting_handler_v1
-# nunca passa settings_action nem settings_tab ao helper partilhado, portanto o
-# redirect de bloqueio de permissao usa os DEFAULTS do helper ("edit"/"geral"),
-# rotulando incorretamente uma acao que na realidade e' "move". Os redirects de
-# erro de validacao e de sucesso proprios do handler tambem nunca incluem
-# settings_action/settings_tab (ficam sempre em branco).
-####################################################################################
-
-def test_move_requires_login():
-    SessionLocal = _build_session_factory()
-
-    response = _call(
-        "move_sidebar_menu_setting_handler_v1",
-        SessionLocal, current_user=None, is_admin=False, permissions={},
-        **_move_form(),
-    )
-
-    assert response.status_code == 302
-    assert response.headers["location"] == "/login?error=Efetue%20login%20para%20continuar."
-
-
-def test_move_blocks_non_admin_with_leaked_default_action_and_tab():
-    SessionLocal = _build_session_factory()
-
-    response = _call(
-        "move_sidebar_menu_setting_handler_v1",
-        SessionLocal, current_user=REGULAR_USER, is_admin=False, permissions={},
-        **_move_form(),
-    )
-
-    assert response.status_code == 303
-    location = response.headers["location"]
-    assert "Sem%20permiss%C3%A3o%20para%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
-    assert "settings_action=edit" in location
-    assert "settings_tab=geral" in location
-
-
-def test_move_blocks_admin_non_owner_with_leaked_default_action_and_tab():
-    SessionLocal = _build_session_factory()
-
-    response = _call(
-        "move_sidebar_menu_setting_handler_v1",
-        SessionLocal, current_user=ADMIN_NON_OWNER, is_admin=True, permissions=NON_OWNER_PERMISSIONS,
-        **_move_form(),
-    )
-
-    assert response.status_code == 303
-    location = response.headers["location"]
-    assert "Sem%20permiss%C3%A3o%20para%20alterar%20defini%C3%A7%C3%B5es%20do%20menu." in location
-    assert "settings_action=edit" in location
-    assert "settings_tab=geral" in location
-
-
-def test_move_owner_success_has_no_settings_action_or_tab():
-    SessionLocal = _build_session_factory()
-
-    response = _call(
-        "move_sidebar_menu_setting_handler_v1",
-        SessionLocal, current_user=OWNER, is_admin=True, permissions=OWNER_PERMISSIONS,
-        **_move_form(menu_key="empresa", direction="up"),
-    )
-
-    assert response.status_code == 303
-    location = response.headers["location"]
-    assert "Ordem%20da%20pasta%20atualizada%20com%20sucesso." in location
-    assert "settings_action=" not in location
-    assert "settings_tab=" not in location
-
-
-def test_move_blocks_moving_top_item_up_with_no_settings_action_or_tab():
-    SessionLocal = _build_session_factory()
-
-    response = _call(
-        "move_sidebar_menu_setting_handler_v1",
-        SessionLocal, current_user=OWNER, is_admin=True, permissions=OWNER_PERMISSIONS,
-        **_move_form(menu_key="home", direction="up"),
-    )
-
-    assert response.status_code == 303
-    location = response.headers["location"]
-    assert "Esta%20pasta%20j%C3%A1%20est%C3%A1%20no%20topo." in location
-    assert "settings_action=" not in location
-    assert "settings_tab=" not in location
-
-
-def test_move_invalid_menu_key():
-    SessionLocal = _build_session_factory()
-
-    response = _call(
-        "move_sidebar_menu_setting_handler_v1",
-        SessionLocal, current_user=OWNER, is_admin=True, permissions=OWNER_PERMISSIONS,
-        **_move_form(menu_key="processo_inexistente"),
-    )
-
-    assert response.status_code == 303
-    assert "Menu%20inv%C3%A1lido." in response.headers["location"]
 
 
 ####################################################################################

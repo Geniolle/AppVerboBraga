@@ -44,7 +44,8 @@ def test_legacy_admin_form_defaults_to_legado_for_other_profiles():
 def test_owner_tab_listed_for_administrativo():
     keys = [t.key for t in resolve_process_tabs_v1("administrativo", [seeded_admin_setting()])]
     assert LEGACY_ADMIN_TAB_KEY in keys
-    assert keys.index(LEGACY_ADMIN_TAB_KEY) == keys.index("utilizador") + 1
+    # Regra global A a Z: "Administradores do sistema" fica antes de "Utilizador".
+    assert keys.index(LEGACY_ADMIN_TAB_KEY) < keys.index("utilizador")
 
 
 def test_admin_config_reuses_user_config_without_profile_column():

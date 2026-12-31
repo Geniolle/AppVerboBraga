@@ -2998,56 +2998,6 @@
                   </td>
                   <td>
                     <div class="table-actions">
-                      {% if current_user_can_manage_tenant_structure %}
-                      {% if row.can_move_up %}
-                      <form method="post" action="/settings/menu/move">
-                        <input type="hidden" name="menu_key" value="{{ row.key }}">
-                        <input type="hidden" name="direction" value="up">
-                        <input type="hidden" name="redirect_menu" value="administrativo">
-                        <input type="hidden" name="redirect_target" value="#admin-account-status-card">
-                        <button
-                          type="submit"
-                          class="table-icon-btn"
-                          title="Subir pasta"
-                          aria-label="Subir pasta"
-                        >
-                          &#8593;
-                        </button>
-                      </form>
-                      {% else %}
-                      <span
-                        class="table-icon-btn table-icon-btn-disabled"
-                        title="Já está no topo"
-                        aria-label="Já está no topo"
-                      >
-                        &#8593;
-                      </span>
-                      {% endif %}
-                      {% if row.can_move_down %}
-                      <form method="post" action="/settings/menu/move">
-                        <input type="hidden" name="menu_key" value="{{ row.key }}">
-                        <input type="hidden" name="direction" value="down">
-                        <input type="hidden" name="redirect_menu" value="administrativo">
-                        <input type="hidden" name="redirect_target" value="#admin-account-status-card">
-                        <button
-                          type="submit"
-                          class="table-icon-btn"
-                          title="Descer pasta"
-                          aria-label="Descer pasta"
-                        >
-                          &#8595;
-                        </button>
-                      </form>
-                      {% else %}
-                      <span
-                        class="table-icon-btn table-icon-btn-disabled"
-                        title="Já está no fim"
-                        aria-label="Já está no fim"
-                      >
-                        &#8595;
-                      </span>
-                      {% endif %}
-                      {% endif %}
                       {% if row.key in ['home', 'administrativo'] and row.is_active and not row.is_deleted %}
                       <span
                         class="table-icon-btn table-icon-btn-disabled"

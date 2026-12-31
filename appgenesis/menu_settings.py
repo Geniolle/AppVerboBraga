@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from appgenesis.services.nome_ordem import chave_ordem_nome_v1
 from appgenesis.services.request_cache import memo
 
 import json
@@ -186,6 +187,11 @@ def _menu_rows_for_entity(session: Session, entity_id: int | None) -> list[Any]:
 
 
 @memo("get_sidebar_menu_settings")
+def ordenar_menus_az_v1(settings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Regra global: os menus dentro de cada secao ficam por ordem A a Z do nome (a secao vem da propria secao)."""
+    return sorted(settings, key=lambda item: (chave_ordem_nome_v1(item.get("label")), str(item.get("key") or "")))
+
+
 def get_sidebar_menu_settings(
     session: Session, active_entity_id: int | None = None
 ) -> list[dict[str, Any]]:
@@ -450,14 +456,7 @@ def get_sidebar_menu_settings(
             }
         )
 
-    settings.sort(
-        key=lambda item: (
-            int(item.get("_effective_order", 0)),
-            0 if bool(item.get("_has_explicit_order")) else 1,
-            int(item.get("_fallback_order", 0)),
-            str(item.get("label") or "").lower(),
-        )
-    )
+    settings = ordenar_menus_az_v1(settings)
     active_menu_keys = [
         str(item.get("key") or "").strip().lower()
         for item in settings
@@ -539,89 +538,6 @@ def get_sidebar_menu_settings(
             ]
 
     return settings
-
-
-def _persist_sidebar_menu_display_order(
-    session: Session,
-    ordered_menu_keys: list[str],
-) -> None:
-    changed = False
-    for order_index, raw_menu_key in enumerate(ordered_menu_keys):
-        clean_menu_key = _normalize_menu_key(raw_menu_key)
-        if not clean_menu_key:
-            continue
-        menu_config = _load_menu_config(session, clean_menu_key)
-        current_order = _normalize_menu_display_order(
-            menu_config.get(MENU_CONFIG_DISPLAY_ORDER_KEY)
-        )
-        if current_order == order_index:
-            continue
-        menu_config[MENU_CONFIG_DISPLAY_ORDER_KEY] = order_index
-        session.execute(
-            text(
-                """
-                UPDATE sidebar_menu_settings
-                SET menu_config = :menu_config
-                WHERE lower(trim(menu_key)) = :menu_key AND entity_id = :menu_entity_id
-                """
-            ),
-            {
-                "menu_key": clean_menu_key,
-                "menu_entity_id": menu_row_entity_id_v1(session, clean_menu_key),
-                "menu_config": json.dumps(menu_config, ensure_ascii=False),
-            },
-        )
-        changed = True
-    if changed:
-        session.commit()
-
-
-def move_sidebar_menu_setting(
-    session: Session,
-    menu_key: str,
-    direction: str,
-) -> tuple[bool, str]:
-    clean_menu_key = _resolve_legacy_menu_alias(menu_key)
-    clean_direction = str(direction or "").strip().lower()
-    if clean_direction not in {"up", "down"}:
-        return False, "Direção inválida."
-
-    ensure_sidebar_menu_settings_defaults(session)
-    if not _menu_exists(session, clean_menu_key):
-        return False, "Menu inválido."
-
-    settings = get_sidebar_menu_settings(session)
-    ordered_menu_keys = [
-        str(item.get("key") or "").strip().lower()
-        for item in settings
-        if str(item.get("key") or "").strip()
-    ]
-    active_ordered_menu_keys = [
-        key
-        for key, item in zip(ordered_menu_keys, settings)
-        if item.get("is_active") and not item.get("is_deleted")
-    ]
-    if clean_menu_key not in active_ordered_menu_keys:
-        return False, "Menu inválido."
-
-    current_index = active_ordered_menu_keys.index(clean_menu_key)
-    if clean_direction == "up":
-        if current_index <= 0:
-            return False, "Esta pasta já está no topo."
-        target_menu_key = active_ordered_menu_keys[current_index - 1]
-    else:
-        if current_index >= (len(active_ordered_menu_keys) - 1):
-            return False, "Esta pasta já está no fim."
-        target_menu_key = active_ordered_menu_keys[current_index + 1]
-
-    current_index_full = ordered_menu_keys.index(clean_menu_key)
-    target_index_full = ordered_menu_keys.index(target_menu_key)
-    ordered_menu_keys[current_index_full], ordered_menu_keys[target_index_full] = (
-        ordered_menu_keys[target_index_full],
-        ordered_menu_keys[current_index_full],
-    )
-    _persist_sidebar_menu_display_order(session, ordered_menu_keys)
-    return True, ""
 
 
 def get_visible_sidebar_menu_keys(
@@ -1798,7 +1714,6 @@ __all__ = [
     "get_sidebar_menu_settings_v4",
     "get_visible_sidebar_menu_keys",
     "move_sidebar_menu_additional_field",
-    "move_sidebar_menu_setting",
     "normalize_menu_process_additional_fields",
     "normalize_menu_process_additional_fields_v1",
     "normalize_menu_process_lists_v3",

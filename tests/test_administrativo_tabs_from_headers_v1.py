@@ -17,13 +17,13 @@ def _admin_setting(headers):
 def test_administrativo_seeded_tabs_match_seed_labels():
     tabs = resolve_process_tabs_v1("administrativo", [seeded_admin_setting()])
     assert [(t.key, t.label, t.target) for t in tabs] == [
-        ("entidade", "Entidade", "#create-entity-card"),
-        ("dados_empresa", "Dados da empresa", "#empresa-card"),
-        ("utilizador", "Utilizador", "#create-user-card"),
+        ("adam", "Adam", "#adam-settings-card"),
         ("admin_sistema", "Administradores do sistema", "#system-admins-card"),
+        ("dados_empresa", "Dados da empresa", "#empresa-card"),
+        ("entidade", "Entidade", "#create-entity-card"),
         ("funcoes_administrativas", "Funções administrativas", "#funcoes-administrativas-card"),
         ("perfil_de_autorizacao", "Perfil de autorização", "#auth-profile-card"),
-        ("adam", "Adam", "#adam-settings-card"),
+        ("utilizador", "Utilizador", "#create-user-card"),
     ]
 
 

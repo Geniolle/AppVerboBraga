@@ -90,7 +90,6 @@ def test_menu_settings_single_generation_functions_used_by_geral() -> None:
 
     single_generation_names_in_menu_settings = [
         "update_sidebar_menu_label",
-        "move_sidebar_menu_setting",
         "delete_sidebar_menu_setting",
         "set_sidebar_menu_visibility",
     ]
@@ -205,7 +204,7 @@ def test_new_user_html_form_action_occurrence_counts_for_geral_routes() -> None:
     template_text = template_path.read_text(encoding="utf-8")
 
     assert template_text.count('action="/settings/menu/edit"') == 0
-    assert template_text.count('action="/settings/menu/move"') == 2
+    assert template_text.count('action="/settings/menu/move"') == 0
     assert template_text.count('action="/settings/menu/delete"') == 1
     assert template_text.count('action="/settings/menu/create"') == 0
 
