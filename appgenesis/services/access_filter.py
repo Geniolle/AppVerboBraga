@@ -420,8 +420,11 @@ def department_scope_v1(
     """(nomes dos departamentos, em minusculas; tambem ve os que criou?) para o ambito "departamento".
 
     Os departamentos saem da funcao que da o perfil cruzada com os vinculos ativos da pessoa:
-    Departamento + Cargo, ou so Cargo (vale nos departamentos em que a pessoa tem esse cargo).
-    Funcao sem Cargo, ou pessoa sem esse vinculo: nenhum departamento.
+    - Departamento + Cargo: so esse cargo nesse departamento.
+    - So Cargo: esse cargo em qualquer departamento da pessoa.
+    - So Departamento: todos os cargos desse departamento.
+    - Sem nada (generica): todos os departamentos em que a pessoa tem vinculo ativo.
+    Pessoa sem vinculo que case: nenhum departamento.
     """
     conditions = _record_conditions_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
     profile_keys = conditions.get(DEPARTMENT_CONDITION_V1)
@@ -436,11 +439,12 @@ def department_scope_v1(
     ):
         granted = {str(key).strip().lower() for key in row.get("authorization_profiles") or []}
         department, role = str(row.get("department_id") or ""), str(row.get("role_id") or "")
-        if not role or not granted & profile_keys:
+        if not granted & profile_keys:
             continue
         department_ids.update(
             int(pair_department) for pair_department, pair_role in pairs
-            if pair_department != ALL_DEPARTMENTS_VALUE and pair_role == role
+            if pair_department != ALL_DEPARTMENTS_VALUE
+            and (not role or pair_role == role)
             and (not department or department in {pair_department, ALL_DEPARTMENTS_VALUE})
         )
     if not department_ids:
