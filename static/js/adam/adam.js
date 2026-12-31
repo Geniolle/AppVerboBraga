@@ -327,6 +327,22 @@
       }
       turn.append(container);
     }
+    if (response.steps) {
+      const title = document.createElement("strong");
+      title.textContent = response.steps.title;
+      const list = document.createElement("ol");
+      for (const step of response.steps.items) {
+        const item = document.createElement("li");
+        const label = document.createElement("strong");
+        label.textContent = step.label + ": ";
+        item.append(label, step.text);
+        list.append(item);
+      }
+      const block = document.createElement("div");
+      block.className = "adam-steps";
+      block.append(title, list);
+      turn.append(block);
+    }
     const options = document.createElement("div");
     options.className = "adam-options";
     turn.append(options);

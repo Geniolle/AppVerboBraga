@@ -11,7 +11,7 @@ TOPICS = {
     "autorizações": {
         "guide": "As funções efetivas reúnem atribuições base, manuais e por vínculo quando suportado. Perfis ativos determinam menus, ações, condições e objetos.",
         "edges": [("Entidade", "Utilizador"), ("Vínculo", "Função efetiva"), ("Função efetiva", "Perfil"), ("Perfil", "Menu e ações")],
-        "capabilities": ["user.diagnose", "user.create", "authorization.diagnose", "authorization.list", "profile.list", "profile.diagnose", "profile.create", "profile.set_status", "function.list", "function.create", "function.assign_user", "function.remove_user", "function.assign_profile", "function.remove_profile", "function.set_status", "function.bind_department_role", "function.clear_binding", "configuration.check", "transport.list", "transport.create", "transport.select"],
+        "capabilities": ["user.diagnose", "user.create", "authorization.diagnose", "authorization.scope", "authorization.list", "profile.list", "profile.diagnose", "profile.create", "profile.set_status", "function.list", "function.create", "function.assign_user", "function.remove_user", "function.assign_profile", "function.remove_profile", "function.set_status", "function.bind_department_role", "function.clear_binding", "configuration.check", "transport.list", "transport.create", "transport.select"],
     },
     "processos": {
         "guide": "O processo usa a configuração atual do menu, os campos, as condições e os objetos de autorização. A visibilidade e as ações dependem das autorizações efetivas.",
