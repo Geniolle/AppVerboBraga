@@ -1478,6 +1478,13 @@ Só configuração em produção, sem código nem deploy.
 - Reproduzido o erro com os parâmetros de navegação em teste isolado. Os parâmetros são excluídos da validação de chaves de configuração e nunca são persistidos ou utilizados como destino. Pedidos só com metadados ou com campos desconhecidos são rejeitados.
 - No Genesys passaram 23 testes focados, pyflakes e a suíte do CI com 2369 aprovados e 12 ignorados. A validação da nova imagem na ficha de produção depende do merge e deploy.
 
+### Agenda — isolamento do Chromium para o emparelhamento (fase 5)
+
+- Ramo fix/whatsapp-chromium-sandbox. Publicado o PR #1247 no Genesys com backup verificado de 60 tabelas. Na entidade 1001 foi desativado o teste manual (uma ficha ativa para zero, apenas enabled mudou). Credencial preservada, agendamento desligado, emparelhamento e identificador de teste desativados.
+- Perfil seccomp exclusivo do conector, derivado da política efetiva do Docker 29.9.3 em ARM64 com todas as capacidades removidas. Acrescenta clone apenas para os conjuntos de namespaces USER, PID ou USER+PID+NET, unshare apenas USER e chroot para o isolamento interno. Não alterar o perfil global. Rever a base antes de atualizar Docker ou mudar arquitetura.
+- Eliminada a opção de arranque sem sandbox. O cliente valida os namespaces e Seccomp-BPF em chrome://sandbox antes da navegação externa. Se falhar, manter o serviço parado e o emparelhamento desligado.
+- No Genesys passaram cinco testes Node, node --check, o arranque e fecho do Chromium real sem rede via Compose, 73 testes focados e a suíte (2731 aprovados, 12 ignorados). Sem sessão real ou envio. A validação em produção do novo perfil depende de integração e deploy.
+
 ### Agenda — teste individual pelo WhatsApp Web (fase 5)
 
 - Ramo feat/whatsapp-web-teste-individual. Publicado o PR #1244 com backup verificado de 60 tabelas. Na entidade 1001 foram acrescentados dois campos ao cabeçalho Mensagens (30 para 32, zero pendentes na segunda simulação). O perfil de edição recebe ambos. Validação do fragmento real em Chromium isolado, socket privado inativo, sem emparelhamento ou mudança de método.

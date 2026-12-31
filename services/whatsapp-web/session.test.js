@@ -92,3 +92,20 @@ test('socket privado recusa outra entidade', async t => {
     assert.equal(await post('/v1/10/status'), 200);
     assert.equal(await post('/v1/10/noop'), 400);
 });
+
+////////////////////////////////////////////////////////////////////////////////
+// (2) ISOLAMENTO DO CHROMIUM
+////////////////////////////////////////////////////////////////////////////////
+
+test('recusa a sessão se faltar uma das proteções do navegador', () => {
+    const {checkSandbox, factory} = require('./server');
+    const status = ['Layer 1 Sandbox\tNamespace', 'PID namespaces\tYes',
+        'Network namespaces\tYes', 'Seccomp-BPF sandbox\tYes'];
+    checkSandbox(status.join('\n'));
+    for (const missing of status) {
+        assert.throws(() => checkSandbox(status.filter(v => v !== missing).join('\n')));
+    }
+    assert.throws(() => checkSandbox(status.join('\n').replace('PID namespaces\tYes', 'PID namespaces\tNo')));
+    const args = factory('/tmp/profile', '10').options.puppeteer.args;
+    assert.ok(!args.some(arg => arg.includes('sandbox')));
+});

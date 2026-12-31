@@ -4,12 +4,14 @@ services:
     build: .
     environment:
       ENTITY_NUMBER: ${ENTITY_NUMBER:?}
-      CONTAINER_ONLY_SANDBOX: "${CONTAINER_ONLY_SANDBOX:-0}"
     init: true
     restart: unless-stopped
     user: node
     cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
+    # Docker 29.9.3 ARM64, sem capacidades. Rever o perfil ao atualizar o motor.
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./chromium-seccomp.json
     read_only: true
     tmpfs:
       - /tmp:rw,nosuid,nodev,size=192m

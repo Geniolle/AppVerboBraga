@@ -9,9 +9,22 @@ const session = require('./session');
 // (1) CLIENTE PRIVADO E PERFIL PERSISTENTE POR ENTIDADE
 // /////////////////////////////////////////////////////////////////////////////
 
+function checkSandbox(status) {
+    const lines = new Set(status.split('\n').map(line => line.trim().replace(/\s+/g, ' ')));
+    for (const required of ['Layer 1 Sandbox Namespace', 'PID namespaces Yes',
+        'Network namespaces Yes', 'Seccomp-BPF sandbox Yes']) {
+        if (!lines.has(required)) throw Error('Chromium sandbox unavailable');
+    }
+}
+
 class SessionAuth extends LocalAuth {
     async afterBrowserInitialized() {
         await super.afterBrowserInitialized();
+        // Verificar o navegador real antes da primeira navegação externa.
+        const page = this.client.pupPage;
+        await page.goto('chrome://sandbox', {timeout: 10000});
+        checkSandbox(await page.evaluate(() => document.body.innerText));
+        await page.goto('about:blank', {timeout: 10000});
         if (this.client.stopping) {
             await this.client.pupBrowser.close();
             throw Error('Stopped');
@@ -33,10 +46,6 @@ class SessionClient extends Client {
 
 function factory(dir, entity) {
     const args = ['--disable-background-networking', '--disable-extensions'];
-    if (process.env.CONTAINER_ONLY_SANDBOX === '1') {
-        if (process.getuid() === 0 || !fs.existsSync('/.dockerenv')) throw Error('Isolation required');
-        args.push('--no-sandbox');
-    }
     return new SessionClient({
         authStrategy: new SessionAuth({clientId: entity, dataPath: dir}),
         webVersionCache: {type: 'none'},
@@ -96,4 +105,4 @@ if (require.main === module) {
     process.once('SIGINT', close);
 }
 
-module.exports = {serve, factory};
+module.exports = {serve, factory, checkSandbox};
