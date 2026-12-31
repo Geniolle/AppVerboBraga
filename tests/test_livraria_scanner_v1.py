@@ -154,7 +154,7 @@ def test_ler_um_livro_novo(admin, factory, reader):
         assert image.format == "WEBP"
     request, = reader["asked"]
     body = json.loads(request.content)
-    assert request.headers["x-api-key"] == "chave-de-teste"
+    assert request.headers["authorization"] == "Bearer chave-de-teste"
     assert body["model"] == "claude-opus-5-6" and body["fallbacks"] == "default"
     assert body["output_config"]["effort"] == "low" and body["output_config"]["format"]["type"] == "json_schema"
     images = [block for block in body["messages"][0]["content"] if block["type"] == "image"]

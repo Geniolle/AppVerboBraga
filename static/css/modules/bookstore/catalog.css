@@ -303,6 +303,17 @@
   margin: 0;
 }
 
+.bookstore-scan [data-book-scan-close] {
+  width: var(--appgenesis-save-cancel-button-width-v1);
+  height: var(--appgenesis-save-cancel-button-height-v1);
+  min-height: 0;
+}
+
+/* O cabecalho do modulo fica fixo no topo e taparia o aviso. */
+[data-admin-subprocess="livraria-criar"] form {
+  scroll-margin-top: 180px;
+}
+
 .bookstore-scan-photos {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
