@@ -555,8 +555,8 @@ def hidden_tab_keys_v1(
 def administrativo_allowed_tabs_v1(session: Any, *, entity_id: int | None, user_id: int | None) -> frozenset[str] | None:
     """Abas do Administrativo que o utilizador pode ver pelos perfis aplicaveis com Exibir.
 
-    Perfil com Cabecalho (aba) concreto mostra so essa aba (ex.: Adam). Perfil "Todos os cabecalhos" ou
-    funcao com todos os menus: None = sem restricao. Sem perfil aplicavel: vazio (default deny).
+    Perfil com Cabecalho (aba) concreto mostra so essa aba (ex.: Adam). Perfil "Todos os cabecalhos",
+    perfil com todos os menus da secao ou funcao com todos os menus: None = sem restricao. Sem perfil aplicavel: vazio (default deny).
     """
     if entity_id is None or user_id is None:
         return None
@@ -581,7 +581,14 @@ def administrativo_allowed_tabs_v1(session: Any, *, entity_id: int | None, user_
             continue
         if ACTION_EXIBIR not in normalize_actions(profile_row.get("authorization_level")):
             continue
-        if str(profile_row.get("menu_origin") or "").strip().lower() != "administrativo":
+        menu_origin = str(profile_row.get("menu_origin") or "").strip().lower()
+        all_menus_section = parse_all_menus_origin_v1(menu_origin)
+        if all_menus_section:
+            # Perfil "todos os menus" da secao do Administrativo (ex.: funcao do Owner): abre todas as abas.
+            if _menu_section_by_key_v1(session, entity_id).get("administrativo") == all_menus_section:
+                return None
+            continue
+        if menu_origin != "administrativo":
             continue
         tab = str(profile_row.get("tab_origin") or "").strip().lower().partition(":")[2]
         allowed.add(TAB_WILDCARD_V1 if not tab or tab == "todos" else tab)
