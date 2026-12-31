@@ -2,6 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { AppState } from 'react-native';
 
 import * as api from '@/api';
+import { restorePushConsent } from '@/push';
 
 type State =
   | { status: 'loading' }
@@ -15,6 +16,8 @@ type SessionValue = {
   enter: (profile: api.Profile) => Promise<void>;
   leave: () => Promise<void>;
   reloadMenus: () => Promise<void>;
+  bell: api.Bell;
+  refreshBell: () => Promise<void>;
   setPhoto: (photoUrl: string) => void;
   setUser: (user: { name: string; email: string }) => void;
 };
@@ -70,14 +73,31 @@ export function SessionProvider({ children }: PropsWithChildren) {
     void follow(restoredState());
   }, [follow]);
 
+  const [bell, setBell] = useState<api.Bell>(api.NO_BELL);
+  const refreshBell = useCallback(async () => {
+    const home = await api.getHome().catch(() => null);
+    if (home) setBell(home.bell);
+  }, []);
   // Perfil e menus vêm do servidor: o que o site muda (perfil, menus, campos) entra ao voltar à app.
   const loadSignedIn = useCallback(async () => {
     const [profile, menus] = await Promise.all([api.getProfile(), api.getMenus()]);
     setState((current) => (current.status === 'in' ? { ...current, profile, menus } : current));
-  }, []);
+    void refreshBell();
+  }, [refreshBell]);
   const signedInRef = useRef(false);
   useEffect(() => {
     signedInRef.current = state.status === 'in';
+  }, [state.status]);
+  useEffect(() => {
+    if (state.status !== 'in') return undefined;
+    void restorePushConsent().catch(() => undefined);
+    let active = true;
+    void api.getHome().then((home) => {
+      if (active) setBell(home.bell);
+    }).catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, [state.status]);
   useEffect(() => {
     const change = AppState.addEventListener('change', (status) => {
@@ -109,8 +129,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
           : current));
       },
       reloadMenus: loadSignedIn,
+      bell: state.status === 'in' ? bell : api.NO_BELL,
+      refreshBell,
     }),
-    [state, follow, loadSignedIn],
+    [state, follow, loadSignedIn, bell, refreshBell],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

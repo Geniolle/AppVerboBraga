@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
+import * as SecureStore from 'expo-secure-store';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -9,6 +10,12 @@ import * as api from '@/api';
 export type PushResult = 'ligado' | 'desligado' | 'negado' | 'indisponivel';
 
 const CHANNEL = 'avisos';
+// Escolha do utilizador neste aparelho. Sobrevive a sair e entrar de novo.
+const PREFERENCE_KEY = 'avisos-ligados';
+
+async function savePreference(on: boolean) {
+  await SecureStore.setItemAsync(PREFERENCE_KEY, on ? '1' : '0');
+}
 
 // Android precisa de um canal para mostrar notificações. Criado uma vez, antes do primeiro pedido.
 async function ensureChannel() {
@@ -27,6 +34,7 @@ function projectId(): string | undefined {
 /** Liga ou desliga as notificações deste aparelho. Só pede permissão quando o utilizador liga. */
 export async function setPushConsent(enable: boolean): Promise<PushResult> {
   if (!enable) {
+    await savePreference(false);
     await api.setPushEnabled(false);
     return 'desligado';
   }
@@ -44,7 +52,19 @@ export async function setPushConsent(enable: boolean): Promise<PushResult> {
     throw new Error('Não foi possível ligar os avisos neste telemóvel. Verifique a internet e tente de novo.');
   });
   await api.registerPushToken(token.data);
+  await savePreference(true);
   return 'ligado';
+}
+
+/** Ao entrar: se o utilizador deixou os avisos ligados, regista este aparelho outra vez. Nunca pede permissão. */
+export async function restorePushConsent(): Promise<void> {
+  if (Platform.OS === 'web' || !Device.isDevice) return;
+  if ((await SecureStore.getItemAsync(PREFERENCE_KEY)) !== '1') return;
+  const permission = await Notifications.getPermissionsAsync();
+  if (!permission.granted) return;
+  await ensureChannel();
+  const token = await Notifications.getExpoPushTokenAsync({ projectId: projectId() });
+  await api.registerPushToken(token.data);
 }
 
 // Toque numa notificação de pendência: abre o registo (menu e registo vêm em `data`, como no servidor).

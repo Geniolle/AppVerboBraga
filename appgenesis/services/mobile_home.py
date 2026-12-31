@@ -12,13 +12,16 @@ from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import User
 from appgenesis.services.access_filter import resolve_menu_actions_v1
 from appgenesis.services.home_cards import build_home_blocks_v1
+from appgenesis.services.mobile_bell import build_bell
 from appgenesis.services.mobile_bookstore import campaigns_view, points_view
 from appgenesis.services.mobile_forms import _denied, _refused
 from appgenesis.services.mobile_sessions import MobileActor
+from appgenesis.services.permissions import get_user_entity_permissions
 from appgenesis.services.mobile_views import _app_menu_settings, _is_record_menu, _key, _load
 from appgenesis.services.request_cache import bypass_request_cache
 from appgenesis.services.scale_absences import LEADER_TITLE
 from appgenesis.services.scale_actions import ABSENCE_REQUIRED, apply_scale_absence_v1, apply_scale_swap_v1
+from appgenesis.services.support_tickets import count_entity_unread, count_owner_unread
 
 SWAP_ACTIONS = {"answer": "answer", "accept": "accept", "seen_swap": "seen"}
 ABSENCE_ACTIONS = {"seen_absence": "seen"}
@@ -247,6 +250,16 @@ def _bookstore_cards(session: Any, actor: MobileActor) -> list[dict[str, Any]]:
     rows = [_Shape.row(view["balance"], view["missing"]), *(_Shape.row(*voucher) for voucher in view["vouchers"])]
     return [*cards, _Shape.card(
         "livraria-pontos", "Pontos da livraria", [_Shape.group(rows)], icon="book-open", note=view["earning"], scan=True)]
+
+
+def bell_for(session: Any, actor: MobileActor, cards: list[dict[str, Any]]) -> dict[str, Any]:
+    """Sino do app: a mesma conta do sino do site (pendências + novidades do suporte)."""
+    permissions = get_user_entity_permissions(session, actor.user_id, actor.login_email, actor.entity_id)
+    if permissions.get("can_manage_tenant_structure"):
+        unread = count_owner_unread(session)
+    else:
+        unread = count_entity_unread(session, actor.entity_id) if actor.entity_id is not None else 0
+    return build_bell(cards, unread)
 
 
 def list_home_cards(session: Any, actor: MobileActor) -> list[dict[str, Any]]:

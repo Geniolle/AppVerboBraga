@@ -15,12 +15,13 @@ from time import time
 from types import SimpleNamespace
 from typing import Any
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from appgenesis.config.settings import settings
 from appgenesis.domains.auth.use_cases import LoginSuccess
 from appgenesis.models import Entity
+from appgenesis.models.mobile_push import MobilePushDevice
 from appgenesis.models.mobile_session import MobileSession
 from appgenesis.services.session import credential_version, get_current_user, get_session_entity_id
 
@@ -212,6 +213,8 @@ def close_with_refresh_token(session: Session, token: str) -> bool:
         session.rollback()
         return False
     row.revoked_at = row.revoked_at or int(time())
+    # Sair deste aparelho desliga o aviso dele: a sessão fechada não recebe mais pushes.
+    session.execute(update(MobilePushDevice).where(MobilePushDevice.session_id == row.id).values(enabled=False, updated_at=int(time())))
     session.commit()
     return True
 
