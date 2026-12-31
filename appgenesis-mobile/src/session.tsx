@@ -89,10 +89,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     signedInRef.current = state.status === 'in';
   }, [state.status]);
   useEffect(() => {
-    if (state.status !== 'in') {
-      setBell(api.NO_BELL);
-      return;
-    }
+    if (state.status !== 'in') return;
     void restorePushConsent().catch(() => undefined);
     void refreshBell();
   }, [state.status, refreshBell]);
@@ -126,7 +123,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
           : current));
       },
       reloadMenus: loadSignedIn,
-      bell,
+      bell: state.status === 'in' ? bell : api.NO_BELL,
       refreshBell,
     }),
     [state, follow, loadSignedIn, bell, refreshBell],
