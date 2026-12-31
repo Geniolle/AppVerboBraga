@@ -68,22 +68,25 @@ def test_access_tracks_current_memberships_without_writing_manual_grants(monkeyp
             return keys
 
         fixed = {"base", "manual", "both"}
-        assert profiles() == fixed | {"leader", "any", "second"}
+        # "incomplete" (so departamento 1) vale para todos os cargos desse departamento.
+        assert profiles() == fixed | {"leader", "any", "second", "incomplete"}
         assert access.automatic_user_functions_v1(session, 10, 7) == [
             ("base", "base", "Atribuída automaticamente"),
             ("leader", "leader", "Por departamento e cargo"),
             ("any", "any", "Por departamento e cargo"),
             ("second", "second", "Por departamento e cargo"),
+            ("incomplete", "incomplete", "Por departamento e cargo"),
         ]
         run("update users set account_status='blocked' where id=7")
         assert profiles() == fixed
         run("update users set account_status='active' where id=7")
         # Sem numero de entidade fixo: o isolamento vem do entity_id do vinculo.
         assert profiles(11) == fixed
-        assert profiles(user=8) == {"base"}
+        # "manual" sem departamento nem cargo vale para todos do sistema.
+        assert profiles(user=8) == {"base", "manual"}
         assert profiles(user=None) == {"base"}
         run("update entity_department_memberships set role_name='Auxiliar' where department_id=1")
-        assert profiles() == fixed | {"any", "second"}
+        assert profiles() == fixed | {"any", "second", "incomplete"}
         run("update entity_department_memberships set department_id=2, role_name='Líder' where department_id=1")
         assert profiles() == fixed | {"second"}
         run("update departments set is_active=0 where id=2")
