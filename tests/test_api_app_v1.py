@@ -511,7 +511,8 @@ def test_ligar_ordenar_e_desligar_sem_tocar_no_resto(client, factory):
     assert _save(factory) == (True, "")
     headers = _auth(_login(client, ADMIN).json())
     menus = client.get(f"{API}/menus", headers=headers).json()["menus"]
-    assert [menu["key"] for menu in menus] == [HIDDEN_MENU, MENU]
+    # A-Z pelo nome, como no site: a ordem manual do app (order 2) já não decide.
+    assert [menu["key"] for menu in menus] == [MENU, HIDDEN_MENU]
     # Ligar no app nao da acesso: o colaborador nao ve este menu no site, logo tambem nao no app.
     assert [m["key"] for m in client.get(
         f"{API}/menus", headers=_auth(_login(client, COLABORADOR).json())).json()["menus"]] == [MENU]
