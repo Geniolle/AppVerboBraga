@@ -20,11 +20,19 @@ _THANKS = frozenset({"obrigado", "obrigada", "obg", "agradecido", "agradecida", 
 _BYE = re.compile(r"(adeus|ate (logo|ja|amanha|breve|a proxima)|tchau|xau)( adam)?")
 _ABOUT = re.compile(
     r"(quem|o que) es( tu)?|(tu )?es (uma? )?(pessoa|robo|maquina|humano|humana)( ou .+)?|"
-    r"(em|no) que (e que )?(me )?podes ser util|"
-    r"(o )?que (e que )?(tu )?(sabes|podes|consegues) fazer|(o )?que fazes|para que serves|"
-    r"(podes|consegues|pode) (me )?ajudar( me)?|(em|no) que (e que )?(me )?podes (me )?ajudar( me)?|"
-    r"como (e que )?me podes ajudar")
+    r"(em|no) que (e que )?(voce )?(me )?podes? ser util|"
+    r"(o )?que (e que )?(tu |voce )?(sabes?|podes?|consegues?) fazer|(o )?que (voce )?faz(es)?|para que serves|"
+    r"(voce )?(podes?|consegues?) (me )?ajudar( me)?|(em|no) que (e que )?(voce )?(me )?podes? (me )?ajudar( me)?|"
+    r"como (e que )?(voce )?(me )?podes? (me )?ajudar")
+_ADDRESS = re.compile(
+    r"\s*(?:(?:ol[aá]|oi|viva|hey|bom dia|boa tarde|boa noite)\b[\s,.!]*(?:adam\b[\s,.!:]*)?|adam\s*[,.!:]\s*)", re.IGNORECASE)
 _LOST = re.compile(r"(desculpa |eu |ainda )*nao (percebi|entendi|compreendi|percebo|entendo)( nada| isso| bem| a resposta)?")
+
+
+def without_greeting(message):
+    """"Olá Adam, quem lidera o Louvor?" fica "quem lidera o Louvor?". Só a saudação fica como está."""
+    rest = _ADDRESS.sub("", message, count=1) if _ADDRESS.match(message) else message
+    return rest if normalize(rest) else message
 
 
 def _only_thanks(message):
@@ -43,6 +51,7 @@ def small_talk(message):
         return "cumprimento"
     if _BYE.fullmatch(text):
         return "adeus"
+    text = normalize(without_greeting(message))
     if _ABOUT.fullmatch(text):
         return "quem"
     if _LOST.fullmatch(text):

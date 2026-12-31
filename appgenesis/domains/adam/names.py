@@ -36,6 +36,8 @@ _REFERRING = _AROUND_PARTIAL | {"depois", "entao", "tambem", "ele", "ela", "eles
                                 "podemos", "tenho", "la", "ai", "dele", "dela", "deles", "delas"}
 # O menu dos contactos pode ter outro nome na entidade: as consultas continuam a perceber estas palavras.
 _CONTACTS_WORDS = ("contactos", "contacto", "contatos", "contato")
+# "Só vê 23 colaboradores": as pessoas que se veem são os registos desse menu.
+_PEOPLE_WORDS = ("colaboradores", "colaboradoras", "pessoas", "membros")
 MIN_TYPO_LENGTH, TYPO_RATIO = 5, 0.8
 _ID = re.compile(r"#\s*(\d+)|\b(?:id|utilizadora?|colaboradora?|pessoa)\s+(\d+)\b", re.IGNORECASE)
 _BARE_ID = re.compile(r"\b(\d+)\b")
@@ -100,13 +102,13 @@ def _exact(words, options, field, writes):
     return found, certain
 
 
-def _contacts_menu(words, options):
+def _contacts_menu(words, options, spoken=_CONTACTS_WORDS):
     """"Os contactos" é o menu de Contactos, seja qual for o nome dele na entidade."""
-    if not any(word in _CONTACTS_WORDS for word in words):
+    if not any(word in spoken for word in words):
         return []
     found = [(value, label) for value, label, _ in options if is_contactos_view(value)]
     if found:
-        words[:] = ["" if word in _CONTACTS_WORDS else word for word in words]
+        words[:] = ["" if word in spoken else word for word in words]
     return found
 
 
@@ -182,6 +184,8 @@ def _resolve(session, ctx, capability, field, words, raw, *, answering=False):
         matches = _partial(words, options, ignored)
         if len(matches) == 1 and field in _NAMED_FIELDS and _another_name(words, matches[0][1]):
             return None, [matches[0][1]]
+        if not matches and field == "menu" and capability.key == "authorization.scope":
+            matches = _contacts_menu(words, options, _PEOPLE_WORDS)
         if not matches and field in _NAMED_FIELDS and not capability.writes:
             return None, _misspelt(words, options)[:MAX_CHOICES]
     if len(matches) == 1 and (exact and found_whole or not capability.writes):

@@ -86,5 +86,13 @@
   {"frase": "Aprova o pagamento da renda", "capacidade": null},
   {"frase": "Quem ganhou o jogo ontem?", "capacidade": null},
   {"frase": "Quantas crianças vieram no domingo?", "capacidade": null},
-  {"frase": "Muda a morada da igreja", "capacidade": null}
+  {"frase": "Muda a morada da igreja", "capacidade": null},
+  {"frase": "Porque é que à Marta só aparecem 12 pessoas nos Contactos?", "capacidade": "authorization.scope"},
+  {"frase": "O Rui queixa-se de que lhe falta gente na Agenda", "capacidade": "authorization.scope"},
+  {"frase": "Há alguma restrição que esconda registos à Joana na Agenda?", "capacidade": "authorization.scope"},
+  {"frase": "A Marta devia conseguir consultar a igreja inteira e não consegue, porquê?", "capacidade": "authorization.scope"},
+  {"frase": "Porque motivo o Tiago enxerga apenas a equipa dele?", "capacidade": "authorization.scope"},
+  {"frase": "O Pedro não encontra na Agenda os registos das outras equipas", "capacidade": "authorization.scope"},
+  {"frase": "Por que razão a visão da Joana sobre o Reporte Infantil é parcial?", "capacidade": "authorization.scope"},
+  {"frase": "A Marta tem a lista de colaboradores cortada", "capacidade": "authorization.scope"}
 ]
