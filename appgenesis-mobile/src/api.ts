@@ -420,3 +420,56 @@ export async function uploadPhoto(uri: string, mimeType: string) {
 }
 
 export const removePhoto = () => authorized<{ photo_url: string }>('/me/photo', { method: 'DELETE' });
+
+// ---------------------------------------------------------------------------
+// Adam: o assistente do site, com as mesmas permissões e respostas (docs/specs/adam-app-v1.md)
+// ---------------------------------------------------------------------------
+export type AdamCapability = { key: string; label: string; fields: string[]; writes: boolean };
+export type AdamStatus = {
+  available: boolean;
+  capabilities: AdamCapability[];
+  /** Capacidades a oferecer ao abrir a conversa. */
+  suggestions: string[];
+  history: { time: string; capability: string; state: string }[];
+};
+export type AdamField = {
+  name: string;
+  label: string;
+  type: 'text' | 'list';
+  options: { value: string; label: string }[];
+  prompt: string;
+  max_length: number;
+  /** Ao mudar, mudam as pessoas à escolha: pede-se o formulário outra vez. */
+  refresh: boolean;
+};
+export type AdamForm = { capability: string; label: string; fields: AdamField[] };
+export type AdamReply = {
+  state: string;
+  message: string;
+  lines?: { label: string; value: string }[][];
+  steps?: { title: string; items: { label: string; text: string }[] };
+  capabilities?: AdamCapability[];
+  /** As capacidades são sugestões para a frase escrita: escolher uma reenvia a frase. */
+  suggested?: boolean;
+  capability?: string;
+  fields?: string[];
+  options?: string[];
+  option_field?: string;
+  confirmation?: string;
+  more?: AdamReply[];
+};
+export type AdamQuestion = { message: string; capability?: string; params?: Record<string, string>; suggested?: boolean };
+
+export const getAdam = () => authorized<AdamStatus>('/adam/status');
+
+export const askAdam = (question: AdamQuestion) =>
+  authorized<AdamReply>('/adam/ask', { method: 'POST', body: JSON.stringify(question) });
+
+export const getAdamForm = (capability: string, fields: string[], department = '') =>
+  authorized<AdamForm>(
+    `/adam/form?capability=${encodeURIComponent(capability)}&fields=${encodeURIComponent(fields.join(','))}&department=${encodeURIComponent(department)}`,
+  );
+
+/** O código serve uma vez: repetir depois de uma falha de ligação nunca grava duas vezes. */
+export const confirmAdam = (confirmation: string, cancel: boolean) =>
+  authorized<AdamReply>('/adam/confirm', { method: 'POST', body: JSON.stringify({ confirmation, cancel }) });

@@ -39,6 +39,8 @@ A ativação e o histórico são guardados no armazenamento por entidade existen
 - `menu_configuration.py` configura novas pastas, listas manuais, texto opcional e condições de só leitura no âmbito Owner. A alteração é verificada e rejeitada quando exigiria a eliminação de dados ocultos.
 - `service.py` gere preparação, confirmação, cancelamento e histórico por ator e entidade. O plano é revalidado antes da escrita. O bloqueio da entidade serializa pedidos Adam e as escritas são realizadas numa transação com verificação.
 - `routes/adam.py` é adaptador HTTP integrado com a sessão, middleware CSRF e guarda de suporte da aplicação.
+- `routes/mobile_adam.py` serve o app com as mesmas respostas; só muda a autenticação. Ver `docs/specs/adam-app-v1.md`.
+- `forms.py` define os campos e as listas de cada pedido e `presentation.py` os rótulos das respostas (`lines`). O site e o app leem os dois do servidor.
 - O widget é incluído em `templates/new_user.html`. Recursos visuais, JavaScript e CSS são locais.
 
 O vocabulário de pedidos é limitado ao catálogo. Os textos estáticos da interface integram os recursos de idioma português, inglês, espanhol e francês. Os resultados de diagnóstico e os rótulos funcionais permanecem em português nesta versão. Pedidos ambíguos recebem opções; os desconhecidos recebem sugestões da IA de semelhança ou, sem ela, a lista de ações. O Adam não executa código, SQL arbitrário, chamadas de endpoints livres nem alterações de infraestrutura.

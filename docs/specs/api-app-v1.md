@@ -55,6 +55,7 @@ Ligação do app Android/iPhone ao Gênesis: login, aparelhos, menus e registos 
 | POST | `/menus/{menu}/records/{id}` | Editar: `values`, só com o que mudou |
 | POST | `/menus/{menu}/records/{id}/state` | `state`: `ativo` ou `inativo` |
 | POST | `/menus/{menu}/records/{id}/delete` | Eliminar um registo inativo |
+| GET, POST | `/adam/status`, `/adam/form`, `/adam/ask`, `/adam/confirm` | Adam, o assistente do site. `docs/specs/adam-app-v1.md` |
 
 Erros: `{"detail": {"code": "SESSAO_TERMINADA", "message": "Entre novamente."}}`. O app decide pelo `code`.
 

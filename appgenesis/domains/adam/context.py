@@ -26,13 +26,21 @@ class Context:
     settings: dict[str, Any]
     request: Request | None = None
     actor: dict[str, Any] | None = None
+    # Pedido feito no app: muda só o texto que diz onde carregar, nunca as permissões.
+    app: bool = False
 
 
 def load_context(request: Request, session) -> Context:
+    """Contexto da sessão do site."""
     user = get_current_user(request, session)
     if user is None:
         raise HTTPException(401, "Sessão inválida.")
-    entity_id = get_session_entity_id(request)
+    return build_context(session, user, get_session_entity_id(request), request)
+
+
+def build_context(session, user: dict[str, Any], entity_id: int | None, request: Request | None = None,
+                  app: bool = False) -> Context:
+    """Regras de acesso ao Adam, iguais no site e no app. `user` já vem autenticado."""
     permissions = get_user_entity_permissions(session, user["id"], user["login_email"], entity_id)
     if (entity_id is None or permissions["selected_entity_id"] != entity_id
             or entity_id not in permissions["allowed_data_entity_ids"]):
@@ -49,7 +57,7 @@ def load_context(request: Request, session) -> Context:
     admin = is_entity_admin_v1(session, user_id=user["id"], login_email=user["login_email"], entity_id=entity_id)
     settings = get_entity_menu_data(session, entity_id, "adam", "settings", {})
     return Context(user["id"], entity_id, user["login_email"], visible, admin,
-                   bool(permissions["support_read_only"]), settings if isinstance(settings, dict) else {}, request, user)
+                   bool(permissions["support_read_only"]), settings if isinstance(settings, dict) else {}, request, user, app)
 
 
 def allows(session, ctx: Context, menu: str, action: str) -> bool:

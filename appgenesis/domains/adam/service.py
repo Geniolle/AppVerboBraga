@@ -84,6 +84,13 @@ MAX_PARAM_LENGTH = 300
 ABILITIES = (("process.guide", "explicar como se usa um menu"), ("team.list", "mostrar a sua equipa"),
              ("department.leader", "dizer quem lidera um departamento"),
              ("menu.check_visibility", "ver porque não consegue fazer algo"))
+
+
+def suggestions(session, ctx):
+    """Primeiras perguntas a oferecer a quem abre a conversa: só o que esta pessoa pode pedir."""
+    return [key for key, _ in ABILITIES if permitted(session, ctx, REGISTRY[key])]
+
+
 # Semelhança e vantagem mínimas para responder logo a uma consulta, sem perguntar "Quis dizer…?".
 SURE_SCORE, SURE_MARGIN = 0.93, 0.02
 # Palavras de uma contagem da entidade toda, que não indicam outro assunto.

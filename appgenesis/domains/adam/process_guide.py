@@ -24,6 +24,11 @@ GENERAL_TAB = "__geral__"
 # Ecrãs próprios da aplicação: não usam o formulário configurável dos processos.
 FIXED_SCREENS = frozenset({*SIDEBAR_MENU_KEYS, "servicos_e_suporte"})
 ACTIONS = ("exibir", "criar", "editar", "eliminar")
+# Ecrãs do site que no app têm lugar próprio, fora do Menu.
+APP_SCREENS = {
+    "home": "Abra o Início.",
+    "meu_perfil": "Toque na sua foto, no cabeçalho, e abra «Atualizar os meus dados».",
+}
 TITLE_TYPES = frozenset({"header", "group"})
 
 
@@ -173,7 +178,8 @@ def _after_saving(session, ctx, menu, setting, sections, actions):
     off = set.intersection(*off) if off else set()
     notes = []
     if "editar" in actions and "editar" not in off:
-        notes.append({"change": f"Na lista, use a ação Editar do registo.{own}"})
+        where = "Abra o registo e toque em «Editar»." if ctx.app else "Na lista, use a ação Editar do registo."
+        notes.append({"change": f"{where}{own}"})
     if "eliminar" in actions and "eliminar" not in off and not is_contactos_view(menu["key"]):
         notes.append({"remove": f"Só se eliminam registos inativos.{own}"})
     return notes
@@ -192,6 +198,21 @@ def _fixed_screen(session, ctx, menu, setting, actions):
 
 
 def guide(session, ctx, menu):
+    """A mesma ajuda no site e no app; no app, os passos são os do app ou avisa que o menu é só do site."""
+    if not ctx.app:
+        return _guide(session, ctx, menu, False)
+    from appgenesis.services.mobile_views import app_record_menu_keys
+
+    on_app = menu["key"] in app_record_menu_keys(session, ctx.user_id, ctx.email, ctx.entity_id)
+    response = _guide(session, ctx, menu, on_app)
+    if on_app or response["state"] != "VALIDADO":
+        return response
+    own_screen = APP_SCREENS.get(menu["key"])
+    response["message"] = own_screen or f"{response['message']} Este menu só está disponível no site."
+    return response
+
+
+def _guide(session, ctx, menu, on_app):
     from .diagnostics import result
 
     label = menu["label"]
@@ -212,6 +233,10 @@ def guide(session, ctx, menu):
         return result(f"{label} mostra as pessoas dos departamentos que lidera.{edit}")
     if "criar" not in actions:
         return result(f"Não pode criar registos em {label}. Pode {', '.join(actions)}.", notes, "SEM_PERMISSAO")
+    if on_app:
+        choose = ", escolha a aba" if len(tabs) > 1 else ""
+        return result(f"Abra {label} no Menu, toque em «+» e em «Novo registo»{choose}, preencha os campos e toque em «Gravar».",
+                      [*tabs, *notes])
     button = f"«{setting.get('process_record_create_title')}»" if setting.get("uses_record_history") else "«Editar»"
     if setting.get("is_list_process"):
         # Na lista, o botão mostra só o sinal; o nome aparece ao passar o rato.

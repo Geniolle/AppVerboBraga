@@ -20,6 +20,7 @@ Inventário funcional baseado no código da aplicação em master, commit b48866
 | Mensagens da Agenda | routes/messages.py, services/whatsapp_settings.py | Nenhuma capacidade Adam | Credenciais ficam cifradas e só são geridas na interface administrativa; envio externo exige ação explícita e não é exposto ao Adam |
 | Histórico e auditoria | entity_menu_data, Adam | Histórico por ator, confirmação, cancelamento | Histórico resumido, sem exportação ou consulta de outros atores |
 | Monitorização | configuration.check | Perfis indisponíveis em funções locais | Sem tarefas de fundo, usa pedidos de verificação controlados |
+| App móvel | routes/mobile_adam.py | As mesmas capacidades, permissões e confirmações do site | Ativar e configurar o Adam só no site |
 | Ajuda e dependências | Adam/catalog.py, knowledge.py | knowledge.explain | Três tópicos estruturados |
 
 ## Cobertura quantitativa

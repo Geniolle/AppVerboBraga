@@ -5,6 +5,7 @@ import os
 import shutil
 from pathlib import Path
 from threading import Thread
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from jinja2 import Environment, FileSystemLoader
@@ -16,6 +17,15 @@ from selenium.webdriver.common.by import By  # noqa: E402
 from selenium.webdriver.support.ui import WebDriverWait  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def form_field(name):
+    """O formato de domains/adam/forms.py."""
+    if name == "user":
+        return {"name":"user", "label":"Colaborador", "type":"list", "options":[{"value":"#12", "label":"Ana Silva (#12)"}],
+                "prompt":"Escolha um colaborador", "max_length":300, "refresh":False}
+    return {"name":name, "label":{"name":"Nome", "menu":"Menu"}[name], "type":"text", "options":[], "prompt":"",
+            "max_length":300, "refresh":False}
 
 
 @pytest.mark.parametrize("size", [(1360, 900), (390, 844)])
@@ -45,8 +55,9 @@ def test_widget_confirmation_and_cancel(size):
                 self.json({"available":saved_settings["enabled"], "can_administer":True, "settings":saved_settings,
                            "capabilities":capabilities, "history":[]})
                 return
-            if self.path == "/api/adam/collaborators":
-                self.json({"collaborators":[{"id":"12", "label":"Ana Silva (#12)"}]})
+            if self.path.startswith("/api/adam/form?"):
+                query = parse_qs(urlparse(self.path).query)
+                self.json({"fields":[form_field(name) for name in query["fields"][0].split(",")]})
                 return
             if self.path.startswith("/static/"):
                 path = ROOT / self.path.split("?")[0].lstrip("/")
@@ -89,7 +100,7 @@ def test_widget_confirmation_and_cancel(size):
                                "capability":"authorization.diagnose", "fields":["menu"]})
                 else:
                     assert payload["params"] == {"menu":"Agenda"}
-                    self.json({"state":"VALIDADO", "message":"Resposta final", "evidence":[{"people":["Ana Fora"]}]})
+                    self.json({"state":"VALIDADO", "message":"Resposta final", "lines":[[{"label":"Pessoas", "value":"Ana Fora"}]]})
             elif self.path.endswith("/ask"):
                 assert payload["params"]["name"] == "Crianças"
                 self.json({"state":"AGUARDANDO_CONFIRMACAO", "message":"Confirme a operação",
@@ -157,8 +168,8 @@ def test_widget_confirmation_and_cancel(size):
         search.send_keys("criar departamento")
         assert len(driver.find_elements(By.CSS_SELECTOR, ".adam-capabilities button")) == 1
         driver.find_element(By.CSS_SELECTOR, ".adam-capabilities button").click()
+        wait.until(lambda d: len(d.find_elements(By.CSS_SELECTOR, ".adam-log > .adam-turn")) == 3)
         turns = driver.find_elements(By.CSS_SELECTOR, ".adam-log > .adam-turn")
-        assert len(turns) == 3
         assert "Olá! Em que posso ajudar?" in turns[0].text
         assert "adam-user-turn" in turns[1].get_attribute("class").split()
         assert turns[1].text.strip() == "Criar departamento"

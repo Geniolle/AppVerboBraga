@@ -75,7 +75,10 @@ class MobileRoute(APIRoute):
                     {"detail": {"code": error.code, "message": error.message}}, status_code=error.status_code
                 )
             except HTTPException as error:
-                response = JSONResponse({"detail": error.detail}, status_code=error.status_code, headers=error.headers)
+                # Servicos partilhados com o site respondem so com texto: aqui leva sempre codigo.
+                detail = error.detail if isinstance(error.detail, dict) else {
+                    "code": "PEDIDO_RECUSADO", "message": str(error.detail)}
+                response = JSONResponse({"detail": detail}, status_code=error.status_code, headers=error.headers)
             response.headers["Cache-Control"] = "no-store"
             return response
 
@@ -88,15 +91,18 @@ router = APIRouter(prefix=MOBILE_API_PREFIX, tags=["mobile"], route_class=Mobile
 # ###################################################################################
 # (2) PEDIDO AUTENTICADO
 # ###################################################################################
+def require_actor(request: Request, session: Session) -> mobile_sessions.MobileActor:
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    actor = mobile_sessions.authenticate_access_token(session, token.strip()) if scheme.lower() == "bearer" else None
+    if actor is None:
+        raise _error(401, "SESSAO_TERMINADA", "Entre novamente.", {"WWW-Authenticate": "Bearer"})
+    return actor
+
+
 @contextmanager
 def _authenticated(request: Request) -> Iterator[tuple[Session, mobile_sessions.MobileActor]]:
-    scheme, _, token = request.headers.get("authorization", "").partition(" ")
     with request_cache(), SessionLocal() as session:
-        actor = (
-            mobile_sessions.authenticate_access_token(session, token.strip()) if scheme.lower() == "bearer" else None
-        )
-        if actor is None:
-            raise _error(401, "SESSAO_TERMINADA", "Entre novamente.", {"WWW-Authenticate": "Bearer"})
+        actor = require_actor(request, session)
         # O middleware le a entidade do cookie; aqui vale a do token.
         context_token = set_menu_request_entity_id_v1(actor.entity_id)
         try:

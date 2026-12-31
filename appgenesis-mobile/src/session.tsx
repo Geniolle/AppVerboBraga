@@ -1,6 +1,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
 
+import type { AdamTurn } from '@/adam';
 import * as api from '@/api';
 import { restorePushConsent } from '@/push';
 
@@ -18,6 +19,12 @@ type SessionValue = {
   reloadMenus: () => Promise<void>;
   bell: api.Bell;
   refreshBell: () => Promise<void>;
+  /** null enquanto não se sabe, ou quando a função da pessoa não dá o Adam. */
+  adam: api.AdamStatus | null;
+  refreshAdam: () => Promise<void>;
+  /** A conversa fica só na memória, como no site: sair da conta ou fechar o app apaga-a. */
+  adamTurns: AdamTurn[];
+  setAdamTurns: (change: (turns: AdamTurn[]) => AdamTurn[]) => void;
   setPhoto: (photoUrl: string) => void;
   setUser: (user: { name: string; email: string }) => void;
 };
@@ -78,12 +85,20 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const home = await api.getHome().catch(() => null);
     if (home) setBell(home.bell);
   }, []);
+  const [adam, setAdam] = useState<api.AdamStatus | null>(null);
+  const [adamTurns, setAdamTurns] = useState<AdamTurn[]>([]);
+  // Sem ligação fica o que já se sabia; quem decide se a pessoa pode usar o Adam é sempre o servidor.
+  const refreshAdam = useCallback(async () => {
+    const status = await api.getAdam().catch(() => null);
+    if (status) setAdam(status);
+  }, []);
   // Perfil e menus vêm do servidor: o que o site muda (perfil, menus, campos) entra ao voltar à app.
   const loadSignedIn = useCallback(async () => {
     const [profile, menus] = await Promise.all([api.getProfile(), api.getMenus()]);
     setState((current) => (current.status === 'in' ? { ...current, profile, menus } : current));
     void refreshBell();
-  }, [refreshBell]);
+    void refreshAdam();
+  }, [refreshBell, refreshAdam]);
   const signedInRef = useRef(false);
   useEffect(() => {
     signedInRef.current = state.status === 'in';
@@ -95,8 +110,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
     void api.getHome().then((home) => {
       if (active) setBell(home.bell);
     }).catch(() => undefined);
+    void api.getAdam().then((status) => {
+      if (active) setAdam(status);
+    }).catch(() => undefined);
     return () => {
       active = false;
+      // Outra pessoa pode entrar a seguir neste telemóvel.
+      setAdam(null);
+      setAdamTurns([]);
     };
   }, [state.status]);
   useEffect(() => {
@@ -131,8 +152,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
       reloadMenus: loadSignedIn,
       bell: state.status === 'in' ? bell : api.NO_BELL,
       refreshBell,
+      adam: state.status === 'in' && adam?.available ? adam : null,
+      refreshAdam,
+      adamTurns,
+      setAdamTurns,
     }),
-    [state, follow, loadSignedIn, bell, refreshBell],
+    [state, follow, loadSignedIn, bell, refreshBell, adam, refreshAdam, adamTurns],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;
