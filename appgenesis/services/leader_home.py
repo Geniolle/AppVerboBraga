@@ -474,10 +474,18 @@ def build_leader_home_v1(
             continue
         elif key == "trocas":
             # Troca de escala, não é assiduidade: cartão à parte, sempre amarelo, com o ícone da Escala de trabalho.
-            if unconfirmed is None or not unconfirmed["swaps"]:
+            # A troca urgente já está no cartão vermelho: não se repete aqui. Sem o bloco de pendências, o cartão
+            # vermelho só mostra o que o líder pode abrir; o resto continua aqui.
+            pending_on = any(item["key"] == "pendencias" and item["enabled"] for item in config_blocks)
+            in_red = {(row["menu_key"], row["record_id"]) for row in refused if pending_on or row["can_open"]}
+            rows = [
+                row for row in (unconfirmed or {}).get("swaps", [])
+                if (row["menu_key"], row["record_id"]) not in in_red
+            ]
+            if not rows:
                 continue
             data = {
-                "rows": unconfirmed["swaps"],
+                "rows": rows,
                 "icon_menu_key": unconfirmed["icon_menu_key"], "icon_key": unconfirmed["icon_key"],
             }
         elif key == "equipa":
