@@ -142,7 +142,8 @@ def test_recorte_da_capa(box, size):
 # ###################################################################################
 # (2) LER
 # ###################################################################################
-def test_ler_um_livro_novo(admin, factory, reader):
+def test_ler_um_livro_novo(admin, factory, reader, caplog):
+    caplog.set_level("INFO", logger="uvicorn.error")
     author, = _add(factory, BookstoreList(entity_id=IGREJA, kind="author", name="ana exemplo", is_active=True))
     _add(factory, BookstoreList(entity_id=OUTRA, kind="publisher", name="Editora Um", is_active=True))
     book = _read(admin, back=True)
@@ -152,6 +153,7 @@ def test_ler_um_livro_novo(admin, factory, reader):
     assert book["editora"] == {"value": "novo:Editora Um", "label": "Editora Um", "similar": None}
     with Image.open(BytesIO(base64.b64decode(book["capa"].split(",")[1]))) as image:
         assert image.format == "WEBP"
+    assert "10 tokens lidos, 5 escritos" in caplog.text
     request, = reader["asked"]
     body = json.loads(request.content)
     assert request.headers["authorization"] == "Bearer chave-de-teste"
@@ -262,7 +264,8 @@ def test_com_um_erro_nada_fica_gravado_e_o_nome_novo_nao_se_perde(admin, factory
     refused = _save(admin, autor="novo:Ana <b>", preco="x", origem="scanner")
     assert refused.status_code == 422 and _names(factory) == set()
     assert re.search(r'<option value="novo:Ana &lt;b&gt;"[^>]* selected>Ana &lt;b&gt; \(novo\)</option>', refused.text)
-    assert 'name="origem" value="scanner"' in refused.text
+    assert 'name="origem" value="scanner"' in refused.text and "A capa não ficou guardada" in refused.text
+    assert "A capa não ficou guardada" not in _save(admin, preco="x").text
 
 
 def test_nome_inativo_e_quem_so_edita(admin, factory, reader, monkeypatch):

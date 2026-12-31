@@ -22,6 +22,8 @@ from appgenesis.modules.bookstore.catalog import CatalogError, is_other_barcode,
 from appgenesis.modules.bookstore.covers import cover_bytes, open_image
 
 logger = logging.getLogger(__name__)
+# A app so mostra avisos e erros; o consumo tem de aparecer sempre no registo do servidor.
+usage_logger = logging.getLogger("uvicorn.error")
 
 MODEL = "claude-opus-5-6"
 # Chega para ler o titulo e os numeros pequenos do codigo de barras. Maior so aumenta o custo.
@@ -130,7 +132,7 @@ def _ask(front: Image.Image, back: Image.Image | None) -> Reading:
     except anthropic.APIError as error:
         logger.warning("Scanner da Livraria: sem resposta (%s)", type(error).__name__)
         raise ScanError(UNAVAILABLE) from error
-    logger.info(
+    usage_logger.info(
         "Scanner da Livraria: %s, %s tokens lidos, %s escritos",
         response.stop_reason, response.usage.input_tokens, response.usage.output_tokens)
     if response.stop_reason != "end_turn" or response.parsed_output is None:

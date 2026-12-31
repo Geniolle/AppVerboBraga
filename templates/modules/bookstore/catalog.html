@@ -30,7 +30,7 @@
     {% if error and (key is not none or editing is none) %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
     {% if key is none and scan_route %}
     <input type="hidden" name="origem" value="{{ values.get('origem', '') }}">
-    <div class="bookstore-scan-notes" data-book-scan-notes role="status"></div>
+    <div class="bookstore-scan-notes" data-book-scan-notes role="status">{% if error and values.get("origem") == "scanner" %}<p>A capa não ficou guardada com o erro. Escolha-a outra vez ou volte a ler o livro.</p>{% endif %}</div>
     {% endif %}
     <fieldset class="bookstore-form-grid{% if not books %} bookstore-form-grid-list{% endif %}"{% if readonly %} disabled{% endif %}>
       {% if books %}

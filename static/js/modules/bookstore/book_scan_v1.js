@@ -137,6 +137,12 @@
     notes.append(line);
   }
 
+  // O que a pessoa escreveu fica, mas pode ser do livro anterior: diz-se o que foi lido.
+  function noteKept(name, read) {
+    const label = field(name).querySelector("label").textContent.replace("*", "").trim();
+    note(`${label}: ficou o que já lá estava. No livro li «${read}».`);
+  }
+
   function offerSimilar(name, choice) {
     const button = document.createElement("button");
     button.type = "button";
@@ -153,7 +159,14 @@
 
   function setChoice(name, choice) {
     const select = form.elements[name];
-    if (!choice || select.value) {
+    if (!choice) {
+      return;
+    }
+    if (select.value) {
+      if (select.value !== choice.value) {
+        const known = [...select.options].find((option) => option.value === choice.value);
+        noteKept(name, choice.label || (known ? known.text : ""));
+      }
       return;
     }
     if (choice.label) {
@@ -186,12 +199,15 @@
     scanNumber += 1;
     clearScan();
     form.closest("details").open = true;
+    note("Confirme os campos assinalados antes de Guardar.");
     TEXTS.forEach((name) => {
-      if (book[name] && !form.elements[name].value.trim()) {
+      const typed = form.elements[name].value.trim();
+      if (book[name] && !typed) {
         setValue(name, book[name]);
+      } else if (book[name] && typed !== book[name]) {
+        noteKept(name, book[name]);
       }
     });
-    note("Confirme os campos assinalados antes de Guardar.");
     LISTS.forEach((name) => setChoice(name, book[name]));
     book.notes.forEach((text) => note(text));
     if (book.sameTitle) {
