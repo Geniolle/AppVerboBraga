@@ -9,7 +9,7 @@ from test_api_app_v1 import client, factory  # noqa: F401 - client e factory sao
 API = "/api/mobile/v1/bookstore/pos"
 ENDPOINTS = [
     ("get", "/estado", None),
-    ("post", "/venda", {"request_id": "3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b", "lines": [], "payments": []}),
+    ("post", "/venda", {"request_id": "3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b", "lines": [{"book": 1, "quantity": 1, "price": 100}], "payments": [{"method": 1, "amount": 100}]}),
     ("post", "/abrir", {"amount": 0}),
     ("post", "/movimento", {"kind": "reinforcement", "amount": 0, "notes": ""}),
     ("post", "/fechar", {"number": 1, "expected": 0, "pieces": {}}),
