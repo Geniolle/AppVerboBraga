@@ -200,3 +200,6 @@ export OVH_CK=$(python3 -c "import json; print(json.load(open(~/.config/appgenes
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
+## Chave do Scanner da Livraria
+
+`ANTHROPIC_API_KEY` no `.env` de `/opt/appgenesis/app` liga o botão **Scanner** do Catálogo. É criada na consola da Anthropic pelo dono do projeto, que a escreve no servidor; nunca vai para o Git nem para o chat. Depois de a mudar, recriar o contentor com `sudo docker compose -f docker-compose.prod.yml up -d web`. Vazia, o botão não aparece. No staging não existe.

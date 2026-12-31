@@ -124,26 +124,61 @@
     return "ISBN preenchido.";
   }
 
-  async function useCover(box, form, token) {
-    if (!token) {
-      return "O site não tem a capa.";
-    }
+  function hasCover(form) {
+    return form.elements.capa.files.length > 0 || !form.querySelector("[data-cover-preview]").hidden;
+  }
+
+  // Fica registada como preenchida: escolher outro resultado pode troca-la.
+  function placeCover(form, cover) {
     const input = form.elements.capa;
-    const hasCover = () => input.files.length || !form.querySelector("[data-cover-preview]").hidden;
-    if (hasCover()) {
-      return "A capa que já tinha ficou.";
-    }
-    const cover = await (await read(coverUrl(box, token))).blob();
-    if (hasCover()) {
-      return "A capa que já tinha ficou."; // escolheu um ficheiro enquanto a imagem chegava
-    }
     const files = new DataTransfer();
     files.items.add(new File([cover], "capa.webp", { type: "image/webp" }));
     input.files = files.files;
     filled.set(form, { ...filled.get(form), cover: input.files[0] });
     input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  async function useCover(box, form, token) {
+    if (!token) {
+      return "O site não tem a capa.";
+    }
+    if (hasCover(form)) {
+      return "A capa que já tinha ficou.";
+    }
+    const cover = await (await read(coverUrl(box, token))).blob();
+    if (hasCover(form)) {
+      return "A capa que já tinha ficou."; // escolheu um ficheiro enquanto a imagem chegava
+    }
+    placeCover(form, cover);
     return "Capa preenchida.";
   }
+
+  // (3) PARA O SCANNER: a capa do livro com este ISBN, no primeiro fornecedor que a tiver
+  async function coverByIsbn(form, isbn, title) {
+    const box = form.querySelector("[data-book-search]");
+    const suppliers = box ? box.querySelectorAll("select option") : [];
+    for (const { value } of suppliers) {
+      try {
+        const query = new URLSearchParams({ fornecedor: value, titulo: title });
+        const { results } = await (await read(`${box.dataset.bookSearch}?${query}`)).json();
+        const found = results.find((result) => result.cover && result.isbns.includes(isbn));
+        if (found) {
+          return await (await read(coverUrl(box, found.cover))).blob();
+        }
+      } catch (_error) {
+        // Este fornecedor nao respondeu: tenta o seguinte.
+      }
+    }
+    return null;
+  }
+
+  // So troca a capa que o Scanner pos: uma escolhida pela pessoa fica.
+  function isFilledCover(form) {
+    const { cover } = filled.get(form) || {};
+    return Boolean(cover) && form.elements.capa.files[0] === cover;
+  }
+
+  window.AppGenesisBookSearchV1 = { clearFilled, coverByIsbn, hasCover, isFilledCover, placeCover };
 
   async function use(box, result) {
     const form = box.closest("form");

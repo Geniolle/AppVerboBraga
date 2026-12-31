@@ -21,6 +21,10 @@ from appgenesis.models.bookstore import LIST_KINDS
 from appgenesis.modules.bookstore.web_fetch import FetchError, split_url
 
 
+# Num campo de escolha: um nome que ainda nao esta na lista e entra nela ao Guardar («novo:Ana Exemplo»).
+NEW_PREFIX = "novo:"
+
+
 class CatalogError(ValueError):
     """Dados recusados. A mensagem e para mostrar a pessoa."""
 
@@ -265,6 +269,19 @@ def save_item(
     return row
 
 
+def item_id_for(session: Session, entity_id: int, kind: str, value: str) -> str:
+    """Troca «novo:Nome» pelo id do registo com esse nome, criado agora se for preciso. O resto fica igual."""
+    if not value.startswith(NEW_PREFIX):
+        return value
+    name = value[len(NEW_PREFIX):]
+    lock_entity(session, entity_id)
+    row = next(
+        (item for item in list_items(session, entity_id, kind) if item.is_active and sort_key(item.name) == sort_key(name)),
+        None,
+    )
+    return str((row or save_item(session, entity_id, kind, name)).id)
+
+
 # ###################################################################################
 # (4) ELIMINACAO
 # ###################################################################################
@@ -295,6 +312,6 @@ def delete_item(session: Session, entity_id: int, kind: str, item_id: int) -> No
 
 
 __all__ = [
-    "CatalogError", "ProductInput", "clean_text", "delete_inactive", "delete_item", "delete_product", "get_item", "get_product", "is_other_barcode",
+    "NEW_PREFIX", "CatalogError", "ProductInput", "clean_text", "delete_inactive", "delete_item", "delete_product", "get_item", "get_product", "is_other_barcode", "item_id_for",
     "list_items", "list_products", "lock_entity", "normalize_isbn", "normalize_website", "parse_price", "proper_name", "save_item", "save_product", "sort_key",
 ]

@@ -1763,3 +1763,10 @@ Só configuração em produção, sem código nem deploy.
 - **Etapa:** o Adam do app só mostra o microfone com «Permitir perguntas por voz» ligada na entidade, a mesma opção do site. `/api/mobile/v1/adam/status` passa a enviar `voice`.
 - **Sem migration.** **Ordem:** deploy primeiro, APK depois. O APK 0.10.0 ignora a opção e mostra sempre o microfone.
 - **Testes:** `tests/test_mobile_adam_v1.py` e `npm run check`. Falta o deploy e a validação num telemóvel.
+
+## 2026-12-31 — Livraria: Scanner no Catálogo
+
+- **Etapa:** no telemóvel, fotografar a capa e a contracapa preenche o formulário do livro (título, autor, editora, ISBN, código de barras e capa). Nada se grava antes de Guardar. Autor e editora novos são criados com o livro. Depois de Guardar, o Scanner volta aberto para o seguinte.
+- **Serviço externo:** Claude Opus 5.6 (Anthropic), com a dependência nova `anthropic`. Sem `ANTHROPIC_API_KEY` no `.env` do servidor, o botão não aparece.
+- **Sem migration.**
+- **Testes:** `tests/test_livraria_scanner_v1.py`, com o SDK verdadeiro e uma rede de mentira. Falta medir a leitura e o custo com fotografias de livros reais.

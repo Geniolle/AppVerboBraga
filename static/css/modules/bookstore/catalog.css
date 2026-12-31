@@ -261,3 +261,131 @@
   flex: none;
   min-height: 44px;
 }
+
+/* (5) SCANNER */
+.bookstore-scan-neutral {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  color: #334155;
+  font-weight: 700;
+}
+
+.bookstore-scan-neutral:hover,
+.bookstore-scan-neutral:active {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.bookstore-scan-neutral:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+  background: #fff;
+  color: #334155;
+}
+
+.bookstore-scan {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 20px;
+  border: 0;
+  border-radius: 14px;
+  color: #0f172a;
+}
+
+.bookstore-scan::backdrop {
+  background: rgb(15 23 42 / 55%);
+}
+
+.bookstore-scan h2 {
+  margin: 0;
+}
+
+.bookstore-scan-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.bookstore-scan-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  margin: 0;
+  border: 2px dashed #94a3b8;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #334155;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.bookstore-scan-photo:focus-within {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+/* Cobre o cartao: continua acessivel ao teclado e ao leitor de ecra. */
+.bookstore-scan-photo input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bookstore-scan-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.bookstore-scan-photo img[hidden] {
+  display: none;
+}
+
+.bookstore-scan-photo span {
+  padding: 0 8px;
+  pointer-events: none;
+}
+
+.bookstore-scan-photo img:not([hidden]) + span {
+  position: relative;
+  align-self: end;
+  width: 100%;
+  padding: 6px 8px;
+  background: rgb(255 255 255 / 88%);
+}
+
+.bookstore-scan-notes:not(:empty) {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #92400e;
+  text-align: left;
+}
+
+.bookstore-scan-notes p {
+  margin: 0;
+}
+
+.bookstore-scanned > input,
+.bookstore-scanned > select {
+  border-color: #f59e0b;
+  background-color: #fffbeb;
+}

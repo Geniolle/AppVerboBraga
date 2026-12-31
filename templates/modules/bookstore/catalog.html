@@ -5,6 +5,7 @@
 {% endblock %}
 
 {% block module_actions %}
+  {% if scan_route %}<button type="button" class="bookstore-scan-neutral" data-book-scan-open>Scanner</button>{% endif %}
   {% if pos_route %}<a class="bookstore-open-pos" href="{{ pos_route }}">Abrir ponto de venda</a>{% endif %}
 {% endblock %}
 
@@ -27,6 +28,10 @@
   <form method="post" enctype="multipart/form-data" class="admin-subprocess-form-v1"
     action="{{ route }}?tab={{ tab }}{% if key is not none %}&amp;editar={{ key }}{% endif %}">
     {% if error and (key is not none or editing is none) %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+    {% if key is none and scan_route %}
+    <input type="hidden" name="origem" value="{{ values.get('origem', '') }}">
+    <div class="bookstore-scan-notes" data-book-scan-notes role="status"></div>
+    {% endif %}
     <fieldset class="bookstore-form-grid{% if not books %} bookstore-form-grid-list{% endif %}"{% if readonly %} disabled{% endif %}>
       {% if books %}
         {{ field("titulo", "Título", values, id, true, 255) }}
@@ -47,6 +52,8 @@
           <label for="{{ id }}-{{ choice.field }}">{{ choice.label }}</label>
           <select id="{{ id }}-{{ choice.field }}" name="{{ choice.field }}">
             <option value="">Selecione</option>
+            {% set typed_value = values.get(choice.field, "") %}
+            {% if typed_value.startswith(new_prefix) %}<option value="{{ typed_value }}" data-book-scan-new selected>{{ typed_value[new_prefix|length:] }} (novo)</option>{% endif %}
             {% for item in choice["items"] %}
             <option value="{{ item.id }}"{% if values.get(choice.field) == item.id|string %} selected{% endif %}>{{ item.name }}{% if not item.is_active %} (inativo){% endif %}</option>
             {% endfor %}
@@ -202,6 +209,29 @@
     {{ form(edit_values, "editar", editing, cover, not can_edit) }}
   </section>
   {% endif %}
+  {% if scan_route %}
+  {# Fora do formulario do livro: as fotografias nao seguem com Guardar. #}
+  <dialog class="bookstore-scan" data-book-scan="{{ scan_route }}" aria-labelledby="livraria-scanner-titulo">
+    <form method="dialog" data-book-scan-form>
+      <h2 id="livraria-scanner-titulo">Scanner</h2>
+      <p class="bookstore-hint">Fotografe só o livro, com luz e sem reflexos. As fotografias são lidas por um serviço externo de inteligência artificial (Claude, da Anthropic).</p>
+      <div class="bookstore-scan-photos">
+        {% for name, label in (("capa", "Capa"), ("contracapa", "Contracapa (opcional)")) %}
+        <label class="bookstore-scan-photo">
+          <input type="file" name="{{ name }}" accept="image/jpeg,image/png,image/webp" capture="environment" data-book-scan-photo>
+          <img alt="" hidden>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <p class="bookstore-search-status" data-book-scan-status role="status"></p>
+      <div class="form-action-row admin-subprocess-actions-v1">
+        <button type="submit" class="action-btn" data-book-scan-read disabled>Ler o livro</button>
+        <button type="button" class="bookstore-scan-neutral" data-book-scan-close>Fechar</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
   {{ table_card(active_rows, true) }}
   {{ table_card(inactive_rows, false) }}
 {% endblock %}
@@ -209,4 +239,5 @@
 {% block module_scripts %}
   <script src="/static/js/modules/bookstore/catalog_v1.js?v={{ asset_version }}"></script>
   {% if books %}<script src="/static/js/modules/bookstore/book_search_v1.js?v={{ asset_version }}"></script>{% endif %}
+  {% if scan_route %}<script src="/static/js/modules/bookstore/book_scan_v1.js?v={{ asset_version }}"></script>{% endif %}
 {% endblock %}
