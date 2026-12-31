@@ -23,3 +23,17 @@ test('ações: pesquisa sem acentos e sugestões só do que a pessoa pode', () =
   assert.deepEqual(adam.searchActions(capabilities, ' FUNCAO ').map((item) => item.key), ['b']);
   assert.deepEqual(adam.suggestedActions({ capabilities, suggestions: ['z', 'a'] }).map((item) => item.key), ['a']);
 });
+
+test('voz: fica no telemóvel sempre que há português instalado', () => {
+  assert.deepEqual(adam.speechChoice(['en-US', 'pt-BR', 'pt-PT'], 'pt-PT'), { lang: 'pt-PT', onDevice: true });
+  assert.deepEqual(adam.speechChoice(['pt-BR'], 'pt-PT'), { lang: 'pt-BR', onDevice: true });
+  assert.deepEqual(adam.speechChoice(['en-US'], 'pt_BR'), { lang: 'pt-BR', onDevice: false });
+  assert.deepEqual(adam.speechChoice([], 'en-GB'), { lang: 'pt-PT', onDevice: false });
+  assert.deepEqual(adam.speechChoice([], 'pt'), { lang: 'pt-PT', onDevice: false });
+});
+
+test('voz: junta-se ao que já estava escrito e respeita o limite', () => {
+  assert.equal(adam.withSpeech('Quem é ', ' o líder?', 500), 'Quem é o líder?');
+  assert.equal(adam.withSpeech('', 'abc', 2), 'ab');
+  assert.equal(adam.withSpeech('já escrito', '', 500), 'já escrito');
+});

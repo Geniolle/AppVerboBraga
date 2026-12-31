@@ -1751,3 +1751,9 @@ Só configuração em produção, sem código nem deploy.
 - **Ativação:** a mesma do site (Administrativo > Adam e perfil com Menu de origem Adam). Sem interruptor à parte.
 - **Sem migration nem mudança de dados.**
 - **Testes:** `tests/adam/test_forms_v1.py`, `tests/test_mobile_adam_v1.py`, `tests/adam/test_widget_browser.py` e `npm run check`. Falta o deploy, o APK e a validação num telemóvel.
+
+## 2026-12-31 — Microfone no Adam do app (0.10.0)
+
+- **Etapa:** botão que escreve o que a pessoa diz, com o reconhecimento de voz do telemóvel (`expo-speech-recognition`). O texto fica para rever. Spec: `docs/specs/adam-app-v1.md`.
+- **Permissão nova no app:** microfone. O servidor não muda e não recebe áudio. O site fica sem microfone.
+- **Sem migration, configuração nem deploy.** **Testes:** `npm run check`. Falta a validação num telemóvel.

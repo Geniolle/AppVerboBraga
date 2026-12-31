@@ -3,7 +3,7 @@
     "name": "Gênesis",
     "slug": "appgenesis-mobile",
     "scheme": "appgenesis",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -12,7 +12,6 @@
       "package": "pt.appgenesis.teste",
       "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
@@ -41,6 +40,13 @@
           "cameraPermission": "A câmara lê o código do check-in na livraria. Não grava imagens.",
           "microphonePermission": false,
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "O microfone serve para falar com o Adam. A app não guarda o áudio.",
+          "speechRecognitionPermission": "A app escreve o que disser ao Adam."
         }
       ]
     ],

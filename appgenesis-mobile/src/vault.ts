@@ -33,3 +33,12 @@ export async function readSeenCampaigns(person: string): Promise<number[]> {
 
 export const writeSeenCampaigns = (person: string, ids: number[]): Promise<void> =>
   SecureStore.setItemAsync(seenKey(person), JSON.stringify(ids)).catch(() => undefined);
+
+// Aviso de que a voz pode sair do telemóvel: aceita-se uma vez por pessoa.
+const voiceKey = (person: string) => `voice_accepted_${person}`;
+
+export const readVoiceAccepted = (person: string): Promise<boolean> =>
+  SecureStore.getItemAsync(voiceKey(person)).then((value) => value === '1', () => false);
+
+export const writeVoiceAccepted = (person: string): Promise<void> =>
+  SecureStore.setItemAsync(voiceKey(person), '1').catch(() => undefined);

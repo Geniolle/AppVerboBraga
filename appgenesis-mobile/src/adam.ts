@@ -31,3 +31,20 @@ export const searchActions = (items: AdamCapability[], query: string): AdamCapab
 
 export const suggestedActions = (status: AdamStatus): AdamCapability[] =>
   status.suggestions.flatMap((key) => status.capabilities.find((item) => item.key === key) ?? []);
+
+/**
+ * Língua para ouvir e se dá para o fazer sem sair do telemóvel. `installed`: as línguas já descarregadas no aparelho.
+ * Outro português instalado vale mais do que enviar a voz para fora.
+ */
+export function speechChoice(installed: string[], phone: string): { lang: string; onDevice: boolean } {
+  const clean = (code: string) => code.replace('_', '-');
+  const isPortuguese = (code: string) => /^pt\b/i.test(clean(code));
+  const wanted = isPortuguese(phone) && clean(phone).includes('-') ? clean(phone) : 'pt-PT';
+  const portuguese = installed.filter(isPortuguese);
+  const local = portuguese.find((code) => clean(code).toLowerCase() === wanted.toLowerCase()) ?? portuguese[0];
+  return local ? { lang: local, onDevice: true } : { lang: wanted, onDevice: false };
+}
+
+/** O que se ouve junta-se ao que já estava escrito, sem passar o limite da mensagem. */
+export const withSpeech = (written: string, heard: string, limit: number): string =>
+  [written.trim(), heard.trim()].filter(Boolean).join(' ').slice(0, limit);

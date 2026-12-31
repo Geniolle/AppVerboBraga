@@ -5,9 +5,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { pendingConfirmation, searchActions, suggestedActions, withQuestion, withReply, type AdamTurn } from '@/adam';
+import { pendingConfirmation, searchActions, suggestedActions, withQuestion, withReply, withSpeech, type AdamTurn } from '@/adam';
 import * as api from '@/api';
 import { FieldInput } from '@/fields';
+import { MicButton } from '@/MicButton';
 import { useSession } from '@/session';
 import { AdamFace, Button, Chip, ErrorNote, Icon, Placeholder, Screen, Sheet, Text, usePalette } from '@/ui';
 
@@ -36,6 +37,7 @@ function Conversation({ status }: { status: api.AdamStatus }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [listening, setListening] = useState(false);
   const [sheet, setSheet] = useState<'' | 'acoes' | 'historico'>('');
   const [form, setForm] = useState<{ capability: string; fields: string[] } | null>(null);
   const thread = useRef<ScrollViewInstance>(null);
@@ -79,9 +81,10 @@ function Conversation({ status }: { status: api.AdamStatus }) {
       },
     );
   };
+  const blocked = busy || listening || Boolean(pending);
   const write = () => {
     const message = text.trim();
-    if (message && !pending) send(message, { message });
+    if (message && !blocked) send(message, { message });
   };
   const choose = (capability: api.AdamCapability) => {
     setSheet('');
@@ -160,22 +163,29 @@ function Conversation({ status }: { status: api.AdamStatus }) {
         <View style={[styles.compose, { paddingBottom: insets.bottom + 10, borderTopColor: palette.line }]}>
           <TextInput
             accessibilityLabel="Mensagem para o Adam"
-            placeholder={pending ? 'Confirme ou cancele primeiro' : 'O que pretende fazer?'}
+            placeholder={pending ? 'Confirme ou cancele primeiro' : listening ? 'A ouvir…' : 'O que pretende fazer?'}
             placeholderTextColor={palette.muted}
             value={text}
             onChangeText={setText}
-            editable={!pending}
+            editable={!pending && !listening}
             multiline
             maxLength={MAX_MESSAGE}
             style={[styles.input, { backgroundColor: palette.card, color: palette.text }]}
           />
+          <MicButton
+            text={text}
+            disabled={busy || Boolean(pending)}
+            onText={(written, heard) => setText(withSpeech(written, heard, MAX_MESSAGE))}
+            onListening={setListening}
+            onError={setError}
+          />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Enviar"
-            accessibilityState={{ disabled: busy || !text.trim() || Boolean(pending) }}
-            disabled={busy || !text.trim() || Boolean(pending)}
+            accessibilityState={{ disabled: blocked || !text.trim() }}
+            disabled={blocked || !text.trim()}
             onPress={write}
-            style={[styles.send, { backgroundColor: palette.primary, opacity: busy || !text.trim() || pending ? 0.4 : 1 }]}>
+            style={[styles.send, { backgroundColor: palette.primary, opacity: blocked || !text.trim() ? 0.4 : 1 }]}>
             <Icon name="ui-send" color={palette.onPrimary} />
           </Pressable>
         </View>
