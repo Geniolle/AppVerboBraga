@@ -121,6 +121,14 @@
     "history_short": "Histórico",
     "search_actions": "Pesquisar ação",
     "browse_actions": "Ver ações disponíveis",
-    "no_actions": "Nenhuma ação encontrada."
+    "no_actions": "Nenhuma ação encontrada.",
+    "voice_setting": "Permitir perguntas por voz (o browser pode enviar o áudio à Google, à Apple ou a outro fornecedor)",
+    "voice_start": "Falar",
+    "voice_stop": "Parar de ouvir",
+    "voice_listening": "A ouvir…",
+    "voice_notice": "Ao usar o microfone, o browser pode enviar o áudio à Google, à Apple ou a outro fornecedor.",
+    "voice_blocked": "Sem acesso ao microfone. Autorize-o nas definições do browser.",
+    "voice_silence": "Não ouvi nada. Tente de novo.",
+    "voice_error": "Não foi possível usar a voz neste browser. Escreva a pergunta."
   }
 }

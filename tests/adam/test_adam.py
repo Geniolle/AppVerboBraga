@@ -174,6 +174,17 @@ def test_settings_are_entity_scoped(db, actor):
     with pytest.raises(HTTPException):
         service.configure(db, actor, {"enabled": True})
 
+
+def test_voice_is_off_by_default_and_reaches_non_administrators(db, actor, monkeypatch):
+    monkeypatch.setattr(service, "can_use", lambda *a: True)
+    monkeypatch.setattr(service, "describe", lambda *a: [])
+    assert service.status(db, actor)["voice"] is False
+    actor.settings["voice"] = True
+    actor.admin = False
+    response = service.status(db, actor)
+    assert response["voice"] is True and response["settings"] == {}
+
+
 @pytest.mark.xfail(strict=True, reason="pendente: funcao criada sem departamento e cargo aplica-se ao proprio ator; obrigar departamento e cargo")
 def test_assign_profile_preserves_manual_assignments(db, actor, monkeypatch):
     from appgenesis.domains.adam import diagnostics, function_assignment, configuration_changes

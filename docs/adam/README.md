@@ -13,6 +13,15 @@ Assistente funcional nativo do AppGenesis. O motor determina intenções por reg
 
 A capacidade `knowledge.explain` apresenta orientações e ligações às capacidades autorizadas. A interface tem navegação por teclado, estados de processamento e suporte a movimento reduzido.
 
+## Perguntar por voz
+
+Opção por entidade, desligada por defeito: Administrativo → Adam → «Permitir perguntas por voz». Com ela ativa, o painel mostra um microfone junto ao campo da pergunta. O texto aparece enquanto a pessoa fala, a escuta termina numa pausa e um novo toque continua a frase. Nada é enviado ao Adam sem a pessoa carregar em Enviar, para poder corrigir nomes e números.
+
+- **Privacidade:** a voz é convertida em texto pelo browser (Web Speech API), que pode enviar o áudio à Google, à Apple ou a outro fornecedor. O AppGenesis não recebe nem guarda áudio, só o texto enviado. O aviso está por baixo do campo antes de a pessoa falar; durante a escuta mostra «A ouvir…».
+- **Browsers:** o microfone só aparece quando o browser tem reconhecimento de voz. O Firefox não tem. Exige HTTPS e a autorização da pessoa.
+- **Idioma:** português, na variante do browser (`pt-BR` ou `pt-PT`; sem ela, `pt-PT`), porque o Adam lê português.
+- Não abrange a app móvel.
+
 ## Administração
 
 A permissão administrativa de edição dá acesso à aba Administrativo → Adam, onde é possível ativar o assistente e configurar execução e monitorização. Um utilizador comum, como um líder, usa o Adam através de uma função cujo perfil de autorização tenha o Menu de origem **Adam** (na sessão do Administrativo) com Exibir. É uma permissão própria: não cria um menu na barra lateral nem dá acesso ao Administrativo ou às Definições. O perfil antigo, com o Administrativo e o cabeçalho Adam, continua a funcionar até ser alterado. As capacidades individuais continuam a exigir as permissões funcionais.
@@ -101,7 +110,7 @@ Planos e histórico são isolados por ator e entidade. Os planos são de utiliza
 
 ## Instalação e testes
 
-Instalar o código e a aplicação conforme o procedimento normal do AppGenesis. Não há serviço externo. A IA de semelhança usa `onnxruntime`, `tokenizers` e `numpy`. Não usar o .env remoto para validação: configurar a base descartável e a chave local. Executar `python -m pytest -q tests/adam tests/test_department_memberships_v1.py`, o comando de CI da aplicação e `node --check static/js/adam/adam.js`. A configuração em staging deve usar contas fictícias e as requests de transporte aplicáveis. Os testes HTTP opcionais em tests/adam/test_live_local.py exigem ADAM_LIVE_URL no host e porta locais indicados; as fixtures adicionais exigem ADAM_LIVE_DOCKER_FIXTURES=1 e o PostgreSQL descartável Adam identificado pelos nomes específicos do teste.
+Instalar o código e a aplicação conforme o procedimento normal do AppGenesis. O servidor não usa serviços externos; só a voz, quando ativada, pode usar o do browser. A IA de semelhança usa `onnxruntime`, `tokenizers` e `numpy`. Não usar o .env remoto para validação: configurar a base descartável e a chave local. Executar `python -m pytest -q tests/adam tests/test_department_memberships_v1.py`, o comando de CI da aplicação e `node --check static/js/adam/adam.js`. A configuração em staging deve usar contas fictícias e as requests de transporte aplicáveis. Os testes HTTP opcionais em tests/adam/test_live_local.py exigem ADAM_LIVE_URL no host e porta locais indicados; as fixtures adicionais exigem ADAM_LIVE_DOCKER_FIXTURES=1 e o PostgreSQL descartável Adam identificado pelos nomes específicos do teste.
 
 ## Extensão
 

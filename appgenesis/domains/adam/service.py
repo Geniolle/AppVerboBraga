@@ -73,6 +73,7 @@ def status(session, ctx):
     enabled = can_use(session, ctx)
     admin = can_administer(session, ctx)
     return {"available": enabled, "can_administer": admin, "settings": ctx.settings if admin else {},
+            "voice": bool(ctx.settings.get("voice")),
             "capabilities": describe(session, ctx) if enabled else [],
             "history": (_history(session, ctx).get("history") or []) if enabled else []}
 

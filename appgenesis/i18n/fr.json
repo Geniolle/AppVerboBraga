@@ -121,6 +121,14 @@
     "history_short": "Historique",
     "search_actions": "Rechercher une action",
     "browse_actions": "Voir les actions disponibles",
-    "no_actions": "Aucune action trouvée."
+    "no_actions": "Aucune action trouvée.",
+    "voice_setting": "Autoriser les questions vocales (le navigateur peut envoyer l’audio à Google, à Apple ou à un autre fournisseur)",
+    "voice_start": "Parler",
+    "voice_stop": "Arrêter l’écoute",
+    "voice_listening": "À l’écoute…",
+    "voice_notice": "Lorsque vous utilisez le micro, le navigateur peut envoyer l’audio à Google, à Apple ou à un autre fournisseur.",
+    "voice_blocked": "Pas d’accès au micro. Autorisez-le dans les paramètres du navigateur.",
+    "voice_silence": "Je n’ai rien entendu. Réessayez.",
+    "voice_error": "La voix n’a pas pu être utilisée dans ce navigateur. Écrivez votre question."
   }
 }
