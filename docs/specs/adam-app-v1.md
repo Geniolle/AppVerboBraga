@@ -14,6 +14,16 @@ O app usa o Adam do site: o mesmo motor (`appgenesis/domains/adam/`), as mesmas 
    "Este menu só está disponível no site."
 6. **Fonte única.** Campos, listas e rótulos vêm do servidor (`forms.py`, `presentation.py`). Nem o site nem o app têm cópias.
 
+## Microfone
+
+O botão ao lado de Enviar escreve o que a pessoa diz. Só existe no app e só se o telemóvel tiver reconhecimento de voz.
+
+1. **Nada se envia sozinho.** O texto fica na caixa, para rever. Enquanto ouve, não se escreve nem se envia.
+2. **Áudio.** O servidor do Gênesis só recebe o texto. A app não grava nem guarda o áudio.
+3. **No aparelho primeiro.** Com um português instalado, o reconhecimento não sai do telemóvel. Sem ele, usa o serviço de voz do
+   telemóvel, que pode enviar a voz para fora (na maioria, a Google); a app avisa e pede para continuar uma vez por pessoa.
+4. **Língua.** O português do telemóvel (pt-PT ou pt-BR); noutra língua, pt-PT.
+
 ## Endereços (`/api/mobile/v1/adam`)
 
 | Método | Caminho | Para quê |
@@ -28,6 +38,6 @@ formulário outra vez com o novo `department`.
 
 ## Código
 
-`routes/mobile_adam.py`, `appgenesis-mobile/src/adam.ts` e `appgenesis-mobile/src/app/(app)/adam.tsx`.
+`routes/mobile_adam.py`, `appgenesis-mobile/src/adam.ts`, `appgenesis-mobile/src/MicButton.tsx` e `appgenesis-mobile/src/app/(app)/adam.tsx`.
 
 Testes: `tests/test_mobile_adam_v1.py`, `tests/adam/test_forms_v1.py` e `appgenesis-mobile/tests/adam.test.mjs`.

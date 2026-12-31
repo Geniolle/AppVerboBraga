@@ -57,6 +57,8 @@ jobs:
           "$tools/aapt2" dump badging "$apk" | grep -E "^package|dkVersion|^uses-permission|^application-label:"
           "$tools/apksigner" verify --print-certs "$apk"
           unzip -p "$apk" assets/index.android.bundle | grep -a -q "$EXPO_PUBLIC_API_URL"
+          # Sem a permissao, o microfone do Adam nunca ouve nada.
+          "$tools/aapt2" dump badging "$apk" | grep -q "android.permission.RECORD_AUDIO"
           # Sem o google-services.json a app abre, mas os avisos nao se conseguem ligar.
           "$tools/aapt2" dump resources "$apk" > resources.txt
           grep -q google_app_id resources.txt
