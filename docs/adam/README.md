@@ -20,7 +20,7 @@ Opção por entidade, desligada por defeito: Administrativo → Adam → «Permi
 - **Privacidade:** a voz é convertida em texto pelo browser (Web Speech API), que pode enviar o áudio à Google, à Apple ou a outro fornecedor. O AppGenesis não recebe nem guarda áudio, só o texto enviado. O aviso está por baixo do campo antes de a pessoa falar; durante a escuta mostra «A ouvir…».
 - **Browsers:** o microfone só aparece quando o browser tem reconhecimento de voz. O Firefox não tem. Exige HTTPS e a autorização da pessoa.
 - **Idioma:** português, na variante do browser (`pt-BR` ou `pt-PT`; sem ela, `pt-PT`), porque o Adam lê português.
-- Não abrange a app móvel.
+- **App:** a mesma opção mostra o microfone no Adam da app, com o reconhecimento de voz do telemóvel. Regras: `docs/specs/adam-app-v1.md`.
 
 ## Administração
 

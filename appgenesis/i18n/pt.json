@@ -122,7 +122,7 @@
     "search_actions": "Pesquisar ação",
     "browse_actions": "Ver ações disponíveis",
     "no_actions": "Nenhuma ação encontrada.",
-    "voice_setting": "Permitir perguntas por voz (o browser pode enviar o áudio à Google, à Apple ou a outro fornecedor)",
+    "voice_setting": "Permitir perguntas por voz (o browser ou o telemóvel pode enviar o áudio à Google, à Apple ou a outro fornecedor)",
     "voice_start": "Falar",
     "voice_stop": "Parar de ouvir",
     "voice_listening": "A ouvir…",

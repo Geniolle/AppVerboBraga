@@ -25,9 +25,9 @@ def adam(factory, monkeypatch):
                         lambda self, s, context=None: [*base.PROFILES, profile])
     monkeypatch.setattr(adam_routes, "SessionLocal", factory)
 
-    def enable(value=True, execution=False):
+    def enable(value=True, execution=False, voice=False):
         with factory() as session:
-            set_entity_menu_data(session, 1, "adam", "settings", {"enabled": value, "execution": execution})
+            set_entity_menu_data(session, 1, "adam", "settings", {"enabled": value, "execution": execution, "voice": voice})
             session.commit()
 
     enable()
@@ -47,6 +47,13 @@ def test_so_aparece_a_quem_tem_o_perfil_e_com_o_adam_ativo(client, adam):
         "available": False, "capabilities": [], "suggestions": [], "history": []}
     adam(False)
     assert client.get(f"{ADAM}/status", headers=leader).json()["available"] is False
+
+
+def test_o_microfone_segue_a_opcao_de_voz_do_site(client, adam):
+    leader = _headers(client, base.LIDER)
+    assert client.get(f"{ADAM}/status", headers=leader).json()["voice"] is False
+    adam(voice=True)
+    assert client.get(f"{ADAM}/status", headers=leader).json()["voice"] is True
 
 
 def test_sem_token_nada_responde_e_a_configuracao_fica_no_site(client, adam):

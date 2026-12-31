@@ -122,7 +122,7 @@
     "search_actions": "Search actions",
     "browse_actions": "View available actions",
     "no_actions": "No actions found.",
-    "voice_setting": "Allow voice questions (the browser may send the audio to Google, Apple or another provider)",
+    "voice_setting": "Allow voice questions (the browser or the phone may send the audio to Google, Apple or another provider)",
     "voice_start": "Speak",
     "voice_stop": "Stop listening",
     "voice_listening": "Listening…",

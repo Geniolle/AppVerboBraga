@@ -16,7 +16,9 @@ O app usa o Adam do site: o mesmo motor (`appgenesis/domains/adam/`), as mesmas 
 
 ## Microfone
 
-O botão ao lado de Enviar escreve o que a pessoa diz. Só existe no app e só se o telemóvel tiver reconhecimento de voz.
+O botão ao lado de Enviar escreve o que a pessoa diz. Só aparece com a opção do site **Administrativo → Adam →
+«Permitir perguntas por voz»** ligada na entidade (`voice` em `/adam/status`, desligada por defeito) e se o telemóvel tiver
+reconhecimento de voz. O microfone do site está em `docs/adam/README.md`.
 
 1. **Nada se envia sozinho.** O texto fica na caixa, para rever. Enquanto ouve, não se escreve nem se envia.
 2. **Áudio.** O servidor do Gênesis só recebe o texto. A app não grava nem guarda o áudio.

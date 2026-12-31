@@ -68,8 +68,10 @@ export function MicButton({ text, disabled, onText, onListening, onError }: {
       mounted.current = false;
       background.remove();
       Speech.abort();
+      // A opção pode ser desligada no site a meio: a caixa de escrita volta a ficar livre.
+      onListening(false);
     };
-  }, []);
+  }, [onListening]);
 
   useEffect(() => {
     // Tocou numa sugestão enquanto falava: o que se ouvir depois já não é para esta mensagem.

@@ -172,13 +172,15 @@ function Conversation({ status }: { status: api.AdamStatus }) {
             maxLength={MAX_MESSAGE}
             style={[styles.input, { backgroundColor: palette.card, color: palette.text }]}
           />
-          <MicButton
-            text={text}
-            disabled={busy || Boolean(pending)}
-            onText={(written, heard) => setText(withSpeech(written, heard, MAX_MESSAGE))}
-            onListening={setListening}
-            onError={setError}
-          />
+          {status.voice ? (
+            <MicButton
+              text={text}
+              disabled={busy || Boolean(pending)}
+              onText={(written, heard) => setText(withSpeech(written, heard, MAX_MESSAGE))}
+              onListening={setListening}
+              onError={setError}
+            />
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Enviar"

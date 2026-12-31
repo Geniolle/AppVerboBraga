@@ -1757,3 +1757,9 @@ Só configuração em produção, sem código nem deploy.
 - **Etapa:** botão que escreve o que a pessoa diz, com o reconhecimento de voz do telemóvel (`expo-speech-recognition`). O texto fica para rever. Spec: `docs/specs/adam-app-v1.md`.
 - **Permissão nova no app:** microfone. O servidor não muda e não recebe áudio. O site fica sem microfone.
 - **Sem migration, configuração nem deploy.** **Testes:** `npm run check`. Falta a validação num telemóvel.
+
+## 2026-12-31 — O microfone do app segue a opção do site (0.10.1)
+
+- **Etapa:** o Adam do app só mostra o microfone com «Permitir perguntas por voz» ligada na entidade, a mesma opção do site. `/api/mobile/v1/adam/status` passa a enviar `voice`.
+- **Sem migration.** **Ordem:** deploy primeiro, APK depois. O APK 0.10.0 ignora a opção e mostra sempre o microfone.
+- **Testes:** `tests/test_mobile_adam_v1.py` e `npm run check`. Falta o deploy e a validação num telemóvel.
