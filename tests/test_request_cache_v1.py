@@ -140,3 +140,38 @@ def test_a_mesma_leitura_por_outro_repositorio_igual_vem_da_memoria() -> None:
     assert len(reads) == 2
     page()
     assert len(reads) == 4  # nunca passa de um pedido para outro
+
+
+def test_resumos_dos_menus_leem_a_configuracao_uma_vez_por_pedido(monkeypatch):
+    """As permissoes pedem estes resumos dezenas de vezes: a configuracao inteira so se le uma vez para cada um."""
+    from appgenesis.services import access_filter as af
+
+    reads = []
+    section = {"value": "igreja"}
+
+    def settings(session, entity_id):
+        reads.append(entity_id)
+        return [{"key": "Agenda", "sidebar_section_key": section["value"],
+                 "process_visible_field_rows": [{"header_key": f"aba_{entity_id}"}]},
+                {"key": "outro", "menu_config": {"query_tabs": [{"key": "consulta"}]}}]
+
+    monkeypatch.setattr("appgenesis.menu_settings.get_sidebar_menu_settings", settings)
+    session = FakeSession()
+    with request_cache():
+        for _ in range(5):
+            assert af._menu_section_by_key_v1(session, 1)["agenda"] == "igreja"
+            assert af._menu_tab_keys_v1(session, 1, "agenda") == {"aba_1"}
+            assert af._menu_tab_keys_v1(session, 1, "outro") == {"consulta"}
+            assert af._menu_tab_keys_v1(session, 1, "nao_existe") == set()
+        assert reads == [1, 1]
+        # Cada entidade tem os seus menus, e quem recebe o resultado nao altera a memoria.
+        assert af._menu_tab_keys_v1(session, 2, "agenda") == {"aba_2"}
+        af._menu_tab_keys_v1(session, 1, "agenda").add("intruso")
+        assert af._menu_tab_keys_v1(session, 1, "agenda") == {"aba_1"}
+        # Depois do bloqueio (memoria esvaziada) e no pedido seguinte le-se o estado real.
+        section["value"] = "geral"
+        clear_request_cache()
+        assert af._menu_section_by_key_v1(session, 1)["agenda"] == "geral"
+    section["value"] = "sistema"
+    with request_cache():
+        assert af._menu_section_by_key_v1(session, 1)["agenda"] == "sistema"

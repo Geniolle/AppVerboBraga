@@ -1763,3 +1763,10 @@ Só configuração em produção, sem código nem deploy.
 - **Etapa:** o Adam do app só mostra o microfone com «Permitir perguntas por voz» ligada na entidade, a mesma opção do site. `/api/mobile/v1/adam/status` passa a enviar `voice`.
 - **Sem migration.** **Ordem:** deploy primeiro, APK depois. O APK 0.10.0 ignora a opção e mostra sempre o microfone.
 - **Testes:** `tests/test_mobile_adam_v1.py` e `npm run check`. Falta o deploy e a validação num telemóvel.
+
+## 2026-12-31 — Cálculo das permissões sem cópias repetidas
+
+- **Problema:** cada pergunta ao Adam demorava cerca de 5 s em produção, mesmo "Bom dia". Cerca de 90% do cálculo do contexto era `deepcopy`: `_menu_section_by_key_v1` e `_menu_tab_keys_v1` pediam a configuração inteira dos menus mais de 100 vezes por cálculo, e cada leitura memorizada devolve uma cópia.
+- **Etapa:** os dois resumos (sessão e abas de cada menu) passam a ser memorizados no pedido (`access_filter.py`). A memória continua a viver só no pedido e a ser esvaziada depois do bloqueio, por isso a releitura das permissões mantém-se.
+- **Medição no servidor, só leitura, administrador da 1001:** "Bom dia" 5,7 s para 1,1 s; explicação do acesso 5,9 s para 1,6 s. Comparados 343 valores de 13 pessoas (menus, ações, abas, âmbito e respostas): iguais.
+- **Sem migration nem mudança de dados.** **Testes:** `tests/test_request_cache_v1.py`. **Adam:** sem alteração de regras.

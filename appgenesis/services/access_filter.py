@@ -37,6 +37,8 @@ from appgenesis.services.entity_module_toggles import module_active_v1
 ALL_MENUS_FUNCTION_FLAG = "all_menus"
 
 
+# Resumos memorizados no pedido: cada leitura de get_sidebar_menu_settings copia a configuracao inteira.
+@memo("menu_section_by_key_v1")
 def _menu_section_by_key_v1(session: Any, entity_id: int | None) -> dict[str, str]:
     """Sessao de cada menu da entidade (para perfis 'Todos os menus' de uma sessao)."""
     from appgenesis.menu_settings import get_sidebar_menu_settings
@@ -476,14 +478,14 @@ def hidden_by_default_deny_v1(menu_tabs: set[str] | frozenset[str], allowed_tabs
     return {tab for tab in menu_tabs if tab not in allowed_tabs}
 
 
-def _menu_tab_keys_v1(session: Any, entity_id: int, menu_key: str) -> set[str]:
-    """Abas do menu (cabecalhos de campos, cabecalhos de configuracao e consultas), da configuracao da entidade."""
+@memo("menu_tabs_by_key_v1")
+def _menu_tabs_by_key_v1(session: Any, entity_id: int) -> dict[str, set[str]]:
+    """Abas de cada menu (cabecalhos de campos, cabecalhos de configuracao e consultas), da configuracao da entidade."""
     from appgenesis.menu_settings import get_sidebar_menu_settings
 
-    tabs: set[str] = set()
+    tabs_by_menu: dict[str, set[str]] = {}
     for row in get_sidebar_menu_settings(session, entity_id):
-        if str(row.get("key") or "").strip().lower() != menu_key:
-            continue
+        tabs = tabs_by_menu.setdefault(str(row.get("key") or "").strip().lower(), set())
         for item in row.get("process_visible_field_rows") or []:
             if isinstance(item, dict) and str(item.get("header_key") or "").strip():
                 tabs.add(str(item["header_key"]).strip().lower())
@@ -494,7 +496,11 @@ def _menu_tab_keys_v1(session: Any, entity_id: int, menu_key: str) -> set[str]:
         for tab in config.get("query_tabs") or []:
             if isinstance(tab, dict) and str(tab.get("key") or "").strip():
                 tabs.add(str(tab["key"]).strip().lower())
-    return tabs
+    return tabs_by_menu
+
+
+def _menu_tab_keys_v1(session: Any, entity_id: int, menu_key: str) -> set[str]:
+    return _menu_tabs_by_key_v1(session, entity_id).get(menu_key, set())
 
 
 @memo("hidden_tab_keys_v1")
