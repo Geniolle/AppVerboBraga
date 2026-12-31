@@ -38,3 +38,24 @@ def test_abas_do_administrativo_por_ordem_az():
     with patch("appgenesis.services.transport_requests.transport_enabled", return_value=True):
         tabs = process_tabs._resolve_administrativo_tabs_v1(settings)
     assert [tab.label for tab in tabs] == ["Adam", "Dados da empresa", "Utilizador"]
+
+
+def test_admin_tab_pedida_abre_a_sua_aba_mesmo_com_alvo_diferente():
+    # Entidade abre "#recent-entities-card", mas o alvo da aba e "#create-entity-card": sem a chave, cai na 1.a aba (A a Z).
+    from appgenesis.routes.profile.page_handler import _resolve_active_tab_index_v1
+
+    tabs = [
+        {"key": "adam", "target": "#adam-settings-card", "dynamic_process_section": ""},
+        {"key": "entidade", "target": "#create-entity-card", "dynamic_process_section": ""},
+        {"key": "utilizador", "target": "#create-user-card", "dynamic_process_section": ""},
+    ]
+    idx = _resolve_active_tab_index_v1(
+        menu_key="administrativo",
+        initial_menu_tabs=tabs,
+        initial_menu_target="#recent-entities-card",
+        initial_admin_tab="entidade",
+    )
+    assert idx == 1
+    assert _resolve_active_tab_index_v1(
+        menu_key="administrativo", initial_menu_tabs=tabs, initial_menu_target="#recent-entities-card",
+    ) == 0

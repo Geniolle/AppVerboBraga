@@ -197,6 +197,7 @@ def _resolve_active_tab_index_v1(
     initial_menu_tabs: list[dict[str, Any]],
     initial_menu_target: str,
     initial_dynamic_process_section: str = "",
+    initial_admin_tab: str = "",
 ) -> int:
     if not initial_menu_tabs:
         return 0
@@ -205,6 +206,13 @@ def _resolve_active_tab_index_v1(
         tab_section = str(tab.get("dynamic_process_section", "") or "")
         if _targets_match_for_menu_v1(menu_key, tab.get("target", ""), initial_menu_target):
             if not tab_section or tab_section == initial_dynamic_process_section:
+                return idx
+
+    # Aba pedida por admin_tab: o alvo da aba pode diferir do card inicial (ex.: Entidade abre a lista).
+    clean_admin_tab = str(initial_admin_tab or "").strip().lower()
+    if menu_key == "administrativo" and clean_admin_tab:
+        for idx, tab in enumerate(initial_menu_tabs):
+            if str(tab.get("key") or "").strip().lower() == clean_admin_tab:
                 return idx
 
     if initial_dynamic_process_section:
@@ -1614,6 +1622,7 @@ def new_user_page(
             initial_menu_tabs=initial_menu_tabs,
             initial_menu_target=initial_menu_target,
             initial_dynamic_process_section=initial_dynamic_process_section,
+            initial_admin_tab=resolved_admin_tab,
         )
         active_tab = initial_menu_tabs[active_tab_index]
         initial_dynamic_process_section = active_tab.get("dynamic_process_section", "")
