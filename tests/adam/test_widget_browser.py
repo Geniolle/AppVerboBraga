@@ -47,12 +47,12 @@ def test_widget_confirmation_and_cancel(size):
     capabilities += [{"key":f"test.{index}", "label":f"Consulta {index}", "fields":[], "writes":False}
                      for index in range(38)]
     resets = []
-    saved_settings = {"enabled":True, "execution":False, "preventive":False}
+    saved_settings = {"enabled":True, "execution":False, "preventive":False, "voice":False}
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/api/adam/status":
-                self.json({"available":saved_settings["enabled"], "can_administer":True, "settings":saved_settings,
+                self.json({"available":saved_settings["enabled"], "can_administer":True, "settings":saved_settings, "voice":saved_settings["voice"],
                            "capabilities":capabilities, "history":[]})
                 return
             if self.path.startswith("/api/adam/form?"):
@@ -141,6 +141,15 @@ def test_widget_confirmation_and_cancel(size):
         service = Service(driver_binary) if driver_binary else Service()
         driver = webdriver.Chrome(service=service, options=settings)
         driver.set_window_size(*size)
+        # Reconhecimento de voz fictício: o teste não usa microfone nem serviços externos.
+        driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
+            window.SpeechRecognition = class extends EventTarget {
+              start() { window.voice = this; this.calls = []; }
+              stop() { this.calls.push("stop"); this.dispatchEvent(new Event("end")); }
+              abort() { this.calls.push("abort"); this.dispatchEvent(new Event("end")); }
+              say(...texts) { this.dispatchEvent(Object.assign(new Event("result"), {results: texts.map(transcript => [{transcript}])})); }
+              fail(error) { this.dispatchEvent(Object.assign(new Event("error"), {error})); this.dispatchEvent(new Event("end")); }
+            };"""})
         driver.get(f"http://127.0.0.1:{http.server_port}")
         wait = WebDriverWait(driver, 30)
         wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())
@@ -241,7 +250,7 @@ def test_widget_confirmation_and_cancel(size):
         card.find_element(By.NAME, "preventive").click()
         card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
         wait.until(lambda d: "Configuração do Adam atualizada." in card.find_element(By.CSS_SELECTOR, ".adam-settings-status").text)
-        assert saved_settings == {"enabled":True, "execution":True, "preventive":True}
+        assert saved_settings == {"enabled":True, "execution":True, "preventive":True, "voice":False}
         card.find_element(By.NAME, "enabled").click()
         card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
         wait.until(lambda d: not d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())
@@ -249,6 +258,43 @@ def test_widget_confirmation_and_cancel(size):
         card.find_element(By.NAME, "enabled").click()
         card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
         wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())
+        # Voz: só aparece depois de ativada na entidade; escreve ao vivo e nunca envia sozinha.
+        microphone = driver.find_element(By.CSS_SELECTOR, ".adam-voice")
+        assert microphone.get_attribute("hidden")
+        card.find_element(By.NAME, "voice").click()
+        card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
+        wait.until(lambda d: not microphone.get_attribute("hidden"))
+        driver.find_element(By.CSS_SELECTOR, ".adam-toggle").click()
+        driver.find_element(By.CSS_SELECTOR, ".adam-reset").click()
+        field = driver.find_element(By.CSS_SELECTOR, ".adam-message")
+        note = driver.find_element(By.CSS_SELECTOR, ".adam-voice-note")
+        assert "pode enviar o áudio" in note.text
+        microphone.click()
+        assert microphone.get_attribute("aria-pressed") == "true" and note.text == "A ouvir…"
+        assert driver.execute_script("return voice.interimResults && /^pt/i.test(voice.lang)")
+        driver.execute_script("voice.say('Quem')")
+        assert field.get_attribute("value") == "Quem"
+        driver.execute_script("voice.say('Quem lidera', ' e quantos são')")
+        assert field.get_attribute("value") == "Quem lidera e quantos são"
+        if os.getenv("ADAM_SCREENSHOT_DIR"):
+            driver.save_screenshot(str(Path(os.environ["ADAM_SCREENSHOT_DIR"]) / f"adam-voz-{size[0]}.png"))
+        microphone.click()
+        assert microphone.get_attribute("aria-pressed") == "false"
+        assert len(driver.find_elements(By.CSS_SELECTOR, ".adam-log > .adam-turn")) == 1
+        # Falar outra vez continua o texto; enviar corta a escuta e o resto da fala não volta ao campo.
+        microphone.click()
+        driver.execute_script("voice.say('hoje')")
+        assert field.get_attribute("value") == "Quem lidera e quantos são hoje"
+        driver.find_element(By.CSS_SELECTOR, ".adam-panel button[type=submit]").click()
+        wait.until(lambda d: "Segunda resposta" in d.find_element(By.CSS_SELECTOR, ".adam-log").text)
+        driver.execute_script("voice.say('tarde demais')")
+        assert field.get_attribute("value") == "" and driver.execute_script("return voice.calls") == ["abort"]
+        microphone.click()
+        driver.execute_script("voice.fail('not-allowed')")
+        assert note.text.startswith("Sem acesso ao microfone.")
+        microphone.click()
+        driver.find_element(By.CSS_SELECTOR, ".adam-close").click()
+        assert driver.execute_script("return voice.calls") == ["abort"]
         assert not [entry for entry in driver.get_log("browser")
                     if entry["level"] == "SEVERE" and "favicon.ico" not in entry["message"]]
     except Exception:

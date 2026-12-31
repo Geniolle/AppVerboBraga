@@ -15,6 +15,10 @@
   const settings = settingsCard?.querySelector(".adam-settings");
   const settingsStatus = settings?.querySelector(".adam-settings-status");
   const statusLabel = root.querySelector(".adam-status");
+  const voiceButton = root.querySelector(".adam-voice");
+  const voiceNote = root.querySelector(".adam-voice-note");
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
   let session = null;
   let activeCapability = "";
   let lastQuestion = "";
@@ -64,6 +68,57 @@
     for (const item of element.querySelectorAll("[data-adam-text]")) {
       item.textContent = txt(item.dataset.adamText, item.textContent);
     }
+  }
+
+  // Voz: o browser passa a fala a texto. O Adam só recebe o texto, depois de a pessoa o enviar.
+  function renderVoice(note = "") {
+    const listening = Boolean(recognition);
+    const offered = Boolean(session.voice && SpeechRecognition);
+    const label = listening ? txt("voice_stop", "Parar de ouvir") : txt("voice_start", "Falar");
+    voiceButton.hidden = voiceNote.hidden = !offered;
+    voiceButton.setAttribute("aria-pressed", String(listening));
+    voiceButton.setAttribute("aria-label", label);
+    voiceButton.title = label;
+    voiceNote.textContent = note || (listening ? txt("voice_listening", "A ouvir…")
+      : txt("voice_notice", "Ao usar o microfone, o browser pode enviar o áudio à Google, à Apple ou a outro fornecedor."));
+  }
+
+  function stopVoice() {
+    if (!recognition) return;
+    const current = recognition;
+    recognition = null;
+    current.abort();
+    renderVoice();
+  }
+
+  function startVoice() {
+    const current = new SpeechRecognition();
+    // O Adam lê português: usa a variante do browser (pt-BR, pt-PT) quando existe.
+    current.lang = /^pt/i.test(navigator.language) ? navigator.language : "pt-PT";
+    current.interimResults = true;
+    const before = activeCapability ? "" : message.value.trim();
+    let problem = "";
+    current.addEventListener("result", event => {
+      if (recognition !== current) return;
+      const spoken = Array.from(event.results, item => item[0].transcript.trim()).join(" ");
+      message.value = (before + " " + spoken).trim().slice(0, message.maxLength);
+      message.dispatchEvent(new Event("input"));
+      message.scrollLeft = message.scrollWidth;
+    });
+    current.addEventListener("error", event => {
+      problem = ["not-allowed", "audio-capture"].includes(event.error)
+        ? txt("voice_blocked", "Sem acesso ao microfone. Autorize-o nas definições do browser.")
+        : event.error === "no-speech" ? txt("voice_silence", "Não ouvi nada. Tente de novo.")
+        : txt("voice_error", "Não foi possível usar a voz neste browser. Escreva a pergunta.");
+    });
+    current.addEventListener("end", () => {
+      if (recognition !== current) return;
+      recognition = null;
+      renderVoice(problem);
+    });
+    recognition = current;
+    renderVoice();
+    current.start();
   }
 
   function renderCapabilities() {
@@ -137,6 +192,8 @@
     message.placeholder = txt("prompt", "O que pretende fazer?");
     search.placeholder = txt("search_actions", "Pesquisar ação");
     renderCapabilities();
+    stopVoice();
+    renderVoice();
     statusLabel.textContent = session.available ? txt("available", "Disponível") : txt("disabled", "Desativado");
     const historyPanel = root.querySelector(".adam-history");
     historyPanel.hidden = !session.available;
@@ -153,7 +210,7 @@
     if (!settings) return;
     translate(settingsCard);
     settings.querySelector("fieldset").disabled = !session.can_administer;
-    for (const name of ["enabled", "execution", "preventive"]) {
+    for (const name of ["enabled", "execution", "preventive", "voice"]) {
       settings.querySelector("[name=" + name + "]").checked = Boolean(session.settings?.[name]);
     }
   }
@@ -376,6 +433,7 @@
 
   form.addEventListener("submit", event => {
     event.preventDefault();
+    stopVoice();
     if (pending) { add("Confirme ou cancele a operação pendente.", "answer"); return; }
     const inputs = Array.from(activeFields?.querySelectorAll("input[name], select[name]") || []);
     const missing = inputs.find(input => input.required && !input.value.trim());
@@ -408,7 +466,10 @@
       activeFields = null;
     }
   });
+  // Parar à mão deixa o browser entregar as últimas palavras.
+  voiceButton.addEventListener("click", () => recognition ? recognition.stop() : startVoice());
   root.querySelector(".adam-reset").addEventListener("click", () => {
+    stopVoice();
     if (pending) {confirm(true); return;}
     // O servidor também esquece o pedido em curso; a resposta não interessa.
     api("ask", {message:"cancelar", capability:null, params:{}}).catch(() => {});
@@ -443,7 +504,7 @@
       event.preventDefault();
       if (!session?.can_administer || settings.querySelector("fieldset").disabled) return;
       const fieldset = settings.querySelector("fieldset");
-      const next = Object.fromEntries(["enabled","execution","preventive"].map(name =>
+      const next = Object.fromEntries(["enabled","execution","preventive","voice"].map(name =>
         [name, settings.querySelector("[name=" + name + "]").checked]));
       fieldset.disabled = true;
       settingsStatus.textContent = txt("executing", "A executar");
@@ -464,6 +525,7 @@
     });
   }
   function open(value) {
+    if (!value) stopVoice();
     panel.hidden = !value;
     root.classList.toggle("is-open", value);
     toggle.setAttribute("aria-expanded", String(value));

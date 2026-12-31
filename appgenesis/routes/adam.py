@@ -38,6 +38,7 @@ class Settings(BaseModel):
     enabled: bool = False
     execution: bool = False
     preventive: bool = False
+    voice: bool = False
 
 
 def _transaction_context(request, session, load=None):

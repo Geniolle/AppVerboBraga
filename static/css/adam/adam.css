@@ -97,6 +97,12 @@
 #adam-widget .adam-compose-row .adam-message { min-height: 40px; padding: 9px 11px; border-radius: 12px; font-size: 13px; }
 #adam-widget .adam-compose-row button { min-width: 40px; color: #fff; background: #1468bd; border-color: #1468bd; border-radius: 10px; font-size: 18px; }
 #adam-widget .adam-compose-row .adam-message { flex: 1; min-width: 0; }
+#adam-widget .adam-compose-row .adam-voice { display: grid; place-items: center; color: #334155; background: #f8fafc; border-color: #cbd5e1; }
+#adam-widget .adam-compose-row .adam-voice:hover,
+#adam-widget .adam-compose-row .adam-voice:focus-visible,
+#adam-widget .adam-compose-row .adam-voice:active { color: #334155; background: #eef2f7; border-color: #94a3b8; }
+#adam-widget .adam-compose-row .adam-voice[aria-pressed="true"] { color: #a52222; background: #fae3e3; border-color: #a52222; }
+#adam-widget .adam-voice-note { margin: 6px 0 0; font-size: 11px; color: #44617e; }
 #adam-widget label { display: block; font-size: 11px; margin: 4px 0; color: #44617e; text-transform: none; letter-spacing: 0; }
 #adam-widget input:not([type=checkbox]) {
   width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #aebed0;
