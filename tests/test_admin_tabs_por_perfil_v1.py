@@ -43,3 +43,20 @@ def test_perfil_inativo_nao_conta_default_deny(monkeypatch):
 
 def test_sem_funcoes_nega_todas_as_abas(monkeypatch):
     assert _run(monkeypatch, [], profile_keys=()) == frozenset()
+
+
+def test_perfil_todos_os_menus_da_secao_abre_todas_as_abas(monkeypatch):
+    # Funcao do Owner (Administradores do sistema): basta ela, sem nenhuma funcao local da entidade.
+    monkeypatch.setattr(access_filter, "_menu_section_by_key_v1", lambda *a, **k: {"administrativo": "sistema"})
+    assert _run(monkeypatch, [_profile("todos@sistema:todos", menu="todos@sistema")]) is None
+
+
+def test_perfil_todos_os_menus_de_outra_secao_nao_abre_abas(monkeypatch):
+    monkeypatch.setattr(access_filter, "_menu_section_by_key_v1", lambda *a, **k: {"administrativo": "sistema"})
+    assert _run(monkeypatch, [_profile("todos@igreja:todos", menu="todos@igreja")]) == frozenset()
+
+
+def test_perfil_todos_os_menus_inativo_ou_sem_exibir_nao_abre_abas(monkeypatch):
+    monkeypatch.setattr(access_filter, "_menu_section_by_key_v1", lambda *a, **k: {"administrativo": "sistema"})
+    for extra in ({"status": "inativo"}, {"level": "v2:editar"}):
+        assert _run(monkeypatch, [_profile("todos@sistema:todos", menu="todos@sistema", **extra)]) == frozenset()
