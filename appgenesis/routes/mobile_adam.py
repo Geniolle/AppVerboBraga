@@ -36,6 +36,7 @@ def mobile_adam_status(request: Request) -> dict[str, Any]:
         available = current["available"]
         return {
             "available": available,
+            "voice": current["voice"],
             "capabilities": [{key: item[key] for key in ("key", "label", "fields", "writes")}
                              for item in current["capabilities"]],
             "suggestions": service.suggestions(session, ctx) if available else [],

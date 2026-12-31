@@ -426,6 +426,8 @@ export const removePhoto = () => authorized<{ photo_url: string }>('/me/photo', 
 // ---------------------------------------------------------------------------
 export type AdamCapability = { key: string; label: string; fields: string[]; writes: boolean };
 export type AdamStatus = {
+  /** Opção «Permitir perguntas por voz» da entidade, no site. Um servidor antigo não a envia: conta como desligada. */
+  voice?: boolean;
   available: boolean;
   capabilities: AdamCapability[];
   /** Capacidades a oferecer ao abrir a conversa. */

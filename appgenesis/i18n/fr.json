@@ -122,7 +122,7 @@
     "search_actions": "Rechercher une action",
     "browse_actions": "Voir les actions disponibles",
     "no_actions": "Aucune action trouvée.",
-    "voice_setting": "Autoriser les questions vocales (le navigateur peut envoyer l’audio à Google, à Apple ou à un autre fournisseur)",
+    "voice_setting": "Autoriser les questions vocales (le navigateur ou le téléphone peut envoyer l’audio à Google, à Apple ou à un autre fournisseur)",
     "voice_start": "Parler",
     "voice_stop": "Arrêter l’écoute",
     "voice_listening": "À l’écoute…",
