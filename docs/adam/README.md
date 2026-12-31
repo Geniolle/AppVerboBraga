@@ -24,6 +24,7 @@ A ativação e o histórico são guardados no armazenamento por entidade existen
 - `domains/adam/catalog.py` contém o catálogo fechado, sinónimos, parâmetros e tipo de operação.
 - `context.py` resolve autenticação, entidade, módulos e autorização existente.
 - `diagnostics.py` consulta dados atuais, incluindo departamentos, cargos, funções efetivas e acessos. `record_diagnostics.py` avalia as condições de visibilidade e leitura oficiais para um registo autorizado, sem devolver seus valores.
+- `record_scope.py` explica porque uma pessoa vê todos, parte ou nenhum dos registos de um menu.
 - `names.py` reconhece os nomes na frase e `teams.py` responde sobre equipas, líderes e contagens, no alcance de quem pergunta.
 - `understanding.py` lê a frase antes de escolher a ação: conversa, recusas, dúvidas e continuação (A4), erros de escrita e duas perguntas (A5).
 - `process_guide.py` explica como usar um processo (A3), a partir da configuração da entidade.
@@ -54,6 +55,15 @@ O vocabulário de pedidos é limitado ao catálogo. Os textos estáticos da inte
 - **Prioridade.** Um pedido concreto ganha à ajuda: "Como faço para criar um departamento?" começa a criação, com confirmação.
 
 Ao retirar um vínculo, o Adam só pergunta o cargo se a pessoa tiver mais do que um nesse departamento. A confirmação mostra sempre o cargo.
+
+## Porque uma pessoa só vê parte dos registos
+
+"Por que a colaboradora 67 só consegue ver os contactos do departamento dela?" (`authorization.scope`) junta a resposta funcional e a técnica, para qualquer pessoa e menu com lista de registos.
+
+- **Administrador.** Recebe o motivo, o caminho e o nome do perfil, o valor da Condição e os passos numerados (`steps`): vínculos, função, perfil, Condição, ações e quantos registos vê. A contagem só aparece se ele próprio vir todos os registos do menu.
+- **Líder.** Só sobre pessoas dos departamentos que lidera, e só a parte funcional, sem nomes de departamentos, funções ou perfis.
+- **Fonte.** O âmbito vem de `record_scope_for_menu_v1` e a contagem de `visible_entity_records_v1`, o mesmo filtro da página. Os nomes do caminho, do perfil e da Condição são os do ecrã, nunca texto fixo.
+- **Contactos.** "Contactos" ou "contatos" é sempre esse menu numa consulta, mesmo que a entidade lhe tenha dado outro nome.
 
 ## Compreensão da pergunta (A4)
 

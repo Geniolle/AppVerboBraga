@@ -68,6 +68,8 @@
 #adam-widget .adam-evidence-lines { margin: 4px 0 0; overflow-wrap: anywhere; font-size: 12px; }
 #adam-widget .adam-evidence-lines p { margin: 2px 0; }
 #adam-widget .adam-evidence-lines strong { font-weight: 600; }
+#adam-widget .adam-steps { margin: 8px 0 0; overflow-wrap: anywhere; font-size: 12px; }
+#adam-widget .adam-steps ol { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }
 #adam-widget .adam-options, #adam-widget .adam-confirm-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 2px; }
 #adam-widget .adam-options:empty { display: none; }
 #adam-widget .adam-options button { border-radius: 999px; padding: 4px 10px; font-size: 12px; background: #f7faff; border-color: #c8d8eb; color: #174eaa; }

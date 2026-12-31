@@ -483,6 +483,44 @@ def _resolve_sidebar_menu_context(
     }
 
 
+def visible_entity_records_v1(
+    session: Session, *, entity_id: int | None, user_id: int | None, menu_key: str, setting: dict[str, Any]
+) -> tuple[list[dict[str, Any]], frozenset[str] | None]:
+    """(registos do processo que o utilizador ve na lista, departamentos da Condicao por departamento ou None)."""
+    if entity_id is None:
+        rows = []
+    elif own_records_config(setting.get("menu_config")):
+        rows = list_own_records(
+            session, entity_id=entity_id, menu_config=setting["menu_config"], viewer_user_id=user_id
+        )
+    else:
+        rows = list_process_records(session, entity_id=entity_id, menu_key=menu_key, viewer_user_id=user_id)
+    departments = None
+    # Condicao do perfil: "Registo do utilizador" mostra so os registos criados pelo proprio utilizador.
+    record_scope = record_scope_for_menu_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    if record_scope == "proprio":
+        rows = [row for row in rows if row.get("created_by_user_id") == user_id]
+    elif record_scope == DEPARTMENT_RECORD_SCOPE_V1 and menu_key != CONTACTOS_VIEW_MENU_KEY:
+        # Condicao "Registos do departamento da funcao" (Contactos ja filtra em list_contactos).
+        department_scope = load_department_record_scope_v1(
+            session, entity_id=entity_id, user_id=user_id, menu_key=menu_key, process_setting=setting
+        )
+        departments = department_scope.departments
+        rows = [row for row in rows if department_scope.allows(row.get("values"), row.get("created_by_user_id"))]
+    # Registos inativos ou de uma aba oculta nao vao para o browser.
+    hidden_tabs = hidden_tab_keys_v1(session, entity_id=entity_id, user_id=user_id, menu_key=menu_key)
+    if hidden_tabs:
+        rows = [
+            row for row in rows
+            if str(row.get("section_key") or "").strip().lower() not in hidden_tabs
+            and not (
+                HIDDEN_INACTIVE_RECORDS_KEY_V1 in hidden_tabs
+                and str(row.get("state") or "").strip().lower() == "inativo"
+            )
+        ]
+    return rows, departments
+
+
 def _resolve_actor_menu_process_maps(
     session: Session,
     actor_user_id: int | None,
@@ -575,52 +613,11 @@ def _resolve_actor_menu_process_maps(
             menu_process_quantity_values_map[menu_key] = quantity_values_by_rule
         if uses_entity_records_v1(menu_key, sidebar_item.get("menu_config")):
             # Processos partilhados por entidade (ex.: Agenda): registos na tabela process_records.
-            if selected_entity_id is None:
-                menu_history_rows = []
-            elif own_records_config(sidebar_item.get("menu_config")):
-                menu_history_rows = list_own_records(
-                    session, entity_id=selected_entity_id, menu_config=sidebar_item["menu_config"],
-                    viewer_user_id=actor_user_id,
-                )
-            else:
-                menu_history_rows = list_process_records(
-                    session, entity_id=selected_entity_id, menu_key=menu_key, viewer_user_id=actor_user_id
-                )
-            # Condicao do perfil: "Registo do utilizador" mostra so os registos criados pelo proprio utilizador.
-            record_scope = record_scope_for_menu_v1(
-                session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
+            menu_history_rows, scope_departments = visible_entity_records_v1(
+                session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key, setting=sidebar_item
             )
-            if record_scope == "proprio":
-                menu_history_rows = [
-                    row for row in menu_history_rows if row.get("created_by_user_id") == actor_user_id
-                ]
-            elif record_scope == DEPARTMENT_RECORD_SCOPE_V1 and menu_key != CONTACTOS_VIEW_MENU_KEY:
-                # Condicao "Registos do departamento da funcao" (Contactos ja filtra em list_contactos).
-                department_scope = load_department_record_scope_v1(
-                    session,
-                    entity_id=selected_entity_id,
-                    user_id=actor_user_id,
-                    menu_key=menu_key,
-                    process_setting=sidebar_item,
-                )
-                departments_by_menu[menu_key] = department_scope.departments
-                menu_history_rows = [
-                    row for row in menu_history_rows
-                    if department_scope.allows(row.get("values"), row.get("created_by_user_id"))
-                ]
-            # Registos inativos ou de uma aba oculta nao vao para o browser.
-            _hidden_tabs = hidden_tab_keys_v1(
-                session, entity_id=selected_entity_id, user_id=actor_user_id, menu_key=menu_key
-            )
-            if _hidden_tabs:
-                menu_history_rows = [
-                    row for row in menu_history_rows
-                    if str(row.get("section_key") or "").strip().lower() not in _hidden_tabs
-                    and not (
-                        HIDDEN_INACTIVE_RECORDS_KEY_V1 in _hidden_tabs
-                        and str(row.get("state") or "").strip().lower() == "inativo"
-                    )
-                ]
+            if scope_departments is not None:
+                departments_by_menu[menu_key] = scope_departments
             sort_field = str(
                 (sidebar_item.get("process_list_config") or {}).get("sort_field") or ""
             ).strip().lower()

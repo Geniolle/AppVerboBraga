@@ -249,11 +249,11 @@ def diagnose(session, ctx, key, params):
                           issues, "INCONCLUSIVO" if issues else "VALIDADO")
         return result("Funções da entidade.", [{"function": r["label"], "status": r["status"],
                       "profiles": len(r["authorization_profiles"])} for r in rows])
-    if key in {"authorization.diagnose", "authorization.list", "user.diagnose"}:
+    if key in {"authorization.diagnose", "authorization.scope", "authorization.list", "user.diagnose"}:
         # Admin: qualquer utilizador. Líder: só diagnóstico de acesso de pessoas dos seus departamentos.
         full_scope = bool(ctx.admin)
         actor_led = set() if full_scope else led_ids(session, ctx)
-        if not full_scope and (key != "authorization.diagnose" or not actor_led):
+        if not full_scope and (key not in {"authorization.diagnose", "authorization.scope"} or not actor_led):
             return result("A consulta de outros utilizadores exige o escopo administrativo completo.", state="SEM_PERMISSAO")
         row, error = _user(session, ctx, params["user"])
         if error:
@@ -290,6 +290,11 @@ def diagnose(session, ctx, key, params):
     if key == "process.guide":
         from .process_guide import guide
         return guide(session, ctx, menu)
+    if key == "authorization.scope":
+        from .record_scope import explain_scope
+        return explain_scope(session, ctx, menu, {
+            "name": f"{name} (#{entity_user})", "user_id": user, "email": email, "system_type": system_type,
+            "active": target_active, "memberships": memberships})
     if key == "authorization.diagnose":
         visible = resolve_visible_menu_keys_v1(session, user, email, ctx.entity_id) if target_active else set()
         effective = effective_functions_v1(session, functions(session, ctx), entity_id=ctx.entity_id,

@@ -14,7 +14,7 @@ Inventário funcional baseado no código da aplicação em master, commit b48866
 | Menus e sessões | menu_settings.py, services/page.py | menu.list, menu.create, session.list, menu.check_visibility, authorization.diagnose | Cria pasta configurável Owner; sem editar/eliminar menus ou sessões |
 | Processos e subprocessos | menu_settings.py, services/process_records_service.py | process.guide, process.diagnose | Passos, abas e campos que a pessoa vê, com condições; contagem de campos e condições. Sem ler registos; edição permanece na interface |
 | Campos, listas e grupos | services/process_settings/ | process.diagnose, field.diagnose, field.diagnose_record, field.create_text, list.diagnose, list.create_manual, list.add_option | Campo de texto opcional e lista manual em menus Owner; restantes tipos pela interface |
-| Condições e objetos | services/access_filter.py, services/profile.py | authorization.diagnose, menu.check_visibility, condition.create_readonly | Condição de igualdade com efeito só leitura em dois campos de texto visíveis Owner; condições de ocultação continuam manuais |
+| Condições e objetos | services/access_filter.py, services/profile.py | authorization.diagnose, authorization.scope, menu.check_visibility, condition.create_readonly | Condição de igualdade com efeito só leitura em dois campos de texto visíveis Owner; condições de ocultação continuam manuais |
 | Módulos | domains/modules/permissions.py | module.diagnose e filtro de disponibilidade | Sem configurar entitlements |
 | Configuração administrativa | admin_subprocesses/, transport_requests.py | transport.list, transport.create, transport.select e alterações administrativas registadas | Registo oficial de objetos e bloqueio de requests; sem libertação/importação/exportação de requests |
 | Mensagens da Agenda | routes/messages.py, services/whatsapp_settings.py | Nenhuma capacidade Adam | Credenciais ficam cifradas e só são geridas na interface administrativa; envio externo exige ação explícita e não é exposto ao Adam |
@@ -24,7 +24,7 @@ Inventário funcional baseado no código da aplicação em master, commit b48866
 
 ## Cobertura quantitativa
 
-O catálogo contém 50 capacidades registadas, incluindo 24 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 54 superfícies administrativas de escrita e mede a cobertura parcial de 12 (22.2%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
+O catálogo contém 51 capacidades registadas, incluindo 24 operações de escrita. O [inventário de superfícies HTTP](INVENTORY.md) documenta as 54 superfícies administrativas de escrita e mede a cobertura parcial de 12 (22.2%). Uma percentagem global de todas as funcionalidades dinâmicas não é justificável sem inventariar as configurações de cada entidade.
 
 ## Dependências
 

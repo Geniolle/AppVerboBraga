@@ -9,6 +9,7 @@ from difflib import SequenceMatcher
 import re
 
 from appgenesis.admin_subprocesses.repositories.functions_repository import active_role_values
+from appgenesis.services.contactos_view import is_contactos_view
 from . import understanding
 from .catalog import CAPABILITIES, STOP_TOKENS, VERB_FORMS, WRITE_VERBS, _canonical, normalize
 
@@ -16,8 +17,8 @@ from .catalog import CAPABILITIES, STOP_TOKENS, VERB_FORMS, WRITE_VERBS, _canoni
 FIELD_ORDER = ("department", "menu", "function", "profile", "role", "topic", "user")
 # Palavras do assunto, nunca nomes.
 GENERIC = frozenset({
-    "menu", "menus", "departamento", "departamentos", "processo", "colaborador", "colaboradores", "utilizador",
-    "utilizadores", "pessoa", "pessoas", "funcao", "funcoes", "perfil", "perfis", "cargo", "cargos", "campo", "campos",
+    "menu", "menus", "departamento", "departamentos", "processo", "colaborador", "colaboradores", "colaboradora", "colaboradoras", "utilizador",
+    "utilizadores", "utilizadora", "utilizadoras", "pessoa", "pessoas", "funcao", "funcoes", "perfil", "perfis", "cargo", "cargos", "campo", "campos",
     "registo", "registos", "para", "com", "por", "que", "nao", "quem", "como", "porque", "quando", "onde",
 })
 MAX_CHOICES = 12
@@ -33,8 +34,10 @@ _NAMED_FIELDS = frozenset({"user", "department", "menu", "function", "profile"})
 # Palavras de uma pergunta que retoma o assunto anterior, sem dizer nenhum nome novo.
 _REFERRING = _AROUND_PARTIAL | {"depois", "entao", "tambem", "ele", "ela", "eles", "elas", "isso", "isto", "lhe", "posso",
                                 "podemos", "tenho", "la", "ai", "dele", "dela", "deles", "delas"}
+# O menu dos contactos pode ter outro nome na entidade: as consultas continuam a perceber estas palavras.
+_CONTACTS_WORDS = ("contactos", "contacto", "contatos", "contato")
 MIN_TYPO_LENGTH, TYPO_RATIO = 5, 0.8
-_ID = re.compile(r"#\s*(\d+)|\b(?:id|utilizador|colaborador|pessoa)\s+(\d+)\b", re.IGNORECASE)
+_ID = re.compile(r"#\s*(\d+)|\b(?:id|utilizadora?|colaboradora?|pessoa)\s+(\d+)\b", re.IGNORECASE)
 _BARE_ID = re.compile(r"\b(\d+)\b")
 
 
@@ -95,6 +98,16 @@ def _exact(words, options, field, writes):
             if not writes:
                 return found, True
     return found, certain
+
+
+def _contacts_menu(words, options):
+    """"Os contactos" é o menu de Contactos, seja qual for o nome dele na entidade."""
+    if not any(word in _CONTACTS_WORDS for word in words):
+        return []
+    found = [(value, label) for value, label, _ in options if is_contactos_view(value)]
+    if found:
+        words[:] = ["" if word in _CONTACTS_WORDS else word for word in words]
+    return found
 
 
 def _partial(words, options, ignored):
@@ -159,6 +172,9 @@ def _resolve(session, ctx, capability, field, words, raw, *, answering=False):
             return "#" + next(group for group in match.groups() if group), None
     options = _options(session, ctx, field, capability.writes)
     matches, exact = _exact(words, options, field, capability.writes)
+    if field == "menu" and not matches and not capability.writes:
+        matches = _contacts_menu(words, options)
+        exact = bool(matches)
     found_whole = bool(matches)
     if not matches:
         spoken = {token for phrase in capability.phrases for token in normalize(phrase).split()}
