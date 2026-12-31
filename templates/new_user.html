@@ -1851,6 +1851,21 @@
                   </select>
                 </div>
               </div>
+              {% if settings_mobile_app.is_support %}
+              <h3>Avisos do suporte</h3>
+              <p class="field-hint">Quando a Genesis responde, avisa no telemóvel as funções marcadas. Quando a entidade escreve, avisa o Owner.</p>
+              <div class="field entity-calendar-toggle-field-v1">
+                <label class="profile-custom-flag-control"><input type="checkbox" name="mobile_support_notice" value="1" {% if settings_mobile_app.support_notice.enabled %}checked{% endif %}> <span>Avisar no telemóvel</span></label>
+              </div>
+              <fieldset class="field">
+                <legend>Quem recebe</legend>
+                {% for function_row in settings_mobile_app.functions %}
+                <label class="profile-custom-flag-control"><input type="checkbox" name="mobile_support_recipients" value="{{ function_row.key }}" {% if function_row.key in settings_mobile_app.support_notice.recipients %}checked{% endif %}> <span>{{ function_row.label }}</span></label>
+                {% else %}
+                <p class="empty">Sem funções definidas.</p>
+                {% endfor %}
+              </fieldset>
+              {% endif %}
               <div class="form-action-row">
                 <button type="submit" class="action-btn">Guardar</button>
                 <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>

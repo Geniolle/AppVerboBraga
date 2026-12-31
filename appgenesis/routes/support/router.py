@@ -21,6 +21,7 @@ from appgenesis.services.support_entity_links import (
     get_active_entity_link_by_id,
     record_owner_open,
 )
+from appgenesis.services.mobile_support_notice import notify_support_event_seguro
 from appgenesis.services.support_tickets import (
     add_support_message,
     create_support_ticket,
@@ -88,7 +89,7 @@ def create_support_ticket_handler(
         if not _has_support_menu(session, user["id"], entity_id):
             return _redirect(error=NO_ACCESS_ERROR)
         try:
-            create_support_ticket(
+            ticket_id = create_support_ticket(
                 session,
                 entity_id=entity_id,
                 user_id=user["id"],
@@ -103,6 +104,7 @@ def create_support_ticket_handler(
             session.rollback()
             return _redirect(error=str(error))
         session.commit()
+        notify_support_event_seguro(session, ticket_id=ticket_id, from_owner=False)
     # Nova solicitação volta para Casos.
     return _redirect(success="Solicitação enviada.")
 
@@ -141,6 +143,7 @@ def reply_support_ticket_handler(
             session.rollback()
             return _redirect(row.id, error=str(error), discussion=True)
         session.commit()
+        notify_support_event_seguro(session, ticket_id=row.id, from_owner=is_owner)
     return _redirect(ticket_id, success="Mensagem enviada.", discussion=True)
 
 

@@ -438,6 +438,8 @@ def edit_sidebar_menu_mobile_app_handler(
     mobile_shortcut: str = Form(""),
     mobile_order: str = Form(""),
     mobile_view: str = Form("lista"),
+    mobile_support_notice: str = Form(""),
+    mobile_support_recipients: list[str] = Form(default=[]),
     redirect_menu: str = Form("administrativo"),
     redirect_target: str = Form("#settings-menu-edit-card"),
     return_url: str = Form(""),
@@ -459,6 +461,8 @@ def edit_sidebar_menu_mobile_app_handler(
                 shortcut=mobile_shortcut == "1",
                 order=mobile_order,
                 view=mobile_view,
+                support_notice_enabled=mobile_support_notice == "1",
+                support_recipients=mobile_support_recipients,
             )
         else:
             ok, error_message = False, "Sem permissão para configurar o aplicativo."
