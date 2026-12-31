@@ -154,6 +154,20 @@ Cada etapa é um PR: testes, CI, merge, backup, produção e validação na enti
 
 Testes obrigatórios: dois POS a vender o último livro ao mesmo tempo, envio repetido, arredondamento de descontos, anulação depois do fecho, isolamento entre entidades e acesso sem permissão. O Adam é avaliado em cada etapa (secção 19 do `AGENTS.md`).
 
+## 6.1 App (etapa 1: API)
+
+O app usa o mesmo serviço do site, em `/api/mobile/v1/bookstore/pos/` (`appgenesis/routes/mobile_bookstore_pos.py`):
+
+| Pedido | Faz |
+|---|---|
+| `GET /estado` | O estado do ecrã, como o site |
+| `POST /venda` | Registar venda (idempotente pelo `request_id`) |
+| `POST /abrir`, `/movimento`, `/fechar` | Caixa, com as regras do site |
+
+Acesso: o mesmo do site (módulo ativo na entidade, função com o menu, ações). Sem token: 401. Sem acesso: 403 `PEDIDO_RECUSADO`. Erro de negócio: 409 `POS_RECUSADO`, com o estado atual.
+
+Os ecrãs do app vêm na etapa 2. Sem internet não se vende.
+
 ## 7. Importação da folha
 
 Separador **Importar** do Catálogo, para quem tem Criar no Catálogo e em Compras e stock. A pessoa transfere a folha em `.xlsx`, simula, lê o relatório e só depois importa. O ficheiro não fica no servidor nem entra no Git, porque tem contactos de pessoas.

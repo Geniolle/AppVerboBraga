@@ -1777,3 +1777,9 @@ Só configuração em produção, sem código nem deploy.
 - **Serviço externo:** Claude Opus 5.6 (Anthropic), com a dependência nova `anthropic`. Sem `ANTHROPIC_API_KEY` no `.env` do servidor, o botão não aparece.
 - **Sem migration.**
 - **Testes:** `tests/test_livraria_scanner_v1.py`, com o SDK verdadeiro e uma rede de mentira. Falta medir a leitura e o custo com fotografias de livros reais.
+
+## 2026-12-31 — Livraria no app, etapa 1 (API do POS e da caixa)
+
+- **Etapa:** API `/api/mobile/v1/bookstore/pos/` com o mesmo serviço, regras e acesso do site: estado, venda, abrir, movimento e fechar caixa. Spec: `docs/specs/livraria-pos-v1.md` (secção 6.1).
+- **Sem migration nem mudança de dados.** Sem ecrã no app ainda (etapa 2).
+- **Testes:** `tests/test_mobile_bookstore_pos_v1.py` (sem token e token falso). Falta o teste com acesso, venda e caixa (etapa 5).

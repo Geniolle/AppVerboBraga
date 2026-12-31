@@ -75,4 +75,9 @@ def open_menu(request: Request, session: Session, menu_key: str) -> MenuAccess |
         return refuse(request, error.detail, error.status_code)
 
 
+def access_for(session: Session, user: dict, entity_id: int, menu_key: str) -> MenuAccess:
+    """Mesmo acesso para o app: sem cookie, quem chama ja validou o token e a entidade."""
+    return _resolve_access(session, user, entity_id, menu_key)
+
+
 __all__ = ["MenuAccess", "menu_actions", "open_menu", "refuse"]
