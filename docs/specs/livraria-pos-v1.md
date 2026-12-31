@@ -168,6 +168,15 @@ Acesso: o mesmo do site (módulo ativo na entidade, função com o menu, ações
 
 Os ecrãs do app vêm na etapa 2. Sem internet não se vende.
 
+### 6.2 App (etapa 2: ecrã do ponto de venda)
+
+- Menu `livraria_pos` abre `/pos` no app (`OWN_SCREENS` em `menu.tsx`); os outros menus da Livraria continuam desativados no app.
+- Pesquisa por título, autor, editora ou código; leitura do código de barras/ISBN pela câmara (`pos.tsx`).
+- Carrinho e total em centimos (`src/pos.ts`, mesmo arredondamento do servidor). Quantidade limitada ao stock, salvo venda sem stock.
+- Pagamento com as formas do site; em dinheiro, troco só com valor entregue igual ou acima do total.
+- Sem ligação, a venda não avança; uma nova tentativa reutiliza o `request_id`, por isso não duplica a venda.
+- Recusa de negócio (409 `POS_RECUSADO`) mostra a mensagem e recarrega o estado.
+
 ## 7. Importação da folha
 
 Separador **Importar** do Catálogo, para quem tem Criar no Catálogo e em Compras e stock. A pessoa transfere a folha em `.xlsx`, simula, lê o relatório e só depois importa. O ficheiro não fica no servidor nem entra no Git, porque tem contactos de pessoas.

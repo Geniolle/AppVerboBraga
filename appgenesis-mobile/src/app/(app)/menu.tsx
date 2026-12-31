@@ -6,6 +6,9 @@ import type { Menu } from '@/api';
 import { useSession, useSignedIn } from '@/session';
 import { ErrorNote, Icon, menuPath, Placeholder, Screen, Text, usePalette } from '@/ui';
 
+// Ecrãs do app para menus de módulo (a chave interna do menu leva ao ecrã). Regras: docs/specs/livraria-pos-v1.md.
+const OWN_SCREENS: Record<string, string> = { livraria_pos: '/pos' };
+
 export default function MenuScreen() {
   const router = useRouter();
   const palette = usePalette();
@@ -42,14 +45,16 @@ export default function MenuScreen() {
             {section ? <Text accessibilityRole="header" size="small" bold tone="muted">{section}</Text> : null}
             <View>
               {items.map((menu, index) => {
-                const onSite = menu.kind === 'site';
+                // Menus de site ficam desativados, exceto os que têm ecrã próprio no app.
+                const ownScreen = OWN_SCREENS[menu.key];
+                const onSite = menu.kind === 'site' && !ownScreen;
                 return (
                   <Pressable
                     key={menu.key}
                     accessibilityRole="button"
                     accessibilityState={{ disabled: onSite }}
                     disabled={onSite}
-                    onPress={() => router.push(menuPath(menu))}
+                    onPress={() => router.push(ownScreen ?? menuPath(menu))}
                     style={({ pressed }) => [
                       styles.row,
                       index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
