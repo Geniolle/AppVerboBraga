@@ -370,6 +370,7 @@ export function Screen({
           <Text accessibilityRole="header" size={back ? 'heading' : 'screen'} bold numberOfLines={2}>{title}</Text>
           {subtitle ? <Text size="small" tone="muted" numberOfLines={1}>{subtitle}</Text> : null}
         </View>
+        {!back && signedIn ? <AdamButton /> : null}
         {!back && signedIn ? <BellButton /> : null}
         {!back && signedIn ? (
           <Pressable
@@ -502,6 +503,25 @@ export function RecordRow({ card, first, onPress, leading }: { card: CardData; f
         {card.inactive ? <Text size="small" bold tone="muted">Inativo</Text> : null}
       </View>
       <Icon name="ui-next" color={palette.muted} />
+    </Pressable>
+  );
+}
+
+// O mesmo desenho do site (static/images/adam/adam.svg).
+const ADAM_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Adam"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#f8fcff"/><stop offset="1" stop-color="#95b9de"/></linearGradient></defs><path d="M32 6v8M29 6h6" stroke="#416789" stroke-width="3" stroke-linecap="round"/><rect x="7" y="15" width="50" height="39" rx="17" fill="url(#a)" stroke="#486c92" stroke-width="2"/><rect x="13" y="22" width="38" height="25" rx="11" fill="#203f60"/><circle cx="23" cy="33" r="4" fill="#9de9ed"/><circle cx="41" cy="33" r="4" fill="#9de9ed"/><path d="M28 39q4 4 8 0" fill="none" stroke="#baf5e9" stroke-width="2" stroke-linecap="round"/><path d="M18 53v4m28-4v4" stroke="#486c92" stroke-width="4" stroke-linecap="round"/></svg>';
+
+export function AdamFace({ size }: { size: number }) {
+  return <SvgXml xml={ADAM_SVG} width={size} height={size} accessible={false} />;
+}
+
+/** Só aparece a quem o servidor diz que pode usar o Adam, com a mesma configuração do site. */
+function AdamButton() {
+  const router = useRouter();
+  const { adam } = useSession();
+  if (!adam) return null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Abrir Adam, o assistente" onPress={() => router.push('/adam')} style={styles.touch}>
+      <AdamFace size={32} />
     </Pressable>
   );
 }

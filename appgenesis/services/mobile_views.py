@@ -65,6 +65,12 @@ def _load(session: Any, actor: MobileActor, *, include_records: bool) -> dict[st
     )
 
 
+def app_record_menu_keys(session: Any, user_id: int, login_email: str, entity_id: int) -> set[str]:
+    """Menus que esta pessoa abre no app. Os outros existem para ela só no site."""
+    processes = resolve_actor_processes_v1(session, user_id, login_email, entity_id, include_records=False)
+    return {_key(setting.get("key")) for setting in _app_menu_settings(processes) if _is_record_menu(setting)}
+
+
 def list_app_menus(session: Any, actor: MobileActor) -> list[dict[str, Any]]:
     user = session.get(User, actor.user_id)
     menus: list[dict[str, Any]] = []

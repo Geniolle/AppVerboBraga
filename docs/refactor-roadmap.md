@@ -1743,3 +1743,11 @@ Só configuração em produção, sem código nem deploy.
 - **Correção no site:** uma opção de lista com mais de 30 caracteres (ex.: países) ficava cortada ao gravar Meus dados.
 - **Adam:** sem alteração (Meus dados continua manual). **Sem migration nova**; o deploy leva a `supportlinkbig01`.
 - **Validação:** testes focados no servidor, em contentor descartável, e CI. Falta o deploy e a validação em produção.
+
+## 2026-12-31 — Adam no app (0.9.0)
+
+- **Etapa:** botão do Adam no cabeçalho do app, ao lado do sino, e ecrã de conversa. Usa o motor, as permissões, as confirmações e o histórico do site. Spec: `docs/specs/adam-app-v1.md`.
+- **Fonte única:** rótulos, listas e formulários do Adam saíram de `static/js/adam/adam.js` para `forms.py` e `presentation.py`. `/api/adam/form` substitui `/departments`, `/roles` e `/collaborators`.
+- **Ativação:** a mesma do site (Administrativo > Adam e perfil com Menu de origem Adam). Sem interruptor à parte.
+- **Sem migration nem mudança de dados.**
+- **Testes:** `tests/adam/test_forms_v1.py`, `tests/test_mobile_adam_v1.py`, `tests/adam/test_widget_browser.py` e `npm run check`. Falta o deploy, o APK e a validação num telemóvel.

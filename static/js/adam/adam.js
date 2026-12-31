@@ -158,6 +158,24 @@
     }
   }
 
+  // Rótulos e listas vêm do servidor, os mesmos do app.
+  async function loadFields(capability, fields, department = "") {
+    return (await api("form?" + new URLSearchParams({capability, fields: fields.join(","), department}))).fields;
+  }
+
+  function fillOptions(select, definition, query = "") {
+    const wanted = foldText(query);
+    const choice = (value, text) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = text;
+      return option;
+    };
+    select.replaceChildren(choice("", definition.prompt), ...definition.options
+      .filter(item => !wanted || foldText(item.label).includes(wanted))
+      .map(item => choice(item.value, item.label)));
+  }
+
   // only: campos que ainda faltam, quando o Adam já percebeu os restantes na frase.
   async function selectCapability(cap, turn = null, only = null) {
     const fields = only || cap.fields;
@@ -168,27 +186,12 @@
       activeFields.remove();
       activeFields = null;
     }
-    let collaborators = [];
-    let departmentOptions = [];
-    let roleOptions = [];
-    const roleList = fields.includes("role") && (cap.key === "user.assign_department" || cap.key === "user.remove_department");
-    const membersByDepartment = cap.key === "user.remove_department" && fields.includes("user") && fields.includes("department");
-    if (fields.includes("user") || fields.includes("department") || roleList) {
+    let definitions = [];
+    if (fields.length) {
       loadingCapability = true;
-      try {
-        if (fields.includes("user") && !membersByDepartment) collaborators = (await api("collaborators" + (cap.key === "authorization.diagnose" ? "?scope=diagnostico" : ""))).collaborators || [];
-        if (fields.includes("department")) {
-          const withInactive = ["department.set_status", "department.update_description", "department.memberships", "user.remove_department"].includes(cap.key);
-          const query = cap.key === "department.delete" ? "?only_inactive=1" : (withInactive ? "?include_inactive=1" : "");
-          departmentOptions = (await api("departments" + query)).departments || [];
-        }
-        if (roleList) roleOptions = (await api("roles")).roles || [];
-      } catch (error) {
-        add(error.message || "Não foi possível carregar as listas.", "error");
-        loadingCapability = false;
-        return;
-      }
-      loadingCapability = false;
+      try { definitions = await loadFields(cap.key, fields); }
+      catch (error) { add(error.message || "Não foi possível carregar as listas.", "error"); return; }
+      finally { loadingCapability = false; }
     }
     picker.open = false;
     activeCapability = cap.key;
@@ -196,60 +199,37 @@
     activeFields.className = "adam-fields";
     activeUserTurn = turn ? null : add(cap.label, "user");
     message.value = cap.label;
-    for (const field of fields) {
+    for (const definition of definitions) {
       const label = document.createElement("label");
-      label.textContent = {name:"Nome", department:"Departamento", email:"Email", phone:"Telefone", role:"Cargo", function:"Função", field:"Campo", record:"ID do registo", module:"Módulo", value:"Opção", description:"Descrição", status:"Estado", request:"Request", list:"Lista", trigger:"Campo acionador", tab:"Cabeçalho", topic:"Assunto", profile:"Perfil de autorização",
-        user:"Colaborador", menu:"Menu"}[field] || field;
-      const statusList = field === "status" && cap.key === "department.set_status";
-      const isList = field === "user" || field === "department" || statusList || (field === "role" && roleList);
-      const input = isList ? document.createElement("select") : document.createElement("input");
-      input.name = field;
+      label.textContent = definition.label;
+      const isList = definition.type === "list";
+      const input = document.createElement(isList ? "select" : "input");
+      input.name = definition.name;
       if (isList) {
-        const items = field === "user"
-          ? collaborators.map(item => ({value: "#" + item.id, label: item.label}))
-          : field === "role"
-            ? roleOptions.map(item => ({value: item.label, label: item.label}))
-            : statusList
-              ? [{value: "Ativo", label: "Ativo"}, {value: "Inativo", label: "Inativo"}]
-              : departmentOptions.map(item => ({value: item.label, label: item.label}));
-        const emptyText = field === "user"
-          ? (collaborators.length ? "Escolha um colaborador" : "Nenhum colaborador disponível")
-          : field === "role"
-            ? (roleOptions.length ? "Escolha um cargo" : "Nenhum cargo disponível")
-            : statusList
-              ? "Escolha ativo ou inativo"
-              : (departmentOptions.length ? "Escolha um departamento" : "Nenhum departamento disponível");
-        const fillOptions = (query = "") => {
-          const wanted = foldText(query);
-          const placeholder = document.createElement("option");
-          placeholder.value = "";
-          placeholder.textContent = emptyText;
-          const matches = items.filter(item => !wanted || foldText(item.label).includes(wanted));
-          input.replaceChildren(placeholder, ...matches.map(item => {
-            const option = document.createElement("option");
-            option.value = item.value;
-            option.textContent = item.label;
-            return option;
-          }));
-        };
-        fillOptions();
-        if (items.length > 8) {
+        fillOptions(input, definition);
+        if (definition.options.length > 8) {
           const search = document.createElement("input");
           search.type = "search";
           search.placeholder = "Pesquisar";
-          search.setAttribute("aria-label", "Pesquisar " + label.firstChild.textContent);
-          search.addEventListener("input", () => fillOptions(search.value));
+          search.setAttribute("aria-label", "Pesquisar " + definition.label);
+          search.addEventListener("input", () => fillOptions(input, definition, search.value));
           label.append(search);
         }
-      } else input.maxLength = 300;
+      } else input.maxLength = definition.max_length;
       input.required = true;
-      if (field === "menu") input.value = new URLSearchParams(location.search).get("menu") || "";
+      if (definition.name === "menu") input.value = new URLSearchParams(location.search).get("menu") || "";
       label.append(input);
       activeFields.append(label);
     }
-    if (membersByDepartment) {
+    if (definitions.some(item => item.refresh)) {
       const userSelect = activeFields.querySelector('select[name="user"]');
-      let departmentSelect = activeFields.querySelector('select[name="department"]');
+      const departmentSelect = activeFields.querySelector('select[name="department"]');
+      const fillMembers = async department => {
+        const [people] = await loadFields(cap.key, ["user"], department);
+        fillOptions(userSelect, people);
+      };
+      const refresh = department => fillMembers(department)
+        .catch(error => add(error.message || "Não foi possível carregar os colaboradores.", "error"));
       const fromConversation = conversationDepartment && [...departmentSelect.options].some(option => option.value === conversationDepartment);
       if (fromConversation) {
         // Departamento vindo da conversa: fixo, não editável; o valor segue no envio.
@@ -266,26 +246,13 @@
         hidden.value = conversationDepartment;
         fixed.append(shown, hidden);
         label.replaceWith(fixed);
-        departmentSelect = { value: conversationDepartment, addEventListener() {} };
+        refresh(conversationDepartment);
+      } else {
+        departmentSelect.addEventListener("change", () => {
+          if (departmentSelect.value) refresh(departmentSelect.value);
+          else fillOptions(userSelect, definitions.find(item => item.name === "user"));
+        });
       }
-      const fillMembers = async () => {
-        userSelect.replaceChildren();
-        const placeholder = document.createElement("option");
-        placeholder.value = "";
-        placeholder.textContent = departmentSelect.value ? "Escolha um colaborador" : "Escolha primeiro um departamento";
-        userSelect.append(placeholder);
-        if (!departmentSelect.value) return;
-        const members = (await api("collaborators?department=" + encodeURIComponent(departmentSelect.value))).collaborators || [];
-        for (const item of members) {
-          const option = document.createElement("option");
-          option.value = "#" + item.id;
-          option.textContent = item.label;
-          userSelect.append(option);
-        }
-        if (!members.length) placeholder.textContent = "Nenhum colaborador com vínculo neste departamento";
-      };
-      departmentSelect.addEventListener("change", () => fillMembers().catch(error => add(error.message || "Não foi possível carregar os colaboradores.", "error")));
-      fillMembers();
     }
     const first = activeFields.querySelector("input[name], select[name]");
     if (first) {
@@ -301,27 +268,16 @@
     if (contextRow) conversationDepartment = contextRow.department;
     const turn = add(response.message, response.state === "VALIDADO" || response.state === "CONCLUIDO" ? "success" : "answer");
     // Na confirmação o resumo já está no cartão de campos: não repetir.
-    if (response.evidence && response.evidence.length && response.state !== "AGUARDANDO_CONFIRMACAO") {
+    if (response.lines && response.lines.length && response.state !== "AGUARDANDO_CONFIRMACAO") {
       const container = document.createElement("div");
       container.className = "adam-evidence-lines";
-      const names = {name:"Nome", department:"Departamento", role:"Cargo", function:"Função",
-        status:"Estado", user:"Utilizador", active:"Ativo", memberships:"Vínculos", effective_functions:"Funções efetivas",
-        menu:"Menu", visible:"Visível", actions:"Ações", hidden_tabs:"Abas ocultas", profile:"Perfil",
-        origin:"Origem", profiles:"Perfis", member:"Pessoa", people:"Pessoas", leaders:"Líderes",
-        authorization_profiles:"Perfis de autorização", configured_fields:"Campos configurados", conditions:"Condições",
-        field:"Campo", configured_visible:"Visibilidade", tab_hidden:"Aba oculta", manual_users:"Utilizadores manuais",
-        tab:"Aba", tabs:"Abas", required:"Obrigatórios", optional:"Opcionais", repeated:"Pode repetir", automatic:"Automáticos",
-        view_only:"Só leitura", change:"Alterar", remove:"Eliminar"};
-      const present = value => Array.isArray(value) ? value.map(present).join(" · ") || "—" :
-        typeof value === "boolean" ? (value ? "Sim" : "Não") : value && typeof value === "object" ?
-        Object.entries(value).map(([k,v]) => (names[k] || k) + ": " + present(v)).join(" · ") : String(value ?? "—");
-      for (const evidence of response.evidence) {
+      for (const line of response.lines) {
         const row = document.createElement("p");
-        Object.entries(evidence).forEach(([k,v], index) => {
+        line.forEach((item, index) => {
           if (index) row.append(" · ");
           const label = document.createElement("strong");
-          label.textContent = (names[k] || k) + ": ";
-          row.append(label, present(v));
+          label.textContent = item.label + ": ";
+          row.append(label, item.value);
         });
         container.append(row);
       }
