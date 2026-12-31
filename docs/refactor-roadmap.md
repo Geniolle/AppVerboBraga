@@ -1783,3 +1783,10 @@ Só configuração em produção, sem código nem deploy.
 - **Etapa:** API `/api/mobile/v1/bookstore/pos/` com o mesmo serviço, regras e acesso do site: estado, venda, abrir, movimento e fechar caixa. Spec: `docs/specs/livraria-pos-v1.md` (secção 6.1).
 - **Sem migration nem mudança de dados.** Sem ecrã no app ainda (etapa 2).
 - **Testes:** `tests/test_mobile_bookstore_pos_v1.py` (sem token e token falso). Falta o teste com acesso, venda e caixa (etapa 5).
+
+## 2026-12-31 — Livraria no app, etapa 2 (ecrã do ponto de venda)
+
+- Âmbito: `appgenesis-mobile/src/app/(app)/pos.tsx`, `src/pos.ts`, `src/api.ts` (tipos e chamadas do POS), `src/ui.tsx` (`Button` com `disabled`), `src/app/(app)/menu.tsx` (menu `livraria_pos` abre `/pos`). Sem migration nem alteração ao servidor.
+- Testes: `tests/pos.test.mjs` (8 testes: desconto, total, stock, código, pesquisa, troco, código da tentativa); `npm run check` verde.
+- Validação: pendente de CI da PR e de teste no telemóvel com a entidade 1001 (Livraria ativa).
+- Riscos: venda sem ligação fica bloqueada; a tentativa reutiliza o `request_id` após falha de ligação.
