@@ -17,6 +17,7 @@ from appgenesis.services.access_filter import (
 )
 from appgenesis.services.mobile_sessions import MobileActor
 from appgenesis.services.mobile_settings import MAX_SHORTCUTS, is_site_only_menu_v1, mobile_options_v1
+from appgenesis.services.nome_ordem import chave_ordem_nome_v1
 from appgenesis.services.page import resolve_actor_processes_v1
 from appgenesis.services.profile import (
     filter_process_fields_by_hidden_targets,
@@ -55,8 +56,8 @@ def _app_menu_settings(processes: dict[str, Any]) -> list[dict[str, Any]]:
         and not is_site_only_menu_v1(setting.get("key"))
         and mobile_options_v1(setting.get("menu_config"))["enabled"]
     ]
-    # sorted e estavel: com a mesma ordem fica a do menu lateral do site.
-    return sorted(rows, key=lambda setting: mobile_options_v1(setting.get("menu_config"))["order"])
+    # Ordem A a Z do nome, como no site (ordenar_menus_az_v1). A ordem manual do app deixou de valer.
+    return sorted(rows, key=lambda setting: (chave_ordem_nome_v1(setting.get("label")), _key(setting.get("key"))))
 
 
 def _load(session: Any, actor: MobileActor, *, include_records: bool) -> dict[str, Any]:

@@ -874,3 +874,19 @@ def test_minhas_escalas_so_se_responde(client, factory, monkeypatch):
     ):
         assert call(path, **body).status_code == status, (path, body)
     assert answer not in _values(factory, ids[1])
+
+
+def test_app_ordena_os_menus_az_e_ignora_a_ordem_manual_do_app():
+    from appgenesis.services.mobile_views import _app_menu_settings
+
+    def menu(key, label, order):
+        return {"key": key, "label": label, "menu_config": {"mobile_app": {"enabled": True, "order": order}}}
+
+    processes = {
+        "visible_sidebar_menu_keys": ["agenda", "ausencias", "contatos", "home"],
+        "menu_context": {"sidebar_menu_settings": [
+            menu("home", "Home", 1), menu("contatos", "contatos", 2),
+            menu("agenda", "Agenda", 9), menu("ausencias", "Ausências", 3),
+        ]},
+    }
+    assert [row["key"] for row in _app_menu_settings(processes)] == ["agenda", "ausencias", "contatos", "home"]
