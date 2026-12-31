@@ -77,9 +77,10 @@ if len(REGISTRY) != len(CAPABILITIES):
 
 
 def normalize(value: str) -> str:
+    # "Cf" são caracteres invisíveis (hífen oculto, espaço de largura zero) colados com o texto.
     return " ".join(re.sub(r"[^\w@.]+", " ", "".join(
         char for char in unicodedata.normalize("NFKD", value.casefold())
-        if not unicodedata.combining(char)
+        if not unicodedata.combining(char) and unicodedata.category(char) != "Cf"
     )).split())
 
 

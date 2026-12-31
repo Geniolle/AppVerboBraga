@@ -199,3 +199,14 @@ def test_access_to_a_menu_is_not_a_question_about_its_records():
         assert interpret(message)[0].key == "authorization.diagnose", message
     assert interpret("A Ana não vê mais a Agenda")[0] is None
     assert interpret("Quantos colaboradores tem o Louvor?")[0].key == "collaborator.count"
+
+
+@pytest.mark.parametrize("invisible", ["\u00ad", "\u200b", "\u200d", "\ufeff"])
+def test_an_invisible_character_in_the_stored_name_is_ignored(setup, monkeypatch, invisible):
+    people = [(2, f"Patrí{invisible}cia Lopes", "ativo"), (3, "Patrícia Fenner", "ativo"), (4, "Daniela Lopes", "ativo")]
+    monkeypatch.setattr(diagnostics, "collaborators", lambda *a: people)
+    ctx = setup.church.person(10, 1, admin=True)
+    message = "Qual o motivo da colaboradora Patrícia Lopes não ter acesso a mais de 23 colaboradores?"
+    key, params, response, _ = service._understand(setup.church.db, ctx, message, {}, None)
+    assert response is None and key == "authorization.scope"
+    assert params == {"user": "#2", "menu": "membresia"}
