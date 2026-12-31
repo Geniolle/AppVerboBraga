@@ -151,6 +151,22 @@ def test_o_cargo_vem_da_funcao_e_nao_do_codigo(db):
     assert _scope(session, LIDER) == ""
 
 
+def test_funcao_so_com_cargo_vale_nos_departamentos_da_pessoa(db):
+    session, state = db
+    state["functions"] = [_function("lideres", "perfil_dep", None, CARGO_LIDER)]
+    assert _scope(session, LIDER) == "departamento"
+    assert _visible(session, LIDER) == ["Crianças"]
+    assert _visible(session, OUTRO_LIDER) == ["Louvor"]
+
+
+def test_funcao_so_com_cargo_em_contactos_de_colaboradores(db):
+    session, state = db
+    state["functions"] = [_function("colaboradores", "perfil_dep", None, CARGO_COLABORADOR)]
+    assert _visible(session, COLABORADOR) == ["Crianças"]
+    assert sorted(_visible(session, LIDER)) == ["Louvor"]
+    assert _visible(session, OUTRO_LIDER) == []
+
+
 def test_funcao_sem_departamento_e_cargo_nao_abre_registos(db):
     session, state = db
     state["functions"] = [_function("manual", "perfil_dep", None, None, user_ids=[COLABORADOR])]

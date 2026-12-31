@@ -5,12 +5,13 @@ Serve para dar acesso a um processo só a quem tem um cargo num departamento (ex
 ## Configurar
 
 1. **Perfil** do processo: ações (Exibir, Criar, Editar, Eliminar) e Condição **Registos do departamento da função**.
-2. **Função** com esse perfil, com **Departamento** (um ou todos) e **Cargo**. Quem tiver esse vínculo ativo recebe a função sozinho.
+2. **Função** com esse perfil e **Cargo**. Com **Departamento** (um ou todos), vale só nesses departamentos. Sem Departamento, vale em todos os departamentos onde a pessoa tem esse cargo. Quem tiver o vínculo ativo recebe a função sozinho.
 3. Quem não deve entrar não recebe nenhum perfil desse processo. Se só não deve ver uma aba, usa-se **Ocultar** no perfil dele.
 
 ## Regras
 
-- Os departamentos do utilizador são os vínculos ativos que cumprem o Departamento e o Cargo da função que dá o perfil. Função sem Departamento e Cargo não abre nenhum registo com esta Condição.
+- Os departamentos do utilizador são os vínculos ativos que cumprem o Cargo da função que dá o perfil e, se a função tiver Departamento, esse Departamento. Ex.: função "Contacto (Colaborador)" só com Cargo Colaborador: quem é Colaborador no Infantil vê só os contactos do Infantil.
+- Função sem Cargo não abre nenhum registo com esta Condição.
 - O departamento do registo sai dos campos de lista cuja fonte são os departamentos. Processo sem esse campo, ou registo sem departamento: não aparece.
 - Registo com vários departamentos: só o vê quem tem a função em todos.
 - O formulário só oferece os departamentos permitidos. O servidor recusa criar, alterar, inativar ou eliminar fora deles, e recusa passar um registo para outro departamento.
