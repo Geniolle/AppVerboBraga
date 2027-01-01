@@ -124,3 +124,34 @@ test('Início: um servidor sem campanhas não parte o ecrã, e as vistas ficam p
   assert.deepEqual(await vault.readSeenCampaigns('1_1'), [3, 4]);
   assert.deepEqual(await vault.readSeenCampaigns('1_2'), []);
 });
+
+test('scanner: envia a capa e, se houver, a contracapa, com a sessão', async () => {
+  await enter();
+  const normal = globalThis.fetch;
+  const sent = [];
+  let heavy = false;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith('file:')) return { blob: async () => new Blob([heavy ? new Uint8Array(3 * 1024 * 1024) : String(url)]) };
+    sent.push({ url: String(url), init });
+    return { ok: true, status: 200, json: async () => ({ existing: '12, Livro' }) };
+  };
+  try {
+    assert.deepEqual(await api.scanBook('file:///capa.jpg', ''), { existing: '12, Livro' });
+    await api.scanBook('file:///capa.jpg', 'file:///contracapa.jpg');
+    heavy = true;
+    await assert.rejects(api.scanBook('file:///capa.jpg', 'file:///contracapa.jpg'), /grandes demais/);
+  } finally {
+    globalThis.fetch = normal;
+  }
+  assert.deepEqual(sent.map(({ init }) => [...init.body.keys()]), [['capa'], ['capa', 'contracapa']]);
+  assert.match(sent[0].url, /\/bookstore\/catalogo\/scanner$/);
+  assert.match(sent[0].init.headers.Authorization, /^Bearer /);
+  assert.equal(sent[0].init.headers['Content-Type'], undefined);
+});
+
+test('scanner: uma gravação sem resposta avisa antes de repetir', async () => {
+  await enter();
+  server.lost = true;
+  await assert.rejects(api.saveScannedBook({ title: 'A Fé', price: '10' }), /Antes de repetir/);
+  assert.equal(server.writes.length, 1);
+});

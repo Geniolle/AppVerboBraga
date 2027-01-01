@@ -163,9 +163,9 @@ const TIMEOUT_MS = 20_000;
 // ---------------------------------------------------------------------------
 // Pedidos
 // ---------------------------------------------------------------------------
-async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send<T>(path: string, init: RequestInit = {}, timeout = TIMEOUT_MS): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeout);
   let response: Response;
   let body: unknown;
   try {
@@ -242,12 +242,12 @@ function renewOnce(refreshToken: string): Promise<Session> {
   return refreshing;
 }
 
-async function authorized<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function authorized<T>(path: string, init: RequestInit = {}, timeout = TIMEOUT_MS): Promise<T> {
   let current = refreshing ? await refreshing : session;
   if (!current) throw new ApiError(SESSION_ENDED, 'Entre novamente.');
   if (current.expiresAt - Date.now() < 30_000) current = await renewOnce(current.refresh);
   const call = (access: string) =>
-    send<T>(path, { ...init, headers: { Authorization: `Bearer ${access}` } });
+    send<T>(path, { ...init, headers: { Authorization: `Bearer ${access}` } }, timeout);
   try {
     return await call(current.access);
   } catch (error) {
@@ -504,8 +504,43 @@ export type CatalogBook = {
   availability_label: string; author: string; publisher: string; category: string; cover: string; codes: string[];
 };
 
-export const getCatalog = () =>
-  authorized<{ books: CatalogBook[] }>('/bookstore/catalogo').then((data) => data.books);
+/** scanner: só para quem pode criar livros, com o serviço de leitura ligado. */
+export type Catalog = { books: CatalogBook[]; scanner?: { categories: { id: number; name: string }[] } | null };
+export type ReadName = { name: string; similar: string };
+export type ScannedBook = {
+  existing: ''; same_title: string; title: string; isbn: string; barcode: string; author: ReadName; publisher: ReadName;
+  cover: string; notes: string[];
+};
+export type NewBook = {
+  title: string; author: string; publisher: string; category: number | null; isbn: string; barcode: string; price: string;
+  cover: string;
+};
+
+export const getCatalog = () => authorized<Catalog>('/bookstore/catalogo');
+
+// O servidor espera até 50 segundos pela leitura; o resto é para enviar as fotografias.
+const SCAN_TIMEOUT_MS = 90_000;
+// O servidor recusa pedidos acima de 6 MB, sem dizer porquê.
+const MAX_SCAN_BYTES = 5.5 * 1024 * 1024;
+
+/** Lê as fotografias. Não grava nada: repetir é seguro. */
+export async function scanBook(front: string, back: string) {
+  const form = new FormData();
+  let total = 0;
+  for (const [name, uri] of [['capa', front], ['contracapa', back]] as const) {
+    if (!uri) continue;
+    const photo = await fetch(uri).then((response) => response.blob());
+    total += photo.size;
+    form.append(name, photo, `${name}.jpg`);
+  }
+  if (total > MAX_SCAN_BYTES) {
+    throw new ApiError('FOTOS_GRANDES', 'As fotografias são grandes demais. Tire outras, um pouco mais longe do livro.');
+  }
+  return authorized<ScannedBook | { existing: string }>(
+    '/bookstore/catalogo/scanner', { method: 'POST', body: form }, SCAN_TIMEOUT_MS);
+}
+
+export const saveScannedBook = (book: NewBook) => write('/bookstore/catalogo/livros', book);
 
 export type CashMovement = { kind: string; amount: number; notes: string; at: string; by: string };
 export type CashState = {

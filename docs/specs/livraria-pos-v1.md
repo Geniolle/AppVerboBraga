@@ -177,7 +177,7 @@ Os ecrãs do app vêm na etapa 2. Sem internet não se vende.
 - Sem ligação, a venda não avança; uma nova tentativa reutiliza o `request_id`, por isso não duplica a venda.
 - Recusa de negócio (409 `POS_RECUSADO`) mostra a mensagem e recarrega o estado.
 
-### 6.3 App (etapa 4: catálogo, só leitura)
+### 6.3 App (etapa 4: consulta do catálogo)
 
 - Menu `livraria_catalogo` abre `/catalogo` no app (`OWN_SCREENS` em `menu.tsx`). Só com a ação Exibir do menu no site.
 - API `GET /api/mobile/v1/bookstore/catalogo` (`appgenesis/routes/mobile_bookstore_catalog.py`): livros ativos, com autor, editora, categoria, preço, stock, disponibilidade e códigos. Sem token responde 401.
@@ -190,6 +190,16 @@ Os ecrãs do app vêm na etapa 2. Sem internet não se vende.
 - Menu `livraria_caixa` abre `/caixa` no app (`OWN_SCREENS` em `menu.tsx`). Ver a caixa pede só o menu; abrir, movimentar e fechar pedem a ação Criar, como no POS.
 - API `/api/mobile/v1/bookstore/caixa` (`appgenesis/routes/mobile_bookstore_caixa.py`): estado, `abrir`, `movimento` (reforço ou retirada, com motivo) e `fechar` (contagem por nota e moeda, entrega à Tesouraria, nota obrigatória com diferença). Mesmas contas do servidor (`cash_service`).
 - Sem ligação, não se mexe na caixa. Caixa de outro dia: fecha-se antes de vender.
+
+### 6.5 App (Scanner de livros)
+
+- No Catálogo do app, **Scanner de livros** abre `/scanner`. Só aparece a quem tem Criar no menu e com `ANTHROPIC_API_KEY` no servidor: `GET /bookstore/catalogo` devolve `scanner` com as categorias ativas, ou `null`.
+- A câmara abre no próprio app: fotografia da capa e depois da contracapa (ou **Ler só com a capa**). A leitura é a mesma do site.
+- `POST /bookstore/catalogo/scanner` (`capa`, `contracapa`) devolve os valores lidos, as notas e a capa recortada, e não grava. Livro com o mesmo código: diz qual é e volta à câmara. Falha: 422 `LEITURA_RECUSADA`.
+- A pessoa confirma e escreve o preço. `POST /bookstore/catalogo/livros` grava pelo mesmo caminho do formulário do site. Recusa: 409 `LIVRO_RECUSADO` e o que foi escrito fica no ecrã.
+- Autor e editora vão pelo nome: um nome que já existe usa esse registo; outro é criado com o livro. Com um nome parecido, o app oferece o que já existe.
+- O stock mínimo fica a zero. Altera-se no site, tal como qualquer livro já guardado.
+- O Check-in lê só o QR do ponto de venda: não lê livros.
 
 ## 7. Importação da folha
 

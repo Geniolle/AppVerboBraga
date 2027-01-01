@@ -34,7 +34,8 @@ O ficheiro `genesis-teste-apk` fica 14 dias na página da execução, em **Actio
 - **Menus e campos vêm do servidor.** Não criar um ecrã por menu.
 - **Formulários:** campos, opções e obrigatórios vêm do servidor (`src/RecordForm.tsx`). Não repetir regras no app.
 - **O que o app não sabe desenhar** (`kind: "site"`, `supported: false`) mostra o nome e indica o site.
-- **Câmara:** só no check-in da livraria (`src/app/(app)/checkin.tsx`), para ler o QR. Não tira nem guarda imagens.
+- **Câmara:** lê códigos no check-in, no ponto de venda e no catálogo. Só o Scanner de livros (`src/app/(app)/scanner.tsx`) tira
+  fotografias, quando a pessoa carrega no botão.
 - **Campanhas da livraria:** aviso ao abrir o Início, uma vez por campanha, pessoa e telemóvel (`src/Campaigns.tsx`). Não são
   notificações: com o app fechado, nada aparece.
 - **Endereços nos registos:** só se abrem `http(s)`, telefone e email (`linkFor`).
