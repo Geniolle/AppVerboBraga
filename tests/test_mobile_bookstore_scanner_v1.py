@@ -70,7 +70,7 @@ def test_ler_confirmar_e_guardar(enter, factory, reader):  # noqa: F811
     category, = _add(factory, BookstoreList(entity_id=IGREJA, kind="category", name="Estudo", is_active=True))
     app = enter(ADMIN)
     start = app.get(API, headers=HEAD).json()
-    assert start == {"books": [], "scanner": {"categories": [{"id": category, "name": "Estudo"}]}}
+    assert start == {"books": [], "scanner": {"categories": [{"id": category, "name": "Estudo"}], "suppliers": []}}
 
     answer = _scan(app)
     assert answer.status_code == 200 and answer.headers["cache-control"] == "no-store"

@@ -12,8 +12,8 @@ from appgenesis.routes.bookstore import book_search
 from test_livraria_base_v1 import client, factory  # noqa: F401,F811 - client e factory sao fixtures
 
 API = "/api/mobile/v1/bookstore/catalogo"
-ISBN = "9788501234567"
-OTHER = "9788599999995"
+ISBN = "9780306406157"
+OTHER = "9783161484100"
 
 
 def _found(title, isbns):
@@ -32,7 +32,7 @@ def test_sem_sessao_a_busca_e_a_capa_nao_respondem(client, factory, monkeypatch,
 
 def test_o_livro_com_o_mesmo_isbn_vai_primeiro():
     results = [_found("Outro", [OTHER]), _found("Este", [ISBN]), _found("Sem ISBN", [])]
-    ordered = mobile_bookstore_catalog.order_by_isbn(results, "978-85-01-23456-7")
+    ordered = mobile_bookstore_catalog.order_by_isbn(results, "978-0-306-40615-7")
     assert [item.title for item in ordered] == ["Este", "Outro", "Sem ISBN"]
 
 
