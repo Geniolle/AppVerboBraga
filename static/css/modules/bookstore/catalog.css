@@ -400,3 +400,6 @@
   border-color: #f59e0b;
   background-color: #fffbeb;
 }
+
+/* ISBN e codigo de barras depois do primeiro movimento. */
+.bookstore-form-grid input[readonly] { background: #f1f5f9; cursor: not-allowed; }

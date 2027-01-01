@@ -16,11 +16,12 @@
 {# ################################################################################### #}
 {# (1) FORMULARIO #}
 {# ################################################################################### #}
-{% macro field(name, label, values, id, required=false, maxlength=0, inputmode="") %}
+{% macro field(name, label, values, id, required=false, maxlength=0, inputmode="", locked=false) %}
   <div class="field admin-subprocess-field-v1 bookstore-field-{{ name|replace('_', '-') }}">
     <label for="{{ id }}-{{ name }}">{{ label }}{% if required %} *{% endif %}</label>
     <input id="{{ id }}-{{ name }}" name="{{ name }}" type="text" value="{{ values.get(name, '') }}" autocomplete="off"
-      {% if required %}required{% endif %}{% if maxlength %} maxlength="{{ maxlength }}"{% endif %}{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}>
+      {% if required %}required{% endif %}{% if maxlength %} maxlength="{{ maxlength }}"{% endif %}{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if locked %} readonly aria-describedby="{{ id }}-{{ name }}-nota"{% endif %}>
+    {% if locked %}<p class="bookstore-hint" id="{{ id }}-{{ name }}-nota">Não muda: já há movimentos.</p>{% endif %}
   </div>
 {% endmacro %}
 
@@ -79,8 +80,8 @@
           {% endif %}
         </div>
         {% endif %}
-        {{ field("isbn", "ISBN", values, id, false, 20) }}
-        {{ field("codigo_barras", "Código de barras", values, id, false, 64) }}
+        {{ field("isbn", "ISBN", values, id, false, 20, locked=key is not none and "isbn" in locked_fields) }}
+        {{ field("codigo_barras", "Código de barras", values, id, false, 64, locked=key is not none and "codigo_barras" in locked_fields) }}
         {{ field("preco", "Preço (€)", values, id, true, 12, "decimal") }}
         {{ field("stock_minimo", "Stock mínimo", values, id, false, 6, "numeric") }}
         <div class="field admin-subprocess-field-v1 bookstore-field-capa" data-cover-field>
