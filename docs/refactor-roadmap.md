@@ -1845,3 +1845,13 @@ Só configuração em produção, sem código nem deploy.
 - Migration `livraria10` (revê `cantina01`): coluna `bookstore_settings.receipt_printing`, falsa. Não altera dados.
 - Testes: `tests/test_livraria_comprovativo_email_v1.py`; 31 verificações em Chrome headless com um servidor de email de teste (envio sozinho, falha, teclado no ecrã, 390 a 1366 px).
 - Riscos: a entrega depende do servidor de email configurado (`SMTP_*`). A Cantina continua a imprimir pelo browser.
+
+## Cantina: combos, grupos, produto final e código de barras (2027-01-01)
+
+- PR [#1284](https://github.com/Geniolle/AppVerboBraga/pull/1284), em produção (`13f6529d`).
+- Ponto de venda: botão e cor próprios para os combos; os artigos do mesmo grupo ficam num só cartão; a matéria-prima não aparece nem se vende avulsa.
+- Catálogo: lista Grupos, campos Grupo e Produto final, código de barras obrigatório nos artigos e bloqueado depois do primeiro movimento.
+- Migration `cantina02` (revê `livraria10`): `canteen_products.is_final` e `group_id`, tipo de lista `group` e regra do código obrigatório. Não altera dados.
+- Dados em produção (entidade Nº 1000), com backup antes (`appgenesis-prod-pre-cantina-grupos-20270101-120714.sql.gz`): 6 grupos criados, artigos em grupo 0 → 17, matéria-prima 0 → 2 (nº 49 e 50). Artigos e combos 54, movimentos 67 e unidades 2336 iguais, sem diferenças de stock.
+- Testes: suíte com 2944 passed, 15 skipped, 2 xfailed; CI `test` e `browser` verdes. Validado no browser em produção, sem gravar: 40 cartões, 6 grupos, 5 combos.
+- Riscos: vender e fechar a caixa ainda não foram testados em produção.
