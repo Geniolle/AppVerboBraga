@@ -7,6 +7,7 @@ O stock e o custo medio nunca se gravam aqui; so mudam com um movimento de stock
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session
 from appgenesis.models import CanteenList, CanteenPackItem, CanteenProduct
 from appgenesis.models.canteen import LIST_KINDS
 from appgenesis.modules.bookstore.catalog import (
-    CatalogError, clean_text, delete_inactive, lock_entity, parse_price, sort_key,
+    CatalogError, clean_text, delete_inactive, lock_entity, parse_price, proper_name, sort_key,
 )
 
 MAX_PACK_ITEMS = 20
@@ -55,6 +56,11 @@ def _whole(value: str, label: str, lowest: int, highest: int) -> int:
     if not re.fullmatch(r"[0-9]{1,6}", clean) or not lowest <= int(clean) <= highest:
         raise CatalogError(f"{label} tem de ser um número inteiro, de {lowest} a {highest}.")
     return int(clean)
+
+
+def plain_name(value: str) -> str:
+    """«PÃO DE QUEIJO + CAFÉ» fica «Pão de queijo + café»: so a primeira letra maiuscula."""
+    return unicodedata.normalize("NFC", value).capitalize()
 
 
 def suggested_price(cost: Decimal | None, margin: Decimal | None) -> Decimal | None:
@@ -192,11 +198,11 @@ def save_product(
     session: Session, entity_id: int, data: ProductInput, number: int | None = None, is_pack: bool = False
 ) -> CanteenProduct:
     """Cria (sem numero) ou altera. Um artigo nunca passa a menu, nem um menu a artigo."""
-    title = clean_text(data.title, 255, "Nome")
+    title = plain_name(clean_text(data.title, 255, "Nome"))
     if not title:
         raise CatalogError("Indique o nome.")
     barcode = clean_text(data.barcode, 64, "Código de barras").replace(" ", "") or None
-    size = clean_text(data.size, 40, "Peso ou volume") or None
+    size = plain_name(clean_text(data.size, 40, "Peso ou volume")) or None
     price = parse_price(data.price)
     if is_pack and not price:
         raise CatalogError("Indique o preço do menu.")
@@ -239,7 +245,9 @@ def save_item(
     if not clean:
         raise CatalogError("Indique o nome.")
     if kind == "category":
-        clean = clean.capitalize()  # «BEBIDAS» e «bebidas» ficam «Bebidas», venham do ecra ou da folha.
+        clean = plain_name(clean)  # «BEBIDAS» e «bebidas» ficam «Bebidas», venham do ecra ou da folha.
+    elif kind == "brand":
+        clean = proper_name(clean)
     lock_entity(session, entity_id)
     row = get_item(session, entity_id, kind, item_id) if item_id is not None else None
     for other in list_items(session, entity_id, kind):
@@ -275,5 +283,5 @@ def delete_item(session: Session, entity_id: int, kind: str, item_id: int) -> No
 __all__ = [
     "CatalogError", "PackItemInput", "ProductInput", "clean_text", "delete_item", "delete_product", "get_item",
     "get_product", "list_items", "list_products", "lock_entity", "pack_contents", "pack_cost", "parse_price",
-    "save_item", "save_product", "sort_key", "suggested_price",
+    "plain_name", "save_item", "save_product", "sort_key", "suggested_price",
 ]

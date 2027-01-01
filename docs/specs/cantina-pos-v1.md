@@ -24,6 +24,7 @@ Módulo pago **Cantina**: ponto de venda tátil, catálogo com menus, compras, s
 | Assunto | Regra |
 |---|---|
 | Artigo | Nome, categoria, marca, peso ou volume, código de barras, preço, imagem e stock mínimo. Não há autor, editora nem ISBN. |
+| Nomes | O artigo, o menu, o peso e a categoria ficam só com a primeira letra maiúscula («PÃO DE QUEIJO» passa a «Pão de queijo»). Na marca, cada nome começa por maiúscula («Pingo Doce»). Vale ao criar, editar e importar. |
 | Menu | Artigo composto por outros, com quantidades e preço próprio. Não tem stock: vendê-lo tira do stock o que leva. Um menu não leva outro menu e não se compra nem se conta. |
 | Stock | O avulso e os menus da mesma venda partilham o stock de cada artigo. O servidor volta a validar. |
 | Vender sem stock | Ligado de início, porque a folha trabalha assim (20 artigos negativos). Muda-se nas Definições. |
