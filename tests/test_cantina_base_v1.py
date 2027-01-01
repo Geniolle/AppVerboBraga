@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import os
 from importlib import import_module
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, event, select
+from sqlalchemy import create_engine, event, select, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -39,11 +40,29 @@ PROFILES = [
 ]
 
 
+def _engine():
+    """SQLite em memoria. No CI, CANTINA_TEST_DATABASE_URL corre os mesmos testes em Postgres.
+
+    Apaga tudo o que a base tem: so aceita uma cujo nome acaba em _teste.
+    """
+    url = os.environ.get("CANTINA_TEST_DATABASE_URL")
+    if not url:
+        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        event.listen(engine, "connect", lambda connection, _record: connection.execute("PRAGMA foreign_keys=ON"))
+        Base.metadata.create_all(engine)
+        return engine
+    engine = create_engine(url)
+    assert engine.url.database.endswith("_teste"), "A base de dados dos testes tem de acabar em _teste."
+    Base.metadata.create_all(engine)
+    tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+    with engine.begin() as connection:
+        connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+    return engine
+
+
 @pytest.fixture()
 def factory(monkeypatch):
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    event.listen(engine, "connect", lambda connection, _record: connection.execute("PRAGMA foreign_keys=ON"))
-    Base.metadata.create_all(engine)
+    engine = _engine()
     make = sessionmaker(bind=engine, class_=Session, expire_on_commit=False)
     with make() as session:
         session.add_all([

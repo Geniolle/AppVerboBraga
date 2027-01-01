@@ -66,7 +66,7 @@ Treze tabelas `canteen_*`, todas com `entity_id` e numeração própria por enti
 | Ecrãs | `templates/modules/canteen/`, `static/js/modules/canteen/`, `static/css/modules/canteen/canteen.css` |
 | Partilhado com a Livraria | acesso, relatórios, leitura da folha, capas, clientes e CSS base |
 | Instalação | `scripts/modules/setup_canteen.py` |
-| Testes | `tests/test_cantina_*.py` |
+| Testes | `tests/test_cantina_*.py`; no CI correm também em Postgres (`CANTINA_TEST_DATABASE_URL`) |
 
 ## 6. Instalar
 
@@ -75,6 +75,15 @@ python scripts/modules/setup_canteen.py --activate <Nº da entidade>
 ```
 
 Cria a secção, os menus e três motivos de oferta. Não dá acesso a ninguém: escolhem-se as funções e os perfis em Administrativo.
+
+### Dar acesso
+
+Sem função, o menu não aparece a ninguém, nem à Owner. Na entidade da Cantina, em Administrativo:
+
+1. Quem tem uma função com todos os menus já vê a Cantina.
+2. Para quem só vende: criar o perfil de autorização «Cantina: vendas», com o menu Ponto de venda da Cantina e as ações Exibir e Criar.
+3. Criar a função «Vendedor da Cantina», com esse perfil e as pessoas.
+4. Para quem gere: um perfil por menu, com Exibir, Criar, Editar e Eliminar.
 
 ## 7. Fora da v1
 
@@ -95,6 +104,34 @@ Pontos, check-in, vouchers, campanhas, scanner, procura de artigos em sites, ecr
 - Repetir a importação não duplica: cada linha de compra guarda o `ID_TABLE` da folha.
 - As vendas antigas não entram. O stock fica com tudo o que se comprou, por isso **é preciso fazer um inventário antes de começar a vender**.
 - Com a folha de 2026-12-31: 50 artigos (1 inativo, sem preço), 5 menus, 53 compras com 67 linhas e 25 vendas a crédito para rever.
+
+### Coluna a coluna
+
+| Folha | Na Cantina |
+|---|---|
+| `VC_PRODUTOS`: ARTIGO, MARCA, PESO/VOLUME, CATEGORIA, EAN | nome, marca, peso ou volume, categoria e código de barras |
+| `VC_PRODUTOS`: IMG PRODUTO | imagem do artigo: a importação mostra as que faltam e recebe os ficheiros |
+| `VC_PRODUTOS`: STATUS, PRODUTO FINAL | não entram: o estado vem do preço, e PRODUTO FINAL está igual em todos |
+| `VC_STOCK`: PREÇO DE VENDA | preço do artigo |
+| `VC_STOCK`: STOCK ATUAL, STATUS | não entram: o stock é a soma dos movimentos |
+| `VC_PACK`: MENU COMBINADO, PRODUTO/EAN/QUANTIDADE 1 a 10, PREÇO FINAL, ATIVO | nome, artigos, quantidades e preço do menu; só os ativos |
+| `VC_PACK`: PREÇO UNIDADE, PREÇO SUGERIDO, DESCONTO CONCEDIDO, ALARMISTICA | não entram: o Catálogo calcula o custo e o valor avulso |
+| `VC_COMPRAS`: DATA, Nº FACTURA, FORNECEDOR, ARTIGO, EAN | data, fatura, fornecedor e artigo da compra |
+| `VC_COMPRAS`: QUANTIDADE, QUANTIDADE DE UNIDADES, VALOR PAGO | embalagens, unidades por embalagem e total da linha |
+| `VC_COMPRAS`: FORMA DE PAGAMENTO | `DOAÇÃO` entra como doação; o resto, como compra |
+| `VC_COMPRAS`: MARGEM DE LUCRO, PREÇO SUGERIDO | margem única nas Definições, com preço sugerido no Catálogo |
+| `VC_COMPRAS`: VALOR DA UNIDADE, UNIDADE MEDIDA, FRAÇÃO, STOCK | não entram: o custo por unidade calcula-se |
+| `VC_VENDAS`: MENU BOX e PRODUTO 1 a 5, quantidades e preços | linhas da venda, sem limite de cinco |
+| `VC_VENDAS`: FORMA DE PAGAMENTO, TOTAL RECEBIDO, TROCO, NOME | pagamentos, entregue, troco e cliente a crédito |
+| `VC_VENDAS`: TIPO `DOAÇÃO`, DESCRIÇÃO DA DOAÇÃO | oferta com motivo |
+| `VC_VENDAS`: `DOAÇÃO DI` como pagamento | forma de pagamento, se for precisa: cria-se no separador próprio |
+| `VC_VENDAS`: STATUS DA TESOURARIA, DOC. SOMA | entregas da caixa, com o valor confirmado por quem recebe; a ligação ao SOMA fica fora |
+| `Integração Vendas`: SALDO INICIAL, totais por forma, COMPRAS, DEVOLUÇÃO, CAIXA FINAL, REPASSE | abertura, resumo, compras da gaveta, devoluções, fecho e entregas da caixa |
+| `Financeiro`: DATA, MONTANTE, DESCRIÇÃO | compra paga da gaveta |
+| `Financeiro`: Nº RECIBO, IMAGEM DO RECIBO, NOME RECEBEDOR | não entram: escrevem-se na descrição; a fotografia do recibo fica fora da v1 |
+| USEREMAIL, IDUSER, TIMESTAMP | quem e quando ficam gravados em cada registo novo |
+
+Os dados de `VC_VENDAS`, `Integração Vendas` e `Financeiro` não se importam: a tabela diz onde cada coisa passa a registar-se.
 
 ## 9. Por confirmar com o dono do projeto
 

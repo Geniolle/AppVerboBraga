@@ -142,6 +142,19 @@ def test_sem_vender_sem_stock_o_menu_e_o_avulso_partilham_o_limite(pos, factory)
     assert not pos.driver.find_elements(By.CSS_SELECTOR, '.pos-book[data-action="add"][data-value="3"]')  # agua sem stock
 
 
+def test_no_telemovel_nada_sai_do_ecra(pos):
+    pos.driver.execute_cdp_cmd(
+        "Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": True})
+    for name, path in (("venda", "/cantina/pos"), ("menu", f"/cantina/catalogo?tab=menus&editar={MENU}"),
+                       ("compras", "/cantina/compras?tab=compras&editar=1"), ("definicoes", "/cantina/caixa?tab=definicoes")):
+        pos.open(path)
+        pos.wait.until(lambda driver: driver.execute_script("return document.readyState") == "complete")
+        time.sleep(0.4)
+        pos.shot(f"m-{name}")
+        width = pos.driver.execute_script("return document.documentElement.scrollWidth")
+        assert width <= 391, f"{path}: {width}px"
+
+
 def test_ecras_de_gestao_sem_erros(pos):
     for name, path in (
         ("artigos", "/cantina/catalogo"), ("menu", f"/cantina/catalogo?tab=menus&editar={MENU}"),

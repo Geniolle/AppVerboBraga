@@ -1817,5 +1817,5 @@ Só configuração em produção, sem código nem deploy.
 
 - Âmbito: módulo novo `cantina` (`appgenesis/modules/canteen/`, `appgenesis/routes/canteen/`, `templates/modules/canteen/`, `static/js/modules/canteen/`), menus em `modules/menus.py`, acesso da Livraria generalizado ao módulo do menu (`routes/bookstore/access.py`), caixa aberta impede desligar (`entity_module_toggles.py`). Especificação: `docs/specs/cantina-pos-v1.md`.
 - Migration `cantina01`: 13 tabelas novas, nenhuma existente muda. Instalação: `scripts/modules/setup_canteen.py --activate <Nº>`.
-- Testes: `tests/test_cantina_*.py`; `tests/test_cantina_pos_browser.py` corre no job `browser` com servidor e base de dados próprios. A folha real foi simulada e importada em memória: 50 artigos, 5 menus, 53 compras, stock igual à soma dos movimentos e segunda importação sem repetidos.
-- Riscos: depois de importar é preciso um inventário, porque as vendas antigas não entram. Concorrência em Postgres por testar com a Cantina (usa os bloqueios da Livraria).
+- Testes: `tests/test_cantina_*.py`; `tests/test_cantina_pos_browser.py` corre no job `browser` com servidor e base de dados próprios. A folha real foi simulada e importada em memória: 50 artigos, 5 menus, 53 compras, stock igual à soma dos movimentos e segunda importação sem repetidos. O job `browser` corre os testes da Cantina também em Postgres 16, com vendas simultâneas.
+- Riscos: depois de importar é preciso um inventário, porque as vendas antigas não entram.
