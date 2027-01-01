@@ -3,6 +3,7 @@
 from appgenesis.services.request_cache import (
     bypass_request_cache,
     clear_request_cache,
+    ensure_request_cache,
     memo,
     request_cache,
 )
@@ -175,3 +176,41 @@ def test_resumos_dos_menus_leem_a_configuracao_uma_vez_por_pedido(monkeypatch):
     section["value"] = "sistema"
     with request_cache():
         assert af._menu_section_by_key_v1(session, 1)["agenda"] == "sistema"
+
+
+def test_ensure_abre_so_quando_falta_e_fecha_no_fim():
+    calls = []
+    read = _counting(calls)
+    session = FakeSession()
+    with ensure_request_cache():
+        read(session, 1)
+        read(session, 1)
+    assert len(calls) == 1
+    read(session, 1)
+    assert len(calls) == 2
+    with request_cache():
+        read(session, 1)
+        with ensure_request_cache():
+            read(session, 1)
+        read(session, 1)
+    assert len(calls) == 3
+
+
+def test_o_acesso_das_gravacoes_usa_memoria_e_a_gravacao_nao(monkeypatch):
+    """Sem a memoria, cada gravacao na Livraria, na Cantina e em Mercadorias demorava perto de 30 segundos."""
+    from appgenesis.routes.bookstore import access
+
+    calls = []
+    read = _counting(calls)
+
+    def fake(session, *_args):
+        read(session, 1)
+        read(session, 1)
+        return "acesso"
+
+    monkeypatch.setattr(access, "_read_access", fake)
+    session = FakeSession()
+    assert access.access_for(session, {"id": 1}, 1, "mercadorias_movimentos") == "acesso"
+    assert len(calls) == 1
+    read(session, 1)
+    assert len(calls) == 2
