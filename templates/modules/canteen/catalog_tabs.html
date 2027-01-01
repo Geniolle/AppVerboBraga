@@ -1,0 +1,8 @@
+<nav id="submenu-items" class="menu-tabs" aria-label="Abas do catálogo">
+  {% for key, label in tabs %}
+  <a href="{{ route }}?tab={{ key }}" class="submenu-item{% if key == tab %} active{% endif %}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+  {% if import_route %}
+  <a href="{{ import_route }}" class="submenu-item{% if tab == 'importar' %} active{% endif %}"{% if tab == 'importar' %} aria-current="page"{% endif %}>Importar</a>
+  {% endif %}
+</nav>

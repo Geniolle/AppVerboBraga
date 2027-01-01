@@ -1,0 +1,104 @@
+# Cantina e ponto de venda (v1)
+
+**Estado:** implementado em 2027-01-01, a pedido do dono do projeto, com as premissas da Livraria (`livraria-pos-v1.md`). As decisões marcadas "por confirmar" foram tomadas na implementação.
+
+Módulo pago **Cantina**: ponto de venda tátil, catálogo com menus, compras, stock, caixa e relatórios do Verbo Café. Substitui a folha de cálculo AppVerboCafé.
+
+## 1. Menus e acesso
+
+| Menu | Chave | Abre |
+|---|---|---|
+| Ponto de venda | `cantina_pos` | `/cantina/pos`, em ecrã inteiro |
+| Catálogo | `cantina_catalogo` | artigos, menus, categorias, marcas, fornecedores, motivos de oferta e importação |
+| Compras e stock | `cantina_compras` | compras e doações, inventário e movimentos |
+| Caixa | `cantina_caixa` | caixas, entregas, formas de pagamento e definições |
+| Relatórios | `cantina_relatorios` | vendas, artigos, ofertas, clientes, stock e dívidas, com Excel |
+
+- Módulo `cantina` em `app_modules`, ativo por entidade. Sem módulo ou sem o menu, a rota responde 403.
+- No ponto de venda: **Criar** vende, **Editar** passa o limite de desconto e **Eliminar** anula. O acesso vem das funções e perfis de autorização.
+- Ligar e desligar faz-se em Administrativo → Entidade → Processos adicionais. Com a caixa aberta, não se desliga.
+- Cada entidade tem a sua cantina: nada se mistura entre entidades nem com a Livraria.
+
+## 2. O que é diferente da Livraria
+
+| Assunto | Regra |
+|---|---|
+| Artigo | Nome, categoria, marca, peso ou volume, código de barras, preço, imagem e stock mínimo. Não há autor, editora nem ISBN. |
+| Menu | Artigo composto por outros, com quantidades e preço próprio. Não tem stock: vendê-lo tira do stock o que leva. Um menu não leva outro menu e não se compra nem se conta. |
+| Stock | O avulso e os menus da mesma venda partilham o stock de cada artigo. O servidor volta a validar. |
+| Vender sem stock | Ligado de início, porque a folha trabalha assim (20 artigos negativos). Muda-se nas Definições. |
+| Compra | Embalagens × unidades por embalagem, e o total pago da linha. O custo por unidade calcula-se. |
+| Doação | Compra sem valor: entra no stock a custo zero. |
+| Custo | Vazio é desconhecido; zero é doado. Nos relatórios, a margem só conta o que tem custo conhecido. |
+| Oferta | Registada no ponto de venda, com motivo. Sai do stock e não conta como venda nem entra na caixa. |
+| Compra paga da gaveta | Movimento da caixa. Baixa o dinheiro esperado. Os artigos registam-se à parte em Compras: as duas coisas não se ligam sozinhas. |
+| Preço sugerido | Com uma margem nas Definições, o Catálogo sugere um preço. Nunca muda o preço sozinho. |
+| Anular | Repõe o que saiu na venda, mesmo que o menu tenha mudado depois. |
+
+O resto segue a Livraria: uma venda é uma transação, o mesmo pedido não vende duas vezes, os totais são do servidor, nada se apaga, há uma caixa aberta por entidade e o dia da caixa muda às 05:00 de Lisboa.
+
+**Vender a crédito:** quem fica a dever procura-se como na Livraria. Se a entidade for uma loja com "Entidades que compram nesta loja", essas pessoas também aparecem na Cantina.
+
+## 3. Definições
+
+Em **Caixa → Definições**, por entidade: nome e logótipo da loja, limite de desconto, vender sem stock, quem vende pode registar ofertas, margem do preço sugerido e textos do comprovativo. As formas de pagamento começam com Dinheiro, TPA, MB WAY e Crédito e mudam-se no separador próprio. Os comprovativos usam o prefixo `VC`.
+
+## 4. Dados (migration `cantina01`)
+
+Treze tabelas `canteen_*`, todas com `entity_id` e numeração própria por entidade. As da Livraria não mudam.
+
+| Tabela | Guarda |
+|---|---|
+| `canteen_lists` | categorias, marcas, fornecedores e motivos de oferta |
+| `canteen_products`, `canteen_pack_items` | artigos e menus; o que cada menu leva |
+| `canteen_purchases`, `canteen_purchase_lines` | compras e doações |
+| `canteen_stock_movements` | cada entrada e saída |
+| `canteen_sales`, `canteen_sale_lines`, `canteen_sale_payments` | vendas e ofertas |
+| `canteen_cash_sessions`, `canteen_cash_movements` | caixas, reforços, retiradas e compras pagas da gaveta |
+| `canteen_payment_methods`, `canteen_settings` | configuração |
+
+## 5. Código
+
+| Parte | Ficheiro |
+|---|---|
+| Regras | `appgenesis/modules/canteen/` |
+| Rotas | `appgenesis/routes/canteen/` |
+| Ecrãs | `templates/modules/canteen/`, `static/js/modules/canteen/`, `static/css/modules/canteen/canteen.css` |
+| Partilhado com a Livraria | acesso, relatórios, leitura da folha, capas, clientes e CSS base |
+| Instalação | `scripts/modules/setup_canteen.py` |
+| Testes | `tests/test_cantina_*.py` |
+
+## 6. Instalar
+
+```bash
+python scripts/modules/setup_canteen.py --activate <Nº da entidade>
+```
+
+Cria a secção, os menus e três motivos de oferta. Não dá acesso a ninguém: escolhem-se as funções e os perfis em Administrativo.
+
+## 7. Fora da v1
+
+Pontos, check-in, vouchers, campanhas, scanner, procura de artigos em sites, ecrãs no app móvel e ligação automática entre a compra da gaveta e Compras.
+
+## 8. Importação da folha
+
+**Catálogo → Importar**: escolher o Excel da AppVerboCafé, ver a simulação e confirmar. A folha não é alterada.
+
+| Separador | O que entra |
+|---|---|
+| `VC_PRODUTOS`, `VC_STOCK` | artigos e preço de venda. Sem preço, o artigo entra inativo. |
+| `VC_PACK` | só os menus ativos |
+| `VC_COMPRAS` | compras e doações, juntas por fatura ou por dia e fornecedor |
+| `VC_VENDAS` | nada se grava. A página lista as vendas a crédito, para ver se falta receber alguma. |
+
+- Um artigo que só aparece nas compras é criado, com aviso. Uma linha com erro fica de fora, com o número da linha.
+- Repetir a importação não duplica: cada linha de compra guarda o `ID_TABLE` da folha.
+- As vendas antigas não entram. O stock fica com tudo o que se comprou, por isso **é preciso fazer um inventário antes de começar a vender**.
+- Com a folha de 2026-12-31: 50 artigos (1 inativo, sem preço), 5 menus, 53 compras com 67 linhas e 25 vendas a crédito para rever.
+
+## 9. Por confirmar com o dono do projeto
+
+1. Entidade onde a Cantina fica ativa: a mesma da Livraria.
+2. Vender sem stock ligado de início.
+3. Ofertas permitidas a quem vende.
+4. Vendas antigas da folha de fora, como na Livraria.

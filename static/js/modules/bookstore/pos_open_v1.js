@@ -4,7 +4,7 @@
 (function (window, document) {
   "use strict";
 
-  const PATH = "/livraria/pos";
+  const PATHS = ["/livraria/pos", "/cantina/pos"];
 
   // Volta a pagina onde a pessoa estava, lida outra vez: as vendas mudaram o stock e a caixa.
   async function close(url) {
@@ -30,7 +30,7 @@
       } catch (_error) {
         place = null; // sem ligacao: a pagina de erro do browser
       }
-      if (!place || place.pathname !== PATH) {
+      if (!place || !PATHS.includes(place.pathname)) {
         close(place ? place.href : url); // por exemplo, a entrada, quando a sessao terminou
         return;
       }
@@ -46,7 +46,7 @@
   }
 
   document.addEventListener("click", (event) => {
-    const link = event.target.closest(`a[href="${PATH}"]`);
+    const link = event.target.closest(PATHS.map((path) => `a[href="${path}"]`).join(","));
     if (!link || !document.fullscreenEnabled || event.defaultPrevented
       || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
       return;

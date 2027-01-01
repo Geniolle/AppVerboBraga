@@ -1,0 +1,429 @@
+{% extends "modules/module_shell.html" %}
+
+{% block module_head %}
+  <link rel="stylesheet" href="/static/css/modules/bookstore/catalog.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/bookstore/stock.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/bookstore/cash.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/canteen/canteen.css?v={{ asset_version }}">
+{% endblock %}
+
+{% block module_actions %}
+  {% if pos_route %}<a class="bookstore-open-pos" href="{{ pos_route }}">Abrir ponto de venda</a>{% endif %}
+{% endblock %}
+
+{% block module_scripts %}
+  {% if tab == "definicoes" %}<script src="/static/js/modules/bookstore/catalog_v1.js?v={{ asset_version }}" defer></script>{% endif %}
+{% endblock %}
+
+{% block module_tabs %}
+  <nav id="submenu-items" class="menu-tabs" aria-label="Abas da caixa">
+    {% for key, label in tabs %}
+    <a href="{{ route }}?tab={{ key }}" class="submenu-item{% if key == tab %} active{% endif %}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endblock %}
+
+{# ################################################################################### #}
+{# (1) CAIXAS #}
+{# ################################################################################### #}
+{% macro status_badge(active, label) %}<span class="entity-status entity-status-{{ 'active' if active else 'inactive' }}">{{ label }}</span>{% endmacro %}
+
+{% macro cash_card() %}
+  <section id="cantina-caixas" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1">
+    <h2>Caixas</h2>
+    {% if cash_rows %}
+    <div class="admin-subprocess-table-wrap-v1">
+      <table id="cantina-caixas-table" class="admin-subprocess-table-v1 bookstore-table"
+        data-admin-responsive-table="1" data-admin-inline-edit-param="editar" data-admin-inline-tab="cantina-editar">
+        <thead>
+          <tr>
+            <th class="bookstore-col-short" data-admin-column-key="number" data-admin-responsive-priority="7">Nº</th>
+            <th class="admin-col-main-v1" data-admin-column-key="opened" data-admin-always-visible="1">Aberta em</th>
+            <th class="bookstore-col-moment" data-admin-column-key="closed" data-admin-responsive-priority="4">Fechada em</th>
+            <th class="admin-col-text-v1" data-admin-column-key="by" data-admin-responsive-priority="6">Fechada por</th>
+            <th class="bookstore-col-number" data-admin-column-key="sales" data-admin-responsive-priority="5">Vendas</th>
+            <th class="bookstore-col-number" data-admin-column-key="total" data-admin-responsive-priority="3">Total vendido</th>
+            <th class="bookstore-col-number" data-admin-column-key="difference" data-admin-responsive-priority="2">Diferença</th>
+            <th class="admin-col-status-v1" data-admin-column-key="status" data-admin-always-visible="1">Estado</th>
+            <th class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in cash_rows %}
+          {% set href = route ~ "?tab=caixas&editar=" ~ row.key %}
+          <tr class="admin-subprocess-row-clickable-v1" data-row-edit-href="{{ href }}" data-record-key="{{ row.key }}">
+            <td class="bookstore-col-short" data-admin-column-key="number">{{ row.key }}</td>
+            <td class="admin-col-main-v1" data-admin-column-key="opened">{{ row.opened_at }}</td>
+            <td class="bookstore-col-moment" data-admin-column-key="closed">{{ row.closed_at }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="by">{{ row.closed_by }}</td>
+            <td class="bookstore-col-number" data-admin-column-key="sales">{{ row.sales }}</td>
+            <td class="bookstore-col-number" data-admin-column-key="total">{{ row.total }}</td>
+            <td class="bookstore-col-number{% if row.wrong %} bookstore-exit{% endif %}" data-admin-column-key="difference">{{ row.difference }}</td>
+            <td class="admin-col-status-v1" data-admin-column-key="status">{{ status_badge(row.is_open, "Aberta" if row.is_open else "Fechada") }}</td>
+            <td class="admin-col-actions-v1" data-admin-column-key="actions">
+              <div class="table-actions"><a class="table-icon-btn" href="{{ href }}" title="Exibir" aria-label="Exibir caixa {{ row.key }}">Exibir</a></div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="cantina-caixas-limiter" class="table-limiter"></div>
+    {% else %}
+    <p class="empty">Ainda não há caixas. A primeira abre-se no ponto de venda.</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{% macro cash_detail() %}
+  <p class="bookstore-summary"><span>Aberta em {{ detail.opened_at }} por <strong>{{ detail.opened_by }}</strong></span>{% if not detail.is_open %}<span>Fechada em {{ detail.closed_at }} por <strong>{{ detail.closed_by }}</strong></span>{% endif %}</p>
+  <div class="bookstore-cash">
+    <div>
+      <h3>Dinheiro</h3>
+      <dl class="bookstore-cash-sums">
+        {% for label, value in detail.summary %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+        <div class="bookstore-cash-result{% if detail.wrong %} is-wrong{% endif %}"><dt>Diferença</dt><dd>{{ detail.difference }}</dd></div>
+        {% for label, value in detail.delivery %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+      </dl>
+      {% if detail.notes %}<p class="bookstore-hint">Nota do fecho: {{ detail.notes }}</p>{% endif %}
+    </div>
+    <div>
+      <h3>Vendas</h3>
+      <dl class="bookstore-cash-sums">
+        <div><dt>Vendas</dt><dd>{{ detail.sales }}</dd></div>
+        {% if detail.voided %}<div><dt>Vendas anuladas nesta caixa</dt><dd>{{ detail.voided }}</dd></div>{% endif %}
+        <div><dt>Artigos</dt><dd>{{ detail["items"] }}</dd></div>
+        {% if detail.gifts %}<div><dt>Ofertas</dt><dd>{{ detail.gifts }}</dd></div>{% endif %}
+        <div><dt>Total vendido</dt><dd>{{ detail.total }}</dd></div>
+        {% for name, amount in detail.others %}<div><dt>{{ name }}</dt><dd>{{ amount }}</dd></div>{% endfor %}
+      </dl>
+    </div>
+    {% if detail.pieces %}
+    <div>
+      <h3>Contagem</h3>
+      <dl class="bookstore-cash-sums">
+        {% for label, count, total in detail.pieces %}<div><dt>{{ count }} × {{ label }}</dt><dd>{{ total }}</dd></div>{% endfor %}
+      </dl>
+    </div>
+    {% endif %}
+  </div>
+  {% if detail.movements %}
+  <h3 class="bookstore-cash-title">Reforços, entregas, devoluções e compras</h3>
+  <ul class="bookstore-cash-list">
+    {% for row in detail.movements %}
+    <li><span>{{ row.at }}</span><span><strong>{{ row.kind }}</strong>{% if row.notes != "-" %}: {{ row.notes }}{% endif %}{% if row.receipt %}<br>{{ row.receipt }}{% endif %}</span><span>{{ row.by }}</span><strong>{{ row.amount }}</strong></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if detail.debt_rows %}
+  <h3 class="bookstore-cash-title">Dívidas recebidas</h3>
+  <ul class="bookstore-cash-list">
+    {% for row in detail.debt_rows %}
+    <li><span>{{ row.at }}</span><span><strong>{{ row.document }}</strong></span><span>{{ row.method }}, {{ row.by }}</span><strong>{{ row.amount }}</strong></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if detail.sale_rows %}
+  <details class="bookstore-cash-sales">
+    <summary><span class="process-field-layout-chevron-v1" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>Vendas e ofertas desta caixa ({{ detail.sale_rows|length }})</summary>
+    <ul class="bookstore-cash-list">
+      {% for row in detail.sale_rows %}
+      <li><span>{{ row.at }}</span><span><strong>{{ row.document }}</strong>: {{ row.titles }}{% if row.gift %}<br>Oferta no valor de {{ row.value }}: {{ row.gift }}{% elif row.discount %} (desconto {{ row.discount }}){% endif %}{% if row.customer %}<br>Cliente: {{ row.customer }}{% if row.due %}, falta pagar {{ row.due }}{% endif %}{% endif %}{% if row.voided %}<br><strong class="bookstore-exit">Anulada</strong> por {{ row.voided_by }} em {{ row.voided_at }}: {{ row.reason }}{% endif %}</span><span>{% if row.method %}{{ row.method }}, {% endif %}{{ row.by }}</span><strong>{{ row.total }}</strong></li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  <div class="form-action-row admin-subprocess-actions-v1">
+    <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Fechar</button>
+  </div>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (2) ENTREGAS A TESOURARIA #}
+{# ################################################################################### #}
+{% macro handovers_card(rows, confirmed) %}
+  {% set id = "cantina-entregas-" ~ ("confirmadas" if confirmed else "por-confirmar") %}
+  <section id="{{ id }}" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1">
+    <h2>Entregas {{ "confirmadas" if confirmed else "por confirmar" }}</h2>
+    {% if rows %}
+    <div class="admin-subprocess-table-wrap-v1">
+      <table id="{{ id }}-table" class="admin-subprocess-table-v1 bookstore-table"
+        data-admin-responsive-table="1" data-admin-inline-edit-param="editar" data-admin-inline-tab="cantina-editar">
+        <thead>
+          <tr>
+            <th class="admin-col-main-v1" data-admin-column-key="at" data-admin-always-visible="1">Entregue em</th>
+            <th class="bookstore-col-number" data-admin-column-key="amount" data-admin-responsive-priority="1">Entregue</th>
+            {% if confirmed %}
+            <th class="bookstore-col-number" data-admin-column-key="received" data-admin-responsive-priority="2">Recebido</th>
+            <th class="bookstore-col-number" data-admin-column-key="difference" data-admin-responsive-priority="3">Diferença</th>
+            <th class="admin-col-text-v1" data-admin-column-key="receiver" data-admin-responsive-priority="6">Recebido por</th>
+            {% else %}
+            <th class="admin-col-text-v1" data-admin-column-key="origin" data-admin-responsive-priority="6">Quando</th>
+            {% endif %}
+            <th class="admin-col-text-v1" data-admin-column-key="by" data-admin-responsive-priority="4">Entregue por</th>
+            <th class="bookstore-col-short" data-admin-column-key="cash" data-admin-responsive-priority="5">Caixa</th>
+            <th class="admin-col-status-v1" data-admin-column-key="status" data-admin-always-visible="1">Estado</th>
+            <th class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          {% set href = route ~ "?tab=entregas&editar=" ~ row.key %}
+          {% set verb = "Confirmar" if can_edit and not confirmed and not row.own else "Exibir" %}
+          <tr class="admin-subprocess-row-clickable-v1" data-row-edit-href="{{ href }}" data-record-key="{{ row.key }}">
+            <td class="admin-col-main-v1" data-admin-column-key="at">{{ row.at }}</td>
+            <td class="bookstore-col-number" data-admin-column-key="amount">{{ row.amount }}</td>
+            {% if confirmed %}
+            <td class="bookstore-col-number" data-admin-column-key="received">{{ row.received }}</td>
+            <td class="bookstore-col-number{% if row.wrong %} bookstore-exit{% endif %}" data-admin-column-key="difference">{{ row.difference }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="receiver">{{ row.received_by }}</td>
+            {% else %}
+            <td class="admin-col-text-v1" data-admin-column-key="origin">{{ row.origin }}</td>
+            {% endif %}
+            <td class="admin-col-text-v1" data-admin-column-key="by">{{ row.by }}</td>
+            <td class="bookstore-col-short" data-admin-column-key="cash">{{ row.cash }}</td>
+            <td class="admin-col-status-v1" data-admin-column-key="status">{{ status_badge(confirmed, "Confirmada" if confirmed else "Por confirmar") }}</td>
+            <td class="admin-col-actions-v1" data-admin-column-key="actions">
+              <div class="table-actions"><a class="table-icon-btn" href="{{ href }}" title="{{ verb }}" aria-label="{{ verb }} entrega da caixa {{ row.cash }}, {{ row.amount }}">{{ verb }}</a></div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="{{ id }}-limiter" class="table-limiter"></div>
+    {% else %}
+    <p class="empty">Sem entregas {{ "confirmadas" if confirmed else "por confirmar" }}.</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{% macro handover_detail() %}
+  {% set open = can_edit and not detail.confirmed and not detail.own %}
+  <form method="post" class="admin-subprocess-form-v1" action="{{ route }}/entregas?editar={{ detail.key }}"
+    data-appgenesis-confirm="1" data-appgenesis-confirm-title="Confirmar entrega"
+    data-appgenesis-confirm-message="O valor recebido fica registado em seu nome. Não é possível desfazer."
+    data-appgenesis-confirm-action-label="Confirmar">
+    {% if error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+    <p class="bookstore-summary"><span>Caixa {{ detail.cash }}</span><span>Entregue em {{ detail.at }} por <strong>{{ detail.by }}</strong></span>{% if detail.confirmed %}<span>Recebido em {{ detail.received_at }} por <strong>{{ detail.received_by }}</strong></span>{% endif %}</p>
+    <dl class="bookstore-cash-sums">
+      <div><dt>Entregue {{ detail.origin | lower }}</dt><dd>{{ detail.amount }}</dd></div>
+      {% if detail.confirmed %}
+      <div><dt>Recebido</dt><dd>{{ detail.received }}</dd></div>
+      <div class="bookstore-cash-result{% if detail.wrong %} is-wrong{% endif %}"><dt>Diferença</dt><dd>{{ detail.difference }}</dd></div>
+      {% endif %}
+    </dl>
+    {% if detail.reason %}<p class="bookstore-hint">Motivo: {{ detail.reason }}</p>{% endif %}
+    {% if detail.notes %}<p class="bookstore-hint">Nota de quem recebeu: {{ detail.notes }}</p>{% endif %}
+    {% if open %}
+    <fieldset class="bookstore-form-grid bookstore-handover">
+      <div class="field admin-subprocess-field-v1">
+        <label for="entrega-recebido">Valor recebido (€) *</label>
+        <input id="entrega-recebido" name="recebido" type="text" inputmode="decimal" maxlength="11" autocomplete="off" required value="{{ edit_values.recebido }}">
+      </div>
+      <div class="field admin-subprocess-field-v1 bookstore-field-nome">
+        <label for="entrega-nota">Nota, se o valor for diferente</label>
+        <input id="entrega-nota" name="nota" type="text" maxlength="500" autocomplete="off" value="{{ edit_values.nota }}">
+      </div>
+    </fieldset>
+    <p class="bookstore-hint">Conte o dinheiro antes de escrever o valor.</p>
+    {% elif detail.own and not detail.confirmed %}
+    <p class="bookstore-hint">Foi você quem entregou este dinheiro. Tem de ser outra pessoa a confirmar.</p>
+    {% endif %}
+    <div class="form-action-row admin-subprocess-actions-v1">
+      {% if open %}<button type="submit" class="action-btn">Confirmar</button>{% endif %}
+      <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">{{ "Cancelar" if open else "Fechar" }}</button>
+    </div>
+  </form>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (3) FORMAS DE PAGAMENTO #}
+{# ################################################################################### #}
+{% macro choice(name, label, id, options, value) %}
+  <div class="field admin-subprocess-field-v1">
+    <label for="{{ id }}-{{ name }}">{{ label }}</label>
+    <select id="{{ id }}-{{ name }}" name="{{ name }}">
+      {% for key, text in options %}<option value="{{ key }}"{% if value == key %} selected{% endif %}>{{ text }}</option>{% endfor %}
+    </select>
+  </div>
+{% endmacro %}
+
+{% macro method_form(values, id, key, readonly) %}
+  <form method="post" class="admin-subprocess-form-v1" action="{{ route }}?tab=formas{% if key is not none %}&amp;editar={{ key }}{% endif %}">
+    {% if error and (key is not none or editing is none) %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+    <fieldset class="bookstore-form-grid"{% if readonly %} disabled{% endif %}>
+      <div class="field admin-subprocess-field-v1">
+        <label for="{{ id }}-nome">Nome *</label>
+        <input id="{{ id }}-nome" name="nome" type="text" maxlength="80" autocomplete="off" required value="{{ values.get('nome', '') }}">
+      </div>
+      <div class="field admin-subprocess-field-v1">
+        <label for="{{ id }}-ordem">Ordem no ecrã</label>
+        <input id="{{ id }}-ordem" name="ordem" type="text" inputmode="numeric" maxlength="4" autocomplete="off" value="{{ values.get('ordem', '') }}">
+      </div>
+      {% if not values.get("credito") %}{{ choice("dinheiro", "Entra na gaveta e dá troco", id, [("nao", "Não"), ("sim", "Sim")], values.get("dinheiro", "nao")) }}{% endif %}
+      {{ choice("estado", "Estado", id, [("ativo", "Ativo"), ("inativo", "Inativo")], values.get("estado", "ativo")) }}
+    </fieldset>
+    {% if values.get("credito") %}<p class="bookstore-hint">É a forma de pagamento das vendas a crédito. Inativa, já não se vende a crédito, e as dívidas continuam a receber-se.</p>{% endif %}
+    <div class="form-action-row admin-subprocess-actions-v1">
+      {% if not readonly %}<button type="submit" class="action-btn">Guardar</button>{% endif %}
+      <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">{{ "Fechar" if readonly else "Cancelar" }}</button>
+    </div>
+  </form>
+{% endmacro %}
+
+{% macro methods_card(rows, active) %}
+  {% set id = "cantina-formas-" ~ ("ativas" if active else "inativas") %}
+  <section id="{{ id }}" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1"
+    {% if active and can_create %}data-admin-subprocess-inline-create-enabled="1"{% endif %}>
+    <h2>Formas de pagamento {{ "ativas" if active else "inativas" }}</h2>
+    {% if active and can_create %}
+    <button type="button" class="admin-subprocess-inline-create-btn-v1" data-admin-subprocess-inline-create="cantina-criar" title="Criar forma de pagamento">
+      <span class="admin-subprocess-inline-create-icon-v1" aria-hidden="true">+</span><span>Criar forma de pagamento</span>
+    </button>
+    {% endif %}
+    {% if rows %}
+    <div class="admin-subprocess-table-wrap-v1">
+      <table id="{{ id }}-table" class="admin-subprocess-table-v1 bookstore-table"
+        data-admin-responsive-table="1" data-admin-inline-edit-param="editar" data-admin-inline-tab="cantina-editar">
+        <thead>
+          <tr>
+            <th class="admin-col-main-v1" data-admin-column-key="title" data-admin-always-visible="1">Nome</th>
+            <th class="admin-col-text-v1" data-admin-column-key="drawer" data-admin-responsive-priority="2">Entra na gaveta</th>
+            <th class="bookstore-col-number" data-admin-column-key="order" data-admin-responsive-priority="3">Ordem</th>
+            <th class="admin-col-status-v1" data-admin-column-key="status" data-admin-always-visible="1">Estado</th>
+            <th class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          {% set href = route ~ "?tab=formas&editar=" ~ row.id %}
+          {% set verb = "Editar" if can_edit else "Exibir" %}
+          <tr class="admin-subprocess-row-clickable-v1" data-row-edit-href="{{ href }}" data-record-key="{{ row.id }}">
+            <td class="admin-col-main-v1" data-admin-column-key="title">{{ row.name }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="drawer">{{ "Sim" if row.goes_to_drawer else "Não" }}</td>
+            <td class="bookstore-col-number" data-admin-column-key="order">{{ row.display_order }}</td>
+            <td class="admin-col-status-v1" data-admin-column-key="status">{{ status_badge(active, "Ativo" if active else "Inativo") }}</td>
+            <td class="admin-col-actions-v1" data-admin-column-key="actions">
+              <div class="table-actions">
+                <a class="table-icon-btn" href="{{ href }}" title="{{ verb }}" aria-label="{{ verb }} {{ row.name }}">{{ verb }}</a>
+                {% if not active and can_delete and not row.is_credit %}
+                <form method="post" action="{{ href }}" data-appgenesis-confirm="1" data-appgenesis-confirm-title="Eliminar"
+                  data-appgenesis-confirm-message="Eliminar «{{ row.name }}»? Não é possível recuperar."
+                  data-appgenesis-confirm-action-label="Eliminar" data-appgenesis-confirm-danger="1">
+                  <input type="hidden" name="operacao" value="eliminar">
+                  <button type="submit" title="Eliminar">Eliminar</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="{{ id }}-limiter" class="table-limiter"></div>
+    {% else %}
+    <p class="empty">Sem formas de pagamento {{ "ativas" if active else "inativas" }}.</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (4) DEFINICOES #}
+{# ################################################################################### #}
+{% macro settings_card() %}
+  <section id="cantina-definicoes" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1">
+    <h2>Definições</h2>
+    <form method="post" enctype="multipart/form-data" class="admin-subprocess-form-v1" action="{{ route }}/definicoes">
+      {% if error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+      <h3 class="bookstore-cash-title">Loja</h3>
+      <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
+        <div class="field admin-subprocess-field-v1 bookstore-field-nome">
+          <label for="definicoes-loja">Nome da loja</label>
+          <input id="definicoes-loja" name="loja" type="text" maxlength="{{ name_limit }}" autocomplete="off" value="{{ values.loja }}">
+        </div>
+        <div class="field admin-subprocess-field-v1 bookstore-field-capa" data-cover-field>
+          <label for="definicoes-logotipo">Logótipo da loja</label>
+          <div class="bookstore-cover-row">
+            <img class="bookstore-cover-preview bookstore-logo-preview" data-cover-preview alt="Logótipo atual"{% if logo %} src="{{ logo }}"{% else %} hidden{% endif %}>
+            <div>
+              {% if can_edit %}
+              <input id="definicoes-logotipo" name="logotipo" type="file" accept="image/png,image/jpeg,image/webp" data-cover-input data-label="O logótipo" data-max-mb="{{ logo_max_mb }}">
+              <p class="bookstore-hint">PNG, JPG ou WEBP, até {{ logo_max_mb }} MB.</p>
+              {% if logo %}
+              <label class="bookstore-check"><input type="checkbox" name="retirar_logotipo" value="1"> Retirar o logótipo</label>
+              {% endif %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </fieldset>
+      <p class="bookstore-hint">Aparecem no ponto de venda e no comprovativo. Vazios, valem o nome e o logótipo da entidade.</p>
+      <h3 class="bookstore-cash-title">Venda</h3>
+      <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
+        <div class="field admin-subprocess-field-v1">
+          <label for="definicoes-limite">Desconto máximo de quem vende (%) *</label>
+          <input id="definicoes-limite" name="limite" type="text" inputmode="decimal" maxlength="6" autocomplete="off" required value="{{ values.limite }}">
+        </div>
+        {{ choice("sem_stock", "Vender sem stock", "definicoes", [("nao", "Não"), ("sim", "Sim")], values.sem_stock) }}
+        {{ choice("ofertas", "Quem vende pode registar ofertas", "definicoes", [("nao", "Não"), ("sim", "Sim")], values.ofertas) }}
+        <div class="field admin-subprocess-field-v1">
+          <label for="definicoes-margem">Margem para o preço sugerido (%)</label>
+          <input id="definicoes-margem" name="margem" type="text" inputmode="decimal" maxlength="6" autocomplete="off" value="{{ values.margem }}">
+        </div>
+      </fieldset>
+      <p class="bookstore-hint">Quem tem a ação Editar no Ponto de venda pode passar este limite. Com 0, só essas pessoas dão desconto. O preço sugerido aparece no Catálogo e não muda nenhum preço; com a margem vazia, não aparece.</p>
+      <h3 class="bookstore-cash-title">Comprovativo</h3>
+      <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
+        {% for name, label in [("cabecalho", "Cabeçalho"), ("rodape", "Rodapé")] %}
+        <div class="field admin-subprocess-field-v1">
+          <label for="definicoes-{{ name }}">{{ label }}</label>
+          <textarea id="definicoes-{{ name }}" name="{{ name }}" rows="4" maxlength="{{ receipt_limit }}">{{ values[name] }}</textarea>
+        </div>
+        {% endfor %}
+      </fieldset>
+      <p class="bookstore-hint">O cabeçalho sai por baixo do nome da loja. A frase «Documento interno. Não serve de fatura.» sai sempre.</p>
+      {% if can_edit %}
+      <div class="form-action-row admin-subprocess-actions-v1">
+        <button type="submit" class="action-btn">Guardar</button>
+        <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+      </div>
+      {% endif %}
+    </form>
+  </section>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (5) PAGINA #}
+{# ################################################################################### #}
+{% block module_content %}
+  {% if tab == "formas" and can_create %}
+  <section class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1 appgenesis-process-action-card-v1"
+    data-admin-subprocess="cantina-criar" data-admin-subprocess-role="form" data-admin-subprocess-inline-create-enabled="1">
+    <div class="appgenesis-process-action-toolbar-v1">
+      <details class="entity-create-collapse admin-subprocess-create-collapse-v1 appgenesis-process-action-details-v1"{% if create_values %} open{% endif %}>
+        <summary class="appgenesis-process-action-toggle-v1"><span>Criar forma de pagamento</span></summary>
+        <div class="entity-create-body appgenesis-process-action-panel-v1">{{ method_form(create_values or {}, "criar", none, false) }}</div>
+      </details>
+    </div>
+  </section>
+  {% endif %}
+  {% if editing is not none %}
+  <section id="cantina-editar" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1"
+    data-admin-subprocess="cantina-editar" data-admin-inline-edit-form="1">
+    {% if tab == "caixas" %}{{ cash_detail() }}{% elif tab == "entregas" %}{{ handover_detail() }}{% else %}{{ method_form(edit_values, "editar", editing, not can_edit) }}{% endif %}
+  </section>
+  {% endif %}
+  {% if tab == "caixas" %}
+    {{ cash_card() }}
+  {% elif tab == "entregas" %}
+    {{ handovers_card(pending_rows, false) }}
+    {{ handovers_card(confirmed_rows, true) }}
+  {% elif tab == "definicoes" %}
+    {{ settings_card() }}
+  {% else %}
+    {{ methods_card(active_rows, true) }}
+    {{ methods_card(inactive_rows, false) }}
+  {% endif %}
+{% endblock %}

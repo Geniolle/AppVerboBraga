@@ -55,7 +55,8 @@ jobs:
             --ignore=tests/test_process_menu_config_builder_stage3_browser.py \
             --ignore=tests/test_process_menu_runtime_stage7_browser.py \
             --ignore=tests/test_process_navigation_state_stage4_browser.py \
-            --ignore=tests/test_process_submenu_runtime_stage6_browser.py
+            --ignore=tests/test_process_submenu_runtime_stage6_browser.py \
+            --ignore=tests/test_cantina_pos_browser.py
   browser:
     # Depois do merge so corre o job "test": o pedido ja correu os dois, e a suite diaria apanha o resto.
     if: github.event_name != 'push'
@@ -126,6 +127,7 @@ jobs:
             tests/test_process_menu_runtime_stage7_browser.py \
             tests/test_process_navigation_state_stage4_browser.py \
             tests/test_process_submenu_runtime_stage6_browser.py \
+            tests/test_cantina_pos_browser.py \
             tests/adam/test_widget_browser.py
       - name: App log
         if: always() && steps.scope.outputs.run == 'true'

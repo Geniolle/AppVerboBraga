@@ -14,12 +14,11 @@ from sqlalchemy import select
 from appgenesis.models import BookstoreBuyerEntity, BookstoreProduct, BookstoreSale, EntityModuleEntitlement
 from appgenesis.modules.bookstore import buyers
 from appgenesis.modules.bookstore.stock import Actor, add_movement
-from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.routes.entities import update_handler
 from appgenesis.services.entity_module_toggles import ModuleToggleError, save_entity_module_toggles_v1
 from scripts.modules.move_bookstore_entity import count_rows
 
-from test_livraria_base_v1 import ADMIN, IGREJA, OUTRA, OWNER, client, factory  # noqa: F401 - fixtures
+from test_livraria_base_v1 import ADMIN, IGREJA, MODULE_MENUS, OUTRA, OWNER, client, factory  # noqa: F401 - fixtures
 from test_livraria_entidades_v1 import DONO, shop  # noqa: F401 - fixture
 from test_livraria_pos_v1 import _call, _close, _done, _sell, _state, _void, seller  # noqa: F401
 
