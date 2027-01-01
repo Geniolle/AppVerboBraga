@@ -45,6 +45,15 @@
 .canteen-pos .pos-title { margin-top: 8px; }
 .canteen-pos .pos-book small { color: #5b6673; }
 .canteen-pos .pos-book .pos-cover small { color: #ffffffd9; }
+
+/* Sem imagem, o nome le-se no quadrado de cor: por baixo fica so para os leitores de ecra. */
+.canteen-pos .is-plain .pos-art { height: 184px; }
+.canteen-pos .is-plain .pos-cover { height: 164px; }
+.canteen-pos .is-plain .pos-cover b { font-size: 18px; -webkit-line-clamp: 4; }
+.canteen-pos .is-plain .pos-cover small { font-size: 13px; }
+.canteen-pos .is-plain > .pos-title,
+.canteen-pos .is-plain > small { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
 .canteen-pos .pos-badge { top: 6px; right: 6px; }
 .canteen-pos .pos-flag { top: 6px; left: 6px; }
 
