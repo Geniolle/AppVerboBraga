@@ -1830,3 +1830,11 @@ Só configuração em produção, sem código nem deploy.
 - Produção, dados da Nº 1000, ainda sem vendas: «Agua» (nº 48) ficou junta com «ÁGUA» (nº 47), com as duas compras e o custo médio refeito. Artigos e menus 55 para 54; compras (53), linhas (67), movimentos (67) e unidades (2336) iguais. Mudaram 36 nomes ou pesos, três deles com o acento corrigido.
 - Testes: suíte do CI com 2922 a passar; o saneamento foi ensaiado antes em memória, com a folha real.
 - Riscos: voltar a importar a folha cria outra vez a «Agua» da linha repetida. Retirar antes essa linha da folha.
+
+## 2027-01-01 — Cantina: fotografias dos artigos
+
+- Âmbito: no ponto de venda, o cartão sem imagem mostra o nome uma só vez. Sem migration.
+- Produção, #1281: `63969a53`. Backup antes: `appgenesis-prod-pre-63969a53-20270101-103934.sql.gz`.
+- Produção, dados da Nº 1000: artigos com imagem de 0 para 49, gravados com `store_cover` no volume `app_bookstore_prod`. Origem: pasta `VC_PRODUTOS_Images` da folha; as imagens não entram no Git. Ficam sem imagem só os 5 menus.
+- Cada imagem foi comparada com o artigo. Quatro ficheiros eram capturas de ecrã e foram recortados (cinco artigos); em três usou-se a versão limpa que estava na mesma pasta.
+- Validação: 48 imagens no ponto de venda, nenhuma falhada (o 49.º artigo está inativo). Suíte do CI com 2922 a passar.
