@@ -107,7 +107,7 @@ def test_grupo_abre_os_tipos_e_junta_o_escolhido(pos, factory):  # noqa: F811
     pos.shot("grupo-cartao")
     pos.press("group", "Lanche")
     pos.shot("grupo")
-    pos.press("add", CAKE)
+    pos.press("take", CAKE)
     assert not pos.driver.find_elements(By.CSS_SELECTOR, ".pos-sheet")
     badge = pos.driver.find_element(By.CSS_SELECTOR, '[data-action="group"] [data-badge]')
     assert badge.is_displayed() and badge.text == "1"
@@ -127,8 +127,8 @@ def test_vender_menu_oferecer_e_pagar_uma_compra(pos, factory):  # noqa: F811
     pos.shot("combos")
     pos.press("filter", "category:")
     assert cards() == everything and len(everything) > 1
-    pos.press("add", MENU)
-    pos.press("add", COFFEE)
+    pos.press("take", MENU)
+    pos.press("take", COFFEE)
     pos.sees("2,50 €")
     pos.shot("venda")
     # Sem imagem, o nome ve-se uma vez: no quadrado de cor.
@@ -142,7 +142,7 @@ def test_vender_menu_oferecer_e_pagar_uma_compra(pos, factory):  # noqa: F811
     pos.press("next")
     assert _stock(factory)["Café"] == 8
 
-    pos.press("add", CAKE)
+    pos.press("take", CAKE)
     pos.press("gift")
     pos.press("gift-reason", "Visitante")
     # So o motivo escolhido leva o visto verde.
@@ -199,7 +199,7 @@ def test_check_in_e_comprovativo_por_email(pos, factory, outbox, monkeypatch):  
     pos.open("/cantina/pos")
 
     # Com check-in, o comprovativo segue sozinho.
-    pos.press("add", COFFEE)
+    pos.press("take", COFFEE)
     arrive()
     assert shown(".pos-guest") and not shown("[data-pos-checkin]")
     pos.shot("com-checkin")
@@ -217,7 +217,7 @@ def test_check_in_e_comprovativo_por_email(pos, factory, outbox, monkeypatch):  
     assert not shown(".pos-guest") and shown("[data-pos-checkin]")
 
     # Sem check-in, escreve-se o email.
-    pos.press("add", COFFEE)
+    pos.press("take", COFFEE)
     pos.press("charge")
     pos.press("exact")
     pos.press("pay")
@@ -236,7 +236,7 @@ def test_check_in_e_comprovativo_por_email(pos, factory, outbox, monkeypatch):  
     pos.press("next")
 
     # Uma oferta nao leva check-in, e ele nao passa para a venda seguinte.
-    pos.press("add", CAKE)
+    pos.press("take", CAKE)
     arrive()
     pos.press("gift")
     pos.press("gift-reason", "Visitante")
@@ -247,7 +247,7 @@ def test_check_in_e_comprovativo_por_email(pos, factory, outbox, monkeypatch):  
 
     # A credito, quem deve e quem fez check-in.
     arrive()
-    pos.press("add", COFFEE)
+    pos.press("take", COFFEE)
     pos.press("charge")
     pos.driver.execute_script("[...document.querySelectorAll('[data-action=method]')].find((row) => row.textContent.includes('Crédito')).click()")
     pos.sees("fica a dever")
@@ -259,7 +259,7 @@ def test_check_in_e_comprovativo_por_email(pos, factory, outbox, monkeypatch):  
     arrive()
     pos.sees("Deve 0,50 €")
     # Um check-in que ja nao serve: tira-se a pessoa e cobram-se os mesmos artigos.
-    pos.press("add", COFFEE)
+    pos.press("take", COFFEE)
     with factory() as session:
         for row in session.scalars(select(BookstoreCheckin)):
             row.expires_at = datetime.now(timezone.utc) - timedelta(days=2)
@@ -302,17 +302,21 @@ def test_definicoes_da_owner(pos, factory, monkeypatch):  # noqa: F811
 def test_sem_vender_sem_stock_o_menu_e_o_avulso_partilham_o_limite(pos, factory):  # noqa: F811
     _settings(factory, allow_sale_without_stock=False)
     pos.open("/cantina/pos")
-    for _ in range(2):
-        pos.press("add", MENU)
-    pos.press("add", CAKE)
+    pos.press("take", MENU)
+    # Tocar outra vez no cartao nao muda a quantidade: so o seletor muda.
+    pos.press("take", MENU)
+    pos.sees("Bolos e café já está na venda")
+    assert pos.driver.find_element(By.CSS_SELECTOR, f'.pos-book[data-value="{MENU}"] [data-badge]').text == "1"
+    pos.press("add", MENU)
+    pos.press("take", CAKE)
     pos.sees("5,00 €")
     # Cinco bolos: dois menus levam quatro e o avulso leva o quinto.
     for number, title in ((CAKE, "Bolo"), (MENU, "Bolos e café")):
         pos.press("add", number)
         pos.sees(f"{title}: o stock só dá para")
-    pos.press("add", COFFEE)
+    pos.press("take", COFFEE)
     pos.sees("5,50 €")
-    assert not pos.driver.find_elements(By.CSS_SELECTOR, '.pos-book[data-action="add"][data-value="3"]')  # agua sem stock
+    assert not pos.driver.find_elements(By.CSS_SELECTOR, '.pos-book[data-action="take"][data-value="3"]')  # agua sem stock
 
 
 def test_no_telemovel_nada_sai_do_ecra(pos):
