@@ -209,6 +209,7 @@ _DEPARTMENTS_ERROR_MESSAGES = {
     "duplicate_name": "Já existe um departamento com este nome.",
     "active_department": "Só é possível eliminar departamentos inativos.",
     "in_use": "Departamento em uso por membros; não pode ser eliminado.",
+    "in_supplies": "Departamento com saídas registadas em Mercadorias; não pode ser eliminado.",
     "menu_not_found": "Entidade ativa não identificada.",
 }
 

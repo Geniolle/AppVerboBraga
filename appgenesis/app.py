@@ -28,6 +28,7 @@ from appgenesis.routes.mobile_bookstore_caixa import router as mobile_bookstore_
 from appgenesis.routes.mobile_bookstore_pos import router as mobile_bookstore_pos_router
 from appgenesis.routes.mobile_routes import router as mobile_router
 from appgenesis.routes.profile import router as profile_router
+from appgenesis.routes.supplies import router as supplies_router
 from appgenesis.routes.users import router as user_router
 from appgenesis.routes.webhooks import router as webhook_router
 
@@ -110,5 +111,6 @@ def create_app() -> FastAPI:
     app.include_router(support_router)
     app.include_router(bookstore_router)
     app.include_router(canteen_router)
+    app.include_router(supplies_router)
     app.include_router(user_router)
     return app

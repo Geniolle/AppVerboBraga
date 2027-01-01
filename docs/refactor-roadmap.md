@@ -1878,3 +1878,12 @@ Só configuração em produção, sem código nem deploy.
 - Na Cantina e na Livraria, tocar outra vez na foto de um artigo que já está na venda não muda a quantidade: mostra um aviso. A quantidade muda em "+" e "−". Ler outra vez o código continua a somar.
 - Testes: suíte com 2964 passed; CI `test` e `browser` verdes. Cantina testada em browser; Livraria também, com um teste à parte que não ficou no repositório. Backup `appgenesis-prod-pre-92331935-20270101-174653.sql.gz`.
 - Validação em produção: saúde, erros e ficheiros servidos. O toque não foi experimentado no ecrã de produção, porque a sessão do browser estava numa entidade sem acesso aos pontos de venda.
+
+## 2027-01-01 — Mercadorias, etapa 1: módulo, tabelas, menus e acesso
+
+- Âmbito: base do módulo Mercadorias (cabazes e material de uso ou consumo). Três menus que validam módulo, função e entidade, ainda sem operações. Especificação: `docs/specs/mercadorias-v1.md`.
+- Migration `mercadorias01` (revê `cantina03`): `supplies_settings`, `supplies_lists`, `supplies_products`, `supplies_documents` e `supplies_movements`. Só cria tabelas novas.
+- Um departamento com saídas registadas em Mercadorias não se elimina, no ecrã e no Adam.
+- Testes: `tests/test_mercadorias_base_v1.py` (também em Postgres no CI). Comparado o SQL da migration com os modelos: iguais.
+- Produção: por instalar. `scripts/modules/setup_supplies.py` só corre na etapa 6, para o módulo não aparecer antes de estar pronto.
+- Riscos: nenhum ecrã foi validado no browser; os menus só aparecem depois da instalação.
