@@ -47,6 +47,7 @@ operador precisa diagnosticar ou corrigir um caso específico.
 | Script | Muta dados? | Notas |
 |---|---|---|
 | `modules/setup_bookstore.py` | Sim (idempotente, só cria o que falta) | Instala o módulo Livraria: módulo, secção e menus. `--activate <Nº>` ativa-o numa entidade. Mantém os nomes e a ordem mudados em Definições. |
+| `modules/setup_canteen.py` | Sim (idempotente, só cria o que falta) | Instala o módulo Cantina: módulo, secção e menus. `--activate <Nº>` ativa-o numa entidade e cria os motivos de oferta, se não houver nenhum. |
 
 ## Scripts removidos nesta auditoria
 

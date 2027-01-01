@@ -111,8 +111,13 @@ def customer_names(session: Session, sales: Iterable[BookstoreSale]) -> dict[int
     return {sale_id: name or names[buyer] for sale_id, (buyer, name) in rows.items()}
 
 
-def search_customers(session: Session, entity_id: int, text: str) -> list[FoundCustomer]:
-    """Pelo nome ou pelo telefone: pessoas dos Contactos e quem ja comprou a credito so com nome e telefone."""
+def search_customers(
+    session: Session, entity_id: int, text: str, sale: type = BookstoreSale
+) -> list[FoundCustomer]:
+    """Pelo nome ou pelo telefone: pessoas dos Contactos e quem ja comprou a credito so com nome e telefone.
+
+    sale: a tabela de vendas da loja. A Cantina usa a dela.
+    """
     words, digits = sort_key(text).split(), _digits(text)
     by_phone = len(digits) >= MIN_PHONE_DIGITS
     if len("".join(words)) < MIN_SEARCH:
@@ -140,8 +145,8 @@ def search_customers(session: Session, entity_id: int, text: str) -> list[FoundC
             found[(*buyer_key(buyer), "")] = FoundCustomer(
                 buyer_key(buyer), buyer, name, hint, "Contactos" if person_entity_id == entity_id else place)
     for name, phone in session.execute(
-        select(BookstoreSale.customer_name, BookstoreSale.customer_phone)
-        .where(BookstoreSale.entity_id == entity_id, BookstoreSale.customer_name.is_not(None)).distinct()
+        select(sale.customer_name, sale.customer_phone)
+        .where(sale.entity_id == entity_id, sale.customer_name.is_not(None)).distinct()
     ):
         if matches(name, phone):
             key = _phone_key(phone)

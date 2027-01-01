@@ -1812,3 +1812,10 @@ Só configuração em produção, sem código nem deploy.
 - **Âmbito:** `appgenesis/routes/mobile_bookstore_catalog.py` (`/scanner` e `/livros`, com a leitura e a gravação do site), `appgenesis-mobile/src/app/(app)/scanner.tsx`, `catalogo.tsx`, `checkin.tsx` (texto), `src/api.ts`. App 0.11.0. Sem migration.
 - **Testes:** `tests/test_mobile_bookstore_scanner_v1.py` e `appgenesis-mobile/tests/api.test.mjs`. Falta medir a leitura com livros reais no telemóvel.
 - **Riscos:** exige instalar o APK novo; o antigo continua a funcionar, sem o Scanner.
+
+## 2027-01-01 — Cantina: ponto de venda do Verbo Café
+
+- Âmbito: módulo novo `cantina` (`appgenesis/modules/canteen/`, `appgenesis/routes/canteen/`, `templates/modules/canteen/`, `static/js/modules/canteen/`), menus em `modules/menus.py`, acesso da Livraria generalizado ao módulo do menu (`routes/bookstore/access.py`), caixa aberta impede desligar (`entity_module_toggles.py`). Especificação: `docs/specs/cantina-pos-v1.md`.
+- Migration `cantina01`: 13 tabelas novas, nenhuma existente muda. Instalação: `scripts/modules/setup_canteen.py --activate <Nº>`.
+- Testes: `tests/test_cantina_*.py`; `tests/test_cantina_pos_browser.py` corre no job `browser` com servidor e base de dados próprios. A folha real foi simulada e importada em memória: 50 artigos, 5 menus, 53 compras, stock igual à soma dos movimentos e segunda importação sem repetidos. O job `browser` corre os testes da Cantina também em Postgres 16, com vendas simultâneas.
+- Riscos: depois de importar é preciso um inventário, porque as vendas antigas não entram.

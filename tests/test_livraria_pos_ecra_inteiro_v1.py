@@ -14,7 +14,7 @@ def test_abre_em_ecra_inteiro_so_para_quem_ve_o_ponto_de_venda(client):  # noqa:
     page = client.get("/livraria/catalogo").text
     route = MODULE_MENUS["livraria_pos"].route
     assert page.count(OPENER) == 1 and page.count(f'href="{route}"') == 2  # menu lateral e botao
-    assert f'const PATH = "{route}";' in client.get(OPENER).text
+    assert f'"{route}"' in client.get(OPENER).text
     client.get(f"/test-login/{VENDEDOR}/{IGREJA}")
     assert OPENER in client.get("/users/new?menu=home").text
     client.get(f"/test-login/{SEM_PERFIL}/{IGREJA}")

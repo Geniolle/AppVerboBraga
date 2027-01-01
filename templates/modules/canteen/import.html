@@ -1,0 +1,34 @@
+{% extends "modules/module_shell.html" %}
+
+{% block module_head %}
+  <link rel="stylesheet" href="/static/css/modules/bookstore/catalog.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/bookstore/import.css?v={{ asset_version }}">
+{% endblock %}
+
+{% block module_tabs %}
+  {% include "modules/canteen/catalog_tabs.html" %}
+{% endblock %}
+
+{% block module_content %}
+  <section class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1">
+    <h2>Importar a folha AppVerboCafé</h2>
+    <p class="bookstore-hint">No Google Sheets: Ficheiro, Transferir, Microsoft Excel (.xlsx). Até {{ max_mb }} MB.</p>
+    <p class="bookstore-hint">Simular não grava nada. Só são lidos os separadores VC_PRODUTOS, VC_STOCK, VC_PACK, VC_COMPRAS e VC_VENDAS, e o ficheiro não fica guardado.</p>
+    <form method="post" action="{{ import_route }}" enctype="multipart/form-data" class="admin-subprocess-form-v1" data-import-form data-max-mb="{{ max_mb }}">
+      <div class="field admin-subprocess-field-v1 bookstore-import-file">
+        <label for="importar-folha">Folha *</label>
+        <input id="importar-folha" name="folha" type="file" required accept=".xlsx">
+      </div>
+      <div class="form-action-row admin-subprocess-actions-v1">
+        <button type="submit" class="action-btn">Simular</button>
+        <button type="button" class="action-btn-cancel" data-appgenesis-cancel-local data-import-reset>Cancelar</button>
+      </div>
+    </form>
+    <p class="bookstore-import-status" role="status" data-import-status></p>
+  </section>
+  <div class="bookstore-import-report" data-import-report data-cover-url="{{ import_route }}/capa"></div>
+{% endblock %}
+
+{% block module_scripts %}
+  <script src="/static/js/modules/canteen/import_v1.js?v={{ asset_version }}"></script>
+{% endblock %}

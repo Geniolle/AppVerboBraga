@@ -1,0 +1,55 @@
+/* Cantina: so o que difere da Livraria. O resto vem de static/css/modules/bookstore. */
+
+/* (1) LISTAS */
+#cantina-caixas-table .admin-col-main-v1 { white-space: nowrap; }
+#cantina-movimentos-table [data-admin-column-key="by"] { text-align: left; }
+#cantina-relatorio-table .bookstore-col-date { text-align: right; }
+#cantina-editar .bookstore-summary { text-align: left; white-space: normal; }
+#cantina-editar :is(.bookstore-voided-note, .bookstore-hint, .bookstore-copy) { white-space: normal; }
+.bookstore-table .bookstore-cover { height: 40px; }
+
+/* (2) FORMULARIOS */
+.bookstore-form-grid > .canteen-price-hint,
+.bookstore-form-grid > .canteen-donation,
+.bookstore-form-grid > .canteen-pack { grid-column: 1 / -1; }
+.canteen-price-hint { margin: 0; text-align: left; white-space: normal; }
+.canteen-pack h3 { margin: 0; font-size: 14px; text-align: left; }
+.canteen-pack .bookstore-lines { margin-top: 10px; }
+.canteen-pack .canteen-pack-line { grid-template-columns: minmax(0, 1fr) 120px 44px; }
+.bookstore-line input[readonly] { background: #f1f5f9; }
+
+/* (3) PONTO DE VENDA: cartoes num balcao claro, em vez da estante de livros */
+.canteen-pos .pos-shelves { background: #f1f4f8; }
+
+.canteen-pos .pos-shelf {
+  grid-auto-rows: 232px;
+  gap: 12px;
+  padding: 14px;
+  background: none;
+}
+
+.canteen-pos .pos-book {
+  height: 232px;
+  padding: 0 8px;
+  border: 1px solid #dfe6ee;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.canteen-pos .pos-book:active { border-color: #94a3b8; }
+.canteen-pos .pos-shelf .pos-art { align-items: center; height: 132px; }
+.canteen-pos .pos-shelf .pos-art img { max-height: 116px; border-radius: 8px; box-shadow: none; }
+.canteen-pos .pos-shelf .pos-cover { width: 100%; height: 108px; }
+.canteen-pos .pos-cover { border-left: 0; border-radius: 8px; box-shadow: none; }
+.canteen-pos .pos-tag { background: #eef2f7; box-shadow: none; }
+.canteen-pos .pos-title { margin-top: 8px; }
+.canteen-pos .pos-book small { color: #5b6673; }
+.canteen-pos .pos-book .pos-cover small { color: #ffffffd9; }
+.canteen-pos .pos-badge { top: 6px; right: 6px; }
+.canteen-pos .pos-flag { top: 6px; left: 6px; }
+
+/* Contar faz-se com o telemovel: o campo Contado tem de se ver sem deslizar. */
+@media (max-width: 768px) {
+  #cantina-inventario-table :is([data-admin-column-key="code"], [data-admin-column-key="cost"], [data-admin-column-key="value"]) { display: none; }
+  .canteen-pack .canteen-pack-line { grid-template-columns: minmax(0, 1fr) 80px 44px; }
+}

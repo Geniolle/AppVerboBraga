@@ -37,7 +37,8 @@ from appgenesis.models import (
     SidebarMenuSetting,
     User,
 )
-from appgenesis.modules.menus import MODULE_MENUS
+from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY
+from appgenesis.modules.menus import MODULE_MENUS as ALL_MODULE_MENUS
 from appgenesis.routes.profile import page_handler
 from appgenesis.services import access_filter
 from appgenesis.services.page import _resolve_sidebar_menu_context, resolve_visible_menu_keys_v1
@@ -51,6 +52,7 @@ _spec.loader.exec_module(setup_bookstore)
 
 OWNER, IGREJA, OUTRA = 1, 2, 3
 ADMIN, VENDEDOR, SEM_PERFIL, SEM_EXIBIR, DE_OUTRA = 1, 2, 3, 4, 5
+MODULE_MENUS = {key: menu for key, menu in ALL_MODULE_MENUS.items() if menu.module_key == BOOKSTORE_MODULE_KEY}
 MENUS = set(MODULE_MENUS)
 FUNCTIONS = [
     {"key": "tudo", "status": "ativo", "authorization_profiles": [], "all_menus": True, "user_ids": [ADMIN, DE_OUTRA]},

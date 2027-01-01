@@ -1,4 +1,4 @@
-"""Entrada de todos os ecras da Livraria: login, modulo ativo na entidade e menu dado por uma funcao."""
+"""Entrada de todos os ecras da Livraria e da Cantina: login, modulo ativo na entidade e menu dado por uma funcao."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.domains.modules.permissions import require_module_access
 from appgenesis.models import User
-from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY
+from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.services.access_filter import resolve_menu_actions_v1
 from appgenesis.services.page import resolve_visible_menu_keys_v1
 from appgenesis.services.permissions import get_user_entity_permissions
@@ -33,7 +33,7 @@ class MenuAccess:
 # ###################################################################################
 def _resolve_access(session: Session, user: dict, entity_id: int | None, menu_key: str) -> MenuAccess:
     """403 sem o modulo ativo na entidade da sessao ou sem o menu dado por uma funcao."""
-    require_module_access(session, entity_id, BOOKSTORE_MODULE_KEY)
+    require_module_access(session, entity_id, MODULE_MENUS[menu_key].module_key)
     permissions = get_user_entity_permissions(session, user["id"], user["login_email"], entity_id)
     visible = resolve_visible_menu_keys_v1(session, user["id"], user["login_email"], entity_id)
     # A mesma regra do menu lateral: o que nao aparece la, nao abre aqui.
@@ -44,7 +44,7 @@ def _resolve_access(session: Session, user: dict, entity_id: int | None, menu_ke
 
 
 def menu_actions(session: Session, access: MenuAccess, menu_key: str) -> frozenset[str]:
-    """As acoes noutro menu da Livraria, para um ecra que grava nos dois. Vazio sem acesso a esse menu."""
+    """As acoes noutro menu do modulo, para um ecra que grava nos dois. Vazio sem acesso a esse menu."""
     if menu_key not in access.visible_menu_keys:
         return frozenset()
     return resolve_menu_actions_v1(

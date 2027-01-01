@@ -11,7 +11,8 @@ from appgenesis.models.modules import AppModule, EntityModuleEntitlement
 from appgenesis.modules.bookstore.buyers import leave_store
 from appgenesis.modules.bookstore.cash import current_cash
 from appgenesis.modules.bookstore.catalog import lock_entity
-from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY
+from appgenesis.modules.canteen.cash import current_cash as current_canteen_cash
+from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY, CANTEEN_MODULE_KEY
 from appgenesis.services.owner_scope import owner_entity_id_v1
 
 STATUS_ACTIVE_V1 = "active"
@@ -79,8 +80,14 @@ def list_entity_module_toggles_v1(session: Session, entity_id: int) -> list[dict
 
 
 # ###################################################################################
-# (3) REGRAS DA LIVRARIA: uma loja por entidade (docs/specs/livraria-entidades-v1.md)
+# (3) REGRAS DAS LOJAS: uma Livraria por entidade (docs/specs/livraria-entidades-v1.md) e caixa fechada ao desligar
 # ###################################################################################
+
+LOJAS_COM_CAIXA_V1 = {
+    BOOKSTORE_MODULE_KEY: ("Livraria", current_cash),
+    CANTEEN_MODULE_KEY: ("Cantina", current_canteen_cash),
+}
+
 
 def _antes_de_ligar_v1(session: Session, entity_id: int, module_key: str) -> None:
     if module_key == BOOKSTORE_MODULE_KEY:
@@ -88,11 +95,13 @@ def _antes_de_ligar_v1(session: Session, entity_id: int, module_key: str) -> Non
 
 
 def _antes_de_desligar_v1(session: Session, entity_id: int, module_key: str) -> None:
-    if module_key != BOOKSTORE_MODULE_KEY:
+    loja = LOJAS_COM_CAIXA_V1.get(module_key)
+    if loja is None:
         return
+    nome, caixa_aberta = loja
     lock_entity(session, entity_id)
-    if current_cash(session, entity_id) is not None:
-        raise ModuleToggleError("A Livraria tem a caixa aberta. Feche a caixa antes de a desativar.")
+    if caixa_aberta(session, entity_id) is not None:
+        raise ModuleToggleError(f"A {nome} tem a caixa aberta. Feche a caixa antes de a desativar.")
 
 
 # ###################################################################################

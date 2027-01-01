@@ -22,12 +22,11 @@ from appgenesis.modules.bookstore import buyers, credit, points
 from appgenesis.modules.bookstore.buyers import Buyer
 from appgenesis.modules.bookstore.settings import save_points, store_identity
 from appgenesis.modules.bookstore.stock import Actor
-from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.services import mobile_bookstore, mobile_home
 from scripts.modules.move_bookstore_entity import MoveError, count_rows, move
 
 from test_livraria_base_v1 import (  # noqa: F401 - client e factory sao fixtures
-    ADMIN, FUNCTIONS, IGREJA, OUTRA, OWNER, SEM_PERFIL, _person, client, factory,
+    MODULE_MENUS, ADMIN, FUNCTIONS, IGREJA, OUTRA, OWNER, SEM_PERFIL, _person, client, factory,
 )
 from test_livraria_pos_v1 import CASH_URL, ORIGIN, URL, _call, _done, _sell, _state, seller  # noqa: F401
 from test_livraria_pontos_v1 import _sale
