@@ -22,6 +22,7 @@
   #mercadorias-produtos-inativos-table :is([data-admin-column-key="category"], [data-admin-column-key="min"], [data-admin-column-key="availability"], [data-admin-column-key="status"]) { display: none; }
   .supplies-documents :is([data-admin-column-key="number"], [data-admin-column-key="first"], [data-admin-column-key="second"], [data-admin-column-key="total"], [data-admin-column-key="status"]) { display: none; }
   #mercadorias-historico-table :is([data-admin-column-key="date"], [data-admin-column-key="origin"], [data-admin-column-key="by"]) { display: none; }
+  #mercadorias-relatorio-table :is([data-admin-column-key="category"], [data-admin-column-key="minimum"], [data-admin-column-key="adjusted"], [data-admin-column-key="balance"]) { display: none; }
   .bookstore-line.supplies-line { grid-template-columns: minmax(0, 1fr) 44px; }
   .bookstore-line.supplies-line-entry { grid-template-columns: 90px minmax(0, 1fr) 44px; }
 }

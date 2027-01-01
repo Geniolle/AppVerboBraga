@@ -5,43 +5,13 @@ Cada ecra tem o seu ficheiro e valida o acesso em access.open_menu, o mesmo da L
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi import APIRouter
 
-from appgenesis.db.session import SessionLocal
-from appgenesis.modules.menus import MODULE_MENUS
-from appgenesis.routes.bookstore.access import open_menu
-from appgenesis.routes.supplies import movements, products
-from appgenesis.services.app_shell_context import get_app_shell_context_v1
-from appgenesis.services.request_cache import cached_request
-from appgenesis.web.templates import templates
+from appgenesis.routes.supplies import movements, products, reports
 
 router = APIRouter(tags=["mercadorias"])
-router.include_router(products.router)
-router.include_router(movements.router)
-
-REPORTS_MENU = "mercadorias_relatorios"
-
-
-def _page(request: Request, menu_key: str) -> Response:
-    with SessionLocal() as session:
-        access = open_menu(request, session, menu_key)
-        if isinstance(access, Response):
-            return access
-        return templates.TemplateResponse(
-            request,
-            "modules/supplies/page.html",
-            get_app_shell_context_v1(
-                session, user_id=access.user["id"], entity_id=access.entity_id, menu_key=menu_key,
-                visible_menu_keys=access.visible_menu_keys,
-            ),
-        )
-
-
-@router.get(MODULE_MENUS[REPORTS_MENU].route, name=REPORTS_MENU, response_class=HTMLResponse)
-@cached_request
-def reports_page(request: Request) -> Response:
-    return _page(request, REPORTS_MENU)
+for screen in (products, movements, reports):
+    router.include_router(screen.router)
 
 
 __all__ = ["router"]

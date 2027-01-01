@@ -1905,3 +1905,11 @@ Só configuração em produção, sem código nem deploy.
 - Os registos partilham uma só numeração por entidade: entrada 1, saída 2, contagem 3.
 - Testes: `tests/test_mercadorias_movimentos_v1.py`, com saídas ao mesmo tempo em Postgres no CI. Ecrãs vistos em computador e telemóvel, com dados de teste, fora de produção.
 - Adam: sem alteração. Não explica nem opera estes ecrãs.
+
+## 2027-01-01 — Mercadorias, etapa 4: relatórios e Excel
+
+- Etapa 3: PR [#1296](https://github.com/Geniolle/AppVerboBraga/pull/1296).
+- Âmbito: ecrã **Relatórios**, com Stock atual, Movimentos do período e Falta comprar, todos com Excel. Sem migration.
+- Os movimentos contam pela data do registo e sem os anulados. Anular um registo antigo muda, por isso, o relatório desse mês.
+- Testes: `tests/test_mercadorias_relatorios_v1.py` (também em Postgres no CI) confirma que os totais são a soma dos movimentos. Ecrãs vistos em computador e telemóvel, com dados de teste, fora de produção.
+- Adam: sem alteração.
