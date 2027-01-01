@@ -65,6 +65,7 @@ export default function BookScanner() {
       <BookForm
         book={book}
         categories={data.scanner.categories}
+        suppliers={data.scanner.suppliers}
         onSaved={(message) => {
           recordChanged(message);
           restart(`${message} Pode fotografar o livro seguinte.`);
@@ -190,9 +191,10 @@ function Shutter({ label, onPhoto }: { label: string; onPhoto: (uri: string) => 
 // Confirmar e guardar
 // ---------------------------------------------------------------------------
 function BookForm({
-  book, categories, onSaved, onCancel,
+  book, categories, suppliers, onSaved, onCancel,
 }: {
-  book: api.ScannedBook; categories: { id: number; name: string }[]; onSaved: (message: string) => void; onCancel: () => void;
+  book: api.ScannedBook; categories: { id: number; name: string }[]; suppliers: api.Supplier[];
+  onSaved: (message: string) => void; onCancel: () => void;
 }) {
   const [title, setTitle] = useState(book.title);
   const [author, setAuthor] = useState(book.author.name);
@@ -201,15 +203,55 @@ function BookForm({
   const [isbn, setIsbn] = useState(book.isbn);
   const [barcode, setBarcode] = useState(book.barcode);
   const [price, setPrice] = useState('');
+  // A capa da foto fica por defeito; a do site substitui-a quando a pessoa escolhe um livro encontrado.
+  const [cover, setCover] = useState(book.cover);
+  const [coverNote, setCoverNote] = useState('');
+  const [supplier, setSupplier] = useState(suppliers[0]?.name ?? '');
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  const [results, setResults] = useState<api.SiteBook[] | null>(null);
+  const [incomplete, setIncomplete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const search = async () => {
+    const chosen = suppliers.find((item) => item.name === supplier);
+    if (!chosen) return setSearchError('Escolha o fornecedor.');
+    setSearching(true);
+    setSearchError('');
+    setCoverNote('');
+    try {
+      const found = await api.searchSite(chosen.id, title, isbn);
+      setResults(found.results);
+      setIncomplete(found.incomplete);
+    } catch (reason) {
+      setResults(null);
+      setSearchError(reason instanceof Error ? reason.message : 'Não foi possível procurar no site.');
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const pick = async (found: api.SiteBook) => {
+    setTitle(found.title);
+    if (found.isbns.length === 1) setIsbn(found.isbns[0] ?? '');
+    setResults(null);
+    if (!found.cover) return setCoverNote('O site não tem capa. Fica a foto.');
+    try {
+      const site = await api.siteCover(found.cover);
+      setCover(site.cover);
+      setCoverNote('Capa do site.');
+    } catch {
+      setCoverNote('Não foi possível abrir a capa do site. Fica a foto.');
+    }
+  };
 
   const save = async () => {
     setBusy(true);
     setError('');
     try {
       const saved = await api.saveScannedBook({
-        title, author, publisher, isbn, barcode, price, cover: book.cover,
+        title, author, publisher, isbn, barcode, price, cover,
         category: categories.find((item) => item.name === category)?.id ?? null,
       });
       onSaved(saved.message);
@@ -226,7 +268,33 @@ function BookForm({
     <View style={styles.block}>
       <Notice message="Confirme os dados com o livro antes de guardar." />
       {notes.map((note) => <Notice key={note} message={note} />)}
-      <Image source={{ uri: book.cover }} accessibilityLabel="Capa que vai ficar no catálogo" resizeMode="contain" style={styles.cover} />
+      <Image source={{ uri: cover }} accessibilityLabel="Capa que vai ficar no catálogo" resizeMode="contain" style={styles.cover} />
+      {coverNote ? <Text size="small" tone="muted">{coverNote}</Text> : null}
+      {suppliers.length ? (
+        <Card style={styles.form}>
+          <Text bold>Procurar no site do fornecedor</Text>
+          <FieldInput
+            field={{
+              key: 'supplier', label: 'Fornecedor', type: 'list', supported: true, editable: true, required: false,
+              refresh: false, value: '', options: suppliers.map((item) => item.name),
+            }}
+            value={supplier}
+            onChange={(value) => setSupplier(value ?? '')}
+          />
+          <ErrorNote message={searchError} />
+          <Button soft label="Procurar no site" busy={searching} disabled={!title.trim()} onPress={() => void search()} />
+          {results && !results.length ? <Notice message="O site não tem este livro. Confirme os dados à mão." /> : null}
+          {incomplete ? <Notice message="Algumas páginas do site não responderam. Pode haver mais resultados." /> : null}
+          {results?.map((found) => (
+            <Button
+              key={`${found.title}-${found.isbns.join()}`}
+              plain
+              label={`${found.title}${found.isbns.length ? ` (${found.isbns.join(', ')})` : ''}`}
+              onPress={() => void pick(found)}
+            />
+          ))}
+        </Card>
+      ) : null}
       <Card style={styles.form}>
         <Line label="Título (obrigatório)" value={title} onChangeText={setTitle} unread={!book.title} />
         <Line label="Autor" value={author} onChangeText={setAuthor} unread={!book.author.name} autoCapitalize="words" />
