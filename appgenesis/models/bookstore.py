@@ -99,6 +99,8 @@ class BookstoreSettings(TimestampMixin, Base):
     logo_path: Mapped[Optional[str]] = mapped_column(String(255))
     receipt_header: Mapped[Optional[str]] = mapped_column(Text)
     receipt_footer: Mapped[Optional[str]] = mapped_column(Text)
+    # Com impressora, o ponto de venda tambem imprime o comprovativo.
+    receipt_printing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     # Check-in, pontos e vouchers: docs/specs/livraria-pontos-v1.md
     points_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     points_per_euro: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default=text("1"))

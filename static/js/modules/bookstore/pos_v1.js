@@ -42,6 +42,8 @@
     customer: null, clients: [], clientText: "", newName: "", newPhone: "", debt: null, received: false, thenCredit: false,
     // checkin: o QR que esta no ecra. checkinEnd: porque ja nao serve.
     checkin: null, checkinEnd: "",
+    // mail: o envio do comprovativo de uma venda, { number, stage: "sending" | "sent" | "failed", text }.
+    mail: null, email: "",
   };
 
   //###################################################################################
@@ -59,6 +61,7 @@
     cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
     books: '<path d="M4 4v16M8 4v16M12 4v16M15 5l4 15M4 20h16"/>',
     pause: '<path d="M9 5v14M15 5v14"/>', percent: '<path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
+    mail: '<path d="M3 5h18v14H3zM3 6l9 7 9-7"/>',
     print: '<path d="M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z"/>',
     erase: '<path d="M20 5H9l-6 7 6 7h11zM12 9l5 6M17 9l-5 6"/>', alert: '<path d="M12 4 2 20h20zM12 10v4M12 17h.01"/>',
   };
@@ -312,10 +315,42 @@
     }
     save();
     take(answer);
-    if (!answer.ok) {
+    if (answer.ok) {
+      autoReceipt(ui.sale);
+    } else {
       notice(answer.error);
     }
   });
+
+  // O comprovativo vai por email, sem prender o ecra: a venda ja esta gravada.
+  async function sendReceipt(sale, email) {
+    const mail = { number: sale.number, stage: "sending", text: "" };
+    ui.mail = mail;
+    notice("");
+    render();
+    const answer = await call("comprovativo", { number: sale.number, email }, true);
+    mail.stage = answer && answer.ok ? "sent" : "failed";
+    mail.text = answer ? answer.sent_to || answer.error : "O servidor não respondeu a tempo. O email pode ter seguido.";
+    const visible = ui.mail === mail && (ui.screen === "fim" ? ui.sale.number === sale.number
+      : ["vendas", "dividas"].includes(ui.screen) && ui.chosen === sale.number);
+    if (visible) {
+      if (mail.stage === "sent") {
+        ui.email = "";
+      }
+      render();
+    } else if (mail.stage === "failed") {
+      notice(`Comprovativo ${sale.document}: ${mail.text}`);
+    }
+  }
+
+  // Com uma pessoa na venda, segue sozinho para o email dela.
+  function autoReceipt(sale) {
+    ui.mail = null;
+    ui.email = "";
+    if (sale.person) {
+      sendReceipt(sale, "");
+    }
+  }
 
   // Com o credito no fim, para nunca ser a forma de pagamento sugerida.
   const allMethods = () => [...state.methods, ...(state.credit ? [{ ...state.credit, cash: false, credit: true }] : [])];
@@ -387,6 +422,7 @@
         ui.sale = sale;
         ui.received = true;
         ui.screen = "fim";
+        autoReceipt(sale);
         return;
       }
       if (sale && sale.due) {
@@ -534,6 +570,8 @@
     ui.voiding = false;
     ui.returned = false;
     ui.notes = "";
+    ui.mail = null;
+    ui.email = "";
   }
 
   // Repetir nao anula duas vezes: o servidor recusa. Sem resposta, le-se a venda para dizer o que ficou.
@@ -744,6 +782,20 @@
 
   const campaignText = (sale) => (sale.campaigns.length ? `Campanha: ${h(sale.campaigns.join(", "))}` : "");
 
+  // Enviar o comprovativo por email: no fim da venda e na lista de vendas.
+  function receiptPanel(sale, label, css) {
+    const mail = ui.mail && ui.mail.number === sale.number ? ui.mail : { stage: "", text: "" };
+    if (mail.stage === "sending") {
+      return '<p class="pos-mailed" role="status">A enviar o comprovativo…</p>';
+    }
+    if (mail.stage === "sent") {
+      return `<p class="pos-mailed" role="status">${icon("check")}<span>Enviado para ${h(mail.text)}</span></p>`;
+    }
+    return `<div class="pos-mail">${mail.text ? `<p class="pos-warning" role="alert">${h(mail.text)}</p>` : ""}` +
+      `<label class="pos-field" for="pos-email">${label}<input id="pos-email" type="text" maxlength="254" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none" data-keys="email" value="${h(ui.email)}"></label>` +
+      `${button("mail", sale.number, `${icon("mail")}Enviar comprovativo`, { css: `pos-big ${css} pos-print` })}</div>`;
+  }
+
   function salePanel() {
     const sale = ui.sales.find((row) => row.number === ui.chosen);
     if (!sale) {
@@ -759,7 +811,8 @@
       `<div>${sale.discount ? sumRow("Desconto incluído", sale.discount, "pos-muted") : ""}${sale.voucher ? sumRow("Do qual, voucher", sale.voucher, "pos-muted") : ""}${campaignText(sale) ? `<p class="pos-muted">${campaignText(sale)}</p>` : ""}${sumRow("Total", sale.total)}${payments.map((row) => sumRow(sale.voided ? `Devolvido em ${row.name}` : row.name + (row.at ? `, ${row.at}` : ""), sale.voided ? -row.amount : row.amount, "pos-muted")).join("")}` +
       `${sale.due ? sumRow("Falta pagar", sale.due) : ""}${sale.customer_due > sale.due ? sumRow("Deve em todas as vendas", sale.customer_due, "pos-muted") : ""}</div>` +
       (state.can_sell && sale.due ? button("receive", sale.number, "Receber dívida", { css: "pos-big pos-primary" }) : "") +
-      button("print", sale.number, `${icon("print")}Imprimir`, { css: "pos-big pos-plain pos-print" }) +
+      (state.can_sell ? receiptPanel(sale, sale.person ? "Outro email (opcional)" : "Email do cliente", "pos-plain") : "") +
+      (state.receipt.printing ? button("print", sale.number, `${icon("print")}Imprimir`, { css: "pos-big pos-plain pos-print" }) : "") +
       (state.can_void && !sale.voided ? button("void-start", "", "Anular venda", { css: "pos-big pos-plain pos-danger" }) : "");
   }
 
@@ -850,16 +903,20 @@
       const names = h((ui.received ? [last] : sale.payments).map((row) => row.name).join(" e "));
       const cash = (ui.received ? [last] : sale.payments).filter((row) => row.tendered !== null);
       const change = cash.reduce((sum, row) => sum + row.change, 0);
+      const mail = receiptPanel(sale, "Email do cliente (opcional)", "pos-ghost");
+      const mailing = ui.mail && ui.mail.stage !== "failed";
       const main = !ui.received && sale.due ? ["Fica a dever", sale.due]
         : cash.length ? ["Troco a entregar", change] : [`Pago em ${names}`, ui.received ? last.amount : sale.total];
       return `<div class="pos-done"><div class="pos-tick">${icon("check")}</div><p>${main[0]}</p><b>${euros(main[1])}</b>` +
         (ui.received
           ? `<p>${h(sale.customer)} pagou ${euros(last.amount)} em ${names}. ${sale.due ? `Ainda deve ${euros(sale.due)} da venda ${sale.document}` : `A venda ${sale.document} está paga`}.</p>`
-          : `<p>${sale.document}, de ${euros(sale.total)}, ${plural(sale.books, "livro", "livros")}, em ${names}</p>` +
+          : `<p>Comprovativo de venda n.º ${sale.document}</p>` +
+            // Com troco ou divida, o numero grande nao e o valor da venda.
+            `${sale.due || cash.length ? `<p>Total da venda: ${euros(sale.total)}</p>` : ""}` +
             `${sale.customer ? `<p>Cliente: ${h(sale.customer)}</p>` : ""}${sale.discount ? `<p>Desconto de ${euros(sale.discount)}${sale.voucher ? `, com voucher de ${euros(sale.voucher)}` : ""}</p>` : ""}${campaignText(sale) ? `<p>${campaignText(sale)}</p>` : ""}`) +
         `${pointsText(sale) ? `<p>${pointsText(sale)}</p>` : ""}` +
-        `${button("next", "", "Nova venda", { css: "pos-big pos-plain" })}` +
-        `${button("print", "", `${icon("print")}Imprimir comprovativo`, { css: "pos-big pos-ghost pos-print" })}</div>`;
+        `${mailing ? mail : ""}${button("next", "", "Nova venda", { css: "pos-big pos-plain" })}${mailing ? "" : mail}` +
+        `${state.receipt.printing ? button("print", "", `${icon("print")}Imprimir comprovativo`, { css: "pos-big pos-ghost pos-print" }) : ""}</div>`;
     },
 
     espera() {
@@ -1034,7 +1091,7 @@
   };
 
   //###################################################################################
-  // (7) COMPROVATIVO: SO APARECE NO PAPEL
+  // (7) COMPROVATIVO EM PAPEL: SO COM IMPRESSORA
   //###################################################################################
 
   const receiptBox = document.createElement("section");
@@ -1086,11 +1143,14 @@
     const rows = numeric ? ["1234567890"] : ["1234567890", "qwertyuiop", "asdfghjklç", "zxcvbnm"];
     if (input.dataset.keys === "text") {
       rows.push("áàâãéêíóôõú");
+    } else if (input.dataset.keys === "email") {
+      rows[2] = "asdfghjkl@";
+      rows[3] = "zxcvbnm._-+";
     }
     const key = (char) => button("key", char, h(char));
     keysBox.innerHTML = rows.map((row, index) =>
       `<div>${[...row].map(key).join("")}${index === (numeric ? 0 : 3) ? button("key", "back", icon("erase"), { name: "Apagar" }) : ""}</div>`).join("") +
-      `<div>${numeric ? "" : button("key", " ", "espaço", { css: "pos-key-space" })}${button("keys-done", "", "Pronto", { css: "pos-key-done" })}</div>`;
+      `<div>${numeric || input.dataset.keys === "email" ? "" : button("key", " ", "espaço", { css: "pos-key-space" })}${button("keys-done", "", "Pronto", { css: "pos-key-done" })}</div>`;
     keysBox.hidden = false;
     document.body.classList.add("pos-keys-open");
     input.focus();
@@ -1296,6 +1356,17 @@
     debts() { ui.sales = []; open("dividas"); chooseSale(0); loadDebts(); },
     receive(value) { ui.debt = ui.sales.find((sale) => sale.number === Number(value)); open("pagar"); render(); },
     "pay-debt": payDebt,
+    mail(value) {
+      const sale = ui.screen === "fim" ? ui.sale : ui.sales.find((row) => row.number === Number(value));
+      const email = ui.email.trim();
+      // Sem email escrito, so segue para quem tem ligacao. Depois de falhar, pede-se outro ou repete-se.
+      if (!email && !sale.person) {
+        notice("Escreva o email do cliente.");
+        $("#pos-email").focus();
+        return;
+      }
+      sendReceipt(sale, email);
+    },
     print: (value) => printReceipt(value ? ui.sales.find((sale) => sale.number === Number(value)) : ui.sale),
     unsplit() { startPayment(); render(); },
     "split-next"() {
@@ -1469,6 +1540,8 @@
     } else if (input.id === "pos-phone") {
       input.value = input.value.replace(/[^\d+ ]/g, "");
       ui.newPhone = input.value;
+    } else if (input.id === "pos-email") {
+      ui.email = input.value;
     } else if (input.id === "pos-sale") {
       input.value = input.value.replace(/\D/g, "").slice(-8);
       ui.saleNumber = input.value;
@@ -1564,6 +1637,8 @@
           ACTIONS["find-sale"]();
         } else if (field.id === "pos-phone") {
           ACTIONS["use-client"]();
+        } else if (field.id === "pos-email") {
+          ACTIONS.mail(ui.chosen);
         } else if (field.dataset.count) {
           const inputs = [...screenBox.querySelectorAll("[data-count]")];
           (inputs[inputs.indexOf(field) + 1] || $("#pos-notes")).focus();

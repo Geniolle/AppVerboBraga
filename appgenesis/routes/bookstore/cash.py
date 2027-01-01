@@ -280,6 +280,7 @@ def _settings_context(session: Session, access: MenuAccess, typed: dict[str, Any
         "values": typed or {
             "limite": limit, "cabecalho": header, "rodape": footer, "loja": name,
             "compradoras": [str(row.entity_number) for row in choices if row.id in served],
+            "impressora": settings.prints_receipts(session, access.entity_id),
         },
         "found": True, "receipt_limit": settings.MAX_RECEIPT_TEXT, "name_limit": settings.MAX_STORE_NAME,
         "logo": logo, "logo_max_mb": MAX_MB,
@@ -451,7 +452,7 @@ def cash_campaign_save(
 def cash_settings_save(
     request: Request, limite: str = Form(""), cabecalho: str = Form(""), rodape: str = Form(""), loja: str = Form(""),
     compradoras: Annotated[list[str] | None, Form()] = None, logotipo: UploadFile | None = File(None),
-    retirar_logotipo: str = Form(""),
+    retirar_logotipo: str = Form(""), impressora: str = Form(""),
 ) -> Response:
     with SessionLocal() as session:
         access = open_menu(request, session, MENU_KEY)
@@ -461,7 +462,7 @@ def cash_settings_save(
             return refuse(request, "Não tem permissão para esta ação.")
         entity_id, chosen, new_logo = access.entity_id, compradoras or [], ""
         try:
-            settings.save_settings(session, entity_id, limite, cabecalho, rodape, loja)
+            settings.save_settings(session, entity_id, limite, cabecalho, rodape, loja, bool(impressora))
             if buyers.can_serve_others(session, entity_id):
                 buyers.save_served_entities(session, entity_id, chosen)
             old_logo = settings.own_identity(session, entity_id)[1]
@@ -475,7 +476,8 @@ def cash_settings_save(
         except CatalogError as error:
             session.rollback()
             typed = {
-                "limite": limite, "cabecalho": cabecalho, "rodape": rodape, "loja": loja, "compradoras": chosen}
+                "limite": limite, "cabecalho": cabecalho, "rodape": rodape, "loja": loja, "compradoras": chosen,
+                "impressora": bool(impressora)}
             return _page(request, session, access, SETTINGS_TAB, typed=typed, error=str(error))
         except Exception:
             # O ficheiro so fica no disco se a base de dados ficar com ele.

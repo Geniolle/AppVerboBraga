@@ -386,8 +386,11 @@
           <textarea id="definicoes-{{ name }}" name="{{ name }}" rows="4" maxlength="{{ receipt_limit }}">{{ values[name] }}</textarea>
         </div>
         {% endfor %}
+        <div class="bookstore-field-capa">
+          <label class="bookstore-check"><input type="checkbox" name="impressora" value="1"{% if values.impressora %} checked{% endif %}> A loja tem impressora de comprovativos</label>
+        </div>
       </fieldset>
-      <p class="bookstore-hint">O cabeçalho sai por baixo do nome da loja. A frase «Documento interno. Não serve de fatura.» sai sempre.</p>
+      <p class="bookstore-hint">O comprovativo vai por email. Com impressora, o ponto de venda mostra também o botão Imprimir. O cabeçalho sai por baixo do nome da loja. A frase «Documento interno. Não serve de fatura.» sai sempre.</p>
       {% if can_edit %}
       <div class="form-action-row admin-subprocess-actions-v1">
         <button type="submit" class="action-btn">Guardar</button>

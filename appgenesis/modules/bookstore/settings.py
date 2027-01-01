@@ -54,6 +54,11 @@ def receipt_texts(session: Session, entity_id: int) -> tuple[str, str]:
     return (row.receipt_header or "", row.receipt_footer or "") if row else ("", "")
 
 
+def prints_receipts(session: Session, entity_id: int) -> bool:
+    row = session.get(BookstoreSettings, entity_id)
+    return bool(row and row.receipt_printing)
+
+
 def _receipt_text(value: str, label: str) -> str | None:
     """Ao contrario de clean_text, mantem as linhas."""
     clean = "\n".join(" ".join(line.split()) for line in str(value or "").splitlines()).strip()
@@ -73,6 +78,7 @@ def _row_to_change(session: Session, entity_id: int) -> BookstoreSettings:
 
 def save_settings(
     session: Session, entity_id: int, limit: str, header: str, footer: str, store_name: str,
+    printing: bool = False,
 ) -> None:
     clean = str(limit or "").replace("%", "").strip().replace(",", ".")
     if not re.fullmatch(r"[0-9]{1,3}(\.[0-9]{1,2})?", clean) or Decimal(clean) > 100:
@@ -82,6 +88,7 @@ def save_settings(
     row = _row_to_change(session, entity_id)
     row.discount_limit_percent, row.store_name = Decimal(clean), name or None
     row.receipt_header, row.receipt_footer = texts
+    row.receipt_printing = printing
     session.flush()
 
 
@@ -148,5 +155,5 @@ def save_points(
 
 __all__ = [
     "MAX_RECEIPT_TEXT", "MAX_STORE_NAME", "PointsRules", "allows_sale_without_stock", "discount_limit", "own_identity",
-    "points_rules", "receipt_texts", "save_logo", "save_points", "save_settings", "store_identity",
+    "points_rules", "prints_receipts", "receipt_texts", "save_logo", "save_points", "save_settings", "store_identity",
 ]

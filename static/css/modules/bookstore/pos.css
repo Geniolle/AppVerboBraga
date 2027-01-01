@@ -769,6 +769,16 @@
 .pos .pos-done .pos-big { width: 420px; max-width: 100%; min-height: 84px; font-size: 25px; }
 .pos .pos-done .pos-tick ~ .pos-big:first-of-type { margin-top: 20px; }
 
+.pos-mailed { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.pos-mailed svg { flex: none; width: 24px; height: 24px; color: var(--ok); }
+.pos-mail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.pos-done .pos-mailed svg { color: #62d394; }
+.pos-done .pos-mail { width: 420px; max-width: 100%; margin-top: 10px; }
+.pos-done .pos-mail .pos-field { font-size: 18px; }
+.pos-done .pos-mail .pos-warning { font-size: 18px; }
+.pos .pos-done .pos-mail .pos-big { min-height: 64px; margin-top: 0; font-size: 21px; }
+.pos-keys-open .pos-done { justify-content: flex-start; padding-bottom: 350px; }
+
 /* (8) JANELAS */
 .pos-overlay { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: #13233a8c; }
 

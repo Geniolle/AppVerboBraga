@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from decimal import Decimal
+from email.message import EmailMessage
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -23,7 +24,7 @@ from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import BookstoreCashSession
 from appgenesis.models.bookstore import BOOK_LIST_KINDS
 from appgenesis.modules.bookstore import cash as cash_service
-from appgenesis.modules.bookstore import campaigns, catalog, credit, points, sales, settings
+from appgenesis.modules.bookstore import campaigns, catalog, credit, points, receipts, sales, settings
 from appgenesis.modules.bookstore.buyers import Buyer
 from appgenesis.modules.bookstore.catalog import CatalogError
 from appgenesis.modules.bookstore.customers import CustomerInput, buyer_names
@@ -97,6 +98,12 @@ class DebtBody(BaseModel):
     payment: PaymentBody
     # A divida que a pessoa via no ecra.
     due: Cents
+
+
+class ReceiptBody(BaseModel):
+    number: Number
+    # Vazio: o email da pessoa da venda.
+    email: Annotated[str, Field(max_length=2000)] = ""
 
 
 class VoidBody(BaseModel):
@@ -181,6 +188,8 @@ def _sale_state(detail: SaleDetail) -> dict[str, Any]:
         "by": sale.seller_name,
         "total": _cents(sale.total),
         "customer": detail.customer_name,
+        # Uma pessoa com ligacao: o comprovativo pode ir para o email dela.
+        "person": sale.customer_member_id is not None,
         "due": _cents(detail.due),
         "discount": _cents(sale.discount_total),
         "voucher": _cents(detail.voucher),
@@ -255,7 +264,8 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
         "points": settings.points_rules(session, entity_id).enabled,
         # A forma de pagamento a credito, se estiver ativa.
         "credit": next(({"id": row.id, "name": row.name} for row in methods if row.is_credit), None),
-        "receipt": {"entity": store_name, "logo": logo, "header": header, "footer": footer},
+        "receipt": {"entity": store_name, "logo": logo, "header": header, "footer": footer,
+                    "printing": settings.prints_receipts(session, entity_id)},
         "cash": _cash_state(session, entity_id),
         "suggested_opening": _cents(cash_service.last_counted(session, entity_id)),
     }
@@ -352,6 +362,10 @@ def _payment(row: PaymentBody) -> PaymentInput:
     return PaymentInput(row.method, _euros(row.amount), None if row.tendered is None else _euros(row.tendered))
 
 
+def _public_url(request: Request) -> str:
+    return app_settings.APP_PUBLIC_URL or str(request.base_url).rstrip("/")
+
+
 @router.post(f"{ROUTE}/venda", name=f"{MENU_KEY}_venda")
 def pos_sale(request: Request, body: SaleBody) -> Response:
     def sell(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
@@ -373,8 +387,7 @@ def pos_checkin(request: Request) -> Response:
     """Um codigo novo, para a pessoa ler. docs/specs/livraria-pontos-v1.md"""
     def create(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
         row, token = points.create_checkin(session, access.entity_id, actor)
-        base = app_settings.APP_PUBLIC_URL or str(request.base_url).rstrip("/")
-        code = segno.make_qr(f"{base}{checkin_url(token)}", error="m")
+        code = segno.make_qr(f"{_public_url(request)}{checkin_url(token)}", error="m")
         return {"checkin": {
             "id": row.id, "seconds": int(points.QR_LIFE.total_seconds()),
             "image": code.svg_data_uri(scale=8, border=3, light="#fff"),
@@ -413,6 +426,24 @@ def pos_sales(request: Request, numero: int | None = Query(None, ge=1, le=999_99
         return {"sales": [_sale_state(row) for row in sales.find_sales(session, access.entity_id, numero)]}
 
     return _run(request, read, frozenset({ACTION_CRIAR, ACTION_ELIMINAR}))
+
+
+@router.post(f"{ROUTE}/comprovativo", name=f"{MENU_KEY}_comprovativo")
+def pos_receipt(request: Request, body: ReceiptBody) -> Response:
+    """Envia o comprovativo por email. A venda ja esta gravada: se o envio falhar, nada muda nela."""
+    prepared: list[EmailMessage] = []
+
+    def prepare(session: Session, access: MenuAccess, _: Actor) -> dict[str, Any]:
+        sale = sales.get_sale(session, access.entity_id, body.number)
+        email = receipts.receipt_recipient(session, sale, body.email)
+        prepared.append(receipts.build_receipt(session, sales.sale_detail(session, sale), email, _public_url(request)))
+        return {"sent_to": receipts.mask_email(email)}
+
+    reply = _run(request, prepare, with_state=False)
+    # So depois de _run: o servidor de email pode demorar e a ligacao a base de dados ja esta livre.
+    if reply.status_code == 200 and not receipts.send_receipt(prepared[0]):
+        return _reply(502, error="O email não foi enviado. Tente outra vez.")
+    return reply
 
 
 @router.post(f"{ROUTE}/anular", name=f"{MENU_KEY}_anular")
