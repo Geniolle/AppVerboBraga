@@ -1,7 +1,7 @@
 // Catálogo da Livraria no app: consulta, com leitura de código, e entrada para o Scanner. Regras: docs/specs/livraria-pos-v1.md (secções 6.3 e 6.5).
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import * as api from '@/api';
@@ -22,6 +22,7 @@ export default function Catalogo() {
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<api.CatalogBook | null>(null);
   const [scanning, setScanning] = useState(false);
+  const reading = useRef(false);
   const [notice, setNotice] = useState('');
   const [cameraPermission, askCamera] = useCameraPermissions();
 
@@ -38,11 +39,18 @@ export default function Catalogo() {
   const found = query.trim() ? pos.searchBooks(books, query).slice(0, 30) : [];
 
   const scanned = (code: string) => {
+    // A câmara envia o mesmo código várias vezes: só a primeira leitura conta.
+    if (reading.current) return;
+    reading.current = true;
     const book = pos.bookByCode(books, code);
     setScanning(false);
     if (!book) {
       setNotice('');
       setChosen(null);
+      if (catalog?.scanner) {
+        router.push({ pathname: '/scanner', params: { code } });
+        return;
+      }
       setQuery(code);
       return;
     }
@@ -51,6 +59,7 @@ export default function Catalogo() {
   };
 
   const startScan = async () => {
+    reading.current = false;
     if (!cameraPermission?.granted) {
       const result = await askCamera();
       if (!result.granted) {
