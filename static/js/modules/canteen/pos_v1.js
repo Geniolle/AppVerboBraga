@@ -652,7 +652,7 @@
     const left = state.sell_without_stock || stock > 0;
     // A vender sem stock, a falta nao impede nada: o aviso so enchia o ecra.
     const label = state.sell_without_stock ? "" : stock <= 0 ? "Sem stock" : stock === 1 ? "Último" : "";
-    return `<button type="button" class="pos-book${left ? "" : " is-out"}${product.cover ? "" : " is-plain"}${product.pack ? " is-combo" : ""}" data-action="${left && state.can_sell ? "add" : "detail"}" data-value="${product.number}" data-product="${product.number}">` +
+    return `<button type="button" class="pos-book${left ? "" : " is-out"}${product.cover ? "" : " is-plain"}${product.pack ? " is-combo" : ""}" data-action="${left && state.can_sell ? "take" : "detail"}" data-value="${product.number}" data-product="${product.number}">` +
       `<span class="pos-badge" data-badge${inCart(product.number) ? "" : " hidden"}>${inCart(product.number)}</span>${product.pack ? '<span class="pos-combo">Combo</span>' : ""}${label ? `<span class="pos-flag">${label}</span>` : ""}` +
       `<span class="pos-art">${cover(product)}</span><span class="pos-tag">${euros(product.price)}</span>` +
       `<span class="pos-title">${h(product.title)}</span><small>${h(about(product))}</small></button>`;
@@ -1322,12 +1322,18 @@
   }
 
   const ACTIONS = {
-    add(value) {
+    add(value) { addProduct(Number(value)); },
+    // O cartao so poe o artigo na venda: a quantidade muda no seletor.
+    take(value) {
       if (ui.layer === "group") {
         ui.layer = "";
         render();
       }
-      addProduct(Number(value));
+      if (inCart(Number(value))) {
+        notice(`${productOf(Number(value)).title} já está na venda. Mude a quantidade em + e −.`);
+      } else {
+        addProduct(Number(value));
+      }
     },
     group(value) { ui.layer = "group"; ui.group = value; render(); },
     less(value) { setQuantity(Number(value), inCart(Number(value)) - 1); drawCart(); },

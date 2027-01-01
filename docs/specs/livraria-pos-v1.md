@@ -10,7 +10,7 @@ Protótipo clicável: `docs/specs/assets/livraria-pos/prototipo.html` (abrir no 
 
 | Ecrã | O que faz |
 |---|---|
-| ![Venda](assets/livraria-pos/01-venda.png) | **Venda.** A estante da loja: tocar na capa junta o livro à venda. "+" e "−" mudam a quantidade. O total está sempre visível em Cobrar. |
+| ![Venda](assets/livraria-pos/01-venda.png) | **Venda.** A estante da loja: tocar na capa junta o livro à venda, uma só vez. Só "+" e "−" mudam a quantidade; ler outra vez o código do livro também junta mais um. O total está sempre visível em Cobrar. |
 | ![Pesquisa](assets/livraria-pos/02-pesquisa.png) | **Pesquisa.** Teclado no ecrã, com resultados a cada letra. Um leitor de código de barras junta o livro diretamente. |
 | ![Detalhe](assets/livraria-pos/03-detalhe.png) | **Detalhe.** Manter o dedo na capa mostra preço, stock e outros livros do autor. |
 | ![Pagamento](assets/livraria-pos/04-pagar.png) | **Pagamento.** Notas e teclado grandes; o troco calcula-se sozinho. Permite dois pagamentos na mesma venda. |

@@ -605,7 +605,7 @@
     return `<div class="pos-shelf">${books.map((book) => {
       const left = limitOf(book);
       const label = book.stock <= 0 ? "Esgotado" : book.stock === 1 ? "Último" : "";
-      return `<button type="button" class="pos-book${left ? "" : " is-out"}" data-action="${left && state.can_sell ? "add" : "detail"}" data-value="${book.number}" data-book="${book.number}">` +
+      return `<button type="button" class="pos-book${left ? "" : " is-out"}" data-action="${left && state.can_sell ? "take" : "detail"}" data-value="${book.number}" data-book="${book.number}">` +
         `<span class="pos-badge" data-badge hidden></span>${label ? `<span class="pos-flag">${label}</span>` : ""}` +
         `<span class="pos-art">${cover(book)}</span><span class="pos-tag">${euros(book.price)}${campaignOf(book) ? `<em>−${rules.percentText(campaignOf(book))}</em>` : ""}</span>` +
         `<span class="pos-title">${h(book.title)}</span><small>${h(book.author)}</small></button>`;
@@ -1267,6 +1267,14 @@
 
   const ACTIONS = {
     add: (value) => addBook(Number(value)),
+    // A capa so poe o livro na venda: a quantidade muda no seletor.
+    take(value) {
+      if (inCart(Number(value))) {
+        notice(`${bookOf(Number(value)).title} já está na venda. Mude a quantidade em + e −.`);
+      } else {
+        addBook(Number(value));
+      }
+    },
     less(value) { setQuantity(Number(value), inCart(Number(value)) - 1); drawCart(); },
     detail(value) { ui.layer = "detail"; ui.book = Number(value); ui.quantity = 1; render(); },
     amount(value) { ui.quantity += Number(value); render(); },
