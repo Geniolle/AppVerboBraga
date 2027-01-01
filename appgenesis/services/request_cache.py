@@ -37,6 +37,16 @@ def request_cache() -> Iterator[None]:
         _STORE.reset(token)
 
 
+@contextmanager
+def ensure_request_cache() -> Iterator[None]:
+    """Usa a memoria do pedido ou, se nao houver, abre uma so para este bloco. Para leituras sem bloqueios."""
+    if _STORE.get() is not None:
+        yield
+        return
+    with request_cache():
+        yield
+
+
 def cached_request(fn: Callable[..., T]) -> Callable[..., T]:
     """Decorador de uma rota: a memoria vale do principio ao fim do pedido."""
 
@@ -100,7 +110,9 @@ def memo(name: str) -> Callable[[Callable[..., T]], Callable[..., T]]:
     return decorator
 
 
-__all__ = ["bypass_request_cache", "cached_request", "clear_request_cache", "memo", "request_cache"]
+__all__ = [
+    "bypass_request_cache", "cached_request", "clear_request_cache", "ensure_request_cache", "memo", "request_cache",
+]
 
 
 def clear_request_cache() -> None:

@@ -14,6 +14,7 @@ from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.services.access_filter import resolve_menu_actions_v1
 from appgenesis.services.page import resolve_visible_menu_keys_v1
 from appgenesis.services.permissions import get_user_entity_permissions
+from appgenesis.services.request_cache import ensure_request_cache
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.web.templates import templates
 
@@ -33,6 +34,13 @@ class MenuAccess:
 # ###################################################################################
 def _resolve_access(session: Session, user: dict, entity_id: int | None, menu_key: str) -> MenuAccess:
     """403 sem o modulo ativo na entidade da sessao ou sem o menu dado por uma funcao."""
+    # As gravacoes nao tem memoria do pedido: sem ela, este calculo demorava perto de 30 segundos em producao.
+    # Fecha antes de gravar, para a gravacao ler sempre o estado real.
+    with ensure_request_cache():
+        return _read_access(session, user, entity_id, menu_key)
+
+
+def _read_access(session: Session, user: dict, entity_id: int | None, menu_key: str) -> MenuAccess:
     require_module_access(session, entity_id, MODULE_MENUS[menu_key].module_key)
     permissions = get_user_entity_permissions(session, user["id"], user["login_email"], entity_id)
     visible = resolve_visible_menu_keys_v1(session, user["id"], user["login_email"], entity_id)

@@ -1923,3 +1923,17 @@ Só configuração em produção, sem código nem deploy.
 - Testes: `tests/test_mercadorias_avisos_v1.py` (também em Postgres no CI), com a página real do Home.
 - Adam: sem alteração.
 - Falta a etapa 6: aprovar a lista de produtos, publicar, ativar na entidade 1001, criar os perfis e desativar o menu antigo Stock.
+
+## 2027-01-01 — Mercadorias, etapa 6: produção, ativação na 1001 e dados de teste
+
+- Etapa 5: PR [#1298](https://github.com/Geniolle/AppVerboBraga/pull/1298). Etapas 2 a 5 publicadas em produção (`1a1d58c8`), sem migration. Backup: `appgenesis-prod-pre-1a1d58c8-20270101-211937.sql.gz`.
+- Ativação na entidade 1001 com `scripts/modules/setup_supplies.py --activate 1001`. Backup: `appgenesis-prod-pre-ativar-mercadorias-20270101-213035.sql.gz`. Módulos 3 → 4, menus 48 → 51, ativações 4 → 5.
+- **Dados de teste, a limpar antes do uso real:** 75 produtos e o histórico da app antiga (402 linhas lidas). Produtos 0 → 75, registos 0 → 107, linhas de movimento 0 → 401, stock final 320, igual ao da app antiga, com os negativos a zero. Backup: `appgenesis-prod-pre-historico-mercadorias-20270101-213514.sql.gz`.
+  - A app antiga não indicava origem nem departamento: as entradas ficaram como Compra e as saídas com o Diaconato, com essa nota em cada registo.
+  - 5 linhas não entraram: duas com quantidade zero, o par +1 e −1 de Arroz de 04/11/2026 e a linha «Massa espirais , Óleo», que não é um produto.
+  - Uma entrada de abertura cobre as saídas que a app antiga aceitou sem stock, e um acerto final repõe os números dela.
+- Acesso: perfil e função **Mercadorias (Responsável)**, na configuração da 1001, atribuídos à conta da Livraria.
+- Defeitos encontrados a validar no browser e corrigidos no mesmo PR deste registo:
+  - Cada gravação demorava cerca de 28 segundos em Mercadorias. O cálculo do acesso não usava a memória do pedido nas gravações. A correção está em `open_menu`, comum à Livraria e à Cantina.
+  - Entre 769 e 1240 px de largura, as últimas colunas das listas (Estado, Ações, Stock) ficavam cortadas.
+- Por fazer: inventário real, perfis de Compras e Diaconato e desativar o menu antigo Stock.
