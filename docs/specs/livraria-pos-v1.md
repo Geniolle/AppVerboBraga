@@ -177,6 +177,14 @@ Os ecrãs do app vêm na etapa 2. Sem internet não se vende.
 - Sem ligação, a venda não avança; uma nova tentativa reutiliza o `request_id`, por isso não duplica a venda.
 - Recusa de negócio (409 `POS_RECUSADO`) mostra a mensagem e recarrega o estado.
 
+### 6.3 App (etapa 4: catálogo, só leitura)
+
+- Menu `livraria_catalogo` abre `/catalogo` no app (`OWN_SCREENS` em `menu.tsx`). Só com a ação Exibir do menu no site.
+- API `GET /api/mobile/v1/bookstore/catalogo` (`appgenesis/routes/mobile_bookstore_catalog.py`): livros ativos, com autor, editora, categoria, preço, stock, disponibilidade e códigos. Sem token responde 401.
+- Pesquisa por título, autor, editora ou código, e leitura de código de barras/ISBN pela câmara: mostra a ficha do livro. Não vende nem altera stock.
+- Sem ligação, não há pesquisa.
+- Caixa e Compras e stock continuam só no site.
+
 ## 7. Importação da folha
 
 Separador **Importar** do Catálogo, para quem tem Criar no Catálogo e em Compras e stock. A pessoa transfere a folha em `.xlsx`, simula, lê o relatório e só depois importa. O ficheiro não fica no servidor nem entra no Git, porque tem contactos de pessoas.

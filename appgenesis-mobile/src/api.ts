@@ -499,6 +499,14 @@ export type PosSaleBody = {
 };
 export type PosSale = { number: number; total: number };
 
+export type CatalogBook = {
+  number: number; title: string; price: number; stock: number; availability: 'ok' | 'low' | 'out';
+  availability_label: string; author: string; publisher: string; category: string; cover: string; codes: string[];
+};
+
+export const getCatalog = () =>
+  authorized<{ books: CatalogBook[] }>('/bookstore/catalogo').then((data) => data.books);
+
 export const getPos = () => authorized<{ state: PosState }>('/bookstore/pos/estado').then((data) => data.state);
 
 export const sellPos = (body: PosSaleBody) =>
