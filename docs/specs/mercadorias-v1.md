@@ -1,6 +1,6 @@
 # Mercadorias (v1)
 
-**Estado:** aprovada pelo dono do projeto em 2027-01-01. Em construção por etapas (secção 9): etapa 1 feita. O módulo ainda não está instalado nem ativo em nenhuma entidade.
+**Estado:** aprovada pelo dono do projeto em 2027-01-01. Em construção por etapas (secção 9): etapas 1 e 2 feitas. O módulo ainda não está instalado nem ativo em nenhuma entidade.
 
 Módulo **Mercadorias**: stock dos produtos dos cabazes e do material de uso ou consumo da igreja. Substitui as abas "Mercadorias" e "Mercadorias Stock" da AppVerboBraga (AppSheet).
 
@@ -20,7 +20,7 @@ Secção **Mercadorias**, com três menus. Nome, ícone, ordem e secção mudam-
 
 | Menu | Chave | Rota | O que tem |
 |---|---|---|---|
-| Produtos | `mercadorias_produtos` | `/mercadorias/produtos` | Produtos ativos e inativos, com foto, categoria e stock atual. Separadores para Categorias, Motivos e Definições |
+| Produtos | `mercadorias_produtos` | `/mercadorias/produtos` | Separadores **Produtos** (foto, categoria, stock atual, mínimo e disponibilidade), **Categorias**, **Motivos de saída** e **Definições** (dias de aviso da validade) |
 | Movimentos | `mercadorias_movimentos` | `/mercadorias/movimentos` | Botões Entrada, Saída e Inventário; lista dos movimentos |
 | Relatórios | `mercadorias_relatorios` | `/mercadorias/relatorios` | Stock atual, movimentos por período, falta comprar |
 
