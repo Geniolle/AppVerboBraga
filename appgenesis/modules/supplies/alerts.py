@@ -118,7 +118,7 @@ def supplies_alert_blocks_v1(
             "href": f"{MODULE_MENUS[MENU_KEY].route}?tab={tab}",
             "icon_key": (item.get("menu_config") or {}).get("sidebar_icon") or "",
             "rows": [
-                {"record_id": f"{tab}-{row.number}", "section_key": "", "about": about, "cells": [about, "-"]}
+                {"record_id": f"{tab}-{row.number}", "section_key": "", "about": about, "cells": [about]}
                 for row, about in rows
             ],
         }

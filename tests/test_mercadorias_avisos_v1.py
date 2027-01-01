@@ -12,6 +12,8 @@ from appgenesis.models import SuppliesProduct, SuppliesSettings
 from appgenesis.modules.supplies import alerts, stock
 from appgenesis.modules.supplies.stock import Actor, EntryInput, ExitInput, LineInput
 from appgenesis.routes.profile import page_handler
+from appgenesis.services.mobile_bell import build_bell
+from appgenesis.services.mobile_home import _Shape
 
 from test_mercadorias_base_v1 import (  # noqa: F401 - client e factory sao fixtures
     ADMIN, IGREJA, OUTRA, PROFILES, VENDEDOR, _department, _list_id, _product, client, factory,
@@ -136,6 +138,19 @@ def test_so_quem_tem_editar_em_movimentos(factory, world, monkeypatch, level, se
     monkeypatch.setitem(PROFILES[0], "menu_origin", MENU)
     monkeypatch.setitem(PROFILES[0], "authorization_level", level)
     assert bool(blocks(VENDEDOR)) is sees
+
+
+def test_na_app_e_so_um_cartao_informativo(factory, world):
+    _set(factory, min_stock=4)
+    with factory() as session:
+        [block] = alerts.supplies_alert_blocks_v1(
+            session, entity_id=IGREJA, user_id=ADMIN, sidebar_menu_settings=[], visible_menu_keys=(MENU,))
+    card = _Shape(set()).process(block, 0)
+    [row] = card["groups"][0]["rows"]
+    assert (card["title"], row["text"], row["detail"]) == (
+        "Stock abaixo do mínimo", "Arroz: 0 em stock, mínimo 4", "")
+    assert row["open"] is None and card["open"] is None
+    assert build_bell([card], 0)["pending_total"] == 0
 
 
 def test_sem_menu_ou_noutra_entidade_nada(factory, world):
