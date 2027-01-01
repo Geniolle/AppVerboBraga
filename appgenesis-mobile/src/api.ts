@@ -520,12 +520,21 @@ export const getCatalog = () => authorized<Catalog>('/bookstore/catalogo');
 
 // O servidor espera até 50 segundos pela leitura; o resto é para enviar as fotografias.
 const SCAN_TIMEOUT_MS = 90_000;
+// O servidor recusa pedidos acima de 6 MB, sem dizer porquê.
+const MAX_SCAN_BYTES = 5.5 * 1024 * 1024;
 
 /** Lê as fotografias. Não grava nada: repetir é seguro. */
 export async function scanBook(front: string, back: string) {
   const form = new FormData();
+  let total = 0;
   for (const [name, uri] of [['capa', front], ['contracapa', back]] as const) {
-    if (uri) form.append(name, await fetch(uri).then((response) => response.blob()), `${name}.jpg`);
+    if (!uri) continue;
+    const photo = await fetch(uri).then((response) => response.blob());
+    total += photo.size;
+    form.append(name, photo, `${name}.jpg`);
+  }
+  if (total > MAX_SCAN_BYTES) {
+    throw new ApiError('FOTOS_GRANDES', 'As fotografias são grandes demais. Tire outras, um pouco mais longe do livro.');
   }
   return authorized<ScannedBook | { existing: string }>(
     '/bookstore/catalogo/scanner', { method: 'POST', body: form }, SCAN_TIMEOUT_MS);

@@ -129,14 +129,17 @@ test('scanner: envia a capa e, se houver, a contracapa, com a sessão', async ()
   await enter();
   const normal = globalThis.fetch;
   const sent = [];
+  let heavy = false;
   globalThis.fetch = async (url, init) => {
-    if (String(url).startsWith('file:')) return { blob: async () => new Blob([String(url)]) };
+    if (String(url).startsWith('file:')) return { blob: async () => new Blob([heavy ? new Uint8Array(3 * 1024 * 1024) : String(url)]) };
     sent.push({ url: String(url), init });
     return { ok: true, status: 200, json: async () => ({ existing: '12, Livro' }) };
   };
   try {
     assert.deepEqual(await api.scanBook('file:///capa.jpg', ''), { existing: '12, Livro' });
     await api.scanBook('file:///capa.jpg', 'file:///contracapa.jpg');
+    heavy = true;
+    await assert.rejects(api.scanBook('file:///capa.jpg', 'file:///contracapa.jpg'), /grandes demais/);
   } finally {
     globalThis.fetch = normal;
   }

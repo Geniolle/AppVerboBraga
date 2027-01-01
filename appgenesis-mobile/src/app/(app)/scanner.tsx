@@ -12,6 +12,9 @@ import { Button, Card, ErrorNote, Notice, Placeholder, Screen, Skeleton, Text, u
 
 type Step = 'front' | 'back' | 'reading' | 'failed' | 'form';
 
+// O servidor reduz a 1600 píxeis: maior só demora a enviar. O Android usa o tamanho 4:3 mais próximo que o telemóvel tiver.
+const PHOTO_SIZE = Platform.OS === 'android' ? '2560x1920' : undefined;
+
 const messageOf = (reason: unknown) => (reason instanceof Error ? reason.message : 'Não foi possível ler o livro.');
 
 export default function BookScanner() {
@@ -155,8 +158,7 @@ function Shutter({ label, onPhoto }: { label: string; onPhoto: (uri: string) => 
     setBusy(true);
     setError('');
     try {
-      // 0.5 deixa a letra legível e as duas fotografias abaixo do limite de envio do servidor.
-      const photo = await camera.current?.takePictureAsync({ quality: 0.5 });
+      const photo = await camera.current?.takePictureAsync({ quality: 0.7 });
       if (!photo) throw new Error();
       onPhoto(photo.uri);
     } catch {
@@ -172,6 +174,7 @@ function Shutter({ label, onPhoto }: { label: string; onPhoto: (uri: string) => 
           ref={camera}
           style={styles.fill}
           facing="back"
+          pictureSize={PHOTO_SIZE}
           accessibilityLabel="Câmara para fotografar o livro"
           onCameraReady={() => setReady(true)}
           onMountError={() => setError('Não foi possível abrir a câmara. Feche as outras apps que a usam e tente de novo.')}
