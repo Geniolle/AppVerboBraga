@@ -1855,3 +1855,11 @@ Só configuração em produção, sem código nem deploy.
 - Dados em produção (entidade Nº 1000), com backup antes (`appgenesis-prod-pre-cantina-grupos-20270101-120714.sql.gz`): 6 grupos criados, artigos em grupo 0 → 17, matéria-prima 0 → 2 (nº 49 e 50). Artigos e combos 54, movimentos 67 e unidades 2336 iguais, sem diferenças de stock.
 - Testes: suíte com 2944 passed, 15 skipped, 2 xfailed; CI `test` e `browser` verdes. Validado no browser em produção, sem gravar: 40 cartões, 6 grupos, 5 combos.
 - Riscos: vender e fechar a caixa ainda não foram testados em produção.
+
+## 2027-01-01 — Cantina: check-in e comprovativo por email
+
+- Âmbito: check-in por QR no ponto de venda da Cantina, só para identificar quem compra; comprovativo por email, com o desenho e o envio da Livraria; lista própria de entidades que compram; impressora como opção, desligada. Especificação: `docs/specs/cantina-pos-v1.md`.
+- Migration `cantina03` (revê `cantina02`): `bookstore_checkins.shop`, `canteen_settings.checkin_enabled` e `receipt_printing`, `canteen_sales.checkin_id` e a tabela `canteen_buyer_entities`. Os check-ins existentes ficam da Livraria.
+- Testes: `tests/test_cantina_checkin_email_v1.py` (também em Postgres no CI) e o percurso completo em `tests/test_cantina_pos_browser.py`.
+- Adam: sem alteração. `docs/adam/COVERAGE.md` já diz que o Adam não explica nem opera os ecrãs da Cantina.
+- Riscos: a app instalada ainda fala de pontos na confirmação do check-in; o texto muda na próxima versão.

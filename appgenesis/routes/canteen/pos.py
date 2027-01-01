@@ -8,9 +8,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from decimal import Decimal
+from email.message import EmailMessage
 from typing import Annotated, Any
 from uuid import UUID
 
+import segno
 from fastapi import APIRouter, Query, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
@@ -19,17 +21,20 @@ from sqlalchemy.orm import Session
 from appgenesis.db.session import SessionLocal
 from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import CanteenCashSession
+from appgenesis.modules.bookstore import points
 from appgenesis.modules.bookstore.buyers import Buyer
 from appgenesis.modules.bookstore.catalog import CatalogError
-from appgenesis.modules.bookstore.customers import CustomerInput
+from appgenesis.modules.bookstore.customers import CustomerInput, buyer_names
+from appgenesis.modules.bookstore.receipts import MAX_EMAIL, mask_email, receipt_recipient, send_receipt
 from appgenesis.modules.bookstore.sales import MAX_PAYMENTS, PaymentInput
 from appgenesis.modules.canteen import cash as cash_service
-from appgenesis.modules.canteen import catalog, credit, sales, settings
+from appgenesis.modules.canteen import catalog, credit, receipts, sales, settings
 from appgenesis.modules.canteen.payment_methods import ensure_methods, list_methods
 from appgenesis.modules.canteen.sales import SaleDetail, SaleLineInput
 from appgenesis.modules.canteen.stock import Actor
 from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.routes.bookstore.access import NO_ACCESS, MenuAccess, open_menu
+from appgenesis.routes.bookstore.checkin import checkin_url, public_url
 from appgenesis.services.access_actions import ACTION_CRIAR, ACTION_EDITAR, ACTION_ELIMINAR
 from appgenesis.services.request_cache import cached_request
 from appgenesis.services.system_fields import format_created_at_v1
@@ -81,6 +86,15 @@ class SaleBody(BaseModel):
     customer: CustomerBody | None = None
     # O motivo de uma oferta. Sem ele, e uma venda.
     gift: Annotated[str, Field(max_length=2000)] | None = None
+    # O check-in de quem compra.
+    checkin: Number | None = None
+
+
+class ReceiptBody(BaseModel):
+    """Sem email, vai para o da pessoa da venda. Um email escrito serve para este envio e nao se guarda."""
+
+    number: Number
+    email: Annotated[str, Field(max_length=MAX_EMAIL)] = ""
 
 
 class CustomerSearchBody(BaseModel):
@@ -178,6 +192,8 @@ def _sale_state(detail: SaleDetail) -> dict[str, Any]:
         "by": sale.seller_name,
         "total": _cents(sale.total),
         "customer": detail.customer_name,
+        # Ha uma pessoa a quem enviar o comprovativo. O endereco nunca vem para o ecra.
+        "person": sale.customer_member_id is not None,
         "due": _cents(detail.due),
         "discount": _cents(sale.discount_total),
         # O motivo, numa oferta.
@@ -256,7 +272,9 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
         ],
         # A forma de pagamento a credito, se estiver ativa.
         "credit": next(({"id": row.id, "name": row.name} for row in methods if row.is_credit), None),
-        "receipt": {"entity": store_name, "logo": logo, "header": options.receipt_header, "footer": options.receipt_footer},
+        "receipt": {"entity": store_name, "logo": logo, "header": options.receipt_header, "footer": options.receipt_footer,
+                    "printing": options.printing},
+        "checkin": options.checkin,
         "cash": _cash_state(session, entity_id),
         "suggested_opening": _cents(cash_service.last_counted(session, entity_id)),
     }
@@ -361,11 +379,59 @@ def pos_sale(request: Request, body: SaleBody) -> Response:
             [SaleLineInput(row.product, row.quantity, _euros(row.price), _euros(row.percent)) for row in body.lines],
             [_payment(row) for row in body.payments],
             actor, can_edit=ACTION_EDITAR in access.actions,
-            customer=_customer(body.customer, access.entity_id), gift=body.gift,
+            customer=_customer(body.customer, access.entity_id), gift=body.gift, checkin_id=body.checkin,
         )
         return {"sale": _sale_state(sales.sale_detail(session, sale))}
 
     return _run(request, sell)
+
+
+@router.post(f"{ROUTE}/checkin", name=f"{MENU_KEY}_checkin")
+def pos_checkin(request: Request) -> Response:
+    """Um codigo novo, para quem compra ler. Abre o mesmo endereco do da Livraria."""
+    def create(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
+        row, token = points.create_checkin(session, access.entity_id, actor, points.CANTEEN)
+        code = segno.make_qr(f"{public_url(request)}{checkin_url(token)}", error="m")
+        return {"checkin": {
+            "id": row.id, "seconds": int(points.QR_LIFE.total_seconds()),
+            "image": code.svg_data_uri(scale=8, border=3, light="#fff"),
+        }}
+
+    return _run(request, create, with_state=False)
+
+
+@router.get(f"{ROUTE}/checkin", name=f"{MENU_KEY}_checkin_estado")
+def pos_checkin_status(request: Request, numero: int = Query(ge=1, le=999_999_999)) -> Response:
+    """Se a pessoa ja confirmou, o nome dela e o que deve aqui."""
+    def read(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
+        stage, row = points.checkin_status(session, access.entity_id, numero, actor.user_id, points.CANTEEN)
+        if row is None or row.member_id is None:
+            return {"stage": stage}
+        buyer = points.checkin_buyer(row)
+        return {"stage": stage, "guest": {
+            "id": row.id, "name": buyer_names(session, [buyer])[buyer],
+            "due": _cents(credit.buyer_due(session, access.entity_id, buyer)),
+        }}
+
+    return _run(request, read, with_state=False)
+
+
+@router.post(f"{ROUTE}/comprovativo", name=f"{MENU_KEY}_comprovativo")
+def pos_receipt(request: Request, body: ReceiptBody) -> Response:
+    """Envia o comprovativo por email. A venda ja esta gravada: se o envio falhar, nada muda nela."""
+    prepared: list[EmailMessage] = []
+
+    def prepare(session: Session, access: MenuAccess, _: Actor) -> dict[str, Any]:
+        sale = sales.get_sale(session, access.entity_id, body.number)
+        email = receipt_recipient(session, sale, body.email)
+        prepared.append(receipts.build_receipt(session, sales.sale_detail(session, sale), email, public_url(request)))
+        return {"sent_to": mask_email(email)}
+
+    reply = _run(request, prepare, with_state=False)
+    # So depois de _run: o servidor de email pode demorar e a ligacao a base de dados ja esta livre.
+    if reply.status_code == 200 and not send_receipt(prepared[0]):
+        return _reply(502, error="O email não foi enviado. Tente outra vez.")
+    return reply
 
 
 @router.get(f"{ROUTE}/vendas", name=f"{MENU_KEY}_vendas")

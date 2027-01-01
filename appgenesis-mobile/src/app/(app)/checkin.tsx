@@ -40,7 +40,7 @@ export default function Checkin() {
     const token = checkinToken(text);
     if (token) return void confirm(token);
     reading.current = true;
-    setError('Este código não é da livraria. Leia o que está no ecrã do ponto de venda.');
+    setError('Este código não é de check-in. Leia o que está no ecrã do ponto de venda.');
   };
   const again = () => {
     reading.current = false;
@@ -65,7 +65,7 @@ export default function Checkin() {
   } else if (linked) {
     content = (
       <View style={styles.block}>
-        <Text>Ao confirmar, esta compra fica ligada a si e dá pontos.</Text>
+        <Text>Ao confirmar, esta compra fica ligada a si. Na livraria, dá pontos.</Text>
         <Button label="Fazer check-in" onPress={() => void confirm(linked)} />
       </View>
     );
@@ -78,7 +78,7 @@ export default function Checkin() {
         {content}
         {done ? null : (
           <Text size="small" tone="muted">
-            Na livraria veem o seu nome, os seus pontos, os seus vouchers e o que tiver por pagar.
+            Na loja veem o seu nome e o que tiver por pagar. Na livraria, também os seus pontos e vouchers.
           </Text>
         )}
       </ScrollView>

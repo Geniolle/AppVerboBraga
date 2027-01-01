@@ -18,7 +18,6 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from appgenesis.config.settings import settings as app_settings
 from appgenesis.db.session import SessionLocal
 from appgenesis.menu_settings import get_sidebar_menu_settings
 from appgenesis.models import BookstoreCashSession
@@ -32,7 +31,7 @@ from appgenesis.modules.bookstore.payment_methods import ensure_methods, list_me
 from appgenesis.modules.bookstore.sales import PaymentInput, SaleDetail, SaleLineInput
 from appgenesis.modules.bookstore.stock import Actor
 from appgenesis.modules.menus import MODULE_MENUS
-from appgenesis.routes.bookstore.checkin import checkin_url
+from appgenesis.routes.bookstore.checkin import checkin_url, public_url
 from appgenesis.routes.bookstore.access import NO_ACCESS, MenuAccess, open_menu
 from appgenesis.services.access_actions import ACTION_CRIAR, ACTION_EDITAR, ACTION_ELIMINAR
 from appgenesis.services.request_cache import cached_request
@@ -362,10 +361,6 @@ def _payment(row: PaymentBody) -> PaymentInput:
     return PaymentInput(row.method, _euros(row.amount), None if row.tendered is None else _euros(row.tendered))
 
 
-def _public_url(request: Request) -> str:
-    return app_settings.APP_PUBLIC_URL or str(request.base_url).rstrip("/")
-
-
 @router.post(f"{ROUTE}/venda", name=f"{MENU_KEY}_venda")
 def pos_sale(request: Request, body: SaleBody) -> Response:
     def sell(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
@@ -387,7 +382,7 @@ def pos_checkin(request: Request) -> Response:
     """Um codigo novo, para a pessoa ler. docs/specs/livraria-pontos-v1.md"""
     def create(session: Session, access: MenuAccess, actor: Actor) -> dict[str, Any]:
         row, token = points.create_checkin(session, access.entity_id, actor)
-        code = segno.make_qr(f"{_public_url(request)}{checkin_url(token)}", error="m")
+        code = segno.make_qr(f"{public_url(request)}{checkin_url(token)}", error="m")
         return {"checkin": {
             "id": row.id, "seconds": int(points.QR_LIFE.total_seconds()),
             "image": code.svg_data_uri(scale=8, border=3, light="#fff"),
@@ -436,7 +431,7 @@ def pos_receipt(request: Request, body: ReceiptBody) -> Response:
     def prepare(session: Session, access: MenuAccess, _: Actor) -> dict[str, Any]:
         sale = sales.get_sale(session, access.entity_id, body.number)
         email = receipts.receipt_recipient(session, sale, body.email)
-        prepared.append(receipts.build_receipt(session, sales.sale_detail(session, sale), email, _public_url(request)))
+        prepared.append(receipts.build_receipt(session, sales.sale_detail(session, sale), email, public_url(request)))
         return {"sent_to": receipts.mask_email(email)}
 
     reply = _run(request, prepare, with_state=False)

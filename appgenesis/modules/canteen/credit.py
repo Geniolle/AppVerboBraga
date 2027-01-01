@@ -12,9 +12,10 @@ from decimal import Decimal
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from appgenesis.models import CanteenSale, CanteenSalePayment
+from appgenesis.models import CanteenBuyerEntity, CanteenSale, CanteenSalePayment
+from appgenesis.modules.bookstore.buyers import Buyer
 from appgenesis.modules.bookstore.catalog import CatalogError, sort_key
-from appgenesis.modules.bookstore.customers import FoundCustomer, customer_key, search_customers
+from appgenesis.modules.bookstore.customers import FoundCustomer, buyer_key, customer_key, search_customers
 from appgenesis.modules.bookstore.sales import PaymentInput
 from appgenesis.modules.canteen.cash import is_stale, lock_open_cash
 from appgenesis.modules.canteen.sales import (
@@ -65,9 +66,14 @@ def list_debts(session: Session, entity_id: int) -> list[Debt]:
 
 def find_customers(session: Session, entity_id: int, text: str) -> list[tuple[FoundCustomer, Decimal]]:
     """Os clientes encontrados e quanto cada um ja deve."""
-    found = search_customers(session, entity_id, text, CanteenSale)
+    found = search_customers(session, entity_id, text, CanteenSale, CanteenBuyerEntity)
     totals = _due_by_customer(_open_sales(session, entity_id)) if found else {}
     return [(row, totals.get(row.key, ZERO)) for row in found]
+
+
+def buyer_due(session: Session, entity_id: int, buyer: Buyer) -> Decimal:
+    """Quanto uma pessoa ja deve nesta cantina."""
+    return _due_by_customer(_open_sales(session, entity_id)).get(buyer_key(buyer), ZERO)
 
 
 # ###################################################################################
@@ -97,4 +103,4 @@ def receive_debt(
     return sale
 
 
-__all__ = ["Debt", "find_customers", "list_debts", "receive_debt"]
+__all__ = ["Debt", "buyer_due", "find_customers", "list_debts", "receive_debt"]

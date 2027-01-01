@@ -11,6 +11,7 @@
   const noticeBox = $("#pos-notice");
   const header = $(".pos-top");
   const cashPill = $("[data-pos-cash]");
+  const checkinPill = $("[data-pos-checkin]");
   const searchBox = $("[data-pos-search-box]");
   const STORAGE_KEY = `appgenesis:cantina-pos-v1:${data.storage_key}`;
   const HELD_KEY = `appgenesis:cantina-pos-v1:espera:${data.held_key}`;
@@ -25,6 +26,9 @@
   let cart = [];
   let percent = 0;
   let pending = null;
+  // guest: quem fez check-in para esta venda. Anda sempre com os artigos: em espera, ao limpar e no fim, para nunca
+  // passar para a pessoa seguinte.
+  let guest = null;
   let busy = false;
   let turn = 0;
   const ui = {
@@ -35,6 +39,10 @@
     target: 0, split: false, first: null, sales: [], chosen: 0, saleNumber: "", voiding: false, returned: false,
     // customer: quem fica a dever nesta venda. debt: a venda de que se recebe a divida. thenCredit: o resto fica a dever.
     customer: null, clients: [], clientText: "", newName: "", newPhone: "", debt: null, received: false, thenCredit: false,
+    // checkin: o QR que esta no ecra. checkinEnd: porque ja nao serve.
+    checkin: null, checkinEnd: "",
+    // mail: o envio do comprovativo de uma venda, { number, stage: "sending" | "sent" | "failed", text }.
+    mail: null, email: "",
   };
 
   //###################################################################################
@@ -52,6 +60,7 @@
     cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
     cup: '<path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a2.5 2.5 0 0 1 0 5h-2M8 3v3M12 3v3"/>',
     gift: '<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C8 7 7 3 9.5 3S12 7 12 7zM12 7c4 0 5-4 2.5-4S12 7 12 7z"/>',
+    mail: '<path d="M3 5h18v14H3zM3 6l9 7 9-7"/>',
     pause: '<path d="M9 5v14M15 5v14"/>', percent: '<path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
     print: '<path d="M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z"/>',
     erase: '<path d="M20 5H9l-6 7 6 7h11zM12 9l5 6M17 9l-5 6"/>', alert: '<path d="M12 4 2 20h20zM12 10v4M12 17h.01"/>',
@@ -89,8 +98,8 @@
 
   function save() {
     try {
-      if (cart.length || pending) {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ cart, percent, pending }));
+      if (cart.length || pending || guest) {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ cart, percent, pending, guest }));
       } else {
         window.localStorage.removeItem(STORAGE_KEY);
       }
@@ -105,6 +114,7 @@
       cart = Array.isArray(saved.cart) ? saved.cart : [];
       percent = saved.percent || 0;
       pending = saved.pending || null;
+      guest = saved.guest || null;
     } catch (error) {
       cart = [];
       pending = null;
@@ -150,6 +160,7 @@
 
   function emptyCart() {
     cart = [];
+    guest = null;
     percent = 0;
     save();
   }
@@ -201,7 +212,7 @@
     }
   }
 
-  const currentAsHeld = (name) => ({ id: window.crypto.randomUUID(), name, at: Date.now(), cart, percent });
+  const currentAsHeld = (name) => ({ id: window.crypto.randomUUID(), name, at: Date.now(), cart, percent, guest });
 
   //###################################################################################
   // (3) SERVIDOR
@@ -309,6 +320,7 @@
       ui.screen = "fim";
       // A venda seguinte comeca com a lista inteira.
       setQuery("");
+      autoReceipt(ui.sale);
     } else {
       ui.screen = "venda";
     }
@@ -318,6 +330,36 @@
       notice(answer.error);
     }
   });
+
+  // O comprovativo vai por email, sem prender o ecra: a venda ja esta gravada.
+  async function sendReceipt(sale, email) {
+    const mail = { number: sale.number, stage: "sending", text: "" };
+    ui.mail = mail;
+    notice("");
+    render();
+    const answer = await call("comprovativo", { number: sale.number, email }, true);
+    mail.stage = answer && answer.ok ? "sent" : "failed";
+    mail.text = answer ? answer.sent_to || answer.error : "O servidor não respondeu a tempo. O email pode ter seguido.";
+    const visible = ui.mail === mail && (ui.screen === "fim" ? ui.sale.number === sale.number
+      : ["vendas", "dividas"].includes(ui.screen) && ui.chosen === sale.number);
+    if (visible) {
+      if (mail.stage === "sent") {
+        ui.email = "";
+      }
+      render();
+    } else if (mail.stage === "failed") {
+      notice(`Comprovativo ${sale.document}: ${mail.text}`);
+    }
+  }
+
+  // Com uma pessoa na venda, segue sozinho para o email dela.
+  function autoReceipt(sale) {
+    ui.mail = null;
+    ui.email = "";
+    if (sale.person) {
+      sendReceipt(sale, "");
+    }
+  }
 
   // Com o credito no fim, para nunca ser a forma de pagamento sugerida.
   const allMethods = () => [...state.methods, ...(state.credit ? [{ ...state.credit, cash: false, credit: true }] : [])];
@@ -335,11 +377,14 @@
     ui.method = state.methods.length ? state.methods[0].id : null;
   }
 
+  // Quem fica a dever: com check-in e sempre essa pessoa.
+  const debtor = () => guest || ui.customer;
+
   function pay() {
     const method = methodOf(ui.method);
     const tendered = rules.parseCents(ui.typed);
     if (busy || pending || ui.split || !method || !cart.length || due() <= 0 || (method.cash && tendered < due())
-      || (method.credit && !ui.customer)) {
+      || (method.credit && !debtor())) {
       return;
     }
     const { entity, member, name, phone } = ui.customer || {};
@@ -355,7 +400,8 @@
         lines: cart.map((line) => ({
           product: line.product, quantity: line.quantity, price: productOf(line.product).price, percent: percentOf(line),
         })),
-        ...(method.credit ? { customer: member ? { entity, member } : { name, phone } } : {}),
+        ...(guest ? { checkin: guest.id } : {}),
+        ...(method.credit && !guest ? { customer: member ? { entity, member } : { name, phone } } : {}),
       },
     };
     save();
@@ -404,6 +450,7 @@
         ui.sale = sale;
         ui.received = true;
         ui.screen = "fim";
+        autoReceipt(sale);
         return;
       }
       if (sale && sale.due) {
@@ -417,6 +464,53 @@
       notice(answer ? answer.error : sale ? "O servidor não respondeu e nada ficou registado. Tente outra vez."
         : "Sem ligação ao servidor. Tente outra vez: não se recebe duas vezes.");
     });
+  }
+
+  const CHECKIN_POLL_MS = 1500;
+
+  // O QR fica no ecra ate a pessoa confirmar no telemovel, ou ate o codigo acabar.
+  async function startCheckin() {
+    ui.layer = "checkin";
+    ui.checkin = null;
+    ui.checkinEnd = "";
+    render();
+    const answer = await call("checkin", {}, true);
+    if (ui.layer !== "checkin" || ui.checkin) {
+      return;
+    }
+    if (!answer || !answer.ok) {
+      ui.checkinEnd = answer ? answer.error : "Sem ligação ao servidor.";
+    } else {
+      ui.checkin = answer.checkin;
+      window.setTimeout(pollCheckin, CHECKIN_POLL_MS, answer.checkin);
+    }
+    render();
+  }
+
+  async function pollCheckin(own) {
+    const watching = () => ui.layer === "checkin" && ui.checkin === own;
+    if (!watching()) {
+      return;
+    }
+    const answer = await call(`checkin?numero=${own.id}`, null, true);
+    if (!watching()) {
+      return;
+    }
+    if (answer && answer.status === 401) {
+      ui.checkinEnd = answer.error;
+    } else if (answer && answer.ok && answer.guest) {
+      guest = answer.guest;
+      save();
+      ui.layer = "";
+      notice(`Check-in de ${guest.name}.`);
+    } else if (answer && answer.ok && answer.stage === "expired") {
+      ui.checkinEnd = "Este código acabou.";
+    } else {
+      window.setTimeout(pollCheckin, CHECKIN_POLL_MS, own);
+      return;
+    }
+    ui.checkin = null;
+    render();
   }
 
   const loadDebts = () => work(async () => {
@@ -503,6 +597,8 @@
     ui.voiding = false;
     ui.returned = false;
     ui.notes = "";
+    ui.mail = null;
+    ui.email = "";
   }
 
   // Repetir nao anula duas vezes: o servidor recusa. Sem resposta, le-se a venda para dizer o que ficou.
@@ -573,13 +669,18 @@
       `${state.products.some((product) => product.brand) ? pick("brand", "Marca", "cup") : ""}</div>`;
   }
 
+  function guestPanel() {
+    return !guest ? "" : `<div class="pos-guest"><div>${icon("user")}<span>${h(guest.name)}<small>${guest.due ? `Deve ${euros(guest.due)}` : "Check-in feito"}</small></span>` +
+      `${button("guest-out", "", icon("close"), { css: "pos-icon", name: `Tirar o check-in de ${guest.name}` })}</div></div>`;
+  }
+
   function cartPanel() {
     if (!state.can_sell) {
       return `<div class="pos-empty">${icon("cup")}<p>Pode consultar os artigos.<br>Para vender, peça acesso ao administrador.</p></div>`;
     }
     const held = heldSales().length;
     if (!cart.length) {
-      return `<h2>Venda</h2><div class="pos-empty">${icon("cup")}<p>Toque num artigo<br>para começar a venda.</p></div>` +
+      return `<h2>Venda</h2>${guestPanel()}<div class="pos-empty">${icon("cup")}<p>Toque num artigo<br>para começar a venda.</p></div>` +
         (held ? button("held", "", `${icon("pause")}${plural(held, "venda", "vendas")} em espera`, { css: "pos-big pos-plain pos-held-open" }) : "");
     }
     const lines = cart.map((line) => {
@@ -592,7 +693,7 @@
     const discount = cartDiscount();
     return `<div class="pos-cart-head"><h2>Venda</h2><span>${plural(cartItems(cart), "artigo", "artigos")}</span>` +
       `${button("held", "", `${icon("pause")}Espera${held ? `<i class="pos-count-badge">${held}</i>` : ""}`, { css: "pos-hold" })}` +
-      `${button("clear", "", icon("trash"), { css: "pos-icon", name: "Limpar a venda" })}</div><div class="pos-lines"><ul>${lines}</ul></div>` +
+      `${button("clear", "", icon("trash"), { css: "pos-icon", name: "Limpar a venda" })}</div><div class="pos-lines">${guestPanel()}<ul>${lines}</ul></div>` +
       (state.discount_limit || discount
         ? button("discount", "", `${icon("percent")}<span>Desconto</span>${discount ? `<b>${euros(-discount)}</b>` : ""}`, { css: "pos-discount" }) : "") +
       (state.can_gift ? button("gift", "", `${icon("gift")}<span>Registar como oferta</span>`, { css: "pos-discount" }) : "") +
@@ -696,7 +797,7 @@
   }
 
   function creditPanel(total) {
-    const customer = ui.customer;
+    const customer = debtor();
     if (!customer) {
       return `<div class="pos-list">${textField("pos-client", "Quem fica a dever? Nome ou telefone", ui.clientText, 120)}<div data-clients>${clientRows()}</div>` +
         `<h3>Não está nos Contactos</h3><div class="pos-find">${textField("pos-name", "Nome", ui.newName, 150)}${textField("pos-phone", "Telefone", ui.newPhone, 20, "number")}` +
@@ -707,7 +808,7 @@
       (customer.due ? `<p class="pos-warning">Já deve ${euros(customer.due)}. Passa a dever ${euros(customer.due + total)}.</p>` : customer.contact ? "" : '<p class="pos-muted">Não tem outras dívidas.</p>') +
       confirmButton("pay", "Registar a crédito", false) +
       (ui.first || total < 2 || !state.methods.length ? "" : button("pay-part", "", "Receber já uma parte", { css: "pos-big pos-plain" })) +
-      `${button("other-client", "", "Escolher outra pessoa", { css: "pos-big pos-plain" })}</div>`;
+      `${guest ? "" : button("other-client", "", "Escolher outra pessoa", { css: "pos-big pos-plain" })}</div>`;
   }
 
   // O dinheiro sai da gaveta aberta agora; o resto devolve-se no terminal ou na aplicacao, antes de anular.
@@ -722,6 +823,20 @@
       (others ? button("returned", "", `<i>${ui.returned ? icon("check") : ""}</i><span>Já devolvi ${h(others)}</span>`, { css: "pos-tickbox", on: ui.returned }) : "") +
       `${textField("pos-notes", "Motivo *", ui.notes)}<p class="pos-muted">Os artigos voltam ao stock. Não é possível desfazer.</p>` +
       confirmButton("void", "Anular venda", missing || (others && !ui.returned)) + button("void-stop", "", "Voltar", { css: "pos-big pos-plain" });
+  }
+
+  // Enviar o comprovativo por email: no fim da venda e na lista de vendas.
+  function receiptPanel(sale, label, css) {
+    const mail = ui.mail && ui.mail.number === sale.number ? ui.mail : { stage: "", text: "" };
+    if (mail.stage === "sending") {
+      return '<p class="pos-mailed" role="status">A enviar o comprovativo…</p>';
+    }
+    if (mail.stage === "sent") {
+      return `<p class="pos-mailed" role="status">${icon("check")}<span>Enviado para ${h(mail.text)}</span></p>`;
+    }
+    return `<div class="pos-mail">${mail.text ? `<p class="pos-warning" role="alert">${h(mail.text)}</p>` : ""}` +
+      `<label class="pos-field" for="pos-email">${label}<input id="pos-email" type="text" maxlength="254" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none" data-keys="email" value="${h(ui.email)}"></label>` +
+      `${button("mail", sale.number, `${icon("mail")}Enviar comprovativo`, { css: `pos-big ${css} pos-print` })}</div>`;
   }
 
   function salePanel() {
@@ -739,7 +854,8 @@
       `<div>${sale.gift ? `<p>Oferta: ${h(sale.gift)}</p>${sumRow("Valor oferecido", sale.value, "pos-muted")}` : sale.discount ? sumRow("Desconto incluído", sale.discount, "pos-muted") : ""}${sumRow("Total", sale.total)}${payments.map((row) => sumRow(sale.voided ? `Devolvido em ${row.name}` : row.name + (row.at ? `, ${row.at}` : ""), sale.voided ? -row.amount : row.amount, "pos-muted")).join("")}` +
       `${sale.due ? sumRow("Falta pagar", sale.due) : ""}${sale.customer_due > sale.due ? sumRow("Deve em todas as vendas", sale.customer_due, "pos-muted") : ""}</div>` +
       (state.can_sell && sale.due ? button("receive", sale.number, "Receber dívida", { css: "pos-big pos-primary" }) : "") +
-      button("print", sale.number, `${icon("print")}Imprimir`, { css: "pos-big pos-plain pos-print" }) +
+      (state.can_sell ? receiptPanel(sale, sale.person ? "Outro email (opcional)" : "Email do cliente", "pos-plain") : "") +
+      (state.receipt.printing ? button("print", sale.number, `${icon("print")}Imprimir`, { css: "pos-big pos-plain pos-print" }) : "") +
       (state.can_void && !sale.voided ? button("void-start", "", "Anular venda", { css: "pos-big pos-plain pos-danger" }) : "");
   }
 
@@ -843,15 +959,19 @@
       const names = h((ui.received ? [last] : sale.payments).map((row) => row.name).join(" e "));
       const cash = (ui.received ? [last] : sale.payments).filter((row) => row.tendered !== null);
       const change = cash.reduce((sum, row) => sum + row.change, 0);
+      const mail = receiptPanel(sale, "Email do cliente (opcional)", "pos-ghost");
+      const mailing = ui.mail && ui.mail.stage !== "failed";
       const main = !ui.received && sale.due ? ["Fica a dever", sale.due]
         : cash.length ? ["Troco a entregar", change] : [`Pago em ${names}`, ui.received ? last.amount : sale.total];
       return `<div class="pos-done"><div class="pos-tick">${icon("check")}</div><p>${main[0]}</p><b>${euros(main[1])}</b>` +
         (ui.received
           ? `<p>${h(sale.customer)} pagou ${euros(last.amount)} em ${names}. ${sale.due ? `Ainda deve ${euros(sale.due)} da venda ${sale.document}` : `A venda ${sale.document} está paga`}.</p>`
-          : `<p>${sale.document}, de ${euros(sale.total)}, ${plural(sale.items, "artigo", "artigos")}, em ${names}</p>` +
+          : `<p>Comprovativo de venda n.º ${sale.document}</p>` +
+            // Com troco ou divida, o numero grande nao e o valor da venda.
+            `${sale.due || cash.length ? `<p>Total da venda: ${euros(sale.total)}</p>` : ""}` +
             `${sale.customer ? `<p>Cliente: ${h(sale.customer)}</p>` : ""}${sale.discount ? `<p>Desconto de ${euros(sale.discount)}</p>` : ""}`) +
-        `${button("next", "", "Nova venda", { css: "pos-big pos-plain" })}` +
-        `${button("print", "", `${icon("print")}Imprimir comprovativo`, { css: "pos-big pos-ghost pos-print" })}</div>`;
+        `${mailing ? mail : ""}${button("next", "", "Nova venda", { css: "pos-big pos-plain" })}${mailing ? "" : mail}` +
+        `${state.receipt.printing ? button("print", "", `${icon("print")}Imprimir comprovativo`, { css: "pos-big pos-ghost pos-print" }) : ""}</div>`;
     },
 
     espera() {
@@ -976,6 +1096,11 @@
     `<div class="pos-sheet-head"><h2>${h(title)}</h2>${button("close-layer", "", icon("close"), { css: "pos-icon", name: "Fechar" })}</div>`;
 
   const LAYERS = {
+    checkin: () => sheet("Check-in", `${sheetHead("Check-in")}<div class="pos-qr">` + (ui.checkinEnd
+      ? `<p class="pos-warning" role="alert">${h(ui.checkinEnd)}</p>${button("checkin", "", "Novo código", { css: "pos-big pos-primary" })}`
+      : ui.checkin
+        ? `<img src="${h(ui.checkin.image)}" alt="Código QR do check-in"><p><b>Leia este código com a app Gênesis</b><br>ou com a câmara do telemóvel.</p><p class="pos-muted">Serve uma vez, durante ${Math.round(ui.checkin.seconds / 60)} minutos.</p>`
+        : '<p class="pos-muted">A preparar o código…</p>') + "</div>"),
     detail() {
       const product = productOf(ui.product);
       const left = limitOf(product) - inCart(product.number);
@@ -1074,11 +1199,14 @@
     const rows = numeric ? ["1234567890"] : ["1234567890", "qwertyuiop", "asdfghjklç", "zxcvbnm"];
     if (input.dataset.keys === "text") {
       rows.push("áàâãéêíóôõú");
+    } else if (input.dataset.keys === "email") {
+      rows[2] = "asdfghjkl@";
+      rows[3] = "zxcvbnm._-+";
     }
     const key = (char) => button("key", char, h(char));
     keysBox.innerHTML = rows.map((row, index) =>
       `<div>${[...row].map(key).join("")}${index === (numeric ? 0 : 3) ? button("key", "back", icon("erase"), { name: "Apagar" }) : ""}</div>`).join("") +
-      `<div>${numeric ? "" : button("key", " ", "espaço", { css: "pos-key-space" })}${button("keys-done", "", "Pronto", { css: "pos-key-done" })}</div>`;
+      `<div>${numeric || input.dataset.keys === "email" ? "" : button("key", " ", "espaço", { css: "pos-key-space" })}${button("keys-done", "", "Pronto", { css: "pos-key-done" })}</div>`;
     keysBox.hidden = false;
     document.body.classList.add("pos-keys-open");
     input.focus();
@@ -1148,6 +1276,7 @@
     screenBox.inert = Boolean(ui.layer);
     header.inert = Boolean(ui.layer) || !selling;
     cashPill.hidden = !state.cash;
+    checkinPill.hidden = !state.checkin || !state.can_sell || Boolean(guest);
     document.body.dataset.screen = ui.screen;
     if (keysInput && !keysInput.isConnected) {
       hideKeys();
@@ -1234,6 +1363,8 @@
       ui.typed = "";
       render();
     },
+    checkin: () => { startCheckin(); },
+    "guest-out"() { guest = null; save(); render(); },
     gift() { open("oferta"); render(); },
     "gift-reason"(value) { ui.notes = value; render(); },
     "give-away": giveAway,
@@ -1255,6 +1386,7 @@
         const swapped = cart.length > 0;
         cart = chosen.cart;
         percent = chosen.percent;
+        guest = chosen.guest || null;
         ui.screen = "venda";
         const warning = reconcile();
         notice(warning || (swapped ? "A outra venda ficou em espera." : ""));
@@ -1293,6 +1425,17 @@
     debts() { ui.sales = []; open("dividas"); chooseSale(0); loadDebts(); },
     receive(value) { ui.debt = ui.sales.find((sale) => sale.number === Number(value)); open("pagar"); render(); },
     "pay-debt": payDebt,
+    mail(value) {
+      const sale = ui.screen === "fim" ? ui.sale : ui.sales.find((row) => row.number === Number(value));
+      const email = ui.email.trim();
+      // Sem email escrito, so segue para quem tem ligacao. Depois de falhar, pede-se outro ou repete-se.
+      if (!email && !sale.person) {
+        notice("Escreva o email do cliente.");
+        $("#pos-email").focus();
+        return;
+      }
+      sendReceipt(sale, email);
+    },
     print: (value) => printReceipt(value ? ui.sales.find((sale) => sale.number === Number(value)) : ui.sale),
     unsplit() { startPayment(); render(); },
     "split-next"() {
@@ -1469,6 +1612,8 @@
     } else if (input.id === "pos-sale") {
       input.value = input.value.replace(/\D/g, "").slice(-8);
       ui.saleNumber = input.value;
+    } else if (input.id === "pos-email") {
+      ui.email = input.value;
     } else if (input.dataset.count) {
       input.value = input.value.replace(/\D/g, "");
       ui.counts[input.dataset.count] = Number(input.value);
@@ -1561,6 +1706,8 @@
           ACTIONS["find-sale"]();
         } else if (field.id === "pos-phone") {
           ACTIONS["use-client"]();
+        } else if (field.id === "pos-email") {
+          ACTIONS.mail(ui.chosen);
         } else if (field.dataset.count) {
           const inputs = [...screenBox.querySelectorAll("[data-count]")];
           (inputs[inputs.indexOf(field) + 1] || $("#pos-notes")).focus();

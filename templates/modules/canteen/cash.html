@@ -359,7 +359,18 @@
           </div>
         </div>
       </fieldset>
-      <p class="bookstore-hint">Aparecem no ponto de venda e no comprovativo. Vazios, valem o nome e o logótipo da entidade.</p>
+      <p class="bookstore-hint">Aparecem no ponto de venda, no comprovativo e no check-in. Vazios, valem o nome e o logótipo da entidade.</p>
+      {% if buyer_choices %}
+      <h3 class="bookstore-cash-title" id="definicoes-compradoras">Entidades que compram aqui</h3>
+      <fieldset class="bookstore-form-grid" aria-labelledby="definicoes-compradoras"{% if not can_edit %} disabled{% endif %}>
+        <div class="bookstore-field-capa">
+          {% for number, name in buyer_choices %}
+          <label class="bookstore-check"><input type="checkbox" name="compradoras" value="{{ number }}"{% if number in values.compradoras %} checked{% endif %}> {{ number }} - {{ name }}</label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <p class="bookstore-hint">As pessoas destas entidades fazem check-in e compram a crédito. Quem vende vê o nome delas. Não ganham acesso aos menus da Cantina.</p>
+      {% endif %}
       <h3 class="bookstore-cash-title">Venda</h3>
       <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
         <div class="field admin-subprocess-field-v1">
@@ -368,6 +379,7 @@
         </div>
         {{ choice("sem_stock", "Vender sem stock", "definicoes", [("nao", "Não"), ("sim", "Sim")], values.sem_stock) }}
         {{ choice("ofertas", "Quem vende pode registar ofertas", "definicoes", [("nao", "Não"), ("sim", "Sim")], values.ofertas) }}
+        {{ choice("checkin", "Check-in do cliente", "definicoes", [("nao", "Não"), ("sim", "Sim")], "sim" if values.checkin else "nao") }}
         <div class="field admin-subprocess-field-v1">
           <label for="definicoes-margem">Margem para o preço sugerido (%)</label>
           <input id="definicoes-margem" name="margem" type="text" inputmode="decimal" maxlength="6" autocomplete="off" value="{{ values.margem }}">
@@ -382,8 +394,11 @@
           <textarea id="definicoes-{{ name }}" name="{{ name }}" rows="4" maxlength="{{ receipt_limit }}">{{ values[name] }}</textarea>
         </div>
         {% endfor %}
+        <div class="bookstore-field-capa">
+          <label class="bookstore-check"><input type="checkbox" name="impressora" value="1"{% if values.impressora %} checked{% endif %}> A loja tem impressora de comprovativos</label>
+        </div>
       </fieldset>
-      <p class="bookstore-hint">O cabeçalho sai por baixo do nome da loja. A frase «Documento interno. Não serve de fatura.» sai sempre.</p>
+      <p class="bookstore-hint">O comprovativo vai por email. Com impressora, o ponto de venda mostra também o botão Imprimir. O cabeçalho sai por baixo do nome da loja. A frase «Documento interno. Não serve de fatura.» sai sempre.</p>
       {% if can_edit %}
       <div class="form-action-row admin-subprocess-actions-v1">
         <button type="submit" class="action-btn">Guardar</button>

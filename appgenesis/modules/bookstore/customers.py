@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
-from appgenesis.models import BookstoreSale, Entity, EntityMember
+from appgenesis.models import BookstoreBuyerEntity, BookstoreSale, Entity, EntityMember
 from appgenesis.modules.bookstore.buyers import Buyer, buyer_entities
 from appgenesis.modules.bookstore.catalog import CatalogError, clean_text, sort_key
 from appgenesis.services.support_account import is_support_account_email
@@ -76,12 +76,14 @@ def customer_fields(customer: CustomerInput | None) -> tuple[int | None, int | N
     return None, None, name or None, phone or None
 
 
-def check_customer(session: Session, entity_id: int, customer: CustomerInput | None) -> None:
+def check_customer(
+    session: Session, entity_id: int, customer: CustomerInput | None, links: type = BookstoreBuyerEntity
+) -> None:
     person_entity_id, member_id, name, phone = customer_fields(customer)
     if member_id is not None:
         found = session.execute(select(EntityMember.email).where(
             EntityMember.entity_id == person_entity_id, EntityMember.id == member_id, EntityMember.deleted_at.is_(None)
-        )).first() if person_entity_id in buyer_entities(session, entity_id) else None
+        )).first() if person_entity_id in buyer_entities(session, entity_id, links) else None
         if found is None or is_support_account_email(found.email):
             raise CatalogError("Esta pessoa já não está nos Contactos. Escolha outra.")
     elif not name or not MIN_PHONE_DIGITS <= len(_digits(phone)) <= 15:
@@ -112,11 +114,11 @@ def customer_names(session: Session, sales: Iterable[BookstoreSale]) -> dict[int
 
 
 def search_customers(
-    session: Session, entity_id: int, text: str, sale: type = BookstoreSale
+    session: Session, entity_id: int, text: str, sale: type = BookstoreSale, links: type = BookstoreBuyerEntity
 ) -> list[FoundCustomer]:
     """Pelo nome ou pelo telefone: pessoas dos Contactos e quem ja comprou a credito so com nome e telefone.
 
-    sale: a tabela de vendas da loja. A Cantina usa a dela.
+    sale e links: as vendas da loja e as entidades que compram nela. A Cantina usa as dela.
     """
     words, digits = sort_key(text).split(), _digits(text)
     by_phone = len(digits) >= MIN_PHONE_DIGITS
@@ -136,7 +138,7 @@ def search_customers(
             EntityMember.email, Entity.name,
         )
         .join(Entity, Entity.id == EntityMember.entity_id)
-        .where(EntityMember.entity_id.in_(buyer_entities(session, entity_id)), EntityMember.deleted_at.is_(None))
+        .where(EntityMember.entity_id.in_(buyer_entities(session, entity_id, links)), EntityMember.deleted_at.is_(None))
     ):
         if name and matches(name, phone) and not is_support_account_email(email):
             # So o fim do telefone, para distinguir duas pessoas com o mesmo nome.

@@ -45,6 +45,7 @@ STOCK_MOVEMENT_KINDS = ("purchase", "purchase_void", "sale", "void", "adjustment
 # Dinheiro entregue a Tesouraria: durante a caixa, ou no fecho, depois de contar.
 HANDOVER_KINDS = ("handover", "closing_handover")
 CASH_MOVEMENT_KINDS = ("reinforcement", *HANDOVER_KINDS, "refund")
+CHECKIN_SHOPS = ("livraria", "cantina")
 SALE_STATUSES = ("completed", "voided")
 # earn e voucher_void somam; earn_void e voucher tiram.
 POINT_KINDS = ("earn", "earn_void", "voucher", "voucher_void")
@@ -570,12 +571,15 @@ class BookstoreStockMovement(Base):
 # (7) CHECK-IN, PONTOS E VOUCHERS: docs/specs/livraria-pontos-v1.md
 # ###################################################################################
 class BookstoreCheckin(Base):
-    """Um QR Code do ponto de venda. Do codigo so fica o hash."""
+    """Um QR Code do ponto de venda. Do codigo so fica o hash. A Cantina usa a mesma tabela, com shop "cantina"."""
 
     __tablename__ = "bookstore_checkins"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    shop: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="livraria", server_default=text("'livraria'")
+    )
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     created_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
     created_by_name: Mapped[str] = mapped_column(String(150), nullable=False)
@@ -589,6 +593,7 @@ class BookstoreCheckin(Base):
         UniqueConstraint("entity_id", "id", name="uq_bookstore_checkins_entity_id"),
         UniqueConstraint("token_hash", name="uq_bookstore_checkins_token"),
         _person_fk("member_entity_id", "member_id", "fk_bookstore_checkins_member"),
+        CheckConstraint(_in("shop", CHECKIN_SHOPS), name="ck_bookstore_checkins_shop"),
         CheckConstraint("(member_entity_id IS NULL) = (member_id IS NULL)", name="ck_bookstore_checkins_person"),
         CheckConstraint("(member_id IS NULL) = (claimed_at IS NULL)", name="ck_bookstore_checkins_claimed"),
     )

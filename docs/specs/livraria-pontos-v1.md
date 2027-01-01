@@ -19,6 +19,7 @@ Quem compra na livraria faz **check-in** no ponto de venda com o telemóvel. A v
 | Assunto | Regra |
 |---|---|
 | QR Code | Serve uma vez, para uma pessoa, durante 5 minutos. Na base de dados fica só o hash. Ler o QR não basta: grava-se quando a pessoa confirma. Na app, ler dentro do leitor já é confirmar. |
+| Loja | O QR da Cantina usa a mesma página, sem pontos (`docs/specs/cantina-pos-v1.md`). Um código de uma loja não serve na outra. |
 | Check-in feito | Vale 12 horas e uma só venda. Acompanha a venda posta em espera e sai quando ela acaba ou é limpa. |
 | Quem pode | Conta ativa, com pessoa associada, da entidade do ponto de venda ou de uma entidade que compre nesta loja (`docs/specs/livraria-entidades-v1.md`). Não precisa de nenhum menu da Livraria. A conta de suporte não faz check-in. |
 | Pontos | Pelo valor pago, já com descontos, pelo número de livros ou pelos dois (`docs/specs/livraria-campanhas-v1.md`). O número fixa-se na venda: mudar a regra não muda o passado. |

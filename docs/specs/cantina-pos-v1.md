@@ -41,15 +41,29 @@ Módulo pago **Cantina**: ponto de venda tátil, catálogo com combos, compras, 
 
 O resto segue a Livraria: uma venda é uma transação, o mesmo pedido não vende duas vezes, os totais são do servidor, nada se apaga, há uma caixa aberta por entidade e o dia da caixa muda às 05:00 de Lisboa.
 
-**Vender a crédito:** quem fica a dever procura-se como na Livraria. Se a entidade for uma loja com "Entidades que compram nesta loja", essas pessoas também aparecem na Cantina.
+**Vender a crédito:** quem fica a dever procura-se como na Livraria, entre as pessoas da entidade e as de **Entidades que compram aqui**.
+
+### Check-in
+
+Quem vende toca em **Check-in** e a pessoa lê o QR com a app Gênesis ou com a câmara. O ponto de venda mostra o nome dela e o que já deve.
+
+- Só identifica quem compra: não há pontos nem vouchers. É sempre opcional.
+- Vale 12 horas e uma só venda. Um check-in da Cantina não serve na Livraria, nem o contrário.
+- A crédito, quem deve é a pessoa do check-in. Uma oferta não leva check-in: ele sai com a oferta e a venda seguinte pede outro.
+- Não depende da Livraria. Desliga-se nas Definições.
+- O QR abre `/livraria/checkin/<código>`, o mesmo endereço da Livraria, porque a app instalada só conhece esse.
+
+### Comprovativo
+
+Segue por email, como na Livraria (`livraria-pos-v1.md`): sozinho para quem fez check-in, ou para um endereço escrito no fim da venda. Reenvia-se na lista de vendas. O endereço da pessoa nunca aparece completo no ecrã. Se o envio falhar, a venda fica igual. Com a opção de impressora ligada, aparece também o botão Imprimir.
 
 ## 3. Definições
 
-Em **Caixa → Definições**, por entidade: nome e logótipo da loja, limite de desconto, vender sem stock, quem vende pode registar ofertas, margem do preço sugerido e textos do comprovativo. As formas de pagamento começam com Dinheiro, TPA, MB WAY e Crédito e mudam-se no separador próprio. Os comprovativos usam o prefixo `VC`.
+Em **Caixa → Definições**, por entidade: nome e logótipo da loja, limite de desconto, vender sem stock, quem vende pode registar ofertas, margem do preço sugerido, check-in (ligado de início), textos do comprovativo e se a loja tem impressora (desligado de início). Só na entidade Owner, **Entidades que compram aqui**: as pessoas delas fazem check-in e compram a crédito, e quem vende vê-lhes o nome. É uma lista própria, separada da da Livraria. As formas de pagamento começam com Dinheiro, TPA, MB WAY e Crédito e mudam-se no separador próprio. Os comprovativos usam o prefixo `VC`.
 
-## 4. Dados (migrations `cantina01` e `cantina02`)
+## 4. Dados (migrations `cantina01` a `cantina03`)
 
-Treze tabelas `canteen_*`, todas com `entity_id` e numeração própria por entidade. As da Livraria não mudam.
+Catorze tabelas `canteen_*`, por entidade. Os check-ins ficam em `bookstore_checkins`, com a loja na coluna `shop` (`livraria` ou `cantina`).
 
 | Tabela | Guarda |
 |---|---|
@@ -60,6 +74,7 @@ Treze tabelas `canteen_*`, todas com `entity_id` e numeração própria por enti
 | `canteen_sales`, `canteen_sale_lines`, `canteen_sale_payments` | vendas e ofertas |
 | `canteen_cash_sessions`, `canteen_cash_movements` | caixas, reforços, retiradas e compras pagas da gaveta |
 | `canteen_payment_methods`, `canteen_settings` | configuração |
+| `canteen_buyer_entities` | entidades que compram na Cantina da Owner |
 
 ## 5. Código
 
@@ -91,7 +106,7 @@ Sem função, o menu não aparece a ninguém, nem à Owner. Na entidade da Canti
 
 ## 7. Fora da v1
 
-Pontos, check-in, vouchers, campanhas, scanner, procura de artigos em sites, ecrãs no app móvel e ligação automática entre a compra da gaveta e Compras.
+Pontos, vouchers, campanhas, scanner, procura de artigos em sites, ecrãs no app móvel e ligação automática entre a compra da gaveta e Compras.
 
 ## 8. Importação da folha
 

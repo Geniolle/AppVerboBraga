@@ -17,11 +17,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from appgenesis.models import (
-    CanteenCashMovement, CanteenCashSession, CanteenPaymentMethod, CanteenProduct, CanteenSale,
+    CanteenBuyerEntity, CanteenCashMovement, CanteenCashSession, CanteenPaymentMethod, CanteenProduct, CanteenSale,
     CanteenSaleLine, CanteenSalePayment, CanteenStockMovement,
 )
 from appgenesis.modules.bookstore.catalog import CatalogError, lock_entity
 from appgenesis.modules.bookstore.customers import CustomerInput, check_customer, customer_fields, customer_names
+from appgenesis.modules.bookstore.points import CANTEEN, checkin_buyer, use_checkin
 from appgenesis.modules.bookstore.sales import MAX_PAYMENTS, PaymentInput, discount_amount
 from appgenesis.modules.canteen.cash import MAX_AMOUNT, cash_totals, is_stale, lock_open_cash
 from appgenesis.modules.canteen.catalog import pack_contents, pack_cost
@@ -149,7 +150,7 @@ def find_sales(session: Session, entity_id: int, number: int | None = None) -> l
 # ###################################################################################
 def _same_request(
     session: Session, sale: CanteenSale, lines: Sequence[SaleLineInput], payments: Sequence[PaymentInput],
-    customer: CustomerInput | None, gift_reason: str | None,
+    customer: CustomerInput | None, gift_reason: str | None, checkin_id: int | None,
 ) -> bool:
     """O mesmo identificador com outro conteudo nao e uma repeticao: responder com sucesso perdia artigos."""
     detail = sale_detail(session, sale)
@@ -163,9 +164,11 @@ def _same_request(
             for row in lines}
         and {row.payment_method_id: (row.amount, row.tendered_amount) for row in detail.original}
         == {row.method_id: (row.amount, row.tendered) for row in payments}
-        and sale.gift_reason == gift_reason
-        and (sale.customer_entity_id, sale.customer_member_id, sale.customer_name, sale.customer_phone)
-        == customer_fields(customer)
+        and (sale.gift_reason, sale.checkin_id) == (gift_reason, checkin_id)
+        # Com check-in, a pessoa e a do codigo e nao vem no pedido.
+        and (checkin_id is not None
+             or (sale.customer_entity_id, sale.customer_member_id, sale.customer_name, sale.customer_phone)
+             == customer_fields(customer))
     )
 
 
@@ -247,12 +250,13 @@ def _check_stock(
 def register_sale(
     session: Session, entity_id: int, request_id: str, lines: Sequence[SaleLineInput],
     payments: Sequence[PaymentInput], actor: Actor, can_edit: bool = False,
-    customer: CustomerInput | None = None, gift: str | None = None,
+    customer: CustomerInput | None = None, gift: str | None = None, checkin_id: int | None = None,
 ) -> CanteenSale:
     """Regista a venda. Repetir o mesmo pedido devolve a que ja existe, sem vender outra vez.
 
     can_edit: a pessoa pode passar o limite de desconto e oferecer, mesmo quando quem vende nao pode.
     customer: so numa venda a credito. gift: o motivo de uma oferta, que nao tem pagamentos; None numa venda.
+    checkin_id: o check-in de quem compra, em qualquer forma de pagamento. So identifica: nao da pontos.
     """
     reason = None if gift is None else parse_reason(gift)
     lock_entity(session, entity_id)
@@ -261,7 +265,7 @@ def register_sale(
     ))
     # Antes de qualquer outra regra: uma repeticao nao falha porque o preco ou o limite mudou entretanto.
     if existing is not None:
-        if not _same_request(session, existing, lines, payments, customer, reason):
+        if not _same_request(session, existing, lines, payments, customer, reason, checkin_id):
             raise CatalogError(f"Este pedido já ficou registado em {existing.document_number}, com outros valores.")
         if existing.status == "voided":
             raise CatalogError(f"Esta venda já tinha ficado registada, com o número {existing.number}, e foi anulada.")
@@ -299,16 +303,20 @@ def register_sale(
     discounts = [line.price * line.quantity if reason else line.discount for line in lines]
     total = subtotal - sum(discounts, ZERO)
     if reason:
-        if payments or customer is not None:
+        if payments or customer is not None or checkin_id is not None:
             raise CatalogError("Uma oferta não tem pagamento nem cliente.")
         paid = []
     else:
         if total <= 0:
             raise CatalogError("O total não pode ser zero. Para oferecer, use Oferta.")
         paid = check_payments(session, entity_id, payments, total)
+        if checkin_id is not None:
+            if customer is not None:
+                raise CatalogError("Com check-in, o cliente é quem o fez.")
+            customer = CustomerInput(checkin_buyer(use_checkin(session, entity_id, checkin_id, CANTEEN)))
         if any(method.is_credit for _, method in paid):
-            check_customer(session, entity_id, customer)
-        elif customer is not None:
+            check_customer(session, entity_id, customer, CanteenBuyerEntity)
+        elif customer is not None and checkin_id is None:
             raise CatalogError("Só uma venda a crédito leva o nome do cliente.")
     person_entity_id, member_id, customer_name, customer_phone = customer_fields(customer)
     last = session.scalar(select(func.max(CanteenSale.number)).where(CanteenSale.entity_id == entity_id))
@@ -317,7 +325,7 @@ def register_sale(
         kind="gift" if reason else "sale", gift_reason=reason,
         seller_user_id=actor.user_id, seller_name=actor.name, subtotal=subtotal, discount_total=subtotal - total,
         total=total, customer_entity_id=person_entity_id, customer_member_id=member_id,
-        customer_name=customer_name, customer_phone=customer_phone,
+        customer_name=customer_name, customer_phone=customer_phone, checkin_id=checkin_id,
     )
     session.add(sale)
     session.flush()
