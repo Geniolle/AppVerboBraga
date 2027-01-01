@@ -1838,3 +1838,10 @@ Só configuração em produção, sem código nem deploy.
 - Produção, dados da Nº 1000: artigos com imagem de 0 para 49, gravados com `store_cover` no volume `app_bookstore_prod`. Origem: pasta `VC_PRODUTOS_Images` da folha; as imagens não entram no Git. Ficam sem imagem só os 5 menus.
 - Cada imagem foi comparada com o artigo. Quatro ficheiros eram capturas de ecrã e foram recortados (cinco artigos); em três usou-se a versão limpa que estava na mesma pasta.
 - Validação: 48 imagens no ponto de venda, nenhuma falhada (o 49.º artigo está inativo). Suíte do CI com 2922 a passar.
+
+## 2027-01-01 — Livraria: comprovativo por email
+
+- Âmbito: a loja não tem impressora. O comprovativo segue por email para a pessoa da venda, ou para um endereço escrito no fim da venda; reenvia-se na lista de vendas. O fim da venda deixa de repetir valor, forma de pagamento e livros. Imprimir passa a opção em Caixa > Definições, desligada.
+- Migration `livraria10` (revê `cantina01`): coluna `bookstore_settings.receipt_printing`, falsa. Não altera dados.
+- Testes: `tests/test_livraria_comprovativo_email_v1.py`; 31 verificações em Chrome headless com um servidor de email de teste (envio sozinho, falha, teclado no ecrã, 390 a 1366 px).
+- Riscos: a entrega depende do servidor de email configurado (`SMTP_*`). A Cantina continua a imprimir pelo browser.
