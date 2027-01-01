@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from appgenesis.models import CanteenSale
 from appgenesis.modules.bookstore.catalog import CatalogError
 from appgenesis.modules.bookstore.stock import Actor
-from appgenesis.modules.canteen.payment_methods import list_methods
+from appgenesis.modules.canteen.payment_methods import ensure_methods, list_methods
 from appgenesis.modules.canteen.sales import PaymentInput, SaleLineInput, register_sale
 
 from test_cantina_base_v1 import IGREJA, VENDEDOR, client, factory  # noqa: F401 - fixtures
@@ -29,6 +29,7 @@ pytestmark = pytest.mark.skipif(
 def _together(factory, sales):  # noqa: F811
     """Cada venda: (artigo, preco, pedido). Devolve quantas ficaram registadas."""
     with factory() as session:
+        ensure_methods(session, IGREJA)
         method = next(row.id for row in list_methods(session, IGREJA) if row.name == CASH)
         session.commit()
 
