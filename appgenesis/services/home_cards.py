@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from appgenesis.modules.supplies.alerts import supplies_alert_blocks_v1
 from appgenesis.services.leader_home import (
     build_leader_home_v1,
     dedupe_pending_blocks_v1,
@@ -39,6 +40,8 @@ def build_home_blocks_v1(
     pending_blocks = [
         *leader_absence_blocks((leader_home or {}).get("absences") or []), *refused_pending_blocks_v1(leader_home),
         *absence_confirmed, *swap_blocks, *(block for block in pending_blocks if block["rows"]),
+        # Avisos de modulos, no fim: nao sao registos de processos.
+        *supplies_alert_blocks_v1(session, **who, **menus),
     ]
     # So no Home, sem contar no sino: as minhas escalas ja confirmadas e as escalas que nenhum lider acompanha.
     info_blocks = [

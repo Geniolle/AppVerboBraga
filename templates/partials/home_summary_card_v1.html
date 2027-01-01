@@ -50,6 +50,14 @@
         {% endfor %}
       </ul>
       {{ see_more(block.rows) }}
+      {% elif block.module_alert %}
+      {# Avisos de um módulo: saem sozinhos quando a situação se resolve. #}
+      <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ total }}</p></div>
+      <ul>
+        {% for row in block.rows %}<li>{{ row.about }}</li>{% endfor %}
+      </ul>
+      {{ see_more(block.rows) }}
+      <div class="home-process-foot-v1"><a class="home-process-open-v1" href="{{ block.href }}">Abrir →</a></div>
       {% elif block.confirmed %}
       <div class="home-process-title-v1"><h2>{{ block.label }}</h2><p class="home-process-count-v1">{{ total }}</p></div>
       <ul>

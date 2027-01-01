@@ -1,6 +1,6 @@
 # Mercadorias (v1)
 
-**Estado:** aprovada pelo dono do projeto em 2027-01-01. Em construção por etapas (secção 9): etapas 1 a 4 feitas. O módulo ainda não está instalado nem ativo em nenhuma entidade.
+**Estado:** aprovada pelo dono do projeto em 2027-01-01. Em construção por etapas (secção 9): etapas 1 a 5 feitas. O módulo ainda não está instalado nem ativo em nenhuma entidade.
 
 Módulo **Mercadorias**: stock dos produtos dos cabazes e do material de uso ou consumo da igreja. Substitui as abas "Mercadorias" e "Mercadorias Stock" da AppVerboBraga (AppSheet).
 
@@ -63,6 +63,7 @@ Os ecrãs seguem o padrão do projeto: ativos e inativos em cards separados, pes
 ### 4.7 Avisos no Home e no sino
 - Stock abaixo do mínimo e validade próxima ou ultrapassada.
 - Só para quem tem **Editar** em Movimentos. O aviso desaparece quando a situação se resolve.
+- No site aparecem como cartões no Home e no sino. Na app Genesis aparecem só como cartões no Início, sem botão Abrir, sem contar no sino e sem notificação.
 
 ## 5. Acesso
 
@@ -102,7 +103,7 @@ O stock atual só muda com um movimento, na mesma transação e com o produto bl
 | Excel | `appgenesis/modules/bookstore/reports_excel.py` |
 | Aspeto dos ecrãs | CSS e componentes da Livraria e da Cantina |
 
-**É novo:** os avisos de um módulo no Home e no sino. Hoje só os processos configuráveis os geram.
+**Avisos:** `appgenesis/modules/supplies/alerts.py`, ligado em `appgenesis/services/home_cards.py`. Foi o primeiro módulo a avisar no Home e no sino.
 
 ## 8. Dados iniciais
 

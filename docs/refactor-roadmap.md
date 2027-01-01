@@ -1913,3 +1913,13 @@ Só configuração em produção, sem código nem deploy.
 - Os movimentos contam pela data do registo e sem os anulados. Anular um registo antigo muda, por isso, o relatório desse mês.
 - Testes: `tests/test_mercadorias_relatorios_v1.py` (também em Postgres no CI) confirma que os totais são a soma dos movimentos. Ecrãs vistos em computador e telemóvel, com dados de teste, fora de produção.
 - Adam: sem alteração.
+
+## 2027-01-01 — Mercadorias, etapa 5: avisos no Home e no sino
+
+- Etapa 4: PR [#1297](https://github.com/Geniolle/AppVerboBraga/pull/1297).
+- Âmbito: cartões **Stock abaixo do mínimo** e **Validade dos produtos** no Home e no sino, só para quem tem Editar em Movimentos. Sem migration.
+- Calculam-se em cada página e desaparecem quando a situação se resolve. A validade é aproximada: assume que sai primeiro o que expira primeiro.
+- Na app Genesis aparecem no Início, sem Abrir, sem contar no sino e sem notificação: a app não tem ecrãs de Mercadorias.
+- Testes: `tests/test_mercadorias_avisos_v1.py` (também em Postgres no CI), com a página real do Home.
+- Adam: sem alteração.
+- Falta a etapa 6: aprovar a lista de produtos, publicar, ativar na entidade 1001, criar os perfis e desativar o menu antigo Stock.
