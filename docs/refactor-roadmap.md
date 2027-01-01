@@ -1896,3 +1896,12 @@ Só configuração em produção, sem código nem deploy.
 - Testes: `tests/test_mercadorias_produtos_v1.py` (também em Postgres no CI). Ecrãs vistos em computador e telemóvel, com dados de teste, fora de produção.
 - Adam: sem alteração. Não explica nem opera estes ecrãs.
 - Riscos: a redução da foto não foi testada num telemóvel real.
+
+## 2027-01-01 — Mercadorias, etapa 3: entradas, saídas, inventário e anulação
+
+- Etapa 2 em `master`: PR [#1295](https://github.com/Geniolle/AppVerboBraga/pull/1295), por publicar.
+- Âmbito: ecrã **Movimentos**, com os separadores Entradas, Saídas, Inventário e Histórico. Sem migration.
+- Só `appgenesis/modules/supplies/stock.py` escreve o stock, sempre com um movimento na mesma transação. O ecrã avisa se o stock deixar de ser a soma dos movimentos.
+- Os registos partilham uma só numeração por entidade: entrada 1, saída 2, contagem 3.
+- Testes: `tests/test_mercadorias_movimentos_v1.py`, com saídas ao mesmo tempo em Postgres no CI. Ecrãs vistos em computador e telemóvel, com dados de teste, fora de produção.
+- Adam: sem alteração. Não explica nem opera estes ecrãs.

@@ -1,6 +1,6 @@
 # Mercadorias (v1)
 
-**Estado:** aprovada pelo dono do projeto em 2027-01-01. Em construção por etapas (secção 9): etapas 1 e 2 feitas. O módulo ainda não está instalado nem ativo em nenhuma entidade.
+**Estado:** aprovada pelo dono do projeto em 2027-01-01. Em construção por etapas (secção 9): etapas 1 a 3 feitas. O módulo ainda não está instalado nem ativo em nenhuma entidade.
 
 Módulo **Mercadorias**: stock dos produtos dos cabazes e do material de uso ou consumo da igreja. Substitui as abas "Mercadorias" e "Mercadorias Stock" da AppVerboBraga (AppSheet).
 

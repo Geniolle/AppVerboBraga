@@ -6,9 +6,22 @@
 
 /* (2) FORMULARIOS */
 .bookstore-form-grid > .bookstore-field-dias-aviso { grid-column: span 6; }
+.bookstore-form-grid input[readonly] { background: #f1f5f9; cursor: not-allowed; }
+.bookstore-line.supplies-line { grid-template-columns: minmax(0, 1fr) 120px 44px; }
+.bookstore-line.supplies-line-entry { grid-template-columns: minmax(0, 1fr) 120px 170px 44px; }
+.bookstore-detail-row.supplies-detail-row { grid-template-columns: minmax(130px, 1fr) 100px; }
+.bookstore-detail-row.supplies-detail-row:has(> :nth-child(3)) { grid-template-columns: minmax(130px, 1fr) 100px 110px; }
+#mercadorias-editar :is(.bookstore-summary, .bookstore-voided-note, .bookstore-hint) { text-align: left; white-space: normal; }
+.supplies-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+.supplies-filter label { margin: 0; font-weight: 600; }
+.supplies-filter select { width: auto; min-width: 0; max-width: 100%; margin: 0; }
 
 /* (3) TELEMOVEL: foto, nome e stock sem deslizar. O estado ja esta no titulo da lista. */
 @media (max-width: 768px) {
   #mercadorias-produtos-ativos-table :is([data-admin-column-key="category"], [data-admin-column-key="min"], [data-admin-column-key="availability"], [data-admin-column-key="status"]),
   #mercadorias-produtos-inativos-table :is([data-admin-column-key="category"], [data-admin-column-key="min"], [data-admin-column-key="availability"], [data-admin-column-key="status"]) { display: none; }
+  .supplies-documents :is([data-admin-column-key="number"], [data-admin-column-key="first"], [data-admin-column-key="second"], [data-admin-column-key="total"], [data-admin-column-key="status"]) { display: none; }
+  #mercadorias-historico-table :is([data-admin-column-key="date"], [data-admin-column-key="origin"], [data-admin-column-key="by"]) { display: none; }
+  .bookstore-line.supplies-line { grid-template-columns: minmax(0, 1fr) 44px; }
+  .bookstore-line.supplies-line-entry { grid-template-columns: 90px minmax(0, 1fr) 44px; }
 }
