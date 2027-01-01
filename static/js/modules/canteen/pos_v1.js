@@ -539,7 +539,7 @@
       const left = state.sell_without_stock || stock > 0;
       // A vender sem stock, a falta nao impede nada: o aviso so enchia o ecra.
       const label = state.sell_without_stock ? "" : stock <= 0 ? "Sem stock" : stock === 1 ? "Último" : "";
-      return `<button type="button" class="pos-book${left ? "" : " is-out"}" data-action="${left && state.can_sell ? "add" : "detail"}" data-value="${product.number}" data-product="${product.number}">` +
+      return `<button type="button" class="pos-book${left ? "" : " is-out"}${product.cover ? "" : " is-plain"}" data-action="${left && state.can_sell ? "add" : "detail"}" data-value="${product.number}" data-product="${product.number}">` +
         `<span class="pos-badge" data-badge hidden></span>${label ? `<span class="pos-flag">${label}</span>` : ""}` +
         `<span class="pos-art">${cover(product)}</span><span class="pos-tag">${euros(product.price)}</span>` +
         `<span class="pos-title">${h(product.title)}</span><small>${h(about(product))}</small></button>`;

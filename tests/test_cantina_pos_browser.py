@@ -92,6 +92,9 @@ def test_vender_menu_oferecer_e_pagar_uma_compra(pos, factory):  # noqa: F811
     pos.press("add", COFFEE)
     pos.sees("2,50 €")
     pos.shot("venda")
+    # Sem imagem, o nome ve-se uma vez: no quadrado de cor.
+    title = pos.driver.find_element(By.CSS_SELECTOR, f'.pos-book[data-value="{COFFEE}"] > .pos-title')
+    assert title.size["width"] <= 1 and title.size["height"] <= 1
     pos.press("charge")
     pos.press("exact")
     pos.shot("pagar")
