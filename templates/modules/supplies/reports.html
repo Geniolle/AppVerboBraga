@@ -1,0 +1,105 @@
+{% extends "modules/module_shell.html" %}
+
+{% block module_head %}
+  <link rel="stylesheet" href="/static/css/modules/bookstore/catalog.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/bookstore/stock.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/bookstore/reports.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/supplies/supplies.css?v={{ asset_version }}">
+{% endblock %}
+
+{% block module_actions %}
+  {% if report %}<a class="bookstore-open-pos" href="{{ excel_href }}" download>Transferir Excel</a>{% endif %}
+{% endblock %}
+
+{% block module_tabs %}
+  <nav id="submenu-items" class="menu-tabs" aria-label="Relatórios">
+    {% for key, label in tabs %}
+    <a href="{{ route }}?tab={{ key }}" class="submenu-item{% if key == tab %} active{% endif %}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endblock %}
+
+{# ################################################################################### #}
+{# (1) PERIODO, ESCOLHA E TOTAIS #}
+{# ################################################################################### #}
+{% macro filters() %}
+  <form method="get" action="{{ route }}" class="bookstore-report-filters">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <div class="field admin-subprocess-field-v1">
+      <label for="relatorio-de">De</label>
+      <input id="relatorio-de" name="de" type="date" required value="{{ params.de }}">
+    </div>
+    <div class="field admin-subprocess-field-v1">
+      <label for="relatorio-ate">Até</label>
+      <input id="relatorio-ate" name="ate" type="date" required value="{{ params.ate }}">
+    </div>
+    <div class="field admin-subprocess-field-v1">
+      <label for="relatorio-ver">Agrupar por</label>
+      <select id="relatorio-ver" name="ver">
+        {% for key, label in groups %}<option value="{{ key }}"{% if params.ver == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="action-btn">Ver</button>
+  </form>
+  <nav class="bookstore-report-shortcuts" aria-label="Períodos">
+    {% for row in shortcuts %}<a href="{{ row.href }}"{% if row.active %} aria-current="true"{% endif %}>{{ row.label }}</a>{% endfor %}
+  </nav>
+{% endmacro %}
+
+{% macro summary_card() %}
+  <section id="mercadorias-relatorio-resumo" class="card admin-subprocess-card-v1">
+    <h2>{{ title }}</h2>
+    {% if has_period %}{{ filters() }}{% endif %}
+    {% if error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+    {% if report %}
+    <dl class="bookstore-report-totals">
+      {% for name, value in summary %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+    </dl>
+    {% for note in report.notes %}<p class="bookstore-hint">{{ note }}</p>{% endfor %}
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (2) LISTA #}
+{# ################################################################################### #}
+{% macro table_card() %}
+  <section id="mercadorias-relatorio" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1">
+    <h2>{{ "Por " ~ report.columns[0].label|lower if has_period else "Produtos" }}</h2>
+    {% if rows %}
+    <div class="admin-subprocess-table-wrap-v1">
+      <table id="mercadorias-relatorio-table" class="admin-subprocess-table-v1 bookstore-table" data-admin-responsive-table="1">
+        <thead>
+          <tr>
+            {% for column in report.columns %}
+            {# A primeira e a ultima ficam sempre; as do meio saem da direita para a esquerda. #}
+            <th class="{{ 'admin-col-main-v1' if loop.first else 'admin-col-text-v1' if column.kind == 'text' else 'bookstore-col-number' }}" data-admin-column-key="{{ column.key }}"
+              {% if loop.first or loop.last %}data-admin-always-visible="1"{% else %}data-admin-responsive-priority="{{ loop.index }}"{% endif %}>{{ column.label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            {% for column in report.columns %}
+            <td class="{{ 'admin-col-main-v1' if loop.first else 'admin-col-text-v1' if column.kind == 'text' else 'bookstore-col-number' }}" data-admin-column-key="{{ column.key }}">{{ row[loop.index0] }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="mercadorias-relatorio-limiter" class="table-limiter"></div>
+    {% else %}
+    <p class="empty">{{ empty }}</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (3) PAGINA #}
+{# ################################################################################### #}
+{% block module_content %}
+  {{ summary_card() }}
+  {% if report %}{{ table_card() }}{% endif %}
+{% endblock %}
