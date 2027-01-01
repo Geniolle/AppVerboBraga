@@ -36,7 +36,7 @@ export function setQuantity(lines: PosLine[], number: number, quantity: number, 
 }
 
 /** Livro cujo ISBN ou código de barras é o lido pela câmara. */
-export function bookByCode(books: PosBook[], code: string): PosBook | undefined {
+export function bookByCode<T extends { codes: string[] }>(books: T[], code: string): T | undefined {
   const wanted = code.replace(/[\s-]/g, '');
   return books.find((book) => book.codes.some((item) => item.replace(/[\s-]/g, '') === wanted));
 }
@@ -44,7 +44,9 @@ export function bookByCode(books: PosBook[], code: string): PosBook | undefined 
 const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Pesquisa por título, autor, editora ou código, sem distinguir maiúsculas nem acentos. */
-export function searchBooks(books: PosBook[], query: string): PosBook[] {
+export function searchBooks<T extends { title: string; author: string; publisher: string; codes: string[] }>(
+  books: T[], query: string,
+): T[] {
   const words = fold(query.trim()).split(/\s+/).filter(Boolean);
   if (!words.length) return books;
   return books.filter((book) => {

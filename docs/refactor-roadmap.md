@@ -1790,3 +1790,10 @@ Só configuração em produção, sem código nem deploy.
 - Testes: `tests/pos.test.mjs` (8 testes: desconto, total, stock, código, pesquisa, troco, código da tentativa); `npm run check` verde.
 - Validação: pendente de CI da PR e de teste no telemóvel com a entidade 1001 (Livraria ativa).
 - Riscos: venda sem ligação fica bloqueada; a tentativa reutiliza o `request_id` após falha de ligação.
+
+## 2027-01-01 — Livraria no app, etapa 4 (catálogo, só leitura)
+
+- Âmbito: `appgenesis/routes/mobile_bookstore_catalog.py` (API de leitura), `appgenesis/app.py` (registo), `appgenesis-mobile/src/app/(app)/catalogo.tsx`, `src/api.ts` (`getCatalog`), `src/pos.ts` (`searchBooks` e `bookByCode` genéricos), `src/app/(app)/menu.tsx` (`livraria_catalogo` abre `/catalogo`). Sem migration.
+- Testes: `tests/test_mobile_bookstore_catalogo_v1.py` (sem token e token falso, 401); `npm run check` verde (40 testes).
+- Validação: pendente de CI da PR e de teste do scanner no telemóvel.
+- Riscos: só leitura; a ficha mostra o stock atual do servidor.
