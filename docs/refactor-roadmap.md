@@ -1863,3 +1863,11 @@ Só configuração em produção, sem código nem deploy.
 - Testes: `tests/test_cantina_checkin_email_v1.py` (também em Postgres no CI) e o percurso completo em `tests/test_cantina_pos_browser.py`.
 - Adam: sem alteração. `docs/adam/COVERAGE.md` já diz que o Adam não explica nem opera os ecrãs da Cantina.
 - Riscos: a app instalada ainda fala de pontos na confirmação do check-in; o texto muda na próxima versão.
+
+## 2027-01-01 — Livraria: códigos bloqueados, e visto na oferta da Cantina
+
+- PR [#1288](https://github.com/Geniolle/AppVerboBraga/pull/1288) e [#1289](https://github.com/Geniolle/AppVerboBraga/pull/1289), em produção (`897bb5c5`). Sem migration e sem alterar dados.
+- Livraria: depois do primeiro movimento, o ISBN e o código de barras já não mudam, no ecrã e no servidor. Um campo vazio ainda se pode preencher uma vez.
+- Cantina: em Registar oferta, o motivo escolhido leva um visto verde.
+- Testes: suítes com 2950 e 2949 passed; CI `test` e `browser` verdes nos dois. Validado no browser em produção, sem gravar. Backup `appgenesis-prod-pre-897bb5c5-20270101-130246.sql.gz`.
+- Riscos: 8 livros continuam sem ISBN nem código de barras.
