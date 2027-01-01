@@ -140,6 +140,11 @@ def test_vender_menu_oferecer_e_pagar_uma_compra(pos, factory):  # noqa: F811
     pos.press("add", CAKE)
     pos.press("gift")
     pos.press("gift-reason", "Visitante")
+    # So o motivo escolhido leva o visto verde.
+    checks = pos.driver.execute_script(
+        "return [...document.querySelectorAll('[data-action=\"gift-reason\"]')]"
+        ".map((row) => [row.dataset.value, getComputedStyle(row, '::after').backgroundColor])")
+    assert [name for name, color in checks if color == "rgb(31, 122, 73)"] == ["Visitante"]
     pos.shot("oferta")
     pos.press("give-away")
     pos.sees("Oferta registada")
