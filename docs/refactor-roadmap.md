@@ -1871,3 +1871,10 @@ Só configuração em produção, sem código nem deploy.
 - Cantina: em Registar oferta, o motivo escolhido leva um visto verde.
 - Testes: suítes com 2950 e 2949 passed; CI `test` e `browser` verdes nos dois. Validado no browser em produção, sem gravar. Backup `appgenesis-prod-pre-897bb5c5-20270101-130246.sql.gz`.
 - Riscos: 8 livros continuam sem ISBN nem código de barras.
+
+## 2027-01-01 — Ponto de venda: tocar na foto só põe o artigo na venda
+
+- PR [#1292](https://github.com/Geniolle/AppVerboBraga/pull/1292), em produção (`92331935`). Sem migration e sem alterar dados.
+- Na Cantina e na Livraria, tocar outra vez na foto de um artigo que já está na venda não muda a quantidade: mostra um aviso. A quantidade muda em "+" e "−". Ler outra vez o código continua a somar.
+- Testes: suíte com 2964 passed; CI `test` e `browser` verdes. Cantina testada em browser; Livraria também, com um teste à parte que não ficou no repositório. Backup `appgenesis-prod-pre-92331935-20270101-174653.sql.gz`.
+- Validação em produção: saúde, erros e ficheiros servidos. O toque não foi experimentado no ecrã de produção, porque a sessão do browser estava numa entidade sem acesso aos pontos de venda.
