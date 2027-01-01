@@ -1822,3 +1822,11 @@ Só configuração em produção, sem código nem deploy.
 - Produção, #1276: `625e5281`, migration `cantina01`. Backup antes: `appgenesis-prod-pre-625e5281-20270101-085646.sql.gz`.
 - Produção, dados: módulo ativo só na entidade Nº 1000. Importação da folha, com backup `appgenesis-prod-pre-importar-cantina-1000-20270101-085823.sql.gz`: artigos e menus 0 para 55, artigos dos menus 0 para 10, compras 0 para 53, linhas 0 para 67, movimentos de stock 0 para 67, vendas 0. A Livraria ficou igual (260 livros, 148 movimentos). Repetir não acrescenta nada.
 - Produção, validação: Catálogo, Menus, Compras, Relatórios, Definições e Ponto de venda abertos no browser, sem erros nos registos. Não se abriu caixa nem se vendeu. Acesso: só a função Administrador (Owner). Falta o inventário antes da primeira venda.
+
+## 2027-01-01 — Cantina: nomes uniformes e artigo repetido
+
+- Âmbito: `save_product` e `save_item` da Cantina (`plain_name`; `proper_name` nas marcas). Sem migration.
+- Produção, #1278: `c38ed667`. Backup antes: `appgenesis-prod-pre-c38ed667-20270101-100731.sql.gz`.
+- Produção, dados da Nº 1000, ainda sem vendas: «Agua» (nº 48) ficou junta com «ÁGUA» (nº 47), com as duas compras e o custo médio refeito. Artigos e menus 55 para 54; compras (53), linhas (67), movimentos (67) e unidades (2336) iguais. Mudaram 36 nomes ou pesos, três deles com o acento corrigido.
+- Testes: suíte do CI com 2922 a passar; o saneamento foi ensaiado antes em memória, com a folha real.
+- Riscos: voltar a importar a folha cria outra vez a «Agua» da linha repetida. Retirar antes essa linha da folha.
