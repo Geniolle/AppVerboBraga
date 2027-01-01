@@ -2,11 +2,12 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import * as api from '@/api';
 import { codeFields } from '@/isbn';
+import { AUTO_SEARCH_MIN_LENGTH, shouldAutoSearch } from '@/siteSearch';
 import { FieldInput } from '@/fields';
 import { recordChanged } from '@/useChanges';
 import { useLoad } from '@/useLoad';
@@ -20,6 +21,9 @@ const PHOTO_SIZE = Platform.OS === 'android' ? '2560x1920' : undefined;
 const messageOf = (reason: unknown) => (reason instanceof Error ? reason.message : 'Não foi possível ler o livro.');
 
 // Código lido no Catálogo que não está no catálogo: o formulário começa com o código, sem fotografias.
+// Atraso antes da busca automática: evita uma pesquisa por cada letra.
+const AUTO_SEARCH_DELAY_MS = 800;
+
 const bookFromCode = (code: string): api.ScannedBook => ({
   existing: '', same_title: '', title: '', ...codeFields(code),
   author: { name: '', similar: '' }, publisher: { name: '', similar: '' }, cover: '', notes: [],
@@ -227,25 +231,40 @@ function BookForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const search = async () => {
+  // Só a última pesquisa conta: uma resposta antiga não substitui a que a pessoa está a ver.
+  const searchSeq = useRef(0);
+  const picked = useRef('');
+
+  const search = useCallback(async () => {
     const chosen = suppliers.find((item) => item.name === supplier);
     if (!chosen) return setSearchError('Escolha o fornecedor.');
+    const seq = ++searchSeq.current;
     setSearching(true);
     setSearchError('');
     setCoverNote('');
     try {
-      const found = await api.searchSite(chosen.id, title, isbn);
+      const found = await api.searchSite(chosen.id, title.trim(), isbn);
+      if (seq !== searchSeq.current) return;
       setResults(found.results);
       setIncomplete(found.incomplete);
     } catch (reason) {
+      if (seq !== searchSeq.current) return;
       setResults(null);
       setSearchError(reason instanceof Error ? reason.message : 'Não foi possível procurar no site.');
     } finally {
-      setSearching(false);
+      if (seq === searchSeq.current) setSearching(false);
     }
-  };
+  }, [isbn, supplier, suppliers, title]);
+
+  // Ao escrever o título, procura sozinha depois de uma pausa; o botão continua para repetir.
+  useEffect(() => {
+    if (!suppliers.length || !shouldAutoSearch(title, picked.current)) return;
+    const timer = setTimeout(() => void search(), AUTO_SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [search, suppliers.length, title]);
 
   const pick = async (found: api.SiteBook) => {
+    picked.current = found.title;
     setTitle(found.title);
     if (found.isbns.length === 1) setIsbn(found.isbns[0] ?? '');
     setResults(null);
@@ -295,7 +314,8 @@ function BookForm({
             onChange={(value) => setSupplier(value ?? '')}
           />
           <ErrorNote message={searchError} />
-          <Button soft label="Procurar no site" busy={searching} disabled={!title.trim()} onPress={() => void search()} />
+          <Button soft label="Procurar no site" busy={searching} disabled={title.trim().length < AUTO_SEARCH_MIN_LENGTH} onPress={() => void search()} />
+          {!title.trim() && !results ? <Text size="small" tone="muted">Escreva o título para procurar no site.</Text> : null}
           {results && !results.length ? <Notice message="O site não tem este livro. Confirme os dados à mão." /> : null}
           {incomplete ? <Notice message="Algumas páginas do site não responderam. Pode haver mais resultados." /> : null}
           {results?.map((found) => (

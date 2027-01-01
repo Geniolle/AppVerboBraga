@@ -202,6 +202,8 @@ Busca no site do fornecedor (app): depois da leitura, o ecrã tem o campo **Forn
 
 Código lido no Catálogo que não está no catálogo: abre o formulário do Scanner com o código (ISBN-13 978/979 vai para o ISBN, o resto para o código de barras), sem fotografias. A pessoa escreve o título e procura no site do fornecedor; sem resultado, guarda à mão. A câmara só conta a primeira leitura.
 
+Busca automática: ao escrever o título (três letras ou mais), o app procura no site do fornecedor sozinho, depois de 0,8 segundos. Não procura de novo o título que acabou de ser escolhido. Sem título, o ISBN sozinho não pesquisa, porque o site só pesquisa por título. O botão Procurar no site continua para repetir a busca.
+
 - No Catálogo do app, **Scanner de livros** abre `/scanner`. Só aparece a quem tem Criar no menu e com `ANTHROPIC_API_KEY` no servidor: `GET /bookstore/catalogo` devolve `scanner` com as categorias ativas, ou `null`.
 - A câmara abre no próprio app: fotografia da capa e depois da contracapa (ou **Ler só com a capa**). A leitura é a mesma do site.
 - `POST /bookstore/catalogo/scanner` (`capa`, `contracapa`) devolve os valores lidos, as notas e a capa recortada, e não grava. Livro com o mesmo código: diz qual é e volta à câmara. Falha: 422 `LEITURA_RECUSADA`.
