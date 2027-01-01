@@ -145,6 +145,11 @@ def _page(
         product = next((row for row in products if row.number == editing), None)
         current = _product_form(product) if product else None
         context["cover"] = product.cover_path or "" if product else ""
+        locked = [key for key in ("isbn", "codigo_barras") if current[key]] if product and service.has_movements(
+            session, product) else []
+        context["locked_fields"] = locked
+        if typed and current:
+            typed = {**typed, **{key: current[key] for key in locked}}  # bloqueado: mostra sempre o que esta gravado
         context["sites"] = [
             item for item in items if item.kind == "supplier" and item.is_active and item.website
         ]

@@ -15,6 +15,8 @@ from appgenesis.config.settings import settings
 from appgenesis.models import BookstoreList, BookstoreProduct, BookstoreStockMovement
 from appgenesis.modules.bookstore import covers
 from appgenesis.modules.bookstore.catalog import CatalogError, normalize_isbn, parse_price, proper_name, save_item
+from appgenesis.modules.bookstore.purchases import HeaderInput, LineInput, register_purchase, today
+from appgenesis.modules.bookstore.stock import Actor
 from appgenesis.services import access_filter
 
 from test_livraria_base_v1 import (  # noqa: F401 - client e factory sao fixtures
@@ -352,3 +354,26 @@ def test_isbn_errado(value):
 def test_preco():
     assert [parse_price(value) for value in ("12", "12,5", "12.50", " 0 €")] == [
         Decimal("12.00"), Decimal("12.50"), Decimal("12.50"), Decimal("0.00")]
+
+
+def test_isbn_e_codigo_de_barras_bloqueiam_com_o_primeiro_movimento(admin, factory):
+    _saved(_post(admin, **BOOK, isbn="9788578607791"))
+    _saved(_post(admin, key="1", **BOOK, isbn=ISBN))  # ainda sem movimentos
+    with factory() as session:
+        register_purchase(
+            session, IGREJA, HeaderInput("Loja", today().isoformat()), [LineInput(1, "5", "4,00")], Actor(ADMIN, "Teste"))
+        session.commit()
+
+    def field(name):
+        page = admin.get(URL, params={"tab": "livros", "editar": "1"}).text
+        return re.search(rf'<input id="editar-{name}"[^>]*>', page).group(0)
+
+    assert "readonly" in field("isbn") and "readonly" not in field("codigo_barras")
+    for isbn in ("9788578607791", ""):
+        response = _post(admin, key="1", **BOOK, isbn=isbn)
+        _refused(response, "já não pode mudar")
+        assert f'value="{ISBN}"' in response.text
+    # O que estava vazio preenche-se uma vez; o resto do livro continua a mudar.
+    _saved(_post(admin, key="1", **(BOOK | {"preco": "15"}), isbn=ISBN, codigo_barras="ART-1"))
+    _refused(_post(admin, key="1", **BOOK, isbn=ISBN, codigo_barras="ART-2"), "já não pode mudar")
+    assert (_products(factory)[0].isbn, _products(factory)[0].barcode) == (ISBN, "ART-1")

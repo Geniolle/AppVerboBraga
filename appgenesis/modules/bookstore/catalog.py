@@ -12,11 +12,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from appgenesis.models import BookstoreList, BookstoreProduct, Entity
+from appgenesis.models import BookstoreList, BookstoreProduct, BookstoreStockMovement, Entity
 from appgenesis.models.bookstore import LIST_KINDS
 from appgenesis.modules.bookstore.web_fetch import FetchError, split_url
 
@@ -203,6 +203,15 @@ def _refuse_repeated_code(session: Session, entity_id: int, code: str | None, ow
         raise CatalogError(f"{label} já usado no livro {other.number}, {other.title}{state}.")
 
 
+def has_movements(session: Session, row: BookstoreProduct) -> bool:
+    """Depois do primeiro movimento, o ISBN e o codigo de barras ja nao mudam: sao eles que conciliam o stock.
+
+    Anulados contam, porque ficam no historico. Um campo vazio ainda se pode preencher.
+    """
+    return bool(session.scalar(select(exists().where(
+        BookstoreStockMovement.entity_id == row.entity_id, BookstoreStockMovement.product_id == row.id))))
+
+
 def save_product(session: Session, entity_id: int, data: ProductInput, number: int | None = None) -> BookstoreProduct:
     """Cria (sem numero) ou altera o livro com esse numero."""
     title = clean_text(data.title, 255, "Título")
@@ -224,6 +233,13 @@ def save_product(session: Session, entity_id: int, data: ProductInput, number: i
             ("publisher_id", "publisher", data.publisher_id),
         )
     }
+    if row is not None:
+        changed = [
+            f"{label} {old}" for label, old, new in (("ISBN", row.isbn, isbn), ("código de barras", row.barcode, barcode))
+            if old and old != new
+        ]
+        if changed and has_movements(session, row):
+            raise CatalogError(f"{row.title} já tem movimentos. O {' e o '.join(changed)} já não pode mudar.")
     _refuse_repeated_code(session, entity_id, isbn, own_id, "ISBN")
     _refuse_repeated_code(session, entity_id, barcode, own_id, "Código de barras")
     if row is None:
@@ -312,6 +328,6 @@ def delete_item(session: Session, entity_id: int, kind: str, item_id: int) -> No
 
 
 __all__ = [
-    "NEW_PREFIX", "CatalogError", "ProductInput", "clean_text", "delete_inactive", "delete_item", "delete_product", "get_item", "get_product", "is_other_barcode", "item_id_for",
+    "NEW_PREFIX", "CatalogError", "ProductInput", "clean_text", "delete_inactive", "delete_item", "delete_product", "get_item", "get_product", "has_movements", "is_other_barcode", "item_id_for",
     "list_items", "list_products", "lock_entity", "normalize_isbn", "normalize_website", "parse_price", "proper_name", "save_item", "save_product", "sort_key",
 ]
