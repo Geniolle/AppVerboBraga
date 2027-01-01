@@ -40,7 +40,7 @@ Registo de acesso por entidade a módulos não-core.
 | `meu_perfil` | ✅ Core | Ativo |
 | `tesouraria` | ❌ Pago | Planeado — sem rotas funcionais ainda |
 | `livraria` | ❌ Pago | Ativo na entidade Nº 1000 (`docs/specs/livraria-entidades-v1.md`): menus, acesso, tabelas, catálogo, importação da folha, compras e stock (`docs/specs/livraria-pos-v1.md`) |
-| `cantina` | ❌ Pago | Implementado: ponto de venda, catálogo com menus, compras, stock, caixa, relatórios e importação da folha (`docs/specs/cantina-pos-v1.md`) |
+| `cantina` | ❌ Pago | Ativo na entidade Nº 1000: ponto de venda, catálogo com menus, compras, stock, caixa, relatórios e importação da folha (`docs/specs/cantina-pos-v1.md`) |
 
 ## Função de Resolução
 
