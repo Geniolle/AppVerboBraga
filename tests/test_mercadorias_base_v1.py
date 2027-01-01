@@ -67,7 +67,7 @@ def factory(monkeypatch):
     monkeypatch.setattr(access_filter.FunctionsAdminRepository, "list_rows", lambda self, s, context=None: FUNCTIONS)
     monkeypatch.setattr(
         access_filter.AuthorizationProfileAdminRepository, "list_rows", lambda self, s, context=None: PROFILES)
-    for screen in (supplies_router, supplies_router.products):
+    for screen in (supplies_router, supplies_router.products, supplies_router.movements):
         monkeypatch.setattr(screen, "SessionLocal", make)
     yield make
     engine.dispose()

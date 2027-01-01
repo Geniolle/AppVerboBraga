@@ -1,0 +1,324 @@
+{% extends "modules/module_shell.html" %}
+
+{% block module_head %}
+  <link rel="stylesheet" href="/static/css/modules/bookstore/catalog.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/bookstore/stock.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/modules/supplies/supplies.css?v={{ asset_version }}">
+{% endblock %}
+
+{% block module_tabs %}
+  <nav id="submenu-items" class="menu-tabs" aria-label="Abas dos movimentos">
+    {% for key, label in tabs %}
+    <a href="{{ route }}?tab={{ key }}" class="submenu-item{% if key == tab %} active{% endif %}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endblock %}
+
+{# ################################################################################### #}
+{# (1) PECAS #}
+{# ################################################################################### #}
+{% macro field(name, label, required=false, maxlength=0, inputmode="", type="text", value="", extra="") %}
+  <div class="field admin-subprocess-field-v1 bookstore-field-{{ name }}">
+    <label for="registar-{{ name }}">{{ label }}{% if required %} *{% endif %}</label>
+    <input id="registar-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ values.get(name, value) }}" autocomplete="off"
+      {% if required %}required{% endif %}{% if maxlength %} maxlength="{{ maxlength }}"{% endif %}{% if inputmode %} inputmode="{{ inputmode }}"{% endif %} {{ extra }}>
+  </div>
+{% endmacro %}
+
+{% macro choice(name, label, options) %}
+  <div class="field admin-subprocess-field-v1 bookstore-field-choice">
+    <label for="registar-{{ name }}">{{ label }} *</label>
+    <select id="registar-{{ name }}" name="{{ name }}" required>
+      <option value="">Selecione</option>
+      {% for key, text in options %}<option value="{{ key }}"{% if values.get(name) == key|string %} selected{% endif %}>{{ text }}</option>{% endfor %}
+    </select>
+  </div>
+{% endmacro %}
+
+{% macro notes_field() %}
+  <div class="field admin-subprocess-field-v1 bookstore-field-notas">
+    <label for="registar-notas">Notas</label>
+    <textarea id="registar-notas" name="notas" rows="2" maxlength="2000" aria-describedby="registar-notas-aviso">{{ values.get("notas", "") }}</textarea>
+    <p class="bookstore-hint" id="registar-notas-aviso">Não escreva nomes de pessoas ou famílias apoiadas.</p>
+  </div>
+{% endmacro %}
+
+{% macro line(row) %}
+  <div class="bookstore-line supplies-line{% if kind == 'entry' %} supplies-line-entry{% endif %}" data-supplies-line>
+    <label class="bookstore-line-book"><span>Produto</span>
+      <select name="produto" data-line-product>
+        <option value="">Selecione</option>
+        {% for product in products %}
+        <option value="{{ product.number }}"{% if row.product == product.number|string %} selected{% endif %}>{{ product.name }}{% if kind == "exit" %} ({{ product.stock_quantity }} em stock){% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label><span>Quantidade</span><input name="quantidade" type="text" inputmode="numeric" maxlength="5" autocomplete="off" value="{{ row.quantity }}"></label>
+    {% if kind == "entry" %}<label><span>Validade</span><input name="validade" type="date" value="{{ row.expires }}"></label>{% endif %}
+    <button type="button" class="bookstore-line-remove" data-line-remove title="Retirar produto" aria-label="Retirar produto">&times;</button>
+  </div>
+{% endmacro %}
+
+{% macro form_error() %}
+  {% if error %}<p class="bookstore-form-error" role="alert">{{ error }}</p>{% endif %}
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (2) REGISTAR ENTRADA OU SAIDA #}
+{# ################################################################################### #}
+{% macro register_form() %}
+  <form method="post" class="admin-subprocess-form-v1" action="{{ route }}?tab={{ tab }}" data-send-once data-lines-form>
+    <input type="hidden" name="pedido" value="{{ request_key }}">
+    {{ form_error() }}
+    <div class="bookstore-form-grid">
+      {% if kind == "entry" %}
+      {{ choice("origem", "Origem", [("purchase", "Compra"), ("donation", "Doação")]) }}
+      {{ field("data", "Data", true, type="date", value=today, extra=('max="' ~ today ~ '"')|safe) }}
+      {{ field("valor", "Valor pago (€)", maxlength=12, inputmode="decimal", extra="data-purchase-only") }}
+      {{ field("fornecedor", "Fornecedor", maxlength=160, extra="data-purchase-only") }}
+      {% else %}
+      {{ choice("motivo", "Motivo", reasons) }}
+      {{ choice("departamento", "Departamento", departments) }}
+      {{ field("data", "Data", true, type="date", value=today, extra=('max="' ~ today ~ '"')|safe) }}
+      {% endif %}
+    </div>
+    <div class="bookstore-lines" data-lines>{% for row in values.get("lines") or [{}] %}{{ line(row) }}{% endfor %}</div>
+    <template data-line-template>{{ line({}) }}</template>
+    <div class="bookstore-lines-footer"><button type="button" class="bookstore-line-add" data-line-add>+ Juntar produto</button></div>
+    <div class="bookstore-form-grid">{{ notes_field() }}</div>
+    <div class="form-action-row admin-subprocess-actions-v1">
+      <button type="submit" class="action-btn">Guardar</button>
+      <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+    </div>
+  </form>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (3) REGISTO GRAVADO #}
+{# ################################################################################### #}
+{% macro detail_card() %}
+  <section id="mercadorias-editar" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1"
+    data-admin-subprocess="mercadorias-editar" data-admin-inline-edit-form="1">
+    {% if detail.voided %}
+    <p class="bookstore-voided-note"><strong>Anulada</strong> por {{ detail.voided_by }} em {{ detail.voided_at }}. Motivo: {{ detail.void_reason }}</p>
+    {% endif %}
+    <p class="bookstore-summary">
+      <span><strong>{{ singular|capitalize }} {{ editing }}</strong></span><span>{{ detail.date }}</span>
+      <span>{{ detail.first }}</span>{% if kind != "count" and detail.second != "-" %}<span>{{ detail.second }}</span>{% endif %}
+      {% if detail.total %}<span>{{ detail.total }}</span>{% endif %}
+    </p>
+    <div class="bookstore-detail" role="table" aria-label="Produtos">
+      <div class="bookstore-detail-row supplies-detail-row bookstore-detail-head" role="row">
+        <span role="columnheader">Produto</span><span role="columnheader">Quantidade</span>{% if kind == "entry" %}<span role="columnheader">Validade</span>{% endif %}
+      </div>
+      {% for row in detail.lines %}
+      <div class="bookstore-detail-row supplies-detail-row" role="row">
+        <span role="cell">{{ row.name }}</span><span role="cell">{{ row.quantity }}</span>{% if kind == "entry" %}<span role="cell">{{ row.expires }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if kind != "count" and detail.notes %}<p class="bookstore-hint">Notas: {{ detail.notes }}</p>{% endif %}
+    <p class="bookstore-hint">Registada por {{ detail.created_by }} em {{ detail.created_at }}.{% if not detail.voided %} Não se altera: se houver um erro, anule e registe de novo.{% endif %}</p>
+    {% if not detail.voided and can_void %}
+    <form method="post" class="bookstore-void" action="{{ route }}?tab={{ tab }}&amp;editar={{ editing }}" data-appgenesis-confirm="1"
+      data-appgenesis-confirm-title="Anular {{ singular }}" data-appgenesis-confirm-action-label="Anular {{ singular }}" data-appgenesis-confirm-danger="1"
+      data-appgenesis-confirm-message="Anular a {{ singular }} {{ editing }}? O stock é reposto. O registo fica nas anuladas e não volta a ficar ativo.">
+      <input type="hidden" name="operacao" value="anular">
+      <label for="anular-motivo">Motivo da anulação *</label>
+      <input id="anular-motivo" name="motivo" type="text" maxlength="500" autocomplete="off" required>
+      <button type="submit" class="bookstore-void-button">Anular {{ singular }}</button>
+    </form>
+    {% endif %}
+    <div class="form-action-row admin-subprocess-actions-v1">
+      <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Fechar</button>
+    </div>
+  </section>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (4) LISTAS #}
+{# ################################################################################### #}
+{% macro documents_table(rows, active) %}
+  {% set id = "mercadorias-" ~ tab ~ ("-ativas" if active else "-anuladas") %}
+  {% set creating = active and can_create and kind != "count" %}
+  <section id="{{ id }}" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1"
+    {% if creating %}data-admin-subprocess-inline-create-enabled="1"{% endif %}>
+    <h2>{{ plural }} {{ "ativas" if active else "anuladas" }}</h2>
+    {% if creating %}
+    <button type="button" class="admin-subprocess-inline-create-btn-v1" data-admin-subprocess-inline-create="mercadorias-criar" title="Registar {{ singular }}">
+      <span class="admin-subprocess-inline-create-icon-v1" aria-hidden="true">+</span><span>Registar {{ singular }}</span>
+    </button>
+    {% endif %}
+    {% if rows %}
+    {% if list_cut %}<p class="bookstore-hint">Estão aqui os últimos {{ list_limit }}. Para ver mais antigos, abra o Histórico de um produto.</p>{% endif %}
+    <div class="admin-subprocess-table-wrap-v1">
+      <table id="{{ id }}-table" class="admin-subprocess-table-v1 bookstore-table supplies-documents"
+        data-admin-responsive-table="1" data-admin-inline-edit-param="editar" data-admin-inline-tab="mercadorias-editar">
+        <thead>
+          <tr>
+            <th class="bookstore-col-short" data-admin-column-key="number" data-admin-responsive-priority="6">Nº</th>
+            <th class="bookstore-col-date" data-admin-column-key="date" data-admin-always-visible="1">Data</th>
+            <th class="admin-col-main-v1" data-admin-column-key="products" data-admin-always-visible="1">Produtos</th>
+            <th class="admin-col-text-v1" data-admin-column-key="first" data-admin-responsive-priority="2">{{ "Origem" if kind == "entry" else "Motivo" }}</th>
+            <th class="admin-col-text-v1" data-admin-column-key="second" data-admin-responsive-priority="3">{{ {"entry": "Fornecedor", "exit": "Departamento", "count": "Por"}[kind] }}</th>
+            {% if kind == "entry" %}<th class="bookstore-col-number" data-admin-column-key="total" data-admin-responsive-priority="5">Valor pago</th>{% endif %}
+            <th class="admin-col-status-v1" data-admin-column-key="status" data-admin-always-visible="1">Estado</th>
+            <th class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          {% set href = route ~ "?tab=" ~ tab ~ "&editar=" ~ row.key %}
+          <tr class="admin-subprocess-row-clickable-v1" data-row-edit-href="{{ href }}" data-record-key="{{ row.key }}">
+            <td class="bookstore-col-short" data-admin-column-key="number">{{ row.key }}</td>
+            <td class="bookstore-col-date" data-admin-column-key="date">{{ row.date }}</td>
+            <td class="admin-col-main-v1" data-admin-column-key="products">{{ row.products }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="first">{{ row.first }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="second">{{ row.second }}</td>
+            {% if kind == "entry" %}<td class="bookstore-col-number" data-admin-column-key="total">{{ row.total }}</td>{% endif %}
+            <td class="admin-col-status-v1" data-admin-column-key="status"><span class="entity-status entity-status-{{ 'active' if active else 'inactive' }}">{{ "Ativa" if active else "Anulada" }}</span></td>
+            <td class="admin-col-actions-v1" data-admin-column-key="actions">
+              <div class="table-actions"><a class="table-icon-btn" href="{{ href }}" title="Exibir" aria-label="Exibir {{ singular }} {{ row.key }}">Exibir</a></div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="{{ id }}-limiter" class="table-limiter"></div>
+    {% else %}
+    <p class="empty">Sem {{ plural|lower }} {{ "ativas" if active else "anuladas" }}.</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (5) INVENTARIO #}
+{# ################################################################################### #}
+{% macro count_card() %}
+  <section id="mercadorias-inventario" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1">
+    <h2>Inventário</h2>
+    {% if count_rows %}
+    <form method="post" action="{{ route }}?tab=inventario" data-send-once data-count-form>
+      <input type="hidden" name="pedido" value="{{ request_key }}">
+      {{ form_error() }}
+      <div class="admin-subprocess-table-wrap-v1">
+        <table id="mercadorias-inventario-table" class="admin-subprocess-table-v1 bookstore-table" data-admin-responsive-table="1">
+          <thead>
+            <tr>
+              <th class="admin-col-main-v1" data-admin-column-key="title" data-admin-always-visible="1">Produto</th>
+              <th class="bookstore-col-number" data-admin-column-key="stock" data-admin-always-visible="1">Stock</th>
+              <th class="bookstore-col-count" data-admin-column-key="counted" data-admin-always-visible="1">Contado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in count_rows %}
+            <tr data-record-key="{{ row.key }}">
+              <td class="admin-col-main-v1" data-admin-column-key="title">{{ row.label }}</td>
+              <td class="bookstore-col-number" data-admin-column-key="stock">{{ row.stock }}</td>
+              <td class="bookstore-col-count" data-admin-column-key="counted">
+                <input type="hidden" name="produto" value="{{ row.key }}"><input type="hidden" name="visto" value="{{ row.stock }}">
+                <input type="text" name="contado" inputmode="numeric" maxlength="5" autocomplete="off" value="{{ row.counted }}" aria-label="Contado de {{ row.label }}" data-count-input>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div id="mercadorias-inventario-limiter" class="table-limiter"></div>
+      <div class="bookstore-count-footer">
+        {{ field("motivo", "Motivo", true, 500) }}
+        <p class="bookstore-hint">Preencha só os produtos que contou. A diferença entra no histórico como acerto.</p>
+        <div class="form-action-row admin-subprocess-actions-v1">
+          <button type="submit" class="action-btn">Guardar</button>
+          <button type="button" class="action-btn-cancel" data-appgenesis-cancel="1">Cancelar</button>
+        </div>
+      </div>
+    </form>
+    {% else %}
+    <p class="empty">Sem produtos ativos.</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (6) HISTORICO #}
+{# ################################################################################### #}
+{% macro history_card() %}
+  <section id="mercadorias-historico" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1">
+    <h2>Histórico</h2>
+    <form method="get" class="supplies-filter" action="{{ route }}">
+      <input type="hidden" name="tab" value="historico">
+      <label for="historico-produto">Produto</label>
+      <select id="historico-produto" name="produto" data-filter-submit>
+        <option value="">Todos</option>
+        {% for row in all_products %}<option value="{{ row.number }}"{% if product == row.number %} selected{% endif %}>{{ row.name }}{% if not row.is_active %} (inativo){% endif %}</option>{% endfor %}
+      </select>
+      <noscript><button type="submit" class="action-btn">Filtrar</button></noscript>
+    </form>
+    {% if history_cut %}<p class="bookstore-hint">Estão aqui os últimos {{ list_limit }}. Para ver mais antigos, escolha um produto.</p>{% endif %}
+    {% if history_rows %}
+    <div class="admin-subprocess-table-wrap-v1">
+      <table id="mercadorias-historico-table" class="admin-subprocess-table-v1 bookstore-table" data-admin-responsive-table="1">
+        <thead>
+          <tr>
+            <th class="bookstore-col-moment" data-admin-column-key="date" data-admin-responsive-priority="2">Registado em</th>
+            <th class="admin-col-main-v1" data-admin-column-key="title" data-admin-always-visible="1">Produto</th>
+            <th class="bookstore-col-kind" data-admin-column-key="kind" data-admin-responsive-priority="3">Tipo</th>
+            <th class="bookstore-col-number" data-admin-column-key="quantity" data-admin-always-visible="1">Quantidade</th>
+            <th class="admin-col-text-v1" data-admin-column-key="origin" data-admin-responsive-priority="4">Registo e motivo</th>
+            <th class="admin-col-text-v1" data-admin-column-key="by" data-admin-responsive-priority="5">Por</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in history_rows %}
+          <tr>
+            <td class="bookstore-col-moment" data-admin-column-key="date">{{ row.date }}</td>
+            <td class="admin-col-main-v1" data-admin-column-key="title">{{ row.product }}</td>
+            <td class="bookstore-col-kind" data-admin-column-key="kind">{{ row.kind }}</td>
+            <td class="bookstore-col-number bookstore-{{ 'exit' if row.is_exit else 'entry' }}" data-admin-column-key="quantity">{{ row.quantity }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="origin">{{ row.origin }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="by">{{ row.by }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="mercadorias-historico-limiter" class="table-limiter"></div>
+    {% else %}
+    <p class="empty">Sem movimentos.</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (7) PAGINA #}
+{# ################################################################################### #}
+{% block module_content %}
+  {% if stock_differences %}
+  <div class="bookstore-form-error" role="alert">O stock não bate com os movimentos em: {% for name, stock, total in stock_differences %}{{ name }} ({{ stock }} em vez de {{ total }}){{ ", " if not loop.last }}{% endfor %}. Avise o suporte.</div>
+  {% endif %}
+  {% if tab == "historico" %}
+    {{ history_card() }}
+  {% else %}
+    {% if can_create and kind != "count" %}
+    <section class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1 appgenesis-process-action-card-v1"
+      data-admin-subprocess="mercadorias-criar" data-admin-subprocess-role="form" data-admin-subprocess-inline-create-enabled="1">
+      <div class="appgenesis-process-action-toolbar-v1">
+        <details class="entity-create-collapse admin-subprocess-create-collapse-v1 appgenesis-process-action-details-v1"{% if error %} open{% endif %}>
+          <summary class="appgenesis-process-action-toggle-v1"><span>Registar {{ singular }}</span></summary>
+          <div class="entity-create-body appgenesis-process-action-panel-v1">{{ register_form() }}</div>
+        </details>
+      </div>
+    </section>
+    {% endif %}
+    {% if kind == "count" and can_count %}{{ count_card() }}{% endif %}
+    {% if editing is not none %}{{ detail_card() }}{% endif %}
+    {{ documents_table(active_rows, true) }}
+    {{ documents_table(voided_rows, false) }}
+  {% endif %}
+{% endblock %}
+
+{% block module_scripts %}
+  <script src="/static/js/modules/supplies/movements_v1.js?v={{ asset_version }}"></script>
+{% endblock %}

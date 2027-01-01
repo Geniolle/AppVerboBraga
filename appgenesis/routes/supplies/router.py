@@ -11,15 +11,16 @@ from fastapi.responses import HTMLResponse, Response
 from appgenesis.db.session import SessionLocal
 from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.routes.bookstore.access import open_menu
-from appgenesis.routes.supplies import products
+from appgenesis.routes.supplies import movements, products
 from appgenesis.services.app_shell_context import get_app_shell_context_v1
 from appgenesis.services.request_cache import cached_request
 from appgenesis.web.templates import templates
 
 router = APIRouter(tags=["mercadorias"])
 router.include_router(products.router)
+router.include_router(movements.router)
 
-MOVEMENTS_MENU, REPORTS_MENU = "mercadorias_movimentos", "mercadorias_relatorios"
+REPORTS_MENU = "mercadorias_relatorios"
 
 
 def _page(request: Request, menu_key: str) -> Response:
@@ -35,12 +36,6 @@ def _page(request: Request, menu_key: str) -> Response:
                 visible_menu_keys=access.visible_menu_keys,
             ),
         )
-
-
-@router.get(MODULE_MENUS[MOVEMENTS_MENU].route, name=MOVEMENTS_MENU, response_class=HTMLResponse)
-@cached_request
-def movements_page(request: Request) -> Response:
-    return _page(request, MOVEMENTS_MENU)
 
 
 @router.get(MODULE_MENUS[REPORTS_MENU].route, name=REPORTS_MENU, response_class=HTMLResponse)
