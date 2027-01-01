@@ -1,0 +1,14 @@
+/* Mercadorias: so o que difere da Livraria. O resto vem de static/css/modules/bookstore. */
+
+/* (1) LISTAS */
+.bookstore-table .bookstore-cover { height: 40px; }
+.supplies-stock { font-weight: 700; }
+
+/* (2) FORMULARIOS */
+.bookstore-form-grid > .bookstore-field-dias-aviso { grid-column: span 6; }
+
+/* (3) TELEMOVEL: foto, nome e stock sem deslizar. O estado ja esta no titulo da lista. */
+@media (max-width: 768px) {
+  #mercadorias-produtos-ativos-table :is([data-admin-column-key="category"], [data-admin-column-key="min"], [data-admin-column-key="availability"], [data-admin-column-key="status"]),
+  #mercadorias-produtos-inativos-table :is([data-admin-column-key="category"], [data-admin-column-key="min"], [data-admin-column-key="availability"], [data-admin-column-key="status"]) { display: none; }
+}

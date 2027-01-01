@@ -1887,3 +1887,12 @@ Só configuração em produção, sem código nem deploy.
 - Testes: `tests/test_mercadorias_base_v1.py` (também em Postgres no CI). Comparado o SQL da migration com os modelos: iguais.
 - Produção: por instalar. `scripts/modules/setup_supplies.py` só corre na etapa 6, para o módulo não aparecer antes de estar pronto.
 - Riscos: nenhum ecrã foi validado no browser; os menus só aparecem depois da instalação.
+- Em produção (`13588927`, PR [#1294](https://github.com/Geniolle/AppVerboBraga/pull/1294)). Migration aplicada e `alembic check` sem diferenças. Backup `appgenesis-prod-pre-13588927-20270101-184929.sql.gz`. O módulo continua por instalar.
+
+## 2027-01-01 — Mercadorias, etapa 2: produtos, listas e definições
+
+- Âmbito: ecrã **Produtos**, com produtos (foto, categoria, stock, mínimo), categorias, motivos de saída e dias de aviso da validade. Sem migration.
+- O telemóvel reduz a foto antes de a enviar (`static/js/modules/supplies/photo_v1.js`), porque uma fotografia atual passa o limite de 5 MB.
+- Testes: `tests/test_mercadorias_produtos_v1.py` (também em Postgres no CI). Ecrãs vistos em computador e telemóvel, com dados de teste, fora de produção.
+- Adam: sem alteração. Não explica nem opera estes ecrãs.
+- Riscos: a redução da foto não foi testada num telemóvel real.
