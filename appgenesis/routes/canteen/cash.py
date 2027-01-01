@@ -14,9 +14,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from appgenesis.db.session import SessionLocal
-from appgenesis.models import CanteenCashMovement, CanteenCashSession, CanteenPaymentMethod
+from appgenesis.models import CanteenBuyerEntity, CanteenCashMovement, CanteenCashSession, CanteenPaymentMethod
 from appgenesis.models.bookstore import HANDOVER_KINDS
 from appgenesis.models.canteen import canteen_document
+from appgenesis.modules.bookstore import buyers
 from appgenesis.modules.bookstore.catalog import CatalogError
 from appgenesis.modules.bookstore.covers import MAX_MB, delete_cover, store_cover
 from appgenesis.modules.bookstore.stock import Actor
@@ -228,12 +229,19 @@ def _percent_text(value: Decimal | None) -> str:
 
 def _settings_context(session: Session, access: MenuAccess, typed: dict[str, Any] | None) -> dict[str, Any]:
     row = settings.read_settings(session, access.entity_id)
+    served = buyers.served_entities(session, access.entity_id, CanteenBuyerEntity)
+    # So a entidade Owner vende a pessoas de outras entidades.
+    choices = (buyers.entity_choices(session, access.entity_id, CanteenBuyerEntity)
+               if buyers.can_serve_others(session, access.entity_id) else [])
     return {
         "values": typed or {
             "limite": _percent_text(row.discount_limit), "cabecalho": row.receipt_header, "rodape": row.receipt_footer,
             "loja": row.store_name, "sem_stock": YES if row.sell_without_stock else "nao",
             "ofertas": YES if row.sellers_can_gift else "nao", "margem": _percent_text(row.target_margin),
+            "compradoras": [str(entity.entity_number) for entity in choices if entity.id in served],
+            "checkin": row.checkin, "impressora": row.printing,
         },
+        "buyer_choices": [(str(entity.entity_number), entity.name) for entity in choices],
         "found": True, "receipt_limit": settings.MAX_RECEIPT_TEXT, "name_limit": settings.MAX_STORE_NAME,
         "logo": row.logo, "logo_max_mb": MAX_MB,
     }
@@ -363,7 +371,8 @@ def handover_confirm(
 @router.post(f"{ROUTE}/definicoes", response_class=HTMLResponse, name=f"{MENU_KEY}_definicoes")
 def cash_settings_save(
     request: Request, limite: str = Form(""), cabecalho: str = Form(""), rodape: str = Form(""), loja: str = Form(""),
-    sem_stock: str = Form(""), ofertas: str = Form(""), margem: str = Form(""),
+    sem_stock: str = Form(""), ofertas: str = Form(""), margem: str = Form(""), checkin: str = Form(""),
+    impressora: str = Form(""), compradoras: list[str] = Form([]),
     logotipo: UploadFile | None = File(None), retirar_logotipo: str = Form(""),
 ) -> Response:
     with SessionLocal() as session:
@@ -374,7 +383,11 @@ def cash_settings_save(
             return refuse(request, "Não tem permissão para esta ação.")
         entity_id, new_logo = access.entity_id, ""
         try:
-            settings.save_settings(session, entity_id, limite, cabecalho, rodape, loja, sem_stock == YES, ofertas == YES, margem)
+            settings.save_settings(
+                session, entity_id, limite, cabecalho, rodape, loja, sem_stock == YES, ofertas == YES, margem,
+                checkin == YES, bool(impressora))
+            if buyers.can_serve_others(session, entity_id):
+                buyers.save_served_entities(session, entity_id, compradoras, CanteenBuyerEntity)
             old_logo = settings.read_settings(session, entity_id).logo
             if logotipo is not None and logotipo.filename:
                 new_logo = store_cover(logotipo.file, "O logótipo")
@@ -388,6 +401,7 @@ def cash_settings_save(
             typed = {
                 "limite": limite, "cabecalho": cabecalho, "rodape": rodape, "loja": loja,
                 "sem_stock": sem_stock, "ofertas": ofertas, "margem": margem,
+                "checkin": checkin == YES, "impressora": bool(impressora), "compradoras": compradoras,
             }
             return _page(request, session, access, SETTINGS_TAB, typed=typed, error=str(error))
         except Exception:

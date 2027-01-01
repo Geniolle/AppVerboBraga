@@ -23,6 +23,7 @@ from appgenesis.models.bookstore import (
     BookstoreVoucher,
 )
 from appgenesis.models.canteen import (
+    CanteenBuyerEntity,
     CanteenCashMovement,
     CanteenCashSession,
     CanteenList,
@@ -89,6 +90,7 @@ __all__ = [
     "TransportRequest",
     "TransportRequestObject",
     "AuthAttemptBucket",
+    "CanteenBuyerEntity",
     "CanteenCashMovement",
     "CanteenCashSession",
     "CanteenList",

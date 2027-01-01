@@ -2,13 +2,16 @@
 
 O saldo e a soma do extrato. Um voucher e um desconto da venda, nunca um pagamento.
 Quem grava uma venda, uma divida ou uma anulacao ja bloqueou a entidade. Nenhuma funcao faz commit.
+
+A Cantina usa o mesmo check-in, so para saber quem compra: sem pontos nem vouchers. O QR abre o mesmo endereco nas
+duas lojas, porque a app instalada so le esse; a loja e a que ficou gravada no codigo (BookstoreCheckin.shop).
 """
 
 from __future__ import annotations
 
 import hashlib
 import secrets
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_FLOOR, Decimal
@@ -18,18 +21,21 @@ from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.orm import Session
 
 from appgenesis.models import (
-    BookstoreCheckin, BookstorePoint, BookstoreSale, BookstoreVoucher, EntityMember, EntityUser,
+    BookstoreBuyerEntity, BookstoreCheckin, BookstorePoint, BookstoreSale, BookstoreVoucher, CanteenBuyerEntity,
+    CanteenSale, EntityMember, EntityUser,
 )
 from appgenesis.modules.bookstore.buyers import Buyer, buyer_entities, has_store
 from appgenesis.modules.bookstore.catalog import CatalogError
 from appgenesis.modules.bookstore.settings import points_rules, store_identity
 from appgenesis.modules.bookstore.stock import Actor
+from appgenesis.modules.canteen import settings as canteen_settings
 from appgenesis.services.support_account import is_support_account_email
 
 # Para ler o QR; depois de confirmado, para acabar a venda, mesmo que ela fique em espera.
 QR_LIFE = timedelta(minutes=5)
 CHECKIN_LIFE = timedelta(hours=12)
 ZERO = Decimal("0")
+CLOSED = "Este código já não serve. Peça outro ao balcão."
 
 
 @dataclass
@@ -57,25 +63,65 @@ def _hash(token: str) -> str:
 # ###################################################################################
 # (1) CHECK-IN
 # ###################################################################################
-def create_checkin(session: Session, entity_id: int, actor: Actor) -> tuple[BookstoreCheckin, str]:
+@dataclass(frozen=True)
+class CheckinShop:
+    """O que muda no check-in entre a Livraria e a Cantina."""
+
+    sale: type
+    links: type
+    enabled: Callable[[Session, int], bool]
+    identity: Callable[[Session, int], tuple[str, str]]
+    off: str
+
+
+BOOKSTORE, CANTEEN = "livraria", "cantina"
+SHOPS = {
+    BOOKSTORE: CheckinShop(
+        BookstoreSale, BookstoreBuyerEntity,
+        lambda session, entity_id: has_store(session, entity_id) and points_rules(session, entity_id).enabled,
+        store_identity, "O check-in está desligado. Liga-se no menu Caixa, em Campanhas."),
+    CANTEEN: CheckinShop(
+        CanteenSale, CanteenBuyerEntity, canteen_settings.checkin_enabled, canteen_settings.store_identity,
+        "O check-in está desligado. Liga-se no menu Caixa, em Definições."),
+}
+
+
+def checkin_identity(session: Session, row: BookstoreCheckin) -> tuple[str, str]:
+    """O nome e o logotipo da loja deste codigo."""
+    return SHOPS[row.shop].identity(session, row.entity_id)
+
+
+def checkin_buyers(session: Session, row: BookstoreCheckin) -> list[int]:
+    """As entidades cujas pessoas podem confirmar este codigo."""
+    return buyer_entities(session, row.entity_id, SHOPS[row.shop].links)
+
+
+def create_checkin(
+    session: Session, entity_id: int, actor: Actor, shop: str = BOOKSTORE
+) -> tuple[BookstoreCheckin, str]:
     """O codigo so existe na resposta: na base de dados fica o hash."""
-    if not points_rules(session, entity_id).enabled:
-        raise CatalogError("O check-in está desligado. Liga-se no menu Caixa, em Campanhas.")
-    used = select(BookstoreSale.checkin_id).where(
-        BookstoreSale.entity_id == entity_id, BookstoreSale.checkin_id.is_not(None))
+    rules = SHOPS[shop]
+    if not rules.enabled(session, entity_id):
+        raise CatalogError(rules.off)
+    used = select(rules.sale.checkin_id).where(
+        rules.sale.entity_id == entity_id, rules.sale.checkin_id.is_not(None))
     # Os que acabaram sem venda nao servem para nada.
     session.execute(delete(BookstoreCheckin).where(
-        BookstoreCheckin.entity_id == entity_id, BookstoreCheckin.expires_at < _now(),
+        BookstoreCheckin.entity_id == entity_id, BookstoreCheckin.shop == shop, BookstoreCheckin.expires_at < _now(),
         BookstoreCheckin.id.not_in(used),
     ))
     token = secrets.token_urlsafe(24)
     row = BookstoreCheckin(
-        entity_id=entity_id, token_hash=_hash(token), expires_at=_now() + QR_LIFE,
+        entity_id=entity_id, shop=shop, token_hash=_hash(token), expires_at=_now() + QR_LIFE,
         created_by_user_id=actor.user_id, created_by_name=actor.name,
     )
     session.add(row)
     session.flush()
     return row, token
+
+
+def find_checkin(session: Session, token: str) -> BookstoreCheckin | None:
+    return session.scalar(select(BookstoreCheckin).where(BookstoreCheckin.token_hash == _hash(token)))
 
 
 def find_open_checkin(session: Session, token: str) -> BookstoreCheckin | None:
@@ -105,21 +151,20 @@ def claim_checkin(session: Session, entity_id: int, entity_user_id: int | None, 
 
     entity_id e a entidade da conta. A loja e a do codigo.
     """
-    row = session.scalar(select(BookstoreCheckin).where(BookstoreCheckin.token_hash == _hash(token)))
-    closed = CatalogError("Este código já não serve. Peça outro na livraria.")
+    row = find_checkin(session, token)
+    closed = CatalogError(CLOSED)
     if row is None:
         raise closed
-    store_id = row.entity_id
-    if entity_id not in buyer_entities(session, store_id):
-        name = store_identity(session, store_id)[0]
+    name = checkin_identity(session, row)[0]
+    if entity_id not in checkin_buyers(session, row):
         raise CatalogError(f"Este código é de {name}. A entidade desta conta não compra nesta loja.")
     buyer = buyer_of_user(session, entity_id, entity_user_id)
     if buyer is None:
         raise CatalogError("Esta conta não pode fazer check-in.")
     if (row.member_entity_id, row.member_id) == buyer:
         return buyer
-    if not has_store(session, store_id) or not points_rules(session, store_id).enabled:
-        raise CatalogError("O check-in está desligado nesta livraria.")
+    if not SHOPS[row.shop].enabled(session, row.entity_id):
+        raise CatalogError(f"O check-in está desligado em {name}.")
     now = _now()
     claimed = session.execute(
         update(BookstoreCheckin)
@@ -136,27 +181,27 @@ def claim_checkin(session: Session, entity_id: int, entity_user_id: int | None, 
 
 
 def checkin_status(
-    session: Session, entity_id: int, checkin_id: int, user_id: int
+    session: Session, entity_id: int, checkin_id: int, user_id: int, shop: str = BOOKSTORE
 ) -> tuple[str, BookstoreCheckin | None]:
     """waiting, ready ou expired. So para quem criou o codigo."""
     row = session.scalar(
         select(BookstoreCheckin).where(
-            BookstoreCheckin.entity_id == entity_id, BookstoreCheckin.id == checkin_id,
+            BookstoreCheckin.entity_id == entity_id, BookstoreCheckin.shop == shop, BookstoreCheckin.id == checkin_id,
             BookstoreCheckin.created_by_user_id == user_id, BookstoreCheckin.expires_at > _now(),
         ).execution_options(populate_existing=True)
     )
     return ("expired" if row is None else "waiting" if row.member_id is None else "ready"), row
 
 
-def use_checkin(session: Session, entity_id: int, checkin_id: int) -> BookstoreCheckin:
+def use_checkin(session: Session, entity_id: int, checkin_id: int, shop: str = BOOKSTORE) -> BookstoreCheckin:
     """O check-in confirmado, para uma venda nova."""
-    if not points_rules(session, entity_id).enabled:
+    sale = SHOPS[shop].sale
+    if not SHOPS[shop].enabled(session, entity_id):
         raise CatalogError("O check-in foi desligado. Tire a pessoa da venda para continuar.")
     row = session.scalar(select(BookstoreCheckin).where(
-        BookstoreCheckin.entity_id == entity_id, BookstoreCheckin.id == checkin_id,
+        BookstoreCheckin.entity_id == entity_id, BookstoreCheckin.shop == shop, BookstoreCheckin.id == checkin_id,
         BookstoreCheckin.member_id.is_not(None), BookstoreCheckin.expires_at > _now(),
-        ~select(BookstoreSale.id).where(
-            BookstoreSale.entity_id == entity_id, BookstoreSale.checkin_id == checkin_id).exists(),
+        ~select(sale.id).where(sale.entity_id == entity_id, sale.checkin_id == checkin_id).exists(),
     ))
     if row is None:
         raise CatalogError("O check-in já não serve. Tire a pessoa da venda e faça outro.")
@@ -299,7 +344,8 @@ def undo_points(session: Session, sale: BookstoreSale) -> None:
 
 
 __all__ = [
-    "QR_LIFE", "Wallet", "buyer_of_user", "checkin_buyer", "checkin_status", "claim_checkin", "create_checkin",
-    "earn_points", "find_open_checkin", "points_for", "sale_buyer", "undo_points", "use_checkin", "use_voucher",
+    "BOOKSTORE", "CANTEEN", "CLOSED", "QR_LIFE", "Wallet", "buyer_of_user", "checkin_buyer", "checkin_buyers",
+    "checkin_identity", "checkin_status", "claim_checkin", "create_checkin", "earn_points", "find_checkin",
+    "find_open_checkin", "points_for", "sale_buyer", "undo_points", "use_checkin", "use_voucher",
     "voucher_shares", "wallet", "wallets",
 ]

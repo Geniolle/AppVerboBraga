@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from appgenesis.modules.bookstore.buyers import store_of
 from appgenesis.modules.bookstore.campaigns import current_campaigns, describe
-from appgenesis.modules.bookstore.points import buyer_of_user, claim_checkin, wallet
+from appgenesis.modules.bookstore.points import BOOKSTORE, buyer_of_user, checkin_identity, claim_checkin, find_checkin, wallet
 from appgenesis.modules.bookstore.settings import PointsRules, points_rules
 from appgenesis.services.mobile_sessions import MobileActor
 
@@ -71,8 +71,11 @@ def points_view(session: Session, entity_id: int, entity_user_id: int | None) ->
 
 def check_in(session: Session, actor: MobileActor, token: str) -> dict[str, Any]:
     claim_checkin(session, actor.entity_id, actor.entity_user_id, token)
+    row = find_checkin(session, token)
+    message = ("Check-in feito. Esta compra dá pontos." if row.shop == BOOKSTORE
+               else f"Check-in feito em {checkin_identity(session, row)[0]}.")
     session.commit()
-    return {"message": "Check-in feito. Esta compra dá pontos."}
+    return {"message": message}
 
 
 __all__ = ["campaigns_view", "check_in", "points_view"]

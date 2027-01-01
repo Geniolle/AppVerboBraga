@@ -77,6 +77,12 @@ class CanteenSettings(TimestampMixin, Base):
     # Vazios: o nome e o logotipo da entidade.
     store_name: Mapped[Optional[str]] = mapped_column(String(80))
     logo_path: Mapped[Optional[str]] = mapped_column(String(255))
+    # Quem compra pode identificar-se com o QR do ponto de venda.
+    checkin_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    # Sem impressora, o comprovativo vai por email.
+    receipt_printing: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     receipt_header: Mapped[Optional[str]] = mapped_column(Text)
     receipt_footer: Mapped[Optional[str]] = mapped_column(Text)
 
@@ -87,6 +93,19 @@ class CanteenSettings(TimestampMixin, Base):
         CheckConstraint(
             "target_margin_percent IS NULL OR target_margin_percent >= 0", name="ck_canteen_settings_margin"
         ),
+    )
+
+
+class CanteenBuyerEntity(Base):
+    """Uma entidade cujas pessoas compram nesta cantina. So a entidade Owner serve outras."""
+
+    __tablename__ = "canteen_buyer_entities"
+
+    store_entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), primary_key=True, autoincrement=False)
+    buyer_entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), primary_key=True, autoincrement=False)
+
+    __table_args__ = (
+        CheckConstraint("store_entity_id <> buyer_entity_id", name="ck_canteen_buyer_entities_other"),
     )
 
 
@@ -349,6 +368,8 @@ class CanteenSale(Base):
     customer_member_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     customer_name: Mapped[Optional[str]] = mapped_column(String(150))
     customer_phone: Mapped[Optional[str]] = mapped_column(String(40))
+    # O QR com que a pessoa se identificou. Serve uma venda.
+    checkin_id: Mapped[Optional[int]] = mapped_column(Integer)
     subtotal: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
     discount_total: Mapped[Decimal] = mapped_column(
         MONEY, nullable=False, default=Decimal("0"), server_default=text("0")
@@ -371,6 +392,8 @@ class CanteenSale(Base):
         UniqueConstraint("entity_id", "client_request_id", name="uq_canteen_sales_client_request"),
         _entity_fk("cash_session_id", "canteen_cash_sessions", "fk_canteen_sales_cash_session"),
         _person_fk("customer_entity_id", "customer_member_id", "fk_canteen_sales_customer"),
+        UniqueConstraint("entity_id", "checkin_id", name="uq_canteen_sales_checkin"),
+        _entity_fk("checkin_id", "bookstore_checkins", "fk_canteen_sales_checkin"),
         CheckConstraint("(customer_entity_id IS NULL) = (customer_member_id IS NULL)", name="ck_canteen_sales_person"),
         _entity_fk("voided_cash_session_id", "canteen_cash_sessions", "fk_canteen_sales_voided_cash_session"),
         CheckConstraint(_in("status", SALE_STATUSES), name="ck_canteen_sales_status"),

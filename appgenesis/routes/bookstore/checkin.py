@@ -1,6 +1,7 @@
 """Pagina que o QR do ponto de venda abre na camara do telemovel. docs/specs/livraria-pontos-v1.md
 
-Quem compra nao tem menus da Livraria: basta a conta de uma entidade que compre na loja. Abrir a pagina nao faz o check-in.
+Quem compra nao tem menus da loja: basta a conta de uma entidade que compre nela. Abrir a pagina nao faz o check-in.
+O QR da Cantina abre esta mesma pagina, sem pontos: docs/specs/cantina-pos-v1.md
 """
 
 from __future__ import annotations
@@ -10,11 +11,10 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
+from appgenesis.config.settings import settings as app_settings
 from appgenesis.db.session import SessionLocal
 from appgenesis.modules.bookstore import points
-from appgenesis.modules.bookstore.buyers import buyer_entities, store_of
 from appgenesis.modules.bookstore.catalog import CatalogError
-from appgenesis.modules.bookstore.settings import store_identity
 from appgenesis.services.mobile_bookstore import points_view
 from appgenesis.services.session import get_current_user, get_session_entity_id
 from appgenesis.web.templates import templates
@@ -25,15 +25,18 @@ ROUTE = "/livraria/checkin"
 # O endereco leva o codigo: nao pode ir para outros sites nem ficar guardado. Com no-referrer, o browser enviava
 # o formulario sem origem e o pedido era recusado.
 HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "same-origin"}
-CLOSED = "Este código já não serve. Peça outro na livraria."
 
 
 def checkin_url(token: str) -> str:
     return f"{ROUTE}/{token}"
 
 
+def public_url(request: Request) -> str:
+    return app_settings.APP_PUBLIC_URL or str(request.base_url).rstrip("/")
+
+
 def _page(request: Request, status_code: int = 200, **values: Any) -> Response:
-    context = {"title": "Check-in", "message": "", "step": "", "token": "", "entity": "", "logo": "", "view": None, **values}
+    context = {"title": "Check-in", "message": "", "step": "", "token": "", "entity": "", "logo": "", "view": None, "earns": True, **values}
     return templates.TemplateResponse(
         request, "modules/bookstore/checkin.html", context, status_code=status_code, headers=HEADERS)
 
@@ -43,16 +46,17 @@ def checkin_page(request: Request, token: str) -> Response:
     with SessionLocal() as session:
         row = points.find_open_checkin(session, token)
         if row is None:
-            return _page(request, 404, message=CLOSED)
-        entity, logo = store_identity(session, row.entity_id)
+            return _page(request, 404, message=points.CLOSED)
+        entity, logo = points.checkin_identity(session, row)
+        earns = row.shop == points.BOOKSTORE
         user = get_current_user(request, session)
         if user is None:
-            return _page(request, step="app", token=token, entity=entity, logo=logo)
-        if get_session_entity_id(request) not in buyer_entities(session, row.entity_id):
+            return _page(request, step="app", token=token, entity=entity, logo=logo, earns=earns)
+        if get_session_entity_id(request) not in points.checkin_buyers(session, row):
             return _page(
-                request, step="app", token=token, entity=entity, logo=logo,
+                request, step="app", token=token, entity=entity, logo=logo, earns=earns,
                 message=f"No site está numa entidade que não compra em {entity}. Faça o check-in na app.")
-        return _page(request, step="confirm", token=token, entity=entity, logo=logo, person=user["full_name"])
+        return _page(request, step="confirm", token=token, entity=entity, logo=logo, person=user["full_name"], earns=earns)
 
 
 @router.post(f"{ROUTE}/{{token}}", response_class=HTMLResponse, name="livraria_checkin_confirmar")
@@ -68,11 +72,12 @@ def checkin_confirm(request: Request, token: str) -> Response:
         except CatalogError as error:
             session.rollback()
             return _page(request, 409, message=str(error))
-        store_id = store_of(session, entity_id)
-        entity, logo = store_identity(session, store_id) if store_id else ("", "")
+        row = points.find_checkin(session, token)
+        entity, logo = points.checkin_identity(session, row)
+        earns = row.shop == points.BOOKSTORE
         return _page(
-            request, step="done", entity=entity, logo=logo,
-            view=points_view(session, entity_id, user["entity_user_id"]))
+            request, step="done", entity=entity, logo=logo, earns=earns,
+            view=points_view(session, entity_id, user["entity_user_id"]) if earns else None)
 
 
-__all__ = ["ROUTE", "checkin_url", "router"]
+__all__ = ["ROUTE", "checkin_url", "public_url", "router"]

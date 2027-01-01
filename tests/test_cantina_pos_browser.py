@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -22,10 +23,14 @@ from selenium.webdriver.support.ui import WebDriverWait  # noqa: E402
 
 from sqlalchemy import select  # noqa: E402
 
-from appgenesis.models import CanteenProduct  # noqa: E402
+from appgenesis.models import BookstoreCheckin, CanteenProduct  # noqa: E402
+from appgenesis.modules.bookstore import points  # noqa: E402
 from appgenesis.modules.canteen.catalog import save_item  # noqa: E402
 
-from test_cantina_base_v1 import ADMIN, IGREJA, client, factory  # noqa: E402, F401 - fixtures
+from test_cantina_base_v1 import (  # noqa: E402, F401 - client e factory sao fixtures
+    ADMIN, FUNCTIONS, IGREJA, OWNER, SEM_PERFIL, _person, client, factory, setup_canteen,
+)
+from test_cantina_checkin_email_v1 import outbox  # noqa: E402, F401 - fixture
 from test_cantina_pos_v1 import CAKE, COFFEE, MENU, _settings, _stock, seller  # noqa: E402, F401 - fixtures
 
 
@@ -160,6 +165,132 @@ def test_vender_menu_oferecer_e_pagar_uma_compra(pos, factory):  # noqa: F811
     pos.sees("Compras pagas da gaveta")
     pos.sees("10,50 €")
     pos.shot("fechar")
+    assert pos.errors() == []
+
+
+def test_check_in_e_comprovativo_por_email(pos, factory, outbox, monkeypatch):  # noqa: F811
+    tokens, create = [], points.create_checkin
+
+    def spy(*args):
+        row, token = create(*args)
+        tokens.append(token)
+        return row, token
+
+    def arrive():
+        """A pessoa le o QR do ecra e confirma."""
+        seen = len(tokens)
+        pos.press("checkin")
+        pos.wait.until(lambda driver: driver.find_elements(By.CSS_SELECTOR, ".pos-qr img"))
+        pos.shot("checkin")
+        assert len(tokens) == seen + 1
+        with factory() as session:
+            points.claim_checkin(session, IGREJA, SEM_PERFIL, tokens[-1])
+            session.commit()
+        # Pelo painel: o aviso do check-in anterior pode ainda estar no ecra.
+        pos.wait.until(lambda driver: driver.find_elements(By.CSS_SELECTOR, ".pos-guest"))
+
+    monkeypatch.setattr(points, "create_checkin", spy)
+    shown = lambda css: [row for row in pos.driver.find_elements(By.CSS_SELECTOR, css) if row.is_displayed()]  # noqa: E731
+    pos.open("/cantina/pos")
+
+    # Com check-in, o comprovativo segue sozinho.
+    pos.press("add", COFFEE)
+    arrive()
+    assert shown(".pos-guest") and not shown("[data-pos-checkin]")
+    pos.shot("com-checkin")
+    pos.driver.refresh()
+    pos.sees(f"Pessoa {SEM_PERFIL}")
+    pos.press("charge")
+    pos.press("exact")
+    pos.press("pay")
+    pos.sees("Comprovativo de venda n.º VC00000001")
+    pos.sees("Enviado para u•••@x.pt")
+    pos.shot("fim-enviado")
+    assert [message["To"] for message in outbox] == [f"u{SEM_PERFIL}@x.pt"]
+    assert not shown('[data-action="print"]')
+    pos.press("next")
+    assert not shown(".pos-guest") and shown("[data-pos-checkin]")
+
+    # Sem check-in, escreve-se o email.
+    pos.press("add", COFFEE)
+    pos.press("charge")
+    pos.press("exact")
+    pos.press("pay")
+    pos.sees("VC00000002")
+    pos.press("mail")
+    pos.sees("Escreva o email do cliente")
+    pos.type("#pos-email", "cliente@exemplo.test")
+    for width, height in ((390, 844), (820, 1180), (1280, 800)):
+        pos.driver.execute_cdp_cmd(
+            "Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
+        time.sleep(0.3)
+        pos.shot(f"fim-{width}")
+        assert pos.driver.execute_script("return document.documentElement.scrollWidth") <= width
+    pos.press("mail")
+    pos.sees("Enviado para c•••@exemplo.test")
+    pos.press("next")
+
+    # Uma oferta nao leva check-in, e ele nao passa para a venda seguinte.
+    pos.press("add", CAKE)
+    arrive()
+    pos.press("gift")
+    pos.press("gift-reason", "Visitante")
+    pos.press("give-away")
+    pos.sees("Oferta registada")
+    pos.press("next")
+    assert not shown(".pos-guest")
+
+    # A credito, quem deve e quem fez check-in.
+    arrive()
+    pos.press("add", COFFEE)
+    pos.press("charge")
+    pos.driver.execute_script("[...document.querySelectorAll('[data-action=method]')].find((row) => row.textContent.includes('Crédito')).click()")
+    pos.sees("fica a dever")
+    pos.shot("credito")
+    pos.press("pay")
+    pos.sees("Fica a dever")
+    pos.sees("Enviado para u•••@x.pt")
+    pos.press("next")
+    arrive()
+    pos.sees("Deve 0,50 €")
+    # Um check-in que ja nao serve: tira-se a pessoa e cobram-se os mesmos artigos.
+    pos.press("add", COFFEE)
+    with factory() as session:
+        for row in session.scalars(select(BookstoreCheckin)):
+            row.expires_at = datetime.now(timezone.utc) - timedelta(days=2)
+        session.commit()
+    pos.press("charge")
+    pos.press("exact")
+    pos.press("pay")
+    pos.sees("já não serve")
+    pos.shot("recusada")
+    pos.press("guest-out")
+    assert not shown(".pos-guest")
+    pos.press("charge")
+    pos.press("exact")
+    pos.press("pay")
+    pos.sees("Comprovativo de venda n.º")
+    # A recusa (409) fica na consola do browser e e esperada.
+    assert [row for row in pos.errors() if "409" not in row] == []
+
+
+def test_definicoes_da_owner(pos, factory, monkeypatch):  # noqa: F811
+    """So na Owner aparecem as entidades que compram."""
+    monkeypatch.setitem(FUNCTIONS[0], "user_ids", [*FUNCTIONS[0]["user_ids"], 6])
+    with factory() as session:
+        _person(session, 6, OWNER)
+        setup_canteen.activate(session, 1000)
+        session.commit()
+    pos.open(f"/test-login/6/{OWNER}")
+    for width, height in ((390, 844), (1280, 800)):
+        pos.driver.execute_cdp_cmd(
+            "Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
+        pos.open("/cantina/caixa?tab=definicoes")
+        pos.sees("Entidades que compram aqui")
+        pos.driver.execute_script("document.querySelector('#definicoes-compradoras').scrollIntoView()")
+        time.sleep(0.4)
+        pos.shot(f"owner-{width}")
+        assert pos.driver.execute_script("return document.documentElement.scrollWidth") <= width + 1
     assert pos.errors() == []
 
 

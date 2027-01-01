@@ -9,16 +9,19 @@ from __future__ import annotations
 import logging
 import re
 import smtplib
+from collections.abc import Sequence
+from dataclasses import dataclass
 from decimal import Decimal
 from email.message import EmailMessage
 from email.utils import formataddr
 from html import escape
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from appgenesis.config.settings import settings as app_settings
-from appgenesis.models import BookstoreSale, EntityMember, EntityUser
+from appgenesis.models import BookstoreSale, CanteenSale, EntityMember, EntityUser
 from appgenesis.modules.bookstore import settings
 from appgenesis.modules.bookstore.catalog import CatalogError
 from appgenesis.modules.bookstore.sales import SaleDetail
@@ -47,7 +50,7 @@ def mask_email(email: str) -> str:
     return f"{name[:1]}•••@{domain}"
 
 
-def customer_email(session: Session, sale: BookstoreSale) -> str:
+def customer_email(session: Session, sale: BookstoreSale | CanteenSale) -> str:
     """O email da pessoa desta venda: o dos dados dela ou, sem ele, o da conta."""
     if sale.customer_member_id is None:
         return ""
@@ -62,7 +65,7 @@ def customer_email(session: Session, sale: BookstoreSale) -> str:
     return next((email for email in found if email and not is_support_account_email(email)), "")
 
 
-def receipt_recipient(session: Session, sale: BookstoreSale, typed: str) -> str:
+def receipt_recipient(session: Session, sale: BookstoreSale | CanteenSale, typed: str) -> str:
     if typed.strip():
         email = clean_email(typed)
         if not email:
@@ -90,13 +93,35 @@ def _points(detail: SaleDetail) -> str:
     return f"Ganha {amount} quando pagar tudo" if detail.due else f"Ganhou {amount}"
 
 
+@dataclass(frozen=True)
+class ShopTexts:
+    """O que o comprovativo diz da loja."""
+
+    store: str
+    logo: str
+    header: str
+    footer: str
+
+
 def build_receipt(session: Session, detail: SaleDetail, recipient: str, base_url: str) -> EmailMessage:
-    """base_url: o endereco publico do site, para o logotipo."""
+    entity_id = detail.sale.entity_id
+    notes = [text for text in (
+        f"O desconto inclui um voucher de {_euros(detail.voucher)}." if detail.voucher else "",
+        f"Campanha: {', '.join(detail.campaigns)}" if detail.campaigns else "", _points(detail),
+    ) if text]
+    shop = ShopTexts(*settings.store_identity(session, entity_id), *settings.receipt_texts(session, entity_id))
+    return write_receipt(detail, recipient, base_url, shop, notes)
+
+
+def write_receipt(
+    detail: Any, recipient: str, base_url: str, shop: ShopTexts, notes: Sequence[str] = (),
+    kind: str = "venda", discount_label: str = "Desconto",
+) -> EmailMessage:
+    """O mesmo desenho para a Livraria e a Cantina. base_url: o endereco publico do site, para o logotipo."""
     sale = detail.sale
-    store, logo = settings.store_identity(session, sale.entity_id)
-    header, footer = settings.receipt_texts(session, sale.entity_id)
+    store, logo, header, footer = shop.store, shop.logo, shop.header, shop.footer
     voided = sale.status == "voided"
-    about = [f"Comprovativo de venda n.º {sale.document_number}", format_created_at_v1(sale.sold_at),
+    about = [f"Comprovativo de {kind} n.º {sale.document_number}", format_created_at_v1(sale.sold_at),
              f"Atendido por {sale.seller_name}"]
     if detail.customer_name:
         about.append(f"Cliente: {detail.customer_name}")
@@ -105,7 +130,7 @@ def build_receipt(session: Session, detail: SaleDetail, recipient: str, base_url
     for line in detail.lines:
         books.append((f"{line.quantity} × {line.title}", _euros(line.unit_price * line.quantity), False))
         if line.discount_amount:
-            books.append(("Desconto", _euros(-line.discount_amount), False))
+            books.append((discount_label, _euros(-line.discount_amount), False))
     sums: list[tuple[str, str, bool]] = [("Total", _euros(sale.total), True)]
     for row in detail.payments:
         when = f", {format_created_at_v1(row.paid_at)}" if row in detail.later else ""
@@ -114,10 +139,6 @@ def build_receipt(session: Session, detail: SaleDetail, recipient: str, base_url
             sums += [("Entregue", _euros(row.tendered_amount), False), ("Troco", _euros(row.change_amount), False)]
     if detail.due:
         sums.append(("Falta pagar", _euros(detail.due), True))
-    notes = [text for text in (
-        f"O desconto inclui um voucher de {_euros(detail.voucher)}." if detail.voucher else "",
-        f"Campanha: {', '.join(detail.campaigns)}" if detail.campaigns else "", _points(detail),
-    ) if text]
 
     plain = [store, *([header] if header else []), "", *(["ANULADA"] if voided else []), *about, "",
              *(f"{label}: {value}" for label, value, _ in books), "",
@@ -147,7 +168,7 @@ def build_receipt(session: Session, detail: SaleDetail, recipient: str, base_url
         + (block(footer) if footer else "") + "</div></div>"
     )
     message = EmailMessage()
-    message["Subject"] = f"{store}: comprovativo de venda {sale.document_number}"
+    message["Subject"] = f"{store}: comprovativo de {kind} {sale.document_number}"
     message["From"] = formataddr((store, app_settings.SMTP_FROM_EMAIL))
     message["To"] = recipient
     message.set_content("\n".join(plain))
@@ -160,7 +181,7 @@ def build_receipt(session: Session, detail: SaleDetail, recipient: str, base_url
 # ###################################################################################
 def send_receipt(message: EmailMessage) -> bool:
     if not app_settings.SMTP_HOST or not app_settings.SMTP_FROM_EMAIL:
-        logger.warning("Comprovativo da Livraria: email por configurar.")
+        logger.warning("Comprovativo de venda: email por configurar.")
         return False
     try:
         with smtplib.SMTP(app_settings.SMTP_HOST, app_settings.SMTP_PORT, timeout=SMTP_TIMEOUT) as client:
@@ -171,9 +192,12 @@ def send_receipt(message: EmailMessage) -> bool:
             client.send_message(message)
     except (OSError, smtplib.SMTPException) as error:
         # So o tipo: o texto do erro pode trazer o endereco da pessoa.
-        logger.warning("Comprovativo da Livraria: envio falhou (%s).", type(error).__name__)
+        logger.warning("Comprovativo de venda: envio falhou (%s).", type(error).__name__)
         return False
     return True
 
 
-__all__ = ["MAX_EMAIL", "build_receipt", "clean_email", "customer_email", "mask_email", "receipt_recipient", "send_receipt"]
+__all__ = [
+    "MAX_EMAIL", "ShopTexts", "build_receipt", "clean_email", "customer_email", "mask_email", "receipt_recipient",
+    "send_receipt", "write_receipt",
+]

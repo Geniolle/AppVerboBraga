@@ -79,6 +79,9 @@ def _delete_test_rows(session: Session, entity_id: int) -> None:
         query = delete(model).where(model.entity_id == entity_id)
         if model is BookstoreStockMovement:
             query = query.where(model.kind.in_(FROM_SALES))
+        if model is BookstoreCheckin:
+            # Os da Cantina ficam: as vendas dela ligam-se a eles.
+            query = query.where(model.shop == "livraria")
         session.execute(query.execution_options(synchronize_session=False))
     products = _products(session, entity_id)
     moved = _moved(session, products)

@@ -1,6 +1,7 @@
 """Quem compra na loja: as pessoas da entidade da loja e as das entidades que ela serve.
 
 docs/specs/livraria-entidades-v1.md. So a entidade Owner pode servir outras: quem vende ve o nome das pessoas delas.
+links: a tabela das entidades que compram na loja. A Cantina usa a dela (CanteenBuyerEntity).
 Nenhuma funcao faz commit.
 """
 
@@ -33,19 +34,18 @@ def can_serve_others(session: Session, entity_id: int) -> bool:
     return session.get(Entity, entity_id).profile_scope == "owner"
 
 
-def served_entities(session: Session, store_id: int) -> list[int]:
+def served_entities(session: Session, store_id: int, links: type = BookstoreBuyerEntity) -> list[int]:
     """As outras entidades que compram nesta loja."""
     if not can_serve_others(session, store_id):
         return []
     return list(session.scalars(
-        select(BookstoreBuyerEntity.buyer_entity_id).where(BookstoreBuyerEntity.store_entity_id == store_id)
-        .order_by(BookstoreBuyerEntity.buyer_entity_id)
+        select(links.buyer_entity_id).where(links.store_entity_id == store_id).order_by(links.buyer_entity_id)
     ))
 
 
-def buyer_entities(session: Session, store_id: int) -> list[int]:
+def buyer_entities(session: Session, store_id: int, links: type = BookstoreBuyerEntity) -> list[int]:
     """As entidades cujas pessoas compram aqui. A da loja vem primeiro."""
-    return [store_id, *served_entities(session, store_id)]
+    return [store_id, *served_entities(session, store_id, links)]
 
 
 def store_of(session: Session, entity_id: int) -> int | None:
@@ -59,37 +59,45 @@ def store_of(session: Session, entity_id: int) -> int | None:
     return store_id
 
 
-def entity_choices(session: Session, store_id: int) -> list[Entity]:
+def entity_choices(session: Session, store_id: int, links: type = BookstoreBuyerEntity) -> list[Entity]:
     """As entidades que se podem escolher: as ativas e as que ja compram aqui, por numero."""
     return list(session.scalars(
         select(Entity).where(
-            Entity.id != store_id, Entity.is_active.is_(True) | Entity.id.in_(served_entities(session, store_id)))
+            Entity.id != store_id,
+            Entity.is_active.is_(True) | Entity.id.in_(served_entities(session, store_id, links)))
         .order_by(Entity.entity_number)
     ))
 
 
-def save_served_entities(session: Session, store_id: int, numbers: Collection[str]) -> None:
+def _check_single_store(session: Session, store_id: int, wanted: Collection[Entity]) -> None:
+    """Na Livraria uma entidade compra numa so loja: a app mostra os pontos e as campanhas dessa."""
+    for entity in wanted:
+        if has_store(session, entity.id):
+            raise CatalogError(f"{entity.name} tem a sua própria livraria.")
+    taken = session.scalar(
+        select(Entity.name).join(BookstoreBuyerEntity, BookstoreBuyerEntity.buyer_entity_id == Entity.id)
+        .where(Entity.id.in_([entity.id for entity in wanted]), BookstoreBuyerEntity.store_entity_id != store_id).limit(1))
+    if taken is not None:
+        raise CatalogError(f"{taken} já compra noutra loja.")
+
+
+def save_served_entities(
+    session: Session, store_id: int, numbers: Collection[str], links: type = BookstoreBuyerEntity
+) -> None:
     """numbers: os numeros das entidades. Tirar uma nao apaga vendas, dividas nem pontos das pessoas dela."""
     lock_entity(session, store_id)
     if not can_serve_others(session, store_id):
         raise CatalogError("Só a entidade Owner pode vender a pessoas de outras entidades.")
-    choices = {str(row.entity_number): row for row in entity_choices(session, store_id)}
+    choices = {str(row.entity_number): row for row in entity_choices(session, store_id, links)}
     if any(number not in choices for number in numbers):
         raise CatalogError("Escolha entidades da lista.")
-    for number in numbers:
-        if has_store(session, choices[number].id):
-            raise CatalogError(f"{choices[number].name} tem a sua própria livraria.")
     wanted = {choices[number].id for number in numbers}
-    taken = session.scalar(
-        select(Entity.name).join(BookstoreBuyerEntity, BookstoreBuyerEntity.buyer_entity_id == Entity.id)
-        .where(Entity.id.in_(wanted), BookstoreBuyerEntity.store_entity_id != store_id).limit(1))
-    if taken is not None:
-        raise CatalogError(f"{taken} já compra noutra loja.")
-    current = set(served_entities(session, store_id))
-    session.execute(delete(BookstoreBuyerEntity).where(
-        BookstoreBuyerEntity.store_entity_id == store_id, BookstoreBuyerEntity.buyer_entity_id.in_(current - wanted)))
-    session.add_all(
-        BookstoreBuyerEntity(store_entity_id=store_id, buyer_entity_id=entity_id) for entity_id in wanted - current)
+    if links is BookstoreBuyerEntity:
+        _check_single_store(session, store_id, [choices[number] for number in numbers])
+    current = set(served_entities(session, store_id, links))
+    session.execute(delete(links).where(
+        links.store_entity_id == store_id, links.buyer_entity_id.in_(current - wanted)))
+    session.add_all(links(store_entity_id=store_id, buyer_entity_id=entity_id) for entity_id in wanted - current)
     session.flush()
 
 
