@@ -533,27 +533,43 @@
     if (!products.length) {
       return `<div class="pos-empty">${icon("cup")}<p>Nenhum artigo encontrado.</p></div>`;
     }
-    return `<div class="pos-shelf">${products.map((product) => {
-      // So o stock decide se esta na lista a cinzento; o que ja esta na venda trata-se ao tocar.
-      const stock = stockOf(product);
-      const left = state.sell_without_stock || stock > 0;
-      // A vender sem stock, a falta nao impede nada: o aviso so enchia o ecra.
-      const label = state.sell_without_stock ? "" : stock <= 0 ? "Sem stock" : stock === 1 ? "Último" : "";
-      return `<button type="button" class="pos-book${left ? "" : " is-out"}${product.cover ? "" : " is-plain"}" data-action="${left && state.can_sell ? "add" : "detail"}" data-value="${product.number}" data-product="${product.number}">` +
-        `<span class="pos-badge" data-badge hidden></span>${label ? `<span class="pos-flag">${label}</span>` : ""}` +
-        `<span class="pos-art">${cover(product)}</span><span class="pos-tag">${euros(product.price)}</span>` +
-        `<span class="pos-title">${h(product.title)}</span><small>${h(about(product))}</small></button>`;
-    }).join("")}</div>`;
+    // A procurar, cada artigo aparece por si: ja se sabe o que se quer.
+    const entries = ui.query ? products.map((product) => ({ product })) : rules.groupProducts(products);
+    return `<div class="pos-shelf">${entries.map((entry) => (entry.group ? groupTile(entry) : tile(entry.product))).join("")}</div>`;
+  }
+
+  function groupTile({ group, products }) {
+    const prices = products.map((product) => product.price);
+    const lowest = Math.min(...prices);
+    const left = state.sell_without_stock || products.some((product) => stockOf(product) > 0);
+    const shown = products.find((product) => product.cover) || { ...products[0], title: group };
+    const count = products.reduce((sum, product) => sum + inCart(product.number), 0);
+    return `<button type="button" class="pos-book is-group${left ? "" : " is-out"}${shown.cover ? "" : " is-plain"}" data-action="group" data-value="${h(group)}" aria-haspopup="dialog">` +
+      `<span class="pos-badge" data-badge${count ? "" : " hidden"}>${count}</span>${left ? "" : '<span class="pos-flag">Sem stock</span>'}` +
+      `<span class="pos-art">${cover(shown)}</span><span class="pos-tag">${lowest < Math.max(...prices) ? "desde " : ""}${euros(lowest)}</span>` +
+      `<span class="pos-title">${h(group)}</span><small>${products.length} tipos</small></button>`;
+  }
+
+  function tile(product) {
+    // So o stock decide se esta na lista a cinzento; o que ja esta na venda trata-se ao tocar.
+    const stock = stockOf(product);
+    const left = state.sell_without_stock || stock > 0;
+    // A vender sem stock, a falta nao impede nada: o aviso so enchia o ecra.
+    const label = state.sell_without_stock ? "" : stock <= 0 ? "Sem stock" : stock === 1 ? "Último" : "";
+    return `<button type="button" class="pos-book${left ? "" : " is-out"}${product.cover ? "" : " is-plain"}${product.pack ? " is-combo" : ""}" data-action="${left && state.can_sell ? "add" : "detail"}" data-value="${product.number}" data-product="${product.number}">` +
+      `<span class="pos-badge" data-badge${inCart(product.number) ? "" : " hidden"}>${inCart(product.number)}</span>${product.pack ? '<span class="pos-combo">Combo</span>' : ""}${label ? `<span class="pos-flag">${label}</span>` : ""}` +
+      `<span class="pos-art">${cover(product)}</span><span class="pos-tag">${euros(product.price)}</span>` +
+      `<span class="pos-title">${h(product.title)}</span><small>${h(about(product))}</small></button>`;
   }
 
   function chips() {
-    const categories = [...new Set(state.products.map((product) => product.category).filter(Boolean))]
+    const categories = [...new Set(state.products.filter((product) => !product.pack).map((product) => product.category).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, "pt"));
     const chip = (key, value, label) =>
       button("filter", `${key}:${value}`, h(label), { css: "pos-chip", on: (ui.filters[key] || "") === value });
     const pick = (key, label, name) =>
       button("pick", key, `${icon(name)}${h(ui.filters[key] || label)}`, { css: "pos-chip", on: Boolean(ui.filters[key]) });
-    return `<div class="pos-chips"><div>${chip("category", "", "Mais vendidos")}${categories.map((name) => chip("category", name, name)).join("")}</div>` +
+    return `<div class="pos-chips"><div>${chip("category", "", "Mais vendidos")}${state.products.some((product) => product.pack) ? chip("category", rules.COMBOS, "Combos") : ""}${categories.map((name) => chip("category", name, name)).join("")}</div>` +
       `${state.products.some((product) => product.brand) ? pick("brand", "Marca", "cup") : ""}</div>`;
   }
 
@@ -583,10 +599,18 @@
       button("charge", "", `<span>Cobrar</span><b>${euros(cartTotal())}</b>`, { css: "pos-pay" });
   }
 
+  const groupOf = (group) => state.products.filter((product) => product.group === group);
+
   function updateBadges() {
     screenBox.querySelectorAll("[data-product]").forEach((tile) => {
       const badge = tile.querySelector("[data-badge]");
       const quantity = inCart(Number(tile.dataset.product));
+      badge.textContent = quantity;
+      badge.hidden = !quantity;
+    });
+    screenBox.querySelectorAll('[data-action="group"]').forEach((card) => {
+      const badge = card.querySelector("[data-badge]");
+      const quantity = groupOf(card.dataset.value).reduce((sum, product) => sum + inCart(product.number), 0);
       badge.textContent = quantity;
       badge.hidden = !quantity;
     });
@@ -961,6 +985,9 @@
           ? `<div class="pos-detail-add"><div class="pos-step">${button("amount", -1, icon("minus"), { name: "Menos", off: ui.quantity < 2 })}<b>${ui.quantity}</b>${button("amount", 1, icon("plus"), { name: "Mais", off: ui.quantity >= left })}</div>${button("add-many", product.number, "Juntar à venda", { css: "pos-big pos-primary" })}</div>`
           : `<p class="pos-warning">${stockOf(product) > 0 ? "Todo o stock já está na venda." : "Sem stock."}</p>`}</div>`, "pos-sheet-detail");
     },
+    group() {
+      return sheet(ui.group, `${sheetHead(ui.group)}<div class="pos-shelf">${rules.browseProducts(groupOf(ui.group), {}).map(tile).join("")}</div>`, "pos-sheet-group");
+    },
     pick() {
       const key = ui.pick;
       const names = [...new Set(state.products.map((product) => product[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt"));
@@ -1104,7 +1131,7 @@
       drawCart();
       screenBox.querySelector(".pos-shelves").scrollTop = scroll;
     }
-    if (ui.layer && (ui.layer !== "detail" || productOf(ui.product)) && (ui.layer !== "cash" || state.cash) && (ui.layer !== "discount" || cart.length)) {
+    if (ui.layer && (ui.layer !== "detail" || productOf(ui.product)) && (ui.layer !== "cash" || state.cash) && (ui.layer !== "discount" || cart.length) && (ui.layer !== "group" || groupOf(ui.group).length)) {
       if (ui.layer === "discount" && !inCart(ui.target)) {
         ui.target = 0;
       }
@@ -1166,7 +1193,14 @@
   }
 
   const ACTIONS = {
-    add: (value) => addProduct(Number(value)),
+    add(value) {
+      if (ui.layer === "group") {
+        ui.layer = "";
+        render();
+      }
+      addProduct(Number(value));
+    },
+    group(value) { ui.layer = "group"; ui.group = value; render(); },
     less(value) { setQuantity(Number(value), inCart(Number(value)) - 1); drawCart(); },
     detail(value) { ui.layer = "detail"; ui.product = Number(value); ui.quantity = 1; render(); },
     amount(value) { ui.quantity += Number(value); render(); },
@@ -1174,7 +1208,12 @@
     pick(value) { ui.layer = "pick"; ui.pick = value; render(); },
     filter(value) {
       const cut = value.indexOf(":");
-      ui.filters[value.slice(0, cut)] = value.slice(cut + 1);
+      const key = value.slice(0, cut);
+      ui.filters[key] = value.slice(cut + 1);
+      // Um combo nao tem marca: os dois filtros juntos dariam sempre uma lista vazia.
+      if (ui.filters.category === rules.COMBOS && ui.filters.brand) {
+        ui.filters[key === "brand" ? "category" : "brand"] = "";
+      }
       ui.layer = "";
       render();
       screenBox.querySelector(".pos-shelves").scrollTop = 0;

@@ -16,7 +16,8 @@
 .canteen-pack h3 { margin: 0; font-size: 14px; text-align: left; }
 .canteen-pack .bookstore-lines { margin-top: 10px; }
 .canteen-pack .canteen-pack-line { grid-template-columns: minmax(0, 1fr) 120px 44px; }
-.bookstore-line input[readonly] { background: #f1f5f9; }
+.bookstore-line input[readonly],
+.bookstore-form-grid input[readonly] { background: #f1f5f9; cursor: not-allowed; }
 
 /* (3) PONTO DE VENDA: cartoes num balcao claro, em vez da estante de livros */
 .canteen-pos .pos-shelves { background: #f1f4f8; }
@@ -56,6 +57,38 @@
 
 .canteen-pos .pos-badge { top: 6px; right: 6px; }
 .canteen-pos .pos-flag { top: 6px; left: 6px; }
+
+/* Combo: etiqueta e uma so cor, para nao se confundir com um artigo em nenhuma lista. */
+.canteen-pos .pos-combo {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  padding: 3px 10px;
+  border: 1px solid #0f6b62;
+  border-radius: 6px;
+  background: #fff;
+  color: #0f6b62;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Grupo: um segundo cartao por tras diz que ha mais la dentro. */
+.canteen-pos .pos-shelf .is-group { box-shadow: 4px 4px 0 -1px #fff, 4px 4px 0 0 #b9c6d6; }
+.canteen-pos .is-group small { font-weight: 700; }
+.canteen-pos .is-group.is-plain > small { position: static; width: auto; height: auto; margin-top: 4px; clip-path: none; }
+.canteen-pos .is-group.is-plain .pos-art { height: 164px; }
+.canteen-pos .is-group.is-plain .pos-cover { height: 144px; }
+.canteen-pos .is-group.is-plain .pos-cover small { display: none; }
+.canteen-pos .pos-sheet-group { width: 860px; }
+.canteen-pos .pos-sheet-group .pos-shelf { padding: 16px 0 0; }
+
+.canteen-pos .is-combo { border-color: #0f6b62; }
+.canteen-pos .pos-cover-1 { background: #5b6418; } /* o verde e so dos combos */
+.canteen-pos .is-combo .pos-cover { background: #0f6b62; }
+.canteen-pos .is-combo.is-plain .pos-cover { padding-top: 34px; }
+.canteen-pos .is-combo .pos-flag { top: 38px; }
+.canteen-pos .is-combo.is-plain .pos-flag { top: auto; bottom: 62px; }
 
 /* Contar faz-se com o telemovel: o campo Contado tem de se ver sem deslizar. */
 @media (max-width: 768px) {

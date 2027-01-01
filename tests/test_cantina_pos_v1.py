@@ -11,7 +11,7 @@ from sqlalchemy import select
 from appgenesis.models import CanteenProduct, CanteenSale, CanteenSaleLine, CanteenSettings, CanteenStockMovement
 from appgenesis.modules.bookstore.stock import Actor
 from appgenesis.modules.canteen import cash as cash_service
-from appgenesis.modules.canteen.catalog import PackItemInput, ProductInput, save_product
+from appgenesis.modules.canteen.catalog import barcode_locked, PackItemInput, ProductInput, save_product
 from appgenesis.modules.canteen.purchases import HeaderInput, LineInput, register_purchase, today
 from appgenesis.modules.canteen.stock import stock_differences
 
@@ -31,7 +31,7 @@ def seller(client, factory):
     actor = Actor(ADMIN, "Teste")
     with factory() as session:
         for title, price in (("Café", "0,50"), ("Bolo", "1,00"), ("Água", "0,80")):
-            save_product(session, IGREJA, ProductInput(title=title, price=price))
+            save_product(session, IGREJA, ProductInput(title=title, price=price, barcode=f"C-{title}"))
         save_product(session, IGREJA, ProductInput(title="Bolos e café", price="2,00", items=(
             PackItemInput(CAKE, "2"), PackItemInput(COFFEE, "1"))), is_pack=True)
         day = today().isoformat()
@@ -233,3 +233,27 @@ def test_movimentos_do_stock_dizem_a_venda(seller, factory):
     with factory() as session:
         assert len(session.scalars(select(CanteenStockMovement).where(CanteenStockMovement.kind == "sale")).all()) == 2
         assert session.scalars(select(CanteenSale)).one().kind == "sale"
+
+
+def test_vender_bloqueia_o_codigo_de_barras_do_menu_e_do_artigo(seller, factory):
+    with factory() as session:
+        for number in (COFFEE, MENU):
+            session.scalar(select(CanteenProduct).where(CanteenProduct.number == number)).barcode = f"99{number}"
+        session.commit()
+        menu = session.scalar(select(CanteenProduct).where(CanteenProduct.number == MENU))
+        assert not barcode_locked(session, menu)
+    _done(_sell(seller, (MENU, 1, 200)))
+    with factory() as session:
+        for number in (COFFEE, MENU):
+            assert barcode_locked(session, session.scalar(select(CanteenProduct).where(CanteenProduct.number == number)))
+
+
+def test_materia_prima_nao_se_vende_avulsa_mas_sai_num_combo(seller, factory):
+    with factory() as session:
+        session.scalar(select(CanteenProduct).where(CanteenProduct.number == CAKE)).is_final = False
+        session.commit()
+    state = _state(seller)
+    assert CAKE not in {row["number"] for row in state["products"]} and str(CAKE) in state["stock"]
+    _refused(_sell(seller, (CAKE, 1, 100)), "já não está à venda")
+    _done(_sell(seller, (MENU, 1, 200)))
+    assert _stock(factory)["Bolo"] == 3

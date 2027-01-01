@@ -36,9 +36,10 @@ PRODUCTS_TAB, PACKS_TAB = "artigos", "menus"
 # separador: (tipo em canteen_lists, plural, singular, se e feminino)
 TABS: dict[str, tuple[str, str, str, bool]] = {
     PRODUCTS_TAB: ("", "Artigos", "artigo", False),
-    PACKS_TAB: ("", "Menus", "menu", False),
+    PACKS_TAB: ("", "Combos", "combo", False),
     "categorias": ("category", "Categorias", "categoria", True),
     "marcas": ("brand", "Marcas", "marca", True),
+    "grupos": ("group", "Grupos", "grupo", False),
     "fornecedores": ("supplier", "Fornecedores", "fornecedor", False),
     "motivos": ("gift_reason", "Motivos de oferta", "motivo de oferta", False),
 }
@@ -84,7 +85,9 @@ def _product_row(
         "key": row.number,
         "label": row.title,
         "detail": " + ".join(f"{quantity} × {product.title}" for product, quantity in contents) if row.is_pack
-        else " ".join(text for text in (names.get(row.brand_id, ""), row.size) if text) or "-",
+        else " ".join(
+            text for text in ("" if row.is_final else "Matéria-prima ·", names.get(row.brand_id, ""), row.size) if text
+        ) or "-",
         "category": names.get(row.category_id, "-"),
         "cover": row.image_path or "",
         "price": money(row.price),
@@ -105,10 +108,12 @@ def _product_form(row: CanteenProduct, contents: list[tuple[CanteenProduct, int]
         "nome": row.title,
         "categoria": str(row.category_id or ""),
         "marca": str(row.brand_id or ""),
+        "grupo": str(row.group_id or ""),
         "peso": row.size or "",
         "codigo_barras": row.barcode or "",
         "preco": _price_text(row.price),
         "stock_minimo": str(row.min_stock),
+        "produto_final": "sim" if row.is_final else "nao",
         "estado": ACTIVE if row.is_active else INACTIVE,
         "artigos": [{"product": str(product.number), "quantity": str(quantity)} for product, quantity in contents],
     }
@@ -149,6 +154,7 @@ def _catalog_context(
     margin = read_settings(session, access.entity_id).target_margin
     extra = {
         "cover": (product.image_path or "") if product else "",
+        "code_locked": product is not None and service.barcode_locked(session, product),
         "price_hint": _price_hint(product, contents.get(product.id, []), margin) if product else "",
         "choices": [
             {
@@ -160,8 +166,9 @@ def _catalog_context(
                     if item.kind == item_kind and (item.is_active or (current or {}).get(field) == str(item.id))
                 ],
             }
-            for field, label, item_kind in (("categoria", "Categoria", "category"), ("marca", "Marca", "brand"))
-            if not (is_pack and item_kind == "brand")
+            for field, label, item_kind in (
+                ("categoria", "Categoria", "category"), ("marca", "Marca", "brand"), ("grupo", "Grupo", "group"))
+            if not (is_pack and item_kind != "category")
         ],
         "components": [
             row for row in everything if not row.is_pack and (row.is_active or str(row.number) in used)
@@ -217,6 +224,8 @@ def _page(
         context |= extra
     if error and editing is not None and current is None:
         return _back(tab, error=error)  # alguem eliminou o registo entretanto: ja nao ha formulario
+    if typed and current and context.get("code_locked"):
+        typed = {**typed, "codigo_barras": current["codigo_barras"]}  # bloqueado: mostra sempre o que esta gravado
     context |= {
         "active_rows": [row for row in rows if row["is_active"]],
         "inactive_rows": [row for row in rows if not row["is_active"]],
@@ -265,8 +274,10 @@ def _save(
         session,
         entity_id,
         ProductInput(
-            title=typed["nome"], category_id=typed["categoria"], brand_id=typed["marca"], size=typed["peso"],
+            title=typed["nome"], category_id=typed["categoria"], brand_id=typed["marca"], group_id=typed["grupo"],
+            size=typed["peso"],
             barcode=typed["codigo_barras"], price=typed["preco"], min_stock=typed["stock_minimo"], is_active=is_active,
+            is_final=typed["produto_final"] != "nao",
             items=tuple(PackItemInput(record_key(row["product"]), row["quantity"]) for row in typed["artigos"]),
         ),
         key,
@@ -308,10 +319,12 @@ def catalog_save(
     nome: str = Form(""),
     categoria: str = Form(""),
     marca: str = Form(""),
+    grupo: str = Form(""),
     peso: str = Form(""),
     codigo_barras: str = Form(""),
     preco: str = Form(""),
     stock_minimo: str = Form(""),
+    produto_final: str = Form("sim"),
     estado: str = Form(ACTIVE),
     artigo: list[str] = Form([]),
     quantidade: list[str] = Form([]),
@@ -342,6 +355,7 @@ def catalog_save(
         typed = {
             "nome": nome, "categoria": categoria, "marca": marca, "peso": peso, "codigo_barras": codigo_barras,
             "preco": preco, "stock_minimo": stock_minimo, "estado": estado,
+            "produto_final": produto_final, "grupo": grupo,
             # Uma linha sem artigo e uma linha que a pessoa nao chegou a usar.
             "artigos": [{"product": row[0], "quantity": row[1]} for row in zip(artigo, quantidade) if row[0].strip()],
         }

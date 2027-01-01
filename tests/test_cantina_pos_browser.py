@@ -20,6 +20,11 @@ from selenium.common.exceptions import WebDriverException  # noqa: E402
 from selenium.webdriver.common.by import By  # noqa: E402
 from selenium.webdriver.support.ui import WebDriverWait  # noqa: E402
 
+from sqlalchemy import select  # noqa: E402
+
+from appgenesis.models import CanteenProduct  # noqa: E402
+from appgenesis.modules.canteen.catalog import save_item  # noqa: E402
+
 from test_cantina_base_v1 import ADMIN, IGREJA, client, factory  # noqa: E402, F401 - fixtures
 from test_cantina_pos_v1 import CAKE, COFFEE, MENU, _settings, _stock, seller  # noqa: E402, F401 - fixtures
 
@@ -84,10 +89,39 @@ def pos(seller):  # noqa: F811
     thread.join(10)
 
 
+def test_grupo_abre_os_tipos_e_junta_o_escolhido(pos, factory):  # noqa: F811
+    with factory() as session:
+        group = save_item(session, IGREJA, "group", "Lanche")
+        for row in session.scalars(select(CanteenProduct).where(CanteenProduct.number.in_([CAKE, COFFEE]))):
+            row.group_id = group.id
+        session.commit()
+    pos.open("/cantina/pos")
+    pos.sees("2 tipos")
+    cards = pos.driver.find_elements(By.CSS_SELECTOR, ".pos-shelves .pos-book")
+    assert not {str(CAKE), str(COFFEE)} & {card.get_attribute("data-value") for card in cards}
+    pos.shot("grupo-cartao")
+    pos.press("group", "Lanche")
+    pos.shot("grupo")
+    pos.press("add", CAKE)
+    assert not pos.driver.find_elements(By.CSS_SELECTOR, ".pos-sheet")
+    badge = pos.driver.find_element(By.CSS_SELECTOR, '[data-action="group"] [data-badge]')
+    assert badge.is_displayed() and badge.text == "1"
+    assert pos.errors() == []
+
+
 def test_vender_menu_oferecer_e_pagar_uma_compra(pos, factory):  # noqa: F811
     pos.open("/cantina/pos")
     pos.sees("Bolos e café")
     pos.sees("2 × Bolo + Café")
+    # O botao Combos mostra so os combos, e cada um tem a etiqueta em todas as listas.
+    cards = lambda: [card.get_attribute("data-value") for card in pos.driver.find_elements(By.CSS_SELECTOR, ".pos-book")]
+    everything = cards()
+    assert len(pos.driver.find_elements(By.CSS_SELECTOR, ".pos-book .pos-combo")) == 1
+    pos.press("filter", "category:*combos")
+    assert cards() == [str(MENU)]
+    pos.shot("combos")
+    pos.press("filter", "category:")
+    assert cards() == everything and len(everything) > 1
     pos.press("add", MENU)
     pos.press("add", COFFEE)
     pos.sees("2,50 €")

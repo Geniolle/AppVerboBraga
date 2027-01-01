@@ -114,6 +114,8 @@ def test_importar_cria_artigos_menus_e_compras(admin, factory):
         assert rows["Café"].brand_id == rows["Bolo"].brand_id
         # Sem preco: nao se vende, mas a compra dela entrou.
         assert not rows["Água"].is_active and rows["Pão"].is_active
+        # So nas compras: materia-prima.
+        assert {name for name, row in rows.items() if not row.is_final} == {"Pão"}
         assert rows["Bolo + café"].is_pack and rows["Bolo + café"].price == 2
         parts = session.execute(select(CanteenPackItem.product_id, CanteenPackItem.quantity)).all()
         assert set(map(tuple, parts)) == {(rows["Bolo"].id, 2), (rows["Café"].id, 1)}
@@ -123,7 +125,7 @@ def test_importar_cria_artigos_menus_e_compras(admin, factory):
         line = session.scalars(select(CanteenPurchaseLine).where(CanteenPurchaseLine.import_key == "10")).one()
         assert (line.packages, line.units_per_package, line.total) == (2, 24, Decimal("4.80"))
         assert stock_differences(session, IGREJA) == []
-    assert "O artigo não está no separador VC_PRODUTOS" in html and "O menu está inativo na folha" in html
+    assert "O artigo não está no separador VC_PRODUTOS" in html and "O combo está inativo na folha" in html
 
 
 def test_importar_outra_vez_nao_repete(admin, factory):
@@ -154,6 +156,14 @@ def test_o_que_falta_fica_de_fora_com_a_linha_da_folha(admin, factory):
         [20, DAY, "PAGAMENTO ÚNICO", "F 9", "Loja", "Café", COFFEE, 1, 1, 10, 0.5, ""], bad[2],
         [23, DAY, "PAGAMENTO ÚNICO", "F 9", "Loja", "Café", COFFEE, 1, 1, 10, 0.5, ""]]))
     assert _count(factory, CanteenPurchaseLine) == 3
+
+
+def test_artigo_sem_ean_nao_entra(admin, factory):
+    rows = [*PRODUCTS, [4, "Sumo", "Marca B", "1 l", "BEBIDAS", None, "", "OK"]]
+    html = _import(admin, _sheet(VC_PRODUTOS=rows))
+    assert "VC_PRODUTOS, linha 5" in html and "Indique o código de barras." in html
+    with factory() as session:
+        assert session.scalar(select(CanteenProduct).where(CanteenProduct.title == "Sumo")) is None
 
 
 def test_a_folha_mudou_depois_da_simulacao(admin, factory):
