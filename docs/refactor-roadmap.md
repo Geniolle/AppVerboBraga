@@ -1805,3 +1805,10 @@ Só configuração em produção, sem código nem deploy.
 - Validação: pendente de CI da PR e de teste no telemóvel com a entidade 1000/1001.
 - Riscos: fecho de caixa no app grava dinheiro; só com contagem completa. Sem ligação, não se mexe.
 
+## 2027-01-01 — Livraria no app, Scanner de livros
+
+- **Etapa:** o Catálogo do app passa a criar livros por fotografia: capa, contracapa, confirmar, preço e Guardar. Spec: `docs/specs/livraria-pos-v1.md` (secção 6.5).
+- **Porquê:** o dono do projeto procurou o Scanner no app e fotografou um livro no ecrã do Check-in, que só lê QR.
+- **Âmbito:** `appgenesis/routes/mobile_bookstore_catalog.py` (`/scanner` e `/livros`, com a leitura e a gravação do site), `appgenesis-mobile/src/app/(app)/scanner.tsx`, `catalogo.tsx`, `checkin.tsx` (texto), `src/api.ts`. App 0.11.0. Sem migration.
+- **Testes:** `tests/test_mobile_bookstore_scanner_v1.py` e `appgenesis-mobile/tests/api.test.mjs`. Falta medir a leitura com livros reais no telemóvel.
+- **Riscos:** exige instalar o APK novo; o antigo continua a funcionar, sem o Scanner.

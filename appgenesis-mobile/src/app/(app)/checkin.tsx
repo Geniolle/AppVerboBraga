@@ -107,7 +107,7 @@ function Scanner({ onRead }: { onRead: (text: string) => void }) {
   if (!permission.granted) {
     return (
       <View style={styles.block}>
-        <Text>Para ler o código do ponto de venda, a app precisa da câmara. Não grava imagens.</Text>
+        <Text>Para ler o código do ponto de venda, a app precisa da câmara. Aqui não tira fotografias.</Text>
         <Button
           label={permission.canAskAgain ? 'Usar a câmara' : 'Abrir as definições'}
           onPress={() => void (permission.canAskAgain ? ask() : Linking.openSettings())}
@@ -118,7 +118,7 @@ function Scanner({ onRead }: { onRead: (text: string) => void }) {
   if (failed) return <ErrorNote message="Não foi possível abrir a câmara. Feche as outras apps que a usam e tente de novo." />;
   return (
     <View style={styles.block}>
-      <Text>Aponte para o código no ecrã do ponto de venda.</Text>
+      <Text>Aponte para o código QR no ecrã do ponto de venda. Aqui não se leem livros.</Text>
       <View style={styles.frame}>
         <CameraView
           style={styles.camera}

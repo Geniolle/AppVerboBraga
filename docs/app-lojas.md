@@ -62,9 +62,11 @@ não há registo no app. Conta de demonstração, só com dados inventados: *(pr
 | Nome e email | Conta | Não |
 | Textos, datas e escolhas dos registos | Funcionamento | Não |
 | Compras na livraria com check-in: livros, valores, pontos e vouchers | Pontos e descontos | Não |
+| Fotografias de livros, só de quem cria livros no catálogo | Preencher a ficha do livro | Sim: serviço de leitura da Anthropic |
 | Nome e sistema do telemóvel, versão do app, último uso | Lista de aparelhos ligados | Não |
 
-A câmara serve só para ler o código do check-in na livraria: nenhuma imagem é gravada nem enviada.
+A câmara lê o código do check-in e os códigos dos livros sem gravar nem enviar imagens. No Scanner de livros, tira fotografias quando a
+pessoa carrega no botão: seguem para o servidor e para o serviço de leitura, e só a capa recortada fica guardada, no catálogo.
 
 Sem publicidade, sem estatísticas e sem localização. Tudo cifrado em trânsito (HTTPS). A palavra-passe serve só para entrar e não
 fica guardada no telemóvel. Um registo pode conter dados sensíveis, como o motivo de uma ausência: rever as respostas com quem

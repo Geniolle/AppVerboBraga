@@ -1,10 +1,12 @@
-// Catálogo da Livraria no app: só leitura, com leitura de código. Regras: docs/specs/livraria-pos-v1.md (secção App, etapa 4).
+// Catálogo da Livraria no app: consulta, com leitura de código, e entrada para o Scanner. Regras: docs/specs/livraria-pos-v1.md (secções 6.3 e 6.5).
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import * as api from '@/api';
 import * as pos from '@/pos';
+import { useChanges } from '@/useChanges';
 import { useLoad } from '@/useLoad';
 import { Button, Card, Chip, ErrorNote, Notice, Placeholder, Screen, Text, usePalette } from '@/ui';
 
@@ -12,7 +14,11 @@ const euros = (cents: number) => `${(cents / 100).toFixed(2).replace('.', ',')} 
 
 export default function Catalogo() {
   const palette = usePalette();
-  const { data: books, error, loading, reload } = useLoad(api.getCatalog);
+  const router = useRouter();
+  const { data: catalog, error, loading, reload } = useLoad(api.getCatalog);
+  const books = catalog?.books;
+  // Um livro guardado no Scanner aparece logo na pesquisa.
+  const saved = useChanges(reload);
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<api.CatalogBook | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -59,7 +65,10 @@ export default function Catalogo() {
   return (
     <Screen title="Catálogo" back>
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-        {notice ? <Notice message={notice} /> : null}
+        {notice || saved ? <Notice message={notice || saved} /> : null}
+        {catalog?.scanner && !scanning ? (
+          <Button label="Scanner de livros" accessibilityLabel="Scanner: fotografar um livro novo" onPress={() => router.push('/scanner')} />
+        ) : null}
 
         {scanning ? (
           <Card>

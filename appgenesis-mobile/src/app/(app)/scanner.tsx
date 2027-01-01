@@ -1,0 +1,286 @@
+// Scanner de livros: fotografa a capa e a contracapa, e a pessoa confirma antes de guardar. Regras: docs/specs/livraria-pos-v1.md (secção 6.5).
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as Linking from 'expo-linking';
+import { useEffect, useRef, useState } from 'react';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+
+import * as api from '@/api';
+import { FieldInput } from '@/fields';
+import { recordChanged } from '@/useChanges';
+import { useLoad } from '@/useLoad';
+import { Button, Card, ErrorNote, Notice, Placeholder, Screen, Skeleton, Text, usePalette } from '@/ui';
+
+type Step = 'front' | 'back' | 'reading' | 'failed' | 'form';
+
+const messageOf = (reason: unknown) => (reason instanceof Error ? reason.message : 'Não foi possível ler o livro.');
+
+export default function BookScanner() {
+  const { data, error: loadError, loading, reload } = useLoad(api.getCatalog);
+  const [step, setStep] = useState<Step>('front');
+  const [front, setFront] = useState('');
+  const [back, setBack] = useState('');
+  const [book, setBook] = useState<api.ScannedBook | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const restart = (message = '') => {
+    setFront('');
+    setBack('');
+    setBook(null);
+    setError('');
+    setNotice(message);
+    setStep('front');
+  };
+
+  const read = async (cover: string, rear: string) => {
+    setStep('reading');
+    setError('');
+    setNotice('');
+    try {
+      const result = await api.scanBook(cover, rear);
+      if (!('title' in result)) return restart(`Este livro já está no catálogo: ${result.existing}.`);
+      setBook(result);
+      setStep('form');
+    } catch (reason) {
+      setError(messageOf(reason));
+      setStep('failed');
+    }
+  };
+
+  let content;
+  if (!data) {
+    content = loading ? <Placeholder loading /> : (
+      <View style={styles.block}>
+        <ErrorNote message={loadError || 'Não foi possível abrir o Scanner.'} />
+        <Button label="Tentar outra vez" onPress={() => void reload()} />
+      </View>
+    );
+  } else if (!data.scanner) {
+    content = <Placeholder icon="book-open" title="Scanner indisponível" message="Não tem permissão para criar livros ou o serviço não está ligado." />;
+  } else if (step === 'form' && book) {
+    content = (
+      <BookForm
+        book={book}
+        categories={data.scanner.categories}
+        onSaved={(message) => {
+          recordChanged(message);
+          restart(`${message} Pode fotografar o livro seguinte.`);
+        }}
+        onCancel={() => restart()}
+      />
+    );
+  } else if (step === 'reading') {
+    content = (
+      <View style={styles.block} accessibilityLiveRegion="polite">
+        <Text bold>A ler o livro. Demora alguns segundos.</Text>
+        <Skeleton height={44} radius={12} />
+        <Skeleton height={44} radius={12} />
+        <Skeleton height={44} radius={12} />
+      </View>
+    );
+  } else if (step === 'failed') {
+    content = (
+      <View style={styles.block}>
+        <ErrorNote message={error} />
+        <Button label="Ler outra vez" onPress={() => void read(front, back)} />
+        <Button plain label="Tirar outras fotografias" onPress={() => restart()} />
+      </View>
+    );
+  } else {
+    const rear = step === 'back';
+    content = (
+      <View style={styles.block}>
+        <Notice message={notice} />
+        <Text bold>{rear ? '2 de 2: contracapa' : '1 de 2: capa'}</Text>
+        <Text>
+          {rear
+            ? 'Mostre o código de barras e o ISBN por inteiro, sem reflexos.'
+            : 'Mostre a capa inteira, com luz e sem reflexos.'}
+        </Text>
+        <Shutter
+          label={rear ? 'Fotografar a contracapa' : 'Fotografar a capa'}
+          onPhoto={(uri) => {
+            if (rear) {
+              setBack(uri);
+              return void read(front, uri);
+            }
+            setNotice('');
+            setFront(uri);
+            setStep('back');
+          }}
+        />
+        {rear ? <Button soft label="Ler só com a capa" onPress={() => void read(front, '')} /> : null}
+        {rear ? <Button plain label="Repetir a capa" onPress={() => restart()} /> : null}
+        <Text size="small" tone="muted">
+          As fotografias seguem para um serviço de leitura (Claude, da Anthropic) e não ficam guardadas. Fotografe só o livro.
+        </Text>
+      </View>
+    );
+  }
+  return (
+    <Screen title="Scanner de livros" back>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.fill}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">{content}</ScrollView>
+      </KeyboardAvoidingView>
+    </Screen>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Câmara
+// ---------------------------------------------------------------------------
+function Shutter({ label, onPhoto }: { label: string; onPhoto: (uri: string) => void }) {
+  const [permission, ask] = useCameraPermissions();
+  const camera = useRef<CameraView>(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (permission && !permission.granted && permission.canAskAgain) void ask();
+  }, [permission, ask]);
+
+  if (!permission) return <Skeleton height={380} radius={20} />;
+  if (!permission.granted) {
+    return (
+      <View style={styles.block}>
+        <Text>Para fotografar o livro, a app precisa da câmara.</Text>
+        <Button
+          label={permission.canAskAgain ? 'Usar a câmara' : 'Abrir as definições'}
+          onPress={() => void (permission.canAskAgain ? ask() : Linking.openSettings())}
+        />
+      </View>
+    );
+  }
+  const shoot = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      // 0.5 deixa a letra legível e as duas fotografias abaixo do limite de envio do servidor.
+      const photo = await camera.current?.takePictureAsync({ quality: 0.5 });
+      if (!photo) throw new Error();
+      onPhoto(photo.uri);
+    } catch {
+      setError('Não foi possível tirar a fotografia. Tente outra vez.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={styles.block}>
+      <View style={styles.frame}>
+        <CameraView
+          ref={camera}
+          style={styles.fill}
+          facing="back"
+          accessibilityLabel="Câmara para fotografar o livro"
+          onCameraReady={() => setReady(true)}
+          onMountError={() => setError('Não foi possível abrir a câmara. Feche as outras apps que a usam e tente de novo.')}
+        />
+      </View>
+      <ErrorNote message={error} />
+      <Button label={label} busy={busy} disabled={!ready} onPress={() => void shoot()} />
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Confirmar e guardar
+// ---------------------------------------------------------------------------
+function BookForm({
+  book, categories, onSaved, onCancel,
+}: {
+  book: api.ScannedBook; categories: { id: number; name: string }[]; onSaved: (message: string) => void; onCancel: () => void;
+}) {
+  const [title, setTitle] = useState(book.title);
+  const [author, setAuthor] = useState(book.author.name);
+  const [publisher, setPublisher] = useState(book.publisher.name);
+  const [category, setCategory] = useState('');
+  const [isbn, setIsbn] = useState(book.isbn);
+  const [barcode, setBarcode] = useState(book.barcode);
+  const [price, setPrice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const save = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const saved = await api.saveScannedBook({
+        title, author, publisher, isbn, barcode, price, cover: book.cover,
+        category: categories.find((item) => item.name === category)?.id ?? null,
+      });
+      onSaved(saved.message);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Não foi possível guardar o livro.');
+      setBusy(false);
+    }
+  };
+  const notes = [
+    ...(book.same_title ? [`Já existe um livro com este título: ${book.same_title}. Confirme que é outro.`] : []),
+    ...book.notes,
+  ];
+  return (
+    <View style={styles.block}>
+      <Notice message="Confirme os dados com o livro antes de guardar." />
+      {notes.map((note) => <Notice key={note} message={note} />)}
+      <Image source={{ uri: book.cover }} accessibilityLabel="Capa que vai ficar no catálogo" resizeMode="contain" style={styles.cover} />
+      <Card style={styles.form}>
+        <Line label="Título (obrigatório)" value={title} onChangeText={setTitle} unread={!book.title} />
+        <Line label="Autor" value={author} onChangeText={setAuthor} unread={!book.author.name} autoCapitalize="words" />
+        <Suggestion name={book.author.similar} current={author} onUse={setAuthor} />
+        <Line label="Editora" value={publisher} onChangeText={setPublisher} unread={!book.publisher.name} autoCapitalize="words" />
+        <Suggestion name={book.publisher.similar} current={publisher} onUse={setPublisher} />
+        {categories.length ? (
+          <FieldInput
+            field={{
+              key: 'category', label: 'Categoria', type: 'list', supported: true, editable: true, required: false,
+              refresh: false, value: '', options: categories.map((item) => item.name),
+            }}
+            value={category}
+            onChange={setCategory}
+          />
+        ) : null}
+        <Line label="ISBN" value={isbn} onChangeText={setIsbn} unread={!book.isbn} autoCapitalize="characters" />
+        <Line label="Código de barras (se não for o ISBN)" value={barcode} onChangeText={setBarcode} keyboardType="number-pad" />
+        <Line label="Preço em euros (obrigatório)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
+      </Card>
+      <ErrorNote message={error} />
+      <Button label="Guardar" busy={busy} disabled={!title.trim() || !price.trim()} onPress={() => void save()} />
+      <Button plain label="Cancelar" disabled={busy} onPress={onCancel} />
+    </View>
+  );
+}
+
+/** O nome lido é parecido com um que já existe: um toque evita criar o mesmo autor duas vezes. */
+function Suggestion({ name, current, onUse }: { name: string; current: string; onUse: (name: string) => void }) {
+  if (!name || name === current) return null;
+  return <Button soft label={`Usar o que já existe: ${name}`} onPress={() => onUse(name)} />;
+}
+
+function Line({ label, unread, ...input }: TextInputProps & { label: string; unread?: boolean }) {
+  const palette = usePalette();
+  const missing = unread && !input.value;
+  return (
+    <View style={styles.line}>
+      <Text size="small" bold>{label}</Text>
+      <TextInput
+        {...input}
+        accessibilityLabel={label}
+        style={[styles.input, { backgroundColor: palette.bg, borderColor: palette.primary, color: palette.text }]}
+      />
+      {missing ? <Text size="small" tone="muted">Não foi possível ler. Escreva o que está no livro.</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 28 },
+  block: { gap: 16 },
+  // A mesma proporção da fotografia: o que se vê é o que se envia.
+  frame: { aspectRatio: 3 / 4, width: '100%', maxWidth: 420, alignSelf: 'center', borderRadius: 20, overflow: 'hidden' },
+  cover: { height: 200, width: '100%' },
+  form: { gap: 16 },
+  line: { gap: 6 },
+  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 17, minHeight: 48 },
+});
