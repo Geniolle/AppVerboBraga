@@ -199,6 +199,8 @@ Os ecrãs do app vêm na etapa 2. Sem internet não se vende.
 
 Busca no site do fornecedor (app): depois da leitura, o ecrã tem o campo **Fornecedor** (primeiro fornecedor ativo com site) e **Procurar no site**. A pesquisa usa o título, porque o site só aceita título; o ISBN igual sobe ao topo da lista. Cada resultado é escolhido pela pessoa. Se tiver capa no site, essa capa substitui a foto; a foto fica só sem capa no site. Endpoints: `POST /api/mobile/v1/bookstore/catalogo/procurar` e `POST /api/mobile/v1/bookstore/catalogo/capa-encontrada`. Sem Criar, nada disto responde.
 
+Código lido no Catálogo que não está no catálogo: abre o formulário do Scanner com o código (ISBN-13 978/979 vai para o ISBN, o resto para o código de barras), sem fotografias. A pessoa escreve o título e procura no site do fornecedor; sem resultado, guarda à mão. A câmara só conta a primeira leitura.
+
 - No Catálogo do app, **Scanner de livros** abre `/scanner`. Só aparece a quem tem Criar no menu e com `ANTHROPIC_API_KEY` no servidor: `GET /bookstore/catalogo` devolve `scanner` com as categorias ativas, ou `null`.
 - A câmara abre no próprio app: fotografia da capa e depois da contracapa (ou **Ler só com a capa**). A leitura é a mesma do site.
 - `POST /bookstore/catalogo/scanner` (`capa`, `contracapa`) devolve os valores lidos, as notas e a capa recortada, e não grava. Livro com o mesmo código: diz qual é e volta à câmara. Falha: 422 `LEITURA_RECUSADA`.

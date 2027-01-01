@@ -1,10 +1,12 @@
 // Scanner de livros: fotografa a capa e a contracapa, e a pessoa confirma antes de guardar. Regras: docs/specs/livraria-pos-v1.md (secção 6.5).
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Linking from 'expo-linking';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import * as api from '@/api';
+import { codeFields } from '@/isbn';
 import { FieldInput } from '@/fields';
 import { recordChanged } from '@/useChanges';
 import { useLoad } from '@/useLoad';
@@ -17,12 +19,21 @@ const PHOTO_SIZE = Platform.OS === 'android' ? '2560x1920' : undefined;
 
 const messageOf = (reason: unknown) => (reason instanceof Error ? reason.message : 'Não foi possível ler o livro.');
 
+// Código lido no Catálogo que não está no catálogo: o formulário começa com o código, sem fotografias.
+const bookFromCode = (code: string): api.ScannedBook => ({
+  existing: '', same_title: '', title: '', ...codeFields(code),
+  author: { name: '', similar: '' }, publisher: { name: '', similar: '' }, cover: '', notes: [],
+});
+
 export default function BookScanner() {
+  const router = useRouter();
+  const { code: readCode = '' } = useLocalSearchParams<{ code?: string }>();
+  const manual = Boolean(readCode);
   const { data, error: loadError, loading, reload } = useLoad(api.getCatalog);
-  const [step, setStep] = useState<Step>('front');
+  const [step, setStep] = useState<Step>(manual ? 'form' : 'front');
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
-  const [book, setBook] = useState<api.ScannedBook | null>(null);
+  const [book, setBook] = useState<api.ScannedBook | null>(manual ? bookFromCode(readCode) : null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -66,11 +77,13 @@ export default function BookScanner() {
         book={book}
         categories={data.scanner.categories}
         suppliers={data.scanner.suppliers}
+        manual={manual}
         onSaved={(message) => {
           recordChanged(message);
+          if (manual) return router.back();
           restart(`${message} Pode fotografar o livro seguinte.`);
         }}
-        onCancel={() => restart()}
+        onCancel={() => (manual ? router.back() : restart())}
       />
     );
   } else if (step === 'reading') {
@@ -191,9 +204,9 @@ function Shutter({ label, onPhoto }: { label: string; onPhoto: (uri: string) => 
 // Confirmar e guardar
 // ---------------------------------------------------------------------------
 function BookForm({
-  book, categories, suppliers, onSaved, onCancel,
+  book, categories, suppliers, manual, onSaved, onCancel,
 }: {
-  book: api.ScannedBook; categories: { id: number; name: string }[]; suppliers: api.Supplier[];
+  book: api.ScannedBook; categories: { id: number; name: string }[]; suppliers: api.Supplier[]; manual: boolean;
   onSaved: (message: string) => void; onCancel: () => void;
 }) {
   const [title, setTitle] = useState(book.title);
@@ -268,7 +281,7 @@ function BookForm({
     <View style={styles.block}>
       <Notice message="Confirme os dados com o livro antes de guardar." />
       {notes.map((note) => <Notice key={note} message={note} />)}
-      <Image source={{ uri: cover }} accessibilityLabel="Capa que vai ficar no catálogo" resizeMode="contain" style={styles.cover} />
+      {cover ? <Image source={{ uri: cover }} accessibilityLabel="Capa que vai ficar no catálogo" resizeMode="contain" style={styles.cover} /> : null}
       {coverNote ? <Text size="small" tone="muted">{coverNote}</Text> : null}
       {suppliers.length ? (
         <Card style={styles.form}>
@@ -296,10 +309,10 @@ function BookForm({
         </Card>
       ) : null}
       <Card style={styles.form}>
-        <Line label="Título (obrigatório)" value={title} onChangeText={setTitle} unread={!book.title} />
-        <Line label="Autor" value={author} onChangeText={setAuthor} unread={!book.author.name} autoCapitalize="words" />
+        <Line label="Título (obrigatório)" value={title} onChangeText={setTitle} unread={!manual && !book.title} />
+        <Line label="Autor" value={author} onChangeText={setAuthor} unread={!manual && !book.author.name} autoCapitalize="words" />
         <Suggestion name={book.author.similar} current={author} onUse={setAuthor} />
-        <Line label="Editora" value={publisher} onChangeText={setPublisher} unread={!book.publisher.name} autoCapitalize="words" />
+        <Line label="Editora" value={publisher} onChangeText={setPublisher} unread={!manual && !book.publisher.name} autoCapitalize="words" />
         <Suggestion name={book.publisher.similar} current={publisher} onUse={setPublisher} />
         {categories.length ? (
           <FieldInput
@@ -311,7 +324,7 @@ function BookForm({
             onChange={setCategory}
           />
         ) : null}
-        <Line label="ISBN" value={isbn} onChangeText={setIsbn} unread={!book.isbn} autoCapitalize="characters" />
+        <Line label="ISBN" value={isbn} onChangeText={setIsbn} unread={!manual && !book.isbn} autoCapitalize="characters" />
         <Line label="Código de barras (se não for o ISBN)" value={barcode} onChangeText={setBarcode} keyboardType="number-pad" />
         <Line label="Preço em euros (obrigatório)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
       </Card>
