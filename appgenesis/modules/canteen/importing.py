@@ -60,6 +60,8 @@ class Item:
     blocked: bool = False
     is_new: bool = False
     product: CanteenProduct | None = None
+    # Falso numa materia-prima: esta so nas compras, ou tem PRODUTO FINAL a falso.
+    is_final: bool = True
 
     @property
     def key(self) -> tuple[str, str, str]:
@@ -153,7 +155,7 @@ class _Shelf:
                 if same:
                     self.report.warn(
                         row, title, f"O mesmo artigo está na linha {same[0].row.number} com outro código. Entram os dois.")
-                self.add(row, *values, code)
+                self.add(row, *values, code).is_final = row.get("PRODUTO FINAL") != "FALSE"
 
     def find(self, code: str, label: str) -> Item | None:
         """CatalogError quando ha mais de uma hipotese."""
@@ -212,11 +214,11 @@ def _read_packs(shelf: _Shelf, rows: list[SheetRow]) -> list[_Pack]:
         if not title:
             continue
         if row.get("ATIVO") != "TRUE":
-            report.warn(row, title, "O menu está inativo na folha. Não entra.")
+            report.warn(row, title, "O combo está inativo na folha. Não entra.")
             continue
         try:
             if title_key(title) in seen:
-                raise CatalogError("Este menu está em mais de uma linha.")
+                raise CatalogError("Este combo está em mais de uma linha.")
             price = parse_money(row.get("PREÇO FINAL"))
             if price is None:
                 raise CatalogError("Falta o PREÇO FINAL.")
@@ -231,7 +233,7 @@ def _read_packs(shelf: _Shelf, rows: list[SheetRow]) -> list[_Pack]:
                 quantity = parse_quantity(row.get(f"QUANTIDADE{block}") or "1")
                 parts[id(item)] = (item, quantity + parts.get(id(item), (item, 0))[1])
             if not 1 <= len(parts) <= MAX_PACK_ITEMS:
-                raise CatalogError("O menu não tem artigos.")
+                raise CatalogError("O combo não tem artigos.")
         except CatalogError as error:
             report.block(row, title, str(error))
             continue
@@ -299,7 +301,10 @@ def _read_purchases(
                 if not title:
                     raise CatalogError("Falta o artigo.")
                 item = shelf.add(row, title, brand, size, category, code)
-                report.warn(row, title, f"O artigo não está no separador {PRODUCTS}. Entra com os dados da compra.")
+                item.is_final = False
+                report.warn(
+                    row, title,
+                    f"O artigo não está no separador {PRODUCTS}. Entra como matéria-prima, com os dados da compra.")
             day = _past(parse_day(row.get("DATA DA COMPRA")))
             item.offer_price(parse_money(row.get("PREÇO DE VENDA")), False, day, row.number)
             if imported:
@@ -351,7 +356,7 @@ class _Catalog:
         found = self.by_code.get(item.code) if item.code else None
         if found is not None:
             if found.is_pack:
-                raise CatalogError(f"O código {item.code} já é do menu {found.title}.")
+                raise CatalogError(f"O código {item.code} já é do combo {found.title}.")
             return found
         same = [row for row in self.by_key.get(item.key, []) if not item.code or row.barcode is None]
         if len(same) > 1:
@@ -382,16 +387,16 @@ class _Catalog:
             self.session, self.entity_id,
             ProductInput(
                 title=item.title, size=item.size, barcode=item.code, price=f"{item.price or 0:.2f}",
-                is_active=item.price is not None or item.in_active_pack,
+                is_active=item.price is not None or item.in_active_pack or not item.is_final, is_final=item.is_final,
                 category_id=self.list_id("category", item.category, item, report),
                 brand_id=self.list_id("brand", item.brand, item, report),
             ),
         )
         item.is_new = True
-        if item.price is None:
+        if item.price is None and item.is_final:
             report.warn(
                 item.row, item.title,
-                "Sem preço de venda. Entra só para os menus que o levam: avulso não aparece no ponto de venda."
+                "Sem preço de venda. Entra só para os combos que o levam: avulso não aparece no ponto de venda."
                 if item.in_active_pack else "Sem preço de venda. Entra inativo: indique o preço no Catálogo.")
 
     def save_pack(self, pack: _Pack, report: Report) -> None:
@@ -401,7 +406,7 @@ class _Catalog:
             report.packs.append((known, True, contents))
             return
         if any(item.blocked or item.product is None for item, _ in pack.parts.values()):
-            raise CatalogError("Um artigo deste menu não entra. Corrija-o primeiro.")
+            raise CatalogError("Um artigo deste combo não entra. Corrija-o primeiro.")
         row = save_product(
             self.session, self.entity_id,
             ProductInput(
@@ -522,7 +527,7 @@ def import_workbook(session: Session, entity_id: int, content: bytes, actor: Act
     # O mesmo ficheiro sobre os mesmos dados da sempre o mesmo relatorio: assim se sabe se algo mudou depois da simulacao.
     seen = [
         report.blocked, report.warnings, report.known_lines,
-        [(item.title, item.code, item.price, item.is_new, item.product.number) for item in report.items],
+        [(item.title, item.code, item.price, item.is_new, item.is_final, item.product.number) for item in report.items],
         [(pack.title, pack.price, existed, contents) for pack, existed, contents in report.packs],
         [(purchase.number, purchase.supplier_name, purchase.purchased_on, *totals) for purchase, *totals in report.purchases],
     ]

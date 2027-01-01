@@ -38,7 +38,7 @@ from appgenesis.models.base import Base, TimestampMixin
 from appgenesis.models.bookstore import COST, HANDOVER_KINDS, MONEY, PERCENT, _entity_fk, _in, _person_fk
 
 # gift_reason: os motivos de oferta que o ponto de venda mostra para escolher.
-LIST_KINDS = ("category", "brand", "supplier", "gift_reason")
+LIST_KINDS = ("category", "brand", "supplier", "gift_reason", "group")
 # void devolve uma venda anulada ao stock; purchase_void retira uma compra anulada.
 STOCK_MOVEMENT_KINDS = ("purchase", "purchase_void", "sale", "void", "adjustment", "loss", "gift")
 # expense: uma compra paga com dinheiro da gaveta.
@@ -91,7 +91,7 @@ class CanteenSettings(TimestampMixin, Base):
 
 
 class CanteenList(TimestampMixin, Base):
-    """Categorias, marcas, fornecedores e motivos de oferta."""
+    """Categorias, marcas, fornecedores, motivos de oferta e grupos de artigos."""
 
     __tablename__ = "canteen_lists"
 
@@ -144,11 +144,15 @@ class CanteenProduct(TimestampMixin, Base):
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     category_id: Mapped[Optional[int]] = mapped_column(Integer)
     brand_id: Mapped[Optional[int]] = mapped_column(Integer)
+    # Os artigos do mesmo grupo ficam num so cartao no ponto de venda: Bolo.
+    group_id: Mapped[Optional[int]] = mapped_column(Integer)
     # Peso ou volume, como vem na embalagem: 25 cl, 1 kg.
     size: Mapped[Optional[str]] = mapped_column(String(40))
-    # Sem codigo fica NULL, nunca texto vazio (senao so um artigo podia nao ter).
+    # Obrigatorio num artigo. Um menu sem codigo fica NULL, nunca texto vazio (senao so um menu podia nao ter).
     barcode: Mapped[Optional[str]] = mapped_column(String(64))
     is_pack: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # Falso numa materia-prima: compra-se e conta-se, mas nao se vende.
+    is_final: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
     image_path: Mapped[Optional[str]] = mapped_column(String(255))
     min_stock: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
@@ -164,7 +168,9 @@ class CanteenProduct(TimestampMixin, Base):
         UniqueConstraint("entity_id", "barcode", name="uq_canteen_products_barcode"),
         _entity_fk("category_id", "canteen_lists", "fk_canteen_products_category"),
         _entity_fk("brand_id", "canteen_lists", "fk_canteen_products_brand"),
+        _entity_fk("group_id", "canteen_lists", "fk_canteen_products_group"),
         CheckConstraint("barcode IS NULL OR barcode <> ''", name="ck_canteen_products_barcode"),
+        CheckConstraint("is_pack OR barcode IS NOT NULL", name="ck_canteen_products_barcode_required"),
         CheckConstraint(
             "price >= 0 AND min_stock >= 0 AND (average_cost IS NULL OR average_cost >= 0)",
             name="ck_canteen_products_values",

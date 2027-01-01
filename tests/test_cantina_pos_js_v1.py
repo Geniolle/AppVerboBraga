@@ -39,6 +39,23 @@ assert.deepEqual(numbers(r.searchProducts(items, "cafe UM")), [1]);
 assert.deepEqual(numbers(r.searchProducts(items, "marca um")), [3, 1]);
 assert.deepEqual(numbers(r.browseProducts(items, {})), [2, 3, 1]);
 assert.deepEqual(numbers(r.browseProducts(items, { brand: "Marca Um" })), [3, 1]);
+// Os combos tem o seu botao: nas categorias so ha artigos, e sem filtro ve-se tudo.
+const shelf = [...items, { ...item(4, "Chá e café", "", 5, []), pack: true }];
+assert.deepEqual(numbers(r.browseProducts(shelf, {})), [2, 4, 3, 1]);
+assert.deepEqual(numbers(r.browseProducts(shelf, { category: r.COMBOS })), [4]);
+assert.deepEqual(numbers(r.browseProducts(shelf, { category: "Bebidas" })), [2, 3, 1]);
+assert.deepEqual(numbers(r.searchProducts(shelf, "combo")), [4]);
+
+// Um grupo junta os seus artigos num lugar, pela soma do que vendeu. Com um so artigo, fica solto.
+const grouped = [
+  { ...item(1, "Bolo simples", "", 4, []), group: "Bolo" }, { ...item(2, "Bolo tapioca", "", 3, []), group: "Bolo" },
+  { ...item(3, "Torta", "", 1, []), group: "Torta" }, { ...item(4, "Café", "", 5, []), group: "" },
+];
+const entries = r.groupProducts(grouped);
+assert.deepEqual(entries.map((row) => row.title), ["Bolo", "Café", "Torta"]);
+assert.deepEqual(numbers(entries[0].products), [1, 2]);
+assert.equal(entries[2].product.number, 3);
+assert.deepEqual(numbers(r.searchProducts(grouped, "bolo")), [1, 2]);
 assert.equal(r.findByCode(items, "2990000000017").number, 1);
 assert.equal(r.findByCode(items, "art-55").number, 3);
 assert.equal(r.findByCode(items, "299000000001"), undefined);

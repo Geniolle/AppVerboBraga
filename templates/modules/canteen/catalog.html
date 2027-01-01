@@ -17,11 +17,12 @@
 {# ################################################################################### #}
 {# (1) FORMULARIO #}
 {# ################################################################################### #}
-{% macro field(name, label, values, id, required=false, maxlength=0, inputmode="") %}
+{% macro field(name, label, values, id, required=false, maxlength=0, inputmode="", locked="") %}
   <div class="field admin-subprocess-field-v1 bookstore-field-{{ name|replace('_', '-') }}">
     <label for="{{ id }}-{{ name }}">{{ label }}{% if required %} *{% endif %}</label>
     <input id="{{ id }}-{{ name }}" name="{{ name }}" type="text" value="{{ values.get(name, '') }}" autocomplete="off"
-      {% if required %}required{% endif %}{% if maxlength %} maxlength="{{ maxlength }}"{% endif %}{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}>
+      {% if required %}required{% endif %}{% if maxlength %} maxlength="{{ maxlength }}"{% endif %}{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if locked %} readonly aria-describedby="{{ id }}-{{ name }}-nota"{% endif %}>
+    {% if locked %}<p class="bookstore-hint canteen-price-hint" id="{{ id }}-{{ name }}-nota">{{ locked }}</p>{% endif %}
   </div>
 {% endmacro %}
 
@@ -75,9 +76,19 @@
         </div>
         {% endfor %}
         {% if not packs %}{{ field("peso", "Peso ou volume", values, id, false, 40) }}{% endif %}
-        {{ field("codigo_barras", "Código de barras", values, id, false, 64) }}
-        {{ field("preco", "Preço (€)", values, id, true, 12, "decimal") }}
+        {{ field("codigo_barras", "Código de barras", values, id, not packs, 64, locked="Não muda: já há movimentos." if key is not none and code_locked else "") }}
+        {{ field("preco", "Preço (€)", values, id, packs, 12, "decimal") }}
         {% if not packs %}{{ field("stock_minimo", "Stock mínimo", values, id, false, 6, "numeric") }}{% endif %}
+        {% if not packs %}
+        <div class="field admin-subprocess-field-v1 bookstore-field-choice">
+          <label for="{{ id }}-produto_final">Produto final</label>
+          <select id="{{ id }}-produto_final" name="produto_final" aria-describedby="{{ id }}-produto_final-nota">
+            <option value="nao"{% if values.get("produto_final") == "nao" %} selected{% endif %}>Não</option>
+            <option value="sim"{% if values.get("produto_final") != "nao" %} selected{% endif %}>Sim</option>
+          </select>
+          <p class="bookstore-hint canteen-price-hint" id="{{ id }}-produto_final-nota">Não: matéria-prima, fora do ponto de venda.</p>
+        </div>
+        {% endif %}
         {% if key is not none and price_hint %}<p class="bookstore-hint canteen-price-hint">{{ price_hint }}</p>{% endif %}
         {% if packs %}{{ pack_lines(values) }}{% endif %}
         <div class="field admin-subprocess-field-v1 bookstore-field-capa" data-cover-field>

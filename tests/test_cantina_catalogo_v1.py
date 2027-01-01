@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 
+import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from appgenesis.models import CanteenList, CanteenProduct, CanteenPurchase, CanteenPurchaseLine
 from appgenesis.modules.canteen.catalog import PackItemInput, ProductInput, save_item, save_product
@@ -25,7 +28,7 @@ def _saved(response):
 
 
 def _product(client, name, price="1,00", **values):
-    _saved(_post(client, f"{CATALOG}?tab=artigos", {"nome": name, "preco": price, **values}))
+    _saved(_post(client, f"{CATALOG}?tab=artigos", {"nome": name, "preco": price, "codigo_barras": f"C-{name}", **values}))
 
 
 def _row(factory, title):
@@ -57,10 +60,11 @@ def test_criar_menu_e_proteger_os_artigos_que_leva(client, factory):
     _saved(_post(client, f"{CATALOG}?tab=menus", menu))
     page = client.get(f"{CATALOG}?tab=menus&editar=3").text
     assert "1 × Bolo + 1 × Café" in page and "Avulso: 1,50" in page
-    refused = _post(client, f"{CATALOG}?tab=artigos&editar=1", {"nome": "Café", "preco": "0,50", "estado": "inativo"})
-    assert refused.status_code == 422 and "faz parte do menu" in refused.text
+    refused = _post(client, f"{CATALOG}?tab=artigos&editar=1", {
+        "nome": "Café", "preco": "0,50", "codigo_barras": "C-Café", "estado": "inativo"})
+    assert refused.status_code == 422 and "faz parte do combo" in refused.text
     empty = _post(client, f"{CATALOG}?tab=menus", {"nome": "Vazio", "preco": "1", "artigo": [""], "quantidade": ["1"]})
-    assert empty.status_code == 422 and "Um menu leva" in empty.text
+    assert empty.status_code == 422 and "Um combo leva" in empty.text
     # Um menu nao se abre nem se grava como artigo.
     assert _post(client, f"{CATALOG}?tab=artigos&editar=3", {"nome": "X", "preco": "1"}).status_code in (303, 422)
     assert _row(factory, "Bolo e café").is_pack
@@ -161,8 +165,81 @@ def test_os_nomes_ficam_todos_escritos_da_mesma_forma(factory):
     with factory() as session:
         brand = save_item(session, IGREJA, "brand", "PINGO DOCE")
         coffee = save_product(session, IGREJA, ProductInput(
-            title="CAFÉ com LEITE", price="1", size="25CL", brand_id=str(brand.id)))
+            title="CAFÉ com LEITE", price="1", barcode="1", size="25CL", brand_id=str(brand.id)))
         menu = save_product(session, IGREJA, ProductInput(
             title="PÃO DE QUEIJO + CAFÉ", price="2", items=(PackItemInput(coffee.number, "1"),)), is_pack=True)
         assert (brand.name, coffee.title, coffee.size) == ("Pingo Doce", "Café com leite", "25cl")
         assert menu.title == "Pão de queijo + café"
+
+
+def _barcode_field(client, number, tab="artigos"):
+    page = client.get(f"{CATALOG}?tab={tab}&editar={number}").text
+    return re.search(r'<input id="editar-codigo_barras"[^>]*>', page).group(0)
+
+
+def test_codigo_de_barras_bloqueia_com_o_primeiro_movimento(client, factory):
+    enter(client)
+    edit = f"{CATALOG}?tab=artigos&editar=1"
+    _product(client, "Água", codigo_barras="111")
+    assert "readonly" not in _barcode_field(client, 1)
+    _saved(_post(client, edit, {"nome": "Água", "preco": "1", "codigo_barras": "222"}))  # ainda sem movimentos
+
+    _saved(_buy(client, [("1", "1", "10", "1,00")]))
+    assert "readonly" in _barcode_field(client, 1)
+    for code, message in (("333", "já não pode mudar"), ("", "Indique o código de barras.")):
+        refused = _post(client, edit, {"nome": "Água", "preco": "1", "codigo_barras": code})
+        assert refused.status_code == 422 and message in refused.text
+        assert 'value="222"' in refused.text
+    _saved(_post(client, edit, {"nome": "Água fresca", "preco": "2", "codigo_barras": "222"}))  # o resto muda
+    with factory() as session:
+        row = session.scalar(select(CanteenProduct))
+        assert (row.title, row.price, row.barcode) == ("Água fresca", Decimal("2"), "222")
+
+
+def test_codigo_de_barras_e_obrigatorio_num_artigo(client, factory):
+    enter(client)
+    for code in ("", "  "):
+        refused = _post(client, f"{CATALOG}?tab=artigos", {"nome": "Água", "preco": "1", "codigo_barras": code})
+        assert refused.status_code == 422 and "Indique o código de barras." in refused.text
+    _product(client, "Água", codigo_barras="111")
+    assert " required" in _barcode_field(client, 1)
+    edit = f"{CATALOG}?tab=artigos&editar=1"
+    assert _post(client, edit, {"nome": "Água", "preco": "1", "codigo_barras": ""}).status_code == 422
+    with factory() as session, pytest.raises(IntegrityError):  # nem por fora do ecra
+        session.add(CanteenProduct(entity_id=IGREJA, number=9, title="X", price=1))
+        session.flush()
+
+
+def test_menu_pode_nao_ter_codigo_de_barras(client, factory):
+    enter(client)
+    _product(client, "Café")
+    _saved(_post(client, f"{CATALOG}?tab=menus", {"nome": "Menu", "preco": "2", "artigo": "1", "quantidade": "1"}))
+    assert " required" not in _barcode_field(client, 2, "menus")
+
+
+def test_materia_prima_pode_nao_ter_preco_e_um_produto_final_nao(client, factory):
+    enter(client)
+    _product(client, "Salsicha", "", produto_final="nao")
+    page = client.get(f"{CATALOG}?tab=artigos&editar=1").text
+    assert '<option value="nao" selected>' in page and "Matéria-prima" in page
+    values = {"nome": "Salsicha", "preco": "", "codigo_barras": "C-Salsicha", "produto_final": "sim"}
+    refused = _post(client, f"{CATALOG}?tab=artigos&editar=1", values)
+    assert refused.status_code == 422 and "Indique o preço" in refused.text
+    with factory() as session:
+        assert session.scalar(select(CanteenProduct)).is_final is False
+
+
+def test_grupo_escolhe_se_no_artigo_e_inativo_solta_os_artigos(client, factory):
+    enter(client)
+    _saved(_post(client, f"{CATALOG}?tab=grupos", {"nome": "BOLO"}))
+    with factory() as session:
+        group = session.scalar(select(CanteenList).where(CanteenList.kind == "group"))
+        group_id, name = group.id, group.name
+    assert name == "Bolo"
+    _product(client, "Bolo simples", grupo=str(group_id))
+    page = client.get(f"{CATALOG}?tab=artigos&editar=1").text
+    assert f'<option value="{group_id}" selected>Bolo</option>' in page
+    groups = lambda: [row["group"] for row in client.get("/cantina/pos/estado").json()["state"]["products"]]
+    assert groups() == ["Bolo"]
+    _saved(_post(client, f"{CATALOG}?tab=grupos&editar={group_id}", {"nome": "Bolo", "estado": "inativo"}))
+    assert groups() == [""]

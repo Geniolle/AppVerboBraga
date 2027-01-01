@@ -151,7 +151,7 @@ def test_instalar_de_novo_nao_repete_nem_desfaz(factory):
 # (3) TODOS OS SEPARADORES ABREM, VAZIOS
 # ###################################################################################
 @pytest.mark.parametrize("url", [
-    *(f"/cantina/catalogo?tab={tab}" for tab in ("artigos", "menus", "categorias", "marcas", "fornecedores", "motivos")),
+    *(f"/cantina/catalogo?tab={tab}" for tab in ("artigos", "menus", "categorias", "marcas", "grupos", "fornecedores", "motivos")),
     "/cantina/catalogo/importar",
     *(f"/cantina/compras?tab={tab}" for tab in ("compras", "inventario", "movimentos")),
     *(f"/cantina/caixa?tab={tab}" for tab in ("caixas", "entregas", "formas", "definicoes")),

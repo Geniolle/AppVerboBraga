@@ -280,7 +280,7 @@ def register_sale(
     limit = Decimal("100") if can_edit else options.discount_limit
     for line in lines:
         product = products[line.product_number]
-        if not product.is_active or product.price <= 0 or not parts[line.product_number]:
+        if not product.is_active or not product.is_final or product.price <= 0 or not parts[line.product_number]:
             raise CatalogError(f"{product.title} já não está à venda.")
         if product.price != line.price:
             raise CatalogError(f"O preço de {product.title} mudou. Confirme o novo total.")

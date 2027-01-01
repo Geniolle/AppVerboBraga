@@ -89,8 +89,8 @@ def _report_context(report: Report, done: bool) -> dict[str, Any]:
         "stats": [
             (len(new_items), "artigo novo", "artigos novos"),
             (len(report.items) - len(new_items), "artigo já no Catálogo", "artigos já no Catálogo"),
-            (len(new_packs), "menu novo", "menus novos"),
-            (len(report.packs) - len(new_packs), "menu já no Catálogo", "menus já no Catálogo"),
+            (len(new_packs), "combo novo", "combos novos"),
+            (len(report.packs) - len(new_packs), "combo já no Catálogo", "combos já no Catálogo"),
             (len(report.purchases), "compra nova", "compras novas"),
             (report.known_lines, "linha de compra já importada", "linhas de compra já importadas"),
         ],

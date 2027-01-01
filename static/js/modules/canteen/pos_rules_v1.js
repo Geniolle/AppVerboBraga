@@ -60,15 +60,38 @@
   function searchProducts(products, query) {
     const words = fold(query).split(/\s+/).filter(Boolean);
     return products.filter((product) => {
-      const text = fold([product.title, product.brand, product.size, product.category, ...product.codes].join(" "));
+      const text = fold([product.title, product.brand, product.size, product.category, product.group, product.pack ? "combo" : "", ...product.codes].join(" "));
       return words.every((word) => text.includes(word));
     }).sort(byTitle);
   }
 
+  // Nos filtros, no lugar de uma categoria: uma categoria mostra so artigos e este valor so os combos.
+  const COMBOS = "*combos";
+
   function browseProducts(products, filters) {
     return products
-      .filter((product) => ["category", "brand"].every((key) => !filters[key] || product[key] === filters[key]))
+      .filter((product) => !filters.category || Boolean(product.pack) === (filters.category === COMBOS))
+      .filter((product) => ["category", "brand"].every((key) => !filters[key] || filters[key] === COMBOS || product[key] === filters[key]))
       .sort((a, b) => b.sold - a.sold || byTitle(a, b));
+  }
+
+  // Os artigos do mesmo grupo ficam num so lugar, { group, products }. Um grupo com um so artigo a vista nao se junta.
+  function groupProducts(products) {
+    const groups = new Map();
+    products.forEach((product) => {
+      if (product.group) {
+        groups.set(product.group, [...(groups.get(product.group) || []), product]);
+      }
+    });
+    const sold = (own) => own.reduce((sum, product) => sum + product.sold, 0);
+    const entries = products.filter((product) => !product.group || groups.get(product.group).length < 2)
+      .map((product) => ({ title: product.title, sold: product.sold, product }));
+    groups.forEach((own, group) => {
+      if (own.length > 1) {
+        entries.push({ title: group, sold: sold(own), group, products: own });
+      }
+    });
+    return entries.sort((a, b) => b.sold - a.sold || byTitle(a, b));
   }
 
   function findByCode(products, typed) {
@@ -107,7 +130,7 @@
   }
 
   const api = {
-    browseProducts, centsText, createScanner, discountCents, euros, findByCode, fold, parseCents, percentText, searchProducts,
+    COMBOS, browseProducts, centsText, createScanner, discountCents, euros, findByCode, fold, groupProducts, parseCents, percentText, searchProducts,
     typeMoney,
   };
   if (typeof module !== "undefined") {

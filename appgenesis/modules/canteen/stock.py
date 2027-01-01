@@ -48,7 +48,7 @@ def lock_stocked(session: Session, entity_id: int, numbers: Iterable[int | None]
     products = lock_products(session, entity_id, numbers)
     for product in products.values():
         if product.is_pack:
-            raise CatalogError(f"{product.title} é um menu e não tem stock. Escolha os artigos do menu.")
+            raise CatalogError(f"{product.title} é um combo e não tem stock. Escolha os artigos do combo.")
     return products
 
 

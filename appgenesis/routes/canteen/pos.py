@@ -223,6 +223,7 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
     store_name, logo = settings.store_identity(session, entity_id)
     items = catalog.list_items(session, entity_id)
     names = {row.id: row.name for row in items}
+    groups = {row.id: row.name for row in items if row.kind == "group" and row.is_active}  # inativo: os artigos voltam a soltos
     products = [row for row in catalog.list_products(session, entity_id) if row.is_active]
     packs = catalog.pack_contents(session, entity_id)
     return {
@@ -236,6 +237,7 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
             {
                 "number": row.number, "title": row.title, "price": _cents(row.price), "sold": sold.get(row.id, 0),
                 "cover": row.image_path or "", "brand": names.get(row.brand_id, ""), "size": row.size or "",
+                "group": groups.get(row.group_id, ""),
                 "category": names.get(row.category_id, ""), "codes": [row.barcode] if row.barcode else [],
                 # O que sai do stock por cada um: o proprio artigo ou, num menu, os que o compoem.
                 "pack": row.is_pack,
@@ -244,9 +246,9 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
                     for product, quantity in packs.get(row.id, [])
                 ] if row.is_pack else [{"number": row.number, "title": row.title, "quantity": 1}],
             }
-            for row in products if row.price > 0
+            for row in products if row.is_final and row.price > 0
         ],
-        # De todos os artigos: um que so se vende dentro de um menu nao aparece na lista de cima.
+        # De todos os artigos, tambem a materia-prima: um que so se vende dentro de um menu nao aparece na lista de cima.
         "stock": {row.number: row.stock_quantity for row in products if not row.is_pack},
         "methods": [
             {"id": row.id, "name": row.name, "cash": row.gives_change}
