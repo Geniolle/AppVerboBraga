@@ -7,6 +7,7 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from appgenesis.models import CanteenList, CanteenProduct, CanteenPurchase, CanteenPurchaseLine
+from appgenesis.modules.canteen.catalog import PackItemInput, ProductInput, save_item, save_product
 from appgenesis.modules.canteen.purchases import today
 
 from test_cantina_base_v1 import IGREJA, VENDEDOR, client, enter, factory  # noqa: F401 - client e factory sao fixtures
@@ -154,3 +155,14 @@ def test_margem_da_o_preco_sugerido(client, factory):
     wrong = _post(client, f"{CASH}/definicoes", {"limite": "500", "margem": "100", "loja": "X"})
     assert wrong.status_code == 422 and 'value="500"' in wrong.text
     assert IGREJA
+
+
+def test_os_nomes_ficam_todos_escritos_da_mesma_forma(factory):
+    with factory() as session:
+        brand = save_item(session, IGREJA, "brand", "PINGO DOCE")
+        coffee = save_product(session, IGREJA, ProductInput(
+            title="CAFÉ com LEITE", price="1", size="25CL", brand_id=str(brand.id)))
+        menu = save_product(session, IGREJA, ProductInput(
+            title="PÃO DE QUEIJO + CAFÉ", price="2", items=(PackItemInput(coffee.number, "1"),)), is_pack=True)
+        assert (brand.name, coffee.title, coffee.size) == ("Pingo Doce", "Café com leite", "25cl")
+        assert menu.title == "Pão de queijo + café"

@@ -106,7 +106,7 @@ def test_importar_cria_artigos_menus_e_compras(admin, factory):
     html = _import(admin, _sheet())
     with factory() as session:
         rows = {row.title: row for row in session.scalars(select(CanteenProduct))}
-        assert set(rows) == {"Café", "Bolo", "Água", "Pão", "Bolo + Café"}
+        assert set(rows) == {"Café", "Bolo", "Água", "Pão", "Bolo + café"}
         assert [(rows[name].stock_quantity, rows[name].average_cost) for name in ("Café", "Bolo", "Água", "Pão")] == [
             (48, Decimal("0.1000")), (20, 0), (24, Decimal("0.1000")), (10, Decimal("0.3000"))]
         assert rows["Café"].barcode == "2990000000017" and rows["Café"].price == Decimal("0.50")
@@ -114,7 +114,7 @@ def test_importar_cria_artigos_menus_e_compras(admin, factory):
         assert rows["Café"].brand_id == rows["Bolo"].brand_id
         # Sem preco: nao se vende, mas a compra dela entrou.
         assert not rows["Água"].is_active and rows["Pão"].is_active
-        assert rows["Bolo + Café"].is_pack and rows["Bolo + Café"].price == 2
+        assert rows["Bolo + café"].is_pack and rows["Bolo + café"].price == 2
         parts = session.execute(select(CanteenPackItem.product_id, CanteenPackItem.quantity)).all()
         assert set(map(tuple, parts)) == {(rows["Bolo"].id, 2), (rows["Café"].id, 1)}
         purchases = session.scalars(select(CanteenPurchase).order_by(CanteenPurchase.number)).all()
