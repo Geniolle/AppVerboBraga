@@ -12,7 +12,8 @@ from appgenesis.modules.bookstore.buyers import leave_store
 from appgenesis.modules.bookstore.cash import current_cash
 from appgenesis.modules.bookstore.catalog import lock_entity
 from appgenesis.modules.canteen.cash import current_cash as current_canteen_cash
-from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY, CANTEEN_MODULE_KEY
+from appgenesis.modules.menus import BOOKSTORE_MODULE_KEY, CANTEEN_MODULE_KEY, SUPPLIES_MODULE_KEY
+from appgenesis.modules.supplies.defaults import seed_defaults
 from appgenesis.services.owner_scope import owner_entity_id_v1
 
 STATUS_ACTIVE_V1 = "active"
@@ -92,6 +93,8 @@ LOJAS_COM_CAIXA_V1 = {
 def _antes_de_ligar_v1(session: Session, entity_id: int, module_key: str) -> None:
     if module_key == BOOKSTORE_MODULE_KEY:
         leave_store(session, entity_id)
+    elif module_key == SUPPLIES_MODULE_KEY:
+        seed_defaults(session, entity_id)
 
 
 def _antes_de_desligar_v1(session: Session, entity_id: int, module_key: str) -> None:

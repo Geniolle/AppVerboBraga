@@ -10,6 +10,7 @@ from typing import Any, NamedTuple
 
 BOOKSTORE_MODULE_KEY = "livraria"
 CANTEEN_MODULE_KEY = "cantina"
+SUPPLIES_MODULE_KEY = "mercadorias"
 
 
 class ModuleMenu(NamedTuple):
@@ -31,6 +32,9 @@ MODULE_MENUS: dict[str, ModuleMenu] = {
     "cantina_compras": ModuleMenu(CANTEEN_MODULE_KEY, "/cantina/compras"),
     "cantina_caixa": ModuleMenu(CANTEEN_MODULE_KEY, "/cantina/caixa"),
     "cantina_relatorios": ModuleMenu(CANTEEN_MODULE_KEY, "/cantina/relatorios"),
+    "mercadorias_produtos": ModuleMenu(SUPPLIES_MODULE_KEY, "/mercadorias/produtos"),
+    "mercadorias_movimentos": ModuleMenu(SUPPLIES_MODULE_KEY, "/mercadorias/movimentos"),
+    "mercadorias_relatorios": ModuleMenu(SUPPLIES_MODULE_KEY, "/mercadorias/relatorios"),
 }
 
 

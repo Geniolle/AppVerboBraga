@@ -74,6 +74,13 @@ from appgenesis.models.modules import (
 )
 from appgenesis.models.process_record import ProcessRecord
 from appgenesis.models.sidebar_menu_setting import SidebarMenuSetting
+from appgenesis.models.supplies import (
+    SuppliesDocument,
+    SuppliesList,
+    SuppliesMovement,
+    SuppliesProduct,
+    SuppliesSettings,
+)
 from appgenesis.models.support import SupportEvent, SupportMessage, SupportTicket
 from appgenesis.models.support_link import SupportEntityLink, SupportEntityLinkEvent
 from appgenesis.models.transport import (
@@ -85,6 +92,11 @@ from appgenesis.models.transport import (
 from appgenesis.models.user import User
 
 __all__ = [
+    "SuppliesDocument",
+    "SuppliesList",
+    "SuppliesMovement",
+    "SuppliesProduct",
+    "SuppliesSettings",
     "TransportCurrentRequest",
     "TransportImport",
     "TransportRequest",

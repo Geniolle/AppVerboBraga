@@ -7,6 +7,7 @@ from sqlalchemy.orm import sessionmaker
 from appgenesis.admin_subprocesses.repositories.departments_repository import DepartmentsAdminRepository
 from appgenesis.models.department import Department, DepartmentMembership
 from appgenesis.models.entity_scoped import EntityDepartmentMembership
+from appgenesis.models.supplies import SuppliesDocument
 from appgenesis.admin_subprocesses.registry import DEPARTAMENTOS_ADMIN_CONFIG
 
 
@@ -16,6 +17,7 @@ def session():
     Department.__table__.create(engine)
     DepartmentMembership.__table__.create(engine)
     EntityDepartmentMembership.__table__.create(engine)
+    SuppliesDocument.__table__.create(engine)
     maker = sessionmaker(bind=engine)
     with maker() as db:
         yield db

@@ -129,7 +129,7 @@ jobs:
             tests/test_process_submenu_runtime_stage6_browser.py \
             tests/test_cantina_pos_browser.py \
             tests/adam/test_widget_browser.py
-      - name: Run Cantina tests on Postgres (base propria, apagada a cada teste)
+      - name: Run Cantina and Mercadorias tests on Postgres (base propria, apagada a cada teste)
         if: steps.scope.outputs.run == 'true'
         env:
           CANTINA_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/cantina_teste
@@ -138,7 +138,7 @@ jobs:
           pytest -q -rs --timeout=180 \
             tests/test_cantina_base_v1.py tests/test_cantina_pos_v1.py tests/test_cantina_catalogo_v1.py \
             tests/test_cantina_importacao_v1.py tests/test_cantina_concorrencia_v1.py \
-            tests/test_cantina_checkin_email_v1.py
+            tests/test_cantina_checkin_email_v1.py tests/test_mercadorias_base_v1.py
       - name: App log
         if: always() && steps.scope.outputs.run == 'true'
         run: tail -n 200 uvicorn.log

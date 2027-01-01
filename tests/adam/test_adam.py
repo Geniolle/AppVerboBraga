@@ -16,6 +16,8 @@ def db():
     Department.__table__.create(engine)
     from appgenesis.models.entity_scoped import EntityDepartmentMembership
     EntityDepartmentMembership.__table__.create(engine, checkfirst=True)
+    from appgenesis.models.supplies import SuppliesDocument
+    SuppliesDocument.__table__.create(engine, checkfirst=True)
     with Session(engine) as session:
         session.add_all([Entity(id=10, entity_number=1001, name="Teste A"), Entity(id=20, entity_number=1002, name="Teste B")])
         session.add(SidebarMenuSetting(entity_id=10, menu_key="administrativo", menu_label="Admin", menu_config="{}"))

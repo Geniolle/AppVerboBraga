@@ -48,6 +48,7 @@ operador precisa diagnosticar ou corrigir um caso específico.
 |---|---|---|
 | `modules/setup_bookstore.py` | Sim (idempotente, só cria o que falta) | Instala o módulo Livraria: módulo, secção e menus. `--activate <Nº>` ativa-o numa entidade. Mantém os nomes e a ordem mudados em Definições. |
 | `modules/setup_canteen.py` | Sim (idempotente, só cria o que falta) | Instala o módulo Cantina: módulo, secção e menus. `--activate <Nº>` ativa-o numa entidade e cria os motivos de oferta, se não houver nenhum. |
+| `modules/setup_supplies.py` | Sim (idempotente, só cria o que falta) | Instala o módulo Mercadorias: módulo, secção e menus. `--activate <Nº>` ativa-o numa entidade e cria as categorias, os motivos de saída e as definições iniciais. Só correr em produção na etapa 6 de `docs/specs/mercadorias-v1.md`. |
 
 ## Scripts removidos nesta auditoria
 

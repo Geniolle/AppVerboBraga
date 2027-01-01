@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from appgenesis.admin_subprocesses.repositories.base import BaseAdminSubprocessRepository
 from appgenesis.models.department import Department
 from appgenesis.models.entity_scoped import EntityDepartmentMembership
+from appgenesis.models.supplies import SuppliesDocument
 
 DEPARTMENT_STATUS_ACTIVE = "ativo"
 DEPARTMENT_STATUS_INACTIVE = "inativo"
@@ -207,6 +208,14 @@ class DepartmentsAdminRepository(BaseAdminSubprocessRepository):
         ).first()
         if in_use is not None:
             return False, "in_use"
+        in_supplies = session.execute(
+            select(SuppliesDocument.id).where(
+                SuppliesDocument.entity_id == entity_id,
+                SuppliesDocument.department_id == department.id,
+            ).limit(1)
+        ).first()
+        if in_supplies is not None:
+            return False, "in_supplies"
         # Funções ligadas ao departamento (entity_menu_data): não pode ficar referência órfã (D11).
         from appgenesis.admin_subprocesses.repositories.functions_repository import functions_using_department_v1
 
