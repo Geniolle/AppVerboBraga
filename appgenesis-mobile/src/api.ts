@@ -507,6 +507,33 @@ export type CatalogBook = {
 export const getCatalog = () =>
   authorized<{ books: CatalogBook[] }>('/bookstore/catalogo').then((data) => data.books);
 
+export type CashMovement = { kind: string; amount: number; notes: string; at: string; by: string };
+export type CashState = {
+  number: number; opened_at: string; opened_by: string; stale: boolean; opening: number; drawer_sales: number;
+  drawer_debts: number; credit: number; other_methods: { name: string; amount: number }[];
+  other_refunds: { name: string; amount: number }[]; reinforcement: number; handover: number; refund: number;
+  expected: number; sales: number; movements: CashMovement[];
+};
+export type CaixaState = {
+  can_manage: boolean;
+  suggested_opening: number;
+  denominations: number[];
+  cash: CashState | null;
+};
+export type CaixaClosed = { number: number; expected: number; counted: number; delivered: number };
+
+export const getCaixa = () => authorized<CaixaState>('/bookstore/caixa');
+
+export const openCaixa = (amount: number) =>
+  authorized<CaixaState>('/bookstore/caixa/abrir', { method: 'POST', body: JSON.stringify({ amount }) });
+
+export const moveCaixa = (body: { kind: 'reinforcement' | 'handover'; amount: number; notes: string }) =>
+  authorized<CaixaState>('/bookstore/caixa/movimento', { method: 'POST', body: JSON.stringify(body) });
+
+export const closeCaixa = (body: {
+  number: number; expected: number; pieces: Record<number, number>; notes: string; delivered: number;
+}) => authorized<CaixaState & { closed: CaixaClosed }>('/bookstore/caixa/fechar', { method: 'POST', body: JSON.stringify(body) });
+
 export const getPos = () => authorized<{ state: PosState }>('/bookstore/pos/estado').then((data) => data.state);
 
 export const sellPos = (body: PosSaleBody) =>

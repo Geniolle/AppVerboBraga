@@ -185,6 +185,12 @@ Os ecrãs do app vêm na etapa 2. Sem internet não se vende.
 - Sem ligação, não há pesquisa.
 - Caixa e Compras e stock continuam só no site.
 
+### 6.4 App (etapa 3: caixa)
+
+- Menu `livraria_caixa` abre `/caixa` no app (`OWN_SCREENS` em `menu.tsx`). Ver a caixa pede só o menu; abrir, movimentar e fechar pedem a ação Criar, como no POS.
+- API `/api/mobile/v1/bookstore/caixa` (`appgenesis/routes/mobile_bookstore_caixa.py`): estado, `abrir`, `movimento` (reforço ou retirada, com motivo) e `fechar` (contagem por nota e moeda, entrega à Tesouraria, nota obrigatória com diferença). Mesmas contas do servidor (`cash_service`).
+- Sem ligação, não se mexe na caixa. Caixa de outro dia: fecha-se antes de vender.
+
 ## 7. Importação da folha
 
 Separador **Importar** do Catálogo, para quem tem Criar no Catálogo e em Compras e stock. A pessoa transfere a folha em `.xlsx`, simula, lê o relatório e só depois importa. O ficheiro não fica no servidor nem entra no Git, porque tem contactos de pessoas.

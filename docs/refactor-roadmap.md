@@ -1797,3 +1797,11 @@ Só configuração em produção, sem código nem deploy.
 - Testes: `tests/test_mobile_bookstore_catalogo_v1.py` (sem token e token falso, 401); `npm run check` verde (40 testes).
 - Validação: pendente de CI da PR e de teste do scanner no telemóvel.
 - Riscos: só leitura; a ficha mostra o stock atual do servidor.
+
+## 2027-01-01 — Livraria no app, etapa 3 (caixa)
+
+- Âmbito: `appgenesis/routes/mobile_bookstore_caixa.py` (API da caixa, menu `livraria_caixa`), `appgenesis/app.py` (registo), `appgenesis-mobile/src/app/(app)/caixa.tsx`, `src/caixa.ts` (contas da contagem), `src/api.ts` (tipos e chamadas da caixa), `src/app/(app)/menu.tsx` (`livraria_caixa` abre `/caixa`). Sem migration.
+- Testes: `tests/test_mobile_bookstore_caixa_v1.py` (sem token e token falso, 401); `tests/caixa.test.mjs` (4 testes); `npm run check` verde (44 testes).
+- Validação: pendente de CI da PR e de teste no telemóvel com a entidade 1000/1001.
+- Riscos: fecho de caixa no app grava dinheiro; só com contagem completa. Sem ligação, não se mexe.
+
