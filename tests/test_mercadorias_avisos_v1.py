@@ -162,10 +162,13 @@ def test_sem_menu_ou_noutra_entidade_nada(factory, world):
 
 @pytest.mark.parametrize("user_id,sees", [(ADMIN, True), (VENDEDOR, False)])
 def test_no_home_e_no_sino_da_pagina_real(client, factory, world, monkeypatch, user_id, sees):
-    monkeypatch.setattr(page_handler, "SessionLocal", factory)
     _set(factory, min_stock=4)
     client.get(f"/test-login/{user_id}/{IGREJA}")
-    page = client.get("/users/new?menu=home")
+    with factory() as session:
+        # A pagina volta a usar a sessao depois de a fechar. Sem este "with", a ligacao ficava aberta e, em Postgres,
+        # bloqueava a limpeza da base no teste seguinte.
+        monkeypatch.setattr(page_handler, "SessionLocal", lambda: session)
+        page = client.get("/users/new?menu=home")
     assert page.status_code == 200
     # O titulo e a linha aparecem duas vezes: no cartao do Home e no popup do sino.
     assert page.text.count("Arroz: 0 em stock, mínimo 4") == (2 if sees else 0)
