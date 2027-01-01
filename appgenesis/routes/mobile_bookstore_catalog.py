@@ -17,9 +17,11 @@ from sqlalchemy.orm import Session
 
 from appgenesis.db.session import SessionLocal
 from appgenesis.models.bookstore import BOOK_LIST_KINDS
-from appgenesis.modules.bookstore import book_scan, catalog
-from appgenesis.modules.bookstore.catalog import NEW_PREFIX, CatalogError
+from appgenesis.modules.bookstore import book_scan, catalog, store_search
+from appgenesis.modules.bookstore.catalog import NEW_PREFIX, CatalogError, normalize_isbn
+from appgenesis.modules.bookstore.web_fetch import FetchError
 from appgenesis.modules.bookstore.covers import MAX_MB
+from appgenesis.routes.bookstore import book_search
 from appgenesis.routes.bookstore.access import MenuAccess, access_for
 from appgenesis.routes.bookstore.book_scan import _values
 from appgenesis.routes.bookstore.catalog import ACTIVE, BOOKS_TAB, MENU_KEY, _save
@@ -77,11 +79,17 @@ def mobile_catalog(request: Request) -> dict[str, Any]:
                 "codes": [code for code in (row.isbn, row.barcode) if code],
             })
         can_scan = ACTION_CRIAR in access.actions and book_scan.is_enabled()
+        # So os fornecedores com site servem para procurar o livro no Scanner.
+        suppliers = [
+            {"id": row.id, "name": row.name}
+            for row in catalog.list_items(session, actor.entity_id, "supplier") if row.is_active and row.website
+        ]
         return {
             "books": books,
             # None: sem Criar ou sem o servico ligado, o app nao mostra o Scanner.
             "scanner": {
                 "categories": [{"id": row.id, "name": row.name} for row in lists["category"] if row.is_active],
+                "suppliers": suppliers,
             } if can_scan else None,
         }
 
@@ -127,7 +135,71 @@ def mobile_scan(
 
 
 # ###################################################################################
-# (4) SCANNER: GUARDAR O LIVRO CONFIRMADO
+# (4) SCANNER: PROCURAR O LIVRO NO SITE DO FORNECEDOR
+# ###################################################################################
+class SiteSearchBody(BaseModel):
+    supplier: int
+    title: str = Field("", max_length=300)
+    isbn: str = Field("", max_length=40)
+
+
+class CoverBody(BaseModel):
+    token: str = Field("", max_length=2000)
+
+
+def order_by_isbn(results: list[store_search.Found], isbn: str) -> list[store_search.Found]:
+    """O livro com o mesmo ISBN vai primeiro; os outros mantem a ordem do site."""
+    wanted = normalize_isbn(isbn)
+    if not wanted:
+        return results
+    return sorted(results, key=lambda item: wanted not in {normalize_isbn(code) for code in item.isbns})
+
+
+def _search_error(message: str, status: int = 422) -> HTTPException:
+    return HTTPException(status, detail={"code": "PESQUISA_RECUSADA", "message": message})
+
+
+@router.post("/procurar")
+def mobile_site_search(request: Request, body: SiteSearchBody) -> dict[str, Any]:
+    # A ligacao a base de dados fecha antes de ir ao site, que pode demorar.
+    with _authenticated(request) as (session, actor):
+        entity_id = _access(session, actor, ACTION_CRIAR, NO_CREATE).entity_id
+        try:
+            supplier = catalog.get_item(session, entity_id, "supplier", body.supplier)
+        except CatalogError as error:
+            raise _search_error(str(error), 404) from error
+        website = supplier.website if supplier.is_active else ""
+    if not website:
+        raise _search_error("Este fornecedor não tem site.")
+    try:
+        found, incomplete = store_search.search(website, body.title.strip())
+    except store_search.SearchError as error:
+        raise _search_error(str(error)) from error
+    return {
+        "incomplete": incomplete,
+        "results": [
+            {
+                "title": item.title, "isbns": list(item.isbns),
+                "cover": book_search.cover_token(entity_id, item.image) if item.image else "",
+            }
+            for item in order_by_isbn(found, body.isbn)
+        ],
+    }
+
+
+@router.post("/capa-encontrada")
+def mobile_site_cover(request: Request, body: CoverBody) -> dict[str, str]:
+    with _authenticated(request) as (session, actor):
+        entity_id = _access(session, actor, ACTION_CRIAR, NO_CREATE).entity_id
+    try:
+        content = book_search.load_cover(entity_id, body.token)
+    except (FetchError, CatalogError) as error:
+        raise _search_error(str(error)) from error
+    return {"cover": f"data:image/webp;base64,{base64.b64encode(content).decode('ascii')}"}
+
+
+# ###################################################################################
+# (5) SCANNER: GUARDAR O LIVRO CONFIRMADO
 # ###################################################################################
 class BookBody(BaseModel):
     title: str = Field(max_length=300)

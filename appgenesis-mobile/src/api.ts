@@ -505,7 +505,11 @@ export type CatalogBook = {
 };
 
 /** scanner: só para quem pode criar livros, com o serviço de leitura ligado. */
-export type Catalog = { books: CatalogBook[]; scanner?: { categories: { id: number; name: string }[] } | null };
+export type Supplier = { id: number; name: string };
+export type Catalog = {
+  books: CatalogBook[];
+  scanner?: { categories: { id: number; name: string }[]; suppliers: Supplier[] } | null;
+};
 export type ReadName = { name: string; similar: string };
 export type ScannedBook = {
   existing: ''; same_title: string; title: string; isbn: string; barcode: string; author: ReadName; publisher: ReadName;
@@ -539,6 +543,17 @@ export async function scanBook(front: string, back: string) {
   return authorized<ScannedBook | { existing: string }>(
     '/bookstore/catalogo/scanner', { method: 'POST', body: form }, SCAN_TIMEOUT_MS);
 }
+
+export type SiteBook = { title: string; isbns: string[]; cover: string };
+export type SiteSearch = { incomplete: boolean; results: SiteBook[] };
+
+/** Procura o livro no site do fornecedor pelo título; o ISBN igual sobe ao topo. Não grava nada. */
+export const searchSite = (supplier: number, title: string, isbn: string) =>
+  authorized<SiteSearch>('/bookstore/catalogo/procurar', { method: 'POST', body: JSON.stringify({ supplier, title, isbn }) });
+
+/** A capa que o site mostrou. O token vem da pesquisa e só serve para esta entidade. */
+export const siteCover = (token: string) =>
+  authorized<{ cover: string }>('/bookstore/catalogo/capa-encontrada', { method: 'POST', body: JSON.stringify({ token }) });
 
 export const saveScannedBook = (book: NewBook) => write('/bookstore/catalogo/livros', book);
 

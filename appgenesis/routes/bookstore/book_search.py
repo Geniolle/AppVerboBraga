@@ -76,6 +76,23 @@ def search_book(request: Request, fornecedor: str = "", titulo: str = "") -> Res
     })
 
 
+def cover_token(entity_id: int, url: str) -> str:
+    """Assinatura da capa encontrada, para o app a pedir sem ver o endereco do site."""
+    return _signer.dumps([entity_id, url])
+
+
+def load_cover(entity_id: int, token: str) -> bytes:
+    """A capa da pesquisa, em webp. Erro se o token nao for desta entidade ou tiver expirado."""
+    try:
+        owner, url = _signer.loads(token, max_age=TOKEN_SECONDS)
+    except BadData:
+        owner, url = 0, ""
+    if owner != entity_id:
+        raise CatalogError("Procure outra vez.")
+    content, _ = fetch(url, max_bytes=MAX_MB * 1024 * 1024, deadline=time.monotonic() + COVER_SECONDS)
+    return cover_bytes(content)
+
+
 @router.get(COVER_ROUTE, name=f"{MENU_KEY}_procurar_capa")
 def found_cover(request: Request, token: str = "") -> Response:
     with SessionLocal() as session:
@@ -101,4 +118,4 @@ def found_cover(request: Request, token: str = "") -> Response:
     )
 
 
-__all__ = ["COVER_ROUTE", "SEARCH_ROUTE", "router"]
+__all__ = ["COVER_ROUTE", "SEARCH_ROUTE", "cover_token", "load_cover", "router"]
