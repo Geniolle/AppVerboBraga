@@ -140,7 +140,7 @@ jobs:
             tests/test_cantina_importacao_v1.py tests/test_cantina_concorrencia_v1.py \
             tests/test_cantina_checkin_email_v1.py tests/test_mercadorias_base_v1.py \
             tests/test_mercadorias_produtos_v1.py tests/test_mercadorias_movimentos_v1.py \
-            tests/test_mercadorias_relatorios_v1.py
+            tests/test_mercadorias_relatorios_v1.py tests/test_mercadorias_avisos_v1.py
       - name: App log
         if: always() && steps.scope.outputs.run == 'true'
         run: tail -n 200 uvicorn.log
