@@ -451,6 +451,21 @@ def list_create_tabs(session: Any, actor: MobileActor, setting: dict[str, Any]) 
     return _create_tabs(_build_menu(session, actor, setting, []))
 
 
+def can_create_records(session: Any, actor: MobileActor, setting: dict[str, Any]) -> bool:
+    """Ver antes de carregar os campos: este menu guarda registos e a pessoa pode cria-los."""
+    return not own_records_config(setting.get("menu_config")) and "criar" in _build_menu(session, actor, setting, []).granted
+
+
+def get_create_form(
+    session: Any, actor: MobileActor, setting: dict[str, Any], *, tab: str = "", values: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Formulario de um registo novo a partir da configuracao ja filtrada da pagina, com ou sem app. Valida os valores."""
+    menu = _build_menu(session, actor, setting, [])
+    clean_tab, stored = _target(session, actor, menu, record_id="", tab=tab)
+    fields, _ = _apply_changes(menu.setting, clean_tab, stored, values or {}, creating=True)
+    return {"tab": clean_tab, "tabs": _create_tabs(menu), "fields": fields}
+
+
 def list_record_actions(
     session: Any, actor: MobileActor, setting: dict[str, Any], record: dict[str, Any]
 ) -> list[str]:

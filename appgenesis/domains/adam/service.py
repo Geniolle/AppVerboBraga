@@ -9,7 +9,7 @@ from sqlalchemy import select, text
 from appgenesis.models import Entity
 from appgenesis.services.entity_menu_data import get_entity_menu_data, set_entity_menu_data
 from appgenesis.services.request_cache import bypass_request_cache
-from . import dialogue, names, similarity, understanding
+from . import dialogue, names, record_fill, similarity, understanding
 from .catalog import GUIDE_KEY, REGISTRY, interpret, normalize
 from .context import can_administer, can_use, permitted
 from .diagnostics import diagnose, result
@@ -82,7 +82,7 @@ def status(session, ctx):
 CANCEL_WORDS = frozenset({"cancelar", "cancela", "cancele", "sair", "esquece", "parar"})
 MAX_PARAM_LENGTH = 300
 # O que o Adam diz que sabe fazer, só se a pessoa o puder pedir.
-ABILITIES = (("process.guide", "explicar como se usa um menu"), ("team.list", "mostrar a sua equipa"),
+ABILITIES = (("record.fill", "ajudar a preencher um registo"), ("process.guide", "explicar como se usa um menu"), ("team.list", "mostrar a sua equipa"),
              ("department.leader", "dizer quem lidera um departamento"),
              ("menu.check_visibility", "ver porque não consegue fazer algo"))
 
@@ -393,10 +393,35 @@ def _understand(session, ctx, message, params, current, recent=None):
     return stop(result("Escolha uma capacidade disponível.", state="INCONCLUSIVO", capabilities=suggested or available))
 
 
-def converse(session, ctx, message, capability_key, params, suggested=False):
+def _filling(session, ctx, response):
+    """O histórico guarda só o início e o fim de um preenchimento, nunca as respostas."""
+    data = _history(session, ctx)
+    _log(data, record_fill.KEY, response)
+    _save(session, ctx, data)
+    return response
+
+
+def _start_filling(session, ctx, menus=(), sure=False):
+    dialogue.clear(ctx.entity_id, ctx.user_id)
+    return _filling(session, ctx, record_fill.start(session, ctx, menus, sure))
+
+
+def converse(session, ctx, message, capability_key, params, suggested=False, draft=None):
     if not can_use(session, ctx):
         raise HTTPException(403, "Adam indisponível.")
+    filling = permitted(session, ctx, REGISTRY[record_fill.KEY])
+    if draft:
+        if not filling:
+            record_fill.clear(ctx)
+            raise HTTPException(403, "Capacidade indisponível ou sem autorização.")
+        response = record_fill.answer(session, ctx, draft, message)
+        return response if response.get("question") else _filling(session, ctx, response)
     current, notice = dialogue.get(ctx.entity_id, ctx.user_id), ""
+    if filling and capability_key in {None, record_fill.KEY} and not (current and capability_key is None):
+        recent = dialogue.recall(ctx.entity_id, ctx.user_id)
+        wanted = record_fill.requested(session, ctx, message)
+        if capability_key or wanted and not (recent and understanding.continues(message)):
+            return _start_filling(session, ctx, *(wanted or ((), False)))
     if capability_key is None:
         both = None if current else _two_queries(session, ctx, message)
         if both:

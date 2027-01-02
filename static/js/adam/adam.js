@@ -29,6 +29,10 @@
   let pending = "";
   let pendingActions = null;
   let busy = false;
+  // Preenchimento em curso: a resposta seguinte pertence a esta pergunta.
+  let fillingDraft = "";
+  let questionControls = null;
+  const MESSAGE_LENGTH = message.maxLength;
   const txt = (key, fallback) => session?.strings?.[key] || fallback;
   const foldText = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -210,7 +214,7 @@
     if (!settings) return;
     translate(settingsCard);
     settings.querySelector("fieldset").disabled = !session.can_administer;
-    for (const name of ["enabled", "execution", "preventive", "voice"]) {
+    for (const name of ["enabled", "execution", "preventive", "voice", "fill_records"]) {
       settings.querySelector("[name=" + name + "]").checked = Boolean(session.settings?.[name]);
     }
   }
@@ -320,6 +324,77 @@
     else form.requestSubmit();
   }
 
+  //###################################################################################
+  // PREENCHER UM REGISTO: o servidor pergunta um campo de cada vez; o formulário abre no fim, sem gravar.
+  //###################################################################################
+  function endQuestion() {
+    questionControls?.remove();
+    questionControls = null;
+    fillingDraft = "";
+    message.maxLength = MESSAGE_LENGTH;
+  }
+
+  function replyToQuestion(text) {
+    if (busy || pending) return;
+    const draft = fillingDraft;
+    endQuestion();
+    message.value = "";
+    add(text, "user");
+    perform(async () => {
+      try {
+        display(await api("ask", {message: text, draft}));
+      } catch (error) {
+        // Falha de rede: a pergunta continua em curso e a resposta volta ao campo.
+        fillingDraft = draft;
+        message.maxLength = Math.max(MESSAGE_LENGTH, text.length);
+        message.value = text;
+        throw error;
+      }
+    });
+  }
+
+  function showQuestion(question, turn) {
+    fillingDraft = question.id;
+    message.maxLength = question.max_length;
+    questionControls = document.createElement("div");
+    questionControls.className = "adam-question";
+    const answers = document.createElement("div");
+    answers.className = "adam-options";
+    if (question.options.length > 12) {
+      const definition = {prompt: txt("choose", "Escolha uma opção"), options: question.options.map(item => ({value: item, label: item}))};
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", turn.textContent);
+      select.setAttribute("data-appgenesis-keep-order", "");
+      fillOptions(select, definition);
+      const filter = document.createElement("input");
+      filter.type = "search";
+      filter.placeholder = txt("search", "Pesquisar");
+      filter.setAttribute("aria-label", txt("search", "Pesquisar"));
+      filter.addEventListener("input", () => fillOptions(select, definition, filter.value));
+      select.addEventListener("change", () => { if (select.value) replyToQuestion(select.value); });
+      answers.append(filter, select);
+    } else {
+      for (const option of question.options) answers.append(button(option, () => replyToQuestion(option)));
+    }
+    const commands = document.createElement("div");
+    commands.className = "adam-options adam-question-commands";
+    for (const command of question.commands) commands.append(button(command, () => replyToQuestion(command)));
+    questionControls.append(answers, commands);
+    turn.append(questionControls);
+    message.focus();
+  }
+
+  // Os valores passam pela memória deste separador, nunca pelo endereço. A página lê-os uma vez e apaga-os.
+  function openFilledForm(draft) {
+    try {
+      sessionStorage.setItem("adamFormDraftV1", JSON.stringify(draft));
+    } catch (error) {
+      add(txt("fill_error", "Este browser não deixou passar os dados ao formulário. Preencha-o no menu."), "error");
+      return;
+    }
+    location.assign("/users/new?" + new URLSearchParams({menu: draft.menu, dynamic_process_section: draft.tab}));
+  }
+
   function display(response) {
     const contextRow = (response.evidence || []).find(item => item && item.department);
     if (contextRow) conversationDepartment = contextRow.department;
@@ -395,6 +470,8 @@
         else add("Seleção: " + choice, "answer");
       }));
     }
+    if (response.question) showQuestion(response.question, turn);
+    if (response.open_form) openFilledForm(response.open_form);
     if (response.confirmation) {
       pending = response.confirmation;
       pendingActions = document.createElement("div");
@@ -435,6 +512,11 @@
     event.preventDefault();
     stopVoice();
     if (pending) { add("Confirme ou cancele a operação pendente.", "answer"); return; }
+    if (fillingDraft && !activeCapability) {
+      if (message.value.trim()) replyToQuestion(message.value.trim());
+      return;
+    }
+    if (fillingDraft) endQuestion();
     const inputs = Array.from(activeFields?.querySelectorAll("input[name], select[name]") || []);
     const missing = inputs.find(input => input.required && !input.value.trim());
     if (missing) {missing.focus(); return;}
@@ -472,7 +554,8 @@
     stopVoice();
     if (pending) {confirm(true); return;}
     // O servidor também esquece o pedido em curso; a resposta não interessa.
-    api("ask", {message:"cancelar", capability:null, params:{}}).catch(() => {});
+    api("ask", {message:"cancelar", capability:null, params:{}, ...(fillingDraft ? {draft: fillingDraft} : {})}).catch(() => {});
+    endQuestion();
     activeCapability = "";
     activeFields = null;
     activeUserTurn = null;
@@ -504,7 +587,7 @@
       event.preventDefault();
       if (!session?.can_administer || settings.querySelector("fieldset").disabled) return;
       const fieldset = settings.querySelector("fieldset");
-      const next = Object.fromEntries(["enabled","execution","preventive","voice"].map(name =>
+      const next = Object.fromEntries(["enabled","execution","preventive","voice","fill_records"].map(name =>
         [name, settings.querySelector("[name=" + name + "]").checked]));
       fieldset.disabled = true;
       settingsStatus.textContent = txt("executing", "A executar");

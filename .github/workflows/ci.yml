@@ -128,7 +128,8 @@ jobs:
             tests/test_process_navigation_state_stage4_browser.py \
             tests/test_process_submenu_runtime_stage6_browser.py \
             tests/test_cantina_pos_browser.py \
-            tests/adam/test_widget_browser.py
+            tests/adam/test_widget_browser.py \
+            tests/adam/test_record_fill_browser.py
       - name: Run Cantina and Mercadorias tests on Postgres (base propria, apagada a cada teste)
         if: steps.scope.outputs.run == 'true'
         env:

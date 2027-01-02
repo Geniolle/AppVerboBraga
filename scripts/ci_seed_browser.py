@@ -74,10 +74,46 @@ CALENDARIO_CONFIG = {
     **VISIBILITY,
 }
 
+# Processo de lista (forma do Reporte Infantil): o Adam pergunta os campos e abre a criacao preenchida.
+_TAB_REPORTE = "custom_reporte_sala"
+_REPORTE = [
+    {"key": "custom_data", "label": "Data", "field_type": "date", "is_required": True},
+    *({"key": key, "label": label, "field_type": "list", "is_required": True, "list_source_type": "manual",
+       "manual_list_key": f"{key}_ci", "manual_list_items": items}
+      for key, label, items in (("custom_tipo", "Tipo", ["Aula", "Justificativa"]), ("custom_sala", "Sala", ["Sala 1", "Sala 2"]))),
+    {"key": "custom_quantidade", "label": "Quantidade", "field_type": "number", "is_required": True},
+    {"key": "custom_responsavel", "label": "Responsável", "field_type": "nome", "is_required": True,
+     "auto_fill": "utilizador_logado"},
+    {"key": "custom_resumo", "label": "Resumo da aula", "field_type": "longtext", "is_required": True,
+     "field_group": "custom_grupo"},
+    {"key": "custom_incidente", "label": "Informar incidente", "field_type": "flag"},
+]
+REPORTE_CONFIG = {
+    "sidebar_section": "igreja",
+    "shared_records": True,
+    "process_layout": "list",
+    "process_list_config": {"layout": "list"},
+    "process_visible_fields_configured": True,
+    "process_visible_headers": [_TAB_REPORTE],
+    "process_visible_fields": [item["key"] for item in _REPORTE] + [_TAB_REPORTE],
+    "visible_field_headers": {item["key"]: _TAB_REPORTE for item in _REPORTE},
+    "process_visible_field_header_map": {item["key"]: _TAB_REPORTE for item in _REPORTE},
+    "additional_fields": [{"key": _TAB_REPORTE, "label": "Reporte sala", "field_type": "header"},
+                          {"key": "custom_grupo", "label": "Aula", "field_type": "group"}, *_REPORTE],
+    "process_visible_field_rows": [
+        {"field_key": item["key"], "header_key": _TAB_REPORTE, "display_order": n} for n, item in enumerate(_REPORTE, 1)
+    ],
+    # A quantidade so aparece numa aula.
+    "subsequent_fields": [{"key": "r1", "trigger_field": "custom_tipo", "field_key": "custom_quantidade",
+                           "operator": "equals", "trigger_value": "Aula"}],
+    **VISIBILITY,
+}
+
 MENUS = [
     ("sessoes", "Definições", SESSOES_CONFIG),
     ("empresa", "Empresa", EMPRESA_CONFIG),
     ("calendario", "Calendário", CALENDARIO_CONFIG),
+    ("reporte_ci", "Reporte Infantil", REPORTE_CONFIG),
 ]
 
 

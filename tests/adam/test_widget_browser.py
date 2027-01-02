@@ -47,7 +47,7 @@ def test_widget_confirmation_and_cancel(size):
     capabilities += [{"key":f"test.{index}", "label":f"Consulta {index}", "fields":[], "writes":False}
                      for index in range(38)]
     resets = []
-    saved_settings = {"enabled":True, "execution":False, "preventive":False, "voice":False}
+    saved_settings = {"enabled":True, "execution":False, "preventive":False, "voice":False, "fill_records":False}
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -250,7 +250,7 @@ def test_widget_confirmation_and_cancel(size):
         card.find_element(By.NAME, "preventive").click()
         card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
         wait.until(lambda d: "Configuração do Adam atualizada." in card.find_element(By.CSS_SELECTOR, ".adam-settings-status").text)
-        assert saved_settings == {"enabled":True, "execution":True, "preventive":True, "voice":False}
+        assert saved_settings == {"enabled":True, "execution":True, "preventive":True, "voice":False, "fill_records":False}
         card.find_element(By.NAME, "enabled").click()
         card.find_element(By.CSS_SELECTOR, "button[type=submit]").click()
         wait.until(lambda d: not d.find_element(By.CSS_SELECTOR, ".adam-toggle").is_displayed())

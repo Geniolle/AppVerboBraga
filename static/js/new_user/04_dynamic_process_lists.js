@@ -1838,3 +1838,71 @@ function openRequestedProcessRecordV1(bodyEl) {
     });
   }, 0);
 }
+
+//###################################################################################
+// (X) ABRIR O FORMULARIO DE CRIACAO PREENCHIDO PELO ADAM (nada se grava ate Guardar)
+//###################################################################################
+// Vale uma vez, seja qual for a pagina: outra pessoa ou entidade neste separador nunca ve estes dados.
+function takeAdamFormDraftV1() {
+  try {
+    const draft = JSON.parse(window.sessionStorage.getItem("adamFormDraftV1") || "null");
+    window.sessionStorage.removeItem("adamFormDraftV1");
+    return draft && typeof draft === "object" && draft.values && typeof draft.values === "object" ? draft : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+let pendingAdamFormDraftV1 = takeAdamFormDraftV1();
+
+// So os campos respondidos: os automaticos (ex.: Responsavel) e os outros ficam como ao criar no "+".
+function fillCreateFormValuesV1(sectionFields, values) {
+  const setValues = () => sectionFields.forEach((field) => {
+    const fieldKey = normalizeMenuKey(field && field.key);
+    if (!fieldKey || !Object.prototype.hasOwnProperty.call(values, fieldKey)) {
+      return;
+    }
+    const value = String(values[fieldKey] || "");
+    const controls = Array.from(dynamicProcessEditFormEl.querySelectorAll(`[name="process_field__${fieldKey}"]`));
+    controls.forEach((controlEl) => {
+      if (controlEl.type !== "checkbox") {
+        controlEl.value = value;
+      } else if (normalizeProcessFieldType(field && field.fieldType) === "flag") {
+        controlEl.checked = isTruthyFlagValue(value);
+      } else {
+        controlEl.checked = value === controlEl.value
+          || value.split(",").map((item) => item.trim()).includes(controlEl.value);
+      }
+      controlEl.dispatchEvent(new Event("input", { bubbles: true }));
+      controlEl.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    // Grupo fechado: abre, para a pessoa rever o que vai guardar.
+    const containerEl = controls.length ? controls[0].closest("[data-field-group]") : null;
+    const barEl = containerEl && Array.from(containerEl.parentElement.children)
+      .find((el) => el.dataset.fieldGroupBar === containerEl.dataset.fieldGroup);
+    if (barEl && typeof barEl.setCollapsedV1 === "function") {
+      barEl.setCollapsedV1(false);
+      relayoutProcessGridV1(containerEl.parentElement);
+    }
+  });
+  // Segunda volta: um campo que so aparece, ou uma lista que so se enche, depois de outro estar preenchido.
+  setValues();
+  setValues();
+}
+
+function openAdamFormDraftV1(menuKey, sectionKey, sectionFields, layoutConfig, bodyEl) {
+  const draft = pendingAdamFormDraftV1;
+  if (!draft || normalizeMenuKey(draft.menu) !== menuKey || normalizeMenuKey(draft.tab) !== sectionKey) {
+    return;
+  }
+  // Depois de a pagina acabar de se montar: um novo desenho da lista fecha o formulario.
+  window.setTimeout(() => {
+    if (!pendingAdamFormDraftV1) {
+      return;
+    }
+    pendingAdamFormDraftV1 = null;
+    openDynamicProcessCreateInlineV2(sectionFields, layoutConfig, bodyEl);
+    // O reset do formulario acerta as listas dependentes logo a seguir; os valores entram depois.
+    window.setTimeout(() => fillCreateFormValuesV1(sectionFields, draft.values), 0);
+  }, 0);
+}

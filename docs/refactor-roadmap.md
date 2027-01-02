@@ -2032,3 +2032,11 @@ Só dados em produção, sem código nem deploy, a pedido do dono do projeto.
 - **Script:** `move_bookstore_entity.py` não serviu, porque só muda para a Owner, apaga as vendas e levaria os check-ins da Cantina. Usou-se uma versão pontual, que mantém as vendas e deixa na 1000 os check-ins da Cantina.
 - **Consequência:** uma loja fora da Owner só vende com check-in a pessoas da própria entidade.
 - **Voltar atrás:** repor o backup da loja.
+
+## 2027-01-02 — Adam: preencher um registo por conversa (site)
+
+- Opção nova por entidade em Administrativo → Adam, desligada por defeito. O Adam pergunta os campos obrigatórios e os de Sim/Não e abre o formulário de criação já preenchido. Só o Guardar da pessoa grava.
+- Vale para todos os processos de lista onde a pessoa pode criar registos. Usa os campos, opções, condições e validações oficiais (`mobile_forms`). Regras: `docs/adam/README.md`.
+- Sem migration e sem mudança de dados. No app, o pedido continua a receber os passos do menu; a versão do app é a etapa seguinte.
+- Testes: `tests/adam/test_record_fill_v1.py` e, com a página real no CI, `tests/adam/test_record_fill_browser.py`.
+- Por fazer: deploy, ligar a opção na 1001 e validar com um colaborador do Crianças.
