@@ -128,7 +128,6 @@ export default function Account() {
             <Icon name="user-round" color={palette.primary} />
             <View style={styles.label}>
               <Text bold>Atualizar os meus dados</Text>
-              <Text size="small" tone="muted">Os mesmos dados do site, sempre iguais nos dois lados.</Text>
             </View>
             <Icon name="ui-next" color={palette.muted} />
           </Card>
