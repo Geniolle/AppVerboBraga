@@ -2041,3 +2041,11 @@ Só dados em produção, sem código nem deploy, a pedido do dono do projeto.
 - Testes: `tests/test_conta_ativa_na_entidade_v1.py` (falhavam antes da correção).
 - Produção: PR 1313, `a05638c4`, sem migration. Backup `appgenesis-prod-pre-a05638c4-20270102-111731.sql.gz`. Saudável, sem tracebacks.
 - Dados: só o ID 99 da 1001 estava ativo na conta global e pendente na entidade. Ativado com a palavra-passe que a pessoa já tinha definido. Logins ativos na 1001: 76 → 77; pendentes: 1 → 0. Falta a pessoa confirmar que volta a entrar.
+
+## 2027-01-02 — Mercadorias visível na 1001
+
+- Causa: o módulo `mercadorias` da 1001 estava `inactive` (alterado às 10:06 UTC, autor não confirmado) e os três menus `mercadorias_*` existiam só na entidade 1000.
+- Ação (produção, com backup `appgenesis-prod-pre-mercadorias-1001-20270102-114002.sql.gz`, numa transação):
+  - `entity_module_entitlements` (1001, mercadorias): `inactive` → `active`. Contagem: 1 linha alterada.
+  - `sidebar_menu_settings`: 3 linhas copiadas da 1000 para a 1001 (`mercadorias_movimentos`, `mercadorias_produtos`, `mercadorias_relatorios`). Contagem na 1001: 0 → 3.
+- Verificação: a conta 99 vê Mercadorias > Movimentos na API móvel com criar, editar, eliminar e exibir. Produtos e Relatórios não estão ligados ao app (igual à 1000). Sem tracebacks.
