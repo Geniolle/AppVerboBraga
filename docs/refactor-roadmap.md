@@ -1947,6 +1947,13 @@ Só configuração em produção, sem código nem deploy.
 - Menu antigo Stock (`stock`, 0 registos) desativado na 1001, sem apagar a configuração.
 - Por fazer: atribuir as funções e fazer o inventário real.
 
+## 2027-01-02 — Mercadorias: função do Diaconato ligada ao departamento
+
+- Backup: `appgenesis-prod-pre-funcao-diaconato-20270102-063100.sql.gz`.
+- A função Mercadorias (Diaconato) passou a valer para o departamento Diaconato da 1001, com qualquer cargo. Quem entra ou sai do departamento ganha ou perde o acesso.
+- Pessoas com acesso às Mercadorias: 1 → 17 (16 do Diaconato e a conta da Livraria). As 16 veem os três menus e registam entradas e saídas.
+- Por fazer: atribuir a função Compras e fazer o inventário real.
+
 ## 2027-01-02 — App: campos da lista escolhidos por menu
 
 - Pedido: na lista do Colaborador, no app, mostrar só o nome e o telefone; o email fica no detalhe.
