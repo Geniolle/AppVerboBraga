@@ -2002,3 +2002,13 @@ Só configuração em produção, sem código nem deploy.
 - Função Mercadorias (Responsável) atribuída ao ID 99 da 1001, a conta do Diaconato. Backup: `appgenesis-prod-pre-responsavel-mercadorias-20270102-090527.sql.gz`.
 - Pessoas com acesso às Mercadorias: 17 → 18. Registam: 1 → 2 (IDs 97 e 99).
 - O ID 99 está pendente e sem palavra-passe: só entra depois de concluir o convite.
+
+## 2027-01-02 — Adam para os colaboradores do Crianças na 1001
+
+- Só configuração, sem código nem migration. Backup: `appgenesis-prod-pre-adam-colaborador-20270102-091626.sql.gz`.
+- Perfil `adam_colaborador` (Adam (Colaborador)): Sistema, Menu de origem Adam, todos os cabeçalhos, só Exibir. Perfis: 34 → 35.
+- Função `adam_colaborador` (Adam (Colaborador)): departamento Crianças, cargo Colaborador, com esse perfil. Funções: 21 → 22.
+- Gravado com os repositórios oficiais, por script: não está em nenhum transporte.
+- Comparação antes e depois nas 23 pessoas do Crianças e em 6 de fora: 21 colaboradores ganharam o Adam. Nenhum menu, perfil ou função existente mudou, e ninguém ganhou escrita, Administrativo ou Definições.
+- O Adam do colaborador tem 8 consultas. Duas, `authorization.diagnose` e `authorization.scope`, aparecem na lista mas dão sempre recusa a quem não lidera: retirar da lista.
+- Por fazer: testar no ecrã com a conta de um colaborador.
