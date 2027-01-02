@@ -1946,3 +1946,10 @@ Só configuração em produção, sem código nem deploy.
 - Funções criadas: Mercadorias (Compras) e Mercadorias (Diaconato), com os dois perfis e ainda sem pessoas. Como são `super_user`, só o Owner as atribui.
 - Menu antigo Stock (`stock`, 0 registos) desativado na 1001, sem apagar a configuração.
 - Por fazer: atribuir as funções e fazer o inventário real.
+
+## 2027-01-02 — Mercadorias: função do Diaconato ligada ao departamento
+
+- Backup: `appgenesis-prod-pre-funcao-diaconato-20270102-063100.sql.gz`.
+- A função Mercadorias (Diaconato) passou a valer para o departamento Diaconato da 1001, com qualquer cargo. Quem entra ou sai do departamento ganha ou perde o acesso.
+- Pessoas com acesso às Mercadorias: 1 → 17 (16 do Diaconato e a conta da Livraria). As 16 veem os três menus e registam entradas e saídas.
+- Por fazer: atribuir a função Compras e fazer o inventário real.
