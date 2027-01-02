@@ -1967,3 +1967,15 @@ Só configuração em produção, sem código nem deploy.
 - Âmbito: o Scanner passa de Claude Opus 5.6 para Claude Haiku 5.5 (`book_scan.py`), a pedido do dono do projeto. Sai `fallbacks`, que o Haiku não aceita. Sem migration.
 - Comparação: 12 livros do catálogo, com contracapa simulada. Título, autor e ISBN iguais nos dois modelos; custo por livro de 0,018 para 0,0006 dólares; leitura de 1,5 para 2,5 segundos.
 - Riscos: falta medir com fotografias reais, com reflexos ou pouca luz. Se ler pior, volta-se atrás mudando `MODEL`.
+
+## 2027-01-02 — App 0.12.0
+
+- Só muda o número da versão. Houve vários APK 0.11.0 com conteúdos diferentes e não se distinguiam pelo número.
+- Alterações desde que a 0.11.0 foi definida (`53f4d43a`), já todas no último APK 0.11.0 (`6f31c665`):
+  - As fotografias do Scanner cabem no limite de envio.
+  - O Scanner procura o livro no site do fornecedor, e a procura arranca sozinha ao escrever o título.
+  - Um código lido no Catálogo que não exista abre o Scanner com esse código.
+  - Textos do check-in, que também serve o Verbo Café.
+- Versões registadas em produção no início de sessão (não mudam ao atualizar a app): 0.11.0 (1), 0.10.1 (2), 0.6.0 (1) e 0.3.0 (1).
+- Servidor sem alterações. Adam: sem alteração.
+- Por fazer: validar no telemóvel.
