@@ -348,6 +348,8 @@
 .pos-book.is-out .pos-art > * { filter: grayscale(1); opacity: .45; }
 .pos-book.is-out .pos-flag { background: #fff; color: var(--bad); }
 .pos-book.is-out .pos-tag { color: #6b727b; }
+/* Sem preco, a etiqueta guarda o lugar: o titulo fica por baixo da estante. */
+.pos-tag.is-empty { visibility: hidden; }
 
 /* Livro sem fotografia: o titulo faz a capa. */
 .pos-cover {
