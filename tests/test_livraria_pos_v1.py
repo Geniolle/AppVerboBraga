@@ -238,6 +238,19 @@ def test_vender_sem_stock_so_com_a_definicao(seller, factory):
         assert stock_differences(session, IGREJA) == []
 
 
+def test_livro_sem_preco_ve_se_mas_nunca_se_vende(seller, factory):
+    with factory() as session:
+        session.add(BookstoreSettings(entity_id=IGREJA, allow_sale_without_stock=True))
+        session.add(BookstoreProduct(entity_id=IGREJA, number=4, title="Livro sem preço", price=0, stock_quantity=0))
+        session.commit()
+    _done(_call(seller, "abrir", {"amount": 0}))
+    answer = _refused(_sell(seller, (4, 1, 0), payments=_pay(seller, (CARD, 1, None))), "Livro sem preço já não está à venda")
+    # Aparece com preco zero; o inativo continua escondido.
+    assert {row["number"]: row["price"] for row in answer["state"]["books"]} == {1: 789, 2: 2000, 4: 0}
+    with factory() as session:
+        assert session.scalar(select(func.count()).select_from(BookstoreSale)) == 0
+
+
 # ###################################################################################
 # (3) DESCONTO E DOIS PAGAMENTOS
 # ###################################################################################

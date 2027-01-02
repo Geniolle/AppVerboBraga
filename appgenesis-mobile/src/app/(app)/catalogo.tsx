@@ -110,7 +110,7 @@ export default function Catalogo() {
           <Card>
             <Text bold>{chosen.title}</Text>
             <Text tone="muted">{chosen.author || 'Sem autor'}{chosen.publisher ? ` · ${chosen.publisher}` : ''}</Text>
-            <Text>Preço: {euros(chosen.price)}</Text>
+            <Text>Preço: {chosen.price > 0 ? euros(chosen.price) : 'sem preço'}</Text>
             <Text>Stock: {chosen.stock} · {chosen.availability_label}</Text>
             {chosen.category ? <Text tone="muted">Categoria: {chosen.category}</Text> : null}
             {chosen.codes.length ? <Text tone="muted">Código: {chosen.codes.join(' · ')}</Text> : null}
@@ -123,7 +123,7 @@ export default function Catalogo() {
             {found.map((book) => (
               <Chip
                 key={book.number}
-                label={`${book.title} · ${euros(book.price)} · ${book.availability_label}`}
+                label={`${book.title} · ${book.price > 0 ? euros(book.price) : 'sem preço'} · ${book.availability_label}`}
                 selected={chosen?.number === book.number}
                 onPress={() => setChosen(book)}
               />

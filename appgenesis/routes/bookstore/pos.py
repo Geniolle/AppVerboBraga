@@ -252,7 +252,8 @@ def _state(session: Session, access: MenuAccess) -> dict[str, Any]:
                 "campaign_guest": _cents(campaigns.best_discount(running, row.category_id, True)[0]),
                 "codes": [code for code in (row.isbn, row.barcode) if code],
             }
-            for row in catalog.list_products(session, entity_id) if row.is_active and row.price > 0
+            # Sem preco tambem se ve, mas nao se vende: o ecra e a venda recusam.
+            for row in catalog.list_products(session, entity_id) if row.is_active
         ],
         "methods": [
             {"id": row.id, "name": row.name, "cash": row.gives_change}

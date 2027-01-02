@@ -68,7 +68,8 @@
   function browseBooks(books, filters) {
     return books
       .filter((book) => ["category", "author", "publisher"].every((key) => !filters[key] || book[key] === filters[key]))
-      .sort((a, b) => b.sold - a.sold || byTitle(a, b));
+      // Os esgotados ficam no fim.
+      .sort((a, b) => (b.stock > 0) - (a.stock > 0) || b.sold - a.sold || byTitle(a, b));
   }
 
   // O ISBN antigo, de 10 algarismos, e o de 13 sao o mesmo livro. O catalogo guarda o de 13.
