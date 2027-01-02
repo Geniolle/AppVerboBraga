@@ -75,7 +75,7 @@ O acesso vem só das funções e perfis de autorização. Nenhum cargo ou depart
 | Movimentos | ver | entrada e saída | inventário | anular |
 | Relatórios | ver e transferir Excel | | | |
 
-**Configuração inicial na 1001:** Compras e Diaconato com Exibir nos três menus e Criar em Movimentos. Um responsável com todas as ações.
+**Configuração inicial na 1001:** Compras e Diaconato com Exibir nos três menus e Criar em Movimentos. Um responsável com todas as ações. Uma função local sem departamento nem cargo e com perfil de sistema `default` vale para todas as pessoas da entidade: estas funções têm de ter departamento ou cargo, ou perfil de sistema `super_user`.
 
 ## 6. Dados
 
