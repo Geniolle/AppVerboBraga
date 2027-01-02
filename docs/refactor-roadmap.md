@@ -2067,3 +2067,10 @@ Só dados em produção, sem código nem deploy, a pedido do dono do projeto.
 - **Correção a seguir:** sem a etiqueta do preço, o título ficava em cima da estante. A etiqueta passa a guardar o lugar, invisível.
 - **Testes:** CI `test` e `browser` verdes. Em produção, confirmados no ecrã e no servidor os livros que o ponto de venda recebe.
 - **App:** o texto «sem preço» só aparece numa versão nova; até lá mostra 0,00 €.
+
+## 2027-01-02 — App 0.15.0
+
+- Só muda o número da versão, com as alterações do PR 1319: um livro sem preço mostra «sem preço» em vez de 0,00 € no Ponto de venda (não entra no carrinho) e no Catálogo (lista e ficha).
+- Servidor sem alterações (produção `e4337f6c`). Sem migration, deploy nem acesso ao servidor. Adam: sem alteração.
+- APK 0.14.0 da execução 53284585956 fica para trás; o 0.15.0 sai da execução do master após o merge.
+- Por fazer: validar no telemóvel (entidade 1001): versão 0.15.0; Ponto de venda e Catálogo com «sem preço»; livro com preço continua a juntar-se ao carrinho.
