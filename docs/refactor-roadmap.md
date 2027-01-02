@@ -1953,3 +1953,11 @@ Só configuração em produção, sem código nem deploy.
 - A função Mercadorias (Diaconato) passou a valer para o departamento Diaconato da 1001, com qualquer cargo. Quem entra ou sai do departamento ganha ou perde o acesso.
 - Pessoas com acesso às Mercadorias: 1 → 17 (16 do Diaconato e a conta da Livraria). As 16 veem os três menus e registam entradas e saídas.
 - Por fazer: atribuir a função Compras e fazer o inventário real.
+
+## 2027-01-02 — App: campos da lista escolhidos por menu
+
+- Pedido: na lista do Colaborador, no app, mostrar só o nome e o telefone; o email fica no detalhe.
+- Opção Aplicativo (Definições > Menu): **Campos na lista do aplicativo**. Guarda os desmarcados em `mobile_app.list_hidden`. A lista do site não muda.
+- Sem migration e sem APK novo: o app já usa `in_list`, que vem do servidor.
+- Adam: sem alteração.
+- Por fazer: depois do deploy, desmarcar o email no menu Colaborador.

@@ -438,6 +438,8 @@ def edit_sidebar_menu_mobile_app_handler(
     mobile_shortcut: str = Form(""),
     mobile_order: str = Form(""),
     mobile_view: str = Form("lista"),
+    mobile_list_configured: str = Form(""),
+    mobile_list_fields: list[str] = Form(default=[]),
     mobile_support_notice: str = Form(""),
     mobile_support_recipients: list[str] = Form(default=[]),
     redirect_menu: str = Form("administrativo"),
@@ -461,6 +463,7 @@ def edit_sidebar_menu_mobile_app_handler(
                 shortcut=mobile_shortcut == "1",
                 order=mobile_order,
                 view=mobile_view,
+                list_fields=mobile_list_fields if mobile_list_configured == "1" else None,
                 support_notice_enabled=mobile_support_notice == "1",
                 support_recipients=mobile_support_recipients,
             )

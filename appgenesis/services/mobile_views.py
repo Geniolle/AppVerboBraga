@@ -16,7 +16,7 @@ from appgenesis.services.access_filter import (
     resolve_menu_actions_v1,
 )
 from appgenesis.services.mobile_sessions import MobileActor
-from appgenesis.services.mobile_settings import MAX_SHORTCUTS, is_site_only_menu_v1, mobile_options_v1
+from appgenesis.services.mobile_settings import MAX_SHORTCUTS, is_site_only_menu_v1, list_columns_v1, mobile_options_v1
 from appgenesis.services.nome_ordem import chave_ordem_nome_v1
 from appgenesis.services.page import resolve_actor_processes_v1
 from appgenesis.services.profile import (
@@ -116,10 +116,9 @@ def _visible_fields(setting: dict[str, Any]) -> list[dict[str, Any]]:
         for item in setting.get(list_key) or [] if isinstance(item, dict)
     }
     repeated = _repeated_field_keys(setting)
-    list_columns = {
-        _key(column.get("field_key")) for column in setting.get("process_list_columns") or []
-        if isinstance(column, dict) and column.get("source_kind") == "field"
-    }
+    list_columns = {column["key"] for column in list_columns_v1(setting)}
+    # Campos que a lista do app nao mostra: continuam na lista do site e no detalhe do registo.
+    list_hidden = set(mobile_options_v1(setting.get("menu_config"))["list_hidden"])
     fields: dict[str, dict[str, Any]] = {}
     for row in setting.get("process_visible_field_rows") or []:
         key = _key(row.get("field_key")) if isinstance(row, dict) else ""
@@ -136,7 +135,7 @@ def _visible_fields(setting: dict[str, Any]) -> list[dict[str, Any]]:
             "type": field_type,
             "tab": _key(row.get("header_key")),
             # Sem colunas configuradas, a lista usa os campos pela ordem.
-            "in_list": not list_columns or key in list_columns,
+            "in_list": key not in list_hidden and (not list_columns or key in list_columns),
             # Grupos Multiplicar guardam os valores a parte: por agora veem-se no site.
             "supported": field_type in SUPPORTED_FIELD_TYPES and key not in repeated,
         }
