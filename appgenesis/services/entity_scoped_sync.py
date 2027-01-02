@@ -145,6 +145,49 @@ def sync_entity_scoped_account(
     session.flush()
 
 
+def mirror_account_status(session: Session, user: User) -> dict[int, EntityUser]:
+    """Leva o estado da conta global ao login de cada entidade da pessoa. Devolve esses logins por entidade.
+
+    O login so le entity_users: sem isto, a conta fica ativa na global e nao entra. Nao toca em senhas.
+    """
+    session.flush()
+    rows = session.execute(
+        select(EntityUser, MemberEntity.status)
+        .join(
+            EntityMember,
+            (EntityMember.entity_id == EntityUser.entity_id) & (EntityMember.id == EntityUser.member_id),
+        )
+        .join(
+            MemberEntity,
+            (MemberEntity.entity_id == EntityUser.entity_id)
+            & (MemberEntity.member_id == EntityMember.legacy_member_id),
+        )
+        .where(EntityMember.legacy_member_id == int(user.member_id), EntityMember.deleted_at.is_(None))
+    ).all()
+    active_links = {int(row.entity_id) for row, link in rows if link == MemberEntityStatus.ACTIVE.value}
+    accounts = {int(row.entity_id): row for row, _link in rows}
+    for entity_id, entity_user in accounts.items():
+        entity_user.account_status = user.account_status
+        entity_user.is_active = entity_id in active_links and user.account_status == "active"
+    session.flush()
+    return accounts
+
+
+def activate_entity_account(session: Session, member: Member, user: User, entity_id: int) -> None:
+    """A pessoa definiu a senha nesta entidade: o login dela passa a valer. Nas outras, a senha nao muda."""
+    entity_user = mirror_account_status(session, user).get(int(entity_id))
+    if entity_user is None:
+        sync_entity_scoped_account(session, member, user)
+        entity_user = mirror_account_status(session, user).get(int(entity_id))
+    if entity_user is None:
+        raise ValueError("Conta sem login nesta entidade.")
+    entity_user.password_hash = user.password_hash
+    person = session.get(EntityMember, (int(entity_id), int(entity_user.member_id)))
+    person.full_name = str(member.full_name or person.full_name or "")
+    person.primary_phone, person.country = member.primary_phone, member.country
+    session.flush()
+
+
 def resolve_profile_entity_id(session: Session, legacy_member_id: int, selected_entity_id: int | None) -> int | None:
     """Entidade cujos dados pessoais se leem/gravam: a selecionada na sessao, senao a primeira ativa."""
     if selected_entity_id is not None:

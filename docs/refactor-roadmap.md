@@ -2033,6 +2033,23 @@ Só dados em produção, sem código nem deploy, a pedido do dono do projeto.
 - **Consequência:** uma loja fora da Owner só vende com check-in a pessoas da própria entidade.
 - **Voltar atrás:** repor o backup da loja.
 
+## 2027-01-02 — Convite aceite não deixava voltar a entrar
+
+- Causa: o login lê a conta da entidade (`entity_users`), mas aceitar o convite só gravava a palavra-passe e o estado na conta global (`users`). A primeira sessão abria; depois de sair, "Credenciais inválidas".
+- O registo (`/signup`) tinha a mesma falha na palavra-passe. Mudar o Estado no ecrã de utilizadores também não chegava à conta da entidade.
+- Correção: `activate_entity_account` e `mirror_account_status` em `appgenesis/services/entity_scoped_sync.py`. A palavra-passe fica só na entidade do convite. Convite de entidade inativa é recusado.
+- Testes: `tests/test_conta_ativa_na_entidade_v1.py` (falhavam antes da correção).
+- Produção: PR 1313, `a05638c4`, sem migration. Backup `appgenesis-prod-pre-a05638c4-20270102-111731.sql.gz`. Saudável, sem tracebacks.
+- Dados: só o ID 99 da 1001 estava ativo na conta global e pendente na entidade. Ativado com a palavra-passe que a pessoa já tinha definido. Logins ativos na 1001: 76 → 77; pendentes: 1 → 0. Falta a pessoa confirmar que volta a entrar.
+
+## 2027-01-02 — Mercadorias visível na 1001
+
+- Causa: o módulo `mercadorias` da 1001 estava `inactive` (alterado às 10:06 UTC, autor não confirmado) e os três menus `mercadorias_*` existiam só na entidade 1000.
+- Ação (produção, com backup `appgenesis-prod-pre-mercadorias-1001-20270102-114002.sql.gz`, numa transação):
+  - `entity_module_entitlements` (1001, mercadorias): `inactive` → `active`. Contagem: 1 linha alterada.
+  - `sidebar_menu_settings`: 3 linhas copiadas da 1000 para a 1001 (`mercadorias_movimentos`, `mercadorias_produtos`, `mercadorias_relatorios`). Contagem na 1001: 0 → 3.
+- Verificação: a conta 99 vê Mercadorias > Movimentos na API móvel com criar, editar, eliminar e exibir. Produtos e Relatórios não estão ligados ao app (igual à 1000). Sem tracebacks.
+
 ## 2027-01-02 — Adam: preencher um registo por conversa (site)
 
 - Opção nova por entidade em Administrativo → Adam, desligada por defeito. O Adam pergunta os campos obrigatórios e os de Sim/Não e abre o formulário de criação já preenchido. Só o Guardar da pessoa grava.

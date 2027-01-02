@@ -60,7 +60,8 @@ export default function Pos() {
     );
   }
 
-  const sellable = (book: api.PosBook) => state.sell_without_stock || book.stock > 0;
+  const sellable = (book: api.PosBook) => book.price > 0 && (state.sell_without_stock || book.stock > 0);
+  const refusal = (book: api.PosBook) => `${book.price > 0 ? 'Sem stock' : 'Sem preço'}: ${book.title}.`;
   const books = query.trim() ? pos.searchBooks(state.books, query).slice(0, 30) : [];
   const total = pos.cartTotal(lines);
   const chosen = state.methods.find((item) => item.id === method) ?? null;
@@ -79,7 +80,7 @@ export default function Pos() {
     reading.current = true;
     const book = pos.bookByCode(state.books, code);
     if (!book) setFailure('Este código não está no catálogo.');
-    else if (!sellable(book)) setFailure(`Sem stock: ${book.title}.`);
+    else if (!sellable(book)) setFailure(refusal(book));
     else {
       add(book);
       setFailure('');
@@ -173,9 +174,9 @@ export default function Pos() {
             {books.map((book) => (
               <Chip
                 key={book.number}
-                label={`${book.title} · ${euros(book.price)}${sellable(book) ? '' : ' · sem stock'}`}
+                label={`${book.title} · ${book.price > 0 ? euros(book.price) : 'sem preço'}${book.stock > 0 || sellable(book) ? '' : ' · sem stock'}`}
                 selected={false}
-                onPress={() => (sellable(book) ? add(book) : setFailure(`Sem stock: ${book.title}.`))}
+                onPress={() => (sellable(book) ? add(book) : setFailure(refusal(book)))}
               />
             ))}
           </Card>
