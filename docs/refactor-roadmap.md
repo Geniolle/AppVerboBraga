@@ -1937,3 +1937,12 @@ Só configuração em produção, sem código nem deploy.
   - Cada gravação demorava cerca de 28 segundos em Mercadorias. O cálculo do acesso não usava a memória do pedido nas gravações. A correção está em `open_menu`, comum à Livraria e à Cantina.
   - Entre 769 e 1240 px de largura, as últimas colunas das listas (Estado, Ações, Stock) ficavam cortadas.
 - Por fazer: inventário real, perfis de Compras e Diaconato e desativar o menu antigo Stock.
+
+## 2027-01-02 — Mercadorias, etapa 6: funções e menu Stock
+
+- Backup: `appgenesis-prod-pre-perfis-mercadorias-20270102-061950.sql.gz`.
+- **Correção de acesso.** A função Mercadorias (Responsável), criada a 2027-01-01, ficou sem departamento, sem cargo e com perfil de sistema `default`. Uma função assim vale para todos: 99 pessoas da 1001 tinham todas as ações nas Mercadorias. Passou a `super_user`, que só vale para quem a tem atribuída. Pessoas com acesso: 99 → 1. Nesse período só a conta da Livraria registou movimentos.
+- Perfis criados: Mercadorias (Consulta), com Exibir nos três menus, e Mercadorias (Registar), com Exibir e Criar em Movimentos.
+- Funções criadas: Mercadorias (Compras) e Mercadorias (Diaconato), com os dois perfis e ainda sem pessoas. Como são `super_user`, só o Owner as atribui.
+- Menu antigo Stock (`stock`, 0 registos) desativado na 1001, sem apagar a configuração.
+- Por fazer: atribuir as funções e fazer o inventário real.
