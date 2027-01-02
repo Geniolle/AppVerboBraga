@@ -2009,7 +2009,10 @@ Só configuração em produção, sem código nem deploy.
 - Vale para todos os processos de lista onde a pessoa pode criar registos. Usa os campos, opções, condições e validações oficiais (`mobile_forms`). Regras: `docs/adam/README.md`.
 - Sem migration e sem mudança de dados. No app, o pedido continua a receber os passos do menu; a versão do app é a etapa seguinte.
 - Testes: `tests/adam/test_record_fill_v1.py` e, com a página real no CI, `tests/adam/test_record_fill_browser.py`.
-- Por fazer: deploy, ligar a opção na 1001 e validar com um colaborador do Crianças.
+- PR [#1320](https://github.com/Geniolle/AppVerboBraga/pull/1320), deploy `3a84a5d5`. Backup: `appgenesis-prod-pre-3a84a5d5-20270102-122352.sql.gz`.
+- **Opção ligada na 1001:** `fill_records` passou de ausente a `true` na linha `adam`/`settings`; as outras quatro opções ficaram iguais e nenhuma outra entidade a tem. Gravado por script, sem entrada no histórico do Adam. Backup: `appgenesis-prod-pre-adam-registos-1001-20270102-122541.sql.gz`.
+- Validado em produção, sem gravar: conversa completa do Reporte Infantil com as permissões reais dos IDs 2, 4 e 9 (1,1 a 1,7 segundos por resposta) e formulário de Ausências a abrir preenchido no browser, com valores de teste. A Resolução do incidente só é perguntada ao ID 2, porque o Objeto do perfil dos colaboradores não a inclui.
+- Por fazer: um colaborador do Crianças fazer o percurso completo no ecrã, e a versão do app.
 
 ## 2027-01-02 — Cantina: faturas enviadas e lidas, no site e na app
 
