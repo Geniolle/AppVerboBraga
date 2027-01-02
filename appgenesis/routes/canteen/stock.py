@@ -16,13 +16,14 @@ from sqlalchemy.orm import Session
 from appgenesis.db.session import SessionLocal
 from appgenesis.models.canteen import canteen_document
 from appgenesis.modules.bookstore.catalog import CatalogError
+from appgenesis.modules.canteen import invoices as invoice_service
 from appgenesis.modules.canteen import purchases as purchase_service
 from appgenesis.modules.canteen import stock as service
 from appgenesis.modules.canteen.catalog import list_items, list_products
 from appgenesis.modules.canteen.purchases import HeaderInput, LineInput
 from appgenesis.modules.canteen.stock import Actor, CountInput
 from appgenesis.modules.menus import MODULE_MENUS
-from appgenesis.routes.bookstore.access import MenuAccess, open_menu, refuse
+from appgenesis.routes.bookstore.access import MenuAccess, menu_actions, open_menu, refuse
 from appgenesis.routes.bookstore.values import cents, money, record_key
 from appgenesis.services.access_actions import ACTION_CRIAR, ACTION_EDITAR, ACTION_ELIMINAR
 from appgenesis.services.app_shell_context import get_app_shell_context_v1
@@ -35,12 +36,13 @@ router = APIRouter()
 MENU_KEY = "cantina_compras"
 ROUTE = MODULE_MENUS[MENU_KEY].route
 YES = "sim"
-PURCHASES_TAB, COUNT_TAB, MOVEMENTS_TAB = "compras", "inventario", "movimentos"
-TABS = {PURCHASES_TAB: "Compras", COUNT_TAB: "Inventário", MOVEMENTS_TAB: "Movimentos"}
+PURCHASES_TAB, INVOICES_TAB, COUNT_TAB, MOVEMENTS_TAB = "compras", "faturas", "inventario", "movimentos"
+TABS = {PURCHASES_TAB: "Compras", INVOICES_TAB: "Faturas", COUNT_TAB: "Inventário", MOVEMENTS_TAB: "Movimentos"}
 MOVEMENT_LABELS = {
     "purchase": "Compra", "purchase_void": "Compra anulada", "sale": "Venda", "void": "Venda anulada",
     "adjustment": "Acerto", "loss": "Perda", "gift": "Oferta",
 }
+INVOICE_LABELS = {"reading": "A ler", "failed": "Não foi lida", "pending": "Por rever"}
 # Os movimentos crescem com as vendas: mostram-se os ultimos; por artigo ve-se o resto.
 MOVEMENTS_LIMIT = 500
 # Quatro campos por artigo contado: o limite de origem (1000) so chegava a 250 artigos.
@@ -77,9 +79,19 @@ def _purchase_values(purchase: Any) -> dict[str, str]:
     }
 
 
+def invoice_pages(session: Session, invoice: Any) -> list[str]:
+    """O endereco de cada pagina da fatura enviada."""
+    return [
+        f"{ROUTE}/faturas/{invoice.number}/paginas/{position}"
+        for position in invoice_service.page_numbers(session, invoice)
+    ]
+
+
 def _purchase_detail(session: Session, purchase: Any) -> dict[str, Any]:
     lines = purchase_service.list_lines(session, purchase)
+    invoice = invoice_service.of_purchase(session, purchase)
     return {
+        "pages": invoice_pages(session, invoice) if invoice else [],
         "number": purchase.number,
         "is_donation": purchase.is_donation,
         "lines": [
@@ -147,6 +159,43 @@ def _purchases_context(
         context |= {
             "create_values": _purchase_values(purchase),
             "create_lines": _purchase_detail(session, purchase)["lines"],
+        }
+    return context
+
+
+def _empty_draft() -> dict[str, Any]:
+    """Uma fatura que nao se conseguiu ler preenche-se a mao, com a fotografia ao lado."""
+    return {"supplier": "", "date": "", "invoice": "", "total": "", "notes": "", "lines": []}
+
+
+def _invoices_context(
+    session: Session, access: MenuAccess, editing: int | None, typed: dict[str, Any] | None
+) -> dict[str, Any]:
+    rows = []
+    for invoice in invoice_service.list_open(session, access.entity_id):
+        state, problem = invoice_service.current_state(invoice)
+        draft = invoice.draft or _empty_draft()
+        rows.append({
+            "key": invoice.number, "state": state, "state_label": INVOICE_LABELS[state], "problem": problem,
+            "sent": format_created_at_v1(invoice.created_at), "by": invoice.created_by_name,
+            "supplier": draft["supplier"] or "-", "invoice": draft["invoice"] or "-",
+            "total": f"{draft['total']} €" if draft["total"] else "-",
+            "can_discard": ACTION_ELIMINAR in access.actions or invoice.created_by_user_id == access.user["id"],
+        })
+    context: dict[str, Any] = {
+        "invoice_rows": rows, "editing": None, "max_files": invoice_service.MAX_FILES,
+        "today": purchase_service.today().isoformat(),
+        "suppliers": invoice_service.known_suppliers(session, access.entity_id),
+    }
+    current = next((row for row in rows if row["key"] == editing), None)
+    if current is not None:
+        invoice = invoice_service.get_invoice(session, access.entity_id, editing)
+        draft = typed or invoice.draft or _empty_draft()
+        same = purchase_service.same_invoice(session, access.entity_id, draft["supplier"], draft["invoice"])
+        context |= {
+            "editing": editing, "current": current, "draft": draft, "pages": invoice_pages(session, invoice),
+            "repeated": same.number if same else None,
+            "can_create_products": ACTION_CRIAR in menu_actions(session, access, "cantina_catalogo"),
         }
     return context
 
@@ -219,7 +268,7 @@ def _movements_context(
 # ###################################################################################
 # (2) PAGINA
 # ###################################################################################
-def _page(
+def render_page(
     request: Request,
     session: Session,
     access: MenuAccess,
@@ -253,6 +302,8 @@ def _page(
     }
     if tab == PURCHASES_TAB:
         context |= _purchases_context(session, access, editing, copying, typed)
+    elif tab == INVOICES_TAB:
+        context |= _invoices_context(session, access, editing, typed)
     elif tab == COUNT_TAB:
         context |= _count_context(products, typed)
     else:
@@ -266,7 +317,7 @@ def _page(
     )
 
 
-def _back(tab: str, **params: str) -> Response:
+def back_to(tab: str, **params: str) -> Response:
     return RedirectResponse(url=f"{ROUTE}?{urlencode({'tab': tab, **params})}", status_code=status.HTTP_303_SEE_OTHER)
 
 
@@ -279,7 +330,7 @@ def stock_page(
         access = open_menu(request, session, MENU_KEY)
         if isinstance(access, Response):
             return access
-        return _page(
+        return render_page(
             request, session, access, tab if tab in TABS else PURCHASES_TAB,
             editing=record_key(editar), copying=record_key(copiar), product=record_key(artigo),
         )
@@ -355,24 +406,31 @@ def stock_save(
             typed = {"artigo": product, "quantidade": quantity, "tipo": tipo, "motivo": motivo}
             run = lambda: service.register_exit(  # noqa: E731
                 session, entity_id, record_key(product), tipo, quantity, motivo, actor)
+        sent_invoice = None
         try:
+            if operacao == "anular":
+                sent_invoice = invoice_service.of_purchase(
+                    session, purchase_service.get_purchase(session, entity_id, number))
             result = run()
             session.commit()
         except CatalogError as error:
             session.rollback()
             if operacao == "anular":
-                return _back(tab, editar=str(number), error=str(error))
+                return back_to(tab, editar=str(number), error=str(error))
             if operacao == "editar" and str(error) == "Esta compra não existe.":
-                return _back(tab, error=str(error))
-            return _page(request, session, access, tab, editing=number, typed=typed, error=str(error))
+                return back_to(tab, error=str(error))
+            return render_page(request, session, access, tab, editing=number, typed=typed, error=str(error))
         if operacao == "contar":
             success = "Contagem guardada: " + (
                 "o stock já estava certo." if not result else f"{result} artigo{'s' if result != 1 else ''} acertado"
                 f"{'s' if result != 1 else ''}."
             )
-        elif operacao == "anular" and result:
-            success += f" Stock negativo até registar a compra certa: {', '.join(result[:3])}."
-        return _back(tab, success=success)
+        elif operacao == "anular":
+            if sent_invoice is not None:
+                success += f" A fatura {sent_invoice.number} voltou a Faturas, por rever."
+            if result:
+                success += f" Stock negativo até registar a compra certa: {', '.join(result[:3])}."
+        return back_to(tab, success=success)
 
 
-__all__ = ["MENU_KEY", "router"]
+__all__ = ["INVOICES_TAB", "MAX_FORM_FIELDS", "MENU_KEY", "ROUTE", "back_to", "render_page", "router"]

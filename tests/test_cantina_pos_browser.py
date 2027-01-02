@@ -17,13 +17,13 @@ import pytest
 pytest.importorskip("selenium")
 import uvicorn  # noqa: E402
 from selenium import webdriver  # noqa: E402
-from selenium.common.exceptions import WebDriverException  # noqa: E402
+from selenium.common.exceptions import StaleElementReferenceException, WebDriverException  # noqa: E402
 from selenium.webdriver.common.by import By  # noqa: E402
 from selenium.webdriver.support.ui import WebDriverWait  # noqa: E402
 
 from sqlalchemy import select  # noqa: E402
 
-from appgenesis.models import BookstoreCheckin, CanteenProduct  # noqa: E402
+from appgenesis.models import BookstoreCheckin, CanteenProduct, CanteenPurchase  # noqa: E402
 from appgenesis.modules.bookstore import points  # noqa: E402
 from appgenesis.modules.canteen.catalog import save_item  # noqa: E402
 
@@ -31,6 +31,7 @@ from test_cantina_base_v1 import (  # noqa: E402, F401 - client e factory sao fi
     ADMIN, FUNCTIONS, IGREJA, OWNER, SEM_PERFIL, _person, client, factory, setup_canteen,
 )
 from test_cantina_checkin_email_v1 import outbox  # noqa: E402, F401 - fixture
+from test_cantina_faturas_v1 import EAN, _line, _photo, _reading, reader  # noqa: E402, F401 - reader e fixture
 from test_cantina_pos_v1 import CAKE, COFFEE, MENU, _settings, _stock, seller  # noqa: E402, F401 - fixtures
 
 
@@ -51,7 +52,9 @@ class Pos:
     """O ecra, como quem vende o usa."""
 
     def __init__(self, driver, url):
-        self.driver, self.url, self.wait = driver, url, WebDriverWait(driver, 15)
+        self.driver, self.url = driver, url
+        # Uma pagina que muda a meio da leitura le-se outra vez.
+        self.wait = WebDriverWait(driver, 15, ignored_exceptions=[StaleElementReferenceException])
 
     def open(self, path):
         self.driver.get(self.url + path)
@@ -63,6 +66,10 @@ class Pos:
     def press(self, action, value=None):
         css = f'[data-action="{action}"]' + ("" if value is None else f'[data-value="{value}"]')
         self.wait.until(lambda driver: [row for row in driver.find_elements(By.CSS_SELECTOR, css) if row.is_enabled()])
+        self.driver.execute_script("arguments[0].click()", self.driver.find_element(By.CSS_SELECTOR, css))
+
+    def press_css(self, css):
+        self.wait.until(lambda driver: driver.find_elements(By.CSS_SELECTOR, css))
         self.driver.execute_script("arguments[0].click()", self.driver.find_element(By.CSS_SELECTOR, css))
 
     def type(self, css, text):
@@ -344,3 +351,66 @@ def test_ecras_de_gestao_sem_erros(pos):
         time.sleep(0.4)
         pos.shot(name)
         assert pos.errors() == [], path
+
+
+def test_enviar_rever_e_registar_uma_fatura(pos, factory, reader, monkeypatch, tmp_path):  # noqa: F811
+    from appgenesis.modules.canteen import invoice_scan
+
+    ask = invoice_scan._ask
+
+    def slow(*args):
+        time.sleep(2)
+        return ask(*args)
+
+    monkeypatch.setattr(invoice_scan, "_ask", slow)
+    reader["answer"] = _reading(
+        _line("CAFE LOTE 1KG", 9.9, product_number=COFFEE, units_per_package=100),
+        _line("BOLO ARROZ UN", 3.6, quantity=6, clean_name="Bolo de arroz", barcode=EAN),
+        _line("DETERGENTE LOICA", 2.1), total=15.6)
+    photos = []
+    for number in (1, 2):
+        photos.append(tmp_path / f"{number}.jpg")
+        photos[-1].write_bytes(_photo((3000, 4000)))
+    before = _stock(factory)["Café"]
+    pos.open("/cantina/compras?tab=faturas")
+    pos.press_css('[data-admin-subprocess-inline-create="cantina-criar"]')
+    pos.type("#fatura-ficheiro", "\n".join(map(str, photos)))
+    pos.shot("fatura-enviar")
+    pos.press_css("[data-invoice-send] button[type=submit]")
+    pos.sees("A ler a fatura")
+    pos.shot("fatura-a-ler")
+    # O ecra muda sozinho quando a leitura acaba.
+    pos.sees("BOLO ARROZ UN")
+    sent = reader["asked"][0]["messages"][0]["content"]
+    assert [block["type"] for block in sent[:2]] == ["image", "image"]
+    form = "[data-invoice-form] "
+    assert pos.driver.find_element(By.CSS_SELECTOR, form + "[data-sum-difference]").text.startswith("0,00")
+    choose = (
+        "const line = document.querySelectorAll('[data-invoice-line]')[arguments[0]];"
+        "const select = line.querySelector('[data-line-choice]'); select.value = arguments[1];"
+        "select.dispatchEvent(new Event('change', { bubbles: true }));")
+    pos.driver.execute_script(choose, 1, "novo")
+    pos.driver.execute_script(choose, 2, "ignorar")
+    price = [row for row in pos.driver.find_elements(By.CSS_SELECTOR, form + "[name=preco]") if row.is_displayed()]
+    assert len(price) == 1
+    price[0].send_keys("1,20")
+    assert pos.driver.find_element(By.CSS_SELECTOR, form + "[data-sum-ignored]").text.startswith("2,10")
+    pos.driver.set_window_size(1280, 1500)
+    pos.shot("fatura-rever")
+    pos.driver.set_window_size(500, 1900)
+    wide = pos.driver.execute_script(
+        "const lines = document.querySelector('[data-invoice-lines]');"
+        "return [...lines.querySelectorAll('input, select')].filter((field) => field.offsetParent"
+        " && field.getBoundingClientRect().right > innerWidth).length")
+    pos.shot("fatura-rever-telemovel")
+    assert wide == 0
+    pos.driver.set_window_size(1280, 900)
+    pos.press_css(form + "button[type=submit]")
+    pos.sees("Sem faturas por rever.")
+    assert _stock(factory)["Café"] == before + 100 and _stock(factory)["Bolo de arroz"] == 6
+    with factory() as session:
+        number = session.scalar(select(CanteenPurchase.number).where(CanteenPurchase.invoice_number == "FT 1/22"))
+    pos.open(f"/cantina/compras?tab=compras&editar={number}")
+    pos.sees("Fatura enviada")
+    pos.shot("fatura-na-compra")
+    assert pos.errors() == []

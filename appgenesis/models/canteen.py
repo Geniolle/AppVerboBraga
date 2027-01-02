@@ -25,6 +25,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -46,6 +47,8 @@ CASH_MOVEMENT_KINDS = ("reinforcement", *HANDOVER_KINDS, "refund", "expense")
 SALE_KINDS = ("sale", "gift")
 SALE_STATUSES = ("completed", "voided")
 CASH_SESSION_STATUSES = ("open", "closed")
+# reading: o servico esta a ler; failed: nao leu, mas pode preencher-se a mao; pending: por rever; done: ja e uma compra.
+INVOICE_STATUSES = ("reading", "failed", "pending", "done")
 
 
 def canteen_document(number: int) -> str:
@@ -289,6 +292,74 @@ class CanteenPurchaseLine(Base):
         ),
         CheckConstraint("total >= 0 AND unit_cost >= 0", name="ck_canteen_purchase_lines_values"),
         Index("ix_canteen_purchase_lines_product", "entity_id", "product_id"),
+    )
+
+
+class CanteenInvoice(TimestampMixin, Base):
+    """Uma fatura enviada (fotografias ou PDF). So passa a compra, e ao stock, depois de alguem a rever."""
+
+    __tablename__ = "canteen_invoices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Conta as leituras: uma resposta atrasada de uma leitura antiga nao escreve por cima da nova.
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default=text("1"))
+    read_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    error: Mapped[Optional[str]] = mapped_column(Text)
+    # Quem vendeu, para as associacoes: o NIF ou, sem ele, o nome sem acentos.
+    supplier_key: Mapped[Optional[str]] = mapped_column(String(160))
+    # O que se leu, ja com as contas feitas. Depois de registada, o que a pessoa confirmou.
+    draft: Mapped[Optional[dict]] = mapped_column(JSON)
+    purchase_id: Mapped[Optional[int]] = mapped_column(Integer)
+    created_by_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by_name: Mapped[str] = mapped_column(String(150), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "id", name="uq_canteen_invoices_entity_id"),
+        UniqueConstraint("entity_id", "number", name="uq_canteen_invoices_number"),
+        UniqueConstraint("entity_id", "purchase_id", name="uq_canteen_invoices_purchase"),
+        _entity_fk("purchase_id", "canteen_purchases", "fk_canteen_invoices_purchase"),
+        CheckConstraint(_in("status", INVOICE_STATUSES), name="ck_canteen_invoices_status"),
+        CheckConstraint("(status = 'done') = (purchase_id IS NOT NULL)", name="ck_canteen_invoices_done"),
+    )
+
+
+class CanteenInvoiceFile(Base):
+    """As paginas de uma fatura, na base de dados: as pastas de ficheiros do site sao publicas e isto nao pode ser."""
+
+    __tablename__ = "canteen_invoice_files"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    invoice_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    media_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("invoice_id", "position", name="uq_canteen_invoice_files_position"),
+        _entity_fk("invoice_id", "canteen_invoices", "fk_canteen_invoice_files_invoice", ondelete="CASCADE"),
+    )
+
+
+class CanteenInvoiceAlias(Base):
+    """Como um fornecedor chama a um artigo, e quantas unidades traz. Aprende-se ao registar uma fatura."""
+
+    __tablename__ = "canteen_invoice_aliases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), nullable=False)
+    supplier_key: Mapped[str] = mapped_column(String(160), nullable=False)
+    line_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    product_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    units_per_package: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("entity_id", "supplier_key", "line_key", name="uq_canteen_invoice_aliases_line"),
+        _entity_fk("product_id", "canteen_products", "fk_canteen_invoice_aliases_product", ondelete="CASCADE"),
+        CheckConstraint("units_per_package > 0", name="ck_canteen_invoice_aliases_units"),
     )
 
 

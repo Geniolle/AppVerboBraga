@@ -10,7 +10,7 @@ Módulo pago **Cantina**: ponto de venda tátil, catálogo com combos, compras, 
 |---|---|---|
 | Ponto de venda | `cantina_pos` | `/cantina/pos`, em ecrã inteiro |
 | Catálogo | `cantina_catalogo` | artigos, combos, categorias, marcas, grupos, fornecedores, motivos de oferta e importação |
-| Compras e stock | `cantina_compras` | compras e doações, inventário e movimentos |
+| Compras e stock | `cantina_compras` | compras e doações, faturas enviadas, inventário e movimentos |
 | Caixa | `cantina_caixa` | caixas, entregas, formas de pagamento e definições |
 | Relatórios | `cantina_relatorios` | vendas, artigos, ofertas, clientes, stock e dívidas, com Excel |
 
@@ -53,6 +53,23 @@ Quem vende toca em **Check-in** e a pessoa lê o QR com a app Gênesis ou com a 
 - Não depende da Livraria. Desliga-se nas Definições.
 - O QR abre `/livraria/checkin/<código>`, o mesmo endereço da Livraria, porque a app instalada só conhece esse.
 
+### Faturas enviadas
+
+Em **Compras e stock → Faturas**, quem tem Criar envia até 5 fotografias da mesma fatura, ou um PDF até 5 MB. O serviço Claude (Anthropic), com a chave `ANTHROPIC_API_KEY` do Scanner da Livraria, lê o fornecedor, a data, o número, o total e as linhas.
+
+- **A leitura só preenche.** Nada entra no stock antes de alguém rever e guardar. A fatura pode ficar por rever: fotografa-se na loja e acaba-se no computador.
+- O ficheiro grava-se antes de se ler. A leitura corre em segundo plano, por causa dos 60 segundos do Nginx. Se falhar ou parar mais de 6 minutos, a fatura continua lá: **Ler outra vez** ou preencher à mão.
+- O serviço copia o que está impresso e o servidor faz as contas: junta o IVA quando as linhas não o têm, tira os descontos e reparte o desconto da fatura por todas as linhas. O custo é o que se pagou. Os cêntimos do arredondamento ficam na linha mais cara. Uma diferença maior aparece no ecrã, com aviso, e não impede guardar.
+- Cada linha tem de ter destino: um artigo do catálogo, **Artigo novo** (código de barras obrigatório; precisa de Criar no Catálogo) ou **Ignorar**. Uma linha sem destino impede guardar.
+- O artigo escolhe-se por esta ordem: código de barras impresso, o que se confirmou da última vez para a mesma linha do mesmo fornecedor, sugestão do serviço (marcada «Sugestão: confirme o artigo»). O fornecedor reconhece-se pelo NIF ou, sem ele, pelo nome.
+- O que se vende a peso entra como uma unidade, com aviso: a pessoa acerta as unidades.
+- Uma linha com valor zero (leve 3, pague 2) entra no stock a custo zero. Sem valor, é recusada.
+- Registar cria os artigos novos, a compra e a memória numa só transação. Dois separadores abertos não registam a fatura duas vezes.
+- Anular a compra devolve a fatura a «por rever», com o que se tinha confirmado.
+- **Descartar** apaga os ficheiros. Só antes de registar, e só quem enviou ou quem tem Eliminar.
+- As páginas ficam na base de dados, e por isso no backup diário, porque as pastas de ficheiros do site são públicas. Só as abre quem tem o menu Compras e stock na mesma entidade.
+- O modelo é o Claude Opus 5.6 e não o do Scanner: aqui um algarismo errado é dinheiro errado.
+
 ### Comprovativo
 
 Segue por email, como na Livraria (`livraria-pos-v1.md`): sozinho para quem fez check-in, ou para um endereço escrito no fim da venda. Reenvia-se na lista de vendas. O endereço da pessoa nunca aparece completo no ecrã. Se o envio falhar, a venda fica igual. Com a opção de impressora ligada, aparece também o botão Imprimir.
@@ -61,7 +78,7 @@ Segue por email, como na Livraria (`livraria-pos-v1.md`): sozinho para quem fez 
 
 Em **Caixa → Definições**, por entidade: nome e logótipo da loja, limite de desconto, vender sem stock, quem vende pode registar ofertas, margem do preço sugerido, check-in (ligado de início), textos do comprovativo e se a loja tem impressora (desligado de início). Só na entidade Owner, **Entidades que compram aqui**: as pessoas delas fazem check-in e compram a crédito, e quem vende vê-lhes o nome. É uma lista própria, separada da da Livraria. As formas de pagamento começam com Dinheiro, TPA, MB WAY e Crédito e mudam-se no separador próprio. Os comprovativos usam o prefixo `VC`.
 
-## 4. Dados (migrations `cantina01` a `cantina03`)
+## 4. Dados (migrations `cantina01` a `cantina04`)
 
 Catorze tabelas `canteen_*`, por entidade. Os check-ins ficam em `bookstore_checkins`, com a loja na coluna `shop` (`livraria` ou `cantina`).
 
@@ -70,6 +87,8 @@ Catorze tabelas `canteen_*`, por entidade. Os check-ins ficam em `bookstore_chec
 | `canteen_lists` | categorias, marcas, fornecedores e motivos de oferta |
 | `canteen_products`, `canteen_pack_items` | artigos e combos; o que cada combo leva |
 | `canteen_purchases`, `canteen_purchase_lines` | compras e doações |
+| `canteen_invoices`, `canteen_invoice_files` | faturas enviadas, o que se leu e as páginas |
+| `canteen_invoice_aliases` | o nome que cada fornecedor dá a um artigo e quantas unidades traz |
 | `canteen_stock_movements` | cada entrada e saída |
 | `canteen_sales`, `canteen_sale_lines`, `canteen_sale_payments` | vendas e ofertas |
 | `canteen_cash_sessions`, `canteen_cash_movements` | caixas, reforços, retiradas e compras pagas da gaveta |
@@ -106,7 +125,7 @@ Sem função, o menu não aparece a ninguém, nem à Owner. Na entidade da Canti
 
 ## 7. Fora da v1
 
-Pontos, vouchers, campanhas, scanner, procura de artigos em sites, ecrãs no app móvel e ligação automática entre a compra da gaveta e Compras.
+Pontos, vouchers, campanhas, scanner de artigos, procura de artigos em sites, ecrãs no app móvel e ligação automática entre a compra da gaveta e Compras.
 
 ## 8. Importação da folha
 
