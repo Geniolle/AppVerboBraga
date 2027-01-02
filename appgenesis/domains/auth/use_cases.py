@@ -38,6 +38,7 @@ from appgenesis.services.auth import (
     is_password_reset_token_valid_for_user,
     upsert_user_by_email,
 )
+from appgenesis.services.entity_scoped_sync import activate_entity_account
 from appgenesis.services.i18n import resolve_user_language_after_auth
 from appgenesis.services.login_directory import find_entity_by_login_directory_v1, normalize_login_directory_v1
 from appgenesis.services.phone_country import (
@@ -381,8 +382,9 @@ def execute_signup(session: Session, request: Request, form: SignupFormInput) ->
     resolved_language, _ = resolve_user_language_after_auth(user, request)
 
     try:
+        activate_entity_account(session, session.get(Member, user.member_id), user, parsed_entity_id)
         session.commit()
-    except IntegrityError:
+    except (IntegrityError, ValueError):
         session.rollback()
         return SignupFailure(
             errors=["Falha ao criar conta. Tente novamente."],
@@ -612,6 +614,8 @@ def execute_invite_accept(
     )
     form_data["entity_name"] = invite_entity_name
     form_data["email"] = user.login_email or ""
+    if invite_entity_id is None:
+        errors.append("A entidade deste convite não está ativa. Contacte o administrador.")
 
     if errors:
         return InviteAcceptInvalid(
@@ -627,8 +631,9 @@ def execute_invite_accept(
     user.account_status = UserAccountStatus.ACTIVE.value
 
     try:
+        activate_entity_account(session, member, user, invite_entity_id)
         session.commit()
-    except IntegrityError:
+    except (IntegrityError, ValueError):
         session.rollback()
         return InviteAcceptInvalid(
             error="Não foi possível concluir a ativação da conta. Tente novamente.",

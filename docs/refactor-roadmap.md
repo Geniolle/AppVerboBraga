@@ -2002,3 +2002,10 @@ Só configuração em produção, sem código nem deploy.
 - Função Mercadorias (Responsável) atribuída ao ID 99 da 1001, a conta do Diaconato. Backup: `appgenesis-prod-pre-responsavel-mercadorias-20270102-090527.sql.gz`.
 - Pessoas com acesso às Mercadorias: 17 → 18. Registam: 1 → 2 (IDs 97 e 99).
 - O ID 99 está pendente e sem palavra-passe: só entra depois de concluir o convite.
+
+## 2027-01-02 — Convite aceite não deixava voltar a entrar
+
+- Causa: o login lê a conta da entidade (`entity_users`), mas aceitar o convite só gravava a palavra-passe e o estado na conta global (`users`). A primeira sessão abria; depois de sair, "Credenciais inválidas".
+- O registo (`/signup`) tinha a mesma falha na palavra-passe. Mudar o Estado no ecrã de utilizadores também não chegava à conta da entidade.
+- Correção: `activate_entity_account` e `mirror_account_status` em `appgenesis/services/entity_scoped_sync.py`. A palavra-passe fica só na entidade do convite. Convite de entidade inativa é recusado.
+- Testes: `tests/test_conta_ativa_na_entidade_v1.py` (falhavam antes da correção).
