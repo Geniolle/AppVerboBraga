@@ -24,6 +24,7 @@ from appgenesis.services.navigation_context import (
 )
 from appgenesis.services.permissions import get_user_entity_permissions, is_entity_admin_v1
 from appgenesis.services.session import get_current_user, get_session_entity_id
+from appgenesis.services.entity_scoped_sync import mirror_account_status
 from appgenesis.services.user_member import member_status_for_user_account_status
 from appgenesis.services.user_system import is_owner_system_v1, normalize_user_system_type_v1
 from appgenesis.models import (
@@ -341,6 +342,7 @@ def update_user(
         member.primary_phone = clean_primary_phone
         member.email = clean_email
         user.login_email = clean_email
+        status_changed = user.account_status != clean_account_status
         user.account_status = clean_account_status
         user.system_type = clean_system_type
         member.member_status = member_status_for_user_account_status(clean_account_status)
@@ -410,6 +412,9 @@ def update_user(
                 )
 
         try:
+            # So quando o Estado muda: outra edicao nao reabre um login fechado na entidade.
+            if status_changed:
+                mirror_account_status(session, user)
             session.commit()
         except IntegrityError:
             session.rollback()

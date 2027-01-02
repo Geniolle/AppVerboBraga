@@ -2032,3 +2032,10 @@ Só dados em produção, sem código nem deploy, a pedido do dono do projeto.
 - **Script:** `move_bookstore_entity.py` não serviu, porque só muda para a Owner, apaga as vendas e levaria os check-ins da Cantina. Usou-se uma versão pontual, que mantém as vendas e deixa na 1000 os check-ins da Cantina.
 - **Consequência:** uma loja fora da Owner só vende com check-in a pessoas da própria entidade.
 - **Voltar atrás:** repor o backup da loja.
+
+## 2027-01-02 — Convite aceite não deixava voltar a entrar
+
+- Causa: o login lê a conta da entidade (`entity_users`), mas aceitar o convite só gravava a palavra-passe e o estado na conta global (`users`). A primeira sessão abria; depois de sair, "Credenciais inválidas".
+- O registo (`/signup`) tinha a mesma falha na palavra-passe. Mudar o Estado no ecrã de utilizadores também não chegava à conta da entidade.
+- Correção: `activate_entity_account` e `mirror_account_status` em `appgenesis/services/entity_scoped_sync.py`. A palavra-passe fica só na entidade do convite. Convite de entidade inativa é recusado.
+- Testes: `tests/test_conta_ativa_na_entidade_v1.py` (falhavam antes da correção).
