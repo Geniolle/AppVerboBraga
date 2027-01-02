@@ -1988,3 +1988,11 @@ Só configuração em produção, sem código nem deploy.
 - Adam: sem mudança, continua a não explicar nem operar as Mercadorias (`docs/adam/COVERAGE.md`).
 - Testes: `tests/test_mercadorias_scanner_v1.py` e `appgenesis-mobile/tests/supplies.test.mjs`.
 - Por fazer: experimentar num telemóvel com produtos reais, atribuir a função à pessoa responsável e fazer o inventário real.
+
+## 2027-01-02 — Mercadorias: Scanner em produção
+
+- PR [#1306](https://github.com/Geniolle/AppVerboBraga/pull/1306), deploy `1fe0a115`, migration `mercadorias02`. Backup: `appgenesis-prod-pre-1fe0a115-20270102-084149.sql.gz`.
+- Menu Movimentos das Mercadorias ligado à app. Valores iniciais na 1001: Doação, Cabaz e Diaconato. Backup: `appgenesis-prod-pre-scanner-app-20270102-084349.sql.gz`.
+- Leitura real com uma imagem desenhada (3 açúcar, 2 arroz, 1 fermento): tudo certo em 4,4 segundos, com 4005 tokens lidos e 285 escritos. Falta medir com fotografias reais.
+- API validada com a base de dados de produção: pedido repetido grava uma vez, saída sem stock é recusada. Ficaram dois registos de teste, Entrada 113 e Saída 114, com a nota «TESTE Scanner». O stock do Açúcar voltou a 5.
+- Por fazer: instalar a app 0.13.0 e experimentar com produtos reais, atribuir a função à pessoa responsável e fazer o inventário real.
