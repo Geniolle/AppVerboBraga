@@ -126,10 +126,17 @@
                 {% elif field.kind == "password" %}
                 <input id="messages_{{ field.key }}" name="{{ field.key }}" {{ attrs }} type="password" autocomplete="new-password">
                 {% if messages_settings.token_configured and not field.readonly %}
-                <label><input type="checkbox" name="clear_access_token" value="true"> Remover token guardado</label>
+                <label for="messages_clear_access_token">Remover token guardado</label>
+                <label class="profile-custom-flag-control profile-switch-v1">
+                  <input id="messages_clear_access_token" type="checkbox" role="switch" name="clear_access_token" value="true" autocomplete="off">
+                  <span class="profile-flag-state-v1" aria-hidden="true"></span>
+                </label>
                 {% endif %}
                 {% elif field.kind == "flag" %}
-                <input id="messages_{{ field.key }}" name="{{ field.key }}" {{ attrs }} type="checkbox" value="true" {% if field.value %}checked{% endif %}>
+                <label class="profile-custom-flag-control profile-switch-v1">
+                  <input id="messages_{{ field.key }}" name="{{ field.key }}" {{ attrs }} type="checkbox" role="switch" value="true" {% if field.value %}checked{% endif %}>
+                  <span class="profile-flag-state-v1" aria-hidden="true"></span>
+                </label>
                 {% else %}
                 <input id="messages_{{ field.key }}" name="{{ field.key }}" {{ attrs }} type="{{ 'tel' if field.kind == 'phone' else field.kind }}" value="{{ field.value }}">
                 {% endif %}
