@@ -3074,6 +3074,7 @@
         </section>
 
 
+        {% if show_system_summary %}
         <section id="recent-users-card" class="card" data-menu-scope="home" {% if initial_menu != 'home' or (initial_menu_target and initial_menu_target != '#recent-users-card') %}style="display: none;"{% endif %}>
           <h2>Últimos utilizadores criados</h2>
           {% if recent_users %}
@@ -3103,6 +3104,7 @@
             <p class="empty">Sem utilizadores criados ainda.</p>
           {% endif %}
         </section>
+        {% endif %}
         {% endif %}
       </div>
     </main>

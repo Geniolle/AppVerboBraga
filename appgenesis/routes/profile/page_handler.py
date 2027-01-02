@@ -1695,14 +1695,23 @@ def new_user_page(
             "label": support_row.get("label") or "Serviços e suporte",
             "icon_key": (support_row.get("menu_config") or {}).get("sidebar_icon") or "",
         }
+    # Resumo geral do sistema so no Owner; nas outras entidades, quem tem a aba Utilizador ve os convites por aceitar.
+    sees_admin = "administrativo" in visible_menu_keys
+    is_owner_home = bool(entity_permissions.get("can_manage_tenant_structure"))
+    home_pending_invites = None
+    if sees_admin and not is_owner_home and (
+        admin_tabs_by_profile is None or "utilizador" in admin_tabs_by_profile
+    ):
+        home_pending_invites = page_data.get("pending_users", [])
     context = {
         "request": request,
+        "home_pending_invites": home_pending_invites,
         "support_home_menu": support_home_menu,
         "pending_blocks": pending_blocks,
         "leader_home": home_blocks["leader_home"],
         "home_pending_blocks": home_blocks["home_pending_blocks"],
         "leader_block_settings": normalize_leader_blocks_v1((settings_edit_data or {}).get("menu_config")),
-        "show_system_summary": "administrativo" in visible_menu_keys,
+        "show_system_summary": sees_admin and is_owner_home,
         "pending_total": sum(len(block["rows"]) for block in pending_blocks),
         "initial_menu_tabs": initial_menu_tabs,
         "active_tab_index": active_tab_index,
