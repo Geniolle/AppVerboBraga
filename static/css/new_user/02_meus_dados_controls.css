@@ -2,7 +2,7 @@
 /* Flags de Meus dados: interruptor (toggle switch). O checkbox continua no DOM e e gravado normalmente. */
 #perfil-pessoal-card .profile-custom-flag-control,
 #dynamic-process-card .profile-custom-flag-control,
-.dynamic-process-inline-editor-row .profile-custom-flag-control {
+:is(.dynamic-process-inline-editor-row .profile-custom-flag-control, .profile-custom-flag-control.profile-switch-v1) {
   position: relative;
   min-height: 40px;
   justify-content: space-between;
@@ -13,6 +13,11 @@
   font-weight: 600;
   color: #313845;
   transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.profile-custom-flag-control.profile-switch-v1 .profile-flag-state-v1 {
+  text-transform: none;
+  letter-spacing: normal;
 }
 
 /* Texto do interruptor segue o estado (Sim/Nao). */
@@ -26,20 +31,20 @@ content: "Sim";
 
 #perfil-pessoal-card .profile-custom-flag-control:hover,
 #dynamic-process-card .profile-custom-flag-control:hover,
-.dynamic-process-inline-editor-row .profile-custom-flag-control:hover {
+:is(.dynamic-process-inline-editor-row .profile-custom-flag-control, .profile-custom-flag-control.profile-switch-v1):hover {
   background: #f3f6fb;
 }
 
 #perfil-pessoal-card .profile-custom-flag-control span,
 #dynamic-process-card .profile-custom-flag-control span,
-.dynamic-process-inline-editor-row .profile-custom-flag-control span {
+:is(.dynamic-process-inline-editor-row .profile-custom-flag-control, .profile-custom-flag-control.profile-switch-v1) span {
   flex: 1 1 auto;
   text-align: left;
 }
 
 #perfil-pessoal-card .profile-custom-flag-control input[type="checkbox"],
 #dynamic-process-card .profile-custom-flag-control input[type="checkbox"],
-.dynamic-process-inline-editor-row .profile-custom-flag-control input[type="checkbox"] {
+:is(.dynamic-process-inline-editor-row .profile-custom-flag-control, .profile-custom-flag-control.profile-switch-v1) input[type="checkbox"] {
   -webkit-appearance: none;
   appearance: none;
   box-sizing: border-box;
@@ -61,7 +66,7 @@ content: "Sim";
 
 #perfil-pessoal-card .profile-custom-flag-control input[type="checkbox"]::before,
 #dynamic-process-card .profile-custom-flag-control input[type="checkbox"]::before,
-.dynamic-process-inline-editor-row .profile-custom-flag-control input[type="checkbox"]::before {
+:is(.dynamic-process-inline-editor-row .profile-custom-flag-control, .profile-custom-flag-control.profile-switch-v1) input[type="checkbox"]::before {
   content: "";
   position: absolute;
   top: 3px;
@@ -76,19 +81,19 @@ content: "Sim";
 
 #perfil-pessoal-card .profile-custom-flag-control input[type="checkbox"]:checked,
 #dynamic-process-card .profile-custom-flag-control input[type="checkbox"]:checked,
-.dynamic-process-inline-editor-row .profile-custom-flag-control input[type="checkbox"]:checked {
+:is(.dynamic-process-inline-editor-row .profile-custom-flag-control, .profile-custom-flag-control.profile-switch-v1) input[type="checkbox"]:checked {
   background: #16a34a;
 }
 
 #perfil-pessoal-card .profile-custom-flag-control input[type="checkbox"]:checked::before,
 #dynamic-process-card .profile-custom-flag-control input[type="checkbox"]:checked::before,
-.dynamic-process-inline-editor-row .profile-custom-flag-control input[type="checkbox"]:checked::before {
+:is(.dynamic-process-inline-editor-row .profile-custom-flag-control, .profile-custom-flag-control.profile-switch-v1) input[type="checkbox"]:checked::before {
   transform: translateX(18px);
 }
 
 #perfil-pessoal-card .profile-custom-flag-control input[type="checkbox"]:focus-visible,
 #dynamic-process-card .profile-custom-flag-control input[type="checkbox"]:focus-visible,
-.dynamic-process-inline-editor-row .profile-custom-flag-control input[type="checkbox"]:focus-visible {
+:is(.dynamic-process-inline-editor-row .profile-custom-flag-control, .profile-custom-flag-control.profile-switch-v1) input[type="checkbox"]:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }

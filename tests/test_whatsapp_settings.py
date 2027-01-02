@@ -236,3 +236,35 @@ def test_navigation_metadata_is_not_a_setting():
         with pytest.raises(HTTPException) as exc:
             validated_changes([field], FormData(invalid), [], False)
         assert exc.value.status_code == 422
+
+
+################################################################################
+# (1) INTERRUPTORES DO FORMULÁRIO CONFIGURÁVEL DE MENSAGENS
+################################################################################
+
+def test_message_switches_preserve_values_and_token_protection():
+    from pathlib import Path
+    from jinja2 import Environment
+
+    template = Path("templates/new_user.html").read_text(encoding="utf-8")
+    start = template.index("{% for field in messages_fields %}")
+    fragment = template[start:template.index('<div class="form-actions">', start)]
+    render = Environment(autoescape=True).from_string(fragment).render
+    fields = [
+        dict(key="enabled", kind="flag", value=False),
+        dict(key="scheduled_enabled", kind="flag", value=True),
+        dict(key="custom_future", kind="flag", value=True, readonly=True),
+        dict(key="access_token", kind="password"),
+    ]
+    html = render(messages_fields=fields, messages_settings={"token_configured": True})
+    assert html.count('role="switch"') == html.count('type="checkbox"') == 4
+    assert html.count('class="profile-flag-state-v1"') == 4
+    for field in fields[:3]:
+        control = html.split('name="' + field["key"] + '"', 1)[1].split(">", 1)[0]
+        assert 'value="true"' in control
+        assert ("checked" in control) == field["value"]
+        assert ("disabled" in control) == field.get("readonly", False)
+    assert 'name="clear_access_token" value="true" autocomplete="off">' in html
+    assert "clear_access_token" not in render(messages_fields=fields, messages_settings={"token_configured": False})
+    fields[-1]["readonly"] = True
+    assert "clear_access_token" not in render(messages_fields=fields, messages_settings={"token_configured": True})
