@@ -68,6 +68,7 @@ Em **Compras e stock → Faturas**, quem tem Criar envia até 5 fotografias da m
 - Anular a compra devolve a fatura a «por rever», com o que se tinha confirmado.
 - **Descartar** apaga os ficheiros. Só antes de registar, e só quem enviou ou quem tem Eliminar.
 - As páginas ficam na base de dados, e por isso no backup diário, porque as pastas de ficheiros do site são públicas. Só as abre quem tem o menu Compras e stock na mesma entidade.
+- **No app (0.14.0)**, o menu Compras e stock abre as faturas: fotografar, escolher da galeria ou enviar um PDF, rever e registar, com as mesmas regras. Um código lido pela câmara que já é de um artigo escolhe esse artigo. Um PDF só se vê no site. As compras, o inventário e os movimentos ficam no site.
 - O modelo é o Claude Opus 5.6 e não o do Scanner: aqui um algarismo errado é dinheiro errado.
 
 ### Comprovativo
@@ -125,7 +126,7 @@ Sem função, o menu não aparece a ninguém, nem à Owner. Na entidade da Canti
 
 ## 7. Fora da v1
 
-Pontos, vouchers, campanhas, scanner de artigos, procura de artigos em sites, ecrãs no app móvel e ligação automática entre a compra da gaveta e Compras.
+Pontos, vouchers, campanhas, scanner de artigos, procura de artigos em sites, os outros ecrãs no app móvel e ligação automática entre a compra da gaveta e Compras.
 
 ## 8. Importação da folha
 

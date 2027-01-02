@@ -3,7 +3,7 @@
     "name": "Gênesis",
     "slug": "appgenesis-mobile",
     "scheme": "appgenesis",
-    "version": "0.13.0",
+    "version": "0.14.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -31,13 +31,13 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "A app acede às fotos para escolher a foto de perfil."
+          "photosPermission": "A app acede às fotos para escolher a foto de perfil ou fotografias de uma fatura."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "A câmara lê códigos na livraria e fotografa livros e mercadorias, quando a pessoa carrega no botão.",
+          "cameraPermission": "A câmara lê códigos na livraria e fotografa livros, mercadorias e faturas de compra, quando a pessoa carrega no botão.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
