@@ -99,4 +99,7 @@ def test_the_form_opens_filled_and_only_guardar_saves(page):
 
     page.find_element(By.CSS_SELECTOR, f"{FORM} button[type='submit']").click()
     wait.until(lambda d: d.execute_script("return document.readyState") == "complete" and d.execute_script(rows) == 1)
-    assert "12" in page.find_element(By.CSS_SELECTOR, "tr[data-record-id]").text
+    # O registo gravado tem os valores ditos ao Adam.
+    page.execute_script("document.querySelector('tr[data-record-id] td').click()")
+    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, FORM).is_displayed() and _value(d, "custom_resumo") == SUMMARY.strip())
+    assert _value(page, "custom_quantidade") == "12" and _value(page, "custom_sala") == "Sala 2"
