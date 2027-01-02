@@ -3,7 +3,7 @@
 Idempotente e aditiva: nenhuma tabela existente muda. Regras: docs/specs/cantina-pos-v1.md.
 
 Revision ID: cantina04
-Revises: mercadorias01
+Revises: mercadorias02
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "cantina04"
-down_revision = "mercadorias01"
+down_revision = "mercadorias02"
 branch_labels = None
 depends_on = None
 

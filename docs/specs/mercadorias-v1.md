@@ -1,6 +1,6 @@
 # Mercadorias (v1)
 
-**Estado:** aprovada pelo dono do projeto em 2027-01-01. Em construção por etapas (secção 9): etapas 1 a 5 feitas. O módulo ainda não está instalado nem ativo em nenhuma entidade.
+**Estado:** aprovada pelo dono do projeto em 2027-01-01. Em construção por etapas (secção 9): etapas 1 a 5 feitas. Ativo na entidade 1001 com dados de teste desde 2027-01-01. Scanner na app Genesis aprovado em 2027-01-02 (secção 11).
 
 Módulo **Mercadorias**: stock dos produtos dos cabazes e do material de uso ou consumo da igreja. Substitui as abas "Mercadorias" e "Mercadorias Stock" da AppVerboBraga (AppSheet).
 
@@ -12,7 +12,7 @@ Na app atual o produto é texto escrito em cada movimento. Os 402 movimentos tê
 
 **Dentro da v1:** lista de produtos com foto, entradas, saídas com vários produtos, inventário, anulação, avisos de stock mínimo e de validade, três relatórios com Excel, uso no telemóvel pelo site.
 
-**Fora da v1:** modelos de cabaz já preenchidos, nome da família apoiada, ligação à Tesouraria, avisos por WhatsApp ou email, código de barras, ecrãs na app Genesis instalada, controlo por lote.
+**Fora da v1:** modelos de cabaz já preenchidos, nome da família apoiada, ligação à Tesouraria, avisos por WhatsApp ou email, código de barras, controlo por lote. Na app Genesis há só o Scanner (secção 11).
 
 ## 3. Menus
 
@@ -20,7 +20,7 @@ Secção **Mercadorias**, com três menus. Nome, ícone, ordem e secção mudam-
 
 | Menu | Chave | Rota | O que tem |
 |---|---|---|---|
-| Produtos | `mercadorias_produtos` | `/mercadorias/produtos` | Separadores **Produtos** (foto, categoria, stock atual, mínimo e disponibilidade), **Categorias**, **Motivos de saída** e **Definições** (dias de aviso da validade) |
+| Produtos | `mercadorias_produtos` | `/mercadorias/produtos` | Separadores **Produtos** (foto, categoria, stock atual, mínimo e disponibilidade), **Categorias**, **Motivos de saída** e **Definições** (dias de aviso da validade e valores iniciais do Scanner) |
 | Movimentos | `mercadorias_movimentos` | `/mercadorias/movimentos` | Botões Entrada, Saída e Inventário; lista dos movimentos |
 | Relatórios | `mercadorias_relatorios` | `/mercadorias/relatorios` | Stock atual, movimentos do período (por produto, motivo de saída ou departamento), falta comprar |
 
@@ -31,7 +31,7 @@ Os ecrãs seguem o padrão do projeto: ativos e inativos em cards separados, pes
 ### 4.1 Produto
 - Nome e categoria obrigatórios. Foto e stock mínimo opcionais.
 - Uma só categoria por produto. Categorias iniciais: **Cabaz** e **Material de uso ou consumo**.
-- O tamanho vai no nome ("Arroz 1 kg"). Não há dois produtos com o mesmo nome, sem contar maiúsculas, acentos nem espaços a mais.
+- O nome é genérico, sem marca nem tamanho ("Arroz"). Conta-se por embalagem: 1 kg e 5 kg valem uma cada. Não há dois produtos com o mesmo nome, sem contar maiúsculas, acentos nem espaços a mais.
 - As fotos podem tirar-se na hora, no telemóvel.
 - Um produto com movimentos não se elimina, só se inativa. Só se inativa com stock zero.
 
@@ -75,7 +75,7 @@ O acesso vem só das funções e perfis de autorização. Nenhum cargo ou depart
 | Movimentos | ver | entrada e saída | inventário | anular |
 | Relatórios | ver e transferir Excel | | | |
 
-**Configuração inicial na 1001:** Compras e Diaconato com Exibir nos três menus e Criar em Movimentos. Um responsável com todas as ações. Uma função local sem departamento nem cargo e com perfil de sistema `default` vale para todas as pessoas da entidade: estas funções têm de ter departamento ou cargo, ou perfil de sistema `super_user`.
+**Configuração na 1001:** só a pessoa responsável regista, com todas as ações. O Diaconato só consulta (Exibir nos três menus). Compras tem Exibir nos três menus e Criar em Movimentos, ainda sem pessoas. Uma função local sem departamento nem cargo e com perfil de sistema `default` vale para todas as pessoas da entidade: estas funções têm de ter departamento ou cargo, ou perfil de sistema `super_user`.
 
 ## 6. Dados
 
@@ -83,7 +83,7 @@ Migration Alembic nova. Todas as tabelas têm `entity_id`; nada se mistura entre
 
 | Tabela | Guarda |
 |---|---|
-| `supplies_settings` | dias de aviso da validade |
+| `supplies_settings` | dias de aviso da validade; origem, motivo e departamento com que começa um registo no Scanner |
 | `supplies_lists` | categorias e motivos |
 | `supplies_products` | nome, categoria, foto, stock mínimo, stock atual, estado |
 | `supplies_documents` | cada entrada, saída ou inventário: número, data, origem ou motivo, departamento, fornecedor, valor, notas, quem registou, anulação |
@@ -134,3 +134,34 @@ Em cada etapa avalia-se também o Adam (`docs/adam/COVERAGE.md`), como pede o `A
 2. Departamento obrigatório em todas as saídas.
 3. As fotos da app antiga não se importam.
 4. Só se inativa um produto com stock zero.
+
+## 11. Scanner na app Genesis
+
+Forma principal de registar entradas e saídas, no telemóvel. O site fica para consultar, corrigir e fazer o inventário. Abre no menu **Movimentos** da app, que tem de estar ligado à app em Definições > Menu.
+
+### 11.1 Como funciona
+1. Escolher **Entrada** ou **Saída**.
+2. Fotografar os próprios produtos: vários na mesma fotografia, até três fotografias de cada vez. Ler talões fica para depois.
+3. O serviço de leitura reconhece os produtos, conta as embalagens e compara com os produtos ativos da entidade.
+4. A pessoa vê a lista, corrige e carrega em **Confirmar**. Só então o stock muda.
+
+### 11.2 Regras
+- O nome é o genérico, sem marca nem tamanho: 1 kg e 5 kg de açúcar são "Açúcar" e contam uma embalagem cada.
+- Produto que existe: usa-se esse. Nome parecido: a app sugere o que já existe.
+- Produto que não existe: numa entrada, a app propõe o nome, a pessoa escolhe a categoria e o produto é criado ao confirmar, na mesma transação. Exige Criar em Produtos. Numa saída não se criam produtos.
+- Quando a leitura não tem a certeza, a linha pede para contar outra vez.
+- A validade é opcional e escolhe-se à mão.
+- Também se pode juntar produtos à mão, sem fotografia. Funciona assim quando o serviço de leitura não está ligado.
+- A data é a do dia. Para outra data usa-se o site.
+- Valem as regras das secções 4.2, 4.3 e 4.5: são as mesmas funções do site.
+- Se não houver uma resposta clara ao confirmar, a lista fica bloqueada e repete-se tal e qual: o servidor grava uma vez.
+- Quem só tem Exibir vê o stock e não vê os botões.
+
+### 11.3 Valores iniciais
+Em Produtos > Definições: origem de uma entrada, motivo e departamento de uma saída. A pessoa pode mudar antes de confirmar. Um motivo ou departamento que deixou de estar ativo conta como vazio. Na 1001: Doação, Cabaz e Diaconato.
+
+### 11.4 Privacidade
+As fotografias seguem para o serviço da Anthropic (Claude), com os nomes dos produtos da entidade, e não ficam guardadas no Genesis. O ecrã avisa para fotografar só produtos, sem pessoas.
+
+### 11.5 Código
+`appgenesis/modules/supplies/scan.py` (leitura e comparação), `appgenesis/routes/mobile_supplies_scanner.py` (API), `appgenesis-mobile/src/app/(app)/mercadorias.tsx` (ecrã). O pedido ao serviço é o da Livraria (`ask_service`).

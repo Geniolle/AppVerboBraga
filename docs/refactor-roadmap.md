@@ -1967,3 +1967,32 @@ Só configuração em produção, sem código nem deploy.
 - Âmbito: o Scanner passa de Claude Opus 5.6 para Claude Haiku 5.5 (`book_scan.py`), a pedido do dono do projeto. Sai `fallbacks`, que o Haiku não aceita. Sem migration.
 - Comparação: 12 livros do catálogo, com contracapa simulada. Título, autor e ISBN iguais nos dois modelos; custo por livro de 0,018 para 0,0006 dólares; leitura de 1,5 para 2,5 segundos.
 - Riscos: falta medir com fotografias reais, com reflexos ou pouca luz. Se ler pior, volta-se atrás mudando `MODEL`.
+
+## 2027-01-02 — App 0.12.0
+
+- Só muda o número da versão. Houve vários APK 0.11.0 com conteúdos diferentes e não se distinguiam pelo número.
+- Alterações desde que a 0.11.0 foi definida (`53f4d43a`), já todas no último APK 0.11.0 (`6f31c665`):
+  - As fotografias do Scanner cabem no limite de envio.
+  - O Scanner procura o livro no site do fornecedor, e a procura arranca sozinha ao escrever o título.
+  - Um código lido no Catálogo que não exista abre o Scanner com esse código.
+  - Textos do check-in, que também serve o Verbo Café.
+- Versões registadas em produção no início de sessão (não mudam ao atualizar a app): 0.11.0 (1), 0.10.1 (2), 0.6.0 (1) e 0.3.0 (1).
+- Servidor sem alterações. Adam: sem alteração.
+- Por fazer: validar no telemóvel.
+
+## 2027-01-02 — Mercadorias: Scanner na app Genesis
+
+- **Acesso na 1001:** o Diaconato passou a só consultar (Exibir nos três menus). Backup: `appgenesis-prod-pre-diaconato-consulta-20270102-064445.sql.gz`. Pessoas que registam: 17 → 1. Só a pessoa responsável regista.
+- Scanner de mercadorias na app (versão 0.13.0): entrada ou saída, fotografias dos produtos, lista para corrigir e confirmar. Regras: `docs/specs/mercadorias-v1.md`, secção 11.
+- Migration `mercadorias02`: três colunas em `supplies_settings` com os valores iniciais, editáveis em Produtos > Definições.
+- Adam: sem mudança, continua a não explicar nem operar as Mercadorias (`docs/adam/COVERAGE.md`).
+- Testes: `tests/test_mercadorias_scanner_v1.py` e `appgenesis-mobile/tests/supplies.test.mjs`.
+- Por fazer: experimentar num telemóvel com produtos reais, atribuir a função à pessoa responsável e fazer o inventário real.
+
+## 2027-01-02 — Mercadorias: Scanner em produção
+
+- PR [#1306](https://github.com/Geniolle/AppVerboBraga/pull/1306), deploy `1fe0a115`, migration `mercadorias02`. Backup: `appgenesis-prod-pre-1fe0a115-20270102-084149.sql.gz`.
+- Menu Movimentos das Mercadorias ligado à app. Valores iniciais na 1001: Doação, Cabaz e Diaconato. Backup: `appgenesis-prod-pre-scanner-app-20270102-084349.sql.gz`.
+- Leitura real com uma imagem desenhada (3 açúcar, 2 arroz, 1 fermento): tudo certo em 4,4 segundos, com 4005 tokens lidos e 285 escritos. Falta medir com fotografias reais.
+- API validada com a base de dados de produção: pedido repetido grava uma vez, saída sem stock é recusada. Ficaram dois registos de teste, Entrada 113 e Saída 114, com a nota «TESTE Scanner». O stock do Açúcar voltou a 5.
+- Por fazer: instalar a app 0.13.0 e experimentar com produtos reais, atribuir a função à pessoa responsável e fazer o inventário real.

@@ -146,6 +146,19 @@ def test_home_um_card_por_processo_e_resumo_so_para_o_administrativo():
     assert "Sem pendências." in _home(show_system_summary=False)
 
 
+def test_home_convites_por_aceitar_no_lugar_do_resumo():
+    rows = [{"full_name": name} for name in ("Rui", "Ana", "Eva", "Bia")]
+    html = _home(home_pending_invites=rows, show_system_summary=False)
+    assert "Convites por aceitar" in html and '<p class="home-process-count-v1">4</p>' in html
+    assert html.index("<li>Ana") < html.index("<li>Bia") < html.index("<li>Rui")
+    assert "Ver mais (1)" in html and "admin_tab=utilizador" in html
+    assert "Resumo geral" not in html and "home-entities-chart" not in html
+
+    empty = _home(home_pending_invites=[], show_system_summary=False)
+    assert "Sem convites por aceitar." in empty and "Sem pendências." not in empty
+    assert "Convites por aceitar" not in _home(show_system_summary=True)
+
+
 def test_home_card_de_suporte_abre_ticket_ou_ve_tickets():
     menu = {"label": "Suporte", "icon_key": ""}
     user = _home(support_home_menu=menu, show_system_summary=False, support_open_total=1,

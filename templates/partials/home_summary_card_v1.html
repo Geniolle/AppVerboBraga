@@ -11,14 +11,15 @@
   </div>
   {% endif %}
   {% if leader_home|default(none) %}{% include "partials/home_leader_blocks_v1.html" %}{% endif %}
-  {# Um card por processo com pendências; o resumo só para quem vê o Administrativo. #}
+  {# Um card por processo com pendências; o resumo só no Owner e os convites por aceitar nas outras entidades. #}
   {% from "macros/sidebar_icons.html" import sidebar_icon %}
   {% from "macros/home_see_more.html" import see_more %}
   {% from "macros/home_row_open.html" import row_open %}
   {% set transport_home = transport_state is defined and transport_state.enabled %}
   {% set transport_pending_imports = transport_imports|default([])|selectattr("status", "in", ["pendente", "recebida"])|list|length %}
   {% set cards = home_pending_blocks if home_pending_blocks is defined else pending_blocks|default([]) %}
-  {% if cards or support_home_menu|default(none) or transport_home %}
+  {% set invites = home_pending_invites|default(none) %}
+  {% if cards or support_home_menu|default(none) or transport_home or invites is not none %}
   <div class="home-process-grid-v1">
     {% for block in cards %}
     {% set total = block.rows|length %}
@@ -184,6 +185,25 @@
       <p class="home-process-last-v1">{% if transport_state.current %}Request atual: {{ transport_state.current.code }} – {{ transport_state.current.description }}{% else %}Sem request atual: a gravação de configuração está bloqueada.{% endif %}</p>
       <p class="home-process-last-v1">Requests abertas{% if transport_pending_imports %} · {{ transport_pending_imports }} importação(ões) por aplicar{% endif %}</p>
       <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu=administrativo&amp;admin_tab=transportes#transportes-card">Abrir →</a></div>
+    </article>
+    {% endif %}
+    {% if invites is not none %}
+    {# Convites por aceitar: contas ainda em Pendente, para o administrador saber quem falta entrar. #}
+    <article id="home-pending-invites-card" class="home-process-card-v1">
+      <header class="home-process-head-v1">
+        <span class="home-process-icon-v1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
+        {% if invites %}<span class="home-process-pill-v1">Pendente</span>{% endif %}
+      </header>
+      <div class="home-process-title-v1"><h2>Convites por aceitar</h2><p class="home-process-count-v1">{{ invites|length }}</p></div>
+      {% if invites %}
+      <ul>
+        {% for row in invites|sort(attribute="full_name") %}<li>{{ row.full_name }}</li>{% endfor %}
+      </ul>
+      {{ see_more(invites) }}
+      {% else %}
+      <p class="home-process-last-v1">Sem convites por aceitar.</p>
+      {% endif %}
+      <div class="home-process-foot-v1"><a class="home-process-open-v1" href="/users/new?menu=administrativo&amp;admin_tab=utilizador#create-user-card">Abrir →</a></div>
     </article>
     {% endif %}
   </div>

@@ -12,6 +12,7 @@ import re
 import threading
 from dataclasses import dataclass
 from io import BytesIO
+from typing import TypeVar
 
 import anthropic
 from PIL import Image
@@ -51,6 +52,7 @@ capitalisation for its language instead of all capitals.
 fully visible."""
 
 _busy = threading.BoundedSemaphore(3)
+Answer = TypeVar("Answer", bound=BaseModel)
 
 
 class ScanError(ValueError):
@@ -92,49 +94,61 @@ def is_enabled() -> bool:
 # ###################################################################################
 # (1) PEDIDO AO SERVICO
 # ###################################################################################
-def _image_block(image: Image.Image) -> dict[str, object]:
+def image_block(image: Image.Image) -> dict[str, object]:
     output = BytesIO()
     image.save(output, "JPEG", quality=88)
     data = base64.standard_b64encode(output.getvalue()).decode("ascii")
     return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}}
 
 
-def _ask(front: Image.Image, back: Image.Image | None) -> Reading:
-    content: list[dict[str, object]] = [
-        {"type": "text", "text": f"Image 1: front cover, {front.width}x{front.height} pixels."}, _image_block(front),
-    ]
-    if back is not None:
-        content += [{"type": "text", "text": "Image 2: back cover."}, _image_block(back)]
-    content.append({"type": "text", "text": QUESTION})
-    client = anthropic.Anthropic(
-        api_key=settings.ANTHROPIC_API_KEY, timeout=TIMEOUT_SECONDS, max_retries=RETRIES)
+def ask_service(
+    content: list[dict[str, object]], instructions: str, answer: type[Answer], *, where: str, unreadable: str,
+    effort: str = "low", max_tokens: int = MAX_TOKENS, timeout: float = TIMEOUT_SECONDS, retries: int = RETRIES,
+) -> Answer:
+    """Um pedido com fotografias. Serve tambem o Scanner de Mercadorias."""
+    if not _busy.acquire(blocking=False):
+        raise ScanError("Há outras leituras a decorrer. Tente dentro de momentos.")
     try:
+        client = anthropic.Anthropic(
+            api_key=settings.ANTHROPIC_API_KEY, timeout=timeout, max_retries=retries)
         response = client.messages.parse(
             model=MODEL,
-            max_tokens=MAX_TOKENS,
-            system=INSTRUCTIONS,
+            max_tokens=max_tokens,
+            system=instructions,
             messages=[{"role": "user", "content": content}],
-            output_config={"effort": "low"},
-            output_format=Reading,
+            output_config={"effort": effort},
+            output_format=answer,
         )
     except ValidationError as error:
-        logger.warning("Scanner da Livraria: resposta incompleta")
-        raise ScanError(UNREADABLE) from error
+        logger.warning("Scanner %s: resposta incompleta", where)
+        raise ScanError(unreadable) from error
     except (
         anthropic.AuthenticationError, anthropic.PermissionDeniedError, anthropic.BadRequestError,
         anthropic.NotFoundError,
     ) as error:
-        logger.error("Scanner da Livraria: pedido recusado (%s): %s", error.status_code, error.message)
+        logger.error("Scanner %s: pedido recusado (%s): %s", where, error.status_code, error.message)
         raise ScanError(MISCONFIGURED) from error
     except anthropic.APIError as error:
-        logger.warning("Scanner da Livraria: sem resposta (%s)", type(error).__name__)
+        logger.warning("Scanner %s: sem resposta (%s)", where, type(error).__name__)
         raise ScanError(UNAVAILABLE) from error
+    finally:
+        _busy.release()
     usage_logger.info(
-        "Scanner da Livraria: %s, %s tokens lidos, %s escritos",
-        response.stop_reason, response.usage.input_tokens, response.usage.output_tokens)
+        "Scanner %s: %s, %s tokens lidos, %s escritos",
+        where, response.stop_reason, response.usage.input_tokens, response.usage.output_tokens)
     if response.stop_reason != "end_turn" or response.parsed_output is None:
-        raise ScanError(UNREADABLE)
+        raise ScanError(unreadable)
     return response.parsed_output
+
+
+def _ask(front: Image.Image, back: Image.Image | None) -> Reading:
+    content: list[dict[str, object]] = [
+        {"type": "text", "text": f"Image 1: front cover, {front.width}x{front.height} pixels."}, image_block(front),
+    ]
+    if back is not None:
+        content += [{"type": "text", "text": "Image 2: back cover."}, image_block(back)]
+    content.append({"type": "text", "text": QUESTION})
+    return ask_service(content, INSTRUCTIONS, Reading, where="da Livraria", unreadable=UNREADABLE)
 
 
 # ###################################################################################
@@ -183,12 +197,7 @@ def scan(front: bytes, back: bytes | None = None) -> ScannedBook:
         raise ScanError("O Scanner não está ligado.")
     front_image = open_image(front, "A fotografia da capa", FRONT_SIZE)
     back_image = open_image(back, "A fotografia da contracapa", BACK_SIZE) if back else None
-    if not _busy.acquire(blocking=False):
-        raise ScanError("Há outras leituras a decorrer. Tente dentro de momentos.")
-    try:
-        reading = _ask(front_image, back_image)
-    finally:
-        _busy.release()
+    reading = _ask(front_image, back_image)
     isbns, barcode, bad_code = check_codes(reading.codes)
     title = _line(reading.title, 255)
     if not title and not isbns and not barcode:
@@ -199,4 +208,7 @@ def scan(front: bytes, back: bytes | None = None) -> ScannedBook:
     )
 
 
-__all__ = ["Box", "Reading", "ScanError", "ScannedBook", "check_codes", "crop_cover", "is_enabled", "scan"]
+__all__ = [
+    "Box", "Reading", "ScanError", "ScannedBook", "ask_service", "check_codes", "crop_cover", "image_block",
+    "is_enabled", "scan",
+]
