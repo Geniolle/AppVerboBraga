@@ -51,6 +51,9 @@ Ligação do app Android/iPhone ao Gênesis: login, aparelhos, menus e registos 
 | GET | `/supplies/scanner` | Mercadorias: produtos com stock e, para quem regista, listas e valores iniciais. `docs/specs/mercadorias-v1.md` (secção 11) |
 | POST | `/supplies/scanner/ler` | Ler até três fotografias (`fotos`). Não grava. Falha: `LEITURA_RECUSADA` (422) |
 | POST | `/supplies/scanner/registar` | Gravar a entrada ou a saída confirmada. O mesmo `request_key` grava uma vez. Recusado: `MOVIMENTO_RECUSADO` (409) |
+| GET, POST | `/canteen/faturas` | Faturas de compra da Cantina: ver as que estão por rever e enviar fotografias ou um PDF. `docs/specs/cantina-pos-v1.md` |
+| GET | `/canteen/faturas/{n}`, `/estado`, `/paginas/{p}` | O que se leu, o estado da leitura e uma página |
+| POST | `/canteen/faturas/{n}/ler`, `/registar`, `/descartar` | Ler outra vez, registar a compra ou apagar |
 | GET | `/menus/{menu}/records` | Abas, campos e registos. `tab`, `state`, `q`, `limit` (máx. 100), `offset` |
 | GET | `/menus/{menu}/records/{id}` | Um registo e as ações que a pessoa tem nele |
 | POST | `/menus/{menu}/form` | Formulário para os valores atuais. Não grava. `record_id`, `tab`, `values` |

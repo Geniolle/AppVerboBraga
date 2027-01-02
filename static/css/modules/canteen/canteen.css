@@ -106,3 +106,66 @@
   #cantina-inventario-table :is([data-admin-column-key="code"], [data-admin-column-key="cost"], [data-admin-column-key="value"]) { display: none; }
   .canteen-pack .canteen-pack-line { grid-template-columns: minmax(0, 1fr) 80px 44px; }
 }
+
+/* (4) FATURAS ENVIADAS */
+#cantina-editar :is(.canteen-invoice-pages, .canteen-invoice-wait, .canteen-invoice-text, .bookstore-form-error) { text-align: left; white-space: normal; }
+.canteen-invoice-pages { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 14px; }
+.canteen-invoice-pages a { font-weight: 700; }
+.canteen-invoice-wait { margin: 0 0 14px; padding: 12px 14px; border-radius: 8px; background: #eff6ff; }
+.canteen-invoice-text { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
+.bookstore-line.canteen-invoice-line { grid-template-columns: minmax(0, 1fr) 100px 140px 110px 110px; }
+.bookstore-line.canteen-invoice-line.is-ignored { background: #f1f5f9; }
+.canteen-invoice-line.is-ignored .canteen-invoice-text strong { color: #64748b; text-decoration: line-through; }
+
+.canteen-invoice-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e7f6ee;
+  color: #17663f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.canteen-invoice-tag.is-guess { background: #fef3c7; color: #854d0e; }
+
+.canteen-invoice-new {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.canteen-invoice-new[hidden],
+.canteen-invoice-new label[hidden] { display: none; }
+
+.canteen-invoice-sums { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 14px; text-align: left; }
+.canteen-invoice-sums dt { color: #475569; font-size: 12px; font-weight: 700; }
+.canteen-invoice-sums dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.canteen-invoice-sums .is-wrong dd { color: #b42318; }
+
+.canteen-invoice-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #dbe4f0; }
+
+.canteen-invoice-actions button {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  font-weight: 700;
+}
+
+.canteen-invoice-actions button:is(:hover, :focus-visible, :active) { background: #f1f5f9; color: #334155; }
+.canteen-invoice-actions button.bookstore-void-button { border-color: #f2c2c2; color: #b42318; }
+.canteen-invoice-actions button.bookstore-void-button:is(:hover, :focus-visible, :active) { background: #fdeeee; color: #b42318; }
+
+@media (max-width: 1100px) {
+  .bookstore-line.canteen-invoice-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .canteen-invoice-new { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

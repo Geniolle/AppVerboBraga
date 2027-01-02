@@ -2003,6 +2003,36 @@ Só configuração em produção, sem código nem deploy.
 - Pessoas com acesso às Mercadorias: 17 → 18. Registam: 1 → 2 (IDs 97 e 99).
 - O ID 99 está pendente e sem palavra-passe: só entra depois de concluir o convite.
 
+## 2027-01-02 — Cantina: faturas enviadas e lidas, no site e na app
+
+- Âmbito: separador Faturas em Compras e stock (PR 1312) e os mesmos ecrãs na app 0.14.0. Envia-se até 5 fotografias ou um PDF, o serviço Claude lê, a pessoa revê e regista. Nada entra no stock antes de guardar.
+- Migration `cantina04`, aditiva: `canteen_invoices`, `canteen_invoice_files` e `canteen_invoice_aliases`. A API da app não tem migration.
+- Testes: suíte completa com 3168 passed, 16 skipped, 2 xfailed; envio, revisão e registo num browser, no site e na versão web da app.
+- Produção, site: publicado em 2027-01-02 (`b7bc5140`), com backup antes, `healthy` e `alembic check` sem diferenças. 53 compras antes e depois. Leitura real de um talão e de uma fatura de armazém inventados, sem gravar: as linhas somam o total ao cêntimo.
+- Produção, API da app: PR 1314, publicado em 2027-01-02 (`89ab0100`), com backup `appgenesis-prod-pre-89ab0100-20270102-104354` antes, `healthy` e `alembic check` sem diferenças. APK 0.14.0 da execução 53284585956.
+- Adam: sem capacidades novas; `docs/adam/COVERAGE.md` atualizado.
+- Riscos: falta ler faturas reais, com papel amarrotado ou pouca luz, e experimentar a câmara, a galeria e o PDF num telemóvel.
+
+## 2027-01-02 — Livraria: a loja passa da entidade 1000 para a 1001
+
+Só dados em produção, sem código nem deploy, a pedido do dono do projeto.
+
+- **Departamento:** Verbo Shop criado na 1001, com o cargo Assistente de livraria («Só no mesmo departamento»), no campo Cargo que já existia. Departamentos da 1001: 5 para 6. Backups: `appgenesis-prod-pre-departamento-verboshop-20270102-101352.sql.gz` e `appgenesis-prod-pre-cargo-verboshop-20270102-102159.sql.gz`.
+- **Acesso:** perfil e função **Livraria (Assistente)** na 1001: Ponto de venda, Exibir e Criar. A função vale para o departamento Verbo Shop, com qualquer cargo. Perfis 30 para 31, funções 19 para 20. Backup: `appgenesis-prod-pre-funcao-assistente-livraria-20270102-104259.sql.gz`.
+- **Loja:** backup `appgenesis-prod-pre-loja-para-1001-20270102-110201.sql.gz`; correu primeiro em simulação.
+
+  | | 1000 antes | 1001 depois |
+  |---|---|---|
+  | Livros, listas, formas de pagamento | 260, 55, 4 | 260, 55, 4 |
+  | Compras e linhas | 11 e 148 | 11 e 148 |
+  | Movimentos de stock e livros em stock | 149 e 294 | 149 e 294 |
+  | Vendas e caixas | 1 e 2 | 1 e 2 |
+
+  Na 1001 apagaram-se duas caixas vazias e as quatro formas de pagamento criadas por omissão. O módulo ficou ativo na 1001 e inativo na 1000.
+- **Script:** `move_bookstore_entity.py` não serviu, porque só muda para a Owner, apaga as vendas e levaria os check-ins da Cantina. Usou-se uma versão pontual, que mantém as vendas e deixa na 1000 os check-ins da Cantina.
+- **Consequência:** uma loja fora da Owner só vende com check-in a pessoas da própria entidade.
+- **Voltar atrás:** repor o backup da loja.
+
 ## 2027-01-02 — Convite aceite não deixava voltar a entrar
 
 - Causa: o login lê a conta da entidade (`entity_users`), mas aceitar o convite só gravava a palavra-passe e o estado na conta global (`users`). A primeira sessão abria; depois de sair, "Credenciais inválidas".
