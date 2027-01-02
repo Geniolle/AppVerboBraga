@@ -106,6 +106,12 @@
   </form>
 {% endmacro %}
 
+{% macro invoice_pages(pages) %}
+  <p class="canteen-invoice-pages"><strong>Fatura enviada</strong>
+    {% for page in pages %}<a href="{{ page }}" target="_blank" rel="noopener">{{ "Abrir" if pages|length == 1 else "Página " ~ loop.index }}</a>{% endfor %}
+  </p>
+{% endmacro %}
+
 {% macro purchase_edit() %}
   {% set locked = detail.voided or not can_edit %}
   {% if detail.voided %}
@@ -125,6 +131,7 @@
       </div>
       {% endfor %}
     </div>
+    {% if detail.pages %}{{ invoice_pages(detail.pages) }}{% endif %}
     {% if detail.is_donation %}<p class="bookstore-hint">É uma doação: os artigos entraram a custo zero.</p>{% endif %}
     <p class="bookstore-hint">Registada por {{ detail.created_by }}.{% if not detail.voided %} Os artigos e os valores não se alteram: se houver um erro, anule a compra e registe-a de novo.{% endif %}</p>
     {{ buttons(not locked) }}
@@ -193,7 +200,166 @@
 {% endmacro %}
 
 {# ################################################################################### #}
-{# (3) INVENTARIO #}
+{# (3) FATURAS ENVIADAS #}
+{# ################################################################################### #}
+{% macro invoice_send() %}
+  <form method="post" enctype="multipart/form-data" class="admin-subprocess-form-v1" action="{{ route }}/faturas" data-send-once data-invoice-send data-max-files="{{ max_files }}">
+    {% if editing is none %}{{ form_error() }}{% endif %}
+    <div class="field admin-subprocess-field-v1">
+      <label for="fatura-ficheiro">Fotografias ou PDF *</label>
+      <input id="fatura-ficheiro" name="ficheiro" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple required>
+    </div>
+    <p class="bookstore-hint">Até {{ max_files }} fotografias da mesma fatura, ou um PDF. A leitura demora cerca de um minuto e nada entra no stock antes de rever e guardar. O ficheiro é lido pelo serviço Claude, da Anthropic.</p>
+    <p class="bookstore-form-error" role="alert" data-invoice-send-error hidden></p>
+    {{ buttons() }}
+  </form>
+{% endmacro %}
+
+{% macro invoice_line(line) %}
+  {% set is_new = line.choice == "novo" %}
+  <div class="bookstore-line canteen-invoice-line{% if line.choice == 'ignorar' %} is-ignored{% endif %}" data-invoice-line>
+    <p class="canteen-invoice-text"><span data-line-number></span> <strong>{{ line.text or "Linha juntada à mão" }}</strong>
+      {% if line.source == "sugestao" %}<span class="canteen-invoice-tag is-guess" data-line-source>Sugestão: confirme o artigo</span>
+      {% elif line.source == "memoria" %}<span class="canteen-invoice-tag" data-line-source>Igual à última vez</span>
+      {% elif line.source == "codigo" %}<span class="canteen-invoice-tag" data-line-source>Pelo código de barras</span>{% endif %}
+      {% if line.weighed %}<span class="canteen-invoice-tag is-guess">A peso: confirme as unidades</span>{% endif %}
+    </p>
+    <input type="hidden" name="texto" value="{{ line.text }}"><input type="hidden" name="peso" value="{{ 'sim' if line.weighed }}">
+    <label class="bookstore-line-book"><span>Artigo</span>
+      <select name="destino" data-line-choice>
+        <option value="">Selecione</option>
+        <option value="novo"{% if is_new %} selected{% endif %}>+ Artigo novo</option>
+        <option value="ignorar"{% if line.choice == "ignorar" %} selected{% endif %}>Ignorar: não é da cantina</option>
+        <optgroup label="Artigos do catálogo">
+        {% for row in products %}
+        <option value="{{ row.number }}"{% if line.choice == row.number|string %} selected{% endif %}>{{ row.title }}{% if row.size %} ({{ row.size }}){% endif %}</option>
+        {% endfor %}
+        </optgroup>
+      </select>
+    </label>
+    <label><span>Quantidade</span><input name="quantidade" type="text" inputmode="numeric" maxlength="5" autocomplete="off" value="{{ line.packages }}" data-line-packages></label>
+    <label><span>Unidades em cada</span><input name="unidades" type="text" inputmode="numeric" maxlength="5" autocomplete="off" value="{{ line.units or '1' }}" data-line-units></label>
+    <label><span>Valor pago (€)</span><input name="valor" type="text" inputmode="decimal" maxlength="12" autocomplete="off" value="{{ line.paid }}" data-line-paid></label>
+    <div class="bookstore-line-total"><span>Custo unitário</span><output data-line-cost>-</output></div>
+    <div class="canteen-invoice-new" data-line-new{% if not is_new %} hidden{% endif %}>
+      <label><span>Nome do artigo *</span><input name="nome" type="text" maxlength="255" autocomplete="off" value="{{ line.name }}"></label>
+      <label><span>Código de barras *</span><input name="codigo" type="text" maxlength="64" autocomplete="off" value="{{ line.barcode }}"></label>
+      <label><span>Vende-se no POS</span>
+        <select name="vende" data-line-final>
+          <option value="nao"{% if line.is_final is false %} selected{% endif %}>Não, é matéria-prima</option>
+          <option value="sim"{% if line.is_final is not false %} selected{% endif %}>Sim</option>
+        </select>
+      </label>
+      <label data-line-price{% if line.is_final is false %} hidden{% endif %}><span>Preço de venda (€) *</span><input name="preco" type="text" inputmode="decimal" maxlength="12" autocomplete="off" value="{{ line.price }}"></label>
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro invoice_action(operation, label, title, message, danger) %}
+  <form method="post" action="{{ route }}/faturas/{{ editing }}" data-appgenesis-confirm="1"
+    data-appgenesis-confirm-title="{{ title }}" data-appgenesis-confirm-action-label="{{ label }}"{% if danger %} data-appgenesis-confirm-danger="1"{% endif %}
+    data-appgenesis-confirm-message="{{ message }}">
+    <input type="hidden" name="operacao" value="{{ operation }}">
+    <button type="submit" class="{{ 'bookstore-void-button' if danger else 'canteen-neutral-button' }}">{{ label }}</button>
+  </form>
+{% endmacro %}
+
+{% macro invoice_review() %}
+  {{ invoice_pages(pages) }}
+  {% if current.state == "reading" %}
+  <p class="canteen-invoice-wait" role="status">A ler a fatura. Costuma demorar cerca de um minuto. Pode sair deste ecrã: ela fica aqui à espera.</p>
+  {{ buttons(false) }}
+  {% else %}
+  {% if current.state == "failed" %}<p class="bookstore-form-error" role="status">{{ current.problem }}</p>{% endif %}
+  {% if repeated %}<p class="bookstore-form-error" role="status">Esta fatura já está na compra {{ repeated }}. Se for a mesma, descarte-a.</p>{% endif %}
+  {% if can_create %}
+  <form method="post" class="admin-subprocess-form-v1" action="{{ route }}/faturas/{{ editing }}" data-send-once data-invoice-form>
+    <input type="hidden" name="operacao" value="registar">
+    {{ form_error() }}
+    <div class="bookstore-form-grid">
+      {{ field("fornecedor", "Fornecedor", draft.supplier, "rever", true, 160, extra='list="cantina-fornecedores"'|safe) }}
+      {{ field("data", "Data", draft.date, "rever", true, type="date", extra=('max="' ~ today ~ '"')|safe) }}
+      {{ field("fatura", "Fatura", draft.invoice, "rever", false, 80) }}
+      {{ field("total", "Total da fatura (€)", draft.total, "rever", false, 12, "decimal", extra="data-invoice-total") }}
+      <div class="field admin-subprocess-field-v1 bookstore-field-notas">
+        <label for="rever-notas">Notas</label>
+        <textarea id="rever-notas" name="notas" rows="2" maxlength="2000">{{ draft.notes }}</textarea>
+      </div>
+    </div>
+    <div class="bookstore-lines" data-invoice-lines>
+      {% for line in draft.lines or [{}] %}{{ invoice_line(line) }}{% endfor %}
+    </div>
+    <template data-invoice-line-template>{{ invoice_line({}) }}</template>
+    <div class="bookstore-lines-footer">
+      <button type="button" class="bookstore-line-add" data-line-add>+ Juntar linha</button>
+      <p class="bookstore-hint">O valor pago é o da linha toda, com IVA e já com os descontos.{% if not can_create_products %} Para criar artigos novos é preciso permissão no Catálogo.{% endif %}</p>
+    </div>
+    <dl class="canteen-invoice-sums" aria-live="polite">
+      <div><dt>Total da fatura</dt><dd data-sum-total>-</dd></div>
+      <div><dt>Entra no stock</dt><dd data-sum-kept>-</dd></div>
+      <div><dt>Ficou de fora</dt><dd data-sum-ignored>-</dd></div>
+      <div data-sum-difference-row><dt>Diferença</dt><dd data-sum-difference>-</dd></div>
+    </dl>
+    <p class="bookstore-form-error" role="status" data-sum-warning hidden>As linhas não somam o total da fatura. Confirme os valores antes de guardar.</p>
+    {{ buttons() }}
+  </form>
+  {% endif %}
+  <div class="canteen-invoice-actions">
+    {% if can_create %}{{ invoice_action("reler", "Ler outra vez", "Ler a fatura outra vez", "Ler a fatura " ~ editing ~ " outra vez? O que alterou neste formulário perde-se.", false) }}{% endif %}
+    {% if current.can_discard %}{{ invoice_action("descartar", "Descartar fatura", "Descartar fatura", "Descartar a fatura " ~ editing ~ "? As fotografias ou o PDF apagam-se e não se recuperam.", true) }}{% endif %}
+  </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro invoice_table() %}
+  <section id="cantina-faturas" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1"
+    {% if can_create %}data-admin-subprocess-inline-create-enabled="1"{% endif %}>
+    <h2>Faturas por rever</h2>
+    {% if can_create %}{{ create_button("Enviar fatura") }}{% endif %}
+    {% if invoice_rows %}
+    <div class="admin-subprocess-table-wrap-v1">
+      <table id="cantina-faturas-table" class="admin-subprocess-table-v1 bookstore-table"
+        data-admin-responsive-table="1" data-admin-inline-edit-param="editar" data-admin-inline-tab="cantina-editar">
+        <thead>
+          <tr>
+            <th class="bookstore-col-short" data-admin-column-key="number" data-admin-responsive-priority="4">Nº</th>
+            <th class="bookstore-col-moment" data-admin-column-key="date" data-admin-responsive-priority="3">Enviada em</th>
+            <th class="admin-col-main-v1" data-admin-column-key="supplier" data-admin-always-visible="1">Fornecedor</th>
+            <th class="admin-col-text-v1" data-admin-column-key="invoice" data-admin-responsive-priority="5">Fatura</th>
+            <th class="admin-col-text-v1" data-admin-column-key="by" data-admin-responsive-priority="6">Por</th>
+            <th class="bookstore-col-number" data-admin-column-key="total" data-admin-responsive-priority="2">Total</th>
+            <th class="admin-col-status-v1" data-admin-column-key="status" data-admin-always-visible="1">Estado</th>
+            <th class="admin-col-actions-v1" data-admin-column-key="actions" data-admin-always-visible="1">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in invoice_rows %}
+          {% set href = route ~ "?tab=faturas&editar=" ~ row.key %}
+          <tr class="admin-subprocess-row-clickable-v1" data-row-edit-href="{{ href }}" data-record-key="{{ row.key }}"{% if row.state == "reading" %} data-invoice-reading="{{ route }}/faturas/{{ row.key }}/estado"{% endif %}>
+            <td class="bookstore-col-short" data-admin-column-key="number">{{ row.key }}</td>
+            <td class="bookstore-col-moment" data-admin-column-key="date">{{ row.sent }}</td>
+            <td class="admin-col-main-v1" data-admin-column-key="supplier">{{ row.supplier }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="invoice">{{ row.invoice }}</td>
+            <td class="admin-col-text-v1" data-admin-column-key="by">{{ row.by }}</td>
+            <td class="bookstore-col-number" data-admin-column-key="total">{{ row.total }}</td>
+            <td class="admin-col-status-v1" data-admin-column-key="status"><span class="entity-status entity-status-{{ 'inactive' if row.state == 'failed' else 'active' }}">{{ row.state_label }}</span></td>
+            <td class="admin-col-actions-v1" data-admin-column-key="actions">
+              <div class="table-actions"><a class="table-icon-btn" href="{{ href }}" title="Rever" aria-label="Rever fatura {{ row.key }}">Rever</a></div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="cantina-faturas-limiter" class="table-limiter"></div>
+    {% else %}
+    <p class="empty">Sem faturas por rever.</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{# ################################################################################### #}
+{# (4) INVENTARIO #}
 {# ################################################################################### #}
 {% macro count_card() %}
   <section id="cantina-inventario" class="card admin-subprocess-card-v1 admin-subprocess-table-card-v1">
@@ -257,7 +423,7 @@
 {% endmacro %}
 
 {# ################################################################################### #}
-{# (4) MOVIMENTOS #}
+{# (5) MOVIMENTOS #}
 {# ################################################################################### #}
 {% macro exit_form() %}
   <form method="post" class="admin-subprocess-form-v1" action="{{ route }}?tab=movimentos" data-send-once>
@@ -331,7 +497,7 @@
 {% endmacro %}
 
 {# ################################################################################### #}
-{# (5) PAGINA #}
+{# (6) PAGINA #}
 {# ################################################################################### #}
 {% block module_content %}
   {% if stock_differences %}
@@ -346,6 +512,14 @@
     {% endif %}
     {{ purchase_table(active_rows, true) }}
     {{ purchase_table(voided_rows, false) }}
+  {% elif tab == "faturas" %}
+    <datalist id="cantina-fornecedores">{% for name in suppliers %}<option value="{{ name }}"></option>{% endfor %}</datalist>
+    {% if can_create %}{% call create_card("Enviar fatura", error and editing is none) %}{{ invoice_send() }}{% endcall %}{% endif %}
+    {% if editing is not none %}
+    <section id="cantina-editar" class="card admin-subprocess-card-v1 admin-subprocess-form-card-v1"
+      data-admin-subprocess="cantina-editar" data-admin-inline-edit-form="1">{{ invoice_review() }}</section>
+    {% endif %}
+    {{ invoice_table() }}
   {% elif tab == "inventario" %}
     {{ count_card() }}
   {% else %}
@@ -356,4 +530,5 @@
 
 {% block module_scripts %}
   <script src="/static/js/modules/canteen/stock_v1.js?v={{ asset_version }}"></script>
+  {% if tab == "faturas" %}<script src="/static/js/modules/canteen/invoices_v1.js?v={{ asset_version }}"></script>{% endif %}
 {% endblock %}

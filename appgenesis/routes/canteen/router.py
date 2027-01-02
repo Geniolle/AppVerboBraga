@@ -7,10 +7,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from appgenesis.routes.canteen import cash, catalog, importing, pos, reports, stock
+from appgenesis.routes.canteen import cash, catalog, importing, invoices, pos, reports, stock
 
 router = APIRouter(tags=["cantina"])
-for screen in (catalog, importing, stock, pos, cash, reports):
+for screen in (catalog, importing, stock, invoices, pos, cash, reports):
     router.include_router(screen.router)
 
 

@@ -73,7 +73,7 @@
   //###################################################################################
 
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || !event.target.matches("[data-count-form] td input, [data-purchase-form] input")) {
+    if (event.key !== "Enter" || !event.target.matches("[data-count-form] td input, [data-purchase-form] input, [data-invoice-form] input")) {
       return;
     }
     event.preventDefault();

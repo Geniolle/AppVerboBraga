@@ -80,7 +80,7 @@ def factory(monkeypatch):
     monkeypatch.setattr(access_filter.FunctionsAdminRepository, "list_rows", lambda self, s, context=None: FUNCTIONS)
     monkeypatch.setattr(
         access_filter.AuthorizationProfileAdminRepository, "list_rows", lambda self, s, context=None: PROFILES)
-    for name in ("catalog", "importing", "stock", "pos", "cash", "reports"):
+    for name in ("catalog", "importing", "stock", "invoices", "pos", "cash", "reports"):
         monkeypatch.setattr(getattr(canteen_router, name), "SessionLocal", make)
     monkeypatch.setattr(page_handler, "SessionLocal", make)
     yield make

@@ -14,7 +14,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from appgenesis.models import CanteenProduct, CanteenPurchase, CanteenPurchaseLine
+from appgenesis.models import CanteenInvoice, CanteenProduct, CanteenPurchase, CanteenPurchaseLine
 from appgenesis.modules.bookstore.catalog import CatalogError, clean_text, lock_entity, parse_price
 from appgenesis.modules.bookstore.purchases import MAX_LINES, today
 from appgenesis.modules.bookstore.stock import MAX_QUANTITY
@@ -33,6 +33,9 @@ class LineInput:
     total: str = ""
     # So nas compras vindas da folha: o ID_TABLE da linha, para nao entrar duas vezes.
     import_key: str = ""
+    # So nas compras vindas de uma fatura: o numero da linha no ecra e se pode entrar a zero (o "leve 3, pague 2").
+    position: int = 0
+    can_be_free: bool = False
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,22 @@ class HeaderInput:
 # ###################################################################################
 # (1) VALIDACAO
 # ###################################################################################
+def same_invoice(
+    session: Session, entity_id: int, supplier: str, invoice: str | None, own_id: int | None = None
+) -> CanteenPurchase | None:
+    """A compra, nao anulada, que ja tem esta fatura deste fornecedor."""
+    if not invoice:
+        return None
+    rows = session.scalars(
+        select(CanteenPurchase).where(
+            CanteenPurchase.entity_id == entity_id, CanteenPurchase.voided_at.is_(None),
+            func.lower(CanteenPurchase.invoice_number) == invoice.lower(),
+        )
+    )
+    return next(
+        (row for row in rows if row.id != own_id and row.supplier_name.casefold() == supplier.casefold()), None)
+
+
 def _header(session: Session, entity_id: int, data: HeaderInput, own_id: int | None = None) -> dict:
     supplier = clean_text(data.supplier, 160, "Fornecedor")
     if not supplier:
@@ -58,16 +77,9 @@ def _header(session: Session, entity_id: int, data: HeaderInput, own_id: int | N
     if not 2000 <= purchased_on.year or purchased_on > today():
         raise CatalogError("A data da compra não pode ser no futuro nem antes de 2000.")
     invoice = clean_text(data.invoice_number, 80, "Fatura") or None
-    if invoice:
-        same = session.scalars(
-            select(CanteenPurchase).where(
-                CanteenPurchase.entity_id == entity_id, CanteenPurchase.voided_at.is_(None),
-                func.lower(CanteenPurchase.invoice_number) == invoice.lower(),
-            )
-        )
-        for other in same:
-            if other.id != own_id and other.supplier_name.casefold() == supplier.casefold():
-                raise CatalogError(f"A fatura {invoice} de {supplier} já está na compra {other.number}.")
+    other = same_invoice(session, entity_id, supplier, invoice, own_id)
+    if other is not None:
+        raise CatalogError(f"A fatura {invoice} de {supplier} já está na compra {other.number}.")
     notes = str(data.notes or "").strip()
     if len(notes) > 2000:
         raise CatalogError("Notas: no máximo 2000 caracteres.")
@@ -87,7 +99,7 @@ def _line_values(line: LineInput, is_donation: bool) -> dict:
         total = Decimal("0.00")
     else:
         total = parse_price(line.total, "o valor pago") if line.total.strip() else None
-        if not total:
+        if total is None or not (total or line.can_be_free):
             raise CatalogError("indique o valor pago. Se foi oferecido, registe uma doação.")
     return {
         "packages": packages, "units_per_package": units, "quantity": quantity, "total": total,
@@ -154,16 +166,16 @@ def register_purchase(
     )
     session.add(purchase)
     session.flush()
-    for position, line in enumerate(lines, start=1):
+    for index, line in enumerate(lines, start=1):
         product = products[line.product_number]
         try:
             if not product.is_active:
                 raise CatalogError("o artigo está inativo.")
             values = _line_values(line, data.is_donation)
         except CatalogError as error:
-            raise CatalogError(f"Linha {position}, {product.title}: {error}") from error
+            raise CatalogError(f"Linha {line.position or index}, {product.title}: {error}") from error
         row = CanteenPurchaseLine(
-            entity_id=entity_id, purchase_id=purchase.id, line_number=position, product_id=product.id,
+            entity_id=entity_id, purchase_id=purchase.id, line_number=index, product_id=product.id,
             import_key=line.import_key or None, **values,
         )
         session.add(row)
@@ -203,6 +215,11 @@ def void_purchase(session: Session, entity_id: int, number: int, reason: str, ac
     products = lock_stocked(session, entity_id, [product.number for _, product in lines])
     purchase.voided_at, purchase.void_reason = datetime.now(timezone.utc), why
     purchase.voided_by_user_id, purchase.voided_by_name = actor.user_id, actor.name
+    # A fatura enviada volta a ficar por rever, com o que se tinha confirmado: corrige-se e regista-se outra vez.
+    invoice = session.scalar(select(CanteenInvoice).where(
+        CanteenInvoice.entity_id == entity_id, CanteenInvoice.purchase_id == purchase.id))
+    if invoice is not None:
+        invoice.status, invoice.purchase_id = "pending", None
     for line, product in lines:
         add_movement(
             session, product, "purchase_void", -line.quantity, actor,
@@ -214,6 +231,6 @@ def void_purchase(session: Session, entity_id: int, number: int, reason: str, ac
 
 
 __all__ = [
-    "HeaderInput", "LineInput", "get_purchase", "list_lines", "list_purchases", "register_purchase", "today",
-    "update_purchase", "void_purchase",
+    "HeaderInput", "LineInput", "get_purchase", "list_lines", "list_purchases", "register_purchase",
+    "same_invoice", "today", "update_purchase", "void_purchase",
 ]
