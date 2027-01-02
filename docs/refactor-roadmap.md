@@ -1996,3 +1996,9 @@ Só configuração em produção, sem código nem deploy.
 - Leitura real com uma imagem desenhada (3 açúcar, 2 arroz, 1 fermento): tudo certo em 4,4 segundos, com 4005 tokens lidos e 285 escritos. Falta medir com fotografias reais.
 - API validada com a base de dados de produção: pedido repetido grava uma vez, saída sem stock é recusada. Ficaram dois registos de teste, Entrada 113 e Saída 114, com a nota «TESTE Scanner». O stock do Açúcar voltou a 5.
 - Por fazer: instalar a app 0.13.0 e experimentar com produtos reais, atribuir a função à pessoa responsável e fazer o inventário real.
+
+## 2027-01-02 — Mercadorias: pessoa responsável na 1001
+
+- Função Mercadorias (Responsável) atribuída ao ID 99 da 1001, a conta do Diaconato. Backup: `appgenesis-prod-pre-responsavel-mercadorias-20270102-090527.sql.gz`.
+- Pessoas com acesso às Mercadorias: 17 → 18. Registam: 1 → 2 (IDs 97 e 99).
+- O ID 99 está pendente e sem palavra-passe: só entra depois de concluir o convite.
