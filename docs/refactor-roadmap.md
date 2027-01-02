@@ -2002,3 +2002,12 @@ Só configuração em produção, sem código nem deploy.
 - Função Mercadorias (Responsável) atribuída ao ID 99 da 1001, a conta do Diaconato. Backup: `appgenesis-prod-pre-responsavel-mercadorias-20270102-090527.sql.gz`.
 - Pessoas com acesso às Mercadorias: 17 → 18. Registam: 1 → 2 (IDs 97 e 99).
 - O ID 99 está pendente e sem palavra-passe: só entra depois de concluir o convite.
+
+## 2027-01-02 — Cantina: faturas enviadas e lidas, no site e na app
+
+- Âmbito: separador Faturas em Compras e stock (PR 1312) e os mesmos ecrãs na app 0.14.0. Envia-se até 5 fotografias ou um PDF, o serviço Claude lê, a pessoa revê e regista. Nada entra no stock antes de guardar.
+- Migration `cantina04`, aditiva: `canteen_invoices`, `canteen_invoice_files` e `canteen_invoice_aliases`. A API da app não tem migration.
+- Testes: suíte completa com 3168 passed, 16 skipped, 2 xfailed; envio, revisão e registo num browser, no site e na versão web da app.
+- Produção, site: publicado em 2027-01-02 (`b7bc5140`), com backup antes, `healthy` e `alembic check` sem diferenças. 53 compras antes e depois. Leitura real de um talão e de uma fatura de armazém inventados, sem gravar: as linhas somam o total ao cêntimo.
+- Adam: sem capacidades novas; `docs/adam/COVERAGE.md` atualizado.
+- Riscos: falta ler faturas reais, com papel amarrotado ou pouca luz, e experimentar a câmara, a galeria e o PDF num telemóvel.
