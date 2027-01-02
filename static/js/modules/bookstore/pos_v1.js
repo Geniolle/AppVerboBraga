@@ -609,7 +609,7 @@
       const label = flagOf(book);
       return `<button type="button" class="pos-book${left ? "" : " is-out"}" data-action="${left && state.can_sell ? "take" : "detail"}" data-value="${book.number}" data-book="${book.number}">` +
         `<span class="pos-badge" data-badge hidden></span>${label ? `<span class="pos-flag">${label}</span>` : ""}` +
-        `<span class="pos-art">${cover(book)}</span>${book.price ? `<span class="pos-tag">${euros(book.price)}${campaignOf(book) ? `<em>−${rules.percentText(campaignOf(book))}</em>` : ""}</span>` : ""}` +
+        `<span class="pos-art">${cover(book)}</span>${book.price ? `<span class="pos-tag">${euros(book.price)}${campaignOf(book) ? `<em>−${rules.percentText(campaignOf(book))}</em>` : ""}</span>` : '<span class="pos-tag is-empty" aria-hidden="true">–</span>'}` +
         `<span class="pos-title">${h(book.title)}</span><small>${h(book.author)}</small></button>`;
     }).join("")}</div>`;
   }

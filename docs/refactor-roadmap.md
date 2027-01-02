@@ -2056,5 +2056,6 @@ Só dados em produção, sem código nem deploy, a pedido do dono do projeto.
 - **Dados em produção, 1001:** ativados os 114 livros sem preço e sem stock. Ativos 146 para 260, inativos 114 para 0, stock 294 sem mudança. A folha de origem não tem preço para nenhum deles.
 - **Caixa:** fechada a n.º 2, que veio da 1000, com 0,00 € esperado e contado. Backup: `appgenesis-prod-pre-fecho-caixa-livraria-20270102-112045.sql.gz`.
 - **Backup:** `appgenesis-prod-pre-9cfb460e-20270102-115119.sql.gz`, antes do deploy e da ativação.
-- **Testes:** CI `test` e `browser` verdes. Em produção, confirmados no servidor os livros que o ponto de venda recebe.
+- **Correção a seguir:** sem a etiqueta do preço, o título ficava em cima da estante. A etiqueta passa a guardar o lugar, invisível.
+- **Testes:** CI `test` e `browser` verdes. Em produção, confirmados no ecrã e no servidor os livros que o ponto de venda recebe.
 - **App:** o texto «sem preço» só aparece numa versão nova; até lá mostra 0,00 €.
