@@ -2009,5 +2009,6 @@ Só configuração em produção, sem código nem deploy.
 - Migration `cantina04`, aditiva: `canteen_invoices`, `canteen_invoice_files` e `canteen_invoice_aliases`. A API da app não tem migration.
 - Testes: suíte completa com 3168 passed, 16 skipped, 2 xfailed; envio, revisão e registo num browser, no site e na versão web da app.
 - Produção, site: publicado em 2027-01-02 (`b7bc5140`), com backup antes, `healthy` e `alembic check` sem diferenças. 53 compras antes e depois. Leitura real de um talão e de uma fatura de armazém inventados, sem gravar: as linhas somam o total ao cêntimo.
+- Produção, API da app: PR 1314, publicado em 2027-01-02 (`89ab0100`), com backup `appgenesis-prod-pre-89ab0100-20270102-104354` antes, `healthy` e `alembic check` sem diferenças. APK 0.14.0 da execução 53284585956.
 - Adam: sem capacidades novas; `docs/adam/COVERAGE.md` atualizado.
 - Riscos: falta ler faturas reais, com papel amarrotado ou pouca luz, e experimentar a câmara, a galeria e o PDF num telemóvel.
