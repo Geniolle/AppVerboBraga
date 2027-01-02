@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 # A app so mostra avisos e erros; o consumo tem de aparecer sempre no registo do servidor.
 usage_logger = logging.getLogger("uvicorn.error")
 
-MODEL = "claude-opus-5-6"
+MODEL = "claude-haiku-5-5"
 # Chega para ler o titulo e os numeros pequenos do codigo de barras. Maior so aumenta o custo.
 FRONT_SIZE = (1200, 1200)
 BACK_SIZE = (1600, 1600)
@@ -109,16 +109,13 @@ def _ask(front: Image.Image, back: Image.Image | None) -> Reading:
     client = anthropic.Anthropic(
         api_key=settings.ANTHROPIC_API_KEY, timeout=TIMEOUT_SECONDS, max_retries=RETRIES)
     try:
-        response = client.beta.messages.parse(
+        response = client.messages.parse(
             model=MODEL,
             max_tokens=MAX_TOKENS,
             system=INSTRUCTIONS,
             messages=[{"role": "user", "content": content}],
             output_config={"effort": "low"},
             output_format=Reading,
-            # Se o modelo recusar por engano uma capa, o servico tenta outro no mesmo pedido.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
         )
     except ValidationError as error:
         logger.warning("Scanner da Livraria: resposta incompleta")

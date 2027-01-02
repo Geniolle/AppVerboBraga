@@ -1961,3 +1961,9 @@ Só configuração em produção, sem código nem deploy.
 - Sem migration e sem APK novo: o app já usa `in_list`, que vem do servidor.
 - Adam: sem alteração.
 - Por fazer: depois do deploy, desmarcar o email no menu Colaborador.
+
+## 2027-01-02 — Livraria: Scanner com modelo mais barato
+
+- Âmbito: o Scanner passa de Claude Opus 5.6 para Claude Haiku 5.5 (`book_scan.py`), a pedido do dono do projeto. Sai `fallbacks`, que o Haiku não aceita. Sem migration.
+- Comparação: 12 livros do catálogo, com contracapa simulada. Título, autor e ISBN iguais nos dois modelos; custo por livro de 0,018 para 0,0006 dólares; leitura de 1,5 para 2,5 segundos.
+- Riscos: falta medir com fotografias reais, com reflexos ou pouca luz. Se ler pior, volta-se atrás mudando `MODEL`.
