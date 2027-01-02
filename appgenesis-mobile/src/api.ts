@@ -1,4 +1,5 @@
 // Ligação a /api/mobile/v1. Regras do servidor: docs/specs/api-app-v1.md
+import type { InvoiceLine, InvoiceProduct } from '@/fatura';
 import { readRefreshToken, writeRefreshToken } from '@/vault';
 
 export type Entity = { id: number; name: string; logo_url: string };
@@ -627,3 +628,65 @@ export async function readSupplies(photos: string[]) {
 /** Repetir com o mesmo request_key é seguro: o servidor grava uma vez. */
 export const registerSupplies = (body: SuppliesRegister) =>
   authorized<{ message: string }>('/supplies/scanner/registar', { method: 'POST', body: JSON.stringify(body) });
+
+// ---------------------------------------------------------------------------
+// Faturas da Cantina. Regras: docs/specs/cantina-pos-v1.md
+// ---------------------------------------------------------------------------
+export type InvoiceState = 'reading' | 'failed' | 'pending' | 'done';
+export type InvoiceRow = {
+  number: number; state: InvoiceState; state_label: string; sent: string; by: string; supplier: string; invoice: string; total: string;
+};
+export type InvoiceDraft = {
+  supplier: string; date: string; invoice: string; total: string; notes: string; lines: InvoiceLine[];
+};
+export type Invoice = {
+  number: number; state: InvoiceState; problem: string; draft: InvoiceDraft; pages: number[];
+  /** A compra que já tem esta fatura. */
+  repeated: number | null;
+  products: InvoiceProduct[]; can_save: boolean; can_discard: boolean; can_create_products: boolean;
+};
+export type InvoiceFile = { uri: string; name: string };
+
+const INVOICES = '/canteen/faturas';
+const invoicePath = (number: number) => `${INVOICES}/${number}`;
+
+export const getInvoices = () =>
+  authorized<{ can_send: boolean; max_photos: number; invoices: InvoiceRow[] }>(INVOICES);
+export const getInvoice = (number: number) => authorized<Invoice>(invoicePath(number));
+export const getInvoiceState = (number: number) => authorized<{ state: InvoiceState }>(`${invoicePath(number)}/estado`);
+/** Vazio num PDF: vê-se no site. */
+export const getInvoicePage = (number: number, page: number) =>
+  authorized<{ image: string }>(`${invoicePath(number)}/paginas/${page}`, {}, SCAN_TIMEOUT_MS);
+
+/** Envia as fotografias ou o PDF. A leitura corre no servidor; aqui só se espera pelo envio. */
+export async function sendInvoice(files: InvoiceFile[]) {
+  const form = new FormData();
+  let total = 0;
+  for (const { uri, name } of files) {
+    const content = await fetch(uri).then((response) => response.blob());
+    total += content.size;
+    form.append('ficheiro', content, name);
+  }
+  if (total > MAX_SCAN_BYTES) {
+    throw new ApiError('FOTOS_GRANDES', 'Os ficheiros são grandes demais. Envie menos fotografias ou um PDF até 5 MB.');
+  }
+  try {
+    return await authorized<{ number: number }>(INVOICES, { method: 'POST', body: form }, SCAN_TIMEOUT_MS);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'SEM_LIGACAO') {
+      throw new ApiError(error.code, 'A ligação falhou. Antes de repetir, veja na lista se a fatura já chegou.');
+    }
+    throw error;
+  }
+}
+
+export const readInvoiceAgain = (number: number) =>
+  authorized<{ number: number }>(`${invoicePath(number)}/ler`, { method: 'POST' });
+export const discardInvoice = (number: number) => write(`${invoicePath(number)}/descartar`);
+export const registerInvoice = (number: number, draft: InvoiceDraft) =>
+  write(`${invoicePath(number)}/registar`, {
+    ...draft,
+    lines: draft.lines.map(({ choice, packages, units, paid, text, weighed, name, barcode, price, is_final }) => ({
+      choice, packages, units, paid, text, weighed, name, barcode, price, is_final,
+    })),
+  });
