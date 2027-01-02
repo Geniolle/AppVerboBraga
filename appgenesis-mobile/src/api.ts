@@ -527,19 +527,22 @@ const SCAN_TIMEOUT_MS = 90_000;
 // O servidor recusa pedidos acima de 6 MB, sem dizer porquê.
 const MAX_SCAN_BYTES = 5.5 * 1024 * 1024;
 
-/** Lê as fotografias. Não grava nada: repetir é seguro. */
-export async function scanBook(front: string, back: string) {
+async function photoForm(photos: [string, string][], advice: string): Promise<FormData> {
   const form = new FormData();
   let total = 0;
-  for (const [name, uri] of [['capa', front], ['contracapa', back]] as const) {
+  for (const [name, uri] of photos) {
     if (!uri) continue;
     const photo = await fetch(uri).then((response) => response.blob());
     total += photo.size;
     form.append(name, photo, `${name}.jpg`);
   }
-  if (total > MAX_SCAN_BYTES) {
-    throw new ApiError('FOTOS_GRANDES', 'As fotografias são grandes demais. Tire outras, um pouco mais longe do livro.');
-  }
+  if (total > MAX_SCAN_BYTES) throw new ApiError('FOTOS_GRANDES', `As fotografias são grandes demais. ${advice}`);
+  return form;
+}
+
+/** Lê as fotografias. Não grava nada: repetir é seguro. */
+export async function scanBook(front: string, back: string) {
+  const form = await photoForm([['capa', front], ['contracapa', back]], 'Tire outras, um pouco mais longe do livro.');
   return authorized<ScannedBook | { existing: string }>(
     '/bookstore/catalogo/scanner', { method: 'POST', body: form }, SCAN_TIMEOUT_MS);
 }
@@ -588,3 +591,39 @@ export const getPos = () => authorized<{ state: PosState }>('/bookstore/pos/esta
 
 export const sellPos = (body: PosSaleBody) =>
   authorized<{ state: PosState; sale: PosSale }>('/bookstore/pos/venda', { method: 'POST', body: JSON.stringify(body) });
+
+// ---------------------------------------------------------------------------
+// Mercadorias
+// ---------------------------------------------------------------------------
+export type Named = { id: number; name: string };
+export type SuppliesProduct = { number: number; name: string; stock: number };
+/** register: só para quem regista. scanner: o serviço de leitura está ligado. */
+export type SuppliesStart = {
+  products: SuppliesProduct[];
+  register: {
+    scanner: boolean; max_photos: number; can_create_products: boolean;
+    categories: Named[]; reasons: Named[]; departments: Named[];
+    defaults: { origin: string; reason_id: number | null; department_id: number | null };
+  } | null;
+};
+export type SuppliesRead = {
+  product: number | null; name: string; quantity: number; sure: boolean;
+  similar: { number: number; name: string } | null;
+};
+export type SuppliesRegister = {
+  request_key: string; direction: 'entry' | 'exit'; origin: string; supplier: string; total: string;
+  reason: number | null; department: number | null; notes: string;
+  lines: { product: number | null; name: string; category: number | null; quantity: number; expires_on: string }[];
+};
+
+export const getSupplies = () => authorized<SuppliesStart>('/supplies/scanner');
+
+/** Lê as fotografias. Não grava nada: repetir é seguro. */
+export async function readSupplies(photos: string[]) {
+  const form = await photoForm(photos.map((uri) => ['fotos', uri]), 'Use menos fotografias de cada vez.');
+  return authorized<{ lines: SuppliesRead[] }>('/supplies/scanner/ler', { method: 'POST', body: form }, SCAN_TIMEOUT_MS);
+}
+
+/** Repetir com o mesmo request_key é seguro: o servidor grava uma vez. */
+export const registerSupplies = (body: SuppliesRegister) =>
+  authorized<{ message: string }>('/supplies/scanner/registar', { method: 'POST', body: JSON.stringify(body) });

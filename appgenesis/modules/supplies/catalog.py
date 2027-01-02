@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from appgenesis.models import SuppliesList, SuppliesProduct, SuppliesSettings
-from appgenesis.models.supplies import SUPPLIES_LIST_KINDS
+from appgenesis.models import Department, SuppliesList, SuppliesProduct, SuppliesSettings
+from appgenesis.models.supplies import SUPPLIES_LIST_KINDS, SUPPLIES_ORIGINS
 from appgenesis.modules.bookstore.catalog import CatalogError, clean_text, delete_inactive, lock_entity, sort_key
 
 MAX_NAME = 160
@@ -95,6 +95,28 @@ def expiry_warning_days(session: Session, entity_id: int) -> int:
     return 30 if row is None else row.expiry_warning_days
 
 
+@dataclass(frozen=True)
+class ScanDefaults:
+    """Com que comeca um registo no Scanner. None: a pessoa escolhe."""
+
+    origin: str = "donation"
+    reason_id: int | None = None
+    department_id: int | None = None
+
+
+def scan_defaults(session: Session, entity_id: int) -> ScanDefaults:
+    """So valores que ainda se podem escolher: um motivo ou departamento inativo conta como vazio."""
+    row = session.get(SuppliesSettings, entity_id)
+    if row is None:
+        return ScanDefaults()
+    reason = session.scalar(select(SuppliesList.id).where(
+        SuppliesList.entity_id == entity_id, SuppliesList.kind == "exit_reason", SuppliesList.is_active.is_(True),
+        SuppliesList.id == row.scan_reason_id))
+    department = session.scalar(select(Department.id).where(
+        Department.entity_id == entity_id, Department.is_active.is_(True), Department.id == row.scan_department_id))
+    return ScanDefaults(row.scan_origin, reason, department)
+
+
 # ###################################################################################
 # (3) GRAVACAO
 # ###################################################################################
@@ -145,16 +167,34 @@ def save_item(
     return row
 
 
-def save_settings(session: Session, entity_id: int, warning_days: str) -> None:
+def choose_department(session: Session, entity_id: int, value: str) -> int:
+    clean = str(value or "").strip()
+    found = session.scalar(select(Department.id).where(
+        Department.entity_id == entity_id, Department.is_active.is_(True), Department.id == int(clean),
+    )) if re.fullmatch(r"[0-9]{1,9}", clean) else None
+    if found is None:
+        raise CatalogError("Escolha o departamento.")
+    return found
+
+
+def save_settings(
+    session: Session, entity_id: int, warning_days: str, origin: str = "donation", reason_id: str = "",
+    department_id: str = "",
+) -> None:
     if not str(warning_days or "").strip():
         raise CatalogError("Indique os dias de aviso.")
     days = _whole(warning_days, "Os dias de aviso", MAX_WARNING_DAYS)
+    if origin not in SUPPLIES_ORIGINS:
+        raise CatalogError("Escolha se foi compra ou doação.")
     lock_entity(session, entity_id)
+    reason = choose_item(session, entity_id, "exit_reason", reason_id, "Escolha o motivo.") if reason_id else None
+    department = choose_department(session, entity_id, department_id) if department_id else None
     row = session.get(SuppliesSettings, entity_id)
     if row is None:
         row = SuppliesSettings(entity_id=entity_id)
         session.add(row)
     row.expiry_warning_days = days
+    row.scan_origin, row.scan_reason_id, row.scan_department_id = origin, reason, department
     session.flush()
 
 
@@ -177,7 +217,7 @@ def delete_item(session: Session, entity_id: int, kind: str, item_id: int) -> No
 
 
 __all__ = [
-    "MAX_NAME", "MAX_WARNING_DAYS", "CatalogError", "ProductInput", "choose_item", "delete_item", "delete_product",
-    "expiry_warning_days", "get_item", "get_product", "list_items", "list_products", "save_item", "save_product",
-    "save_settings",
+    "MAX_NAME", "MAX_WARNING_DAYS", "CatalogError", "ProductInput", "ScanDefaults", "choose_department",
+    "choose_item", "delete_item", "delete_product", "expiry_warning_days", "get_item", "get_product", "list_items",
+    "list_products", "save_item", "save_product", "save_settings", "scan_defaults",
 ]

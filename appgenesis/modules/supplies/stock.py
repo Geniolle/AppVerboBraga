@@ -20,7 +20,7 @@ from appgenesis.models import Department, SuppliesDocument, SuppliesMovement, Su
 from appgenesis.modules.bookstore.catalog import CatalogError, clean_text, lock_entity, parse_price
 from appgenesis.modules.bookstore.purchases import today
 from appgenesis.modules.bookstore.stock import Actor, CountInput, parse_quantity, parse_reason
-from appgenesis.modules.supplies.catalog import choose_item, sort_key
+from appgenesis.modules.supplies.catalog import choose_department, choose_item, sort_key
 
 MAX_LINES = 100
 MAX_NOTES = 2000
@@ -85,16 +85,6 @@ def list_departments(session: Session, entity_id: int) -> list[Department]:
     return sorted(rows, key=lambda row: sort_key(row.name))
 
 
-def _department(session: Session, entity_id: int, value: str) -> int:
-    clean = str(value or "").strip()
-    found = session.scalar(select(Department.id).where(
-        Department.entity_id == entity_id, Department.is_active.is_(True), Department.id == int(clean),
-    )) if re.fullmatch(r"[0-9]{1,9}", clean) else None
-    if found is None:
-        raise CatalogError("Escolha o departamento.")
-    return found
-
-
 def _check_lines(lines: list[LineInput]) -> None:
     if not lines:
         raise CatalogError("Junte pelo menos um produto.")
@@ -122,7 +112,7 @@ def _lock_products(session: Session, entity_id: int, numbers: Iterable[int | Non
     return {row.number: row for row in rows}
 
 
-def _repeated(session: Session, entity_id: int, request_key: str) -> SuppliesDocument | None:
+def find_request(session: Session, entity_id: int, request_key: str) -> SuppliesDocument | None:
     """Bloqueia a entidade e diz se este pedido ja foi gravado: dois toques em Guardar gravam uma vez."""
     if not re.fullmatch(r"[0-9a-f]{32}", request_key):
         raise CatalogError("O formulário chegou incompleto. Volte a abrir o ecrã.")
@@ -170,7 +160,7 @@ def register_entry(
     session: Session, entity_id: int, request_key: str, data: EntryInput, lines: list[LineInput], actor: Actor
 ) -> SuppliesDocument:
     """Uma compra ou uma doacao. O mesmo produto pode vir em duas linhas, com validades diferentes."""
-    done = _repeated(session, entity_id, request_key)
+    done = find_request(session, entity_id, request_key)
     if done is not None:
         return done
     if data.origin not in ("purchase", "donation"):
@@ -197,14 +187,14 @@ def register_exit(
     session: Session, entity_id: int, request_key: str, data: ExitInput, lines: list[LineInput], actor: Actor
 ) -> SuppliesDocument:
     """Ou saem todos os produtos, ou nao sai nenhum."""
-    done = _repeated(session, entity_id, request_key)
+    done = find_request(session, entity_id, request_key)
     if done is not None:
         return done
     _check_lines(lines)
     values = {
         "occurred_on": _occurred_on(data.occurred_on),
         "reason_id": choose_item(session, entity_id, "exit_reason", data.reason_id, "Escolha o motivo."),
-        "department_id": _department(session, entity_id, data.department_id), "notes": _notes(data.notes),
+        "department_id": choose_department(session, entity_id, data.department_id), "notes": _notes(data.notes),
     }
     if len({line.product_number for line in lines}) != len(lines):
         raise CatalogError("O mesmo produto aparece duas vezes. Junte as quantidades numa só linha.")
@@ -229,7 +219,7 @@ def register_count(
     session: Session, entity_id: int, request_key: str, counts: list[CountInput], reason: str, actor: Actor
 ) -> int:
     """Acerta o stock pela contagem. Devolve quantos produtos mudaram. Linhas por preencher nao contam."""
-    done = _repeated(session, entity_id, request_key)
+    done = find_request(session, entity_id, request_key)
     if done is not None:
         return session.scalar(select(func.count()).select_from(SuppliesMovement).where(
             SuppliesMovement.document_id == done.id, SuppliesMovement.kind == "count"))
@@ -373,7 +363,7 @@ def stock_differences(session: Session, entity_id: int) -> list[tuple[str, int, 
 
 
 __all__ = [
-    "MAX_LINES", "MAX_NOTES", "Actor", "CountInput", "EntryInput", "ExitInput", "LineInput", "get_document",
-    "lines_by_document", "list_departments", "list_documents", "list_lines", "list_movements", "register_count",
+    "MAX_LINES", "MAX_NOTES", "Actor", "CountInput", "EntryInput", "ExitInput", "LineInput", "find_request",
+    "get_document", "lines_by_document", "list_departments", "list_documents", "list_lines", "list_movements", "register_count",
     "register_entry", "register_exit", "stock_differences", "today", "void_document",
 ]

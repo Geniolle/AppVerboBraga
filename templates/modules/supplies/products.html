@@ -161,6 +161,21 @@
       <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
         {{ field("dias_aviso", "Avisar da validade, em dias antes", settings_values, "definicoes", true, 3, "numeric") }}
       </fieldset>
+      <h3>Scanner da app</h3>
+      <p class="bookstore-hint">Com que começa cada registo no telemóvel. A pessoa pode mudar antes de confirmar.</p>
+      <fieldset class="bookstore-form-grid"{% if not can_edit %} disabled{% endif %}>
+        {% for name, label, options, optional in scan_choices %}
+        <div class="field admin-subprocess-field-v1 bookstore-field-choice">
+          <label for="definicoes-{{ name }}">{{ label }}</label>
+          <select id="definicoes-{{ name }}" name="{{ name }}">
+            {% if optional %}<option value="">Escolher na altura</option>{% endif %}
+            {% for value, text in options %}
+            <option value="{{ value }}"{% if settings_values.get(name) == value %} selected{% endif %}>{{ text }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+      </fieldset>
       {% if can_edit %}
       <div class="form-action-row admin-subprocess-actions-v1">
         <button type="submit" class="action-btn">Guardar</button>

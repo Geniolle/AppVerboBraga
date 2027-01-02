@@ -52,8 +52,16 @@ class SuppliesSettings(TimestampMixin, Base):
     entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id"), primary_key=True, autoincrement=False)
     # Quantos dias antes da validade comeca o aviso.
     expiry_warning_days: Mapped[int] = mapped_column(Integer, nullable=False, default=30, server_default=text("30"))
+    # Com que comeca um registo no Scanner. Sem ligacao as tabelas: um valor que deixou de existir conta como vazio.
+    scan_origin: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="donation", server_default=text("'donation'"))
+    scan_reason_id: Mapped[Optional[int]] = mapped_column(Integer)
+    scan_department_id: Mapped[Optional[int]] = mapped_column(Integer)
 
-    __table_args__ = (CheckConstraint("expiry_warning_days >= 0", name="ck_supplies_settings_expiry"),)
+    __table_args__ = (
+        CheckConstraint("expiry_warning_days >= 0", name="ck_supplies_settings_expiry"),
+        CheckConstraint(_in("scan_origin", SUPPLIES_ORIGINS), name="ck_supplies_settings_scan_origin"),
+    )
 
 
 class SuppliesList(TimestampMixin, Base):
