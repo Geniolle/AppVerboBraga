@@ -14,17 +14,23 @@ from appgenesis.services.i18n import load_translations, resolve_request_language
 from appgenesis.domains.adam.context import load_context
 from appgenesis.domains.adam import forms, service
 from appgenesis.domains.adam.presentation import with_lines
+from appgenesis.domains.adam.record_fill import MAX_ANSWER
 
 router = APIRouter(prefix="/api/adam", tags=["adam"])
 logger = logging.getLogger(__name__)
 
 
+MAX_MESSAGE = 500
+
+
 class Ask(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    message: str = Field("", max_length=500)
+    message: str = Field("", max_length=MAX_ANSWER)
     capability: str | None = Field(None, max_length=80)
     params: dict[str, str] = Field(default_factory=dict, max_length=8)
     suggested: bool = False
+    # Preenchimento em curso a que `message` responde. Só assim o texto pode ser longo.
+    draft: str | None = Field(None, max_length=40)
 
 
 class Confirm(BaseModel):
@@ -39,6 +45,7 @@ class Settings(BaseModel):
     execution: bool = False
     preventive: bool = False
     voice: bool = False
+    fill_records: bool = False
 
 
 def _transaction_context(request, session, load=None):
@@ -104,8 +111,10 @@ def form_response(request, capability, fields, department, load=None):
 def ask_response(request, data: Ask, load=None):
     if any(len(k) > 80 or len(v) > 300 for k, v in data.params.items()):
         raise HTTPException(422, "Parâmetros demasiado extensos.")
+    if not data.draft and len(data.message) > MAX_MESSAGE:
+        raise HTTPException(422, "Pergunta demasiado longa.")
     return _mutation(request, lambda session, ctx: service.converse(
-        session, ctx, data.message, data.capability, data.params, data.suggested), load)
+        session, ctx, data.message, data.capability, data.params, data.suggested, data.draft), load)
 
 
 def confirm_response(request, data: Confirm, load=None):

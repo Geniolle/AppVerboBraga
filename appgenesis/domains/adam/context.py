@@ -116,6 +116,9 @@ def permitted(session, ctx: Context, capability) -> bool:
         # Nomes de pessoas: fora da administração, só quem lidera, e só as suas equipas.
         from .diagnostics import led_ids
         return bool(led_ids(session, ctx))
+    if capability.key == "record.fill":
+        from .record_fill import offered
+        return offered(session, ctx)
     if capability.menu and not allows(session, ctx, capability.menu, "exibir"):
         return False
     if capability.writes:

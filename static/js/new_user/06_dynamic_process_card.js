@@ -1270,6 +1270,11 @@ function renderDynamicProcessCard(menuKey, sectionKey) {
         ? null
         : () => openDynamicProcessCreateInlineV2(sectionFieldsWithRules, layoutConfig, dynamicProcessActiveBodyEl)
     });
+    if (!layoutConfig.noCreate) {
+      openAdamFormDraftV1(
+        cleanMenuKey, normalizeMenuKey(selectedSection && selectedSection.key), sectionFieldsWithRules, layoutConfig, dynamicProcessActiveBodyEl
+      );
+    }
     // Perfil "Ocultar > Registos inativos": escondido por atributo (CSS !important), porque outros redesenhos voltam a mostrar o cartao.
     const hideInactiveRecords = Boolean(processSetting && processSetting.hide_inactive_records);
     if (dynamicProcessInactiveCardEl) {

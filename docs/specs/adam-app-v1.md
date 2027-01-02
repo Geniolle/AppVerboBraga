@@ -12,7 +12,9 @@ O app usa o Adam do site: o mesmo motor (`appgenesis/domains/adam/`), as mesmas 
    curso (10 minutos) são os do site.
 5. **Instruções.** A ajuda sobre um menu descreve os botões do app. Um menu que não abre no app leva o aviso
    "Este menu só está disponível no site."
-6. **Fonte única.** Campos, listas e rótulos vêm do servidor (`forms.py`, `presentation.py`). Nem o site nem o app têm cópias.
+6. **Preencher registos.** A opção «Ajudar a preencher registos por conversa» ainda só funciona no site; no app, o mesmo pedido recebe
+   os passos do menu.
+7. **Fonte única.** Campos, listas e rótulos vêm do servidor (`forms.py`, `presentation.py`). Nem o site nem o app têm cópias.
 
 ## Microfone
 

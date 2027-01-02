@@ -2003,6 +2003,14 @@ Só configuração em produção, sem código nem deploy.
 - Pessoas com acesso às Mercadorias: 17 → 18. Registam: 1 → 2 (IDs 97 e 99).
 - O ID 99 está pendente e sem palavra-passe: só entra depois de concluir o convite.
 
+## 2027-01-02 — Adam: preencher um registo por conversa (site)
+
+- Opção nova por entidade em Administrativo → Adam, desligada por defeito. O Adam pergunta os campos obrigatórios e os de Sim/Não e abre o formulário de criação já preenchido. Só o Guardar da pessoa grava.
+- Vale para todos os processos de lista onde a pessoa pode criar registos. Usa os campos, opções, condições e validações oficiais (`mobile_forms`). Regras: `docs/adam/README.md`.
+- Sem migration e sem mudança de dados. No app, o pedido continua a receber os passos do menu; a versão do app é a etapa seguinte.
+- Testes: `tests/adam/test_record_fill_v1.py` e, com a página real no CI, `tests/adam/test_record_fill_browser.py`.
+- Por fazer: deploy, ligar a opção na 1001 e validar com um colaborador do Crianças.
+
 ## 2027-01-02 — Cantina: faturas enviadas e lidas, no site e na app
 
 - Âmbito: separador Faturas em Compras e stock (PR 1312) e os mesmos ecrãs na app 0.14.0. Envia-se até 5 fotografias ou um PDF, o serviço Claude lê, a pessoa revê e regista. Nada entra no stock antes de guardar.

@@ -22,6 +22,17 @@ Opção por entidade, desligada por defeito: Administrativo → Adam → «Permi
 - **Idioma:** português, na variante do browser (`pt-BR` ou `pt-PT`; sem ela, `pt-PT`), porque o Adam lê português.
 - **App:** a mesma opção mostra o microfone no Adam da app, com o reconhecimento de voz do telemóvel. Regras: `docs/specs/adam-app-v1.md`.
 
+## Preencher um registo por conversa
+
+Opção por entidade, desligada por defeito: Administrativo → Adam → «Ajudar a preencher registos por conversa». Com ela ativa, quem escrever «Quero lançar um reporte» ou «Reporte departamento infantil» responde a uma pergunta de cada vez e, no fim, a página abre o formulário de criação já preenchido. **O Adam não grava nada:** a pessoa revê e carrega em Guardar.
+
+- **Processos:** todos os de lista onde a pessoa pode criar registos. Contactos, Equipa e as vistas «os meus registos» ficam de fora. Sem dizer qual, o Adam mostra os que existem.
+- **Campos perguntados:** os obrigatórios e os de Sim/Não, pela ordem do formulário. Os automáticos (ex.: Responsável) ficam com a regra de sempre. Os opcionais e as linhas repetidas (Multiplicar) preenchem-se no formulário; se faltar um obrigatório destes, o Adam diz qual.
+- **Regras:** campos, opções, condições e validação são os do serviço oficial (`services/mobile_forms.py`), com a configuração da página já filtrada pelas permissões. Uma resposta inválida é recusada e perguntada outra vez.
+- **Comandos:** «voltar» corrige a resposta anterior, «saltar» passa um campo que não é obrigatório e «cancelar» termina. Na data há o botão Hoje; também se aceita «ontem», «28/12» ou «2 de janeiro».
+- **Privacidade:** as respostas ficam na memória do servidor durante 30 minutos e passam ao formulário pela memória do separador (`sessionStorage`), lida uma vez e apagada. Nunca vão para o histórico nem para o endereço. O histórico só guarda o início e o fim.
+- **Limites:** até 4000 caracteres por resposta. Recarregar a página ou reiniciar o servidor a meio obriga a começar de novo. No app ainda não existe: o Adam continua a explicar os passos.
+
 ## Administração
 
 A permissão administrativa de edição dá acesso à aba Administrativo → Adam, onde é possível ativar o assistente e configurar execução e monitorização. Um utilizador comum, como um líder, usa o Adam através de uma função cujo perfil de autorização tenha o Menu de origem **Adam** (na sessão do Administrativo) com Exibir. É uma permissão própria: não cria um menu na barra lateral nem dá acesso ao Administrativo ou às Definições. O perfil antigo, com o Administrativo e o cabeçalho Adam, continua a funcionar até ser alterado. As capacidades individuais continuam a exigir as permissões funcionais.
@@ -37,6 +48,7 @@ A ativação e o histórico são guardados no armazenamento por entidade existen
 - `names.py` reconhece os nomes na frase e `teams.py` responde sobre equipas, líderes e contagens, no alcance de quem pergunta.
 - `understanding.py` lê a frase antes de escolher a ação: conversa, recusas, dúvidas e continuação (A4), erros de escrita e duas perguntas (A5).
 - `process_guide.py` explica como usar um processo (A3), a partir da configuração da entidade.
+- `record_fill.py` pergunta os campos de um registo novo e entrega os valores ao formulário do site, sem gravar.
 - `knowledge.py` contém orientação funcional e relações entre capacidades e dependências.
 - `execution.py` prepara e verifica as configurações. Reutiliza os repositórios oficiais de departamentos, perfis e funções e a infraestrutura de transportes, quando ativa.
 - `user_creation.py` reutiliza o caso de uso de utilizadores em modo de criação pendente, com transação controlada pelo Adam e sem envio de convite.
