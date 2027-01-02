@@ -2039,3 +2039,5 @@ Só dados em produção, sem código nem deploy, a pedido do dono do projeto.
 - O registo (`/signup`) tinha a mesma falha na palavra-passe. Mudar o Estado no ecrã de utilizadores também não chegava à conta da entidade.
 - Correção: `activate_entity_account` e `mirror_account_status` em `appgenesis/services/entity_scoped_sync.py`. A palavra-passe fica só na entidade do convite. Convite de entidade inativa é recusado.
 - Testes: `tests/test_conta_ativa_na_entidade_v1.py` (falhavam antes da correção).
+- Produção: PR 1313, `a05638c4`, sem migration. Backup `appgenesis-prod-pre-a05638c4-20270102-111731.sql.gz`. Saudável, sem tracebacks.
+- Dados: só o ID 99 da 1001 estava ativo na conta global e pendente na entidade. Ativado com a palavra-passe que a pessoa já tinha definido. Logins ativos na 1001: 76 → 77; pendentes: 1 → 0. Falta a pessoa confirmar que volta a entrar.
