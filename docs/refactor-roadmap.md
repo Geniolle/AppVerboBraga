@@ -2012,3 +2012,23 @@ Só configuração em produção, sem código nem deploy.
 - Produção, API da app: PR 1314, publicado em 2027-01-02 (`89ab0100`), com backup `appgenesis-prod-pre-89ab0100-20270102-104354` antes, `healthy` e `alembic check` sem diferenças. APK 0.14.0 da execução 53284585956.
 - Adam: sem capacidades novas; `docs/adam/COVERAGE.md` atualizado.
 - Riscos: falta ler faturas reais, com papel amarrotado ou pouca luz, e experimentar a câmara, a galeria e o PDF num telemóvel.
+
+## 2027-01-02 — Livraria: a loja passa da entidade 1000 para a 1001
+
+Só dados em produção, sem código nem deploy, a pedido do dono do projeto.
+
+- **Departamento:** Verbo Shop criado na 1001, com o cargo Assistente de livraria («Só no mesmo departamento»), no campo Cargo que já existia. Departamentos da 1001: 5 para 6. Backups: `appgenesis-prod-pre-departamento-verboshop-20270102-101352.sql.gz` e `appgenesis-prod-pre-cargo-verboshop-20270102-102159.sql.gz`.
+- **Acesso:** perfil e função **Livraria (Assistente)** na 1001: Ponto de venda, Exibir e Criar. A função vale para o departamento Verbo Shop, com qualquer cargo. Perfis 30 para 31, funções 19 para 20. Backup: `appgenesis-prod-pre-funcao-assistente-livraria-20270102-104259.sql.gz`.
+- **Loja:** backup `appgenesis-prod-pre-loja-para-1001-20270102-110201.sql.gz`; correu primeiro em simulação.
+
+  | | 1000 antes | 1001 depois |
+  |---|---|---|
+  | Livros, listas, formas de pagamento | 260, 55, 4 | 260, 55, 4 |
+  | Compras e linhas | 11 e 148 | 11 e 148 |
+  | Movimentos de stock e livros em stock | 149 e 294 | 149 e 294 |
+  | Vendas e caixas | 1 e 2 | 1 e 2 |
+
+  Na 1001 apagaram-se duas caixas vazias e as quatro formas de pagamento criadas por omissão. O módulo ficou ativo na 1001 e inativo na 1000.
+- **Script:** `move_bookstore_entity.py` não serviu, porque só muda para a Owner, apaga as vendas e levaria os check-ins da Cantina. Usou-se uma versão pontual, que mantém as vendas e deixa na 1000 os check-ins da Cantina.
+- **Consequência:** uma loja fora da Owner só vende com check-in a pessoas da própria entidade.
+- **Voltar atrás:** repor o backup da loja.
