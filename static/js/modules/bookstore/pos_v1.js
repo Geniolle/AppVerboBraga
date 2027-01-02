@@ -133,13 +133,15 @@
   const voucherCents = () => (chosenVoucher() || { amount: 0 }).amount;
   const cartTotal = () => beforeVoucher() - voucherCents();
   const cartBooks = (lines) => lines.reduce((sum, line) => sum + line.quantity, 0);
-  const limitOf = (book) => (state.sell_without_stock ? 9999 : Math.max(book.stock, 0));
+  // Um livro sem preco ve-se, mas nunca se vende.
+  const limitOf = (book) => (!book.price ? 0 : state.sell_without_stock ? 9999 : Math.max(book.stock, 0));
+  const flagOf = (book) => (book.stock <= 0 ? "Esgotado" : !book.price ? "Sem preço" : book.stock === 1 ? "Último" : "");
 
   function setQuantity(number, quantity) {
     const book = bookOf(number);
     const allowed = Math.max(0, Math.min(quantity, limitOf(book)));
     if (allowed < quantity) {
-      notice(`${book.title}: só há ${limitOf(book)} em stock.`);
+      notice(book.price ? `${book.title}: só há ${limitOf(book)} em stock.` : `${book.title}: ${flagOf(book).toLowerCase()}.`);
     }
     const line = cart.find((row) => row.book === number);
     if (!allowed) {
@@ -604,10 +606,10 @@
     }
     return `<div class="pos-shelf">${books.map((book) => {
       const left = limitOf(book);
-      const label = book.stock <= 0 ? "Esgotado" : book.stock === 1 ? "Último" : "";
+      const label = flagOf(book);
       return `<button type="button" class="pos-book${left ? "" : " is-out"}" data-action="${left && state.can_sell ? "take" : "detail"}" data-value="${book.number}" data-book="${book.number}">` +
         `<span class="pos-badge" data-badge hidden></span>${label ? `<span class="pos-flag">${label}</span>` : ""}` +
-        `<span class="pos-art">${cover(book)}</span><span class="pos-tag">${euros(book.price)}${campaignOf(book) ? `<em>−${rules.percentText(campaignOf(book))}</em>` : ""}</span>` +
+        `<span class="pos-art">${cover(book)}</span>${book.price ? `<span class="pos-tag">${euros(book.price)}${campaignOf(book) ? `<em>−${rules.percentText(campaignOf(book))}</em>` : ""}</span>` : ""}` +
         `<span class="pos-title">${h(book.title)}</span><small>${h(book.author)}</small></button>`;
     }).join("")}</div>`;
   }
@@ -1050,11 +1052,11 @@
       const left = limitOf(book) - inCart(book.number);
       const also = book.author ? state.books.filter((row) => row.author === book.author && row !== book).slice(0, 5) : [];
       return sheet(book.title, `<div class="pos-detail-art">${cover(book)}</div><div class="pos-detail">${sheetHead(book.title)}<p class="pos-muted">${h(book.author)}</p>` +
-        `<dl><div><dt>Preço</dt><dd>${euros(book.price)}</dd></div><div><dt>Em stock</dt><dd>${book.stock}</dd></div>${book.publisher ? `<div><dt>Editora</dt><dd>${h(book.publisher)}</dd></div>` : ""}</dl>` +
+        `<dl><div><dt>Preço</dt><dd>${book.price ? euros(book.price) : "Sem preço"}</dd></div><div><dt>Em stock</dt><dd>${book.stock}</dd></div>${book.publisher ? `<div><dt>Editora</dt><dd>${h(book.publisher)}</dd></div>` : ""}</dl>` +
         `${also.length ? `<h3>Do mesmo autor</h3><div class="pos-also">${also.map((row) => button("detail", row.number, cover(row), { name: row.title })).join("")}</div>` : ""}<span class="pos-space"></span>` +
         `${!state.can_sell ? "" : left > 0
           ? `<div class="pos-detail-add"><div class="pos-step">${button("amount", -1, icon("minus"), { name: "Menos", off: ui.quantity < 2 })}<b>${ui.quantity}</b>${button("amount", 1, icon("plus"), { name: "Mais", off: ui.quantity >= left })}</div>${button("add-many", book.number, "Juntar à venda", { css: "pos-big pos-primary" })}</div>`
-          : `<p class="pos-warning">${inCart(book.number) ? "Todos os exemplares já estão na venda." : "Esgotado."}</p>`}</div>`, "pos-sheet-detail");
+          : `<p class="pos-warning">${inCart(book.number) ? "Todos os exemplares já estão na venda." : `${flagOf(book) || "Esgotado"}.`}</p>`}</div>`, "pos-sheet-detail");
     },
     pick() {
       const key = ui.pick;

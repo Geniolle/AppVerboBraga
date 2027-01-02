@@ -39,6 +39,8 @@ assert.deepEqual(numbers(r.searchBooks(books, "oracao UM")), [1]);
 assert.deepEqual(numbers(r.searchBooks(books, "autor um")), [3, 1]);
 assert.deepEqual(numbers(r.browseBooks(books, {})), [2, 3, 1]);
 assert.deepEqual(numbers(r.browseBooks(books, { author: "Autor Um" })), [3, 1]);
+// Os esgotados ficam no fim, mesmo os mais vendidos.
+assert.deepEqual(numbers(r.browseBooks(books.map((row) => ({ ...row, stock: row.number === 2 ? 0 : 1 })), {})), [3, 1, 2]);
 for (const code of ["9788573438208", "978-85-7343-820-8", "8573438207"]) {
   assert.equal(r.findByCode(books, code).number, 1, code);
 }
