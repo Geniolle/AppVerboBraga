@@ -48,6 +48,9 @@ Ligação do app Android/iPhone ao Gênesis: login, aparelhos, menus e registos 
 | GET | `/home` | Cartões do Início, já na ordem do Home do site, e `campaigns`, as campanhas da livraria em vigor (`docs/specs/livraria-campanhas-v1.md`) |
 | POST | `/home/actions` | Botão de um cartão: `action`, `menu`, `record_id`, `answer` |
 | POST | `/bookstore/checkin` | Check-in na livraria: `token` do QR do ponto de venda. Recusado: `CHECKIN_RECUSADO` (409). `docs/specs/livraria-pontos-v1.md` |
+| GET | `/supplies/scanner` | Mercadorias: produtos com stock e, para quem regista, listas e valores iniciais. `docs/specs/mercadorias-v1.md` (secção 11) |
+| POST | `/supplies/scanner/ler` | Ler até três fotografias (`fotos`). Não grava. Falha: `LEITURA_RECUSADA` (422) |
+| POST | `/supplies/scanner/registar` | Gravar a entrada ou a saída confirmada. O mesmo `request_key` grava uma vez. Recusado: `MOVIMENTO_RECUSADO` (409) |
 | GET | `/menus/{menu}/records` | Abas, campos e registos. `tab`, `state`, `q`, `limit` (máx. 100), `offset` |
 | GET | `/menus/{menu}/records/{id}` | Um registo e as ações que a pessoa tem nele |
 | POST | `/menus/{menu}/form` | Formulário para os valores atuais. Não grava. `record_id`, `tab`, `values` |

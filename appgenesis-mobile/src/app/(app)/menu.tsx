@@ -6,8 +6,10 @@ import type { Menu } from '@/api';
 import { useSession, useSignedIn } from '@/session';
 import { ErrorNote, Icon, menuPath, Placeholder, Screen, Text, usePalette } from '@/ui';
 
-// Ecrãs do app para menus de módulo (a chave interna do menu leva ao ecrã). Regras: docs/specs/livraria-pos-v1.md.
-const OWN_SCREENS: Record<string, string> = { livraria_pos: '/pos', livraria_catalogo: '/catalogo', livraria_caixa: '/caixa' };
+// Ecrãs do app para menus de módulo (a chave interna do menu leva ao ecrã). Regras: docs/specs/livraria-pos-v1.md e mercadorias-v1.md.
+const OWN_SCREENS: Record<string, string> = {
+  livraria_pos: '/pos', livraria_catalogo: '/catalogo', livraria_caixa: '/caixa', mercadorias_movimentos: '/mercadorias',
+};
 
 export default function MenuScreen() {
   const router = useRouter();

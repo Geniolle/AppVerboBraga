@@ -26,6 +26,7 @@ from appgenesis.routes.mobile_adam import router as mobile_adam_router
 from appgenesis.routes.mobile_bookstore_catalog import router as mobile_bookstore_catalog_router
 from appgenesis.routes.mobile_bookstore_caixa import router as mobile_bookstore_caixa_router
 from appgenesis.routes.mobile_bookstore_pos import router as mobile_bookstore_pos_router
+from appgenesis.routes.mobile_supplies_scanner import router as mobile_supplies_scanner_router
 from appgenesis.routes.mobile_routes import router as mobile_router
 from appgenesis.routes.profile import router as profile_router
 from appgenesis.routes.supplies import router as supplies_router
@@ -102,6 +103,7 @@ def create_app() -> FastAPI:
     app.include_router(mobile_bookstore_pos_router)
     app.include_router(mobile_bookstore_catalog_router)
     app.include_router(mobile_bookstore_caixa_router)
+    app.include_router(mobile_supplies_scanner_router)
     app.include_router(landing_router)
     app.include_router(auth_router)
     app.include_router(profile_router)

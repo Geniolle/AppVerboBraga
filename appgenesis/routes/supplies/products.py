@@ -18,6 +18,7 @@ from appgenesis.modules.bookstore.covers import MAX_MB, delete_cover, store_cove
 from appgenesis.modules.menus import MODULE_MENUS
 from appgenesis.modules.supplies import catalog as service
 from appgenesis.modules.supplies.catalog import CatalogError, ProductInput
+from appgenesis.modules.supplies.stock import list_departments
 from appgenesis.routes.bookstore.access import MenuAccess, open_menu, refuse
 from appgenesis.routes.bookstore.values import record_key
 from appgenesis.services.access_actions import ACTION_CRIAR, ACTION_EDITAR, ACTION_ELIMINAR
@@ -109,8 +110,20 @@ def _page(
         "error": error,
     }
     if tab == SETTINGS_TAB:
+        defaults = service.scan_defaults(session, access.entity_id)
         context["settings_values"] = typed or {
-            "dias_aviso": str(service.expiry_warning_days(session, access.entity_id))}
+            "dias_aviso": str(service.expiry_warning_days(session, access.entity_id)),
+            "origem": defaults.origin, "motivo": str(defaults.reason_id or ""),
+            "departamento": str(defaults.department_id or ""),
+        }
+        context["scan_choices"] = [
+            ("origem", "Origem de uma entrada", [("donation", "Doação"), ("purchase", "Compra")], False),
+            ("motivo", "Motivo de uma saída", [
+                (str(row.id), row.name)
+                for row in service.list_items(session, access.entity_id, "exit_reason") if row.is_active], True),
+            ("departamento", "Departamento de uma saída", [
+                (str(row.id), row.name) for row in list_departments(session, access.entity_id)], True),
+        ]
     else:
         kind, plural, singular, feminine = LISTS[tab]
         context |= {"plural": plural, "singular": singular, "feminine": feminine, "products": not kind}
@@ -199,6 +212,9 @@ def products_save(
     stock_minimo: str = Form(""),
     estado: str = Form(ACTIVE),
     dias_aviso: str = Form(""),
+    origem: str = Form("donation"),
+    motivo: str = Form(""),
+    departamento: str = Form(""),
     foto: UploadFile | None = File(None),
     retirar_foto: str = Form(""),
 ) -> Response:
@@ -213,11 +229,13 @@ def products_save(
             return refuse(request, "Não tem permissão para esta ação.")
         if tab not in dict(TABS) or ((editar or deleting) and key is None):
             return refuse(request, "Este registo já não existe.", status.HTTP_404_NOT_FOUND)
-        typed = {"dias_aviso": dias_aviso} if settings else {
+        typed = {
+            "dias_aviso": dias_aviso, "origem": origem, "motivo": motivo, "departamento": departamento,
+        } if settings else {
             "nome": nome, "categoria": categoria, "stock_minimo": stock_minimo, "estado": estado}
         try:
             if settings:
-                service.save_settings(session, access.entity_id, dias_aviso)
+                service.save_settings(session, access.entity_id, dias_aviso, origem, motivo, departamento)
                 session.commit()
             elif deleting:
                 _delete(session, access.entity_id, tab, key)
