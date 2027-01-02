@@ -1946,3 +1946,11 @@ Só configuração em produção, sem código nem deploy.
 - Funções criadas: Mercadorias (Compras) e Mercadorias (Diaconato), com os dois perfis e ainda sem pessoas. Como são `super_user`, só o Owner as atribui.
 - Menu antigo Stock (`stock`, 0 registos) desativado na 1001, sem apagar a configuração.
 - Por fazer: atribuir as funções e fazer o inventário real.
+
+## 2027-01-02 — App: campos da lista escolhidos por menu
+
+- Pedido: na lista do Colaborador, no app, mostrar só o nome e o telefone; o email fica no detalhe.
+- Opção Aplicativo (Definições > Menu): **Campos na lista do aplicativo**. Guarda os desmarcados em `mobile_app.list_hidden`. A lista do site não muda.
+- Sem migration e sem APK novo: o app já usa `in_list`, que vem do servidor.
+- Adam: sem alteração.
+- Por fazer: depois do deploy, desmarcar o email no menu Colaborador.

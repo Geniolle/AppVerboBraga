@@ -575,6 +575,41 @@ def test_atalho_do_aplicativo_grava_sem_request_de_transporte(factory, monkeypat
     assert "mobile_app" in _stored(factory)
 
 
+def _list_menu(factory):
+    """O menu com Departamento, Sala e Nota como colunas da lista."""
+    columns = [{"key": key, "label": key, "source_kind": "field", "field_key": key} for key in (DEPT, ROOM, NOTE)]
+
+    def change(config):
+        config["process_list_columns"] = columns
+        config["process_list_config"] = {"layout": "list", "columns": columns}
+    _change_config(factory, change)
+
+
+def test_campo_desmarcado_sai_da_lista_do_app_e_fica_no_detalhe(client, factory):
+    _list_menu(factory)
+
+    def in_list():
+        return {field["key"] for field in _records(client, ADMIN).json()["fields"] if field["in_list"]}
+    values = [row["values"] for row in _records(client, ADMIN).json()["records"]]
+    assert in_list() == {DEPT, ROOM, NOTE}
+    assert _save(factory, menu=MENU, list_fields=[DEPT, NOTE]) == (True, "")
+    assert in_list() == {DEPT, NOTE}
+    # O valor continua a sair: o detalhe mostra-o.
+    assert [row["values"] for row in _records(client, ADMIN).json()["records"]] == values
+    # Um pedido sem a escolha dos campos nao a apaga; marcar tudo limpa-a.
+    assert _save(factory, menu=MENU)[0] and in_list() == {DEPT, NOTE}
+    assert _save(factory, menu=MENU, list_fields=[DEPT, ROOM, NOTE])[0]
+    assert "list_hidden" not in _stored(factory, menu=MENU)["mobile_app"]
+
+
+def test_lista_do_app_fica_sempre_com_um_campo(factory):
+    _list_menu(factory)
+    before = _stored(factory, menu=MENU)
+    ok, error = _save(factory, menu=MENU, list_fields=[])
+    assert not ok and "pelo menos um campo" in error
+    assert _stored(factory, menu=MENU) == before
+
+
 def test_formulario_so_para_quem_criou_o_menu_e_nunca_nos_de_sistema():
     setting = {"key": MENU, "owner_entity_id": 1, "menu_config": _config(**ON)}
     editor = mobile_settings.mobile_settings_editor_v1(setting, 1)

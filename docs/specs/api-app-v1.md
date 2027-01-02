@@ -117,6 +117,9 @@ Guarda-se em `menu_config["mobile_app"]`; sem nada gravado, o menu não aparece 
 - **Atalho na barra de baixo:** no máximo 2 por entidade.
 - **Ordem:** 1 a 999; vazio fica no fim.
 - **Mostrar registos em:** Lista ou Calendário (este só com um campo de data).
+- **Campos na lista do aplicativo:** os campos com Exibir na lista, todos marcados por omissão. Um campo desmarcado
+  sai da lista do app (`in_list: false`) e continua no detalhe do registo e na lista do site. Guarda-se em `list_hidden`.
+  Fica sempre pelo menos um.
 
 Só a entidade dona do menu altera a opção; num menu partilhado, é a que o criou.
 

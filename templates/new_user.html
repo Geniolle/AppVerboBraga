@@ -1851,6 +1851,16 @@
                   </select>
                 </div>
               </div>
+              {% if settings_mobile_app.list_columns %}
+              <fieldset class="field">
+                <legend>Campos na lista do aplicativo</legend>
+                <input type="hidden" name="mobile_list_configured" value="1">
+                <p class="field-hint">Os campos desmarcados continuam no detalhe do registo e na lista do site.</p>
+                {% for column in settings_mobile_app.list_columns %}
+                <label class="profile-custom-flag-control"><input type="checkbox" name="mobile_list_fields" value="{{ column.key }}" {% if column.shown %}checked{% endif %}> <span>{{ column.label }}</span></label>
+                {% endfor %}
+              </fieldset>
+              {% endif %}
               {% if settings_mobile_app.is_support %}
               <h3>Avisos do suporte</h3>
               <p class="field-hint">Quando a Genesis responde, avisa no telemóvel as funções marcadas. Quando a entidade escreve, avisa o Owner.</p>
