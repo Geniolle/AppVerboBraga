@@ -2003,6 +2003,14 @@ Só configuração em produção, sem código nem deploy.
 - Pessoas com acesso às Mercadorias: 17 → 18. Registam: 1 → 2 (IDs 97 e 99).
 - O ID 99 está pendente e sem palavra-passe: só entra depois de concluir o convite.
 
+## 2027-01-02 — Adam: preencher um registo por conversa (site)
+
+- Opção nova por entidade em Administrativo → Adam, desligada por defeito. O Adam pergunta os campos obrigatórios e os de Sim/Não e abre o formulário de criação já preenchido. Só o Guardar da pessoa grava.
+- Vale para todos os processos de lista onde a pessoa pode criar registos. Usa os campos, opções, condições e validações oficiais (`mobile_forms`). Regras: `docs/adam/README.md`.
+- Sem migration e sem mudança de dados. No app, o pedido continua a receber os passos do menu; a versão do app é a etapa seguinte.
+- Testes: `tests/adam/test_record_fill_v1.py` e, com a página real no CI, `tests/adam/test_record_fill_browser.py`.
+- Por fazer: deploy, ligar a opção na 1001 e validar com um colaborador do Crianças.
+
 ## 2027-01-02 — Cantina: faturas enviadas e lidas, no site e na app
 
 - Âmbito: separador Faturas em Compras e stock (PR 1312) e os mesmos ecrãs na app 0.14.0. Envia-se até 5 fotografias ou um PDF, o serviço Claude lê, a pessoa revê e regista. Nada entra no stock antes de guardar.
@@ -2050,10 +2058,12 @@ Só dados em produção, sem código nem deploy, a pedido do dono do projeto.
   - `sidebar_menu_settings`: 3 linhas copiadas da 1000 para a 1001 (`mercadorias_movimentos`, `mercadorias_produtos`, `mercadorias_relatorios`). Contagem na 1001: 0 → 3.
 - Verificação: a conta 99 vê Mercadorias > Movimentos na API móvel com criar, editar, eliminar e exibir. Produtos e Relatórios não estão ligados ao app (igual à 1000). Sem tracebacks.
 
-## 2027-01-02 — Adam: preencher um registo por conversa (site)
+## 2027-01-02 — Livraria: esgotados e livros sem preço no ponto de venda
 
-- Opção nova por entidade em Administrativo → Adam, desligada por defeito. O Adam pergunta os campos obrigatórios e os de Sim/Não e abre o formulário de criação já preenchido. Só o Guardar da pessoa grava.
-- Vale para todos os processos de lista onde a pessoa pode criar registos. Usa os campos, opções, condições e validações oficiais (`mobile_forms`). Regras: `docs/adam/README.md`.
-- Sem migration e sem mudança de dados. No app, o pedido continua a receber os passos do menu; a versão do app é a etapa seguinte.
-- Testes: `tests/adam/test_record_fill_v1.py` e, com a página real no CI, `tests/adam/test_record_fill_browser.py`.
-- Por fazer: deploy, ligar a opção na 1001 e validar com um colaborador do Crianças.
+- **PR 1319** (`9cfb460e`), publicado às 11:51 UTC, sem migration. O ponto de venda mostra todos os livros ativos; os esgotados e os que não têm preço ficam no fim e não se vendem.
+- **Dados em produção, 1001:** ativados os 114 livros sem preço e sem stock. Ativos 146 para 260, inativos 114 para 0, stock 294 sem mudança. A folha de origem não tem preço para nenhum deles.
+- **Caixa:** fechada a n.º 2, que veio da 1000, com 0,00 € esperado e contado. Backup: `appgenesis-prod-pre-fecho-caixa-livraria-20270102-112045.sql.gz`.
+- **Backup:** `appgenesis-prod-pre-9cfb460e-20270102-115119.sql.gz`, antes do deploy e da ativação.
+- **Correção a seguir:** sem a etiqueta do preço, o título ficava em cima da estante. A etiqueta passa a guardar o lugar, invisível.
+- **Testes:** CI `test` e `browser` verdes. Em produção, confirmados no ecrã e no servidor os livros que o ponto de venda recebe.
+- **App:** o texto «sem preço» só aparece numa versão nova; até lá mostra 0,00 €.
